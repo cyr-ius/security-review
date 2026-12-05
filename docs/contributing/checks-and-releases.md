@@ -127,4 +127,6 @@ GHCR package public (**Packages → security-review → Package settings**).
 Every action of the workflows is pinned to a full commit SHA, with its version in a comment
 (`uses: actions/checkout@<40-character SHA> # v7.0.1`): a tag can be moved, a commit cannot.
 Dependabot (`.github/dependabot.yml`) updates the SHA and the comment together. Pin any new
-action the same way.
+action the same way. Dependabot does not propose a major upgrade of TypeScript (`@angular/build`
+accepts a single TypeScript minor) or of the PostgreSQL image (its data volume needs a migration):
+make these by hand.
