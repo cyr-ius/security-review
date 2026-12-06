@@ -356,6 +356,9 @@
   the `development-standards` prompt is fenced so that it cannot escape. The prompt reminds that
   a standard never prevails over security (see
   [Development standards](../review/standards.md)).
+- **Agent Skill**: the export of the review for agents without MCP needs `rules.manage`, is
+  built in memory and holds no URL nor secret (its script reads them in the environment of the
+  agent); see [Agent Skill](../advanced/agent-skill.md#security).
 - **Logs** on stderr (stdout is reserved for the protocol with stdio).
 - **Local mode (stdio) on SQLite only**: it has no token, so it refuses a shared database
   (PostgreSQL...) where it would bypass the permissions of the projects and migrate the schema

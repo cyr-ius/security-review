@@ -380,6 +380,9 @@
   fournie au prompt `development-standards` est encadrée pour ne pas pouvoir en sortir. Le prompt
   rappelle qu'une norme ne prime jamais sur la sécurité (voir
   [Normes de développement](../review/standards.md)).
+- **Agent Skill** : l'export de la revue pour les agents sans MCP exige `rules.manage`, est
+  construit en mémoire et ne contient ni URL ni secret (son script les lit dans l'environnement
+  de l'agent) ; voir [Agent Skill](../advanced/agent-skill.md#securite).
 - **Journaux** sur stderr (stdout est réservé au protocole en stdio).
 - **Mode local (stdio) sur SQLite uniquement** : sans jeton, il refuse une base partagée
   (PostgreSQL...) où il contournerait les permissions des projets et migrerait le schéma de

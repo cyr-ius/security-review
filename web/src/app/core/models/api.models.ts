@@ -727,6 +727,9 @@ export interface ChecklistReloadResult {
 /** Sections of a rule pack exported by GET /api/v1/packs/rules. */
 export type RulePackSection = 'rules' | 'checklist';
 
+/** Skills folder of the Agent Skill exported by GET /api/v1/packs/skill. */
+export type SkillTarget = 'agents' | 'atx' | 'kiro' | 'claude';
+
 /** Answer of POST /api/v1/packs/rules: what the pack held, then the reloaded registry. */
 export interface RulePackImportResult extends RuleReloadResult, ChecklistReloadResult {
   files: string[];

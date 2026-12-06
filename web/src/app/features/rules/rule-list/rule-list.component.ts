@@ -25,6 +25,7 @@ import {
   SEVERITIES,
   SEVERITY_RANK,
   Severity,
+  SkillTarget,
 } from '../../../core/models/api.models';
 import { ApiService, saveBlob } from '../../../core/services/api.service';
 import { AuthService } from '../../../core/services/auth.service';
@@ -184,6 +185,14 @@ export class RuleListComponent implements TabWithHeaderActions {
   readonly notice = signal<Message | null>(null);
   /** True while a pack is exported or imported. */
   readonly transferring = signal(false);
+  /** Skills folders offered by the Agent Skill menu (see clients.skill_bundle.TARGETS). */
+  readonly skillTargets: readonly { id: SkillTarget; label: Message; folder: string }[] = [
+    { id: 'agents', label: msg('rules.skill.agents'), folder: '.agents/skills' },
+    { id: 'atx', label: msg('rules.skill.atx'), folder: '.aws/atx/skills' },
+    { id: 'kiro', label: msg('rules.skill.kiro'), folder: '.kiro/skills' },
+    { id: 'claude', label: msg('rules.skill.claude'), folder: '.claude/skills' },
+  ];
+  readonly skillMenuOpen = signal(false);
 
   startCreate(): void {
     this.clearMessages();
@@ -319,6 +328,31 @@ export class RuleListComponent implements TabWithHeaderActions {
       this.error.set(msg('pack.exportFailed'));
     } finally {
       this.transferring.set(false);
+    }
+  }
+
+  /** Download the security review as an Agent Skill for the target agent. */
+  async exportSkill(target: SkillTarget): Promise<void> {
+    this.skillMenuOpen.set(false);
+    this.clearMessages();
+    this.transferring.set(true);
+    try {
+      saveBlob(
+        await firstValueFrom(this.api.exportSkill(target)),
+        `security-review-skill-${target}.zip`,
+      );
+    } catch {
+      this.error.set(msg('pack.exportFailed'));
+    } finally {
+      this.transferring.set(false);
+    }
+  }
+
+  /** Close the Agent Skill menu when the focus leaves it. */
+  onSkillMenuFocusOut(event: FocusEvent): void {
+    const menu = event.currentTarget as HTMLElement;
+    if (!menu.contains(event.relatedTarget as Node | null)) {
+      this.skillMenuOpen.set(false);
     }
   }
 

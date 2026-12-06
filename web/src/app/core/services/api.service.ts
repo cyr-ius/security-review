@@ -64,6 +64,7 @@ import {
   RiskAcceptanceQuery,
   RulePackImportResult,
   RulePackSection,
+  SkillTarget,
   RuleReloadResult,
   OpenGrepRule,
   OpenGrepRuleCatalog,
@@ -359,6 +360,12 @@ export class ApiService {
 
   importRulePack(name: string, content: string): Observable<RulePackImportResult> {
     return this.http.post<RulePackImportResult>(`${API_URL}/packs/rules`, { name, content });
+  }
+
+  /** Security review as an Agent Skill (zip), in the skills folder of the target agent. */
+  exportSkill(target: SkillTarget): Observable<Blob> {
+    const params = new HttpParams().set('target', target);
+    return this.http.get(`${API_URL}/packs/skill`, { params, responseType: 'blob' });
   }
 
   /** TOML pack of every development standard (disabled ones included). */

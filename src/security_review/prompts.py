@@ -123,8 +123,9 @@ def _method(review_type: str) -> str:
 
 _PIPELINE_HINTS = ("gitlab", "jenkins", "pipeline", "ci/cd", "cicd", "stages:")
 
-# Checklist domains of each scan language (scanner.SUPPORTED_LANGUAGES)
-_LANGUAGE_DOMAINS = {
+# Checklist domains of each scan language (scanner.SUPPORTED_LANGUAGES); also used by the
+# skill of clients.skill_bundle
+LANGUAGE_DOMAINS = {
     "python": ("python",),
     "java": ("java",),
     "angular": ("angular",),
@@ -187,7 +188,7 @@ def _dependency_domains(code: str) -> list[str]:
 
 def _language_domains(languages: str) -> list[str]:
     """Return the checklist domains of free-text languages."""
-    return [d for lang in _known_languages(languages) for d in _LANGUAGE_DOMAINS.get(lang, ())]
+    return [d for lang in _known_languages(languages) for d in LANGUAGE_DOMAINS.get(lang, ())]
 
 
 def _checklists(domains: list[str]) -> str:

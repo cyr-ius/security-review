@@ -36,6 +36,7 @@ The server ships with a set of default rules and checklists, described in the
 | `rules list [--language L] [--custom] [--format text\|json]` | Lists every rule with its origin (`builtin`, `modified`, `custom`) and its state (`enabled` / `disabled`) |
 | `rules import PATH… [--replace]` | Imports TOML packs (files, or folders whose `*.toml` are read in alphabetical order) |
 | `rules export [-o FILE]` | Exports as a re-importable TOML pack what differs from the defaults (custom or edited rules, disabled rules) |
+| `rules skill [--target T] [-o FILE]` | Exports the security review as an Agent Skill (zip), for agents that read skills but no MCP server ([Agent Skill](../advanced/agent-skill.md)) |
 | `rules disable ID…` / `rules enable ID…` | Disables or enables **default or custom** rules |
 | `rules delete ID…` | Deletes custom rules or custom checklist items |
 
@@ -82,10 +83,14 @@ The **Rules** and **Checklists** pages have **Export** (permission `rules.read`)
   `rules import` without `--replace` (entries added or replaced by identifier, the other entries
   kept). The message gives the number of imported entries, or the errors when nothing was
   imported. To reset the content to the defaults, use `rules import --replace` in the CLI.
+- **Agent Skill** (permission `rules.manage`, **Rules** page) downloads the security review as
+  an Agent Skill for agents without MCP, like `rules skill` (see
+  [Agent Skill](../advanced/agent-skill.md)).
 
 | Method | Route | Role |
 |---|---|---|
 | `GET` | `/api/v1/packs/rules[?sections=rules\|checklist]` | `rules.read`: TOML pack (both sections by default) |
+| `GET` | `/api/v1/packs/skill[?target=agents\|atx\|kiro\|claude]` | `rules.manage`: Agent Skill (zip) |
 | `POST` | `/api/v1/packs/rules` | `rules.manage`: body `{"name": "acme.toml", "content": "<TOML>"}`; `422` with the errors if the pack is invalid |
 
 ```bash

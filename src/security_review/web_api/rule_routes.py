@@ -8,6 +8,7 @@ from fastapi import Path as APIPath
 from fastapi.concurrency import run_in_threadpool
 
 from .. import standards
+from ..clients import skill_bundle
 from ..rules import registry, rule_store, rules_loader
 from .deps import RulesManager, RulesReader, StandardsManager, StandardsReader, unprocessable
 from .schemas import (
@@ -330,3 +331,28 @@ async def import_standard_pack(body: PackUpload, identity: StandardsManager) -> 
         len(result["updated"]),
     )
     return result
+
+
+# ── Agent Skill ──────────────────────────────────────────────────────────────
+
+ZIP_FILE = {200: {"content": {"application/zip": {}}, "description": "Agent Skill (zip)"}}
+
+
+@router.get("/packs/skill", response_class=Response, responses=ZIP_FILE, tags=["packs"])
+async def export_skill(
+    identity: RulesManager,
+    target: Annotated[Literal["agents", "atx", "kiro", "claude"], Query()] = "agents",
+) -> Response:
+    """Export the security review as an Agent Skill, for agents that read skills but no MCP
+    server (AWS Transform, Kiro...): the method, checklists, rules and standards of this
+    controller, to extract at the root of a repository. ``target`` picks the skills folder."""
+    archive = await run_in_threadpool(skill_bundle.build_skill, target)
+    logger.info("Agent Skill (%s) exported by %s", target, identity.client)
+    return Response(
+        archive.content,
+        media_type="application/zip",
+        headers={
+            "Content-Disposition": f'attachment; filename="{archive.filename}"',
+            "Cache-Control": "no-store",
+        },
+    )

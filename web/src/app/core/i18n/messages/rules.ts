@@ -10,6 +10,13 @@ export const rules = defineMessages({
     'rules.subtitle':
       'Rules of the code scan, one tab per engine: built-in patterns and OpenGrep YAML rules.',
     'rules.new': 'New rule',
+    'rules.skill.export': 'Agent Skill',
+    'rules.skill.hint':
+      'Download the security review as an Agent Skill (zip) for agents without MCP: method, checklists, rules and standards',
+    'rules.skill.agents': 'Shared folder (Copilot, Claude Code, Codex, AWS Transform)',
+    'rules.skill.atx': 'AWS Transform CLI',
+    'rules.skill.kiro': 'Kiro',
+    'rules.skill.claude': 'Claude Code',
     'rules.loadError': 'Could not load the rules.',
     'rules.count': '{count} rule(s)',
     'rules.origin': 'Origin',
@@ -59,6 +66,13 @@ export const rules = defineMessages({
     'rules.subtitle':
       'Les règles du scan de code, un onglet par moteur : motifs intégrés et règles YAML d’OpenGrep.',
     'rules.new': 'Nouvelle règle',
+    'rules.skill.export': 'Agent Skill',
+    'rules.skill.hint':
+      'Télécharger la revue de sécurité en Agent Skill (zip) pour les agents sans MCP : méthode, checklists, règles et normes',
+    'rules.skill.agents': 'Dossier commun (Copilot, Claude Code, Codex, AWS Transform)',
+    'rules.skill.atx': 'CLI AWS Transform',
+    'rules.skill.kiro': 'Kiro',
+    'rules.skill.claude': 'Claude Code',
     'rules.loadError': 'Impossible de charger les règles.',
     'rules.count': '{count} règle(s)',
     'rules.origin': 'Origine',
@@ -108,6 +122,13 @@ export const rules = defineMessages({
     'rules.subtitle':
       'Las reglas del análisis de código, una pestaña por motor: patrones integrados y reglas YAML de OpenGrep.',
     'rules.new': 'Nueva regla',
+    'rules.skill.export': 'Agent Skill',
+    'rules.skill.hint':
+      'Descargar la revisión de seguridad como Agent Skill (zip) para agentes sin MCP: método, checklists, reglas y normas',
+    'rules.skill.agents': 'Carpeta común (Copilot, Claude Code, Codex, AWS Transform)',
+    'rules.skill.atx': 'CLI de AWS Transform',
+    'rules.skill.kiro': 'Kiro',
+    'rules.skill.claude': 'Claude Code',
     'rules.loadError': 'No se pudieron cargar las reglas.',
     'rules.count': '{count} regla(s)',
     'rules.origin': 'Origen',
