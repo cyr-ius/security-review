@@ -2,9 +2,10 @@
 rules:
   - id: secreview.python.taint-log-injection
     message: >-
-      Request data is written to a log as-is: a line break in it forges log entries that mislead an
-      investigation or a log parser. Remove the line breaks (value.replace('\n', ' ')), log
-      repr(value), or use a structured (JSON) log formatter.
+      Request data is written to a log as-is (in the message or through a %s placeholder): a line
+      break in it forges log entries that mislead an investigation or a log parser. Format it
+      with %r, remove the line breaks (value.replace('\n', ' ')), log repr(value), or use a
+      structured (JSON) log formatter.
     languages: [python]
     severity: INFO
     metadata:
@@ -224,14 +225,144 @@ rules:
         from: $FROM
         to: $TO
     pattern-sinks:
+      # The message itself holds request data (f-string, concatenation, % operator, str.format)
       - patterns:
-          - pattern: $LOGGER.$METHOD(...)
+          - pattern-either:
+              - patterns:
+                  - pattern: $LOGGER.$METHOD($MSG, ...)
+                  - metavariable-regex:
+                      metavariable: $METHOD
+                      regex: ^(debug|info|warning|warn|error|exception|critical|fatal)$
+              - pattern: $LOGGER.log($LEVEL, $MSG, ...)
+          - metavariable-regex:
+              metavariable: $LOGGER
+              regex: ^(logging|(self\.)?_?(log|logger|LOG|LOGGER|audit_log))$
+          - focus-metavariable: $MSG
+      # First argument filling a %s placeholder (%r logs repr(value): safe)
+      - patterns:
+          - pattern-either:
+              - patterns:
+                  - pattern: $LOGGER.$METHOD($FMT, $A, ...)
+                  - metavariable-regex:
+                      metavariable: $METHOD
+                      regex: ^(debug|info|warning|warn|error|exception|critical|fatal)$
+              - pattern: $LOGGER.log($LEVEL, $FMT, $A, ...)
           - metavariable-regex:
               metavariable: $LOGGER
               regex: ^(logging|(self\.)?_?(log|logger|LOG|LOGGER|audit_log))$
           - metavariable-regex:
-              metavariable: $METHOD
-              regex: ^(debug|info|warning|warn|error|exception|critical|fatal|log)$
+              metavariable: $FMT
+              regex: ^(?:[^%]|%%)*%[-#0 +.\d*]*s
+          - focus-metavariable: $A
+      # Second argument filling a %s placeholder (%r logs repr(value): safe)
+      - patterns:
+          - pattern-either:
+              - patterns:
+                  - pattern: $LOGGER.$METHOD($FMT, $A1, $A, ...)
+                  - metavariable-regex:
+                      metavariable: $METHOD
+                      regex: ^(debug|info|warning|warn|error|exception|critical|fatal)$
+              - pattern: $LOGGER.log($LEVEL, $FMT, $A1, $A, ...)
+          - metavariable-regex:
+              metavariable: $LOGGER
+              regex: ^(logging|(self\.)?_?(log|logger|LOG|LOGGER|audit_log))$
+          - metavariable-regex:
+              metavariable: $FMT
+              regex: ^(?:[^%]|%%)*%[-#0 +.\d*]*[a-zA-Z](?:[^%]|%%)*%[-#0 +.\d*]*s
+          - focus-metavariable: $A
+      # Third argument filling a %s placeholder (%r logs repr(value): safe)
+      - patterns:
+          - pattern-either:
+              - patterns:
+                  - pattern: $LOGGER.$METHOD($FMT, $A1, $A2, $A, ...)
+                  - metavariable-regex:
+                      metavariable: $METHOD
+                      regex: ^(debug|info|warning|warn|error|exception|critical|fatal)$
+              - pattern: $LOGGER.log($LEVEL, $FMT, $A1, $A2, $A, ...)
+          - metavariable-regex:
+              metavariable: $LOGGER
+              regex: ^(logging|(self\.)?_?(log|logger|LOG|LOGGER|audit_log))$
+          - metavariable-regex:
+              metavariable: $FMT
+              regex: ^(?:[^%]|%%)*%[-#0 +.\d*]*[a-zA-Z](?:[^%]|%%)*%[-#0 +.\d*]*[a-zA-Z](?:[^%]|%%)*%[-#0 +.\d*]*s
+          - focus-metavariable: $A
+      # Fourth argument filling a %s placeholder (%r logs repr(value): safe)
+      - patterns:
+          - pattern-either:
+              - patterns:
+                  - pattern: $LOGGER.$METHOD($FMT, $A1, $A2, $A3, $A, ...)
+                  - metavariable-regex:
+                      metavariable: $METHOD
+                      regex: ^(debug|info|warning|warn|error|exception|critical|fatal)$
+              - pattern: $LOGGER.log($LEVEL, $FMT, $A1, $A2, $A3, $A, ...)
+          - metavariable-regex:
+              metavariable: $LOGGER
+              regex: ^(logging|(self\.)?_?(log|logger|LOG|LOGGER|audit_log))$
+          - metavariable-regex:
+              metavariable: $FMT
+              regex: ^(?:[^%]|%%)*%[-#0 +.\d*]*[a-zA-Z](?:[^%]|%%)*%[-#0 +.\d*]*[a-zA-Z](?:[^%]|%%)*%[-#0 +.\d*]*[a-zA-Z](?:[^%]|%%)*%[-#0 +.\d*]*s
+          - focus-metavariable: $A
+      # Fifth argument filling a %s placeholder (%r logs repr(value): safe)
+      - patterns:
+          - pattern-either:
+              - patterns:
+                  - pattern: $LOGGER.$METHOD($FMT, $A1, $A2, $A3, $A4, $A, ...)
+                  - metavariable-regex:
+                      metavariable: $METHOD
+                      regex: ^(debug|info|warning|warn|error|exception|critical|fatal)$
+              - pattern: $LOGGER.log($LEVEL, $FMT, $A1, $A2, $A3, $A4, $A, ...)
+          - metavariable-regex:
+              metavariable: $LOGGER
+              regex: ^(logging|(self\.)?_?(log|logger|LOG|LOGGER|audit_log))$
+          - metavariable-regex:
+              metavariable: $FMT
+              regex: ^(?:[^%]|%%)*%[-#0 +.\d*]*[a-zA-Z](?:[^%]|%%)*%[-#0 +.\d*]*[a-zA-Z](?:[^%]|%%)*%[-#0 +.\d*]*[a-zA-Z](?:[^%]|%%)*%[-#0 +.\d*]*[a-zA-Z](?:[^%]|%%)*%[-#0 +.\d*]*s
+          - focus-metavariable: $A
+      # Arguments of %(name)s placeholders (a dict) or of a sixth placeholder or more
+      - patterns:
+          - pattern-either:
+              - patterns:
+                  - pattern: $LOGGER.$METHOD($FMT, ..., $A, ...)
+                  - metavariable-regex:
+                      metavariable: $METHOD
+                      regex: ^(debug|info|warning|warn|error|exception|critical|fatal)$
+              - pattern: $LOGGER.log($LEVEL, $FMT, ..., $A, ...)
+          - metavariable-regex:
+              metavariable: $LOGGER
+              regex: ^(logging|(self\.)?_?(log|logger|LOG|LOGGER|audit_log))$
+          - metavariable-regex:
+              metavariable: $FMT
+              regex: .*%\(
+          - focus-metavariable: $A
+      - patterns:
+          - pattern-either:
+              - patterns:
+                  - pattern: $LOGGER.$METHOD($FMT, $A1, $A2, $A3, $A4, $A5, ..., $A, ...)
+                  - metavariable-regex:
+                      metavariable: $METHOD
+                      regex: ^(debug|info|warning|warn|error|exception|critical|fatal)$
+              - pattern: $LOGGER.log($LEVEL, $FMT, $A1, $A2, $A3, $A4, $A5, ..., $A, ...)
+          - metavariable-regex:
+              metavariable: $LOGGER
+              regex: ^(logging|(self\.)?_?(log|logger|LOG|LOGGER|audit_log))$
+          - focus-metavariable: $A
+      # A message that is not a string literal (a constant, a variable): any argument may
+      # fill a %s placeholder
+      - patterns:
+          - pattern-either:
+              - patterns:
+                  - pattern: $LOGGER.$METHOD($FMT, ..., $A, ...)
+                  - metavariable-regex:
+                      metavariable: $METHOD
+                      regex: ^(debug|info|warning|warn|error|exception|critical|fatal)$
+              - pattern: $LOGGER.log($LEVEL, $FMT, ..., $A, ...)
+          - metavariable-regex:
+              metavariable: $LOGGER
+              regex: ^(logging|(self\.)?_?(log|logger|LOG|LOGGER|audit_log))$
+          - metavariable-regex:
+              metavariable: $FMT
+              regex: ^(?![rRuUbBfF]*["'])
+          - focus-metavariable: $A
     pattern-sanitizers:
       - pattern-either:
           - pattern: repr(...)
@@ -242,4 +373,5 @@ rules:
                   - pattern: $VALUE.replace($CHARS, ...)
               - metavariable-regex:
                   metavariable: $CHARS
-                  regex: .*(\\[rn]|[\r\n])
+                  # The line feed alone: replacing "\r\n" leaves a lone "\n"
+                  regex: ^[rRuU]?["'](\\n|\n)["']$
