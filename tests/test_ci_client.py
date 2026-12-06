@@ -16,6 +16,7 @@ from test_advisories import osv
 
 from security_review import ci_client, http_server, web_api
 from security_review.auth import token_store
+from security_review.clients import skill_bundle
 from security_review.config import get_settings
 from security_review.deps import advisories
 from security_review.engines.opengrep import OpenGrepBusyError
@@ -492,6 +493,35 @@ def test_scan_code_writes_a_gitlab_code_quality_report(
     assert views and {i["categories"][0] for i in issues} == {"Security"}
     assert {i["severity"] for i in issues} <= {"blocker", "critical", "major", "minor", "info"}
     assert len({i["fingerprint"] for i in issues}) == len(issues)
+
+
+def test_report_saves_the_review_of_the_agent_skill(
+    controller, ci_token, monkeypatch, capsys, tmp_path
+):
+    # The example that the Agent Skill gives the agent is accepted as it is
+    review = tmp_path / "security-report.json"
+    review.write_text(skill_bundle._REPORT_EXAMPLE, encoding="utf-8")
+    argv = ["report", str(review), "--project", "shop-api", "--branch", "feat/login"]
+
+    assert run(controller, monkeypatch, [*argv, "--fail-on", "high"], ci_token) == 1
+    out = capsys.readouterr()
+    report_id = int(out.out.split("#")[1].split()[0])
+    report = services.get_report(report_id)
+    assert (report.review_type, report.branch, report.submitted_by) == (
+        "security-review",
+        "feat/login",
+        "jenkins",
+    )
+    assert [f.cwe for f in report.findings] == ["CWE-89"]
+    # Without --fail-on, a saved review passes; a broken file is a usage error
+    assert run(controller, monkeypatch, argv, ci_token) == 0
+    review.write_text("{not json", encoding="utf-8")
+    assert run(controller, monkeypatch, argv, ci_token) == 2
+    assert "not valid JSON" in capsys.readouterr().err
+    link = tmp_path / "link.json"
+    link.symlink_to(review)
+    assert run(controller, monkeypatch, ["report", str(link), *argv[2:]], ci_token) == 2
+    assert "symbolic link" in capsys.readouterr().err
 
 
 def test_github_annotations_never_start_another_workflow_command():

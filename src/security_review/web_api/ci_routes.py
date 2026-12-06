@@ -1,4 +1,5 @@
-"""Pipeline routes (``/api/v1/ci``, ci tokens, see ci_client): gate, SARIF, trend and scans.
+"""Pipeline routes (``/api/v1/ci``, ci tokens, see ci_client): gate, SARIF, trend, scans and
+reviews.
 
 Scoped to the projects of the token; a ci token reaches nothing else. The gate, SARIF and trend
 only read. The scans (``/scan/code``, ``/scan/deps``) receive the content of the files of a
@@ -7,7 +8,8 @@ store the result as a report: they need a ``ci`` or ``admin`` token (see deps.sc
 a personal one saving only on the projects of ``reports.write`` of its user, and their body is
 bounded by http_server.BodyLimit (see body_limit) before it is parsed. A scan ticket of the MCP
 tool start_codebase_scan (see auth.scan_tickets) reaches them too, as a ``ci`` token of its
-project, once each.
+project, once each. ``/reports`` stores a whole review written by an agent without MCP (see
+clients.skill_bundle), with the checks of a scan that saves; a scan ticket never reaches it.
 """
 
 import logging
@@ -45,6 +47,8 @@ from .schemas import (
     DependencyScanResult,
     GateResult,
     Granularity,
+    ReviewReportRequest,
+    ReviewReportSaved,
     Trend,
 )
 
@@ -269,3 +273,44 @@ async def ci_dependency_scan(
         result["saved_report"]["report_id"] if result["saved_report"] else "not saved",
     )
     return DependencyScanResult.model_validate(result)
+
+
+# ── Reviews (security-review-ci report) ──────────────────────────────────────
+
+
+@router.post("/reports")
+async def ci_review_report(
+    request: ReviewReportRequest,
+    identity: ScanIdentity,
+    owner: TokenOwner,
+    writable: WriteProjects,
+) -> ReviewReportSaved:
+    """Store a whole review sent by ``security-review-ci report``: the summary, findings,
+    checklist results and scan leads of an agent that cannot call the MCP tool
+    save_security_report (an Agent Skill). Same checks as the scans that save: a ``ci`` or
+    ``admin`` token (never a scan ticket), a personal one only on the projects of
+    ``reports.write`` of its user, who is then the author."""
+    project = scoped_project(identity, request.project)
+    ensure_write_scope(writable, project)
+    fields = request.model_dump(exclude={"project", "findings", "checklist_results", "author"})
+    try:
+        saved = await run_in_threadpool(
+            lambda: services.save_report(
+                project=project,
+                findings=request.findings,
+                checklist_results=request.checklist_results,
+                author=owner or request.author,
+                submitted_by=identity.client,
+                **fields,
+            )
+        )
+    except ValueError as exc:
+        raise unprocessable(exc) from exc
+    logger.info(
+        "Review report %s of %r saved by %s: %d finding(s)",
+        saved["report_id"],
+        project,
+        identity.client,
+        saved["findings_count"],
+    )
+    return ReviewReportSaved.model_validate(saved)

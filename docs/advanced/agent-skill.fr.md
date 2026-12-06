@@ -8,8 +8,9 @@ Agent Skill : la méthode de revue, les checklists, la liste des règles de scan
 développement, telles qu'elles sont en base (modifications des administrateurs comprises).
 
 Le skill ne remplace pas le [serveur MCP](../getting-started/host.md) : c'est une copie, à
-regénérer quand les règles changent, et il ne peut pas enregistrer une revue complète (voir
-[Limites](#limites)).
+regénérer quand les règles changent, et l'agent ne peut pas trier les findings (voir
+[Limites](#limites)). Il enregistre sa revue avec `security-review-ci report`, comme
+`save_security_report`.
 
 ## Exporter le skill
 
@@ -43,7 +44,7 @@ curl -H "Authorization: Bearer $ADMIN_TOKEN" -o security-review-skill.zip \
 
 | Fichier | Contenu |
 |---|---|
-| `SKILL.md` | Nom, description, mise en place, méthode de revue, règles de la revue, langue des rapports et sévérité à corriger (quand les administrateurs les ont choisies), section **What to Report** (format du rapport) et enregistrement des résultats |
+| `SKILL.md` | Nom, description, mise en place, méthode de revue, règles de la revue, langue des rapports et sévérité à corriger (quand les administrateurs les ont choisies), section **What to Report** (format du rapport) et enregistrement de la revue (format de `security-report.json`) |
 | `scripts/secreview-ci.sh` | Lance [`security-review-ci`](architecture/ci.md), téléchargé depuis le serveur Controller par `uvx`, à la version du serveur |
 | `references/checklists/<domaine>.md` | Un fichier par checklist (`all-languages.md` pour `*`) |
 | `references/rules.md` | Identifiant, sévérité, CWE, langages et titre de chaque règle active (sans son motif : le serveur Controller exécute le scan) |
@@ -56,21 +57,40 @@ curl -H "Authorization: Bearer $ADMIN_TOKEN" -o security-review-skill.zip \
    dans l'environnement de l'agent ([jetons](../usage/tokens.md#jetons-mcp-et-ci-personnels)).
    Sans eux, l'agent fait la revue sans les scans et le signale dans son rapport.
 3. Demandez une revue de sécurité à l'agent : il scanne avec `scripts/secreview-ci.sh scan-code`
-   et `scan-deps`, parcourt les checklists et écrit son rapport dans `SECURITY_REPORT.md`.
+   et `scan-deps`, parcourt les checklists, écrit son rapport dans `SECURITY_REPORT.md` et
+   l'enregistre ([Enregistrer la revue](#enregistrer-la-revue)).
 
 Avec **AWS Transform custom**, l'agent ne lit un skill client que si la transformation
 definition le lui demande : créez une analyse personnalisée dont les consignes disent de suivre
 le skill `security-review`, ou utilisez `SKILL.md` comme transformation definition (sa section
 **What to Report** est celle qu'AWS Transform attend d'une analyse).
 
+## Enregistrer la revue
+
+L'agent écrit sa revue dans `security-report.json` (les champs de `save_security_report` :
+`summary`, `scope`, `review_type`, `findings`, `checklist_results`, `scan_rules`,
+`files_reviewed`...) et l'envoie avec
+[`security-review-ci report`](architecture/ci.md#commandes) :
+
+```bash
+scripts/secreview-ci.sh report security-report.json --project shop-api \
+  --branch feat/login --commit 3f2a9c1
+```
+
+Le serveur Controller l'enregistre comme une revue du serveur MCP : l'utilisateur du jeton `ci`
+personnel en est l'auteur, les résultats des checklists sont contrôlés avec les checklists
+actives (la commande affiche les items sans résultat et les identifiants inconnus), les secrets
+sont masqués et le gate, la posture et les tendances en tiennent compte. `--fail-on SEV` sort
+avec `1` quand la revue contient un finding de cette sévérité ou au-dessus. La route,
+`POST /api/v1/ci/reports`, demande un jeton `ci` ou `admin` qui peut enregistrer des rapports
+sur le projet (`reports.write`).
+
 ## Limites
 
 - **Copie** : le skill contient une copie des checklists, règles et normes. Exportez-le à
   nouveau après un changement sur les pages **Règles**, **Checklists** ou **Normes**.
-- **Enregistrement** : l'agent enregistre les résultats de ses scans avec `--save` (gate,
-  posture, tendances), mais ni les résultats des checklists ni les findings qu'il confirme en
-  lisant le code : ils ne sont que dans son rapport, pour qu'une personne les enregistre. Le
-  serveur MCP les enregistre avec `save_security_report`.
+- **Pas de demande de projet** : le jeton doit déjà atteindre le projet (`request_project`
+  n'existe que sur le serveur MCP).
 - **Pas de triage** : un agent avec le skill ne peut proposer ni un statut ni une règle OpenGrep
   (`propose_finding_status` et `propose_opengrep_rule` n'existent que sur le serveur MCP).
 

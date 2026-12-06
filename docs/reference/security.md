@@ -319,6 +319,10 @@
   (`SECREVIEW_MAX_SCAN_REQUEST_MB`, `413` beyond, read after the token check), as are the
   number of files (`SECREVIEW_MAX_SCAN_FILES`) and their size; secrets are masked in the
   excerpts and in the stored report.
+- **Reviews of the agents without MCP**: `POST /api/v1/ci/reports` (`security-review-ci
+  report`) stores a review with the checks of a scan that saves: a `ci` or `admin` token, never
+  a web session nor a scan ticket, a personal token only on the projects of `reports.write` of
+  its user (who is the author), and the bounds and secret masking of `save_security_report`.
 - **Scan tickets** (`start_codebase_scan`, needs the delegation of `scan_code`): the Controller
   server issues a ticket only to an `mcp` or `admin` token that may save reports on the project
   (`reports.write`), at most 20 valid ones per token. Only its SHA-256 digest is stored; it

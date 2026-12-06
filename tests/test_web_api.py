@@ -3720,6 +3720,83 @@ def test_a_personal_ci_token_scans_the_projects_of_its_user(secured, reports):
     )
 
 
+def test_a_review_without_mcp_is_saved_like_save_security_report(secured, reports, import_pack):
+    import_pack(
+        '[[checklist]]\ndomain = "company"\nid = "ACME-CL-01"\ntitle = "Tenant"\n'
+        'what_to_look_for = "Tenant id."\n'
+        '[[checklist]]\ndomain = "company"\nid = "ACME-CL-02"\ntitle = "Audit"\n'
+        'what_to_look_for = "Audit trail."\n'
+    )
+    alice = make_user("alice", USER_PASSWORD, "reviewer", ["shop-api"])
+    token = _bearer(token_store.create_personal_token(alice["id"], "laptop", role="ci")["token"])
+    finding = {
+        "title": "Query built from the tenant id",
+        "severity": "high",
+        "description": "SQL injection through the tenant id.",
+        "file_path": "app/db.py",
+        "line_start": 12,
+        "evidence": "password = 'hunter2-s3cr3t'",
+    }
+    body = {
+        "project": "Shop_API",
+        "summary": "Review written by an agent without MCP",
+        "author": "mallory",
+        "branch": "main",
+        "findings": [finding],
+        "checklist_results": [
+            {"item_id": "ACME-CL-01", "outcome": "issue"},
+            {"item_id": "ACME-CL-99", "outcome": "ok"},
+        ],
+    }
+
+    saved = secured.post("/api/v1/ci/reports", json=body, headers=token)
+
+    assert saved.status_code == 200, saved.text
+    result = saved.json()
+    report = services.get_report(result["report_id"])
+    # Stored like save_security_report: normalized project, author of the token, coverage
+    assert (report.project, report.author, report.submitted_by) == (
+        "shop-api",
+        "alice",
+        "alice:laptop",
+    )
+    assert (report.review_type, report.branch, result["risk_level"]) == (
+        "security-review",
+        "main",
+        "high",
+    )
+    assert "hunter2-s3cr3t" not in report.findings[0].evidence
+    assert result["coverage"]["not_covered"] == ["ACME-CL-02"]
+    assert any("ACME-CL-99" in warning for warning in result["warnings"])
+    # Bounded and checked like the MCP tool, and kept to the kinds of a review
+    assert (
+        secured.post(
+            "/api/v1/ci/reports", json=body | {"review_type": "code-scan"}, headers=token
+        ).status_code
+        == 422
+    )
+    assert (
+        secured.post(
+            "/api/v1/ci/reports", json=body | {"summary": "  ok  "}, headers=token
+        ).status_code
+        == 422
+    )
+    # Only the projects of reports.write of a personal token, never a web session or a reader
+    other = secured.post("/api/v1/ci/reports", json=body | {"project": "billing"}, headers=token)
+    assert other.status_code == 404
+    bob = make_user("bob", USER_PASSWORD, "reader", ["shop-api"])
+    reader = _bearer(token_store.create_personal_token(bob["id"], "laptop", role="ci")["token"])
+    assert secured.post("/api/v1/ci/reports", json=body, headers=reader).status_code == 403
+    session = session_headers(secured, "alice")
+    assert secured.post("/api/v1/ci/reports", json=body, headers=session).status_code == 403
+    # A scan ticket of start_codebase_scan only reaches the two scans
+    agent = token_store.create_personal_token(alice["id"], "agent", role="mcp")["token"]
+    ticket = secured.post(
+        "/api/v1/scan/tickets", json={"project": "shop-api"}, headers=_bearer(agent)
+    ).json()["ticket"]
+    assert secured.post("/api/v1/ci/reports", json=body, headers=_bearer(ticket)).status_code == 403
+
+
 def test_personal_mcp_tokens_can_be_turned_off_for_the_oauth_login(secured, monkeypatch):
     make_user("alice", USER_PASSWORD, "reader", ["shop-api"])
     headers = session_headers(secured, "alice")
