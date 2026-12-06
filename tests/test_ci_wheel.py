@@ -38,6 +38,10 @@ def test_controller_serves_the_client_wheel_without_token(monkeypatch):
     wheel = client.get(PAGE + href.group(1))
     assert wheel.status_code == 200
     assert hashlib.sha256(wheel.content).hexdigest() == href.group(2)
+    # uv sends HEAD before downloading the wheel
+    head = client.head(PAGE + href.group(1))
+    assert head.status_code == 200
+    assert head.headers["content-length"] == str(len(wheel.content))
     assert client.get(PAGE + "other-1.0-py3-none-any.whl").status_code == 404
 
 
