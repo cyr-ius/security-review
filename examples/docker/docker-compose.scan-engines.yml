@@ -149,9 +149,9 @@ services:
       SECREVIEW_SCAN_ENGINE_TOKEN: ${SECREVIEW_SCAN_ENGINE_TOKEN:?set SECREVIEW_SCAN_ENGINE_TOKEN in .env}
       # Internal address of the controller, where the engine enrolls and reads the rules
       SECREVIEW_CONTROLLER_URL: http://controller:8000
-      # One OpenGrep scan of a codebase and one scan_code fragment at a time, on 2 cores
+      # One OpenGrep scan of a codebase and four scan_code fragments at a time, on 2 cores
       # SECREVIEW_OPENGREP_MAX_CONCURRENT_SCANS: "1"
-      # SECREVIEW_OPENGREP_MAX_CONCURRENT_FRAGMENT_SCANS: "1"
+      # SECREVIEW_OPENGREP_MAX_CONCURRENT_FRAGMENT_SCANS: "4"
       # SECREVIEW_OPENGREP_JOBS: "2"
     depends_on:
       controller:

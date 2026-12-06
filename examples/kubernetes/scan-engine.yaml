@@ -77,13 +77,14 @@ spec:
             periodSeconds: 10
           livenessProbe: *probe
           resources:
-            # One OpenGrep scan at a time (SECREVIEW_OPENGREP_MAX_CONCURRENT_SCANS), 2 cores
-            # (SECREVIEW_OPENGREP_JOBS) and 2 GiB (SECREVIEW_OPENGREP_MAX_MEMORY_MB)
+            # One OpenGrep scan of a codebase at a time (SECREVIEW_OPENGREP_MAX_CONCURRENT_SCANS),
+            # 2 cores (SECREVIEW_OPENGREP_JOBS) and 2 GiB (SECREVIEW_OPENGREP_MAX_MEMORY_MB), plus
+            # four small scan_code fragments (SECREVIEW_OPENGREP_MAX_CONCURRENT_FRAGMENT_SCANS)
             requests:
               cpu: "2"
               memory: 1Gi
             limits:
-              memory: 3Gi
+              memory: 4Gi
           securityContext:
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true

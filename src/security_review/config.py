@@ -589,8 +589,9 @@ class Settings(BaseSettings):
     opengrep_max_concurrent_scans: int = Field(default=1, ge=1, le=64)
     # Fragments of scan_code delegated by the MCP server (SECREVIEW_MCP_SCAN_CONTROLLER_URL) scanned
     # with OpenGrep at the same time, in their own slots (503 beyond: the MCP server then scans
-    # with its rules); 0: the fragments are scanned with the rules only
-    opengrep_max_concurrent_fragment_scans: int = Field(default=1, ge=0, le=64)
+    # with its rules); 0: the fragments are scanned with the rules only. A fragment is one small
+    # file scanned in seconds: agents call scan_code on several files at once
+    opengrep_max_concurrent_fragment_scans: int = Field(default=4, ge=0, le=64)
     opengrep_jobs: int = Field(default=2, ge=1, le=256)
     opengrep_max_memory_mb: int = Field(default=2048, ge=0)
     # Follow taint through the functions of a same file (--taint-intrafile of OpenGrep):

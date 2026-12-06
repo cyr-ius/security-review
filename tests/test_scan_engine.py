@@ -559,6 +559,7 @@ def test_a_controller_reports_the_code_scans_it_runs_itself_and_its_opengrep_slo
         # With OpenGrep its slots limit the scans of each pool; the next heartbeat shows none
         monkeypatch.setattr(get_settings(), "opengrep_enabled", True)
         monkeypatch.setattr(get_settings(), "opengrep_max_concurrent_scans", 3)
+        monkeypatch.setattr(get_settings(), "opengrep_max_concurrent_fragment_scans", 2)
         heartbeat.beat()
         [controller] = server_instances.active_instances(ServerKind.CONTROLLER)
         assert controller["scans"] == {
@@ -566,7 +567,7 @@ def test_a_controller_reports_the_code_scans_it_runs_itself_and_its_opengrep_slo
             "fragment": 0,
             "files": 0,
             "codebase_slots": 3,
-            "fragment_slots": 1,
+            "fragment_slots": 2,
         }
     finally:
         heartbeat.stop()
