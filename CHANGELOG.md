@@ -1,5 +1,26 @@
 # Changelog
 
+## [14.1.0](https://github.com/cyr-ius/security-review/compare/v14.0.0...v14.1.0) (2026-12-06)
+
+
+### Features
+
+* raise the default OpenGrep fragment slots to 4 ([a7f8ef1](https://github.com/cyr-ius/security-review/commit/a7f8ef17d92b9407fb2774fbefe923e924e00429))
+* réessayer un scan_code délégué quand OpenGrep est occupé ([839d54c](https://github.com/cyr-ius/security-review/commit/839d54c93c74641ae61cc8bd191346d8e569dd57))
+* signaler un claim OIDC conservé contre l'avis du fournisseur d'identité ([86ee34e](https://github.com/cyr-ius/security-review/commit/86ee34e625ef05ecfe5d2d6c7fb4ac9d26bdae44))
+
+
+### Bug Fixes
+
+* answer HEAD on the CI client download routes ([5b5085b](https://github.com/cyr-ius/security-review/commit/5b5085b4d30343a142080cc3ff9cda49937a1c2c))
+* bound the memory and cores of OpenGrep scan_code fragments ([b7f71dc](https://github.com/cyr-ius/security-review/commit/b7f71dc25d0875082deaca8e7072e2066736975b))
+* **ci:** retry scans refused as busy and explain 503 ([3ad852a](https://github.com/cyr-ius/security-review/commit/3ad852a4e9b62fb863f5423308195fa77fd62488))
+* **deps:** keep TypeScript 6.0, the only version @angular/build 22.3 accepts ([aa71179](https://github.com/cyr-ius/security-review/commit/aa71179ce7bbbfae68f41d37bb27e62177b0183d))
+* mettre à jour la version du feature node à 2.1.2 dans devcontainer ([18481c2](https://github.com/cyr-ius/security-review/commit/18481c2685d084c640db8cf8d48b0aef075538fe))
+* ne limiter que les requêtes refusées sur les routes des moteurs de scan ([64ad03e](https://github.com/cyr-ius/security-review/commit/64ad03e183131959894c404a2eb315754e38beac))
+* **rules:** make the Python log injection rule aware of the log format ([721e5a6](https://github.com/cyr-ius/security-review/commit/721e5a6a02e8bc89714b1415e9906aa393caf309))
+* **web:** refresh the pending badges after a decision ([7c3e050](https://github.com/cyr-ius/security-review/commit/7c3e05027b58076ea610af7d1fbfab0168c4617e))
+
 ## [14.0.0](https://github.com/cyr-ius/security-review/compare/v13.2.0...v14.0.0) (2026-11-23)
 
 
