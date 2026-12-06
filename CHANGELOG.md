@@ -1,5 +1,14 @@
 # Changelog
 
+## [14.2.0](https://github.com/cyr-ius/security-review/compare/v14.1.0...v14.2.0) (2026-12-06)
+
+
+### Features
+
+* Agent Skill for agents without MCP ([6bad4f5](https://github.com/cyr-ius/security-review/commit/6bad4f51185a96338accd564121f11cd8e7dc6d1))
+* **ci:** record a whole review written by an agent without MCP ([9ad4bac](https://github.com/cyr-ius/security-review/commit/9ad4bac3a687808b799c114276f4c3181cdaf896))
+* export the security review as an Agent Skill ([08862f2](https://github.com/cyr-ius/security-review/commit/08862f2917556912758596a7a6a160e9fdca559c))
+
 ## [14.1.0](https://github.com/cyr-ius/security-review/compare/v14.0.0...v14.1.0) (2026-12-06)
 
 
