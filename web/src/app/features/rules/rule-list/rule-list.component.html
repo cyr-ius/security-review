@@ -10,6 +10,35 @@
       (fileRejected)="onPackRejected($event)"
     />
     @if (canManage()) {
+      <!-- The Agent Skill copies the method, checklists, rules and standards: rules.manage only -->
+      <div
+        class="dropdown"
+        (focusout)="onSkillMenuFocusOut($event)"
+        (keydown.escape)="skillMenuOpen.set(false)"
+      >
+        <button
+          type="button"
+          class="btn btn-sm btn-outline-secondary dropdown-toggle"
+          aria-haspopup="true"
+          [attr.aria-expanded]="skillMenuOpen()"
+          [disabled]="transferring()"
+          [title]="'rules.skill.hint' | t"
+          (click)="skillMenuOpen.set(!skillMenuOpen())"
+        >
+          <i class="bi bi-robot" aria-hidden="true"></i>
+          {{ 'rules.skill.export' | t }}
+        </button>
+        <ul class="dropdown-menu end-0 shadow-sm" [class.show]="skillMenuOpen()">
+          @for (target of skillTargets; track target.id) {
+            <li>
+              <button type="button" class="dropdown-item" (click)="exportSkill(target.id)">
+                {{ target.label | t }}
+                <code class="d-block small text-body-secondary">{{ target.folder }}</code>
+              </button>
+            </li>
+          }
+        </ul>
+      </div>
       <button type="button" class="btn btn-sm btn-primary" (click)="startCreate()">
         <i class="bi bi-plus-lg" aria-hidden="true"></i>
         {{ 'rules.new' | t }}

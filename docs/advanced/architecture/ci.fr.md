@@ -58,6 +58,7 @@ uvx --no-index --find-links https://secreview.example.com/api/ci-client/ \
 | `trend` | Rapport de tendance du projet ([Rapport de tendance](#rapport-de-tendance)) |
 | `scan-code` | Envoie les fichiers du dépôt au serveur Controller, qui les scanne avec ses règles ([Analyse du code complet](../../review/analysis/code-scan.md)) |
 | `scan-deps` | Envoie manifestes et lockfiles au serveur Controller, qui les compare à ses avis ([Dépendances](../../review/analysis/dependencies.md#scan-dans-un-pipeline-security-review-ci-scan-deps)) |
+| `report` | Enregistre une revue complète écrite en JSON par un agent sans MCP, comme l'[Agent Skill](../agent-skill.md#enregistrer-la-revue) |
 | `guard` | Vérifie, hors ligne, que les fichiers que l'agent de code va lire ne cachent pas de texte et ne s'adressent pas à un assistant (hook de l'agent, [Garde de lecture](../../review/analysis/read-guard.md)) |
 
 Toutes leurs options : [Ligne de commande](../../reference/cli.md#security-review-ci).

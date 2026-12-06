@@ -18,6 +18,7 @@ from sqlalchemy.exc import SQLAlchemyError
 
 from . import http_server
 from .auth import access_control, token_store, web_users
+from .clients import skill_bundle
 from .config import get_settings
 from .deps import advisories, advisory_sync
 from .observability import audit
@@ -563,6 +564,17 @@ def rules_command(argv: list[str]) -> int:
     )
     exporter = actions.add_parser("export", help="export the stored content as a TOML pack")
     exporter.add_argument("--output", "-o", help="file to write (default: standard output)")
+    skill = actions.add_parser(
+        "skill",
+        help="export the security review as an Agent Skill (zip) for agents without MCP",
+    )
+    skill.add_argument(
+        "--target",
+        choices=list(skill_bundle.TARGETS),
+        default="agents",
+        help="skills folder of the agent (default: agents, i.e. .agents/skills)",
+    )
+    skill.add_argument("--output", "-o", help="zip to write (default: its name, here)")
     for action, text in (("enable", "enable"), ("disable", "disable")):
         toggler = actions.add_parser(action, help=f"{text} default or custom rules")
         toggler.add_argument("ids", nargs="+", metavar="ID")
@@ -594,6 +606,12 @@ def rules_command(argv: list[str]) -> int:
                 return EXIT_PASSED
             Path(args.output).write_text(text, encoding="utf-8")
             print(f"Internal rules written to {args.output}", file=sys.stderr)
+            return EXIT_PASSED
+        elif args.action == "skill":
+            archive = skill_bundle.build_skill(args.target)
+            output = Path(args.output or archive.filename)
+            output.write_bytes(archive.content)
+            print(f"Agent Skill written to {output}", file=sys.stderr)
             return EXIT_PASSED
         elif args.action in ("enable", "disable"):
             changed = rule_store.set_enabled(args.ids, args.action == "enable")

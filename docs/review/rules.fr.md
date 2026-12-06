@@ -40,6 +40,7 @@ Le serveur est livré avec un jeu de règles et de checklists par défaut, décr
 | `rules list [--language L] [--custom] [--format text\|json]` | Liste toutes les règles avec leur origine (`builtin`, `modified`, `custom`) et leur état (`enabled` / `disabled`) |
 | `rules import PATH… [--replace]` | Importe des packs TOML (fichiers, ou dossiers dont les `*.toml` sont lus par ordre alphabétique) |
 | `rules export [-o FICHIER]` | Exporte en un pack TOML réimportable ce qui diffère des valeurs par défaut (règles personnalisées ou modifiées, règles désactivées) |
+| `rules skill [--target T] [-o FICHIER]` | Exporte la revue de sécurité en Agent Skill (zip), pour les agents qui lisent des skills mais pas de serveur MCP ([Agent Skill](../advanced/agent-skill.md)) |
 | `rules disable ID…` / `rules enable ID…` | Désactive ou réactive des règles **par défaut ou personnalisées** |
 | `rules delete ID…` | Supprime des règles personnalisées ou des items de checklist personnalisés |
 
@@ -88,10 +89,14 @@ Les pages **Règles** et **Checklists** ont des boutons **Exporter** (permission
   identifiant, les autres entrées conservées). Le message donne le nombre d'entrées importées,
   ou les erreurs quand rien n'a été importé. Pour revenir aux valeurs par défaut, utilisez
   `rules import --replace` en CLI.
+- **Agent Skill** (permission `rules.manage`, page **Règles**) télécharge la revue de sécurité
+  en Agent Skill pour les agents sans MCP, comme `rules skill` (voir
+  [Agent Skill](../advanced/agent-skill.md)).
 
 | Méthode | Route | Rôle |
 |---|---|---|
 | `GET` | `/api/v1/packs/rules[?sections=rules\|checklist]` | `rules.read` : pack TOML (les deux sections par défaut) |
+| `GET` | `/api/v1/packs/skill[?target=agents\|atx\|kiro\|claude]` | `rules.manage` : Agent Skill (zip) |
 | `POST` | `/api/v1/packs/rules` | `rules.manage` : corps `{"name": "acme.toml", "content": "<TOML>"}` ; `422` avec les erreurs si le pack est invalide |
 
 ```bash

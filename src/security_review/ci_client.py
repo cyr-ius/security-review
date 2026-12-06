@@ -12,6 +12,10 @@ the same way; both send the content to the
 controller, which scans it with its rules or its advisory database and stores the report with
 ``--save``. Symbolic links are never followed: the content leaves the build agent.
 
+``report`` stores a whole review written by an agent that cannot call the MCP server (an Agent
+Skill exported by the controller): summary, findings, checklist results and scan leads, read
+from a JSON file.
+
 ``guard`` runs on a workstation, as a hook of the coding agent before a tool call: it
 checks the files that the call reads with a copy of the ``AI-*`` rules (hidden text, text
 addressed to an assistant), offline, and refuses the read or asks the person.
@@ -76,7 +80,7 @@ LEGACY_TOKEN_VARIABLE = "SECREVIEW_TOKEN"
 _REFUSAL_HINTS = {
     401: f"missing or invalid token ({TOKEN_VARIABLE} or --token-stdin)",
     403: "the token may not use this pipeline route (gate, sarif, trend: role ci, reader, "
-    "triager or admin; scans: role ci or admin)",
+    "triager or admin; scans and reports: role ci or admin, reports.write on the project)",
     404: "unknown project or report, or outside the projects of the token",
     413: "request too large for the controller (SECREVIEW_MAX_SCAN_REQUEST_MB): exclude files",
     503: "the controller is unavailable (stopped, restarting or unreachable behind the reverse "
@@ -1096,8 +1100,8 @@ def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="security-review-ci",
         description="Pipeline client of the security-review controller: gate, SARIF export, "
-        "trend, code scan and dependency scan of a project through the REST API, with a ci "
-        "token restricted to its projects. No database access.",
+        "trend, code scan, dependency scan and review report of a project through the REST "
+        "API, with a ci token restricted to its projects. No database access.",
     )
     parser.add_argument("--version", action="version", version=f"%(prog)s {_version()}")
     commands = parser.add_subparsers(dest="command", required=True)
@@ -1183,6 +1187,29 @@ def _parser() -> argparse.ArgumentParser:
         help="exit 2 when the vulnerability check could not run (no advisory database)",
     )
     _add_report_options(deps)
+
+    report = commands.add_parser(
+        "report",
+        parents=[common],
+        help="store a whole review written by an agent without MCP (JSON, see the Agent Skill)",
+    )
+    report.add_argument(
+        "file", help="JSON review to send: summary, findings, checklist_results... (- : stdin)"
+    )
+    report.add_argument(
+        "--fail-on",
+        choices=SEVERITIES,
+        default=None,
+        help="exit 1 when the review holds a finding of this severity or above (default: never)",
+    )
+    report.add_argument("--repository", help="repository URL stored with the report")
+    report.add_argument("--branch", help="branch stored with the report")
+    report.add_argument("--commit", help="commit stored with the report")
+    report.add_argument(
+        "--author",
+        help="username of the developer; not needed with a personal ci token, whose user is "
+        "the author",
+    )
 
     guard = commands.add_parser(
         "guard",
@@ -1293,6 +1320,71 @@ def _scan_deps(args: argparse.Namespace, send: Callable[[str, dict], bytes]) -> 
     return EXIT_BLOCKED if result["blocked"] else EXIT_PASSED
 
 
+# Bound of a review sent by ``report`` (the controller bounds it again)
+MAX_REPORT_FILE_BYTES = 16 * 1024 * 1024
+
+
+def read_review(name: str, token_on_stdin: bool) -> dict:
+    """Read the JSON review of ``report`` from a file (never through a symbolic link) or from
+    stdin (``-``), bounded by MAX_REPORT_FILE_BYTES."""
+    if name == "-":
+        if token_on_stdin:
+            raise ValueError("The review and the token cannot both be read on stdin")
+        text = sys.stdin.read(MAX_REPORT_FILE_BYTES + 1)
+        if len(text) > MAX_REPORT_FILE_BYTES:
+            raise ValueError(f"Review too large (> {MAX_REPORT_FILE_BYTES} bytes)")
+    else:
+        path = Path(name)
+        if path.is_symlink():
+            raise ValueError(f"Refusing to read a symbolic link: {path}")
+        if not path.is_file():
+            raise ValueError(f"File not found: {path}")
+        if path.stat().st_size > MAX_REPORT_FILE_BYTES:
+            raise ValueError(f"File too large (> {MAX_REPORT_FILE_BYTES} bytes): {path}")
+        text = path.read_text(encoding="utf-8")
+    try:
+        review = json.loads(text)
+    except json.JSONDecodeError as exc:
+        raise ValueError(f"The review is not valid JSON: {exc.msg} (line {exc.lineno})") from exc
+    if not isinstance(review, dict):
+        raise ValueError("The review must be a JSON object (summary, findings...)")
+    return review
+
+
+def _report(args: argparse.Namespace, send: Callable[[str, dict], bytes]) -> int:
+    """Run ``report``: send the review, print the stored report and its warnings."""
+    review = read_review(args.file, args.token_stdin)
+    options = {
+        "repository": args.repository,
+        "branch": args.branch,
+        "commit_sha": args.commit,
+        "author": args.author,
+    }
+    # The command line wins over the file: the pipeline knows the branch and the commit
+    payload = review | {"project": args.project} | {k: v for k, v in options.items() if v}
+    result = _json(send("reports", payload), "reports")
+    counts = result.get("findings_by_severity")
+    if not isinstance(result.get("report_id"), int) or not isinstance(counts, dict):
+        raise ValueError("Unexpected answer of reports: no 'report_id' field")
+    print(
+        _clean(
+            f"Report #{result['report_id']} saved for project {result.get('project')}: "
+            f"{result.get('findings_count')} finding(s), risk {result.get('risk_level')}"
+        )
+    )
+    coverage = result.get("coverage") or {}
+    if coverage.get("not_covered"):
+        missing = len(coverage["not_covered"])
+        print(f"warning: {missing} checklist item(s) without a result", file=sys.stderr)
+    for warning in result.get("warnings") or []:
+        print(f"warning: {_clean(warning)}", file=sys.stderr)
+    if args.fail_on is None:
+        return EXIT_PASSED
+    blocking = SEVERITIES[SEVERITIES.index(args.fail_on) :]
+    blocked = sum(n for name, n in counts.items() if name in blocking and isinstance(n, int))
+    return EXIT_BLOCKED if blocked else EXIT_PASSED
+
+
 def main(argv: list[str] | None = None, fetch: Fetch | None = None) -> int:
     """Run ``security-review-ci`` and return its exit code (``fetch``: tests)."""
     argv = sys.argv[1:] if argv is None else argv
@@ -1323,6 +1415,8 @@ def main(argv: list[str] | None = None, fetch: Fetch | None = None) -> int:
             return _scan_code(args, send)
         if args.command == "scan-deps":
             return _scan_deps(args, send)
+        if args.command == "report":
+            return _report(args, send)
         if args.command == "gate":
             params: dict[str, str | int | bool | None] = {
                 "project": args.project,

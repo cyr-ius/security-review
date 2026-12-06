@@ -3,6 +3,7 @@
 import io
 import json
 import logging
+import zipfile
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 
@@ -23,6 +24,7 @@ from security_review import (
     web_api,
 )
 from security_review.auth import access_control, oidc, token_store, web_users
+from security_review.clients import skill_bundle
 from security_review.config import get_settings
 from security_review.connectors import transport
 from security_review.deps import advisory_sync
@@ -1962,6 +1964,7 @@ def test_project_triager_only_changes_findings_of_its_project(secured, reports):
         ("post", "/api/v1/packs/rules"),
         ("get", "/api/v1/packs/standards"),
         ("post", "/api/v1/packs/standards"),
+        ("get", "/api/v1/packs/skill"),
         ("post", "/api/v1/project-tokens/1/rotate"),
     ],
 )
@@ -2614,6 +2617,8 @@ def test_rules_and_standards_can_be_read_without_managing_them(accounts):
 
     for url in ("/api/v1/rules", "/api/v1/checklists", "/api/v1/standards", "/api/v1/packs/rules"):
         assert accounts.get(url, headers=headers).status_code == 200, url
+    # The Agent Skill copies everything out of the controller: rules.manage only
+    assert accounts.get("/api/v1/packs/skill", headers=headers).status_code == 403
     rule = {"id": "ACME-001", "title": "t", "severity": "low", "pattern": "x", "languages": []}
     assert accounts.post("/api/v1/rules", json=rule, headers=headers).status_code == 403
     standard = {"slug": "acme", "title": "Acme", "content": "x"}
@@ -3017,6 +3022,48 @@ def test_rule_pack_export_and_import(client):
     assert refused.status_code == 422
     assert "nothing imported" in refused.json()["detail"]
     assert "ACME-002" not in {row["id"] for row in custom_rules(client)}
+
+
+def test_skill_export_holds_the_content_of_the_controller(client):
+    pack = (
+        '[[rules]]\nid = "ACME-001"\ntitle = "Unsafe eval"\nseverity = "high"\n'
+        'languages = ["python"]\npattern = "eval\\\\("\n'
+        '[[checklist]]\ndomain = "company"\nid = "ACME-CL-01"\ntitle = "Tenant"\n'
+        'what_to_look_for = "Tenant id."\n'
+    )
+    client.post("/api/v1/packs/rules", json={"name": "acme.toml", "content": pack})
+    client.post("/api/v1/standards", json=STANDARD)
+
+    for target, folder in skill_bundle.TARGETS.items():  # the route accepts every target
+        response = client.get("/api/v1/packs/skill", params={"target": target})
+        assert response.status_code == 200, target
+        names = zipfile.ZipFile(io.BytesIO(response.content)).namelist()
+        assert all(name.startswith(f"{folder}/security-review/") for name in names), target
+    assert response.headers["content-type"] == "application/zip"
+    assert response.headers["cache-control"] == "no-store"
+    assert client.get("/api/v1/packs/skill", params={"target": "bogus"}).status_code == 422
+
+    archive = zipfile.ZipFile(io.BytesIO(client.get("/api/v1/packs/skill").content))
+    root = ".agents/skills/security-review"
+
+    def read(path: str) -> str:
+        return archive.read(f"{root}/{path}").decode("utf-8")
+
+    skill = read("SKILL.md")
+    # Front matter of the Agent Skills format: a quoted description is valid YAML
+    header = skill.split("---\n")[1].splitlines()
+    assert header[0] == "name: security-review"
+    assert json.loads(header[1].removeprefix("description: ")).startswith("Security code review")
+    assert "## What to Report" in skill and "references/checklists/company.md" in skill
+    # The changes of the administrators are in the skill, the patterns of the rules are not
+    assert "ACME-CL-01" in read("references/checklists/company.md")
+    rules = read("references/rules.md")
+    assert "ACME-001" in rules and "eval\\(" not in rules
+    assert "Angular standard" in read("references/standards/angular.md")
+    # The script reads the URL and the token in the environment: no secret in the archive
+    script = archive.getinfo(f"{root}/scripts/secreview-ci.sh")
+    assert script.external_attr >> 16 == 0o755
+    assert "SECREVIEW_CI_TOKEN:?" in read("scripts/secreview-ci.sh")
 
 
 # ── OIDC settings ─────────────────────────────────────────────────────────────
@@ -3671,6 +3718,83 @@ def test_a_personal_ci_token_scans_the_projects_of_its_user(secured, reports):
         secured.post("/api/v1/ci/scan/code", json=code_scan_body(), headers=shared).status_code
         == 403
     )
+
+
+def test_a_review_without_mcp_is_saved_like_save_security_report(secured, reports, import_pack):
+    import_pack(
+        '[[checklist]]\ndomain = "company"\nid = "ACME-CL-01"\ntitle = "Tenant"\n'
+        'what_to_look_for = "Tenant id."\n'
+        '[[checklist]]\ndomain = "company"\nid = "ACME-CL-02"\ntitle = "Audit"\n'
+        'what_to_look_for = "Audit trail."\n'
+    )
+    alice = make_user("alice", USER_PASSWORD, "reviewer", ["shop-api"])
+    token = _bearer(token_store.create_personal_token(alice["id"], "laptop", role="ci")["token"])
+    finding = {
+        "title": "Query built from the tenant id",
+        "severity": "high",
+        "description": "SQL injection through the tenant id.",
+        "file_path": "app/db.py",
+        "line_start": 12,
+        "evidence": "password = 'hunter2-s3cr3t'",
+    }
+    body = {
+        "project": "Shop_API",
+        "summary": "Review written by an agent without MCP",
+        "author": "mallory",
+        "branch": "main",
+        "findings": [finding],
+        "checklist_results": [
+            {"item_id": "ACME-CL-01", "outcome": "issue"},
+            {"item_id": "ACME-CL-99", "outcome": "ok"},
+        ],
+    }
+
+    saved = secured.post("/api/v1/ci/reports", json=body, headers=token)
+
+    assert saved.status_code == 200, saved.text
+    result = saved.json()
+    report = services.get_report(result["report_id"])
+    # Stored like save_security_report: normalized project, author of the token, coverage
+    assert (report.project, report.author, report.submitted_by) == (
+        "shop-api",
+        "alice",
+        "alice:laptop",
+    )
+    assert (report.review_type, report.branch, result["risk_level"]) == (
+        "security-review",
+        "main",
+        "high",
+    )
+    assert "hunter2-s3cr3t" not in report.findings[0].evidence
+    assert result["coverage"]["not_covered"] == ["ACME-CL-02"]
+    assert any("ACME-CL-99" in warning for warning in result["warnings"])
+    # Bounded and checked like the MCP tool, and kept to the kinds of a review
+    assert (
+        secured.post(
+            "/api/v1/ci/reports", json=body | {"review_type": "code-scan"}, headers=token
+        ).status_code
+        == 422
+    )
+    assert (
+        secured.post(
+            "/api/v1/ci/reports", json=body | {"summary": "  ok  "}, headers=token
+        ).status_code
+        == 422
+    )
+    # Only the projects of reports.write of a personal token, never a web session or a reader
+    other = secured.post("/api/v1/ci/reports", json=body | {"project": "billing"}, headers=token)
+    assert other.status_code == 404
+    bob = make_user("bob", USER_PASSWORD, "reader", ["shop-api"])
+    reader = _bearer(token_store.create_personal_token(bob["id"], "laptop", role="ci")["token"])
+    assert secured.post("/api/v1/ci/reports", json=body, headers=reader).status_code == 403
+    session = session_headers(secured, "alice")
+    assert secured.post("/api/v1/ci/reports", json=body, headers=session).status_code == 403
+    # A scan ticket of start_codebase_scan only reaches the two scans
+    agent = token_store.create_personal_token(alice["id"], "agent", role="mcp")["token"]
+    ticket = secured.post(
+        "/api/v1/scan/tickets", json={"project": "shop-api"}, headers=_bearer(agent)
+    ).json()["ticket"]
+    assert secured.post("/api/v1/ci/reports", json=body, headers=_bearer(ticket)).status_code == 403
 
 
 def test_personal_mcp_tokens_can_be_turned_off_for_the_oauth_login(secured, monkeypatch):

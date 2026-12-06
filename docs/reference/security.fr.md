@@ -340,6 +340,11 @@
   borné (`SECREVIEW_MAX_SCAN_REQUEST_MB`, `413` au-delà, lu après la vérification du jeton),
   comme le nombre de fichiers (`SECREVIEW_MAX_SCAN_FILES`) et leur taille ; les secrets sont
   masqués dans les extraits et dans le rapport enregistré.
+- **Revues des agents sans MCP** : `POST /api/v1/ci/reports` (`security-review-ci report`)
+  enregistre une revue avec les contrôles d'un scan qui enregistre : un jeton `ci` ou `admin`,
+  jamais une session web ni un ticket de scan, un jeton personnel seulement sur les projets de
+  `reports.write` de son utilisateur (qui en est l'auteur), et les bornes et le masquage des
+  secrets de `save_security_report`.
 - **Tickets de scan** (`start_codebase_scan`, demande la délégation de `scan_code`) : le serveur
   Controller n'émet un ticket qu'à un jeton `mcp` ou `admin` qui peut enregistrer des rapports
   sur le projet (`reports.write`), au plus 20 valides par jeton. Seule son empreinte SHA-256 est
@@ -380,6 +385,9 @@
   fournie au prompt `development-standards` est encadrée pour ne pas pouvoir en sortir. Le prompt
   rappelle qu'une norme ne prime jamais sur la sécurité (voir
   [Normes de développement](../review/standards.md)).
+- **Agent Skill** : l'export de la revue pour les agents sans MCP exige `rules.manage`, est
+  construit en mémoire et ne contient ni URL ni secret (son script les lit dans l'environnement
+  de l'agent) ; voir [Agent Skill](../advanced/agent-skill.md#securite).
 - **Journaux** sur stderr (stdout est réservé au protocole en stdio).
 - **Mode local (stdio) sur SQLite uniquement** : sans jeton, il refuse une base partagée
   (PostgreSQL...) où il contournerait les permissions des projets et migrerait le schéma de

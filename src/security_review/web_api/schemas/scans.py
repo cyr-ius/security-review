@@ -1,11 +1,22 @@
 """Schemas of the scans (pipeline, content and scan tickets)."""
 
-from typing import Any, Literal
+from typing import Annotated, Any, Literal
 
 from pydantic import BaseModel, Field
 
 from ...storage.models import (
     MAX_AUTHOR_CHARS,
+    MAX_BRANCH_CHARS,
+    MAX_CHECKLIST_RESULTS,
+    MAX_COMMIT_SHA_CHARS,
+    MAX_FILES_REVIEWED,
+    MAX_ITEM_ID_CHARS,
+    MAX_REPOSITORY_CHARS,
+    MAX_REVIEWER_CHARS,
+    MAX_SCAN_RULES,
+    MAX_SCANNED_PATH_CHARS,
+    ChecklistResult,
+    FindingCreate,
     ReviewType,
     Severity,
 )
@@ -89,6 +100,63 @@ class SavedReport(BaseModel):
     # person (acceptance, false positive) carried to them
     recurring_findings: int = 0
     carried_decisions: int = 0
+
+
+# ── Reviews (security-review-ci report) ─────────────────────────────────────
+
+
+class ReviewReportRequest(BaseModel):
+    """A whole review sent by ``security-review-ci report``, for an agent that cannot call the
+    MCP tool save_security_report (an Agent Skill, see clients.skill_bundle): the same fields,
+    bounded the same way (texts by SECREVIEW_MAX_CONTENT_CHARS, findings by
+    SECREVIEW_MAX_FINDINGS_PER_REPORT, both checked by services.save_report)."""
+
+    project: ProjectName
+    summary: str = Field(min_length=3)
+    findings: list[FindingCreate] = []
+    repository: str | None = Field(default=None, max_length=MAX_REPOSITORY_CHARS)
+    branch: str | None = Field(default=None, max_length=MAX_BRANCH_CHARS)
+    commit_sha: str | None = Field(default=None, max_length=MAX_COMMIT_SHA_CHARS)
+    reviewer: str | None = Field(default=None, max_length=MAX_REVIEWER_CHARS)
+    scope: str | None = None
+    risk_level: Severity | None = None
+    # The kinds of a review by an agent: code-scan and dependency-scan belong to the scans
+    review_type: Literal[
+        "security-review",
+        "api-security-review",
+        "configuration-review",
+        "dependency-review",
+        "codebase-review",
+        "other",
+    ] = "security-review"
+    # Declared by the client (not authenticated); the user of a personal token is the author
+    author: str | None = Field(default=None, max_length=MAX_AUTHOR_CHARS)
+    checklist_results: list[ChecklistResult] = Field(default=[], max_length=MAX_CHECKLIST_RESULTS)
+    scan_rules: list[Annotated[str, Field(max_length=MAX_ITEM_ID_CHARS)]] = Field(
+        default=[], max_length=MAX_SCAN_RULES
+    )
+    files_reviewed: list[Annotated[str, Field(max_length=MAX_SCANNED_PATH_CHARS)]] | None = Field(
+        default=None, max_length=MAX_FILES_REVIEWED
+    )
+
+
+class ReviewCoverage(BaseModel):
+    """Coverage of a review, checked against the active checklists and rules."""
+
+    checklist_by_outcome: dict[str, int]
+    # Checklist items of the domains used that got no result
+    not_covered: list[str]
+    scan_rules: int
+    files_reviewed: int
+
+
+class ReviewReportSaved(SavedReport):
+    """Report stored by ``security-review-ci report``, with its coverage and the warnings
+    (unknown checklist items or rules, which are not stored)."""
+
+    kept_severities: int = 0
+    coverage: ReviewCoverage | None = None
+    warnings: list[str] = []
 
 
 class CodeMatch(BaseModel):

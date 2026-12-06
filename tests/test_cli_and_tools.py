@@ -1,6 +1,7 @@
 """Tests for the CLI commands, the new MCP tools and the schema upgrade."""
 
 import json
+import zipfile
 
 import pytest
 from mcp.client import Client
@@ -93,6 +94,11 @@ def test_rules_import_export_round_trip(tmp_path, capsys):
     assert "ACME-001" in exported.read_text(encoding="utf-8")
     assert cli.run(["rules", "export"]) == cli.EXIT_PASSED
     assert capsys.readouterr().out == exported.read_text(encoding="utf-8")
+
+    skill = tmp_path / "skill.zip"
+    assert cli.run(["rules", "skill", "--target", "atx", "-o", str(skill)]) == cli.EXIT_PASSED
+    checklist = ".aws/atx/skills/security-review/references/checklists/company.md"
+    assert "ACME-CL-01" in zipfile.ZipFile(skill).read(checklist).decode("utf-8")
 
     assert cli.run(["rules", "import", "--replace", str(exported)]) == cli.EXIT_PASSED
     assert json.loads(capsys.readouterr().out)["replaced"] is True
