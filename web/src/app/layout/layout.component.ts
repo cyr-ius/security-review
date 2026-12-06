@@ -10,6 +10,7 @@ import { Permission } from '../core/models/api.models';
 import { ApiService } from '../core/services/api.service';
 import { AuthService } from '../core/services/auth.service';
 import { ControllerUrlService } from '../core/services/controller-url.service';
+import { PendingCountsService } from '../core/services/pending-counts.service';
 import { ThemeService } from '../core/services/theme.service';
 import { LanguageSelectComponent } from '../shared/components/language-select/language-select.component';
 import { ThemeButtonComponent } from '../shared/components/theme-button/theme-button.component';
@@ -68,6 +69,7 @@ export class LayoutComponent {
   readonly controllerUrl = inject(ControllerUrlService);
   private readonly router = inject(Router);
   private readonly i18n = inject(I18nService);
+  private readonly pendingCounts = inject(PendingCountsService);
 
   readonly mainNav: readonly NavItem[] = [
     {
@@ -195,7 +197,10 @@ export class LayoutComponent {
 
   /** OpenGrep rules proposed by agents and waiting for a decision (only rules.manage decides). */
   private readonly pendingProposals = rxResource({
-    params: () => (this.auth.can('rules.manage') ? { navigation: this.navigations() } : undefined),
+    params: () =>
+      this.auth.can('rules.manage')
+        ? { navigation: this.navigations(), changes: this.pendingCounts.version() }
+        : undefined,
     stream: () => this.api.opengrepProposals(),
   });
 
@@ -203,7 +208,9 @@ export class LayoutComponent {
    * approves or rejects them, on the Projects page). */
   private readonly pendingProjects = rxResource({
     params: () =>
-      this.auth.can('projects.create') ? { navigation: this.navigations() } : undefined,
+      this.auth.can('projects.create')
+        ? { navigation: this.navigations(), changes: this.pendingCounts.version() }
+        : undefined,
     stream: () => this.api.pendingProjects(),
   });
 

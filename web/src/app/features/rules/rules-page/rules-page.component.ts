@@ -7,6 +7,7 @@ import { DocTopic } from '../../../core/constants/doc-links';
 import { TranslatePipe } from '../../../core/i18n/translate.pipe';
 import { ApiService } from '../../../core/services/api.service';
 import { AuthService } from '../../../core/services/auth.service';
+import { PendingCountsService } from '../../../core/services/pending-counts.service';
 import { HelpLinkComponent } from '../../../shared/components/help-link/help-link.component';
 import { hasHeaderActions } from '../../../shared/utils/tab-header';
 
@@ -29,6 +30,7 @@ import { hasHeaderActions } from '../../../shared/utils/tab-header';
 export class RulesPageComponent {
   private readonly api = inject(ApiService);
   private readonly auth = inject(AuthService);
+  private readonly pendingCounts = inject(PendingCountsService);
   private readonly router = inject(Router);
 
   private readonly url = toSignal(
@@ -53,7 +55,8 @@ export class RulesPageComponent {
 
   /** OpenGrep rules proposed by agents and waiting for a decision (only rules.manage decides). */
   readonly pendingProposals = rxResource({
-    params: () => this.auth.can('rules.manage') || undefined,
+    params: () =>
+      this.auth.can('rules.manage') ? { changes: this.pendingCounts.version() } : undefined,
     stream: () => this.api.opengrepProposals(),
   });
 }
