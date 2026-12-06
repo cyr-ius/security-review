@@ -54,8 +54,10 @@ variable du serveur MCP, est obsolète : encore lue avec un avertissement, elle 
   des agents qui appellent souvent `scan_code` ne font jamais attendre les scans du dépôt des pipelines.
   Les deux réserves s'additionnent : dimensionnez l'hôte pour
   (`SECREVIEW_OPENGREP_MAX_CONCURRENT_SCANS` + `SECREVIEW_OPENGREP_MAX_CONCURRENT_FRAGMENT_SCANS`)
-  scans simultanés, chacun avec `SECREVIEW_OPENGREP_JOBS` cœurs et `SECREVIEW_OPENGREP_MAX_MEMORY_MB`
-  Mio (gardez une limite de mémoire).
+  scans simultanés : un scan du dépôt avec `SECREVIEW_OPENGREP_JOBS` cœurs et
+  `SECREVIEW_OPENGREP_MAX_MEMORY_MB` Mio, un fragment (un petit fichier) avec un cœur et
+  `SECREVIEW_OPENGREP_FRAGMENT_MAX_MEMORY_MB` Mio (gardez une limite de mémoire). Par défaut :
+  2 Gio + 4 × 512 Mio = 4 Gio.
 
 ## Image Docker
 
@@ -83,6 +85,7 @@ règle, `scan-code` n'exécute que le scanner intégré. Variables d'environneme
 | `SECREVIEW_OPENGREP_MAX_CONCURRENT_FRAGMENT_SCANS` | `4` | Fragments de [`scan_code`](#scans-de-fragments-scan_code) scannés par OpenGrep en même temps, dans leurs propres créneaux pour que les agents ne prennent jamais ceux des scans du dépôt (`503` au-delà : le serveur MCP scanne avec ses règles) ; `0` : les fragments ne sont scannés qu'avec les règles |
 | `SECREVIEW_OPENGREP_JOBS` | `2` | Cœurs utilisés par un scan OpenGrep (`--jobs`) |
 | `SECREVIEW_OPENGREP_MAX_MEMORY_MB` | `2048` | Mémoire en Mio d'un scan OpenGrep (`--max-memory`, `0` : sans limite) |
+| `SECREVIEW_OPENGREP_FRAGMENT_MAX_MEMORY_MB` | `512` | Mémoire en Mio d'un fragment de [`scan_code`](#scans-de-fragments-scan_code), scanné sur un seul cœur (`--max-memory`, `0` : sans limite) |
 | `SECREVIEW_OPENGREP_TAINT_INTRAFILE` | `true` | Suit le flux de données à travers les fonctions d'un même fichier (`--taint-intrafile`, environ 10 à 30 % plus long) ; `false` pour un exécutable OpenGrep plus ancien qui ne connaît pas l'option |
 
 Les [règles par défaut](#regles-par-defaut) sont installées en base au démarrage, ou par

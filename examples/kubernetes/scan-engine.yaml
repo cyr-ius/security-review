@@ -79,7 +79,8 @@ spec:
           resources:
             # One OpenGrep scan of a codebase at a time (SECREVIEW_OPENGREP_MAX_CONCURRENT_SCANS),
             # 2 cores (SECREVIEW_OPENGREP_JOBS) and 2 GiB (SECREVIEW_OPENGREP_MAX_MEMORY_MB), plus
-            # four small scan_code fragments (SECREVIEW_OPENGREP_MAX_CONCURRENT_FRAGMENT_SCANS)
+            # four small scan_code fragments (SECREVIEW_OPENGREP_MAX_CONCURRENT_FRAGMENT_SCANS),
+            # one core and 512 MiB each (SECREVIEW_OPENGREP_FRAGMENT_MAX_MEMORY_MB): 4 GiB in all
             requests:
               cpu: "2"
               memory: 1Gi

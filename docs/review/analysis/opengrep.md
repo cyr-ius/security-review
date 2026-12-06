@@ -51,8 +51,10 @@ deprecated: still read with a warning, it takes precedence.
   agents that call `scan_code` many times never make the codebase scans of the pipelines wait.
   The two pools add up: size the host for
   (`SECREVIEW_OPENGREP_MAX_CONCURRENT_SCANS` + `SECREVIEW_OPENGREP_MAX_CONCURRENT_FRAGMENT_SCANS`)
-  scans at once, each with `SECREVIEW_OPENGREP_JOBS` cores and `SECREVIEW_OPENGREP_MAX_MEMORY_MB`
-  MiB (keep a memory limit).
+  scans at once: a codebase scan with `SECREVIEW_OPENGREP_JOBS` cores and
+  `SECREVIEW_OPENGREP_MAX_MEMORY_MB` MiB, a fragment (one small file) with one core and
+  `SECREVIEW_OPENGREP_FRAGMENT_MAX_MEMORY_MB` MiB (keep a memory limit). By default:
+  2 GiB + 4 × 512 MiB = 4 GiB.
 
 ## Docker image
 
@@ -80,6 +82,7 @@ without any rule, `scan-code` runs the built-in scanner only. Environment variab
 | `SECREVIEW_OPENGREP_MAX_CONCURRENT_FRAGMENT_SCANS` | `4` | Fragments of [`scan_code`](#fragment-scans-scan_code) scanned with OpenGrep at the same time, in their own slots so that the agents never take those of the codebase scans (`503` beyond: the MCP server scans with its rules); `0`: fragments are scanned with the rules only |
 | `SECREVIEW_OPENGREP_JOBS` | `2` | Cores used by one OpenGrep scan (`--jobs`) |
 | `SECREVIEW_OPENGREP_MAX_MEMORY_MB` | `2048` | Memory in MiB of one OpenGrep scan (`--max-memory`, `0`: no limit) |
+| `SECREVIEW_OPENGREP_FRAGMENT_MAX_MEMORY_MB` | `512` | Memory in MiB of one [`scan_code`](#fragment-scans-scan_code) fragment, scanned on a single core (`--max-memory`, `0`: no limit) |
 | `SECREVIEW_OPENGREP_TAINT_INTRAFILE` | `true` | Follow the data flow through the functions of a same file (`--taint-intrafile`, about 10 to 30 % longer); `false` for an older OpenGrep executable that lacks the option |
 
 The [default rules](#default-rules) are installed in the database at start-up, or by

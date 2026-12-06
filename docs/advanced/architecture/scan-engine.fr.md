@@ -206,9 +206,10 @@ Les scans envoyés aux moteurs sont comptés par `secreview_scan_engine_requests
 ## Dimensionnement
 
 Chaque moteur exécute `SECREVIEW_OPENGREP_MAX_CONCURRENT_SCANS` scans de dépôt et
-`SECREVIEW_OPENGREP_MAX_CONCURRENT_FRAGMENT_SCANS` fragments en même temps, chacun avec
-`SECREVIEW_OPENGREP_JOBS` cœurs et `SECREVIEW_OPENGREP_MAX_MEMORY_MB` de mémoire : ajoutez des
-réplicas plutôt que d'augmenter ces valeurs. Un moteur ne garde aucun état : on peut ajouter ou
+`SECREVIEW_OPENGREP_MAX_CONCURRENT_FRAGMENT_SCANS` fragments en même temps : un scan de dépôt
+avec `SECREVIEW_OPENGREP_JOBS` cœurs et `SECREVIEW_OPENGREP_MAX_MEMORY_MB` de mémoire, un fragment
+avec un cœur et `SECREVIEW_OPENGREP_FRAGMENT_MAX_MEMORY_MB` (4 Gio en tout par défaut). Ajoutez
+des réplicas plutôt que d'augmenter ces valeurs. Un moteur ne garde aucun état : on peut ajouter ou
 retirer des réplicas à tout moment (chaque nouveau réplica s'enrôle, un réplica disparu ne reçoit
 plus de scans 90 secondes après son dernier battement de cœur). Chaque scan coûte au serveur
 Controller deux requêtes courtes (`304` si les règles n'ont pas changé).

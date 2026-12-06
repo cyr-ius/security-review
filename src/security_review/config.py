@@ -594,6 +594,9 @@ class Settings(BaseSettings):
     opengrep_max_concurrent_fragment_scans: int = Field(default=4, ge=0, le=64)
     opengrep_jobs: int = Field(default=2, ge=1, le=256)
     opengrep_max_memory_mb: int = Field(default=2048, ge=0)
+    # Memory (MiB, 0: no limit) of one scan_code fragment, scanned on a single core: the
+    # fragment slots add up beside a codebase scan (2 GiB + 4 x 512 MiB by default)
+    opengrep_fragment_max_memory_mb: int = Field(default=512, ge=0)
     # Follow taint through the functions of a same file (--taint-intrafile of OpenGrep):
     # fewer false positives when a helper returns a constant, more findings when it passes the
     # request value on. Disable it for an older OpenGrep executable that lacks the option.

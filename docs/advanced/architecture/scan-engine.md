@@ -197,9 +197,10 @@ The scans sent to the engines are counted by `secreview_scan_engine_requests_tot
 ## Sizing
 
 Each engine runs `SECREVIEW_OPENGREP_MAX_CONCURRENT_SCANS` codebase scans and
-`SECREVIEW_OPENGREP_MAX_CONCURRENT_FRAGMENT_SCANS` fragments at the same time, each with
-`SECREVIEW_OPENGREP_JOBS` cores and `SECREVIEW_OPENGREP_MAX_MEMORY_MB` of memory: add replicas
-rather than raising these values. An engine keeps no state: replicas can be added or removed at
+`SECREVIEW_OPENGREP_MAX_CONCURRENT_FRAGMENT_SCANS` fragments at the same time: a codebase scan
+with `SECREVIEW_OPENGREP_JOBS` cores and `SECREVIEW_OPENGREP_MAX_MEMORY_MB` of memory, a fragment
+with one core and `SECREVIEW_OPENGREP_FRAGMENT_MAX_MEMORY_MB` (4 GiB in all by default). Add
+replicas rather than raising these values. An engine keeps no state: replicas can be added or removed at
 any time (each new one enrolls, one gone stops receiving scans 90 seconds after its last
 heartbeat). Each scan costs the Controller server two short requests (`304` when the rules did
 not change).
