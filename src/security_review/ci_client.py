@@ -38,6 +38,7 @@ import shlex
 import ssl
 import subprocess
 import sys
+import time
 import urllib.error
 import urllib.request
 from collections.abc import Callable
@@ -56,6 +57,10 @@ MAX_RESPONSE_BYTES = 64 * 1024 * 1024
 MAX_DEPENDENCY_FILE_BYTES = 50 * 1024 * 1024
 # Bound of the error messages taken from the controller
 MAX_ERROR_CHARS = 500
+# Retries of a request refused as busy (503 with Retry-After: every OpenGrep slot or scan engine
+# taken), and the longest wait between two of them in seconds, whatever Retry-After asks
+DEFAULT_BUSY_RETRIES = 3
+MAX_BUSY_WAIT_SECONDS = 60.0
 # Plain HTTP is only accepted to these hosts (the token travels in the request)
 LOOPBACK_HOSTS = ("127.0.0.1", "localhost", "::1")
 SEVERITIES = ["info", "low", "medium", "high", "critical"]
@@ -74,12 +79,17 @@ _REFUSAL_HINTS = {
     "triager or admin; scans: role ci or admin)",
     404: "unknown project or report, or outside the projects of the token",
     413: "request too large for the controller (SECREVIEW_MAX_SCAN_REQUEST_MB): exclude files",
-    503: "authentication is not configured on the controller",
+    503: "the controller is unavailable (stopped, restarting or unreachable behind the reverse "
+    "proxy), or its authentication is not configured",
 }
+# Explanation of a 503 with Retry-After: the scan may succeed a moment later
+_BUSY_HINT = "OpenGrep or the scan engines are busy with other scans; retry later"
 
 # Sends a request (method, URL, headers, JSON body or None) and returns (HTTP status, content
-# type, body); tests replace it
-Fetch = Callable[[str, str, dict[str, str], bytes | None], tuple[int, str, bytes]]
+# type, body, Retry-After header or None); tests replace it
+Fetch = Callable[[str, str, dict[str, str], bytes | None], tuple[int, str, bytes, str | None]]
+# Wait between two tries of a busy controller; replaced by the tests
+_sleep = time.sleep
 
 
 class _NoRedirect(urllib.request.HTTPRedirectHandler):
@@ -122,8 +132,8 @@ def urllib_fetch(cafile: str | None = None, timeout: float = DEFAULT_TIMEOUT) ->
 
     def fetch(
         method: str, url: str, headers: dict[str, str], body: bytes | None
-    ) -> tuple[int, str, bytes]:
-        """Send a request and return its status, content type and bounded body."""
+    ) -> tuple[int, str, bytes, str | None]:
+        """Send a request and return its status, content type, bounded body and Retry-After."""
         request = urllib.request.Request(url, data=body, headers=headers, method=method)
         try:
             with opener.open(request, timeout=timeout) as response:
@@ -131,11 +141,18 @@ def urllib_fetch(cafile: str | None = None, timeout: float = DEFAULT_TIMEOUT) ->
                     response.status,
                     response.headers.get("Content-Type", ""),
                     response.read(MAX_RESPONSE_BYTES + 1),
+                    None,
                 )
         except urllib.error.HTTPError as exc:
             with exc:
                 body = exc.read(MAX_RESPONSE_BYTES + 1)
-            return exc.code, exc.headers.get("Content-Type", "") if exc.headers else "", body
+            headers = exc.headers
+            return (
+                exc.code,
+                headers.get("Content-Type", "") if headers else "",
+                body,
+                headers.get("Retry-After") if headers else None,
+            )
         except (urllib.error.URLError, OSError) as exc:
             # The message never holds the token: it is only in the request headers
             reason = getattr(exc, "reason", exc)
@@ -159,6 +176,16 @@ def _error_detail(body: bytes) -> str:
     return str(detail)[:MAX_ERROR_CHARS]
 
 
+def _busy_wait(retry_after: str | None) -> float | None:
+    """Seconds to wait before retrying a 503 with ``retry_after`` (bounded by
+    MAX_BUSY_WAIT_SECONDS), None when the header is missing or not a number of seconds."""
+    try:
+        delay = float(int((retry_after or "").strip()))
+    except ValueError:
+        return None
+    return min(delay, MAX_BUSY_WAIT_SECONDS) if delay >= 0 else None
+
+
 def call(
     controller_url: str,
     route: str,
@@ -167,11 +194,14 @@ def call(
     fetch: Fetch,
     allow_http: bool = False,
     payload: dict | None = None,
+    busy_retries: int = 0,
 ) -> tuple[str, bytes]:
     """Call a pipeline route and return the content type and body of a successful answer.
 
     ``payload`` is sent as a JSON body with a POST request (the scans), otherwise the route is
-    read with a GET request.
+    read with a GET request. A 503 with Retry-After (OpenGrep or the scan engines busy) is sent
+    again up to ``busy_retries`` times, after the delay it asks for (at most
+    MAX_BUSY_WAIT_SECONDS): the controller gives back a scan ticket refused this way.
 
     Raises:
         ValueError: Invalid URL, unreachable controller, refused request or oversized answer.
@@ -189,13 +219,28 @@ def call(
     if payload is not None:
         headers["Content-Type"] = "application/json"
         data = json.dumps(payload).encode("utf-8")
-    status, content_type, body = fetch("GET" if data is None else "POST", url, headers, data)
-    if len(body) > MAX_RESPONSE_BYTES:
-        raise ValueError(f"Answer of {route} too large (> {MAX_RESPONSE_BYTES} bytes)")
-    if status != 200:
-        detail = _error_detail(body) or _REFUSAL_HINTS.get(status, "no detail")
-        raise ValueError(f"The controller refused the request ({status}): {detail}")
-    return content_type, body
+    method = "GET" if data is None else "POST"
+    for attempt in range(busy_retries + 1):
+        status, content_type, body, retry_after = fetch(method, url, headers, data)
+        if len(body) > MAX_RESPONSE_BYTES:
+            raise ValueError(f"Answer of {route} too large (> {MAX_RESPONSE_BYTES} bytes)")
+        if status == 200:
+            return content_type, body
+        wait = _busy_wait(retry_after) if status == 503 else None
+        if wait is None or attempt == busy_retries:
+            break
+        print(
+            f"warning: the controller is busy, {route} retried in {wait:g}s "
+            f"({attempt + 1}/{busy_retries})",
+            file=sys.stderr,
+        )
+        _sleep(wait)
+    busy = status == 503 and _busy_wait(retry_after) is not None
+    hint = _BUSY_HINT if busy else _REFUSAL_HINTS.get(status, "no detail")
+    detail = _error_detail(body) or hint
+    if busy and busy_retries:
+        detail = f"{detail} (still busy after {busy_retries} retries, see --busy-retries)"
+    raise ValueError(f"The controller refused the request ({status}): {detail}")
 
 
 def printable(text: str) -> str:
@@ -1037,6 +1082,16 @@ def _parser() -> argparse.ArgumentParser:
     common.add_argument(
         "--timeout", type=float, default=DEFAULT_TIMEOUT, help="seconds (default: 60)"
     )
+    common.add_argument(
+        "--busy-retries",
+        type=int,
+        choices=range(0, 11),
+        default=DEFAULT_BUSY_RETRIES,
+        metavar="N",
+        help="retries of a scan refused because OpenGrep or the scan engines are busy (503), "
+        f"after the delay the controller asks for, at most {MAX_BUSY_WAIT_SECONDS:g}s "
+        f"(0 to 10, default: {DEFAULT_BUSY_RETRIES})",
+    )
 
     parser = argparse.ArgumentParser(
         prog="security-review-ci",
@@ -1260,7 +1315,9 @@ def main(argv: list[str] | None = None, fetch: Fetch | None = None) -> int:
 
         def send(route: str, payload: dict) -> bytes:
             """POST a scan request to the controller and return the answer."""
-            return call(args.url, route, {}, token, fetch, args.allow_http, payload)[1]
+            return call(
+                args.url, route, {}, token, fetch, args.allow_http, payload, args.busy_retries
+            )[1]
 
         if args.command == "scan-code":
             return _scan_code(args, send)

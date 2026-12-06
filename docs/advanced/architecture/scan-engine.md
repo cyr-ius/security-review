@@ -188,7 +188,8 @@ the REST API: only refused ones (an invalid access token) count.
 | Files above the bounds of the engine | `422` with the reason |
 
 For a `scan_code` fragment, a `503` makes the MCP server scan with its own rules, as when the
-Controller server cannot answer.
+Controller server cannot answer. `security-review-ci` retries a scan refused with `503` and
+`Retry-After` (`--busy-retries`, see [Pipeline client](ci.md)).
 
 The scans sent to the engines are counted by `secreview_scan_engine_requests_total` (see
 [Prometheus metrics](../../reference/metrics.md)).

@@ -64,7 +64,14 @@ Toutes leurs options : [Ligne de commande](../../reference/cli.md#security-revie
 
 Options communes (sauf `guard`) : `--url` (par défaut `SECREVIEW_CONTROLLER_URL`), `--token-stdin` (lit le
 jeton sur l'entrée standard au lieu de `SECREVIEW_CI_TOKEN`), `--cafile` (CA du certificat du
-serveur Controller), `--allow-http`, `--timeout` (secondes, 60 par défaut).
+serveur Controller), `--allow-http`, `--timeout` (secondes, 60 par défaut), `--busy-retries`
+(3 par défaut).
+
+Quand tous les créneaux OpenGrep ou tous les moteurs de scan sont pris, le serveur Controller
+refuse un scan avec `503` et `Retry-After` : le client le renvoie jusqu'à `--busy-retries` fois,
+après le délai demandé (60 secondes au plus), et un ticket de scan de `start_codebase_scan` reste
+valable pour ces tentatives. Un `503` sans `Retry-After` n'est pas renvoyé : le serveur Controller
+est arrêté, injoignable derrière le reverse proxy, ou sans authentification configurée.
 
 - Le jeton n'est jamais accepté sur la ligne de commande (liste des processus, journal du job)
   et n'apparaît jamais dans un message d'erreur.

@@ -197,7 +197,8 @@ les requêtes refusées (jeton d'accès invalide) comptent.
 | Fichiers au-delà des limites du moteur | `422` avec le motif |
 
 Pour un fragment de `scan_code`, un `503` fait scanner le serveur MCP avec ses propres règles,
-comme lorsque le serveur Controller ne peut pas répondre.
+comme lorsque le serveur Controller ne peut pas répondre. `security-review-ci` renvoie un scan
+refusé avec `503` et `Retry-After` (`--busy-retries`, voir [Client de pipeline](ci.md)).
 
 Les scans envoyés aux moteurs sont comptés par `secreview_scan_engine_requests_total` (voir
 [Métriques Prometheus](../../reference/metrics.md)).

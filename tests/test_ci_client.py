@@ -18,9 +18,11 @@ from security_review import ci_client, http_server, web_api
 from security_review.auth import token_store
 from security_review.config import get_settings
 from security_review.deps import advisories
+from security_review.engines.opengrep import OpenGrepBusyError
 from security_review.http_server import Role
 from security_review.reports import services
 from security_review.storage.models import FindingCreate, Severity
+from security_review.web_api import ci_routes
 
 URL = "http://127.0.0.1"
 MODULE = Path(ci_client.__file__)
@@ -57,9 +59,14 @@ def fetch_from(client: TestClient) -> ci_client.Fetch:
 
     def fetch(
         method: str, url: str, headers: dict[str, str], body: bytes | None
-    ) -> tuple[int, str, bytes]:
+    ) -> tuple[int, str, bytes, str | None]:
         response = client.request(method, url, headers=headers, content=body)
-        return response.status_code, response.headers.get("content-type", ""), response.content
+        return (
+            response.status_code,
+            response.headers.get("content-type", ""),
+            response.content,
+            response.headers.get("retry-after"),
+        )
 
     return fetch
 
@@ -536,6 +543,47 @@ def test_scan_code_too_large_request_is_explained(
     assert run(controller, monkeypatch, argv, ci_token) == 2
     error = json.loads(capsys.readouterr().err)["error"]
     assert "(413)" in error and "SECREVIEW_MAX_SCAN_REQUEST_MB" in error
+
+
+def busy_controller(monkeypatch, busy_answers: int) -> list[float]:
+    """Make the controller refuse the first ``busy_answers`` code scans as busy (503 with
+    Retry-After), and return the waits of the client."""
+    original = ci_routes._code_scan
+    calls = {"count": 0}
+
+    def code_scan(*args, **kwargs):
+        calls["count"] += 1
+        if calls["count"] <= busy_answers:
+            raise OpenGrepBusyError("OpenGrep is busy with other scans; retry later")
+        return original(*args, **kwargs)
+
+    waits: list[float] = []
+    monkeypatch.setattr(ci_routes, "_code_scan", code_scan)
+    monkeypatch.setattr(ci_client, "_sleep", waits.append)
+    return waits
+
+
+def test_scan_code_retries_a_busy_controller(controller, ci_token, monkeypatch, capsys, tmp_path):
+    waits = busy_controller(monkeypatch, busy_answers=2)
+    (tmp_path / "a.py").write_text("x = 1\n", encoding="utf-8")
+    argv = ["scan-code", str(tmp_path), "--no-git", "--project", "shop-api"]
+
+    assert run(controller, monkeypatch, argv, ci_token) == 0
+    # Retry-After of the controller (60 s), bounded by the client
+    assert waits == [ci_client.MAX_BUSY_WAIT_SECONDS] * 2
+    assert "busy" in capsys.readouterr().err
+
+
+def test_scan_code_still_busy_is_explained(controller, ci_token, monkeypatch, capsys, tmp_path):
+    waits = busy_controller(monkeypatch, busy_answers=10)
+    (tmp_path / "a.py").write_text("x = 1\n", encoding="utf-8")
+    argv = ["scan-code", str(tmp_path), "--no-git", "--project", "shop-api", "--busy-retries", "1"]
+
+    assert run(controller, monkeypatch, argv, ci_token) == 2
+    assert len(waits) == 1
+    error = json.loads(capsys.readouterr().err.splitlines()[-1])["error"]
+    assert "(503)" in error and "busy" in error and "--busy-retries" in error
+    assert "authentication" not in error
 
 
 def test_scan_code_of_a_missing_directory_is_a_usage_error(
