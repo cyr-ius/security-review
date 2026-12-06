@@ -21,6 +21,7 @@ import {
 } from '../../../core/models/api.models';
 import { ApiService } from '../../../core/services/api.service';
 import { AuthService } from '../../../core/services/auth.service';
+import { PendingCountsService } from '../../../core/services/pending-counts.service';
 import { ProjectMembersComponent } from '../project-members/project-members.component';
 import { RefreshButtonComponent } from '../../../shared/components/refresh-button/refresh-button.component';
 import { SeverityBadgeComponent } from '../../../shared/components/severity-badge/severity-badge.component';
@@ -63,6 +64,7 @@ export class ProjectListComponent {
   private readonly api = inject(ApiService);
   private readonly i18n = inject(I18nService);
   private readonly auth = inject(AuthService);
+  private readonly pendingCounts = inject(PendingCountsService);
   /** Modal dialog hosting the creation form. */
   private readonly createDialog = viewChild<ElementRef<HTMLDialogElement>>('createDialog');
   /** Modal dialog hosting the rename form. */
@@ -306,6 +308,8 @@ export class ProjectListComponent {
     } finally {
       this.deciding.set(false);
       this.reload();
+      // The badge of the Projects entry in the sidebar counts the requests left
+      this.pendingCounts.changed();
     }
   }
 

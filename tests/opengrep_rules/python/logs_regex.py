@@ -9,6 +9,7 @@ from flask import Flask, request
 
 app = Flask(__name__)
 logger = logging.getLogger(__name__)
+MESSAGE = "failed login for %r"
 
 
 @app.get("/login")
@@ -24,6 +25,16 @@ def login():
     logger.warning("failed login for %r", repr(user))
     # ok: secreview.python.taint-log-injection
     logger.info("payload %s", json.dumps(user))
+    # ok: secreview.python.taint-log-injection
+    logger.warning("failed login for %r", user)
+    # ok: secreview.python.taint-log-injection
+    logger.warning("100%% refused for %r: %s", user, "conflict")
+    # ruleid: secreview.python.taint-log-injection
+    logger.warning("100%% refused for %r: %s", user, user)
+    # ruleid: secreview.python.taint-log-injection
+    logger.log(logging.WARNING, MESSAGE, user)
+    # ruleid: secreview.python.taint-log-injection
+    logger.warning("failed login for %s", user.replace("\r\n", " "))
     return "ok"
 
 

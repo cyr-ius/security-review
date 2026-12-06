@@ -60,6 +60,8 @@ Read by `security-review-mcp` only.
 | `SECREVIEW_MAX_MCP_REQUEST_MB` | `16` | Maximum size of a request of an authenticated MCP client on `/mcp` (`413` beyond); a client without a token, sent to the enrollment server, is bounded to 64 KiB |
 | `SECREVIEW_MCP_SCAN_CONTROLLER_URL` | — | Deprecated: set [`SECREVIEW_SCANCODE_DELEGATED`](#web-interface-and-sessions) on the Controller server instead. Still read, with a warning: root URL of the Controller server to which `scan_code` delegates its scan; takes precedence over the delegation stored by the Controller server. The Controller server only answers while its own delegation is on (`SECREVIEW_SCANCODE_DELEGATED` or the web interface): without it, `scan_code` falls back to the rules of the MCP server |
 | `SECREVIEW_MCP_SCAN_TIMEOUT_SECONDS` | `120` | Maximum duration of a delegated scan, OpenGrep included (1 to 7200); beyond, `scan_code` scans with the rules of the MCP server |
+| `SECREVIEW_MCP_SCAN_BUSY_RETRIES` | `2` | Times a delegated scan is sent again while every OpenGrep fragment slot of the Controller server is taken (`503` with `Retry-After`), 0 to 10; `0`: `scan_code` scans with the rules of the MCP server at once |
+| `SECREVIEW_MCP_SCAN_BUSY_WAIT_SECONDS` | `3` | Wait in seconds before each of these tries (0 to 60), shorter when `Retry-After` asks for less |
 
 ## Controller server
 
@@ -87,8 +89,8 @@ Read by `security-review-controller` only.
 |---|---|---|
 | `SECREVIEW_RATE_LIMIT_ENABLED` | `true` | Limit the requests of each client address to the REST API (`429` over the limit); counted in the database, shared by every replica |
 | `SECREVIEW_RATE_LIMIT_WINDOW_SECONDS` | `60` | Window of the limits, in seconds (1 to 3600) |
-| `SECREVIEW_RATE_LIMIT_MAX_REQUESTS` | `600` | Requests of an address to `/api/` per window |
-| `SECREVIEW_RATE_LIMIT_AUTH_MAX_REQUESTS` | `30` | Requests of an address to the login routes (`/api/v1/auth/`) per window |
+| `SECREVIEW_RATE_LIMIT_MAX_REQUESTS` | `600` | Requests of an address to `/api/` per window (the routes of the scan engines, `/api/v1/engine/`, are not counted) |
+| `SECREVIEW_RATE_LIMIT_AUTH_MAX_REQUESTS` | `30` | Requests of an address to the login routes (`/api/v1/auth/`) per window; also the refused requests (`401`, `403`) of an address to `/api/v1/engine/`, after which all its requests there get `429`: an authenticated scan engine is never limited |
 
 ### OIDC login
 
@@ -195,9 +197,10 @@ Engine of the Controller server for `scan-code`, disabled by default and skipped
 | `SECREVIEW_OPENGREP_RULES_DIR` | `/var/lib/secreview/rules/opengrep` | Working directory where the Controller server and the scan engines copy the OpenGrep rules of the database for OpenGrep (a cache: an `emptyDir` is enough, never shared between replicas); the rule files left there by a previous version are imported once into the database |
 | `SECREVIEW_OPENGREP_TIMEOUT_SECONDS` | `600` | Maximum duration of one scan (1 to 7200) |
 | `SECREVIEW_OPENGREP_MAX_CONCURRENT_SCANS` | `1` | Scans running at the same time in one Controller server process (`503` beyond) |
-| `SECREVIEW_OPENGREP_MAX_CONCURRENT_FRAGMENT_SCANS` | `1` | Fragments of `scan_code` [delegated by the MCP server](../review/analysis/opengrep.md#fragment-scans-scan_code) scanned at the same time, in their own slots (`503` beyond); `0`: rules only for the fragments |
+| `SECREVIEW_OPENGREP_MAX_CONCURRENT_FRAGMENT_SCANS` | `4` | Fragments of `scan_code` [delegated by the MCP server](../review/analysis/opengrep.md#fragment-scans-scan_code) scanned at the same time, in their own slots (`503` beyond); `0`: rules only for the fragments |
 | `SECREVIEW_OPENGREP_JOBS` | `2` | Cores used by one scan |
 | `SECREVIEW_OPENGREP_MAX_MEMORY_MB` | `2048` | Memory in MiB of one scan (`0`: no limit) |
+| `SECREVIEW_OPENGREP_FRAGMENT_MAX_MEMORY_MB` | `512` | Memory in MiB of one `scan_code` fragment, scanned on a single core (`0`: no limit) |
 | `SECREVIEW_OPENGREP_TAINT_INTRAFILE` | `true` | Follow the data flow through the functions of a same file (`--taint-intrafile`); `false` for an older OpenGrep executable that lacks the option |
 | `SECREVIEW_OPENGREP_MAX_PENDING_PROPOSALS` | `100` | MCP server: OpenGrep rules proposed by agents (`propose_opengrep_rule`) and waiting for a decision at the same time; a new proposal is refused beyond |
 

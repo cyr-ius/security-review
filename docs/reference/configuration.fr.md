@@ -61,6 +61,8 @@ Lues par `security-review-mcp` uniquement.
 | `SECREVIEW_MAX_MCP_REQUEST_MB` | `16` | Taille maximale d'une requête d'un client MCP authentifié sur `/mcp` (`413` au-delà) ; un client sans jeton, dirigé vers le serveur d'enrôlement, est borné à 64 Kio |
 | `SECREVIEW_MCP_SCAN_CONTROLLER_URL` | — | Obsolète : définissez plutôt [`SECREVIEW_SCANCODE_DELEGATED`](#interface-web-et-sessions) sur le serveur Controller. Encore lue, avec un avertissement : URL racine du serveur Controller à qui `scan_code` délègue son scan ; prioritaire sur la délégation enregistrée par le serveur Controller. Le serveur Controller ne répond que si sa propre délégation est activée (`SECREVIEW_SCANCODE_DELEGATED` ou l'interface web) : sinon, `scan_code` revient aux règles du serveur MCP |
 | `SECREVIEW_MCP_SCAN_TIMEOUT_SECONDS` | `120` | Durée maximale d'un scan délégué, OpenGrep compris (1 à 7200) ; au-delà, `scan_code` scanne avec les règles du serveur MCP |
+| `SECREVIEW_MCP_SCAN_BUSY_RETRIES` | `2` | Nombre de nouveaux envois d'un scan délégué tant que tous les créneaux OpenGrep des fragments du serveur Controller sont pris (`503` avec `Retry-After`), de 0 à 10 ; `0` : `scan_code` scanne aussitôt avec les règles du serveur MCP |
+| `SECREVIEW_MCP_SCAN_BUSY_WAIT_SECONDS` | `3` | Attente en secondes avant chacun de ces envois (0 à 60), plus courte quand `Retry-After` demande moins |
 
 ## Serveur Controller
 
@@ -88,8 +90,8 @@ Lues par `security-review-controller` uniquement.
 |---|---|---|
 | `SECREVIEW_RATE_LIMIT_ENABLED` | `true` | Limiter les requêtes de chaque adresse cliente vers l'API REST (`429` au-delà) ; comptées en base, partagées par toutes les réplicas |
 | `SECREVIEW_RATE_LIMIT_WINDOW_SECONDS` | `60` | Fenêtre des limites, en secondes (1 à 3600) |
-| `SECREVIEW_RATE_LIMIT_MAX_REQUESTS` | `600` | Requêtes d'une adresse vers `/api/` par fenêtre |
-| `SECREVIEW_RATE_LIMIT_AUTH_MAX_REQUESTS` | `30` | Requêtes d'une adresse vers les routes de connexion (`/api/v1/auth/`) par fenêtre |
+| `SECREVIEW_RATE_LIMIT_MAX_REQUESTS` | `600` | Requêtes d'une adresse vers `/api/` par fenêtre (les routes des moteurs de scan, `/api/v1/engine/`, ne sont pas comptées) |
+| `SECREVIEW_RATE_LIMIT_AUTH_MAX_REQUESTS` | `30` | Requêtes d'une adresse vers les routes de connexion (`/api/v1/auth/`) par fenêtre ; aussi les requêtes refusées (`401`, `403`) d'une adresse vers `/api/v1/engine/`, au-delà desquelles toutes ses requêtes y reçoivent `429` : un moteur de scan authentifié n'est jamais limité |
 
 ### Connexion OIDC
 
@@ -196,9 +198,10 @@ Moteur du serveur Controller pour `scan-code`, désactivé par défaut et ignor�
 | `SECREVIEW_OPENGREP_RULES_DIR` | `/var/lib/secreview/rules/opengrep` | Répertoire de travail où le serveur Controller et les moteurs de scan copient pour OpenGrep les règles OpenGrep de la base (un cache : un `emptyDir` suffit, jamais partagé entre réplicas) ; les fichiers de règles laissés là par une version précédente sont importés une fois en base |
 | `SECREVIEW_OPENGREP_TIMEOUT_SECONDS` | `600` | Durée maximale d'un scan (1 à 7200) |
 | `SECREVIEW_OPENGREP_MAX_CONCURRENT_SCANS` | `1` | Scans simultanés dans un processus du serveur Controller (`503` au-delà) |
-| `SECREVIEW_OPENGREP_MAX_CONCURRENT_FRAGMENT_SCANS` | `1` | Fragments de `scan_code` [délégués par le serveur MCP](../review/analysis/opengrep.md#scans-de-fragments-scan_code) scannés en même temps, dans leurs propres créneaux (`503` au-delà) ; `0` : règles seules pour les fragments |
+| `SECREVIEW_OPENGREP_MAX_CONCURRENT_FRAGMENT_SCANS` | `4` | Fragments de `scan_code` [délégués par le serveur MCP](../review/analysis/opengrep.md#scans-de-fragments-scan_code) scannés en même temps, dans leurs propres créneaux (`503` au-delà) ; `0` : règles seules pour les fragments |
 | `SECREVIEW_OPENGREP_JOBS` | `2` | Cœurs utilisés par un scan |
 | `SECREVIEW_OPENGREP_MAX_MEMORY_MB` | `2048` | Mémoire en Mio d'un scan (`0` : sans limite) |
+| `SECREVIEW_OPENGREP_FRAGMENT_MAX_MEMORY_MB` | `512` | Mémoire en Mio d'un fragment de `scan_code`, scanné sur un seul cœur (`0` : sans limite) |
 | `SECREVIEW_OPENGREP_TAINT_INTRAFILE` | `true` | Suit le flux de données à travers les fonctions d'un même fichier (`--taint-intrafile`) ; `false` pour un exécutable OpenGrep plus ancien qui ne connaît pas l'option |
 | `SECREVIEW_OPENGREP_MAX_PENDING_PROPOSALS` | `100` | Serveur MCP : règles OpenGrep proposées par les agents (`propose_opengrep_rule`) en attente de décision en même temps ; une nouvelle proposition est refusée au-delà |
 

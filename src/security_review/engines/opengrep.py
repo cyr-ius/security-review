@@ -200,7 +200,9 @@ def scan_files(
     engines.opengrep_snapshots); without it, OpenGrep has no rule to run.
 
     A ``fragment`` of scan_code takes a slot of SECREVIEW_OPENGREP_MAX_CONCURRENT_FRAGMENT_SCANS,
-    so that the agents never use the slots of the codebase scans of the pipelines.
+    so that the agents never use the slots of the codebase scans of the pipelines. It is one
+    small file: it runs on one core and within SECREVIEW_OPENGREP_FRAGMENT_MAX_MEMORY_MB, so
+    that the fragments scanned at the same time fit beside a codebase scan.
 
     Without any YAML rule installed there is nothing to run: the engine is skipped, so that it
     can be enabled before an administrator adds rules.
@@ -245,9 +247,13 @@ def scan_files(
                 "--config",
                 str(rules_dir),
                 "--jobs",
-                str(settings.opengrep_jobs),
+                "1" if fragment else str(settings.opengrep_jobs),
                 "--max-memory",
-                str(settings.opengrep_max_memory_mb),
+                str(
+                    settings.opengrep_fragment_max_memory_mb
+                    if fragment
+                    else settings.opengrep_max_memory_mb
+                ),
                 *(["--taint-intrafile"] if settings.opengrep_taint_intrafile else []),
                 str(workspace),
             ]

@@ -79,7 +79,9 @@ sert qu'à une [tâche de migration dédiée](../advanced/database.md#tache-de-m
 Options acceptées par toutes les sous-commandes, sauf `guard` :
 
 `--project P` (obligatoire), `--url URL` (par défaut `SECREVIEW_CONTROLLER_URL`), `--token-stdin`
-(par défaut : `SECREVIEW_CI_TOKEN`), `--cafile CA`, `--allow-http`, `--timeout S`.
+(par défaut : `SECREVIEW_CI_TOKEN`), `--cafile CA`, `--allow-http`, `--timeout S`, `--busy-retries N`
+(nouvelles tentatives d'un scan refusé parce que le serveur Controller est occupé, `503` avec
+`Retry-After` ; de 0 à 10, 3 par défaut).
 
 Sans argument, `security-review-ci` affiche son aide et sort avec le code `2`.
 

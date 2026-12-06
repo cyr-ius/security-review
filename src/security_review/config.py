@@ -589,10 +589,14 @@ class Settings(BaseSettings):
     opengrep_max_concurrent_scans: int = Field(default=1, ge=1, le=64)
     # Fragments of scan_code delegated by the MCP server (SECREVIEW_MCP_SCAN_CONTROLLER_URL) scanned
     # with OpenGrep at the same time, in their own slots (503 beyond: the MCP server then scans
-    # with its rules); 0: the fragments are scanned with the rules only
-    opengrep_max_concurrent_fragment_scans: int = Field(default=1, ge=0, le=64)
+    # with its rules); 0: the fragments are scanned with the rules only. A fragment is one small
+    # file scanned in seconds: agents call scan_code on several files at once
+    opengrep_max_concurrent_fragment_scans: int = Field(default=4, ge=0, le=64)
     opengrep_jobs: int = Field(default=2, ge=1, le=256)
     opengrep_max_memory_mb: int = Field(default=2048, ge=0)
+    # Memory (MiB, 0: no limit) of one scan_code fragment, scanned on a single core: the
+    # fragment slots add up beside a codebase scan (2 GiB + 4 x 512 MiB by default)
+    opengrep_fragment_max_memory_mb: int = Field(default=512, ge=0)
     # Follow taint through the functions of a same file (--taint-intrafile of OpenGrep):
     # fewer false positives when a helper returns a constant, more findings when it passes the
     # request value on. Disable it for an older OpenGrep executable that lacks the option.
@@ -615,6 +619,11 @@ class Settings(BaseSettings):
     mcp_scan_controller_url: str | None = None
     # Time limit of a delegated scan, OpenGrep included (seconds)
     mcp_scan_timeout_seconds: int = Field(default=120, ge=1, le=7200)
+    # Delegated scan sent again while every OpenGrep fragment slot of the controller is taken
+    # (503 with Retry-After), at most this many times (0: scan with the own rules at once), after
+    # this wait in seconds (less when Retry-After asks for less)
+    mcp_scan_busy_retries: int = Field(default=2, ge=0, le=10)
+    mcp_scan_busy_wait_seconds: float = Field(default=3, ge=0, le=60)
     # Controller only: validity of the single-use ticket of a codebase scan (MCP tool
     # start_codebase_scan, sent by the delegation of scan_code), with which security-review-ci
     # sends the files of the workstation to the code and dependency scans of one project

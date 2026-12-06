@@ -41,15 +41,20 @@ deprecated: still read with a warning, it takes precedence.
   rest of the REST API.
 - Without a caller token (stdio, open server), or when the Controller server does not answer
   (unreachable, busy OpenGrep, `SECREVIEW_MCP_SCAN_TIMEOUT_SECONDS` exceeded), `scan_code` scans with
-  the rules of the MCP server and gives the reason in `controller_error`.
+  the rules of the MCP server and gives the reason in `controller_error`. A busy OpenGrep (`503`
+  with `Retry-After`) is first retried: `SECREVIEW_MCP_SCAN_BUSY_RETRIES` times (2 by default),
+  `SECREVIEW_MCP_SCAN_BUSY_WAIT_SECONDS` apart (3 s), as a fragment scan frees its slot within
+  seconds; agents that call `scan_code` several times at once then get the OpenGrep rules too.
 - The call goes to the configured URL only, without proxy nor redirect, with a bounded answer; use an
   `https://` URL when the Controller server is not on the same private network.
 - The fragments have their own OpenGrep slots (`SECREVIEW_OPENGREP_MAX_CONCURRENT_FRAGMENT_SCANS`):
   agents that call `scan_code` many times never make the codebase scans of the pipelines wait.
   The two pools add up: size the host for
   (`SECREVIEW_OPENGREP_MAX_CONCURRENT_SCANS` + `SECREVIEW_OPENGREP_MAX_CONCURRENT_FRAGMENT_SCANS`)
-  scans at once, each with `SECREVIEW_OPENGREP_JOBS` cores and `SECREVIEW_OPENGREP_MAX_MEMORY_MB`
-  MiB (keep a memory limit).
+  scans at once: a codebase scan with `SECREVIEW_OPENGREP_JOBS` cores and
+  `SECREVIEW_OPENGREP_MAX_MEMORY_MB` MiB, a fragment (one small file) with one core and
+  `SECREVIEW_OPENGREP_FRAGMENT_MAX_MEMORY_MB` MiB (keep a memory limit). By default:
+  2 GiB + 4 × 512 MiB = 4 GiB.
 
 ## Docker image
 
@@ -74,9 +79,10 @@ without any rule, `scan-code` runs the built-in scanner only. Environment variab
 | `SECREVIEW_OPENGREP_RULES_DIR` | `/var/lib/secreview/rules/opengrep` | Working directory where the Controller server and the scan engines copy the OpenGrep rules of the database for OpenGrep (a cache: an `emptyDir` is enough, never shared between replicas); the rule files left there by a previous version are imported once into the database |
 | `SECREVIEW_OPENGREP_TIMEOUT_SECONDS` | `600` | Maximum duration of one OpenGrep scan |
 | `SECREVIEW_OPENGREP_MAX_CONCURRENT_SCANS` | `1` | OpenGrep scans running at the same time in one Controller server process; a scan beyond is refused with `503` and `Retry-After` |
-| `SECREVIEW_OPENGREP_MAX_CONCURRENT_FRAGMENT_SCANS` | `1` | Fragments of [`scan_code`](#fragment-scans-scan_code) scanned with OpenGrep at the same time, in their own slots so that the agents never take those of the codebase scans (`503` beyond: the MCP server scans with its rules); `0`: fragments are scanned with the rules only |
+| `SECREVIEW_OPENGREP_MAX_CONCURRENT_FRAGMENT_SCANS` | `4` | Fragments of [`scan_code`](#fragment-scans-scan_code) scanned with OpenGrep at the same time, in their own slots so that the agents never take those of the codebase scans (`503` beyond: the MCP server scans with its rules); `0`: fragments are scanned with the rules only |
 | `SECREVIEW_OPENGREP_JOBS` | `2` | Cores used by one OpenGrep scan (`--jobs`) |
 | `SECREVIEW_OPENGREP_MAX_MEMORY_MB` | `2048` | Memory in MiB of one OpenGrep scan (`--max-memory`, `0`: no limit) |
+| `SECREVIEW_OPENGREP_FRAGMENT_MAX_MEMORY_MB` | `512` | Memory in MiB of one [`scan_code`](#fragment-scans-scan_code) fragment, scanned on a single core (`--max-memory`, `0`: no limit) |
 | `SECREVIEW_OPENGREP_TAINT_INTRAFILE` | `true` | Follow the data flow through the functions of a same file (`--taint-intrafile`, about 10 to 30 % longer); `false` for an older OpenGrep executable that lacks the option |
 
 The [default rules](#default-rules) are installed in the database at start-up, or by
@@ -137,7 +143,7 @@ what a line-by-line pattern cannot see:
 
 | Language (directory) | Rules | Main checks |
 | --- | --- | --- |
-| Python (`python`) | 39 | Taint: SQL, NoSQL, command, argument injection, unsafe reflection, view/template selection, `eval`, SSRF, path, redirect, template, HTML (Flask, Django and FastAPI responses), XPath, LDAP, session (trust boundary), deserialization, mass assignment, regular expression (ReDoS), `str.format` template, log, Host header in e-mails (password reset links), mail headers; TLS, YAML, JWT, debug, CORS, archives, hashes, cookies, XXE, `random` for secrets, TLS 1.0/1.1, `requests` without timeout, `csrf_exempt`, secrets compared with `==`, FastAPI `SessionMiddleware` without `https_only` |
+| Python (`python`) | 39 | Taint: SQL, NoSQL, command, argument injection, unsafe reflection, view/template selection, `eval`, SSRF, path, redirect, template, HTML (Flask, Django and FastAPI responses), XPath, LDAP, session (trust boundary), deserialization, mass assignment, regular expression (ReDoS), `str.format` template, log (message or `%s` argument; `%r` is safe), Host header in e-mails (password reset links), mail headers; TLS, YAML, JWT, debug, CORS, archives, hashes, cookies, XXE, `random` for secrets, TLS 1.0/1.1, `requests` without timeout, `csrf_exempt`, secrets compared with `==`, FastAPI `SessionMiddleware` without `https_only` |
 | Java, Spring (`java`) | 41 | Taint: SQL/JPQL, command, argument injection, unsafe reflection, view/template selection, `ScriptEngine`/Groovy, path, SSRF, redirect, XSS, XPath, session (trust boundary), SpEL/OGNL, Velocity/FreeMarker, JNDI/LDAP, MongoDB queries, regular expression (ReDoS), response header (CRLF), log, Host header in e-mails (password reset links), mail headers; entity bound from the request and saved (mass assignment), deserialization, XXE (DOM, SAX, StAX), CSRF, trust-all TLS, host name, ciphers, hashes, cookies, Jackson, SnakeYAML, zip slip, `Random` for secrets, unverified JWT, TLS 1.0/1.1, `XMLDecoder`, XStream, CORS with any origin and credentials, secrets compared with `equals` |
 | JavaScript, TypeScript, Angular (`javascript`) | 32 | Taint: SQL, NoSQL, command, argument injection, unsafe reflection, view/template selection, deserialization, mass assignment, `eval`/`vm`, path, SSRF, redirect, XSS, RegExp, templates, prototype pollution, XPath, LDAP, log, DOM XSS from the URL or the route, Host header in e-mails (password reset links); `message` data read without checking its origin, `bypassSecurityTrust*`, TLS, CORS, JWT, cookies, crypto, XXE (`noent`), `Math.random` for secrets, `postMessage` to any origin, zip slip |
 | Go (`go`) | 23 | Taint: SQL, command, argument injection, unsafe reflection, path, SSRF, redirect, XSS, templates, LDAP, MongoDB, standard `log`, Host header in e-mails (password reset links); `InsecureSkipVerify`, zip slip, server timeouts, crypto, `math/rand` for secrets, unverified JWT, cookies, TLS 1.0/1.1, HTTP client without timeout, secrets compared with `==` |

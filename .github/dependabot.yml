@@ -21,6 +21,11 @@ updates:
     groups:
       angular:
         patterns: ["@angular/*", "@angular-devkit/*", "typescript", "zone.js"]
+    # @angular/build accepts a single TypeScript minor: a major TypeScript upgrade
+    # breaks `npm ci` until Angular supports it, so it is done by hand with `ng update`
+    ignore:
+      - dependency-name: "typescript"
+        update-types: ["version-update:semver-major"]
 
   # Python dependencies (pyproject.toml and uv.lock)
   - package-ecosystem: "uv"
@@ -40,3 +45,8 @@ updates:
     target-branch: "dev"
     schedule:
       interval: "weekly"
+    # A PostgreSQL major upgrade cannot reuse the existing data volume: it needs a
+    # documented migration (dump/restore or pg_upgrade), so it is done by hand
+    ignore:
+      - dependency-name: "postgres"
+        update-types: ["version-update:semver-major"]

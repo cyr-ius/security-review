@@ -11,7 +11,7 @@
   "features": {
     "ghcr.io/devcontainers-extra/features/prek:1": {},
     "ghcr.io/devcontainers-extra/features/uv:1": {},
-    "ghcr.io/devcontainers/features/node:2.1.1": {},
+    "ghcr.io/devcontainers/features/node:2.1.2": {},
     "ghcr.io/devcontainers/features/docker-in-docker:4": {
       "moby": false
     }
@@ -19,7 +19,10 @@
   // Same ports for the VS Code launch configurations and for docker compose
   "forwardPorts": [8000, 8080, 4200, 8001, "db:5432"],
   "portsAttributes": {
-    "db:5432": { "label": "PostgreSQL (secreview / secreview)", "onAutoForward": "silent" },
+    "db:5432": {
+      "label": "PostgreSQL (secreview / secreview)",
+      "onAutoForward": "silent"
+    },
     "8000": { "label": "MCP server (/mcp)", "onAutoForward": "notify" },
     "8080": { "label": "Controller (/ui, /api/v1)", "onAutoForward": "notify" },
     "4200": { "label": "Angular dev server", "onAutoForward": "silent" },

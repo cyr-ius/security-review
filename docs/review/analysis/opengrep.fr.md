@@ -43,15 +43,21 @@ variable du serveur MCP, est obsolète : encore lue avec un avertissement, elle 
   le reste de l'API REST.
 - Sans jeton d'appelant (stdio, serveur ouvert), ou quand le serveur Controller ne répond pas
   (injoignable, OpenGrep occupé, `SECREVIEW_MCP_SCAN_TIMEOUT_SECONDS` dépassé), `scan_code` scanne avec
-  les règles du serveur MCP et en donne la raison dans `controller_error`.
+  les règles du serveur MCP et en donne la raison dans `controller_error`. Un OpenGrep occupé (`503`
+  avec `Retry-After`) est d'abord réessayé : `SECREVIEW_MCP_SCAN_BUSY_RETRIES` fois (2 par défaut),
+  à `SECREVIEW_MCP_SCAN_BUSY_WAIT_SECONDS` d'intervalle (3 s), car un scan de fragment libère son
+  créneau en quelques secondes ; des agents qui appellent `scan_code` plusieurs fois à la fois
+  obtiennent alors aussi les règles OpenGrep.
 - L'appel ne va qu'à l'URL configurée, sans proxy ni redirection, avec une réponse bornée ; utilisez
   une URL `https://` quand le serveur Controller n'est pas sur le même réseau privé.
 - Les fragments ont leurs propres créneaux OpenGrep (`SECREVIEW_OPENGREP_MAX_CONCURRENT_FRAGMENT_SCANS`) :
   des agents qui appellent souvent `scan_code` ne font jamais attendre les scans du dépôt des pipelines.
   Les deux réserves s'additionnent : dimensionnez l'hôte pour
   (`SECREVIEW_OPENGREP_MAX_CONCURRENT_SCANS` + `SECREVIEW_OPENGREP_MAX_CONCURRENT_FRAGMENT_SCANS`)
-  scans simultanés, chacun avec `SECREVIEW_OPENGREP_JOBS` cœurs et `SECREVIEW_OPENGREP_MAX_MEMORY_MB`
-  Mio (gardez une limite de mémoire).
+  scans simultanés : un scan du dépôt avec `SECREVIEW_OPENGREP_JOBS` cœurs et
+  `SECREVIEW_OPENGREP_MAX_MEMORY_MB` Mio, un fragment (un petit fichier) avec un cœur et
+  `SECREVIEW_OPENGREP_FRAGMENT_MAX_MEMORY_MB` Mio (gardez une limite de mémoire). Par défaut :
+  2 Gio + 4 × 512 Mio = 4 Gio.
 
 ## Image Docker
 
@@ -76,9 +82,10 @@ règle, `scan-code` n'exécute que le scanner intégré. Variables d'environneme
 | `SECREVIEW_OPENGREP_RULES_DIR` | `/var/lib/secreview/rules/opengrep` | Répertoire de travail où le serveur Controller et les moteurs de scan copient pour OpenGrep les règles OpenGrep de la base (un cache : un `emptyDir` suffit, jamais partagé entre réplicas) ; les fichiers de règles laissés là par une version précédente sont importés une fois en base |
 | `SECREVIEW_OPENGREP_TIMEOUT_SECONDS` | `600` | Durée maximale d'un scan OpenGrep |
 | `SECREVIEW_OPENGREP_MAX_CONCURRENT_SCANS` | `1` | Scans OpenGrep simultanés dans un processus du serveur Controller ; un scan au-delà est refusé avec `503` et `Retry-After` |
-| `SECREVIEW_OPENGREP_MAX_CONCURRENT_FRAGMENT_SCANS` | `1` | Fragments de [`scan_code`](#scans-de-fragments-scan_code) scannés par OpenGrep en même temps, dans leurs propres créneaux pour que les agents ne prennent jamais ceux des scans du dépôt (`503` au-delà : le serveur MCP scanne avec ses règles) ; `0` : les fragments ne sont scannés qu'avec les règles |
+| `SECREVIEW_OPENGREP_MAX_CONCURRENT_FRAGMENT_SCANS` | `4` | Fragments de [`scan_code`](#scans-de-fragments-scan_code) scannés par OpenGrep en même temps, dans leurs propres créneaux pour que les agents ne prennent jamais ceux des scans du dépôt (`503` au-delà : le serveur MCP scanne avec ses règles) ; `0` : les fragments ne sont scannés qu'avec les règles |
 | `SECREVIEW_OPENGREP_JOBS` | `2` | Cœurs utilisés par un scan OpenGrep (`--jobs`) |
 | `SECREVIEW_OPENGREP_MAX_MEMORY_MB` | `2048` | Mémoire en Mio d'un scan OpenGrep (`--max-memory`, `0` : sans limite) |
+| `SECREVIEW_OPENGREP_FRAGMENT_MAX_MEMORY_MB` | `512` | Mémoire en Mio d'un fragment de [`scan_code`](#scans-de-fragments-scan_code), scanné sur un seul cœur (`--max-memory`, `0` : sans limite) |
 | `SECREVIEW_OPENGREP_TAINT_INTRAFILE` | `true` | Suit le flux de données à travers les fonctions d'un même fichier (`--taint-intrafile`, environ 10 à 30 % plus long) ; `false` pour un exécutable OpenGrep plus ancien qui ne connaît pas l'option |
 
 Les [règles par défaut](#regles-par-defaut) sont installées en base au démarrage, ou par
@@ -143,7 +150,7 @@ avec ce qu'un motif ligne par ligne ne voit pas :
 
 | Langage (répertoire) | Règles | Principaux contrôles |
 | --- | --- | --- |
-| Python (`python`) | 39 | Taint : SQL, NoSQL, commande, injection d'arguments, réflexion non sûre, sélection dynamique de vue/template, `eval`, SSRF, chemin, redirection, template, HTML (réponses Flask, Django et FastAPI), XPath, LDAP, session (trust boundary), désérialisation, mass assignment, expression régulière (ReDoS), modèle `str.format`, journal, en-tête Host dans les e-mails (liens de réinitialisation), en-têtes d'e-mail ; TLS, YAML, JWT, debug, CORS, archives, hachages, cookies, XXE, `random` pour un secret, TLS 1.0/1.1, `requests` sans timeout, `csrf_exempt`, secrets comparés avec `==`, `SessionMiddleware` FastAPI sans `https_only` |
+| Python (`python`) | 39 | Taint : SQL, NoSQL, commande, injection d'arguments, réflexion non sûre, sélection dynamique de vue/template, `eval`, SSRF, chemin, redirection, template, HTML (réponses Flask, Django et FastAPI), XPath, LDAP, session (trust boundary), désérialisation, mass assignment, expression régulière (ReDoS), modèle `str.format`, journal (message ou argument `%s` ; `%r` est sûr), en-tête Host dans les e-mails (liens de réinitialisation), en-têtes d'e-mail ; TLS, YAML, JWT, debug, CORS, archives, hachages, cookies, XXE, `random` pour un secret, TLS 1.0/1.1, `requests` sans timeout, `csrf_exempt`, secrets comparés avec `==`, `SessionMiddleware` FastAPI sans `https_only` |
 | Java, Spring (`java`) | 41 | Taint : SQL/JPQL, commande, injection d'arguments, réflexion non sûre, sélection dynamique de vue/template, `ScriptEngine`/Groovy, chemin, SSRF, redirection, XSS, XPath, session (trust boundary), SpEL/OGNL, Velocity/FreeMarker, JNDI/LDAP, requêtes MongoDB, expression régulière (ReDoS), en-tête de réponse (CRLF), journal, en-tête Host dans les e-mails (liens de réinitialisation), en-têtes d'e-mail ; entité liée à la requête et enregistrée (mass assignment), désérialisation, XXE (DOM, SAX, StAX), CSRF, TLS sans vérification, nom d'hôte, chiffrements, hachages, cookies, Jackson, SnakeYAML, zip slip, `Random` pour un secret, JWT non vérifié, TLS 1.0/1.1, `XMLDecoder`, XStream, CORS avec toute origine et identifiants, secrets comparés avec `equals` |
 | JavaScript, TypeScript, Angular (`javascript`) | 32 | Taint : SQL, NoSQL, commande, injection d'arguments, réflexion non sûre, sélection dynamique de vue/template, désérialisation, mass assignment, `eval`/`vm`, chemin, SSRF, redirection, XSS, RegExp, templates, pollution de prototype, XPath, LDAP, journal, XSS DOM depuis l'URL ou la route, en-tête Host dans les e-mails (liens de réinitialisation) ; données `message` lues sans vérifier leur origine, `bypassSecurityTrust*`, TLS, CORS, JWT, cookies, cryptographie, XXE (`noent`), `Math.random` pour un secret, `postMessage` vers toute origine, zip slip |
 | Go (`go`) | 23 | Taint : SQL, commande, injection d'arguments, réflexion non sûre, chemin, SSRF, redirection, XSS, templates, LDAP, MongoDB, `log` standard, en-tête Host dans les e-mails (liens de réinitialisation) ; `InsecureSkipVerify`, zip slip, délais du serveur, cryptographie, `math/rand` pour un secret, JWT non vérifié, cookies, TLS 1.0/1.1, client HTTP sans timeout, secrets comparés avec `==` |

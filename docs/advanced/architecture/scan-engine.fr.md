@@ -183,7 +183,9 @@ Les règles modifiées sur le serveur Controller (interface web, CLI, propositio
 approuvées) atteignent donc les moteurs **à leur scan suivant**. Quand le serveur Controller ne
 répond pas, le moteur scanne avec la copie dont il dispose (et journalise un avertissement), sans
 redemander pendant 10 secondes ; sans aucune copie, il ne peut pas scanner et le serveur Controller
-le considère comme indisponible (voir plus bas).
+le considère comme indisponible (voir plus bas). Ces requêtes ne sont pas soumises à la
+[limitation des requêtes](../../reference/configuration.md#limitation-des-requetes) de l'API REST : seules
+les requêtes refusées (jeton d'accès invalide) comptent.
 
 ## Quand un moteur ne répond pas
 
@@ -195,7 +197,8 @@ le considère comme indisponible (voir plus bas).
 | Fichiers au-delà des limites du moteur | `422` avec le motif |
 
 Pour un fragment de `scan_code`, un `503` fait scanner le serveur MCP avec ses propres règles,
-comme lorsque le serveur Controller ne peut pas répondre.
+comme lorsque le serveur Controller ne peut pas répondre. `security-review-ci` renvoie un scan
+refusé avec `503` et `Retry-After` (`--busy-retries`, voir [Client de pipeline](ci.md)).
 
 Les scans envoyés aux moteurs sont comptés par `secreview_scan_engine_requests_total` (voir
 [Métriques Prometheus](../../reference/metrics.md)).
@@ -203,9 +206,10 @@ Les scans envoyés aux moteurs sont comptés par `secreview_scan_engine_requests
 ## Dimensionnement
 
 Chaque moteur exécute `SECREVIEW_OPENGREP_MAX_CONCURRENT_SCANS` scans de dépôt et
-`SECREVIEW_OPENGREP_MAX_CONCURRENT_FRAGMENT_SCANS` fragments en même temps, chacun avec
-`SECREVIEW_OPENGREP_JOBS` cœurs et `SECREVIEW_OPENGREP_MAX_MEMORY_MB` de mémoire : ajoutez des
-réplicas plutôt que d'augmenter ces valeurs. Un moteur ne garde aucun état : on peut ajouter ou
+`SECREVIEW_OPENGREP_MAX_CONCURRENT_FRAGMENT_SCANS` fragments en même temps : un scan de dépôt
+avec `SECREVIEW_OPENGREP_JOBS` cœurs et `SECREVIEW_OPENGREP_MAX_MEMORY_MB` de mémoire, un fragment
+avec un cœur et `SECREVIEW_OPENGREP_FRAGMENT_MAX_MEMORY_MB` (4 Gio en tout par défaut). Ajoutez
+des réplicas plutôt que d'augmenter ces valeurs. Un moteur ne garde aucun état : on peut ajouter ou
 retirer des réplicas à tout moment (chaque nouveau réplica s'enrôle, un réplica disparu ne reçoit
 plus de scans 90 secondes après son dernier battement de cœur). Chaque scan coûte au serveur
 Controller deux requêtes courtes (`304` si les règles n'ont pas changé).

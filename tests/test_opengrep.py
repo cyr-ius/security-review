@@ -77,6 +77,8 @@ def test_scan_files_executes_with_private_workspace_and_parses_json(tmp_path, mo
         opengrep_max_concurrent_scans=1,
         opengrep_jobs=2,
         opengrep_max_memory_mb=512,
+        opengrep_fragment_max_memory_mb=256,
+        opengrep_max_concurrent_fragment_scans=1,
         opengrep_taint_intrafile=True,
         max_scan_file_chars=1000,
     )
@@ -92,7 +94,10 @@ def test_scan_files_executes_with_private_workspace_and_parses_json(tmp_path, mo
         assert set(kwargs["env"]) == {"PATH", "HOME", "NO_COLOR", "XDG_CACHE_HOME"}
         assert kwargs["env"]["XDG_CACHE_HOME"] == "/opt/opengrep/cache"
         assert command[1:4] == ["scan", "--json", "--config"]
-        assert command[5:9] == ["--jobs", "2", "--max-memory", "512"]
+        # A scan_code fragment is one small file: one core and its own memory limit, so that
+        # the fragment slots fit beside a codebase scan
+        limits = ["1", "--max-memory", "256"] if fragment else ["2", "--max-memory", "512"]
+        assert command[5:9] == ["--jobs", *limits]
         # Inter-procedural taint within a file, unless disabled (older executables lack it)
         intrafile = ["--taint-intrafile"] if settings.opengrep_taint_intrafile else []
         assert command[9:] == [*intrafile, str(workspace)]
@@ -115,6 +120,9 @@ def test_scan_files_executes_with_private_workspace_and_parses_json(tmp_path, mo
         return SimpleNamespace(returncode=0, stdout=json.dumps(payload), stderr="")
 
     monkeypatch.setattr(opengrep, "_run", fake_run)
+    fragment = True
+    assert opengrep.scan_files([("app.py", "run(command)\n")], fragment=True, rules_dir=rules)
+    fragment = False
     result = opengrep.scan_files([("app.py", "print('ok')\nrun(command)\n")], rules_dir=rules)
     assert result["app.py"][0]["rule_id"] == "OPENGREP:python.security.demo"
     assert result["app.py"][0]["severity"] == "medium"
@@ -137,6 +145,7 @@ def test_scan_files_rejects_nonzero_exit_and_busy_engine(tmp_path, monkeypatch):
         opengrep_max_concurrent_fragment_scans=1,
         opengrep_jobs=1,
         opengrep_max_memory_mb=0,
+        opengrep_fragment_max_memory_mb=0,
         opengrep_taint_intrafile=False,
     )
     monkeypatch.setattr(opengrep, "get_settings", lambda: settings)

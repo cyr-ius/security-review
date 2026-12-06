@@ -174,7 +174,9 @@ Before each scan, an engine brings its copy of the rules of the Controller serve
 The rules changed on the Controller server (web interface, CLI, approved OpenGrep proposals) thus
 reach the engines **at their next scan**. When the Controller server does not answer, the engine
 scans with the copy it has (and logs a warning), without asking again for 10 seconds; without any
-copy yet, it cannot scan and the Controller server treats it as unavailable (see below).
+copy yet, it cannot scan and the Controller server treats it as unavailable (see below). These
+requests are not subject to the [rate limit](../../reference/configuration.md#rate-limiting) of
+the REST API: only refused ones (an invalid access token) count.
 
 ## When an engine does not answer
 
@@ -186,7 +188,8 @@ copy yet, it cannot scan and the Controller server treats it as unavailable (see
 | Files above the bounds of the engine | `422` with the reason |
 
 For a `scan_code` fragment, a `503` makes the MCP server scan with its own rules, as when the
-Controller server cannot answer.
+Controller server cannot answer. `security-review-ci` retries a scan refused with `503` and
+`Retry-After` (`--busy-retries`, see [Pipeline client](ci.md)).
 
 The scans sent to the engines are counted by `secreview_scan_engine_requests_total` (see
 [Prometheus metrics](../../reference/metrics.md)).
@@ -194,9 +197,10 @@ The scans sent to the engines are counted by `secreview_scan_engine_requests_tot
 ## Sizing
 
 Each engine runs `SECREVIEW_OPENGREP_MAX_CONCURRENT_SCANS` codebase scans and
-`SECREVIEW_OPENGREP_MAX_CONCURRENT_FRAGMENT_SCANS` fragments at the same time, each with
-`SECREVIEW_OPENGREP_JOBS` cores and `SECREVIEW_OPENGREP_MAX_MEMORY_MB` of memory: add replicas
-rather than raising these values. An engine keeps no state: replicas can be added or removed at
+`SECREVIEW_OPENGREP_MAX_CONCURRENT_FRAGMENT_SCANS` fragments at the same time: a codebase scan
+with `SECREVIEW_OPENGREP_JOBS` cores and `SECREVIEW_OPENGREP_MAX_MEMORY_MB` of memory, a fragment
+with one core and `SECREVIEW_OPENGREP_FRAGMENT_MAX_MEMORY_MB` (4 GiB in all by default). Add
+replicas rather than raising these values. An engine keeps no state: replicas can be added or removed at
 any time (each new one enrolls, one gone stops receiving scans 90 seconds after its last
 heartbeat). Each scan costs the Controller server two short requests (`304` when the rules did
 not change).

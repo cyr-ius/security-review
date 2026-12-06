@@ -78,7 +78,9 @@ only useful to a [dedicated migration job](../advanced/database.md#dedicated-mig
 Options accepted by every sub-command, except `guard`:
 
 `--project P` (required), `--url URL` (default `SECREVIEW_CONTROLLER_URL`), `--token-stdin`
-(default: `SECREVIEW_CI_TOKEN`), `--cafile CA`, `--allow-http`, `--timeout S`.
+(default: `SECREVIEW_CI_TOKEN`), `--cafile CA`, `--allow-http`, `--timeout S`, `--busy-retries N`
+(retries of a scan refused because the Controller server is busy, `503` with `Retry-After`; 0 to
+10, default 3).
 
 Without arguments, `security-review-ci` prints its help and exits with code `2`.
 

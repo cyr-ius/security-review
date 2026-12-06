@@ -2,7 +2,8 @@
 
 Served unless SECREVIEW_CI_CLIENT_DOWNLOAD_ENABLED is false: ``uv`` reads the links page with
 ``--find-links`` and sends no token, so the two routes are public and read-only. They tell the
-version of the controller, like the API documentation.
+version of the controller, like the API documentation. Both answer HEAD too: uv sends one
+before downloading the wheel.
 """
 
 from fastapi import APIRouter, HTTPException, status
@@ -17,7 +18,7 @@ router = APIRouter(prefix=CI_CLIENT_PREFIX, include_in_schema=False)
 _HEADERS = {"X-Content-Type-Options": "nosniff"}
 
 
-@router.get("/")
+@router.api_route("/", methods=["GET", "HEAD"])
 async def ci_client_links() -> HTMLResponse:
     """Links page of ``uv --find-links`` (revalidated at every install)."""
     wheel = await run_in_threadpool(ci_wheel.build_wheel)
@@ -26,7 +27,7 @@ async def ci_client_links() -> HTMLResponse:
     )
 
 
-@router.get("/{filename}")
+@router.api_route("/{filename}", methods=["GET", "HEAD"])
 async def ci_client_wheel(filename: str) -> Response:
     """The wheel of the client, at the version of the controller."""
     wheel = await run_in_threadpool(ci_wheel.build_wheel)

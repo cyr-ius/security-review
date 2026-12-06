@@ -24,6 +24,7 @@ import {
 } from '../../core/models/api.models';
 import { ApiService } from '../../core/services/api.service';
 import { AuthService } from '../../core/services/auth.service';
+import { PendingCountsService } from '../../core/services/pending-counts.service';
 import { RefreshButtonComponent } from '../../shared/components/refresh-button/refresh-button.component';
 import { SortHeaderComponent } from '../../shared/components/sort-header/sort-header.component';
 import {
@@ -97,6 +98,7 @@ export class OpenGrepRuleListComponent implements TabWithHeaderActions {
   private readonly api = inject(ApiService);
   private readonly auth = inject(AuthService);
   private readonly i18n = inject(I18nService);
+  private readonly pendingCounts = inject(PendingCountsService);
   /** Modal dialog hosting the YAML editor. */
   private readonly editorDialog = viewChild.required<ElementRef<HTMLDialogElement>>('editorDialog');
 
@@ -222,6 +224,7 @@ export class OpenGrepRuleListComponent implements TabWithHeaderActions {
     this.catalog.reload();
     if (this.canManage()) {
       this.proposals.reload();
+      this.pendingCounts.changed();
     }
   }
 
@@ -286,6 +289,7 @@ export class OpenGrepRuleListComponent implements TabWithHeaderActions {
       this.closeEditor();
       this.notice.set(msg('opengrepRules.approved'));
       this.proposals.reload();
+      this.pendingCounts.changed();
       this.catalog.reload();
     } catch (error: unknown) {
       this.error.set(describeError(error));
@@ -305,6 +309,7 @@ export class OpenGrepRuleListComponent implements TabWithHeaderActions {
       this.closeEditor();
       this.notice.set(msg('opengrepRules.rejected'));
       this.proposals.reload();
+      this.pendingCounts.changed();
     } catch (error: unknown) {
       this.error.set(describeError(error));
     } finally {
