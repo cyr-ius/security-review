@@ -131,3 +131,24 @@ déplacé, pas un commit. Dependabot (`.github/dependabot.yml`) met à jour le S
 commentaire ensemble. Épinglez de la même façon toute nouvelle action. Dependabot ne propose pas
 de version majeure de TypeScript (`@angular/build` n'accepte qu'une version mineure de TypeScript) ni
 de l'image PostgreSQL (son volume de données demande une migration) : faites-les à la main.
+
+## Extensions pour IDE
+
+L'extension VS Code (`ide/vscode`) et le plugin IntelliJ (`ide/intellij`) sont construits et
+publiés à part du paquet Python :
+
+- `.github/workflows/ide.yml` s'exécute sur les pull requests et sur `dev` / `master` quand
+  `ide/` change : lint, tests et paquet de l'extension (artefact `.vsix`) ; `build`,
+  `buildPlugin` et `verifyPlugin` du plugin (artefact `.zip`).
+- Release Please a un composant par extension, avec sa version et son changelog :
+  `security-review-vscode` (tag `security-review-vscode-vX.Y.Z`) et `security-review-intellij`
+  (tag `security-review-intellij-vX.Y.Z` ; la version est dans `ide/intellij/gradle.properties`).
+  Le composant racine garde les tags `vX.Y.Z` et ignore `ide/` : un tag d'IDE ne lance jamais
+  `publish.yml`. Utilisez le type `feat(ide):` ou `fix(ide):` pour un changement sous `ide/`.
+- La fusion de la PR de release d'un composant lance `.github/workflows/publish-ide.yml` sur son
+  tag (il peut aussi être lancé à la main avec les entrées `component` et `tag`). Il vérifie que
+  le tag correspond à la version, publie sur la place de marché, puis joint le paquet à la
+  release et la publie.
+- Mise en place : un environnement GitHub `ide-marketplace` (avec des relecteurs obligatoires)
+  contenant les secrets `VSCE_PAT` (jeton du Visual Studio Marketplace) et
+  `JETBRAINS_MARKETPLACE_TOKEN` (jeton du JetBrains Marketplace).
