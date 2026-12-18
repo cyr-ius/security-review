@@ -1,5 +1,6 @@
 # Test cases of the bundled OpenGrep rules: "ruleid" lines must match, "ok" lines must not.
-FROM debian:12-slim
+# ok: secreview.dockerfile.from-not-pinned
+FROM debian:12-slim@sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
 # ruleid: secreview.dockerfile.add-remote-url
 ADD https://example.com/tool.tar.gz /opt/
 # ok: secreview.dockerfile.add-remote-url

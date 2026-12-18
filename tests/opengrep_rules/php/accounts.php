@@ -19,3 +19,10 @@ class AccountController
         $user->update(['name' => $request->input('name')]);
     }
 }
+
+function responseHeaders() {
+    // ruleid: secreview.php.taint-response-header
+    header("X-Name: " . $_GET["name"]);
+    // ok: secreview.php.taint-response-header
+    header("X-Name: fixed");
+}

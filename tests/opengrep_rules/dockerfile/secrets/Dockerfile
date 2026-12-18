@@ -1,5 +1,6 @@
 # Test cases of the bundled OpenGrep rules: "ruleid" lines must match, "ok" lines must not.
-FROM python:3.14-slim
+# ok: secreview.dockerfile.from-not-pinned
+FROM python:3.14-slim@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 # ruleid: secreview.dockerfile.secret-in-env
 ENV DB_PASSWORD=hunter2hunter2
 # ruleid: secreview.dockerfile.secret-in-env

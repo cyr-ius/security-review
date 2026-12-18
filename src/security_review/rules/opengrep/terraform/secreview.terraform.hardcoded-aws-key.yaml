@@ -1,0 +1,16 @@
+# Security Review default OpenGrep rule (Apache-2.0), written for this project.
+rules:
+  - id: secreview.terraform.hardcoded-aws-key
+    message: >-
+      An AWS access key identifier appears hard-coded in Terraform. Inject credentials from a
+      secrets manager or workload identity and rotate any key already committed.
+    languages: [terraform]
+    severity: ERROR
+    metadata:
+      category: security
+      cwe: "CWE-798: Use of Hard-coded Credentials"
+      owasp: "A07:2021 - Identification and Authentication Failures"
+      confidence: HIGH
+      source: Security Review
+      license: Apache-2.0
+    pattern-regex: (?i)(?:AKIA|ASIA)[0-9A-Z]{16}

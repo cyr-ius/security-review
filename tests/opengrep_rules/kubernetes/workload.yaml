@@ -1,0 +1,36 @@
+# Test cases of the bundled OpenGrep rules: "ruleid" lines must match, "ok" lines must not.
+apiVersion: v1
+kind: Pod
+spec:
+  containers:
+    - name: app
+      securityContext:
+        # ruleid: secreview.kubernetes.privileged-container
+        privileged: true
+      # ruleid: secreview.kubernetes.run-as-root
+      runAsNonRoot: false
+      # ruleid: secreview.kubernetes.run-as-root
+      runAsUser: 0
+  volumes:
+    - name: host
+      # ruleid: secreview.kubernetes.hostpath-mount
+      hostPath:
+        path: /var/run/docker.sock
+    # ok: secreview.kubernetes.hostpath-mount
+    - name: data
+      emptyDir: {}
+---
+apiVersion: v1
+kind: Pod
+spec:
+  containers:
+    - name: safe-app
+      securityContext:
+        # ok: secreview.kubernetes.privileged-container
+        privileged: false
+      # ok: secreview.kubernetes.run-as-root
+      runAsNonRoot: true
+  volumes:
+    # ok: secreview.kubernetes.hostpath-mount
+    - name: data
+      emptyDir: {}

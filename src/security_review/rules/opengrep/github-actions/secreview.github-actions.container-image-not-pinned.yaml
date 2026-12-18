@@ -1,0 +1,25 @@
+# Security Review default OpenGrep rule (Apache-2.0), written for this project.
+rules:
+  - id: secreview.github-actions.container-image-not-pinned
+    message: >-
+      A job or service container image is referenced without an immutable digest:
+      the image can change and execute unreviewed code in the workflow. Pin it to
+      sha256:<digest> and keep the human-readable tag in a comment.
+    languages: [yaml]
+    severity: WARNING
+    metadata:
+      category: security
+      cwe: "CWE-829: Inclusion of Functionality from Untrusted Control Sphere"
+      owasp: "A08:2021 - Software and Data Integrity Failures"
+      confidence: HIGH
+      source: Security Review
+      license: Apache-2.0
+    patterns:
+      - pattern-either:
+          - pattern: |
+              container: $IMAGE
+          - pattern: |
+              image: $IMAGE
+      - metavariable-regex:
+          metavariable: $IMAGE
+          regex: ^(?![^@\s]+@sha256:[0-9a-fA-F]{64}$).+$

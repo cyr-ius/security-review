@@ -6,6 +6,8 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
+    # ruleid: secreview.github-actions.container-image-not-pinned
+    container: node:20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -17,3 +19,13 @@ jobs:
           git checkout ${{ github.head_ref }}
       # ruleid: secreview.github-actions.script-injection
       - run: ./deploy.sh ${{ github.event.client_payload.environment }}
+      # ruleid: secreview.github-actions.environment-file-injection
+      - run: echo "${{ github.event.issue.title }}" >> "$GITHUB_ENV"
+      # ok: secreview.github-actions.environment-file-injection
+      - run: echo "mode=release" >> "$GITHUB_ENV"
+  pinned:
+    runs-on: ubuntu-latest
+    # ok: secreview.github-actions.container-image-not-pinned
+    container: node:20@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+    steps:
+      - run: echo ok
