@@ -171,7 +171,7 @@ def _code_scan(
             **fields,
         )
     log = codescan.to_sarif(result, request.project, saved, **fields) if request.sarif else None
-    blocking = codescan.blocking_count(result, request.fail_on)
+    blocking = codescan.blocking_count(result, request.fail_on, request.project)
     return result | _verdict(blocking, request) | {"saved_report": saved, "sarif": log}
 
 
@@ -195,7 +195,7 @@ def _dependency_scan(
             submitted_by=client,
             review_group=group,
         )
-    blocking = depscan.blocking_count(results, request.fail_on)
+    blocking = depscan.blocking_count(results, request.fail_on, request.project)
     slim = [{k: v for k, v in r.items() if k != "components"} for r in results]
     return _verdict(blocking, request) | {"saved_report": saved, "files": slim}
 

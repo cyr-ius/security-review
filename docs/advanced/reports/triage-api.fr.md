@@ -79,8 +79,10 @@ distinguer.
 L'occurrence précédente ne peut plus être triée (`422`) ni envoyée par un connecteur (`409`). La
 tendance et le délai de correction partent de la première occurrence (`first_seen_at`).
 `save_security_report` et les scans du pipeline renvoient `recurring_findings` (findings déjà
-signalés par un rapport précédent), `carried_decisions` (décisions reprises sur eux) et
-`kept_severities` (findings signalés plus bas qui ont gardé leur sévérité précédente).
+signalés par un rapport précédent), `carried_decisions` (décisions reprises sur eux),
+`kept_severities` (findings signalés plus bas qui ont gardé leur sévérité précédente) et
+`dismissed_findings` (findings encore acceptés ou marqués comme faux positifs : enregistrés,
+mais exclus de `risk_level` et de `findings_by_severity`).
 
 ## Criticité d'un finding
 

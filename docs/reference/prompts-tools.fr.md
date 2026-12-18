@@ -170,7 +170,9 @@ Le **niveau de risque** du rapport est calculé (sévérité maximale des findin
 
 Un finding déjà signalé par un rapport précédent du projet le remplace et garde la décision
 prise sur lui ; signalé avec une sévérité plus faible, il garde la sévérité du rapport
-précédent. Le résultat donne `recurring_findings`, `carried_decisions` et `kept_severities` (voir
+précédent ; encore accepté ou marqué comme faux positif, il ne compte ni dans le niveau de
+risque ni dans `findings_by_severity`. Le résultat donne `recurring_findings`,
+`carried_decisions`, `kept_severities` et `dismissed_findings` (voir
 [finding signalé de nouveau](../usage/triage.md#finding-signale-de-nouveau)).
 
 ### Nom du projet

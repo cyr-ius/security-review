@@ -190,6 +190,21 @@ def _match_occurrences(
     return pairs, recurring, carried, kept
 
 
+def count_blocking(project: str, findings: list[FindingCreate], fail_on: Severity) -> int:
+    """Count the findings of a scan that reach ``fail_on``, leaving out those whose issue a
+    person dismissed (false positive, acceptance) and whose decision has not expired: the
+    verdict of a CI scan, saved or not. Read-only; the severity a person raised is counted."""
+    rows = [_sanitize_finding(item, get_settings().max_content_chars) for item in findings]
+    with session_scope() as session:
+        _match_occurrences(session, normalize_project(project), rows, utcnow(), from_scan=True)
+    threshold = SEVERITY_RANK[fail_on]
+    return sum(
+        1
+        for row in rows
+        if row.status not in DISMISSED_STATUSES and SEVERITY_RANK[row.severity] >= threshold
+    )
+
+
 def _supersede(session: Session, pairs: list[tuple[Finding, Finding]]) -> None:
     """Point the replaced occurrences (and those they replaced) to the new ones and move
     their comments, which are about the issue."""
@@ -379,7 +394,10 @@ def save_report(
         if review_group is not None and not from_scan:
             missed = _unreviewed_leads(session, project, review_group, reviewed, findings)
         pairs, recurring, carried, kept = _match_occurrences(session, project, rows, now, from_scan)
-        risk = compute_risk_level([row.severity for row in rows], risk_level)
+        # A finding still dismissed by a person (false positive, acceptance) is stored for its
+        # history but is not counted: it neither raises the risk nor appears in the counts
+        active = [row for row in rows if row.status not in DISMISSED_STATUSES]
+        risk = compute_risk_level([row.severity for row in active], risk_level)
         report = SecurityReport(
             project=project,
             repository=repository,
@@ -422,7 +440,8 @@ def save_report(
             "author": author,
             "risk_level": risk.value,
             "findings_count": len(rows),
-            "findings_by_severity": dict(Counter(row.severity.value for row in rows)),
+            "findings_by_severity": dict(Counter(row.severity.value for row in active)),
+            "dismissed_findings": len(rows) - len(active),
             "recurring_findings": recurring,
             "carried_decisions": carried,
             "kept_severities": kept,

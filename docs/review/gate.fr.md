@@ -27,6 +27,6 @@ gate prévient : `expiring_soon` compte les décisions au-dessus du seuil qui ex
 sortie d'erreur, sans changer son code de sortie. Une
 décision est reprise sur le même problème signalé par un rapport ultérieur
 ([finding signalé de nouveau](../usage/triage.md#finding-signale-de-nouveau)) : la gate du rapport
-suivant ne bloque pas sur un risque accepté. Le code de sortie de `scan-code` et `scan-deps`, en
-revanche, compte toutes les correspondances au-dessus de son seuil (voir le
+suivant ne bloque pas sur un risque accepté, pas plus que le code de sortie de `scan-code` et
+`scan-deps`, avec ou sans `--save`, jusqu'à l'expiration de la décision (voir le
 [pipeline type](../advanced/architecture/ci.md#pipeline-type)).
