@@ -251,6 +251,7 @@ def evaluate_gate(
     project: str,
     fail_on: Severity = Severity.HIGH,
     report_id: int | None = None,
+    branch: str | None = None,
 ) -> dict:
     """Decide whether a project (or one report) passes a security gate.
 
@@ -265,6 +266,7 @@ def evaluate_gate(
         project: Project name.
         fail_on: Lowest severity that blocks (default: high).
         report_id: Restrict the check to one report (it must belong to the project).
+        branch: Restrict the check to the reports of that branch (whole project only).
 
     Raises:
         NotFoundError: If ``report_id`` does not exist.
@@ -287,6 +289,8 @@ def evaluate_gate(
             statement = statement.where(Finding.report_id == report_id)
         else:
             statement = statement.where(_current())
+        if branch is not None:
+            statement = statement.where(SecurityReport.branch == branch)
         rows = session.exec(statement.group_by(Finding.severity)).all()  # type: ignore[arg-type]
         ranked = [s for s in Severity if SEVERITY_RANK[s] >= threshold]
         expiring = (
@@ -304,6 +308,8 @@ def evaluate_gate(
             if report_id is not None
             else expiring.where(_current())
         )
+        if branch is not None:
+            expiring = expiring.where(SecurityReport.branch == branch)
         expiring_soon = session.exec(expiring).one()
 
     open_by_severity = {severity.value: 0 for severity in Severity}

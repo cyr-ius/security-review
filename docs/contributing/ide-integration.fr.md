@@ -304,13 +304,34 @@ autorisation) et la page de consentement.
 
 ### Routes à ajouter (cible)
 
+**État : fait côté serveur (M4).** Activé par `SECREVIEW_IDE_OAUTH_ENABLED` (désactivé par
+défaut, variable uniquement) ; les routes OAuth sont servies quand la connexion MCP ou celle-ci
+est active. Voir [Connexion OAuth, éditeurs](../advanced/mcp-oauth.md#editeurs-portee-ide).
+
 | Route | Rôles | Effet |
 |---|---|---|
-| `GET /api/v1/ide/findings?project=&branch=&file=` | `ide`, rôles web | Findings ouverts, paginés, bornés par `SECREVIEW_MAX_LIST_LIMIT`, avec l'URL du finding |
-| `POST /api/v1/ide/scan` | `ide`, rôles web | Scan d'un fichier, jamais enregistré, taille bornée |
+| `GET /api/v1/ide/findings?project=&branch=&file=&limit=&offset=` | `ide`, rôles web | Findings ouverts, paginés, bornés par `SECREVIEW_MAX_LIST_LIMIT`, avec l'URL du finding (`url` : `/ui/findings/<id>`, relative) |
+| `GET /api/v1/ide/gate?project=&branch=&fail_on=` | `ide`, rôles web | Gate, comme `/api/v1/ci/gate`, limité aux rapports de la branche quand elle est donnée |
+| `POST /api/v1/ide/scan` | `ide`, rôles web | Scan d'un fichier `{project, path, content, fail_on?}`, jamais enregistré, taille bornée ; réponse de `/api/v1/ci/scan/code` |
 
-Chacune déclare son modèle de réponse dans `web_api/schemas/ide.py`. Le filtre par branche et
-par fichier évite de télécharger tout le SARIF d'un gros projet.
+Chacune déclare son modèle de réponse dans `web_api/schemas/ide.py` (le scan et le gate
+reprennent `CodeScanResult` et `GateResult`). Le filtre par branche et par fichier évite de
+télécharger tout le SARIF d'un gros projet.
+
+Choix faits pendant la réalisation de M4 :
+
+- **Paramètres OAuth** : enregistrement avec `scope=ide` (ou `mcp ide`) ; `/authorize` avec
+  `scope=ide` et `resource=<URL du serveur Controller>/api/v1/ide` (ressource par défaut de la
+  portée si elle est omise) ; une portée par demande ; une portée et une ressource de natures
+  différentes sont refusées (`invalid_target`), une portée non servie `invalid_scope`. La
+  réponse du jeton donne `"scope": "ide"`.
+- **Portée enregistrée** sur la demande et l'autorisation (colonne `scope`, migration `0059`).
+- **Rôle `ide`** : jamais un jeton stocké ; mêmes projets que l'utilisateur (comme `mcp`), aucune
+  permission ; les jetons `ci`, `mcp` et `metrics` sont refusés sur `/api/v1/ide/*`.
+- **Le scan ne prend pas de `language`** : le langage est déduit de `path`, comme pour
+  `/api/v1/ci/scan/code` (un champ en trop est ignoré).
+- **`SECREVIEW_IDE_OAUTH_ENABLED` est une variable uniquement**, sans interrupteur dans
+  l'interface web.
 
 ## Les enveloppes
 

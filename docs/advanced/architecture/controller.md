@@ -13,6 +13,7 @@ schema and runs the background tasks. It never calls the MCP server: both share 
 | `/api/v1/auth/` | the login page: password and [OIDC](../oidc.md) login | none |
 | `/api/v1/` | the web interface, scripts, Swagger | web session, `admin` or `api` token |
 | `/api/v1/ci/` | [`security-review-ci`](ci.md): gate, SARIF, trend, code and dependency scans, reviews of the agents without MCP | `ci` token (personal or not) |
+| `/api/v1/ide/` | editors (LSP server of `security-review-ci`): `GET findings` (open findings of a project, by branch and file, paginated, with the address of each finding), `GET gate` (by branch), `POST scan` (one file, never saved) | `ide` token ([OAuth login of the editors](../mcp-oauth.md#editors-ide-scope)) or web role (session, `api` or `admin` token); never `mcp` nor `ci` |
 | `/api/v1/scan/content` | the MCP server: `scan_code` [delegated to the Controller server](../../review/analysis/opengrep.md#fragment-scans-scan_code) (reads and stores nothing; `404` while the delegation is off) | `mcp` or `admin` token of the agent, relayed |
 | `/api/v1/scan/tickets` | the MCP server: single-use ticket of `start_codebase_scan` ([scan started by the agent](../../review/analysis/code-scan.md#scan-started-by-the-agent-start_codebase_scan)), then used by `security-review-ci` on `/api/v1/ci/scan/code` and `/scan/deps` | `mcp` or `admin` token of the agent, relayed |
 | `/engine/v1/enroll`, `/engine/v1/token` | the [scan engines](scan-engine.md#enrollment-and-access-tokens): enrollment, then OAuth access token (`client_credentials`); served only with `SECREVIEW_SCAN_ENGINE_TOKEN` | shared secret of the engines, then the client of each engine |
@@ -22,7 +23,7 @@ schema and runs the background tasks. It never calls the MCP server: both share 
 | `/api/ci-client/` | uv: [download of `security-review-ci`](ci.md#from-the-controller-server), unless `SECREVIEW_CI_CLIENT_DOWNLOAD_ENABLED=false` | none |
 | `/api/health` | the web interface, which checks the liveness of the API at load (tells nothing about the version or the settings) | none |
 | `/api/favicon.svg` | icon of the web interface and of Swagger | none |
-| `/.well-known/oauth-authorization-server`, `/authorize`, `/token`, `/register`, `/revoke` | the MCP hosts: [OAuth login](../mcp-oauth.md), only with `SECREVIEW_MCP_OAUTH_ENABLED=true` | none (PKCE; the approval goes through a web session) |
+| `/.well-known/oauth-authorization-server`, `/authorize`, `/token`, `/register`, `/revoke` | the MCP hosts: [OAuth login](../mcp-oauth.md), only with `SECREVIEW_MCP_OAUTH_ENABLED=true` or `SECREVIEW_IDE_OAUTH_ENABLED=true` | none (PKCE; the approval goes through a web session) |
 | `/healthz` | probes (Docker `HEALTHCHECK`, Kubernetes) | none |
 
 The roles of the tokens are described in [Roles](../../usage/tokens.md), their
@@ -299,7 +300,7 @@ browser they use.
 ## Security of the web interface
 
 - The static files of `/ui/` are public (they hold no data); the `/api/v1/` API requires a
-  session or an `admin` or `api` token (the pipeline routes `/api/v1/ci/` take `ci` tokens, see
+  session or an `admin` or `api` token (the pipeline routes `/api/v1/ci/` take `ci` tokens and the editor routes `/api/v1/ide/` `ide` tokens, see
   [What it serves](#what-it-serves)). Only the login routes (`/api/v1/auth/…`)
   are public, and the download of the pipeline client (`/api/ci-client/`) unless disabled.
 - Account passwords are never stored: only a salted **scrypt** digest (N=2¹⁴, r=8, p=5) is
