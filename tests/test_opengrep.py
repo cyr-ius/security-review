@@ -90,9 +90,12 @@ def test_scan_files_executes_with_private_workspace_and_parses_json(tmp_path, mo
     def fake_run(command, **kwargs):
         workspace = Path(kwargs["cwd"])
         assert (workspace / "app.py").is_file()
-        # Private HOME and the bundle cache of the image; nothing else of the controller
-        assert set(kwargs["env"]) == {"PATH", "HOME", "NO_COLOR", "XDG_CACHE_HOME"}
-        assert kwargs["env"]["XDG_CACHE_HOME"] == "/opt/opengrep/cache"
+        # Private HOME, the bundle cache of the image and a UTF-8 locale (a rule with an accent
+        # fails every scan under ASCII); nothing else of the controller
+        env = kwargs["env"]
+        assert set(env) == {"PATH", "HOME", "NO_COLOR", "LANG", "LC_ALL", "XDG_CACHE_HOME"}
+        assert env["XDG_CACHE_HOME"] == "/opt/opengrep/cache"
+        assert env["LC_ALL"] == env["LANG"] == "C.UTF-8"
         assert command[1:4] == ["scan", "--json", "--config"]
         # A scan_code fragment is one small file: one core and its own memory limit, so that
         # the fragment slots fit beside a codebase scan
