@@ -1,0 +1,22 @@
+# Security Review default OpenGrep rule (Apache-2.0), written for this project.
+rules:
+  - id: secreview.dockerfile.from-not-pinned
+    message: >-
+      The base image is referenced by a mutable tag or name instead of an immutable digest:
+      the upstream image can change and alter the supply chain of the build. Pin FROM
+      to sha256:<digest> and keep the human-readable tag in a comment.
+    languages: [dockerfile]
+    severity: WARNING
+    metadata:
+      category: security
+      cwe: "CWE-829: Inclusion of Functionality from Untrusted Control Sphere"
+      owasp: "A08:2021 - Software and Data Integrity Failures"
+      confidence: HIGH
+      source: Security Review
+      license: Apache-2.0
+    patterns:
+      - pattern: FROM $IMAGE
+      - metavariable-regex:
+          metavariable: $IMAGE
+          regex: ^(?!scratch$)(?![^@\s]+@sha256:[0-9a-fA-F]{64}$).+$
+      - pattern-not-regex: FROM\s+\S+@sha256:[0-9a-fA-F]{64}(?:\s|$)

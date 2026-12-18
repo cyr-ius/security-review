@@ -1,0 +1,20 @@
+# Security Review default OpenGrep rule (Apache-2.0), written for this project.
+rules:
+  - id: secreview.terraform.s3-public-access
+    message: >-
+      A bucket or bucket policy appears to grant public access. Keep public ACL and policy
+      settings disabled unless a reviewed public-data use case requires them.
+    languages: [terraform]
+    severity: WARNING
+    metadata:
+      category: security
+      cwe: "CWE-284: Improper Access Control"
+      owasp: "A05:2021 - Security Misconfiguration"
+      confidence: MEDIUM
+      source: Security Review
+      license: Apache-2.0
+    pattern-either:
+      - pattern: 'acl = "public-read"'
+      - pattern: 'acl = "public-read-write"'
+      - pattern: "block_public_acls = false"
+      - pattern: "block_public_policy = false"

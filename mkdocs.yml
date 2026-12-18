@@ -82,6 +82,9 @@ plugins:
             Connectors in detail: Connecteurs en détail
             Connectors: Connecteurs
             Contributing: Contribuer
+            IDE integration (proposal): Intégration aux IDE (proposition)
+            Editors (VS Code, IntelliJ): Éditeurs (VS Code, IntelliJ)
+            Editors, language server: Éditeurs, serveur de langage
             Controller server (FastAPI): Serveur Controller (FastAPI)
             Controller server: Serveur Controller
             Database: Base de données
@@ -168,6 +171,7 @@ nav:
       - Local mode (stdio): getting-started/stdio.md
       - Connecting the host: getting-started/host.md
       - The AGENTS.md file: getting-started/agents-md.md
+      - Editors (VS Code, IntelliJ): getting-started/ide.md
   - Security review:
       - How a review works: review/index.md
       - Rules: review/rules.md
@@ -210,6 +214,7 @@ nav:
       - Commit hooks: advanced/commit-hooks.md
       - Connectors in detail: advanced/connectors.md
       - Database: advanced/database.md
+      - Editors, language server: advanced/ide.md
       - Deployment:
           - Docker: advanced/deployment/docker.md
           - Kubernetes: advanced/deployment/kubernetes.md
@@ -235,6 +240,7 @@ nav:
       - "Controller server (FastAPI)": contributing/controller.md
       - "Web interface (Angular)": contributing/web-ui.md
       - Writing a connector: contributing/connectors.md
+      - IDE integration (proposal): contributing/ide-integration.md
       - Tests: contributing/tests.md
       - Documentation: contributing/documentation.md
       - Checks, reviews and releases: contributing/checks-and-releases.md

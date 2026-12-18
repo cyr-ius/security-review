@@ -10,7 +10,7 @@ from conftest import make_user
 from sqlmodel import select
 from starlette.testclient import TestClient
 
-from security_review import app_settings, http_server, web_api
+from security_review import app_settings, http_server, server, web_api
 from security_review.auth import oauth_server, oidc, token_store, web_users
 from security_review.config import Settings, check_mcp_url, get_settings
 from security_review.http_server import Role, hash_token
@@ -459,3 +459,96 @@ def test_a_scan_ticket_follows_the_oauth_grant_that_asked_for_it(controller, mon
     grant = controller.get("/api/v1/me/oauth-grants", headers=headers).json()[0]["id"]
     assert controller.delete(f"/api/v1/me/oauth-grants/{grant}", headers=headers).status_code == 204
     assert [store.lookup(digest) for digest in tickets] == [None, None]
+
+
+IDE_RESOURCE = f"{CONTROLLER}/api/v1/ide"
+
+
+def authorize_ide(client: TestClient, client_id: str, resource: str = IDE_RESOURCE, scope="ide"):
+    return client.get(
+        "/authorize",
+        params={
+            "response_type": "code",
+            "client_id": client_id,
+            "redirect_uri": REDIRECT,
+            "code_challenge": CHALLENGE,
+            "code_challenge_method": "S256",
+            "scope": scope,
+            "resource": resource,
+        },
+        follow_redirects=False,
+    )
+
+
+def register_ide(client: TestClient):
+    return client.post(
+        "/register", json={"redirect_uris": [REDIRECT], "client_name": "VS Code", "scope": "ide"}
+    )
+
+
+def test_an_editor_logs_in_with_the_ide_scope_and_reaches_only_the_ide_routes(
+    controller, monkeypatch
+):
+    # Served with the OAuth login of the MCP clients, which the controller fixture turns on
+    registered = register_ide(controller)
+    assert registered.status_code == 201, registered.text
+    assert registered.json()["scope"] == "ide"
+    client_id = registered.json()["client_id"]
+    # The scope and the resource go together
+    for resource, scope in ((MCP_URL, "ide"), (IDE_RESOURCE, "mcp")):
+        location = authorize_ide(controller, client_id, resource, scope).headers["location"]
+        assert parse_qs(urlsplit(location).query)["error"][0] in ("invalid_target", "invalid_scope")
+
+    handle = parse_qs(urlsplit(authorize_ide(controller, client_id).headers["location"]).query)
+    headers = session(controller)
+    pending = controller.post(
+        "/api/v1/oauth/request", json={"request": handle["request"][0]}, headers=headers
+    )
+    assert pending.json()["scope"] == "ide"
+    approved = controller.post(
+        "/api/v1/oauth/approve", json={"request": handle["request"][0]}, headers=headers
+    )
+    code = parse_qs(urlsplit(approved.json()["redirect_url"]).query)["code"][0]
+    tokens = token(
+        controller,
+        grant_type="authorization_code",
+        code=code,
+        redirect_uri=REDIRECT,
+        client_id=client_id,
+        code_verifier=VERIFIER,
+    ).json()
+    assert tokens["scope"] == "ide"
+    bearer = {"Authorization": f"Bearer {tokens['access_token']}"}
+
+    info = token_store.DatabaseTokenStore().lookup(hash_token(tokens["access_token"]))
+    assert (info.role, info.owner, info.projects) == (Role.IDE, "dev", frozenset({"shop"}))
+    findings = controller.get("/api/v1/ide/findings", params={"project": "shop"}, headers=bearer)
+    assert findings.status_code == 200, findings.text
+    assert controller.get("/api/v1/ide/findings?project=other", headers=bearer).status_code == 404
+    for path in ("/api/v1/findings", "/api/v1/ci/gate?project=shop", "/api/v1/me"):
+        assert controller.get(path, headers=bearer).status_code == 403, path
+    assert controller.get("/api/v1/me/oauth-grants", headers=headers).json()[0]["scope"] == "ide"
+    # The MCP server refuses an ide token
+    mcp = TestClient(
+        http_server.build_mcp_app(server.mcp, "127.0.0.1", token_store.DatabaseTokenStore()),
+        base_url="http://127.0.0.1",
+    )
+    assert mcp.post("/mcp", headers=bearer, json={}).status_code in (401, 403)
+    # An mcp token of the same user never reaches the ide routes
+    mcp_access = log_in(controller, register(controller).json()["client_id"], headers)
+    refused = controller.get(
+        "/api/v1/ide/findings",
+        params={"project": "shop"},
+        headers={"Authorization": f"Bearer {mcp_access}"},
+    )
+    assert refused.status_code == 403
+
+    # The OAuth login of the MCP clients turned off: the ide grant is kept, its tokens are
+    # refused, and accepted again once the login is back on
+    monkeypatch.setattr(get_settings(), "mcp_oauth_enabled", False)
+    app_settings.sync_mcp_oauth()
+    assert token_store.DatabaseTokenStore().lookup(hash_token(tokens["access_token"])) is None
+    assert register_ide(controller).status_code != 201
+    monkeypatch.setattr(get_settings(), "mcp_oauth_enabled", True)
+    app_settings.sync_mcp_oauth()
+    assert token_store.DatabaseTokenStore().lookup(hash_token(tokens["access_token"])) is not None

@@ -1,0 +1,22 @@
+# Security Review default OpenGrep rule (Apache-2.0), written for this project.
+rules:
+  - id: secreview.ts.dynamic-code-execution
+    message: >-
+      A dynamic expression is passed to eval or Function: attacker-controlled code can execute
+      with the application's privileges. Replace dynamic code execution with explicit branches,
+      a parser, or a narrowly scoped allow-list.
+    languages: [typescript]
+    severity: ERROR
+    metadata:
+      category: security
+      cwe: "CWE-95: Improper Neutralization of Directives in Dynamically Evaluated Code ('Eval Injection')"
+      owasp: "A03:2021 - Injection"
+      confidence: MEDIUM
+      source: Security Review
+      license: Apache-2.0
+    patterns:
+      - pattern-either:
+          - pattern: eval($CODE)
+          - pattern: new Function($CODE)
+      - pattern-not: eval("...")
+      - pattern-not: new Function("...")

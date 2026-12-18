@@ -25,9 +25,18 @@ provider and stores everything in the database, so that every replica sees the s
 
 An access token acts as a personal ``mcp`` token of the user who approved the client (see
 token_store.DatabaseTokenStore.lookup): the projects the user may read now, the MCP server
-only, never the routes of the controller. Each refresh replaces both tokens; a replaced refresh
-token presented again revokes the grant (it may have been stolen). The user sees and revokes
-its grants in My account; deleting the user deletes them.
+only, never the routes of the controller.
+
+While it is on, the same routes also serve the editors (LSP server of
+security-review-ci) with a second scope, ``ide``: a client registers with ``scope=ide`` (or
+``mcp ide``), asks /authorize for ``scope=ide`` with ``resource=<controller URL>/api/v1/ide``
+(the default resource of that scope) and gets tokens that act as the ``ide`` role of the user
+(the routes of web_api.ide_routes only, never the MCP server). One scope per request: the scope
+is stored on the request and the grant, and the resource must match it.
+
+Each refresh replaces both tokens; a replaced refresh token presented again revokes the grant
+(it may have been stolen). The user sees and revokes its grants in My account; deleting the
+user deletes them.
 
 Every registration, decision and revocation is written to the audit log. The MCP server never
 imports this module.
@@ -77,8 +86,11 @@ from ..storage.models import (
 
 logger = logging.getLogger("security_review.oauth")
 
-# The only scope: the tools, prompts and resources of the MCP server
+# Scope of the MCP clients: the tools, prompts and resources of the MCP server
 SCOPE = "mcp"
+# Scope of the editors: the /api/v1/ide routes of the controller, served with mcp
+IDE_SCOPE = "ide"
+SCOPES = (SCOPE, IDE_SCOPE)
 # Consent screen of the web interface, given the request handle
 CONSENT_PATH = "/ui/oauth/authorize"
 # Time to log in and approve a request, then to exchange its code
@@ -167,14 +179,20 @@ def _new_tokens(settings: Settings, now: datetime) -> tuple[str, str, datetime, 
     )
 
 
-def _token_answer(settings: Settings, access: str, refresh: str) -> OAuthToken:
+def _token_answer(settings: Settings, access: str, refresh: str, scope: str) -> OAuthToken:
     """Answer of the token endpoint."""
     return OAuthToken(
         access_token=access,
         expires_in=settings.mcp_oauth_access_minutes * 60,
         refresh_token=refresh,
-        scope=SCOPE,
+        scope=scope,
     )
+
+
+def enabled_scopes(settings: Settings) -> list[str]:
+    """Scopes served with these (effective) settings: ``mcp`` and ``ide`` while the OAuth login
+    of the MCP clients is on (the editors follow it), none otherwise."""
+    return [SCOPE, IDE_SCOPE] if settings.mcp_oauth_enabled else []
 
 
 def _grant_details(session: Session, grant: OAuthGrant) -> dict[str, Any]:
@@ -185,6 +203,7 @@ def _grant_details(session: Session, grant: OAuthGrant) -> dict[str, Any]:
         "client_id": grant.client_id,
         "client_name": client.client_name if client else None,
         "user": user.username if user else None,
+        "scope": grant.scope,
     }
 
 
@@ -218,7 +237,8 @@ class OAuthProvider:
             return _client_info(row) if row is not None else None
 
     async def register_client(self, client_info: OAuthClientInformationFull) -> None:
-        """Store a new client as a public client with the ``mcp`` scope.
+        """Store a new client as a public client with the scopes it asked among those served
+        (``mcp`` when it names none; the routes of the SDK refuse a scope not served).
 
         The SDK answers with ``client_info`` once stored: the replaced values (no secret,
         ``none`` method, scope, grant types) reach the client.
@@ -248,7 +268,11 @@ class OAuthProvider:
         client_info.client_secret = None
         client_info.client_secret_expires_at = None
         client_info.token_endpoint_auth_method = "none"
-        client_info.scope = SCOPE
+        served = enabled_scopes(self.settings)
+        requested = client_info.scope.split() if client_info.scope else served[:1] or [SCOPE]
+        if not requested or not set(requested) <= set(served):
+            raise RegistrationError("invalid_scope", "Scope not served: " + " ".join(requested))
+        client_info.scope = " ".join(scope for scope in SCOPES if scope in requested)
         client_info.grant_types = ["authorization_code", "refresh_token"]
         if client_info.client_name:
             client_info.client_name = client_info.client_name[:MAX_CLIENT_NAME_CHARS]
@@ -279,7 +303,7 @@ class OAuthProvider:
                 audit.ANONYMOUS_ACTOR,
                 "oauth_client",
                 client_info.client_id,
-                details={"client_name": client_info.client_name},
+                details={"client_name": client_info.client_name, "scope": client_info.scope},
             )
 
     # ── Authorization ───────────────────────────────────────────────────────
@@ -296,14 +320,47 @@ class OAuthProvider:
         if len(resource) > MAX_RESOURCE_CHARS or not check_resource_allowed(resource, target):
             raise ValueError(f"Unknown resource; tokens are issued for {target}")
 
+    def _scope_and_resource(
+        self, client: OAuthClientInformationFull, params: AuthorizationParams
+    ) -> tuple[str, str | None]:
+        """The scope of a request (one: ``mcp`` when none is named) and its resource, checked
+        against each other: ``ide`` for the ide resource of the issuer (its default), ``mcp``
+        for the MCP endpoint, each only while its login is on.
+
+        Raises:
+            AuthorizeError: For two scopes, a scope not served or a resource of another scope.
+        """
+        registered = (client.scope or SCOPE).split()
+        # No scope named: mcp, or the only scope the client registered
+        scopes = set(params.scopes or ([SCOPE] if SCOPE in registered else registered))
+        if len(scopes) != 1:
+            raise AuthorizeError("invalid_scope", "Request one scope at a time: mcp or ide")
+        scope = scopes.pop()
+        if scope not in enabled_scopes(self.settings):
+            raise AuthorizeError("invalid_scope", f"The scope {scope} is not served")
+        resource = params.resource
+        if resource is not None and len(resource) > MAX_RESOURCE_CHARS:
+            raise AuthorizeError("invalid_target", "The resource is too long")
+        if scope == IDE_SCOPE:
+            target = app_settings.ide_resource_of(self.issuer)
+            if resource is None:
+                return scope, target
+            if not check_resource_allowed(resource, target):  # type: ignore[arg-type]
+                raise AuthorizeError(
+                    "invalid_target", f"Unknown resource; ide tokens are issued for {target}"
+                )
+            return scope, resource
+        try:
+            self._check_resource(resource)
+        except ValueError as exc:
+            raise AuthorizeError("invalid_target", str(exc)) from exc
+        return scope, resource
+
     async def authorize(
         self, client: OAuthClientInformationFull, params: AuthorizationParams
     ) -> str:
         """Store the request and send the browser to the consent screen."""
-        try:
-            self._check_resource(params.resource)
-        except ValueError as exc:
-            raise AuthorizeError("invalid_target", str(exc)) from exc
+        scope, resource = self._scope_and_resource(client, params)
         if params.state is not None and len(params.state) > MAX_STATE_CHARS:
             raise AuthorizeError("invalid_request", "The state is too long")
         if len(params.code_challenge) > 128:
@@ -316,7 +373,8 @@ class OAuthProvider:
             redirect_uri_explicit=params.redirect_uri_provided_explicitly,
             code_challenge=params.code_challenge,
             state=params.state,
-            resource=params.resource,
+            resource=resource,
+            scope=scope,
             expires_at=utcnow() + REQUEST_TTL,
         )
         await anyio.to_thread.run_sync(_store_request, row)
@@ -337,7 +395,7 @@ class OAuthProvider:
                 return None
             return AuthorizationCode(
                 code=code,
-                scopes=[SCOPE],
+                scopes=[row.scope],
                 expires_at=as_utc(row.expires_at).timestamp(),
                 client_id=row.client_id,
                 code_challenge=row.code_challenge,
@@ -363,6 +421,7 @@ class OAuthProvider:
                     col(OAuthAuthorization.expires_at) > now,
                 )
             )
+            scope = code.scopes[0] if code.scopes else SCOPE
             user = _user_ok(session, int(code.subject)) if code.subject else None
             if deleted.rowcount != 1 or user is None:
                 raise TokenError("invalid_grant", "authorization code does not exist")
@@ -377,11 +436,12 @@ class OAuthProvider:
                     refresh_token_hash=digest(refresh),
                     refresh_expires_at=refresh_expiry,
                     resource=code.resource or settings.mcp_url,
+                    scope=scope,
                 )
             )
             session.flush()
             _limit_grants(session, user.id)  # type: ignore[arg-type]
-        return _token_answer(settings, access, refresh)
+        return _token_answer(settings, access, refresh, scope)
 
     # ── Refresh and revocation ──────────────────────────────────────────────
 
@@ -409,15 +469,16 @@ class OAuthProvider:
                 logger.warning("Replaced OAuth refresh token reused: grant %s revoked", grant.id)
                 _revoke(session, grant, AuditAction.OAUTH_REFRESH_REUSED, audit.ANONYMOUS_ACTOR)
                 return None
-            # Issued for another URL of the MCP endpoint: the client logs in again
-            if _user_ok(session, grant.user_id) is None or not app_settings.mcp_oauth_accepts(
-                session, grant.resource
+            # Issued for another URL of the MCP endpoint (or of the controller, ide scope), or its
+            # login is off: the client logs in again
+            if _user_ok(session, grant.user_id) is None or not app_settings.oauth_grant_accepts(
+                session, grant.scope, grant.resource
             ):
                 return None
             return RefreshToken(
                 token=token,
                 client_id=grant.client_id,
-                scopes=[SCOPE],
+                scopes=[grant.scope],
                 expires_at=_expires_at(grant.refresh_expires_at),
                 resource=grant.resource,
                 subject=str(grant.user_id),
@@ -459,7 +520,8 @@ class OAuthProvider:
             )
             if changed.rowcount != 1:
                 raise TokenError("invalid_grant", "refresh token does not exist")
-        return _token_answer(settings, access, refresh)
+            scope = grant.scope
+        return _token_answer(settings, access, refresh, scope)
 
     async def load_access_token(self, token: str) -> AccessToken | None:
         """Return an unexpired access token (the MCP server checks them in token_store)."""
@@ -529,7 +591,7 @@ def _load_access(token: str) -> AccessToken | None:
         return AccessToken(
             token=token,
             client_id=grant.client_id,
-            scopes=[SCOPE],
+            scopes=[grant.scope],
             expires_at=_expires_at(grant.access_expires_at),
             resource=grant.resource,
             subject=str(grant.user_id),
@@ -575,6 +637,7 @@ def pending_request(handle: str) -> dict[str, Any]:
         return {
             "client_id": row.client_id,
             "client_name": client.client_name if client else None,
+            "scope": row.scope,
             "redirect_host": urlsplit(row.redirect_uri).hostname
             or urlsplit(row.redirect_uri).scheme,
             "expires_at": as_utc(row.expires_at).isoformat(),
@@ -607,7 +670,7 @@ def approve(handle: str, user_id: int, username: str) -> str:
             audit.user_actor(username),
             "oauth_client",
             row.client_id,
-            details={"client_name": client.client_name if client else None},
+            details={"client_name": client.client_name if client else None, "scope": row.scope},
         )
         return construct_redirect_uri(row.redirect_uri, code=code, state=row.state)
 
@@ -628,7 +691,7 @@ def deny(handle: str, username: str) -> str:
             audit.user_actor(username),
             "oauth_client",
             row.client_id,
-            details={"client_name": client.client_name if client else None},
+            details={"client_name": client.client_name if client else None, "scope": row.scope},
         )
         return construct_redirect_uri(row.redirect_uri, error="access_denied", state=row.state)
 
@@ -647,6 +710,7 @@ def list_user_grants(user_id: int) -> list[dict[str, Any]]:
                 "id": grant.id,
                 "client_id": grant.client_id,
                 "client_name": client.client_name,
+                "scope": grant.scope,
                 "created_at": as_utc(grant.created_at).isoformat(),
                 "last_used_at": as_utc(grant.last_used_at).isoformat()
                 if grant.last_used_at
@@ -713,6 +777,7 @@ def overview(settings: Settings | None = None) -> dict[str, Any]:
                     "client_id": grant.client_id,
                     "client_name": client.client_name,
                     "username": user.username,
+                    "scope": grant.scope,
                     "created_at": as_utc(grant.created_at).isoformat(),
                     "last_used_at": as_utc(grant.last_used_at).isoformat()
                     if grant.last_used_at

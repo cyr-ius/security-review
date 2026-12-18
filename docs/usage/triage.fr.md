@@ -46,6 +46,14 @@ Pour utiliser l'API REST, voir [Triage par l'API REST](../advanced/reports/triag
 
 ![Accepter un risque : motif et date d'expiration](../assets/screenshots/triage-acceptance.png)
 
+## Ouvrir un finding directement
+
+Un finding a sa propre adresse, `/ui/findings/<id>` (la page **Finding**, avec les actions de
+triage habituelles). Elle exige `reports.read` ; un finding inconnu et un finding hors de vos projets
+donnent le même message, l'adresse ne révèle donc rien. Si vous n'êtes pas connecté, vous revenez à
+l'adresse après la connexion. Les [éditeurs](../getting-started/ide.md) et les liens des rapports
+l'utilisent.
+
 ## Plusieurs findings à la fois
 
 Sur la page **Findings à revoir**, un trieur coche les findings à traiter (ou
@@ -67,7 +75,8 @@ titre : une revue et un scan des dépendances signalent une seule fois un paquet
 
 - Une **acceptation** ou un **faux positif** encore valide est repris, avec son motif, son
   approbateur et sa date d'expiration, de même que les commentaires et une criticité relevée.
-  La gate ne bloque pas de nouveau.
+  Ni la gate ni `scan-code` et `scan-deps` ne bloquent de nouveau ; le finding n'est compté ni
+  dans le niveau de risque ni dans les totaux du nouveau rapport.
 - Un finding **corrigé** qui revient est de nouveau **ouvert**.
 - Une revue (agent) qui signale le problème avec une **sévérité plus faible** ne la baisse pas :
   le finding garde la sévérité de son rapport précédent, et la gate continue de bloquer. Seul un

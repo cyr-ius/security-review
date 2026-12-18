@@ -13,6 +13,7 @@ base (voir [Architecture](index.md)).
 | `/api/v1/auth/` | la page de connexion : mot de passe et connexion [OIDC](../oidc.md) | aucun |
 | `/api/v1/` | l'interface web, les scripts, Swagger | session web, jeton `admin` ou `api` |
 | `/api/v1/ci/` | [`security-review-ci`](ci.md) : gate, SARIF, tendance, scans du code et des dépendances, revues des agents sans MCP | jeton `ci` (personnel ou non) |
+| `/api/v1/ide/` | les éditeurs (serveur LSP de `security-review-ci`) : `GET findings` (findings ouverts d'un projet, par branche et par fichier, paginés, avec l'adresse de chaque finding), `GET gate` (par branche), `POST scan` (un fichier, jamais enregistré) | jeton `ide` ([connexion OAuth des éditeurs](../mcp-oauth.md#editeurs-portee-ide)) ou rôle web (session, jeton `api` ou `admin`) ; jamais `mcp` ni `ci` |
 | `/api/v1/scan/content` | le serveur MCP : `scan_code` [délégué au serveur Controller](../../review/analysis/opengrep.md#scans-de-fragments-scan_code) (ne lit ni n'enregistre rien ; `404` tant que la délégation est désactivée) | jeton `mcp` ou `admin` de l'agent, relayé |
 | `/api/v1/scan/tickets` | le serveur MCP : ticket à usage unique de `start_codebase_scan` ([scan lancé par l'agent](../../review/analysis/code-scan.md#scan-lance-par-lagent-start_codebase_scan)), utilisé ensuite par `security-review-ci` sur `/api/v1/ci/scan/code` et `/scan/deps` | jeton `mcp` ou `admin` de l'agent, relayé |
 | `/engine/v1/enroll`, `/engine/v1/token` | les [moteurs de scan](scan-engine.md#enrolement-et-jetons-dacces) : enrôlement, puis jeton d'accès OAuth (`client_credentials`) ; servies seulement avec `SECREVIEW_SCAN_ENGINE_TOKEN` | secret partagé des moteurs, puis client de chaque moteur |
@@ -22,7 +23,7 @@ base (voir [Architecture](index.md)).
 | `/api/ci-client/` | uv : [téléchargement de `security-review-ci`](ci.md#depuis-le-serveur-controller), sauf avec `SECREVIEW_CI_CLIENT_DOWNLOAD_ENABLED=false` | aucun |
 | `/api/health` | l'interface web, qui vérifie la disponibilité de l'API au chargement (ne révèle ni la version ni les réglages) | aucun |
 | `/api/favicon.svg` | icône de l'interface web et de Swagger | aucun |
-| `/.well-known/oauth-authorization-server`, `/authorize`, `/token`, `/register`, `/revoke` | les hôtes MCP : [connexion OAuth](../mcp-oauth.md), seulement avec `SECREVIEW_MCP_OAUTH_ENABLED=true` | aucun (PKCE ; l'autorisation passe par une session web) |
+| `/.well-known/oauth-authorization-server`, `/authorize`, `/token`, `/register`, `/revoke` | les hôtes MCP : [connexion OAuth](../mcp-oauth.md), seulement avec `SECREVIEW_MCP_OAUTH_ENABLED=true` ; elles servent aussi les éditeurs (portée `ide`) | aucun (PKCE ; l'autorisation passe par une session web) |
 | `/healthz` | sondes (`HEALTHCHECK` Docker, Kubernetes) | aucun |
 
 Les rôles des jetons sont décrits dans [Rôles](../../usage/tokens.md), leur gestion
@@ -311,7 +312,7 @@ pour tous les navigateurs qu'il utilise.
 
 - Les fichiers statiques de `/ui/` sont publics (ils ne contiennent aucune donnée) ; l'API
   `/api/v1/` exige une session ou un jeton `admin` ou `api` (les routes de pipeline `/api/v1/ci/`
-  prennent les jetons `ci`, voir [Ce qu'il sert](#ce-quil-sert)). Seules les routes de
+  prennent les jetons `ci` et les routes des éditeurs `/api/v1/ide/` les jetons `ide`, voir [Ce qu'il sert](#ce-quil-sert)). Seules les routes de
   connexion (`/api/v1/auth/…`) sont publiques, ainsi que le téléchargement du client de
   pipeline (`/api/ci-client/`) sauf s'il est désactivé.
 - Les mots de passe des comptes ne sont jamais stockés : seule une empreinte **scrypt** salée

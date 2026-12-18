@@ -19,6 +19,7 @@ Chaque jeton porte un rôle fixe, qui détermine ce qu'il atteint.
 | `api` | Les scripts et la documentation Swagger ([jetons API](#jetons-api)) | Page **Jetons**, ou jeton personnel |
 | `admin` | Les scripts d'administration : toute l'API REST | Ligne de commande uniquement |
 | `metrics` | [Prometheus](../reference/metrics.md) | Ligne de commande uniquement |
+| `ide` | Un éditeur (serveur LSP de `security-review-ci`) : findings ouverts, gate, scan d'un fichier jamais enregistré (`/api/v1/ide/*` uniquement) | Jamais stocké : délivré par la [connexion OAuth des éditeurs](../advanced/mcp-oauth.md#editeurs-portee-ide) |
 
 Aucun jeton ne passe un finding en **Risque accepté** ou **Faux positif** : seule une personne
 connectée à l'interface le fait ([triage](triage.md)). Les agents ne font que proposer un statut.

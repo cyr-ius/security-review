@@ -42,6 +42,13 @@ Worth knowing:
 
 ![Accepting a risk: reason and expiry date](../assets/screenshots/triage-acceptance.png)
 
+## Opening a finding directly
+
+A finding has its own address, `/ui/findings/<id>` (the **Finding** page, with the usual triage
+actions). It needs `reports.read`; an unknown finding and one outside your projects give the same
+message, so the address reveals nothing. When you are not signed in, you come back to the address after
+logging in. The [editors](../getting-started/ide.md) and the links of the reports use it.
+
 ## Several findings at once
 
 On the **Findings to review** page, a triager ticks the findings to decide on (or
@@ -61,7 +68,9 @@ advisory (or its hygiene rule and file name), whatever its title: a dependency r
 dependency scan report a vulnerable package once.
 
 - A still valid **acceptance** or **false positive** is carried over, with its reason, approver
-  and expiry date, as are the comments and a raised severity. The gate does not block again.
+  and expiry date, as are the comments and a raised severity. The gate does not block again,
+  nor do `scan-code` and `scan-deps`; the finding is not counted in the risk level and the
+  counts of the new report.
 - A **fixed** finding that comes back is **open** again.
 - A review (agent) that reports the issue with a **lower severity** does not lower it: the
   finding keeps the severity of its previous report, so the gate keeps blocking. Only a new

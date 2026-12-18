@@ -1,0 +1,18 @@
+# Security Review default OpenGrep rule (Apache-2.0), written for this project.
+rules:
+  - id: secreview.kubernetes.hostpath-mount
+    message: >-
+      A pod mounts a hostPath volume: the workload can read or modify host-node paths and escape
+      the expected container boundary. Prefer a CSI or PVC volume and grant no host filesystem
+      access unless strictly required.
+    languages: [yaml]
+    severity: WARNING
+    metadata:
+      category: security
+      cwe: "CWE-284: Improper Access Control"
+      owasp: "A05:2021 - Security Misconfiguration"
+      confidence: HIGH
+      source: Security Review
+      license: Apache-2.0
+    pattern: |
+      hostPath: $CONFIG

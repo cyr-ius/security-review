@@ -105,6 +105,10 @@ avec la version en commentaire (`@<sha> # vX.Y.Z`) : faites de même pour toute 
 - **Un agent ne crée et ne pousse jamais un tag, ne fusionne jamais dans `master` et ne
   fusionne jamais la PR de Release Please, sans demande explicite** : publier une version est
   irréversible (PyPI refuse de republier une version).
+- **Extensions IDE** (`ide/vscode`, `ide/intellij`) : composants Release Please séparés, tags
+  `security-review-vscode-vX.Y.Z` et `security-review-intellij-vX.Y.Z` (jamais `v*`, qui est
+  réservé au paquet Python). Utilisez `feat(ide):` / `fix(ide):` ; `publish-ide.yml` publie sur
+  les places de marché (environnement `ide-marketplace`) ; mêmes interdictions de tag et de PR de release.
 
 ### Opérations GitHub
 

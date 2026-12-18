@@ -246,6 +246,37 @@ def test_only_refused_requests_count_on_the_routes_of_the_scan_engines(clock):
     assert client.get("/api/v1/engine/rules").status_code == 429
 
 
+def test_concurrent_refused_requests_cannot_exceed_the_limit_of_the_engine_routes(clock):
+    # A second request sent while the first is still served must see its place taken: the
+    # place is reserved before the request is served, not counted once it is refused
+    nested: list[int] = []
+
+    async def guessing(scope, receive, send):
+        if not nested:
+            nested.append(0)
+            await middleware(scope, receive, lambda message: _status(nested, message))
+        await PlainTextResponse("no", status_code=401)(scope, receive, send)
+
+    middleware = rate_limit.RateLimitMiddleware(
+        guessing,
+        max_requests=100,
+        max_auth_requests=1,
+        window=60,
+        auth_prefix=http_server.AUTH_PREFIX,
+        clock=clock,
+        failures_prefix=(http_server.ENGINE_API_PREFIX,),
+    )
+    client = TestClient(middleware, base_url="http://127.0.0.1")
+
+    assert client.get("/api/v1/engine/rules").status_code == 401
+    assert nested == [0, 429]
+
+
+async def _status(statuses: list[int], message) -> None:
+    if message["type"] == "http.response.start":
+        statuses.append(message["status"])
+
+
 def test_the_controller_counts_the_refused_tokens_of_the_engine_routes():
     token_store.create_token("admin", "admin")
     settings = Settings(_env_file=None, rate_limit_auth_max_requests=2)

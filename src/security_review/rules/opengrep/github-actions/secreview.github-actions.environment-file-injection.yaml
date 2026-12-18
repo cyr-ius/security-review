@@ -1,0 +1,18 @@
+# Security Review default OpenGrep rule (Apache-2.0), written for this project.
+rules:
+  - id: secreview.github-actions.environment-file-injection
+    message: >-
+      A GitHub expression is written to GITHUB_ENV or GITHUB_PATH: a value controlled by
+      a pull request or issue can inject subsequent environment variables or executable
+      directories. Pass untrusted values through an environment variable and validate them,
+      or avoid writing expressions directly to environment files.
+    languages: [yaml]
+    severity: WARNING
+    metadata:
+      category: security
+      cwe: "CWE-78: Improper Neutralization of Special Elements used in an OS Command ('OS Command Injection')"
+      owasp: "A03:2021 - Injection"
+      confidence: MEDIUM
+      source: Security Review
+      license: Apache-2.0
+    pattern-regex: (?m).*\$\{\{.*\}\}.*>>\s*["']?\$GITHUB_(?:ENV|PATH)

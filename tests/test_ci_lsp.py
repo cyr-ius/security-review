@@ -1,0 +1,505 @@
+"""Tests of the language server of the IDE integration (``security-review-ci lsp``)."""
+
+import http.client
+import io
+import json
+import threading
+from urllib.parse import parse_qs, urlsplit
+
+import pytest
+
+from security_review import ci_client
+from security_review.ci_client import lsp
+
+TOKEN = "sr_test_secret_token_value"
+URL = "http://127.0.0.1"
+
+
+def frame(message: dict) -> bytes:
+    """Frame a JSON-RPC message."""
+    body = json.dumps(message).encode()
+    return b"Content-Length: %d\r\n\r\n" % len(body) + body
+
+
+def parse(data: bytes) -> list[dict]:
+    """Decode the framed messages written by the server."""
+    stream, out = io.BytesIO(data), []
+    while (message := lsp.read_message(stream)) is not None:
+        out.append(message)
+    return out
+
+
+class FakeTimer(lsp.Cancelable):
+    """A scheduled call that the test runs by hand."""
+
+    def __init__(self, delay: float, function) -> None:
+        self.delay, self.function, self.cancelled = delay, function, False
+
+    def cancel(self) -> None:
+        self.cancelled = True
+
+
+class Session:
+    """A server driven in memory: inline background work, hand-run timers, fake controller."""
+
+    def __init__(
+        self, tmp_path, answers, git_answers=None, options=None, token=TOKEN, env=None, out=None
+    ):
+        self.requests: list[tuple[str, str, bytes | None]] = []
+        self.auth: list[str] = []
+        self.answers = answers
+        self.timers: list[FakeTimer] = []
+        self.out = out or io.BytesIO()
+        self.root = tmp_path.resolve()
+        git_answers = git_answers or {}
+
+        def git(args):
+            return git_answers.get(tuple(args), (1, ""))
+
+        def fetch(method, url, headers, body):
+            self.requests.append((method, url, body))
+            self.auth.append(headers.get("Authorization", ""))
+            path = url.split("?")[0].removeprefix(URL)
+            route = path.removeprefix("/api/v1/").removeprefix("ci/").lstrip("/")
+            query = url.split("?")[1] if "?" in url else ""
+            return self.answers(route, query)
+
+        def timer(delay, function):
+            self.timers.append(FakeTimer(delay, function))
+            return self.timers[-1]
+
+        env = {
+            lsp.URL_VARIABLE: URL,
+            **({lsp.TOKEN_VARIABLE: token} if token else {}),
+            **(env or {}),
+        }
+        self.server = lsp.LspServer(
+            io.BytesIO(),
+            self.out,
+            fetch=fetch,
+            timer=timer,
+            spawn=lambda function: function(),
+            git=git,
+            environ=env,
+        )
+        self.options = {"project": "shop", "scanOnSave": True, **(options or {})}
+
+    def send(self, method: str, params: dict, request_id: int | None = None) -> None:
+        message = {"method": method, "params": params}
+        if request_id is not None:
+            message["id"] = request_id
+        self.server._dispatch(message)
+
+    def start(self) -> None:
+        self.send(
+            "initialize",
+            {"rootUri": self.root.as_uri(), "initializationOptions": self.options},
+            1,
+        )
+        self.send("initialized", {})
+
+    def sent(self, method: str) -> list[dict]:
+        return [m["params"] for m in parse(self.out.getvalue()) if m.get("method") == method]
+
+    def diagnostics(self, path) -> list[dict]:
+        uri = path.resolve().as_uri()
+        published = [p for p in self.sent("textDocument/publishDiagnostics") if p["uri"] == uri]
+        return published[-1]["diagnostics"] if published else []
+
+
+def sarif(branch_results: list[dict], commit: str | None = None) -> bytes:
+    run: dict = {"results": branch_results}
+    if commit:
+        run["versionControlProvenance"] = [{"revisionId": commit}]
+    return json.dumps({"runs": [run]}).encode()
+
+
+def result(path: str, line: int, finding_id: int = 7, severity: str = "high") -> dict:
+    return {
+        "ruleId": "PY-012",
+        "level": "error",
+        "message": {"text": "Command injection"},
+        "locations": [
+            {
+                "physicalLocation": {
+                    "artifactLocation": {"uri": path},
+                    "region": {"startLine": line},
+                }
+            }
+        ],
+        "properties": {
+            "severity": severity,
+            "findingId": finding_id,
+            "reportId": 3,
+            "cwe": "CWE-78",
+        },
+    }
+
+
+def ok(body: bytes) -> tuple[int, str, bytes, str | None]:
+    return 200, "application/json", body, None
+
+
+GATE = json.dumps({"passed": False, "fail_on": "high", "blocking_findings": 2}).encode()
+
+
+def test_initialize_announces_capabilities(tmp_path):
+    """The wrappers rely on the capabilities, the five commands and the server version."""
+    session = Session(tmp_path, lambda route, query: ok(b"{}"))
+    session.send("initialize", {"rootUri": tmp_path.as_uri()}, 1)
+    reply = parse(session.out.getvalue())[0]["result"]
+    assert reply["serverInfo"] == {"name": "security-review-ci", "version": ci_client._version()}
+    assert reply["capabilities"]["textDocumentSync"]["change"] == 1  # full
+    assert reply["capabilities"]["executeCommandProvider"]["commands"] == list(lsp.COMMANDS)
+    assert "codeActionProvider" in reply["capabilities"]
+
+
+def test_refresh_falls_back_to_default_branch_and_sends_status(tmp_path):
+    """No report on the current branch: the fallback branch is shown and says so."""
+    (tmp_path / "app.py").write_text("import os\nos.system(cmd)\n")
+
+    def answers(route, query):
+        if route == "gate":
+            return ok(GATE)
+        if "branch=feat" in query:
+            return ok(sarif([]))
+        return ok(sarif([result("app.py", 2), result("gone.py", 1)], "abcdef1234"))
+
+    git = {
+        ("rev-parse", "--abbrev-ref", "HEAD"): (0, "feat\n"),
+        ("symbolic-ref", "--short", "refs/remotes/origin/HEAD"): (0, "origin/dev\n"),
+        ("diff", "--quiet", "abcdef1234", "--", "app.py"): (1, ""),
+    }
+    session = Session(tmp_path, answers, git)
+    session.start()
+    status = session.sent("secreview/status")[-1]
+    assert status == {
+        "project": "shop",
+        "branch": "feat",
+        "shownBranch": "dev",
+        "findings": 1,
+        "gate": {"passed": False, "failOn": "high", "blocking": 2},
+        "authenticated": True,
+        "error": None,
+    }
+    assert "branch=dev" in session.requests[1][1]
+    (diagnostic,) = session.diagnostics(tmp_path / "app.py")
+    assert diagnostic["source"] == "secreview" and diagnostic["code"] == "PY-012"
+    assert diagnostic["range"]["start"]["line"] == 1
+    assert diagnostic["codeDescription"]["href"] == f"{URL}/ui/findings/7"
+    # The file changed since the commit of the report: the line may have moved
+    assert diagnostic["severity"] == lsp.HINT and "abcdef1" in diagnostic["message"]
+    # The periodic refresh is armed, and a fixed finding clears its diagnostics
+    assert session.timers[0].delay == 600
+    session.answers = lambda route, query: ok(GATE if route == "gate" else sarif([]))
+    session.timers[0].function()
+    assert session.diagnostics(tmp_path / "app.py") == []
+
+
+def test_save_scans_one_file_without_saving(tmp_path):
+    """Scan on save sends a single file with save false and keeps its own diagnostics."""
+    (tmp_path / "app.py").write_text("import os\nos.system(cmd)\n")
+    match = {
+        "rule_id": "PY-001",
+        "title": "Shell",
+        "severity": "high",
+        "cwe": "CWE-78",
+        "line": 2,
+        "excerpt": "os.system(cmd)",
+        "advice": "Avoid the shell",
+    }
+
+    def answers(route, query):
+        if route == "scan/code":
+            return ok(json.dumps({"files": [{"file": "app.py", "matches": [match]}]}).encode())
+        return ok(GATE if route == "gate" else sarif([]))
+
+    session = Session(tmp_path, answers)
+    session.start()
+    uri = (tmp_path / "app.py").as_uri()
+    session.send("textDocument/didSave", {"textDocument": {"uri": uri}})
+    assert not [r for r in session.requests if "scan/code" in r[1]]  # debounced
+    session.timers[-1].function()
+    method, url, body = next(r for r in session.requests if "scan/code" in r[1])
+    sent = json.loads(body)
+    assert method == "POST" and sent["save"] is False and sent["project"] == "shop"
+    assert sent["files"] == [{"path": "app.py", "content": "import os\nos.system(cmd)\n"}]
+    (diagnostic,) = session.diagnostics(tmp_path / "app.py")
+    assert diagnostic["source"] == "secreview (scan)" and diagnostic["range"]["start"]["line"] == 1
+
+
+def test_scan_backs_off_on_429_without_error(tmp_path):
+    """A 429 suspends the scans for Retry-After and shows no error."""
+    (tmp_path / "app.py").write_text("x = 1\n")
+
+    def answers(route, query):
+        if route == "scan/code":
+            return 429, "application/json", b"{}", "30"
+        return ok(GATE if route == "gate" else sarif([]))
+
+    session = Session(tmp_path, answers)
+    session.start()
+    uri = (tmp_path / "app.py").as_uri()
+    for _ in range(2):
+        session.send("textDocument/didSave", {"textDocument": {"uri": uri}})
+        session.timers[-1].function()
+    assert len([r for r in session.requests if "scan/code" in r[1]]) == 1
+    assert not session.sent("window/showMessage")
+
+
+@pytest.mark.parametrize(
+    ("name", "line", "expected"),
+    [
+        ("app.py", "os.system(cmd)", "  # secreview:ignore PY-012 (justify)"),
+        ("Main.java", "run(cmd);", "  // secreview:ignore PY-012 (justify)"),
+    ],
+)
+def test_code_actions_insert_ignore_comment_and_open_finding(tmp_path, name, line, expected):
+    """The ignore action edits the end of the line in the comment syntax of the language."""
+    (tmp_path / name).write_text(f"{line}\n")
+    session = Session(tmp_path, lambda route, query: ok(b"{}"))
+    session.start()
+    uri = (tmp_path / name).as_uri()
+    diagnostic = {
+        "range": {"start": {"line": 0, "character": 0}, "end": {"line": 0, "character": 5}},
+        "code": "PY-012",
+        "source": "secreview",
+        "data": {"ruleId": "PY-012", "findingId": 7},
+    }
+    session.send(
+        "textDocument/codeAction",
+        {"textDocument": {"uri": uri}, "context": {"diagnostics": [diagnostic]}},
+        2,
+    )
+    actions = parse(session.out.getvalue())[-1]["result"]
+    (edit,) = actions[0]["edit"]["changes"][uri]
+    assert edit["newText"] == expected
+    assert edit["range"]["start"] == {"line": 0, "character": len(line)}
+    assert actions[1]["command"] == {
+        "title": "Open in Security Review",
+        "command": "secreview.openFinding",
+        "arguments": [7],
+    }
+    session.send(
+        "workspace/executeCommand", {"command": "secreview.openFinding", "arguments": [7]}, 3
+    )
+    (shown,) = [
+        m for m in parse(session.out.getvalue()) if m.get("method") == "window/showDocument"
+    ]
+    assert shown["params"] == {"uri": f"{URL}/ui/findings/7", "external": True}
+
+
+def test_hidden_text_is_flagged_offline(tmp_path):
+    """Invisible characters in an open document are a warning, without any request."""
+    session = Session(tmp_path, lambda route, query: ok(GATE if route == "gate" else sarif([])))
+    session.start()
+    before = len(session.requests)
+    path = tmp_path / "notes.py"
+    uri = path.as_uri()
+    text = "x = 1\n# note\u200b\u200b\u200b\u200b\u200b\u200b hidden\n"
+    session.send(
+        "textDocument/didOpen",
+        {"textDocument": {"uri": uri, "languageId": "python", "version": 1, "text": text}},
+    )
+    diagnostics = session.diagnostics(path)
+    assert diagnostics and diagnostics[0]["source"] == "secreview (ai)"
+    assert diagnostics[0]["severity"] == lsp.WARNING
+    assert len(session.requests) == before
+
+
+def test_refused_token_is_reported_without_leaking_it(tmp_path):
+    """A 401 becomes status.error; the token appears nowhere in the output."""
+    session = Session(
+        tmp_path, lambda route, query: (401, "application/json", b'{"detail": "bad"}', None)
+    )
+    session.start()
+    status = session.sent("secreview/status")[-1]
+    assert "401" in status["error"] and status["gate"] is None
+    assert TOKEN.encode() not in session.out.getvalue()
+
+
+def test_malformed_frame_fails_closed():
+    """A missing, huge or non numeric Content-Length stops the server instead of guessing."""
+    for header in (
+        b"X: 1\r\n\r\n{}",
+        b"Content-Length: abc\r\n\r\n",
+        b"Content-Length: 99999999999\r\n\r\n",
+    ):
+        with pytest.raises(ValueError):
+            lsp.read_message(io.BytesIO(header))
+
+
+ACCESS, REFRESH, REFRESH_2 = "sr_access_one", "sr_refresh_one", "sr_refresh_two"
+
+
+class Browser(io.BytesIO):
+    """Output of the server that plays the browser: it follows ``window/showDocument`` and
+    answers the loopback callback with the state of the request (or a wrong one)."""
+
+    def __init__(self, state: str | None = None) -> None:
+        super().__init__()
+        self.state, self.threads, self.urls = state, [], []
+
+    def write(self, data) -> int:
+        written = super().write(data)
+        if b"window/showDocument" in data and b"/authorize" in data:
+            message = json.loads(data.split(b"\r\n\r\n", 1)[1])
+            self.urls.append(message["params"]["uri"])
+            thread = threading.Thread(target=self.follow, args=(message["params"]["uri"],))
+            thread.start()
+            self.threads.append(thread)
+        return written
+
+    def follow(self, uri: str) -> None:
+        query = parse_qs(urlsplit(uri).query)
+        redirect = urlsplit(query["redirect_uri"][0])
+        state = self.state or query["state"][0]
+        connection = http.client.HTTPConnection(redirect.hostname, redirect.port, timeout=10)
+        connection.request("GET", f"{redirect.path}?code=authcode&state={state}")
+        connection.getresponse().read()
+        connection.close()
+
+
+def ide_finding(finding_id: int, path: str, line: int, commit: str) -> dict:
+    return {
+        "id": finding_id,
+        "rule_id": "PY-012",
+        "title": "Command injection",
+        "severity": "high",
+        "status": "open",
+        "cwe": "CWE-78",
+        "file_path": path,
+        "line_start": line,
+        "line_end": line,
+        "recommendation": "Use a list of arguments",
+        "report_id": 3,
+        "branch": "dev",
+        "commit_sha": commit,
+        "report_created_at": "2026-01-01T00:00:00Z",
+        "url": f"/ui/findings/{finding_id}",
+    }
+
+
+def oauth_controller(calls: list):
+    """The routes of the controller used by the OAuth tests: the first ide call is refused
+    (401) to force a renewal, the pages of the findings are two items long."""
+    findings = [ide_finding(1, "a.py", 2, "abcdef1"), ide_finding(2, "b.py", 1, "1234567")]
+    state = {"refused": False, "tokens": 0}
+
+    def answers(route, query):
+        calls.append((route, query))
+        if route == ".well-known/oauth-authorization-server":
+            return ok(b'{"scopes_supported": ["mcp", "ide"]}')
+        if route == "register":
+            return 201, "application/json", b'{"client_id": "cid"}', None
+        if route == "token":
+            state["tokens"] += 1
+            refresh, access = (REFRESH, ACCESS) if state["tokens"] == 1 else (REFRESH_2, "sr_a2")
+            return ok(
+                json.dumps(
+                    {
+                        "access_token": access,
+                        "refresh_token": refresh,
+                        "expires_in": 3600,
+                        "scope": "ide",
+                    }
+                ).encode()
+            )
+        if route == "revoke":
+            return ok(b"{}")
+        if route == "ide/findings":
+            if not state["refused"]:
+                state["refused"] = True
+                return 401, "application/json", b'{"detail": "expired"}', None
+            offset = int(parse_qs(query)["offset"][0])
+            page = findings[offset : offset + 1]  # the server caps the page: one item
+            return ok(json.dumps({"total": 2, "findings": page}).encode())
+        if route == "ide/gate":
+            return ok(GATE)
+        return 404, "application/json", b"{}", None
+
+    return answers
+
+
+def secrets_sent(session: Session) -> list:
+    return [
+        m["params"]
+        for m in parse(session.out.getvalue())
+        if m.get("method") == "secreview/storeSecret"
+    ]
+
+
+def test_sign_in_uses_ide_routes_and_keeps_secret(tmp_path):
+    """signIn: browser flow, secret handed to the wrapper, ide routes with per-finding
+    shifted-line downgrade, renewal after a 401; signOut revokes and returns to the ci token."""
+    (tmp_path / "a.py").write_text("import os\nos.system(cmd)\n")
+    (tmp_path / "b.py").write_text("os.system(cmd)\n")
+    calls: list = []
+    git = {
+        ("rev-parse", "--abbrev-ref", "HEAD"): (0, "dev\n"),
+        ("diff", "--quiet", "abcdef1", "--", "a.py"): (1, ""),  # a.py changed since c1
+        ("diff", "--quiet", "1234567", "--", "b.py"): (0, ""),
+    }
+    out = Browser()
+    session = Session(tmp_path, oauth_controller(calls), git, out=out)
+    session.start()
+    session.send("workspace/executeCommand", {"command": "secreview.signIn"}, 2)
+    for thread in out.threads:
+        thread.join()
+    (url,) = out.urls
+    query = parse_qs(urlsplit(url).query)
+    assert query["scope"] == ["ide"] and query["code_challenge_method"] == ["S256"]
+    assert query["resource"] == [f"{URL}/api/v1/ide"]
+    token_call = next(b for m, u, b in session.requests if u.endswith("/token"))
+    assert b"grant_type=authorization_code" in token_call and b"code_verifier=" in token_call
+    # The secret is handed to the wrapper, compact JSON of the client and the refresh token
+    assert secrets_sent(session)[0] == {
+        "name": "refreshToken",
+        "value": json.dumps({"client_id": "cid", "refresh_token": REFRESH}, separators=(",", ":")),
+    }
+    status = session.sent("secreview/status")[-1]
+    assert status["authenticated"] and status["findings"] == 2 and status["error"] is None
+    assert status["gate"]["blocking"] == 2
+    # The 401 renewed the grant once: the secret rotated, the retry used the new access token
+    assert secrets_sent(session)[-1]["value"] == json.dumps(
+        {"client_id": "cid", "refresh_token": REFRESH_2}, separators=(",", ":")
+    )
+    assert session.auth[-1] == "Bearer sr_a2"
+    shifted = session.diagnostics(tmp_path / "a.py")[0]
+    kept = session.diagnostics(tmp_path / "b.py")[0]
+    assert shifted["severity"] == lsp.HINT and "abcdef1" in shifted["message"]
+    assert kept["severity"] == lsp.ERROR
+    assert kept["codeDescription"]["href"] == f"{URL}/ui/findings/2"
+    # No access token in the output; the refresh token only in storeSecret requests
+    output = session.out.getvalue().decode()
+    assert ACCESS not in output and "sr_a2" not in output and "authcode" not in output
+    holders = [m for m in parse(session.out.getvalue()) if REFRESH in json.dumps(m)]
+    assert holders and all(m.get("method") == "secreview/storeSecret" for m in holders)
+    # Sign out: revoked, secret erased, back to the ci routes
+    session.send("workspace/executeCommand", {"command": "secreview.signOut"}, 3)
+    assert any(route == "revoke" for route, _ in calls)
+    assert secrets_sent(session)[-1]["value"] is None
+    assert session.requests[-1][1].startswith(f"{URL}/api/v1/ci/")
+    assert session.auth[-1] == f"Bearer {TOKEN}"
+
+
+def test_restart_refreshes_from_stored_secret_and_refuses_wrong_state(tmp_path):
+    """The secret of the wrapper signs in again without a browser; a callback with another
+    state is refused before any code exchange."""
+    calls: list = []
+    secret = json.dumps({"client_id": "cid", "refresh_token": REFRESH})
+    session = Session(
+        tmp_path, oauth_controller(calls), {}, token=None, env={lsp.IDE_SECRET_VARIABLE: secret}
+    )
+    session.start()
+    assert session.sent("secreview/status")[-1]["authenticated"] is True
+    assert any(b"grant_type=refresh_token" in (b or b"") for _, _, b in session.requests)
+    other_calls: list = []
+    forged = Browser(state="forged")
+    session = Session(tmp_path, oauth_controller(other_calls), {}, out=forged)
+    session.start()
+    session.send("workspace/executeCommand", {"command": "secreview.signIn"}, 2)
+    for thread in forged.threads:
+        thread.join()
+    assert not any(route == "token" for route, _ in other_calls)
+    assert any("Sign-in failed" in m["message"] for m in session.sent("window/showMessage"))

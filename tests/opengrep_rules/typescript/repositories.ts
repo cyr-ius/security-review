@@ -36,3 +36,22 @@ export function pipes() {
   const strict = new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true });
   return [loose, transform, strict];
 }
+
+declare const jwt: any;
+declare const token: string;
+
+export function dynamicCodeAndJwt(code: string) {
+  // ruleid: secreview.ts.dynamic-code-execution
+  eval(code);
+  // ruleid: secreview.ts.dynamic-code-execution
+  new Function(code);
+  // ok: secreview.ts.dynamic-code-execution
+  eval("safeFixedExpression");
+
+  // ruleid: secreview.ts.jwt-none-algorithm
+  jwt.verify(token, "secret", { algorithms: ["none"] });
+  // ruleid: secreview.ts.jwt-none-algorithm
+  jwt.sign({ sub: "1" }, "secret", { algorithm: "none" });
+  // ok: secreview.ts.jwt-none-algorithm
+  jwt.verify(token, "secret", { algorithms: ["RS256"] });
+}

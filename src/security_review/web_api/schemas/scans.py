@@ -100,6 +100,9 @@ class SavedReport(BaseModel):
     # person (acceptance, false positive) carried to them
     recurring_findings: int = 0
     carried_decisions: int = 0
+    # Findings whose issue a person dismissed (false positive, acceptance) and whose decision
+    # has not expired: stored, but left out of the risk level and of findings_by_severity
+    dismissed_findings: int = 0
 
 
 # ── Reviews (security-review-ci report) ─────────────────────────────────────

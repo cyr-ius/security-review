@@ -7,6 +7,9 @@ log of a project through the Controller server REST API, with a `ci` token and w
 security-review-ci sarif --project my-project -o results.sarif   # SECREVIEW_CONTROLLER_URL, SECREVIEW_CI_TOKEN
 ```
 
+`--branch my-branch` (parameter `branch` of `GET /api/v1/ci/sarif`) keeps only the findings of the
+reports of that branch; the [editors](../ide.md) use it to show the findings of the current branch.
+
 The log of a single report is exported by the MCP tool `export_sarif` or the REST API
 (`GET /api/v1/sarif?report_id=N`). The produced file is SARIF 2.1.0 (validated against the
 official schema).
@@ -41,3 +44,23 @@ GitHub Actions example:
   with:
     sarif_file: code.sarif
 ```
+
+## Open the findings in your editor
+
+To see the open findings of a project next to the code, download the log and open it in the
+editor. The file is a snapshot: run the command again to refresh it.
+
+```bash
+security-review-ci sarif --project my-project -o secreview.sarif   # SECREVIEW_CONTROLLER_URL, SECREVIEW_CI_TOKEN
+```
+
+- **VS Code**: install the Microsoft extension **SARIF Viewer**
+  (`MS-SarifVSCode.sarif-viewer`), then open `secreview.sarif`. The findings are listed with
+  their location and jump to the code.
+- **IntelliJ**: SARIF files can be opened with a plugin that reads them, such as the JetBrains
+  **Qodana** plugin; check the plugin documentation for the exact steps.
+- To let the agent of your editor query the server directly (without a file), declare the MCP
+  server in the host: see [Host configuration](../../getting-started/host.md) (the
+  `.vscode/mcp.json` template for VS Code is there).
+
+Add `secreview.sarif` to `.gitignore`.

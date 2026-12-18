@@ -126,6 +126,35 @@ Seules les empreintes SHA-256 des jetons sont conservées. Un jeton de rafraîch
 remplacé et présenté à nouveau (une copie, peut-être volée) révoque toute l'autorisation :
 l'hôte doit se reconnecter.
 
+## Éditeurs (portée `ide`)
+
+Tant que la connexion OAuth des clients MCP est active (`SECREVIEW_MCP_OAUTH_ENABLED` ou
+l'interface web), les mêmes routes connectent aussi les éditeurs : le serveur LSP de
+`security-review-ci` (VS Code, IntelliJ) obtient un jeton de portée `ide` au lieu de demander un
+jeton `ci` personnel. Il n'y a pas d'interrupteur distinct : désactiver la connexion MCP refuse
+aussi les jetons `ide` (les autorisations sont conservées et de nouveau acceptées quand elle est
+réactivée).
+
+| Étape | Paramètres |
+|---|---|
+| `POST /register` | `scope` = `ide` (ou `mcp ide`), `redirect_uris` sur la boucle locale ; client public (`none`) |
+| `GET /authorize` | `scope=ide` (une portée par demande), `resource=<SECREVIEW_PUBLIC_URL>/api/v1/ide` (sa valeur par défaut si elle est omise), PKCE `S256` |
+| `POST /token` | comme pour un client MCP ; la réponse donne `"scope": "ide"` |
+
+La portée et la ressource vont ensemble : `scope=ide` avec l'endpoint MCP, ou `scope=mcp` avec
+la ressource `ide`, est refusé (`invalid_target`). Une portée non servie est refusée
+(`invalid_scope`) à l'enregistrement et à l'autorisation.
+
+La page de consentement indique qu'un **éditeur (IDE)** demande l'accès, et non un agent MCP, et
+**Mon compte** affiche la portée de chaque client connecté. Le jeton d'accès porte le rôle
+`ide` : les projets que l'utilisateur peut lire, sur les seules
+[routes `/api/v1/ide/*`](architecture/controller.md#ce-quil-sert) (findings ouverts, gate,
+scan d'un fichier jamais enregistré). Le serveur MCP le refuse et les autres routes du serveur
+Controller répondent `403` ; un jeton `mcp` est refusé sur `/api/v1/ide/*`. Désactivée, la
+connexion garde les autorisations `ide` et refuse leurs jetons jusqu'à sa réactivation. Durées
+de vie, redirections, révocation et audit sont ceux des clients MCP (les événements d'audit
+portent la portée).
+
 ## Clients connectés
 
 Dès que la connexion est active, la page **Mon compte** liste les **Clients MCP connectés** de l'utilisateur (nom donné par le client,

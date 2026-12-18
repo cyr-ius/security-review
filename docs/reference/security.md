@@ -27,7 +27,11 @@
   operator, signed by a [certificate authority](../advanced/tls.md#certificate-authority).
   There is no rate limiting.
   Every token has a [role](../usage/tokens.md) (`mcp`, `api`, `admin`, `ci`,
-  `metrics`). An `api` token only holds rights of the access control, read at each request: those
+  `metrics`). The `ide` role is never stored: it marks the OAuth access token of an editor
+  ([`ide` scope](../advanced/mcp-oauth.md#editors-ide-scope), off by default), which reaches
+  only `/api/v1/ide/*` (reading the open findings and the gate of the projects its user reads,
+  scanning a file without saving it), never the MCP server nor another route; an `mcp` or `ci`
+  token never reaches `/api/v1/ide/*`. An `api` token only holds rights of the access control, read at each request: those
   of its user (personal token, deleted with the user, never rotated by someone else, whose new
   secret would carry the rights of the user) or of its role and its per-project permissions on its
   projects (role token, whose creator must hold each permission). A token never creates another personal token. An `mcp`
@@ -263,7 +267,9 @@
   to the REST API (`SECREVIEW_RATE_LIMIT_*`, counted before the token is checked, so that
   guessing tokens is limited too; on the routes of the scan engines, `/api/v1/engine/`, which
   only their access token reaches, only the refused requests count, against
-  `SECREVIEW_RATE_LIMIT_AUTH_MAX_REQUESTS`, so that an authenticated engine is never limited; the counters store SHA-256 digests, never the addresses); behind a reverse proxy, the client address is only read from
+  `SECREVIEW_RATE_LIMIT_AUTH_MAX_REQUESTS`, so that an authenticated engine is never limited (each
+  request takes a place before it is served and gives it back unless it is refused: requests
+  sent at the same time cannot get round the limit); the counters store SHA-256 digests, never the addresses); behind a reverse proxy, the client address is only read from
   `X-Forwarded-For` for the proxies listed in `SECREVIEW_FORWARDED_ALLOW_IPS` (`*` lets any
   client choose its address and get round the limits). Only valid user names are logged, never passwords. The session is a
   token signed with `SECREVIEW_SECRET_KEY`, like the OIDC one, but the account is **read

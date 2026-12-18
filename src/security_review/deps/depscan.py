@@ -234,8 +234,13 @@ def scan_files(files: Sequence[tuple[str, str]], require_database: bool = False)
     return results
 
 
-def blocking_count(results: Sequence[dict], fail_on: Severity) -> int:
-    """Count the vulnerabilities and hygiene issues whose severity reaches the threshold."""
+def blocking_count(results: Sequence[dict], fail_on: Severity, project: str | None = None) -> int:
+    """Count the vulnerabilities and hygiene issues whose severity reaches the threshold; with
+    ``project``, leave out the issues a person dismissed (false positive, acceptance) until
+    their decision expires."""
+    if project is not None:
+        findings = [f for r in results for f in to_findings(r)]
+        return services.count_blocking(project, findings, fail_on)
     threshold = SEVERITY_RANK[fail_on]
     return sum(
         1

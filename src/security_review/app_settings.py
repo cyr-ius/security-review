@@ -433,6 +433,36 @@ def mcp_oauth_accepts(session: Session, resource: str | None) -> bool:
     return resource is None or check_resource_allowed(resource, row.value)
 
 
+# Path of the resource the tokens of the ``ide`` scope are issued for (RFC 8707), below the
+# controller URL: the routes of the editors (web_api.ide_routes)
+IDE_RESOURCE_PATH = "/api/v1/ide"
+
+
+def ide_resource_of(issuer: str | None) -> str | None:
+    """Resource of the tokens of the ``ide`` scope for a controller URL (None when unknown)."""
+    return None if issuer is None else issuer.rstrip("/") + IDE_RESOURCE_PATH
+
+
+def ide_oauth_accepts(session: Session, resource: str | None) -> bool:
+    """Whether the tokens of an ``ide`` grant issued for this resource are valid now: the OAuth
+    login follows that of the MCP clients (on while MCP_OAUTH_RESOURCE is stored) and the
+    resource is the ide resource of the stored controller URL or below it. While it is off, the
+    grants are kept but their tokens are refused."""
+    if resource is None or session.get(AppSetting, MCP_OAUTH_RESOURCE) is None:
+        return False
+    row = session.get(AppSetting, CONTROLLER_URL)
+    target = ide_resource_of(row.value if row is not None else None)
+    return target is not None and check_resource_allowed(resource, target)
+
+
+def oauth_grant_accepts(session: Session, scope: str, resource: str | None) -> bool:
+    """Whether the tokens of an OAuth grant of this scope and resource are valid now: an ``mcp``
+    grant per mcp_oauth_accepts, an ``ide`` grant per ide_oauth_accepts."""
+    if scope == "ide":
+        return ide_oauth_accepts(session, resource)
+    return scope == "mcp" and mcp_oauth_accepts(session, resource)
+
+
 def _mcp_oauth_overrides(stored: dict[str, str]) -> dict[str, Any]:
     """Stored settings of the OAuth login, keyed by Settings field."""
     overrides: dict[str, Any] = {}

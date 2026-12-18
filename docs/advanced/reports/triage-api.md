@@ -78,8 +78,10 @@ them apart.
 The previous occurrence can no longer be triaged (`422`) nor sent through a connector (`409`).
 The trend and the time to remediate start at the first occurrence (`first_seen_at`).
 `save_security_report` and the pipeline scans return `recurring_findings` (findings already
-raised by a previous report), `carried_decisions` (decisions carried to them) and
-`kept_severities` (findings reported lower that kept their previous severity).
+raised by a previous report), `carried_decisions` (decisions carried to them),
+`kept_severities` (findings reported lower that kept their previous severity) and
+`dismissed_findings` (findings still accepted or marked as false positives: stored, but left out
+of `risk_level` and `findings_by_severity`).
 
 ## Severity of a finding
 

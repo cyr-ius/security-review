@@ -404,6 +404,9 @@ def test_a_finding_reported_again_replaces_its_previous_occurrence(triage):
         [make_finding(line_start=40, line_end=41), make_finding(Severity.LOW, title="Weak hash")],
     )
     assert (second["recurring_findings"], second["carried_decisions"]) == (2, 1)
+    # The accepted issue is stored but no longer counted as a finding of the new report
+    assert (second["risk_level"], second["findings_by_severity"]) == ("low", {"low": 1})
+    assert second["dismissed_findings"] == 1
     carried, back = services.get_report(second["report_id"]).findings
     assert (carried.status, carried.status_approver) == (FindingStatus.ACCEPTED, "alice")
     assert (

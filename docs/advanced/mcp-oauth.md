@@ -122,6 +122,33 @@ Approving a client needs a web session (a Bearer token never approves a client),
 Only the SHA-256 digests of the tokens are stored. A refresh token already replaced and
 presented again (a copy, maybe stolen) revokes the whole grant: the host must log in again.
 
+## Editors (`ide` scope)
+
+While the OAuth login of the MCP clients is on (`SECREVIEW_MCP_OAUTH_ENABLED` or the web
+interface), the same routes also sign in the editors: the LSP server of `security-review-ci`
+(VS Code, IntelliJ) gets a token of the `ide` scope instead of asking for a personal `ci` token.
+There is no separate switch: turning the MCP login off also refuses the `ide` tokens (the grants
+are kept and accepted again once it is back on).
+
+| Step | Parameters |
+|---|---|
+| `POST /register` | `scope` = `ide` (or `mcp ide`), loopback `redirect_uris`; a public client (`none`) |
+| `GET /authorize` | `scope=ide` (one scope per request), `resource=<SECREVIEW_PUBLIC_URL>/api/v1/ide` (its default when left out), PKCE `S256` |
+| `POST /token` | as for an MCP client; the answer gives `"scope": "ide"` |
+
+The scope and the resource go together: `scope=ide` with the MCP endpoint, or `scope=mcp` with
+the `ide` resource, is refused (`invalid_target`). A scope that is not served is refused
+(`invalid_scope`) at registration and authorization.
+
+The consent page says that an **editor (IDE)** asks for access, not an MCP agent, and **My
+account** shows the scope of each connected client. The access token holds the `ide` role: the
+projects the user may read now, on the [`/api/v1/ide/*` routes](architecture/controller.md#what-it-serves)
+only (open findings, gate, scan of one file never saved). The MCP server refuses it, and the
+other routes of the Controller server answer `403`; an `mcp` token is refused on
+`/api/v1/ide/*`. Turned off, the `ide` grants are kept and their tokens refused until it is
+turned on again. Lifetimes, redirects, revocation and audit are those of the MCP clients (the
+audit events carry the scope).
+
 ## Connected clients
 
 As soon as the login is on, the **My account** page lists the **Connected MCP clients** of the user (name given by the client, dates

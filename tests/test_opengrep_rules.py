@@ -156,6 +156,7 @@ def test_bundled_rules_match_their_test_cases(tmp_path):
 
 # Taint rules whose sources differ on purpose from those of the taint-sql rule of their language
 _OWN_SOURCES = {
+    "secreview.php.taint-response-header": "plain PHP and request-object sources for attacker-controlled response headers",  # noqa: E501
     "secreview.js.taint-dom-xss": "browser data: location, referrer, the Angular route",
     "secreview.js.taint-mass-assignment": "a whole request body, not one of its fields",
     "secreview.kotlin.taint-intent-redirection": "an intent sent by another application",

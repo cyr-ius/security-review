@@ -1,10 +1,13 @@
 """Download of the pipeline client from the controller (clients/ci_wheel, ci_client_routes)."""
 
 import hashlib
+import io
 import re
 import shutil
 import subprocess
 import sys
+import zipfile
+from pathlib import Path
 
 import pytest
 from starlette.testclient import TestClient
@@ -43,6 +46,18 @@ def test_controller_serves_the_client_wheel_without_token(monkeypatch):
     assert head.status_code == 200
     assert head.headers["content-length"] == str(len(wheel.content))
     assert client.get(PAGE + "other-1.0-py3-none-any.whl").status_code == 404
+
+
+def test_served_wheel_ships_every_file_of_the_package():
+    wheel = ci_wheel.build_wheel()
+    with zipfile.ZipFile(io.BytesIO(wheel.content)) as archive:
+        shipped = {n for n in archive.namelist() if n.startswith("security_review_ci/")}
+        record = archive.read(next(n for n in archive.namelist() if n.endswith("RECORD"))).decode()
+    expected = {
+        f"security_review_ci/{p.name}" for p in Path(ci_client.__file__).parent.glob("*.py")
+    }
+    assert shipped == expected and "security_review_ci/__main__.py" in shipped
+    assert all(name in record for name in expected)
 
 
 def test_client_download_is_enabled_by_default_and_can_be_disabled(monkeypatch):

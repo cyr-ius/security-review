@@ -19,6 +19,7 @@ Every token has a fixed role, which decides what it reaches.
 | `api` | Scripts and the Swagger documentation ([API tokens](#api-tokens)) | **Tokens** page, or personal token |
 | `admin` | Administration scripts: the whole REST API | Command line only |
 | `metrics` | [Prometheus](../reference/metrics.md) | Command line only |
+| `ide` | An editor (LSP server of `security-review-ci`): open findings, gate, scan of a file never saved (`/api/v1/ide/*` only) | Never stored: issued by the [OAuth login of the editors](../advanced/mcp-oauth.md#editors-ide-scope) |
 
 No token marks a finding as **Risk accepted** or **False positive**: only a person signed in to
 the interface does it ([triage](triage.md)). The agents only propose a status.

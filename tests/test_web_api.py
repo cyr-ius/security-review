@@ -3377,7 +3377,7 @@ def test_ci_token_scans_code_and_stores_a_report_without_secrets(secured, ci_tok
     assert "Sup3rSecret99" not in report.model_dump_json()
 
 
-def test_ci_token_scans_dependencies(secured, ci_token):
+def test_ci_token_scans_dependencies(secured, ci_token, triage):
     body = {
         "project": "shop-api",
         "files": [{"path": "requirements.txt", "content": "flask\n"}],
@@ -3393,6 +3393,13 @@ def test_ci_token_scans_dependencies(secured, ci_token):
     assert scan["vulnerability_check"] == "skipped_no_advisory_database"
     assert "components" not in scan and scan["hygiene"][0]["rule_id"].startswith("DEP-")
     assert services.get_report(result["saved_report"]["report_id"]).review_type == "dependency-scan"
+
+    # Issues marked false positive no longer block the next scan, saved or not, until expiry
+    for finding in services.get_report(result["saved_report"]["report_id"]).findings:
+        triage(finding.id, FindingStatus.FALSE_POSITIVE)
+    unsaved = body | {"save": False}
+    again = secured.post("/api/v1/ci/scan/deps", json=unsaved, headers=auth("ci")).json()
+    assert (again["blocked"], again["blocking_findings"]) == (False, 0)
 
     refused = secured.post(
         "/api/v1/ci/scan/deps", json=body | {"require_database": True}, headers=auth("ci")
@@ -3957,3 +3964,48 @@ def test_a_role_api_token_never_grants_more_than_its_creator(accounts, reports):
         "billing-api", None, "api", access_role_id=keeper["id"], project_permissions=triage
     )
     assert accounts.post(f"{url}/{token['id']}/rotate", headers=headers).status_code == 403
+
+
+# ── Routes of the editors (/api/v1/ide) ──────────────────────────────────────
+
+
+def test_ide_routes_read_the_open_findings_of_a_branch_and_scan_without_saving(
+    secured, web_sessions, ci_token
+):
+    services.save_report(
+        "shop-api", "Main", [make_finding(file_path="app/views.py")], branch="main"
+    )
+    services.save_report(
+        "shop-api", "Feature", [make_finding(Severity.LOW, title="Weak hash")], branch="feat/x"
+    )
+
+    listed = secured.get(
+        "/api/v1/ide/findings",
+        params={"project": "shop-api", "branch": "main", "file": "app/views.py"},
+        headers=auth("reader"),
+    )
+    assert listed.status_code == 200, listed.text
+    page = listed.json()
+    assert page["total"] == 1 and page["findings"][0]["branch"] == "main"
+    assert page["findings"][0]["url"] == f"/ui/findings/{page['findings'][0]['id']}"
+    gate = secured.get(
+        "/api/v1/ide/gate",
+        params={"project": "shop-api", "branch": "feat/x"},
+        headers=auth("reader"),
+    )
+    assert gate.json()["passed"] is True
+
+    reports = len(services.list_reports(project="shop-api"))
+    body = {
+        "project": "shop-api",
+        "path": "app/views.py",
+        "content": "subprocess.run(c, shell=True)\n",
+    }
+    scan = secured.post("/api/v1/ide/scan", json=body, headers=auth("admin"))
+    assert scan.status_code == 200, scan.text
+    assert scan.json()["matches_count"] >= 1 and scan.json()["saved_report"] is None
+    assert len(services.list_reports(project="shop-api")) == reports
+    # Never an mcp nor a ci token
+    for role in ("mcp", "ci", "metrics"):
+        refused = secured.post("/api/v1/ide/scan", json=body, headers=auth(role))
+        assert refused.status_code == 403, role

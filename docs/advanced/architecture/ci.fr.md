@@ -17,7 +17,7 @@ sur PyPI sous le nom `security-review-ci`, à la version du serveur, sans ses d�
 | Poste sans Python (Linux, macOS, Windows) | [uv](https://docs.astral.sh/uv/getting-started/installation/), puis `uv tool install security-review-ci` : uv télécharge un Python quand aucun n'est installé |
 | Agent de build ou poste avec Python ≥ 3.14 | `uv pip install security-review-ci` dans l'environnement virtuel du job (`--system` sans environnement) |
 | Poste ou agent sans PyPI, depuis le serveur Controller | `uvx --no-index --find-links https://secreview.example.com/api/ci-client/ security-review-ci@latest …` : le [client du serveur Controller](#depuis-le-serveur-controller), à sa version |
-| Agent sans accès à PyPI | Copiez le seul fichier `security_review/ci_client.py` (ou le wheel `security_review_ci` joint à la release GitHub) et lancez-le avec `python3 ci_client.py` |
+| Agent sans accès à PyPI | Copiez le répertoire `security_review/ci_client/` (ou le wheel `security_review_ci` joint à la release GitHub) et lancez-le avec `python3 -m ci_client` |
 | Docker | `docker run --rm -v "$PWD:/src:ro" -w /src -e SECREVIEW_CONTROLLER_URL -e SECREVIEW_CI_TOKEN --entrypoint security-review-ci ghcr.io/cyr-ius/security-review …` |
 
 Le paquet `security-review` installe aussi `security-review-ci` : n'installez pas les deux
@@ -54,11 +54,12 @@ uvx --no-index --find-links https://secreview.example.com/api/ci-client/ \
 | Sous-commande | Rôle |
 |---|---|
 | `gate` | [Gate](../../review/gate.md) du projet |
-| `sarif` | Journal SARIF 2.1.0 du projet ([Export SARIF](../reports/sarif.md)) |
+| `sarif` | Journal SARIF 2.1.0 du projet, éventuellement d'une seule branche avec `--branch` (paramètre `branch` de `GET /api/v1/ci/sarif`, [Export SARIF](../reports/sarif.md)) |
 | `trend` | Rapport de tendance du projet ([Rapport de tendance](#rapport-de-tendance)) |
 | `scan-code` | Envoie les fichiers du dépôt au serveur Controller, qui les scanne avec ses règles ([Analyse du code complet](../../review/analysis/code-scan.md)) |
 | `scan-deps` | Envoie manifestes et lockfiles au serveur Controller, qui les compare à ses avis ([Dépendances](../../review/analysis/dependencies.md#scan-dans-un-pipeline-security-review-ci-scan-deps)) |
 | `report` | Enregistre une revue complète écrite en JSON par un agent sans MCP, comme l'[Agent Skill](../agent-skill.md#enregistrer-la-revue) |
+| `lsp` | Serveur de langage des [éditeurs](../ide.md) (stdio, jeton dans `SECREVIEW_CI_TOKEN`) |
 | `guard` | Vérifie, hors ligne, que les fichiers que l'agent de code va lire ne cachent pas de texte et ne s'adressent pas à un assistant (hook de l'agent, [Garde de lecture](../../review/analysis/read-guard.md)) |
 
 Toutes leurs options : [Ligne de commande](../../reference/cli.md#security-review-ci).
@@ -129,9 +130,10 @@ security-review-ci gate --project portal --fail-on high
    ([Export SARIF](../reports/sarif.md)).
 3. `gate` décide : elle échoue (code `1`) tant que des findings ouverts atteignent `--fail-on`.
 
-Le code de sortie d'un scan compte toutes les correspondances au-dessus de son propre
-`--fail-on`, sans tenir compte des décisions de triage ; seule la gate tient compte des findings
-qu'une personne a acceptés ou marqués comme faux positifs. `|| [ $? -eq 1 ]` laisse un scan qui
+Le code de sortie d'un scan compte les correspondances au-dessus de son propre `--fail-on`, sauf
+celles d'un problème qu'une personne a accepté ou marqué comme faux positif dans le projet,
+jusqu'à l'expiration de cette décision (avec ou sans `--save`) ; la gate décide sur tous les
+findings ouverts du projet. `|| [ $? -eq 1 ]` laisse un scan qui
 a trouvé quelque chose (code `1`) continuer jusqu'à la gate, mais arrête toujours le job sur une
 erreur (code `2` : serveur Controller injoignable, jeton refusé...). Sans lui, les scans bloquent
 d'eux-mêmes, ce qui suffit pour un premier essai.
