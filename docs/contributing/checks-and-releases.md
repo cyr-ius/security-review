@@ -107,7 +107,7 @@ the **Actions** tab, on the tag, with the target `pypi`.
 
 The tag publishes two PyPI distributions at the same version: `security-review` and
 `security-review-ci`, the pipeline client alone (no dependency), whose project is written by
-`scripts/build_ci_client.py` from `ci_client.py`, with the `requires-python` of the server. The
+`scripts/build_ci_client.py` from the `ci_client/` package (copied as `security_review_ci/`), with the `requires-python` of the server. The
 **ci-client** job of `tests.yml` builds it and runs the wheel alone, without the server.
 
 The `.github/workflows/docker.yml` workflow builds the image (`linux/amd64`, `linux/arm64`,

@@ -46,6 +46,14 @@ Pour utiliser l'API REST, voir [Triage par l'API REST](../advanced/reports/triag
 
 ![Accepter un risque : motif et date d'expiration](../assets/screenshots/triage-acceptance.png)
 
+## Ouvrir un finding directement
+
+Un finding a sa propre adresse, `/ui/findings/<id>` (la page **Finding**, avec les actions de
+triage habituelles). Elle exige `reports.read` ; un finding inconnu et un finding hors de vos projets
+donnent le même message, l'adresse ne révèle donc rien. Si vous n'êtes pas connecté, vous revenez à
+l'adresse après la connexion. Les [éditeurs](../getting-started/ide.md) et les liens des rapports
+l'utilisent.
+
 ## Plusieurs findings à la fois
 
 Sur la page **Findings à revoir**, un trieur coche les findings à traiter (ou

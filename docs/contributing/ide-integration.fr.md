@@ -1,9 +1,10 @@
-# Intégration aux IDE (proposition)
+# Intégration aux IDE (note de conception)
 
-!!! note "Statut : proposition"
-    Cette page est une **note de conception**, discutée sur la branche `feat/ide-integration`.
-    Rien de ce qui suit n'est encore implémenté. Elle sera remplacée par la documentation
-    d'utilisation une fois la fonctionnalité livrée.
+!!! note "Statut : implémenté"
+    La fonctionnalité est implémentée sur la branche `feat/ide-integration`. Cette page reste
+    la **note de conception** (décisions, contrat, écarts). Pour l'usage, voir
+    [Éditeurs (VS Code, IntelliJ)](../getting-started/ide.md) et
+    [Éditeurs, serveur de langage](../advanced/ide.md).
 
 ## Contexte
 

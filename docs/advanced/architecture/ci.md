@@ -17,7 +17,7 @@ uses the Python standard library (Python 3.14), and is published alone on PyPI a
 | Workstation without Python (Linux, macOS, Windows) | [uv](https://docs.astral.sh/uv/getting-started/installation/), then `uv tool install security-review-ci`: uv downloads a Python when none is installed |
 | Build agent or workstation with Python ≥ 3.14 | `uv pip install security-review-ci` in the virtual environment of the job (`--system` without one) |
 | Workstation or agent without PyPI, from the Controller server | `uvx --no-index --find-links https://secreview.example.com/api/ci-client/ security-review-ci@latest …`: the [client of the Controller server](#from-the-controller-server), at its version |
-| Agent without access to PyPI | Copy the single file `security_review/ci_client.py` (or the `security_review_ci` wheel attached to the GitHub release) and run it with `python3 ci_client.py` |
+| Agent without access to PyPI | Copy the directory `security_review/ci_client/` (or the `security_review_ci` wheel attached to the GitHub release) and run it with `python3 -m ci_client` |
 | Docker | `docker run --rm -v "$PWD:/src:ro" -w /src -e SECREVIEW_CONTROLLER_URL -e SECREVIEW_CI_TOKEN --entrypoint security-review-ci ghcr.io/cyr-ius/security-review …` |
 
 The `security-review` package also installs `security-review-ci`: do not install both
@@ -50,11 +50,12 @@ uvx --no-index --find-links https://secreview.example.com/api/ci-client/ \
 | Sub-command | Role |
 |---|---|
 | `gate` | [Gate](../../review/gate.md) of the project |
-| `sarif` | SARIF 2.1.0 log of the project ([SARIF export](../reports/sarif.md)) |
+| `sarif` | SARIF 2.1.0 log of the project, optionally of one branch with `--branch` (`branch` parameter of `GET /api/v1/ci/sarif`, [SARIF export](../reports/sarif.md)) |
 | `trend` | Trend report of the project ([Trend report](#trend-report)) |
 | `scan-code` | Sends the files of the repository to the Controller server, which scans them with its rules ([Whole codebase analysis](../../review/analysis/code-scan.md)) |
 | `scan-deps` | Sends manifests and lockfiles to the Controller server, which checks them against its advisories ([Dependencies](../../review/analysis/dependencies.md#scan-in-a-pipeline-security-review-ci-scan-deps)) |
 | `report` | Stores a whole review written as JSON by an agent without MCP, such as the [Agent Skill](../agent-skill.md#recording-the-review) |
+| `lsp` | Language server of the [editors](../ide.md) (stdio, token in `SECREVIEW_CI_TOKEN`) |
 | `guard` | Checks the files that the coding agent is about to read for hidden text and text addressed to an assistant, offline (hook of the agent, [Read guard](../../review/analysis/read-guard.md)) |
 
 All their options: [Command line](../../reference/cli.md#security-review-ci).

@@ -104,7 +104,7 @@ src/security_review/
 ├── prompts.py     # construction of the prompts
 ├── standards.py   # development standards: storage, lookup by technology / file, rendering
 ├── controller.py  # entry point of the Controller server (serve, db and administration commands)
-├── ci_client.py   # `security-review-ci`: pipeline client of the Controller server, file listing (standard library only)
+├── ci_client/     # `security-review-ci`: pipeline client of the Controller server, file listing, `lsp` language server (standard library only, package)
 ├── cli.py         # Controller server commands: db, advisories, rules, token, user, role, project, audit
 ├── http_server.py # HTTP of both processes: Bearer tokens and roles, TLS, /healthz, uvicorn
 ├── healthcheck.py # HEALTHCHECK of the Docker image (/healthz of the HTTP processes)

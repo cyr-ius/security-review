@@ -1,9 +1,10 @@
-# IDE integration (proposal)
+# IDE integration (design record)
 
-!!! note "Status: proposal"
-    This page is a **design note**, discussed on the `feat/ide-integration` branch.
-    None of what follows is implemented yet. It will be replaced by the usage
-    documentation once the feature ships.
+!!! note "Status: implemented"
+    The feature is implemented on the `feat/ide-integration` branch. This page is kept as the
+    **design record** (decisions, contract, deviations). For usage, see
+    [Editors (VS Code, IntelliJ)](../getting-started/ide.md) and
+    [Editors, language server](../advanced/ide.md).
 
 ## Context
 
