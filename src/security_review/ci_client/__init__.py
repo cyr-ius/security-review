@@ -1224,6 +1224,10 @@ def _parser() -> argparse.ArgumentParser:
         default="claude",
         help="format of the hook event and of the decision (default: claude)",
     )
+    commands.add_parser(
+        "lsp",
+        help="language server of the IDE integration (stdio, token in SECREVIEW_CI_TOKEN)",
+    )
     return parser
 
 
@@ -1398,6 +1402,10 @@ def main(argv: list[str] | None = None, fetch: Fetch | None = None) -> int:
     args = parser.parse_args(argv)
     if args.command == "guard":
         return _guard(args)
+    if args.command == "lsp":
+        from . import lsp  # loaded only here: the pipeline commands do not need it
+
+        return lsp.run(fetch)
     if not args.url and getattr(args, "skip_unconfigured", False):
         print(f"warning: {args.command} skipped ({URL_VARIABLE} is not set)", file=sys.stderr)
         return EXIT_PASSED

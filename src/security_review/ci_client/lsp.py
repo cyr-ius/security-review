@@ -1,0 +1,1184 @@
+"""Language server of the IDE integration (``security-review-ci lsp``).
+
+A Language Server Protocol server over stdio (JSON-RPC 2.0, ``Content-Length`` framing) that
+shows in the editor the open findings of the current branch (``GET /api/v1/ci/sarif``), the
+result of the project gate, the scan of a file on save (``POST /api/v1/ci/scan/code`` with
+``save: false``: nothing is stored) and the hidden text found offline by the ``AI-*`` rules of
+``guard``. The contract with the editor wrappers is in ``docs/contributing/ide-integration.md``.
+
+stdout carries the protocol only: logs go through ``window/logMessage``. The token comes from
+a token provider (``SECREVIEW_CI_TOKEN`` for now) and is never an option, an argument, a log
+line or a message. Standard library and relative imports only, like the rest of the package.
+"""
+
+import json
+import os
+import re
+import subprocess
+import sys
+import threading
+import time
+from collections.abc import Callable
+from pathlib import Path
+from typing import IO, Any
+from urllib.parse import unquote, urlencode, urlsplit
+from urllib.request import url2pathname
+
+from . import (
+    _GIT_SAFE_OPTIONS,
+    _REFUSAL_HINTS,
+    DEFAULT_MAX_FILE_BYTES,
+    GUARD_MAX_FILE_BYTES,
+    SEVERITIES,
+    SKIPPED_DIRS,
+    TOKEN_VARIABLE,
+    URL_VARIABLE,
+    Fetch,
+    _busy_wait,
+    _error_detail,
+    _read_source,
+    _version,
+    controller_endpoint,
+    detect_language,
+    guard_matches,
+    urllib_fetch,
+)
+
+# Bound of one incoming message (the content of a file is at most a few MiB)
+MAX_MESSAGE_BYTES = 16 * 1024 * 1024
+MAX_HEADER_BYTES = 8 * 1024
+# Bound of the answers read by the server: lower than for the pipeline
+MAX_ANSWER_BYTES = 32 * 1024 * 1024
+SCAN_DEBOUNCE_SECONDS = 2.0
+DEFAULT_REFRESH_MINUTES = 10
+MAX_REFRESH_MINUTES = 24 * 60
+DEFAULT_BACKOFF_SECONDS = 30.0
+GIT_TIMEOUT_SECONDS = 10
+REQUEST_TIMEOUT_SECONDS = 30.0
+MAX_DIAGNOSTICS_PER_FILE = 500
+
+SOURCE_STORED = "secreview"
+SOURCE_SCAN = "secreview (scan)"
+SOURCE_AI = "secreview (ai)"
+
+COMMANDS = (
+    "secreview.refresh",
+    "secreview.scanFile",
+    "secreview.openFinding",
+    "secreview.signIn",
+    "secreview.signOut",
+)
+
+# LSP DiagnosticSeverity
+ERROR, WARNING, INFORMATION, HINT = 1, 2, 3, 4
+_DIAGNOSTIC_SEVERITY = {
+    "critical": ERROR,
+    "high": ERROR,
+    "medium": WARNING,
+    "low": INFORMATION,
+    "info": HINT,
+}
+_LEVEL_SEVERITY = {"error": "high", "warning": "medium", "note": "low", "none": "info"}
+
+# Line-comment syntax by scanner language (none: no quick action)
+_HASH = "#"
+_SLASH = "//"
+_COMMENT_PREFIX = {
+    "python": _HASH,
+    "yaml": _HASH,
+    "ruby": _HASH,
+    "config": _HASH,
+    "terraform": _HASH,
+    "docker": _HASH,
+    "gitlab-ci": _HASH,
+    "java": _SLASH,
+    "typescript": _SLASH,
+    "javascript": _SLASH,
+    "go": _SLASH,
+    "csharp": _SLASH,
+    "rust": _SLASH,
+    "php": _SLASH,
+    "kotlin": _SLASH,
+    "jenkins": _SLASH,
+}
+_SQL_PREFIX = "--"
+_RULE_ID = re.compile(r"[A-Z][A-Z0-9]*(?:-[A-Z0-9]+)+")
+_SUPPRESS = re.compile(r"secreview:ignore", re.IGNORECASE)
+
+# Runs a git command in the workspace: (arguments) -> (exit code, stdout) or None
+Git = Callable[[list[str]], tuple[int, str] | None]
+Spawn = Callable[[Callable[[], None]], None]
+
+
+class Cancelable:
+    """Handle of a scheduled call."""
+
+    def cancel(self) -> None:
+        """Cancel the call (no effect once it has run)."""
+
+
+# Schedules a call after a delay (seconds) and returns its handle; replaced by the tests
+Timer = Callable[[float, Callable[[], None]], Cancelable]
+
+
+def thread_timer(delay: float, function: Callable[[], None]) -> Cancelable:
+    """Default timer: a daemon ``threading.Timer``."""
+    timer = threading.Timer(delay, function)
+    timer.daemon = True
+    timer.start()
+    return timer  # ty: ignore[invalid-return-type]
+
+
+def thread_spawn(function: Callable[[], None]) -> None:
+    """Default background runner: a daemon thread."""
+    threading.Thread(target=function, daemon=True).start()
+
+
+class TokenProvider:
+    """Source of the bearer token: the environment today, OAuth later (M4)."""
+
+    def bearer(self) -> str | None:
+        """Return the token to send, or None when the user is not signed in."""
+        raise NotImplementedError
+
+
+class EnvTokenProvider(TokenProvider):
+    """The personal ``ci`` token of ``SECREVIEW_CI_TOKEN``, read once at startup."""
+
+    def __init__(self, environ: dict[str, str] | None = None) -> None:
+        """Read the token from ``environ`` (default: the process environment)."""
+        env = os.environ if environ is None else environ
+        self._token = env.get(TOKEN_VARIABLE, "").strip() or None
+
+    def bearer(self) -> str | None:
+        """Return the token, or None when ``SECREVIEW_CI_TOKEN`` is empty."""
+        return self._token
+
+
+class RequestError(Exception):
+    """An answer the server refused, with its status and Retry-After (message without secret)."""
+
+    def __init__(self, message: str, status: int = 0, retry_after: str | None = None) -> None:
+        """Keep the status of the answer (0: unreachable) and its Retry-After header."""
+        super().__init__(message)
+        self.status = status
+        self.retry_after = retry_after
+
+
+def read_message(stream: IO[bytes]) -> dict | None:
+    """Read one framed JSON-RPC message; None at the end of the stream.
+
+    Raises:
+        ValueError: Malformed or oversized message (the caller must stop: fail closed).
+    """
+    length: int | None = None
+    read = 0
+    while True:
+        line = stream.readline(MAX_HEADER_BYTES + 1)
+        if not line:
+            if read:
+                raise ValueError("Unexpected end of stream in a message header")
+            return None
+        read += len(line)
+        if read > MAX_HEADER_BYTES or not line.endswith(b"\n"):
+            raise ValueError("Message header too long")
+        line = line.rstrip(b"\r\n")
+        if not line:
+            break
+        name, sep, value = line.partition(b":")
+        if not sep:
+            raise ValueError("Malformed message header")
+        if name.strip().lower() == b"content-length":
+            text = value.strip()
+            if length is not None or not text.isdigit() or len(text) > 12:
+                raise ValueError("Invalid Content-Length")
+            length = int(text)
+    if length is None:
+        raise ValueError("Missing Content-Length")
+    if length > MAX_MESSAGE_BYTES:
+        raise ValueError(f"Message larger than {MAX_MESSAGE_BYTES} bytes")
+    body = stream.read(length)
+    if len(body) != length:
+        raise ValueError("Unexpected end of stream in a message body")
+    try:
+        message = json.loads(body)
+    except ValueError as exc:
+        raise ValueError("Message is not JSON") from exc
+    if not isinstance(message, dict):
+        raise ValueError("Message is not a JSON object")
+    return message
+
+
+def _u16(text: str) -> int:
+    """Length of a text in UTF-16 code units, the unit of LSP positions."""
+    return len(text.encode("utf-16-le", errors="replace")) // 2
+
+
+def _line_range(first: int, last: int, lines: list[str] | None) -> dict:
+    """LSP range covering the 0-based lines ``first`` to ``last`` (whole lines)."""
+    end = _u16(lines[last]) if lines and 0 <= last < len(lines) else 1000
+    return {
+        "start": {"line": first, "character": 0},
+        "end": {"line": last, "character": end},
+    }
+
+
+def _split_lines(text: str) -> list[str]:
+    """Split a text into lines without their end of line."""
+    return text.split("\n") if "\r" not in text else [x.rstrip("\r") for x in text.split("\n")]
+
+
+def _git_runner(root: Path) -> Git:
+    """Return the function that runs git in ``root`` with the repository configuration ignored
+    where it could run a command (see _GIT_SAFE_OPTIONS)."""
+
+    def git(args: list[str]) -> tuple[int, str] | None:
+        """Run git and return its exit code and output, None if git cannot run."""
+        try:
+            done = subprocess.run(
+                ["git", *_GIT_SAFE_OPTIONS, *args],
+                cwd=root,
+                capture_output=True,
+                timeout=GIT_TIMEOUT_SECONDS,
+                check=False,
+            )
+        except OSError, subprocess.SubprocessError:
+            return None
+        return done.returncode, done.stdout.decode("utf-8", errors="replace")
+
+    return git
+
+
+class LspServer:
+    """The language server: one reader loop (``serve``), background work for the network."""
+
+    def __init__(
+        self,
+        rfile: IO[bytes],
+        wfile: IO[bytes],
+        fetch: Fetch | None = None,
+        tokens: TokenProvider | None = None,
+        timer: Timer = thread_timer,
+        spawn: Spawn = thread_spawn,
+        now: Callable[[], float] = time.monotonic,
+        git: Git | None = None,
+        environ: dict[str, str] | None = None,
+    ) -> None:
+        """Create a server over the two streams; the other arguments are replaced by the tests."""
+        self._rfile = rfile
+        self._wfile = wfile
+        self._fetch = fetch
+        self._env = dict(os.environ) if environ is None else environ
+        self._tokens = tokens or EnvTokenProvider(self._env)
+        self._timer = timer
+        self._spawn = spawn
+        self._now = now
+        self._git_override = git
+        self._git: Git = git or (lambda args: None)
+        self._write_lock = threading.Lock()
+        self._lock = threading.RLock()  # state shared with the background work
+        self._refresh_lock = threading.Lock()
+        self._initialized = False
+        self._capabilities: object = None
+        self._shutdown = False
+        self._root: Path | None = None
+        self._controller_url = ""
+        self._project = ""
+        self._scan_on_save = False
+        self._min_severity = "low"
+        self._refresh_seconds = DEFAULT_REFRESH_MINUTES * 60.0
+        self._fallback_branch: str | None = None
+        self._refresh_timer: Cancelable | None = None
+        # Diagnostics by source, keyed by the resolved path of the file
+        self._stored: dict[Path, list[dict]] = {}
+        self._scanned: dict[Path, list[dict]] = {}
+        self._hidden: dict[Path, list[dict]] = {}
+        self._uris: dict[Path, str] = {}
+        self._documents: dict[Path, str] = {}
+        self._published: set[Path] = set()
+        self._status: dict[str, Any] = {}
+        # Scan on save: pending debounce timers, files in flight, suspension after a 429/503
+        self._pending: dict[Path, Cancelable] = {}
+        self._in_flight: set[Path] = set()
+        self._rerun: set[Path] = set()
+        self._suspended_until = 0.0
+
+    # ── Transport ───────────────────────────────────────────────────────────
+
+    def _send(self, message: dict) -> None:
+        """Write one framed message on stdout (the LSP channel only)."""
+        body = json.dumps({"jsonrpc": "2.0", **message}, separators=(",", ":")).encode("utf-8")
+        frame = b"Content-Length: %d\r\n\r\n" % len(body) + body
+        with self._write_lock:
+            try:
+                self._wfile.write(frame)
+                self._wfile.flush()
+            except OSError, ValueError:
+                pass  # the editor is gone: the reader loop ends on its own
+
+    def _notify(self, method: str, params: dict) -> None:
+        """Send a notification."""
+        self._send({"method": method, "params": params})
+
+    def _log(self, text: str, kind: int = 3) -> None:
+        """Send a ``window/logMessage`` (3: info, 2: warning, 1: error)."""
+        self._notify("window/logMessage", {"type": kind, "message": text})
+
+    def _show(self, text: str, kind: int = 3) -> None:
+        """Send a ``window/showMessage``."""
+        self._notify("window/showMessage", {"type": kind, "message": text})
+
+    # ── Main loop ───────────────────────────────────────────────────────────
+
+    def serve(self) -> int:
+        """Read messages until ``exit`` or the end of the stream; return the process exit code
+        (0 after ``shutdown``, 1 otherwise, as the LSP specification asks)."""
+        try:
+            while True:
+                try:
+                    message = read_message(self._rfile)
+                except ValueError as exc:
+                    self._log(f"Protocol error, stopping: {exc}", 1)
+                    return 1
+                if message is None:
+                    return 0 if self._shutdown else 1
+                if message.get("method") == "exit":
+                    return 0 if self._shutdown else 1
+                self._dispatch(message)
+        finally:
+            self._stop()
+
+    def _stop(self) -> None:
+        """Cancel the timers."""
+        with self._lock:
+            if self._refresh_timer:
+                self._refresh_timer.cancel()
+            self._refresh_timer = None
+            for handle in self._pending.values():
+                handle.cancel()
+            self._pending.clear()
+
+    def _dispatch(self, message: dict) -> None:
+        """Handle one request, notification or response of the editor."""
+        method = message.get("method")
+        if not isinstance(method, str):
+            return  # a response to a request of the server: nothing to do
+        params = message.get("params")
+        params = params if isinstance(params, dict) else {}
+        request_id = message.get("id")
+        is_request = "id" in message
+        if is_request and (isinstance(request_id, bool) or not isinstance(request_id, (int, str))):
+            return
+        if is_request:
+            self._request(request_id, method, params)
+        else:
+            self._notification(method, params)
+
+    def _request(self, request_id: int | str, method: str, params: dict) -> None:
+        """Answer a request."""
+        if method == "initialize":
+            self._send({"id": request_id, "result": self._initialize(params)})
+            return
+        if not self._initialized:
+            self._reply_error(request_id, -32002, "Server not initialized")
+            return
+        if self._shutdown:
+            self._reply_error(request_id, -32600, "Server is shut down")
+            return
+        if method == "shutdown":
+            self._shutdown = True
+            self._stop()
+            self._send({"id": request_id, "result": None})
+        elif method == "textDocument/codeAction":
+            self._send({"id": request_id, "result": self._code_actions(params)})
+        elif method == "workspace/executeCommand":
+            self._execute(params)
+            self._send({"id": request_id, "result": None})
+        else:
+            self._reply_error(request_id, -32601, f"Method not found: {method}")
+
+    def _reply_error(self, request_id: int | str, code: int, text: str) -> None:
+        """Answer a request with a JSON-RPC error."""
+        self._send({"id": request_id, "error": {"code": code, "message": text}})
+
+    def _notification(self, method: str, params: dict) -> None:
+        """Handle a notification of the editor (ignored before ``initialize``)."""
+        if method == "initialized":
+            self._on_initialized()
+        elif not self._initialized or self._shutdown:
+            return
+        elif method == "textDocument/didOpen":
+            document = params.get("textDocument")
+            if isinstance(document, dict):
+                self._on_text(document.get("uri"), document.get("text"))
+        elif method == "textDocument/didChange":
+            document, changes = params.get("textDocument"), params.get("contentChanges")
+            if isinstance(document, dict) and isinstance(changes, list) and changes:
+                last = changes[-1]  # full synchronization: the last change is the whole text
+                self._on_text(
+                    document.get("uri"), last.get("text") if isinstance(last, dict) else None
+                )
+        elif method == "textDocument/didClose":
+            document = params.get("textDocument")
+            if isinstance(document, dict):
+                self._on_close(document.get("uri"))
+        elif method == "textDocument/didSave":
+            document = params.get("textDocument")
+            if isinstance(document, dict) and self._scan_on_save:
+                self._schedule_scan(document.get("uri"))
+        elif method == "workspace/didChangeWatchedFiles":
+            changes = params.get("changes")
+            if isinstance(changes, list) and any(
+                isinstance(c, dict)
+                and isinstance(c.get("uri"), str)
+                and c["uri"].endswith(".git/HEAD")
+                for c in changes
+            ):
+                self._spawn(self.refresh)
+
+    # ── Initialization ──────────────────────────────────────────────────────
+
+    def _initialize(self, params: dict) -> dict:
+        """Read the options and answer with the capabilities."""
+        options = params.get("initializationOptions")
+        options = options if isinstance(options, dict) else {}
+        root = self._workspace_root(params)
+        self._root = root
+        if root is not None and self._git_override is None:
+            self._git = _git_runner(root)
+        url = options.get("controllerUrl")
+        self._controller_url = (
+            url.strip() if isinstance(url, str) and url.strip() else self._env.get(URL_VARIABLE, "")
+        )
+        severity = options.get("minSeverity")
+        self._min_severity = severity if severity in SEVERITIES else "low"
+        self._scan_on_save = options.get("scanOnSave") is True
+        minutes = options.get("refreshMinutes")
+        if isinstance(minutes, (int, float)) and not isinstance(minutes, bool) and minutes > 0:
+            self._refresh_seconds = min(float(minutes), MAX_REFRESH_MINUTES) * 60.0
+        fallback = options.get("fallbackBranch")
+        self._fallback_branch = (
+            fallback.strip() if isinstance(fallback, str) and fallback.strip() else None
+        )
+        project = options.get("project")
+        self._project = project.strip() if isinstance(project, str) and project.strip() else ""
+        self._capabilities = params.get("capabilities")
+        self._initialized = True
+        return {
+            "capabilities": {
+                "textDocumentSync": {"openClose": True, "change": 1, "save": {}},
+                "codeActionProvider": {"codeActionKinds": ["quickfix"]},
+                "executeCommandProvider": {"commands": list(COMMANDS)},
+            },
+            "serverInfo": {"name": "security-review-ci", "version": _version()},
+        }
+
+    def _workspace_root(self, params: dict) -> Path | None:
+        """Root directory of the workspace (first folder), or None."""
+        folders = params.get("workspaceFolders")
+        uri = None
+        if isinstance(folders, list) and folders and isinstance(folders[0], dict):
+            uri = folders[0].get("uri")
+        uri = uri or params.get("rootUri")
+        path = self._uri_path(uri) if isinstance(uri, str) else None
+        if path is None and isinstance(params.get("rootPath"), str):
+            path = Path(params["rootPath"])
+        return path.resolve() if path is not None else None
+
+    @staticmethod
+    def _uri_path(uri: object) -> Path | None:
+        """Convert a ``file:`` URI to a path, None for another scheme."""
+        if not isinstance(uri, str):
+            return None
+        parts = urlsplit(uri)
+        if parts.scheme != "file":
+            return None
+        return Path(url2pathname(unquote(parts.path)))
+
+    def _on_initialized(self) -> None:
+        """Watch ``.git/HEAD`` when the editor allows it, then load the findings and schedule
+        the next refresh."""
+        if not self._initialized:
+            return
+        capabilities = self._capabilities
+        workspace = capabilities.get("workspace") if isinstance(capabilities, dict) else None
+        watched = workspace.get("didChangeWatchedFiles") if isinstance(workspace, dict) else None
+        if isinstance(watched, dict) and watched.get("dynamicRegistration"):
+            self._send(
+                {
+                    "id": "secreview-watch",
+                    "method": "client/registerCapability",
+                    "params": {
+                        "registrations": [
+                            {
+                                "id": "secreview-git-head",
+                                "method": "workspace/didChangeWatchedFiles",
+                                "registerOptions": {"watchers": [{"globPattern": "**/.git/HEAD"}]},
+                            }
+                        ]
+                    },
+                }
+            )
+        self._spawn(self.refresh)
+        self._arm_refresh()
+
+    def _arm_refresh(self) -> None:
+        """Schedule the next periodic refresh."""
+        with self._lock:
+            if self._shutdown:
+                return
+            self._refresh_timer = self._timer(self._refresh_seconds, self.tick)
+
+    def tick(self) -> None:
+        """Periodic refresh: reload the findings and schedule the next one."""
+        if self._shutdown:
+            return
+        self.refresh()
+        self._arm_refresh()
+
+    # ── Requests to the Controller server ───────────────────────────────────
+
+    def _api(
+        self, route: str, params: dict[str, str] | None = None, payload: dict | None = None
+    ) -> bytes:
+        """Call a pipeline route and return the body of a 200 answer.
+
+        Raises:
+            RequestError: No URL or token, unreachable controller or refused request.
+        """
+        token = self._tokens.bearer()
+        if not self._controller_url:
+            raise RequestError(f"No controller URL: set {URL_VARIABLE}")
+        if not token:
+            raise RequestError(f"Not signed in: set {TOKEN_VARIABLE} and restart the server")
+        try:
+            url = controller_endpoint(self._controller_url, route)
+        except ValueError as exc:
+            raise RequestError(str(exc)) from exc
+        if params:
+            url = f"{url}?{urlencode(params)}"
+        headers = {"Authorization": f"Bearer {token}", "Accept": "application/json"}
+        data = None
+        if payload is not None:
+            headers["Content-Type"] = "application/json"
+            data = json.dumps(payload).encode("utf-8")
+        if self._fetch is None:
+            self._fetch = urllib_fetch(timeout=REQUEST_TIMEOUT_SECONDS)
+        try:
+            status, _, body, retry_after = self._fetch(
+                "GET" if data is None else "POST", url, headers, data
+            )
+        except ValueError as exc:
+            raise RequestError(str(exc)) from exc
+        if len(body) > MAX_ANSWER_BYTES:
+            raise RequestError(f"Answer of {route} too large")
+        if status != 200:
+            detail = _error_detail(body) or _REFUSAL_HINTS.get(status, "no detail")
+            raise RequestError(
+                f"The controller refused the request ({status}): {detail}", status, retry_after
+            )
+        return body
+
+    def _api_json(
+        self, route: str, params: dict[str, str] | None = None, payload: dict | None = None
+    ) -> dict:
+        """Call a route and decode its JSON object."""
+        body = self._api(route, params, payload)
+        try:
+            answer = json.loads(body)
+        except ValueError as exc:
+            raise RequestError(f"Unexpected answer of {route}: not JSON") from exc
+        if not isinstance(answer, dict):
+            raise RequestError(f"Unexpected answer of {route}: not a JSON object")
+        return answer
+
+    # ── Git ─────────────────────────────────────────────────────────────────
+
+    def _git_text(self, args: list[str]) -> str | None:
+        """Output of a successful git command, stripped, or None."""
+        done = self._git(args)
+        if done is None or done[0] != 0:
+            return None
+        return done[1].strip() or None
+
+    def _current_branch(self) -> str | None:
+        """Current branch, None when git fails or HEAD is detached."""
+        branch = self._git_text(["rev-parse", "--abbrev-ref", "HEAD"])
+        return None if branch in (None, "HEAD") else branch
+
+    def _default_branch(self) -> str | None:
+        """Branch shown when the current one has no report."""
+        if self._fallback_branch:
+            return self._fallback_branch
+        ref = self._git_text(["symbolic-ref", "--short", "refs/remotes/origin/HEAD"])
+        return ref.removeprefix("origin/") if ref else None
+
+    def _project_name(self) -> str:
+        """Project of the findings: the option, else the name of the repository."""
+        if self._project:
+            return self._project
+        remote = self._git_text(["remote", "get-url", "origin"])
+        if remote:
+            name = re.split(r"[/:\\]", remote.rstrip("/"))[-1].removesuffix(".git")
+            if name:
+                return name
+        return self._root.name if self._root else ""
+
+    # ── Open findings ───────────────────────────────────────────────────────
+
+    def _web_base(self) -> str:
+        """Base URL of the Controller server (without the API or UI path)."""
+        marker = "/api/v1/ci/x"
+        return controller_endpoint(self._controller_url, "x").removesuffix(marker)
+
+    def refresh(self) -> None:
+        """Read the findings of the current branch and the gate, publish the diagnostics and
+        send ``secreview/status``."""
+        if not self._refresh_lock.acquire(blocking=False):
+            return
+        try:
+            self._refresh()
+        finally:
+            self._refresh_lock.release()
+
+    def _refresh(self) -> None:
+        """Body of ``refresh``."""
+        project = self._project_name()
+        branch = self._current_branch()
+        status: dict[str, Any] = {
+            "project": project,
+            "branch": branch,
+            "shownBranch": branch,
+            "findings": 0,
+            "gate": None,
+            "authenticated": self._tokens.bearer() is not None,
+            "error": None,
+        }
+        try:
+            if not project:
+                raise RequestError("No project: set the project option")
+            log = self._sarif(project, branch)
+            if not self._results(log) and (fallback := self._default_branch()) not in (
+                None,
+                branch,
+            ):
+                log = self._sarif(project, fallback)
+                status["shownBranch"] = fallback
+                self._log(
+                    f"No findings for branch {branch or 'HEAD'}: showing the findings of {fallback}"
+                )
+            status["findings"] = self._load(log, status["shownBranch"])
+        except RequestError as exc:
+            status["error"] = str(exc)[:500]
+            self._log(f"Refresh failed: {exc}", 2)
+        else:
+            try:
+                gate = self._api_json("gate", {"project": project})
+                if isinstance(gate.get("passed"), bool):
+                    status["gate"] = {
+                        "passed": gate["passed"],
+                        "failOn": gate.get("fail_on"),
+                        "blocking": gate.get("blocking_findings"),
+                    }
+            except RequestError as exc:
+                self._log(f"Gate not read: {exc}", 2)
+        with self._lock:
+            self._status = status
+        self._notify("secreview/status", status)
+
+    def _sarif(self, project: str, branch: str | None) -> dict:
+        """Download the SARIF log of the open findings of a branch."""
+        params = {"project": project}
+        if branch:
+            params["branch"] = branch
+        return self._api_json("sarif", params)
+
+    @staticmethod
+    def _results(log: dict) -> list[dict]:
+        """Results of the first run of a SARIF log."""
+        runs = log.get("runs")
+        run = runs[0] if isinstance(runs, list) and runs and isinstance(runs[0], dict) else {}
+        results = run.get("results")
+        return [r for r in results if isinstance(r, dict)] if isinstance(results, list) else []
+
+    def _commit_of(self, log: dict) -> str | None:
+        """Commit of the report when every result agrees on it (SARIF provenance)."""
+        runs = log.get("runs")
+        run = runs[0] if isinstance(runs, list) and runs and isinstance(runs[0], dict) else {}
+        provenance = run.get("versionControlProvenance")
+        if isinstance(provenance, list) and provenance and isinstance(provenance[0], dict):
+            revision = provenance[0].get("revisionId")
+            return revision if isinstance(revision, str) and revision else None
+        return None
+
+    def _load(self, log: dict, shown: str | None) -> int:
+        """Turn the SARIF results into diagnostics of the existing files; return their count."""
+        root = self._root
+        commit = self._commit_of(log)
+        base = self._web_base() if self._controller_url else ""
+        stored: dict[Path, list[dict]] = {}
+        changed: dict[Path, bool] = {}
+        count = 0
+        for result in self._results(log):
+            diagnostic = self._diagnostic(result, base, shown, commit)
+            location = self._location(result)
+            if diagnostic is None or location is None or root is None:
+                continue
+            path = self._local_file(root, location[0])
+            if path is None:
+                continue
+            if commit and path not in changed:
+                changed[path] = self._changed_since(commit, path)
+            if changed.get(path):
+                diagnostic["severity"] = HINT
+                diagnostic["message"] += f"\n(line at commit {commit[:7]}, the file has changed)"
+            lines = self._lines(path)
+            diagnostic["range"] = _line_range(location[1], location[2], lines)
+            bucket = stored.setdefault(path, [])
+            if len(bucket) < MAX_DIAGNOSTICS_PER_FILE:
+                bucket.append(diagnostic)
+                count += 1
+        with self._lock:
+            previous = set(self._stored)
+            self._stored = stored
+            for path in previous | set(stored):
+                self._publish(path)
+        return count
+
+    def _changed_since(self, commit: str, path: Path) -> bool:
+        """Tell whether the file differs from its version at ``commit`` (false if unknown)."""
+        if self._root is None or not re.fullmatch(r"[0-9a-fA-F]{7,64}", commit):
+            return False
+        relative = path.relative_to(self._root).as_posix()
+        done = self._git(["diff", "--quiet", commit, "--", relative])
+        return done is not None and done[0] == 1
+
+    @staticmethod
+    def _location(result: dict) -> tuple[str, int, int] | None:
+        """File and 0-based first and last lines of a SARIF result."""
+        locations = result.get("locations")
+        if not isinstance(locations, list) or not locations or not isinstance(locations[0], dict):
+            return None
+        physical = locations[0].get("physicalLocation")
+        if not isinstance(physical, dict):
+            return None
+        artifact = physical.get("artifactLocation")
+        uri = artifact.get("uri") if isinstance(artifact, dict) else None
+        if not isinstance(uri, str) or not uri:
+            return None
+        region = physical.get("region")
+        region = region if isinstance(region, dict) else {}
+        start = region.get("startLine")
+        end = region.get("endLine")
+        first = start - 1 if isinstance(start, int) and start > 0 else 0
+        last = end - 1 if isinstance(end, int) and end >= first + 1 else first
+        return unquote(uri), first, last
+
+    @staticmethod
+    def _local_file(root: Path, relative: str) -> Path | None:
+        """Existing file of the workspace for a relative path of the report, else None."""
+        if relative.startswith(("/", "\\")) or ":" in relative.split("/")[0]:
+            return None
+        try:
+            path = (root / relative).resolve()
+        except OSError, ValueError:
+            return None
+        return path if path.is_relative_to(root) and path.is_file() else None
+
+    def _diagnostic(
+        self, result: dict, base: str, shown: str | None, commit: str | None
+    ) -> dict | None:
+        """LSP diagnostic of a SARIF result, None when below ``minSeverity``."""
+        properties = result.get("properties")
+        properties = properties if isinstance(properties, dict) else {}
+        severity = properties.get("severity")
+        if severity not in SEVERITIES:
+            severity = _LEVEL_SEVERITY.get(str(result.get("level")), "medium")
+        if SEVERITIES.index(severity) < SEVERITIES.index(self._min_severity):
+            return None
+        message = result.get("message")
+        text = str(message.get("text", "")) if isinstance(message, dict) else ""
+        parts = [text[:2000]]
+        if properties.get("cwe"):
+            parts.append(f"CWE: {properties['cwe']}")
+        if properties.get("recommendation"):
+            parts.append(f"Recommendation: {properties['recommendation']}"[:1000])
+        origin = f"branch {shown}" if shown else "no branch"
+        parts.append(f"Report of {origin}" + (f", commit {commit[:7]}" if commit else ""))
+        rule = str(result.get("ruleId") or "")
+        finding_id = properties.get("findingId")
+        finding_id = (
+            finding_id if isinstance(finding_id, int) and not isinstance(finding_id, bool) else None
+        )
+        diagnostic: dict[str, Any] = {
+            "severity": _DIAGNOSTIC_SEVERITY[severity],
+            "code": rule,
+            "source": SOURCE_STORED,
+            "message": "\n".join(parts),
+            "data": {"ruleId": rule, "findingId": finding_id},
+        }
+        if finding_id is not None and base:
+            diagnostic["codeDescription"] = {"href": f"{base}/ui/findings/{finding_id}"}
+        return diagnostic
+
+    # ── Publication ─────────────────────────────────────────────────────────
+
+    def _uri(self, path: Path) -> str:
+        """URI of a file: the one the editor used when it opened it."""
+        return self._uris.get(path) or path.as_uri()
+
+    def _publish(self, path: Path) -> None:
+        """Publish the union of the diagnostics of a file (nothing left: an empty list)."""
+        with self._lock:
+            diagnostics = [
+                *self._stored.get(path, []),
+                *self._scanned.get(path, []),
+                *self._hidden.get(path, []),
+            ]
+            if not diagnostics and path not in self._published:
+                return
+            if diagnostics:
+                self._published.add(path)
+            else:
+                self._published.discard(path)
+            self._notify(
+                "textDocument/publishDiagnostics",
+                {"uri": self._uri(path), "diagnostics": diagnostics},
+            )
+
+    def _lines(self, path: Path) -> list[str] | None:
+        """Lines of a file: the open (possibly unsaved) text, else the file on disk."""
+        with self._lock:
+            text = self._documents.get(path)
+        if text is None:
+            try:
+                if path.stat().st_size > DEFAULT_MAX_FILE_BYTES * 4:
+                    return None
+                text = path.read_text(encoding="utf-8", errors="replace")
+            except OSError:
+                return None
+        return _split_lines(text)
+
+    # ── Hidden text ─────────────────────────────────────────────────────────
+
+    def _document_path(self, uri: object) -> Path | None:
+        """Resolved path of a ``file:`` document."""
+        path = self._uri_path(uri)
+        if path is None or not isinstance(uri, str):
+            return None
+        try:
+            path = path.resolve()
+        except OSError, ValueError:
+            return None
+        with self._lock:
+            self._uris[path] = uri
+        return path
+
+    def _on_text(self, uri: object, text: object) -> None:
+        """Remember the open text and flag its hidden text (offline ``AI-*`` rules)."""
+        path = self._document_path(uri)
+        if path is None or not isinstance(text, str):
+            return
+        with self._lock:
+            self._documents[path] = text
+        diagnostics: list[dict] = []
+        if len(text.encode("utf-8", errors="replace")) <= GUARD_MAX_FILE_BYTES:
+            lines = _split_lines(text)
+            for match in guard_matches(text):
+                number = match["line"] - 1
+                diagnostics.append(
+                    {
+                        "range": _line_range(number, number, lines),
+                        "severity": WARNING,
+                        "code": match["rule_id"],
+                        "source": SOURCE_AI,
+                        "message": f"{match['title']}: {match['excerpt']}",
+                        "data": {"ruleId": match["rule_id"], "findingId": None},
+                    }
+                )
+        with self._lock:
+            if diagnostics:
+                self._hidden[path] = diagnostics
+            else:
+                self._hidden.pop(path, None)
+            self._publish(path)
+
+    def _on_close(self, uri: object) -> None:
+        """Forget the open text of a document; its stored findings stay shown."""
+        path = self._document_path(uri)
+        if path is None:
+            return
+        with self._lock:
+            self._documents.pop(path, None)
+            self._hidden.pop(path, None)
+            self._scanned.pop(path, None)
+            self._publish(path)
+
+    # ── Scan on save ────────────────────────────────────────────────────────
+
+    def _scannable(self, path: Path) -> str | None:
+        """Return the workspace-relative path of a file the scan may send, None otherwise."""
+        root = self._root
+        if root is None or not path.is_relative_to(root) or path.is_symlink():
+            return None
+        relative = path.relative_to(root).as_posix()
+        if detect_language(relative) is None or SKIPPED_DIRS & set(Path(relative).parts):
+            return None
+        done = self._git(["check-ignore", "-q", "--", relative])
+        if done is not None and done[0] == 0:
+            tracked = self._git(["ls-files", "--error-unmatch", "--", relative])
+            if tracked is None or tracked[0] != 0:
+                return None
+        return relative
+
+    def _schedule_scan(self, uri: object, now: bool = False) -> None:
+        """Schedule the scan of a saved file after the debounce delay (``now``: at once)."""
+        path = self._document_path(uri)
+        if path is None:
+            return
+        if self._scannable(path) is None:
+            if now:
+                self._show(
+                    "This file cannot be scanned (outside the workspace, ignored, "
+                    "a link, too large or of an unsupported type).",
+                    2,
+                )
+            return
+        with self._lock:
+            previous = self._pending.pop(path, None)
+            if previous:
+                previous.cancel()
+            if now:
+                self._spawn(lambda: self._scan(path, True))
+                return
+            self._pending[path] = self._timer(
+                SCAN_DEBOUNCE_SECONDS, lambda: self._spawn(lambda: self._scan(path, False))
+            )
+
+    def _scan(self, path: Path, explicit: bool) -> None:
+        """Scan one file on the Controller server without saving anything."""
+        with self._lock:
+            self._pending.pop(path, None)
+            if path in self._in_flight:
+                self._rerun.add(path)  # one request in flight per file
+                return
+            wait = self._suspended_until - self._now()
+            if wait > 0:
+                if explicit:
+                    self._show(f"Scans are suspended for {wait:.0f} s (the controller is busy).")
+                return
+            self._in_flight.add(path)
+        try:
+            self._scan_once(path, explicit)
+        finally:
+            with self._lock:
+                self._in_flight.discard(path)
+                again = path in self._rerun
+                self._rerun.discard(path)
+            if again:
+                self._schedule_scan(self._uri(path))
+
+    def _scan_once(self, path: Path, explicit: bool) -> None:
+        """Send the file and publish the matches as ``secreview (scan)`` diagnostics."""
+        relative = self._scannable(path)
+        project = self._project_name()
+        if relative is None or self._root is None:
+            return
+        try:
+            content, reason = _read_source(path, DEFAULT_MAX_FILE_BYTES, self._root)
+        except OSError as exc:
+            content, reason = None, str(exc.strerror or "unreadable")
+        if content is None:
+            if explicit:
+                self._show(f"The file was not scanned: {reason}.", 2)
+            return
+        payload = {
+            "project": project,
+            "fail_on": "high",
+            "save": False,
+            "root": ".",
+            "listing": "git",
+            "files": [{"path": relative, "content": content}],
+            "skipped": [],
+            "excluded": 0,
+            "unsupported": 0,
+            "sarif": False,
+        }
+        try:
+            result = self._api_json("scan/code", payload=payload)
+        except RequestError as exc:
+            self._scan_failed(exc, explicit)
+            return
+        lines = _split_lines(content)
+        diagnostics: list[dict] = []
+        files = result.get("files")
+        for entry in files if isinstance(files, list) else []:
+            matches = entry.get("matches") if isinstance(entry, dict) else None
+            for match in matches if isinstance(matches, list) else []:
+                diagnostic = self._match_diagnostic(match, lines)
+                if diagnostic:
+                    diagnostics.append(diagnostic)
+        with self._lock:
+            if diagnostics:
+                self._scanned[path] = diagnostics[:MAX_DIAGNOSTICS_PER_FILE]
+            else:
+                self._scanned.pop(path, None)
+            self._publish(path)
+
+    def _match_diagnostic(self, match: object, lines: list[str]) -> dict | None:
+        """LSP diagnostic of a match of the scan, None below ``minSeverity``."""
+        if not isinstance(match, dict) or not isinstance(match.get("line"), int):
+            return None
+        severity = match.get("severity")
+        if severity not in SEVERITIES or SEVERITIES.index(severity) < SEVERITIES.index(
+            self._min_severity
+        ):
+            return None
+        number = max(match["line"] - 1, 0)
+        parts = [str(match.get("title", ""))]
+        if match.get("cwe"):
+            parts.append(f"CWE: {match['cwe']}")
+        if match.get("advice"):
+            parts.append(f"Recommendation: {match['advice']}"[:1000])
+        rule = str(match.get("rule_id", ""))
+        return {
+            "range": _line_range(number, number, lines),
+            "severity": _DIAGNOSTIC_SEVERITY[severity],
+            "code": rule,
+            "source": SOURCE_SCAN,
+            "message": "\n".join(parts),
+            "data": {"ruleId": rule, "findingId": None},
+        }
+
+    def _scan_failed(self, exc: RequestError, explicit: bool) -> None:
+        """Handle a refused scan: back off on 429/503, never show an error on every save."""
+        if exc.status in (429, 503):
+            delay = _busy_wait(exc.retry_after)
+            delay = DEFAULT_BACKOFF_SECONDS if delay is None else delay
+            with self._lock:
+                already = self._suspended_until > self._now()
+                self._suspended_until = self._now() + delay
+            if not already:
+                self._log(f"Scans suspended for {delay:.0f} s: {exc}", 2)
+            return
+        self._log(f"Scan failed: {exc}", 2)
+        if explicit:
+            self._show(f"Scan failed: {exc}", 1)
+
+    # ── Quick actions and commands ──────────────────────────────────────────
+
+    def _code_actions(self, params: dict) -> list[dict]:
+        """Quick actions of the diagnostics of a range."""
+        document = params.get("textDocument")
+        context = params.get("context")
+        uri = document.get("uri") if isinstance(document, dict) else None
+        diagnostics = context.get("diagnostics") if isinstance(context, dict) else None
+        path = self._document_path(uri)
+        if path is None or not isinstance(diagnostics, list):
+            return []
+        actions: list[dict] = []
+        for diagnostic in diagnostics:
+            if not isinstance(diagnostic, dict) or diagnostic.get("source") not in (
+                SOURCE_STORED,
+                SOURCE_SCAN,
+            ):
+                continue
+            data = diagnostic.get("data")
+            data = data if isinstance(data, dict) else {}
+            edit = self._ignore_action(uri, path, diagnostic)
+            if edit:
+                actions.append(edit)
+            finding_id = data.get("findingId")
+            if isinstance(finding_id, int) and not isinstance(finding_id, bool):
+                actions.append(
+                    {
+                        "title": "Open in Security Review",
+                        "kind": "quickfix",
+                        "diagnostics": [diagnostic],
+                        "command": {
+                            "title": "Open in Security Review",
+                            "command": "secreview.openFinding",
+                            "arguments": [finding_id],
+                        },
+                    }
+                )
+        return actions
+
+    def _ignore_action(self, uri: str, path: Path, diagnostic: dict) -> dict | None:
+        """Quick action inserting ``secreview:ignore <ID> (justify)`` at the end of the line."""
+        rule = diagnostic.get("code")
+        rng = diagnostic.get("range")
+        start = rng.get("start") if isinstance(rng, dict) else None
+        line = start.get("line") if isinstance(start, dict) else None
+        if not isinstance(rule, str) or not _RULE_ID.fullmatch(rule):
+            return None
+        if not isinstance(line, int) or isinstance(line, bool) or line < 0:
+            return None
+        language = detect_language(path.name)
+        prefix = _COMMENT_PREFIX.get(language or "")
+        if prefix is None and path.suffix.lower() == ".sql":
+            prefix = _SQL_PREFIX
+        lines = self._lines(path)
+        if prefix is None or lines is None or line >= len(lines):
+            return None
+        if _SUPPRESS.search(lines[line]):
+            return None
+        end = _u16(lines[line])
+        position = {"line": line, "character": end}
+        return {
+            "title": f"Ignore {rule} with a justification",
+            "kind": "quickfix",
+            "diagnostics": [diagnostic],
+            "edit": {
+                "changes": {
+                    uri: [
+                        {
+                            "range": {"start": position, "end": position},
+                            "newText": f"  {prefix} secreview:ignore {rule} (justify)",
+                        }
+                    ]
+                }
+            },
+        }
+
+    def _execute(self, params: dict) -> None:
+        """Run a command of ``executeCommandProvider``."""
+        command = params.get("command")
+        arguments = params.get("arguments")
+        arguments = arguments if isinstance(arguments, list) else []
+        if command == "secreview.refresh":
+            self._spawn(self.refresh)
+        elif command == "secreview.scanFile":
+            if arguments and isinstance(arguments[0], str):
+                self._schedule_scan(arguments[0], now=True)
+        elif command == "secreview.openFinding":
+            finding = arguments[0] if arguments else None
+            if isinstance(finding, str) and finding.isdigit():
+                finding = int(finding)
+            if isinstance(finding, int) and not isinstance(finding, bool) and finding > 0:
+                try:
+                    uri = f"{self._web_base()}/ui/findings/{finding}"
+                except ValueError as exc:
+                    self._show(str(exc), 1)
+                    return
+                self._send(
+                    {
+                        "id": f"secreview-open-{finding}",
+                        "method": "window/showDocument",
+                        "params": {"uri": uri, "external": True},
+                    }
+                )
+        elif command in ("secreview.signIn", "secreview.signOut"):
+            self._show(
+                "Sign-in with the browser is not available yet: create a personal ci token "
+                f"in the web interface and set {TOKEN_VARIABLE}."
+            )
+        else:
+            self._show(f"Unknown command: {str(command)[:100]}", 2)
+
+
+def run(fetch: Fetch | None = None) -> int:
+    """Run the language server on the standard streams and return the exit code."""
+    out = sys.stdout.buffer
+    sys.stdout = sys.stderr  # a stray print must never corrupt the protocol channel
+    return LspServer(sys.stdin.buffer, out, fetch=fetch).serve()
