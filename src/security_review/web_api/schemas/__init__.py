@@ -95,6 +95,11 @@ from .findings import (  # noqa: F401
     TrendPeriod,
     TrendSummary,
 )
+from .ide import (  # noqa: F401
+    IdeFinding,
+    IdeFindingsPage,
+    IdeScanRequest,
+)
 from .identity import (  # noqa: F401
     About,
     AuthConfig,

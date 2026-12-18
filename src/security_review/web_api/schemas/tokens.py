@@ -67,6 +67,8 @@ class OAuthPendingRequest(BaseModel):
 
     client_id: str
     client_name: str | None = None
+    # mcp: an MCP agent (MCP server); ide: an editor (/api/v1/ide routes)
+    scope: str = "mcp"
     redirect_host: str
     expires_at: str
 
@@ -83,6 +85,8 @@ class OAuthGrantPublic(BaseModel):
     id: str
     client_id: str
     client_name: str | None = None
+    # mcp (MCP agent) or ide (editor)
+    scope: str = "mcp"
     created_at: str
     last_used_at: str | None = None
     expires_at: str

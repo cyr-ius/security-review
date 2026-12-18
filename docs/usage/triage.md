@@ -42,6 +42,13 @@ Worth knowing:
 
 ![Accepting a risk: reason and expiry date](../assets/screenshots/triage-acceptance.png)
 
+## Opening a finding directly
+
+A finding has its own address, `/ui/findings/<id>` (the **Finding** page, with the usual triage
+actions). It needs `reports.read`; an unknown finding and one outside your projects give the same
+message, so the address reveals nothing. When you are not signed in, you come back to the address after
+logging in. The [editors](../getting-started/ide.md) and the links of the reports use it.
+
 ## Several findings at once
 
 On the **Findings to review** page, a triager ticks the findings to decide on (or

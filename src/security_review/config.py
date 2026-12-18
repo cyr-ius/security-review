@@ -359,6 +359,13 @@ class Settings(BaseSettings):
     # Public URL of the MCP endpoint, e.g. https://mcp.example.com/mcp: the resource the OAuth
     # tokens are issued for (RFC 8707), announced by the MCP server (RFC 9728)
     mcp_url: str | None = None
+    # Controller only: OAuth login of the editors (LSP server of security-review-ci): the OAuth
+    # routes also issue tokens of the ``ide`` scope, bound to <controller URL>/api/v1/ide
+    # (RFC 8707), that act as the ``ide`` role of the user who approved the client: reading the
+    # open findings and the gate of its projects and scanning a file without saving it
+    # (/api/v1/ide/*), nothing else. Needs the controller URL. Disabled by default; turned off,
+    # the ide grants are kept but their tokens are refused. Variable only.
+    ide_oauth_enabled: bool = False
     # Controller only: validity of an OAuth access token (minutes) and of its refresh token
     # (days, at most SECREVIEW_TOKEN_MAX_DAYS when that is set). Each refresh issues a new pair.
     mcp_oauth_access_minutes: int = Field(default=60, ge=5, le=1440)

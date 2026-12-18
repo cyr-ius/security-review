@@ -121,6 +121,7 @@ Read by `security-review-controller` only.
 | `SECREVIEW_MCP_OAUTH_MAX_CLIENTS` | `1000` | Clients registered at once; a client nobody approved within a day is deleted |
 | `SECREVIEW_MCP_OAUTH_REDIRECT_HOSTS` | — | Hosts reached over https accepted as redirect URI of a client, comma separated (`mcp-client.example.com`), trusted hosts only (every path is accepted); empty: the loopback interface only |
 | `SECREVIEW_MCP_OAUTH_REDIRECT_SCHEMES` | — | Custom URI schemes accepted as redirect URI, comma separated (`cursor`); empty: none |
+| `SECREVIEW_IDE_OAUTH_ENABLED` | `false` | Enables the [OAuth login of the editors](../advanced/mcp-oauth.md#editors-ide-scope): the same OAuth routes also issue tokens of the `ide` scope, with the `ide` role (routes `/api/v1/ide/*` only). Needs `SECREVIEW_PUBLIC_URL`; the lifetimes and redirect settings above apply. Variable only |
 
 ### Outgoing proxy
 

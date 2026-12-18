@@ -29,6 +29,21 @@ def export(project="shop", **kwargs) -> dict:
     return sarif.build_sarif(items, name, **kwargs)
 
 
+def test_project_export_can_be_limited_to_one_branch():
+    services.save_report("shop", "main", [make(Severity.HIGH, title="On main")], branch="main")
+    services.save_report("shop", "dev", [make(Severity.HIGH, title="On dev")], branch="dev")
+    services.save_report("shop", "none", [make(Severity.HIGH, title="No branch")])
+
+    def titles(**kwargs):
+        items = services.collect_sarif_items(None, "shop", **kwargs)[1]
+        return {item.finding.title for item in items}
+
+    assert titles(branch="main") == {"On main"}
+    assert titles(branch="dev") == {"On dev"}
+    assert titles(branch="other") == set()
+    assert titles() == {"On main", "On dev", "No branch"}
+
+
 def test_structure_and_mapping():
     services.save_report(
         "shop",

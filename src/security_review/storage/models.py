@@ -594,6 +594,8 @@ class OAuthAuthorization(SQLModel, table=True):
     code_challenge: str = Field(max_length=128)
     state: str | None = Field(default=None, max_length=500)
     resource: str | None = Field(default=None, max_length=500)
+    # Scope requested (oauth_server.SCOPES): ``mcp`` (MCP server) or ``ide`` (/api/v1/ide)
+    scope: str = Field(default="mcp", max_length=20)
     created_at: datetime = Field(default_factory=utcnow)
     expires_at: datetime = Field(index=True)
 
@@ -614,6 +616,8 @@ class OAuthGrant(SQLModel, table=True):
     refresh_expires_at: datetime = Field(index=True)
     previous_refresh_hash: str | None = Field(default=None, index=True, max_length=64)
     resource: str | None = Field(default=None, max_length=500)
+    # Scope of its tokens: ``mcp`` (personal mcp identity) or ``ide`` (ide role)
+    scope: str = Field(default="mcp", max_length=20)
     created_at: datetime = Field(default_factory=utcnow)
     last_used_at: datetime | None = Field(default=None)
 

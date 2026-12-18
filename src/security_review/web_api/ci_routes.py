@@ -27,7 +27,7 @@ from ..engines.opengrep import OpenGrepBusyError, OpenGrepError
 from ..reports import services, trends
 from ..rules import codescan
 from ..storage import server_instances
-from ..storage.models import Severity
+from ..storage.models import MAX_BRANCH_CHARS, Severity
 from .deps import (
     PipelineIdentity,
     ScanIdentity,
@@ -79,11 +79,15 @@ async def ci_gate(
 
 @router.get("/sarif", response_class=Response)
 async def ci_sarif(
-    project: ProjectQuery, identity: PipelineIdentity, include_resolved: bool = False
+    project: ProjectQuery,
+    identity: PipelineIdentity,
+    include_resolved: bool = False,
+    branch: Annotated[str | None, Query(max_length=MAX_BRANCH_CHARS)] = None,
 ) -> Response:
-    """Findings of a project as SARIF 2.1.0 (open ones only by default)."""
+    """Findings of a project as SARIF 2.1.0 (open ones only by default), optionally only those
+    of the reports of one branch."""
     project = scoped_project(identity, project)
-    name, items = await run_in_threadpool(services.collect_sarif_items, None, project)
+    name, items = await run_in_threadpool(services.collect_sarif_items, None, project, branch)
     return sarif_response(name, items, include_resolved, "project.sarif")
 
 

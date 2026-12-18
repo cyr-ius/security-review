@@ -29,7 +29,12 @@
           <tbody>
             @for (grant of grants.value() ?? []; track grant.id) {
               <tr>
-                <td>{{ name(grant) }}</td>
+                <td>
+                  {{ name(grant) }}
+                  <span class="badge text-bg-secondary ms-1">
+                    {{ (grant.scope === 'ide' ? 'oauth.scopeIde' : 'oauth.scopeMcp') | t }}
+                  </span>
+                </td>
                 <td>{{ grant.created_at | date: 'dd/MM/yyyy HH:mm' }}</td>
                 <td>
                   {{

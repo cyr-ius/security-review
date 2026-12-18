@@ -1,10 +1,12 @@
 """Pipeline client (security-review-ci): gate, SARIF, trend and scans through the controller REST
 API, and the listing of the files of a code scan."""
 
+import ast
 import importlib.util
 import io
 import json
 import re
+import shutil
 import subprocess
 import sys
 import tomllib
@@ -27,6 +29,7 @@ from security_review.web_api import ci_routes
 
 URL = "http://127.0.0.1"
 MODULE = Path(ci_client.__file__)
+PACKAGE_DIR = MODULE.parent
 
 
 @pytest.fixture
@@ -101,6 +104,18 @@ def test_sarif_is_written_to_a_file(controller, ci_token, monkeypatch, capsys, t
     assert log["version"] == "2.1.0"
     assert len(log["runs"][0]["results"]) == 2
     assert "2 result(s) written" in capsys.readouterr().err
+
+    # --branch is sent to the route: the report of the fixture has no branch
+    services.save_report(
+        "shop-api",
+        "Feature",
+        [FindingCreate(title="Open redirect", severity=Severity.MEDIUM, description="Redirect")],
+        branch="feat/x",
+    )
+    argv += ["--branch", "feat/x"]
+    assert run(controller, monkeypatch, argv, ci_token) == 0
+    results = json.loads(output.read_text(encoding="utf-8"))["runs"][0]["results"]
+    assert len(results) == 1 and "Open redirect" in json.dumps(results)
 
 
 def test_trend_as_markdown_without_control_characters(controller, ci_token, monkeypatch, capsys):
@@ -232,7 +247,7 @@ def test_client_loads_no_database_driver_nor_sqlmodel():
         "print(sorted(name for name in sys.modules if name.split('.')[0] in heavy))"
     )
     result = subprocess.run(
-        [sys.executable, "-I", "-c", code, str(MODULE.parent.parent)],
+        [sys.executable, "-I", "-c", code, str(PACKAGE_DIR.parent)],
         capture_output=True,
         text=True,
         check=True,
@@ -240,23 +255,40 @@ def test_client_loads_no_database_driver_nor_sqlmodel():
     assert result.stdout.strip() == "[]"
 
 
-def test_client_runs_as_a_standalone_file(tmp_path):
-    # Copied alone to a build agent, without the package
-    copy = tmp_path / "security_review_ci.py"
-    copy.write_text(MODULE.read_text(encoding="utf-8"), encoding="utf-8")
+RUN_PACKAGE = (
+    "import runpy, sys; sys.path.insert(0, sys.argv[1]); sys.argv[1:2] = []; "
+    "runpy.run_module('security_review_ci', run_name='__main__')"
+)
+
+
+def test_client_runs_as_a_standalone_package_with_stdlib_imports_only(tmp_path):
+    # The directory copied alone to a build agent, without the server: python3 -m security_review_ci
+    shutil.copytree(
+        PACKAGE_DIR, tmp_path / "security_review_ci", ignore=shutil.ignore_patterns("__pycache__")
+    )
     result = subprocess.run(
-        [sys.executable, "-I", str(copy), "gate", "--project", "shop-api"],
+        [sys.executable, "-I", "-c", RUN_PACKAGE, str(tmp_path), "gate", "--project", "shop-api"],
         capture_output=True,
         text=True,
         env={"SECREVIEW_TOKEN": "x"},
     )
     assert result.returncode == 2
     assert "No controller URL" in json.loads(result.stderr)["error"]
+    # No third-party nor absolute package import in any file of the package
+    for path in PACKAGE_DIR.glob("*.py"):
+        for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+            if isinstance(node, ast.Import):
+                names = [alias.name for alias in node.names]
+            elif isinstance(node, ast.ImportFrom) and node.level == 0:
+                names = [node.module or ""]
+            else:
+                continue
+            assert all(name.split(".")[0] in sys.stdlib_module_names for name in names), path.name
 
 
 def test_standalone_distribution_ships_the_client_at_the_server_version(tmp_path):
     # security-review-ci on PyPI: the same module, released with the same tag, no dependency
-    root = MODULE.parents[2]
+    root = PACKAGE_DIR.parents[2]
     spec = importlib.util.spec_from_file_location(
         "build_ci_client", root / "scripts/build_ci_client.py"
     )
@@ -270,7 +302,11 @@ def test_standalone_distribution_ships_the_client_at_the_server_version(tmp_path
     assert metadata["project"]["requires-python"] == server["project"]["requires-python"]
     assert metadata["project"]["dependencies"] == []
     assert metadata["project"]["scripts"] == {"security-review-ci": "security_review_ci:main"}
-    assert (project / "security_review_ci.py").read_bytes() == MODULE.read_bytes()
+    shipped = {
+        path.name: path.read_bytes() for path in (project / "security_review_ci").glob("*.py")
+    }
+    assert shipped == {path.name: path.read_bytes() for path in PACKAGE_DIR.glob("*.py")}
+    assert metadata["tool"]["setuptools"]["packages"] == ["security_review_ci"]
 
 
 def test_printable_removes_terminal_escapes():

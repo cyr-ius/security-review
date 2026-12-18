@@ -1,10 +1,10 @@
 """Wheel of the pipeline client served by the controller (``/api/ci-client/``, see ci_client).
 
 The controller builds in memory the ``security-review-ci`` wheel from its own ``ci_client``
-module, which only uses the standard library, at its own version: a developer installs the
+package, which only uses the standard library, at its own version: a developer installs the
 client of their controller without PyPI with
 ``uvx --no-index --find-links <controller>/api/ci-client/ security-review-ci@latest``. The PyPI
-distribution of the same module is built by ``scripts/build_ci_client.py``. The archive is
+distribution of the same package is built by ``scripts/build_ci_client.py``. The archive is
 reproducible (fixed timestamps), so its SHA-256, published in the links page, is stable for a
 version.
 """
@@ -57,7 +57,10 @@ def build_wheel() -> Wheel:
         raise RuntimeError(f"The {PACKAGE} distribution is not installed") from exc
     dist_info = f"{MODULE}-{version}.dist-info"
     files = {
-        f"{MODULE}.py": Path(ci_client.__file__).read_bytes(),
+        **{
+            f"{MODULE}/{path.name}": path.read_bytes()
+            for path in sorted(Path(ci_client.__file__).parent.glob("*.py"))
+        },
         f"{dist_info}/METADATA": (
             "Metadata-Version: 2.4\n"
             f"Name: {PROJECT}\n"

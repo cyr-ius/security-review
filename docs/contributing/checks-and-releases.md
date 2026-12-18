@@ -107,7 +107,7 @@ the **Actions** tab, on the tag, with the target `pypi`.
 
 The tag publishes two PyPI distributions at the same version: `security-review` and
 `security-review-ci`, the pipeline client alone (no dependency), whose project is written by
-`scripts/build_ci_client.py` from `ci_client.py`, with the `requires-python` of the server. The
+`scripts/build_ci_client.py` from the `ci_client/` package (copied as `security_review_ci/`), with the `requires-python` of the server. The
 **ci-client** job of `tests.yml` builds it and runs the wheel alone, without the server.
 
 The `.github/workflows/docker.yml` workflow builds the image (`linux/amd64`, `linux/arm64`,
@@ -130,3 +130,24 @@ Dependabot (`.github/dependabot.yml`) updates the SHA and the comment together. 
 action the same way. Dependabot does not propose a major upgrade of TypeScript (`@angular/build`
 accepts a single TypeScript minor) or of the PostgreSQL image (its data volume needs a migration):
 make these by hand.
+
+## IDE extensions
+
+The VS Code extension (`ide/vscode`) and the IntelliJ plugin (`ide/intellij`) are built and
+released apart from the Python package:
+
+- `.github/workflows/ide.yml` runs on pull requests and on `dev` / `master` when `ide/` changes:
+  lint, tests and package of the extension (`.vsix` artifact); `build`, `buildPlugin` and
+  `verifyPlugin` of the plugin (`.zip` artifact).
+- Release Please has one component per extension, each with its own version and changelog:
+  `security-review-vscode` (tag `security-review-vscode-vX.Y.Z`) and `security-review-intellij`
+  (tag `security-review-intellij-vX.Y.Z`; the version lives in `ide/intellij/gradle.properties`).
+  The root component keeps the `vX.Y.Z` tags and ignores `ide/`, so an IDE tag never runs
+  `publish.yml`. Use a `feat(ide):` or `fix(ide):` type for a change under `ide/`.
+- The merge of a component release PR dispatches `.github/workflows/publish-ide.yml` on its tag
+  (it can also be run by hand with the `component` and `tag` inputs). It checks that the tag
+  matches the version, publishes to the marketplace, then attaches the package to the release
+  and publishes it.
+- Setup: a GitHub environment `ide-marketplace` (with required reviewers) holding the secrets
+  `VSCE_PAT` (Visual Studio Marketplace token) and `JETBRAINS_MARKETPLACE_TOKEN` (JetBrains
+  Marketplace token).

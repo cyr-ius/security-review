@@ -228,6 +228,8 @@ def list_project_findings(
     report_id: int | None = None,
     proposed: bool = False,
     with_author: bool = False,
+    branch: str | None = None,
+    file_path: str | None = None,
 ) -> dict:
     """List the findings of a project (or of every project) across all reports, for a review.
 
@@ -253,7 +255,8 @@ def list_project_findings(
     too, the typed statuses replacing ``status``; ``date:2026-11``, ``date:>=2026-11-01`` keep
     the findings of the reports of that period (UTC).
     ``report_id`` keeps the findings of that report; ``proposed`` keeps the findings carrying a
-    status proposed by an agent.
+    status proposed by an agent; ``branch`` keeps the findings of the reports of that branch and
+    ``file_path`` those of that file (exact path), for an editor.
     """
     settings = get_settings()
     limit = max(1, min(limit, settings.max_list_limit))
@@ -277,6 +280,10 @@ def list_project_findings(
         filters.append(Finding.report_id == report_id)
     if proposed:
         filters.append(col(Finding.proposed_status).is_not(None))
+    if branch is not None:
+        filters.append(SecurityReport.branch == branch)
+    if file_path is not None:
+        filters.append(Finding.file_path == file_path)
 
     def search_word(word: str) -> ColumnElement[bool] | None:
         found = _search_word(word)

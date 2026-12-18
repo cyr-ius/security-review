@@ -43,8 +43,8 @@ router = APIRouter(tags=["account"])
 
 
 def _enabled() -> None:
-    """404 while the OAuth login of the MCP clients is disabled."""
-    if not app_settings.effective_settings(get_settings()).mcp_oauth_enabled:
+    """404 while the OAuth login of the MCP clients and that of the editors are disabled."""
+    if not oauth_server.enabled_scopes(app_settings.effective_settings(get_settings())):
         raise HTTPException(status.HTTP_404_NOT_FOUND, "The OAuth login of MCP clients is off")
 
 

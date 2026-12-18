@@ -62,6 +62,15 @@ export const routes: Routes = [
           ),
       },
       {
+        path: 'findings/:id',
+        canActivate: [permissionGuard('reports.read')],
+        title: 'findingPage.title',
+        loadComponent: () =>
+          import('./features/findings/finding-page/finding-page.component').then(
+            (m) => m.FindingPageComponent,
+          ),
+      },
+      {
         path: 'projects/:project/findings',
         title: 'projectFindings.title',
         loadComponent: () =>

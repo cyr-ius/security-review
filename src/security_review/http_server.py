@@ -66,6 +66,8 @@ class Role(StrEnum):
     permissions of its roles (see access_control.user_grants), checked by each route.
     ``engine`` is never the role of a stored token either: it marks the OAuth access token of an
     enrolled scan engine (see auth.engine_clients), which only reaches ENGINE_API_PREFIX.
+    ``ide`` is never the role of a stored token: it marks the OAuth access token of an editor
+    (scope ``ide``, see auth.oauth_server), which only reaches IDE_PREFIX.
     """
 
     MCP = "mcp"
@@ -75,6 +77,7 @@ class Role(StrEnum):
     CI = "ci"
     METRICS = "metrics"
     ENGINE = "engine"
+    IDE = "ide"
 
 
 DEFAULT_ROLE = Role.MCP
@@ -89,6 +92,9 @@ API_ROLES = WEB_ROLES | {Role.API, Role.ADMIN}
 CI_ROUTE_ROLES = API_ROLES | {Role.CI}
 # Roles accepted by the scans of the pipeline routes, which may store a report
 SCAN_ROUTE_ROLES = frozenset({Role.CI, Role.ADMIN})
+# Roles accepted by the routes of the editors (IDE_PREFIX): the OAuth token of an editor and the
+# web roles (never an mcp or ci token)
+IDE_ROUTE_ROLES = API_ROLES | {Role.IDE}
 # Roles accepted by the Prometheus endpoint of the controller
 METRICS_ROLES = frozenset({Role.METRICS, Role.ADMIN})
 
@@ -107,6 +113,9 @@ CI_PREFIX = "/api/v1/ci/"
 # Routes of the controller read by the scan engines (rules), the only ones their OAuth access
 # token reaches, and that no other credential reaches
 ENGINE_API_PREFIX = "/api/v1/engine/"
+# Routes of the editors (web_api.ide_routes), the only ones an ``ide`` token reaches
+IDE_PREFIX = "/api/v1/ide/"
+IDE_SCAN_PATH = IDE_PREFIX + "scan"
 UI_PREFIX = "/ui"
 # Title of the MCP server that the clients without a token reach (see
 # server.enrollment_mcp): scan-deps recognizes it to report a missing token
@@ -398,12 +407,14 @@ class BearerAuthMiddleware:
         A ``ci`` token only reaches the pipeline routes of the controller, a ``metrics`` token
         only its Prometheus endpoint, the access token of a scan engine only ENGINE_API_PREFIX,
         an ``mcp`` token only the scan delegated by scan_code and the tickets of
-        start_codebase_scan.
+        start_codebase_scan, the OAuth token of an editor (``ide``) only IDE_PREFIX.
         """
         if not self.web:
             return role in MCP_ROLES
         if path.startswith(ENGINE_API_PREFIX) or role == Role.ENGINE:
             return role == Role.ENGINE and path.startswith(ENGINE_API_PREFIX)
+        if path.startswith(IDE_PREFIX) or role == Role.IDE:
+            return role in IDE_ROUTE_ROLES and path.startswith(IDE_PREFIX)
         if path in MCP_CONTROLLER_PATHS:
             return role in MCP_ROLES
         if path == METRICS_PATH:

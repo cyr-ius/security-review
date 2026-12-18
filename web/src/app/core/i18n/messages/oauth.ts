@@ -3,6 +3,11 @@ import { defineMessages } from '../catalog';
 /** OAuth login of the MCP clients: consent screen and approved clients of My account. */
 export const oauth = defineMessages({
   en: {
+    'oauth.titleIde': 'Connect an editor',
+    'oauth.leadIde':
+      '{client} asks to connect your editor (IDE) to Security Review on your behalf: it will read the open findings and the gate of the projects you may read and scan files without saving anything. It does not reach the MCP server and changes no finding status.',
+    'oauth.scopeMcp': 'MCP agent',
+    'oauth.scopeIde': 'Editor (IDE)',
     'oauth.title': 'Connect an MCP client',
     'oauth.lead':
       '{client} asks to use the Security Review MCP server on your behalf: it will reach the projects you may read and save reports on those you may write to, without changing any finding status.',
@@ -77,6 +82,11 @@ export const oauth = defineMessages({
     'oauth.adminLoadError': 'Could not load the MCP clients of the OAuth login.',
   },
   fr: {
+    'oauth.titleIde': 'Connecter un éditeur',
+    'oauth.leadIde':
+      "{client} demande à connecter votre éditeur (IDE) à Security Review en votre nom : il lira les findings ouverts et le gate des projets que vous pouvez lire et analysera des fichiers sans rien enregistrer. Il n'atteint pas le serveur MCP et ne change le statut d'aucun finding.",
+    'oauth.scopeMcp': 'Agent MCP',
+    'oauth.scopeIde': 'Éditeur (IDE)',
     'oauth.title': 'Connecter un client MCP',
     'oauth.lead':
       '{client} demande à utiliser le serveur MCP Security Review en votre nom : il accédera aux projets que vous pouvez lire et enregistrera des rapports sur ceux où vous pouvez écrire, sans changer le statut d’aucun finding.',
@@ -151,6 +161,11 @@ export const oauth = defineMessages({
     'oauth.adminLoadError': 'Impossible de charger les clients MCP de la connexion OAuth.',
   },
   es: {
+    'oauth.titleIde': 'Conectar un editor',
+    'oauth.leadIde':
+      '{client} solicita conectar su editor (IDE) a Security Review en su nombre: leerá los findings abiertos y el gate de los proyectos que puede leer y analizará archivos sin guardar nada. No accede al servidor MCP y no cambia el estado de ningún finding.',
+    'oauth.scopeMcp': 'Agente MCP',
+    'oauth.scopeIde': 'Editor (IDE)',
     'oauth.title': 'Conectar un cliente MCP',
     'oauth.lead':
       '{client} solicita usar el servidor MCP Security Review en su nombre: accederá a los proyectos que usted puede leer y guardará informes en aquellos donde puede escribir, sin cambiar el estado de ningún hallazgo.',
