@@ -50,12 +50,16 @@ def subprocess_env(home: str) -> dict[str, str]:
 
     ``XDG_CACHE_HOME`` is kept: the self-extracting release binary unpacks its bundle there,
     once, instead of at every run in ``HOME`` (the Docker image runs the bundle extracted at
-    build time, without the launcher).
+    build time, without the launcher). The locale is UTF-8: without it, OpenGrep reads the rule
+    files as ASCII and a single non-ASCII character in one rule fails every scan (exit 2);
+    PYTHONUTF8 would not do, the frozen executable ignores it.
     """
     env = {
         "PATH": os.environ.get("PATH", "/usr/local/bin:/usr/bin:/bin"),
         "HOME": home,
         "NO_COLOR": "1",
+        "LANG": "C.UTF-8",
+        "LC_ALL": "C.UTF-8",
     }
     if cache := os.environ.get("XDG_CACHE_HOME"):
         env["XDG_CACHE_HOME"] = cache
