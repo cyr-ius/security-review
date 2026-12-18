@@ -27,7 +27,11 @@
   operator, signed by a [certificate authority](../advanced/tls.md#certificate-authority).
   There is no rate limiting.
   Every token has a [role](../usage/tokens.md) (`mcp`, `api`, `admin`, `ci`,
-  `metrics`). An `api` token only holds rights of the access control, read at each request: those
+  `metrics`). The `ide` role is never stored: it marks the OAuth access token of an editor
+  ([`ide` scope](../advanced/mcp-oauth.md#editors-ide-scope), off by default), which reaches
+  only `/api/v1/ide/*` (reading the open findings and the gate of the projects its user reads,
+  scanning a file without saving it), never the MCP server nor another route; an `mcp` or `ci`
+  token never reaches `/api/v1/ide/*`. An `api` token only holds rights of the access control, read at each request: those
   of its user (personal token, deleted with the user, never rotated by someone else, whose new
   secret would carry the rights of the user) or of its role and its per-project permissions on its
   projects (role token, whose creator must hold each permission). A token never creates another personal token. An `mcp`

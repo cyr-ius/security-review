@@ -57,7 +57,8 @@ Every creation, rotation, revocation and change of projects is written to the au
 The access tokens of the OAuth login of the MCP clients (``OAuthGrant``, see oauth_server) are
 checked here too, after the stored tokens: one acts as a personal ``mcp`` token of the user who
 approved its client, on the MCP server only (not the pipeline routes). They are refused while the
-OAuth login is off, and accepted again once it is turned on (the grants are kept).
+OAuth login is off, and accepted again once it is turned on (the grants are kept). One of the
+``ide`` scope acts as the ``ide`` role of that user instead (the routes of the editors only).
 
 The single-use tickets of the codebase scans (``ScanTicket``, see scan_tickets) are checked last.
 """
@@ -342,17 +343,19 @@ OAUTH_LAST_USED_RESOLUTION = timedelta(minutes=5)
 def _oauth_info(session: Session, digest: bytes) -> TokenInfo | None:
     """Identity of an OAuth access token (see oauth_server): the projects the user who approved
     the client may read and write to now, as a personal ``mcp`` token without the pipeline
-    routes. None when unknown, when the user is gone or must change its password, while the
-    OAuth login is off (the grant is kept for when it is turned on again), when it was issued for
-    another URL of the MCP endpoint or while SECREVIEW_PERSONAL_TOKENS_ENABLED is false; an
+    routes, or with the ``ide`` role for a grant of the ``ide`` scope (the routes of the
+    editors only, while SECREVIEW_IDE_OAUTH_ENABLED is set). None when unknown, when the user
+    is gone or must change its password, while the OAuth login of its scope is off (the grant
+    is kept for when it is turned on again), when it was issued for another URL of the MCP
+    endpoint (or of the controller) or while SECREVIEW_PERSONAL_TOKENS_ENABLED is false; an
     expired one is marked ``expired``."""
     grant = session.exec(
         select(OAuthGrant).where(OAuthGrant.access_token_hash == digest.hex())
     ).first()
     if grant is None or not hmac.compare_digest(bytes.fromhex(grant.access_token_hash), digest):
         return None
-    if not app_settings.mcp_oauth_accepts(
-        session, grant.resource
+    if not app_settings.oauth_grant_accepts(
+        session, grant.scope, grant.resource
     ) or not app_settings.personal_tokens_enabled(session):
         return None
     user = session.get(WebUser, grant.user_id)
@@ -368,7 +371,7 @@ def _oauth_info(session: Session, digest: bytes) -> TokenInfo | None:
         session.add(grant)
     return TokenInfo(
         f"{user.username}:oauth:{grant.client_id[:8]}",
-        Role.MCP,
+        Role.IDE if grant.scope == "ide" else Role.MCP,
         projects=projects,
         write_projects=writable,
         expired=as_utc(grant.access_expires_at) <= now,

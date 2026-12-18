@@ -146,7 +146,11 @@ def _grant_accepted(session: Session, grant_id: str) -> bool:
     from .. import app_settings
 
     grant = session.get(OAuthGrant, grant_id)
-    return grant is not None and app_settings.mcp_oauth_accepts(session, grant.resource)
+    return (
+        grant is not None
+        and grant.scope == "mcp"
+        and app_settings.mcp_oauth_accepts(session, grant.resource)
+    )
 
 
 def _user_writes(session: Session, user_id: int, project: str) -> str | None:
