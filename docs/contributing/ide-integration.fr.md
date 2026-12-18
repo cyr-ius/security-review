@@ -333,6 +333,20 @@ Choix faits pendant la réalisation de M4 :
 - **`SECREVIEW_IDE_OAUTH_ENABLED` est une variable uniquement**, sans interrupteur dans
   l'interface web.
 
+Choix faits à l'implémentation côté LSP (`ci_client/oauth.py`) :
+
+- **Secret conservé par le wrapper** : JSON compact `{"client_id":"...","refresh_token":"..."}`
+  (`value` de `storeSecret` et `SECREVIEW_IDE_REFRESH_TOKEN`), pour qu'un redémarrage se
+  rafraîchisse sans nouvel enregistrement. Chaque connexion enregistre un nouveau client (le port
+  de la boucle locale change).
+- **Connexion** : un écouteur à usage unique sur `127.0.0.1` (port éphémère, 5 minutes) prend le
+  premier `GET /callback` ; un `state` incorrect met fin à la connexion. Si l'éditeur refuse
+  `window/showDocument`, l'adresse est affichée avec `window/showMessage`.
+- **Routes** : avec un jeton OAuth valide, le serveur lit `ide/findings` (pages de 500, 5000 au
+  plus), `ide/gate` (de la branche affichée) et `ide/scan` ; sinon les routes `ci`. Un 401
+  renouvelle une fois le jeton d'accès. Chaque finding porte son propre commit pour la rétrogradation
+  des lignes décalées.
+
 ## Les enveloppes
 
 ### Extension VS Code (`ide/vscode/`)

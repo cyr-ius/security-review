@@ -1,7 +1,10 @@
 """Tests of the language server of the IDE integration (``security-review-ci lsp``)."""
 
+import http.client
 import io
 import json
+import threading
+from urllib.parse import parse_qs, urlsplit
 
 import pytest
 
@@ -39,11 +42,14 @@ class FakeTimer(lsp.Cancelable):
 class Session:
     """A server driven in memory: inline background work, hand-run timers, fake controller."""
 
-    def __init__(self, tmp_path, answers, git_answers=None, options=None, token=TOKEN):
+    def __init__(
+        self, tmp_path, answers, git_answers=None, options=None, token=TOKEN, env=None, out=None
+    ):
         self.requests: list[tuple[str, str, bytes | None]] = []
+        self.auth: list[str] = []
         self.answers = answers
         self.timers: list[FakeTimer] = []
-        self.out = io.BytesIO()
+        self.out = out or io.BytesIO()
         self.root = tmp_path.resolve()
         git_answers = git_answers or {}
 
@@ -52,7 +58,9 @@ class Session:
 
         def fetch(method, url, headers, body):
             self.requests.append((method, url, body))
-            route = url.split("/api/v1/ci/")[1].split("?")[0]
+            self.auth.append(headers.get("Authorization", ""))
+            path = url.split("?")[0].removeprefix(URL)
+            route = path.removeprefix("/api/v1/").removeprefix("ci/").lstrip("/")
             query = url.split("?")[1] if "?" in url else ""
             return self.answers(route, query)
 
@@ -60,7 +68,11 @@ class Session:
             self.timers.append(FakeTimer(delay, function))
             return self.timers[-1]
 
-        env = {lsp.URL_VARIABLE: URL, **({lsp.TOKEN_VARIABLE: token} if token else {})}
+        env = {
+            lsp.URL_VARIABLE: URL,
+            **({lsp.TOKEN_VARIABLE: token} if token else {}),
+            **(env or {}),
+        }
         self.server = lsp.LspServer(
             io.BytesIO(),
             self.out,
@@ -315,3 +327,179 @@ def test_malformed_frame_fails_closed():
     ):
         with pytest.raises(ValueError):
             lsp.read_message(io.BytesIO(header))
+
+
+ACCESS, REFRESH, REFRESH_2 = "sr_access_one", "sr_refresh_one", "sr_refresh_two"
+
+
+class Browser(io.BytesIO):
+    """Output of the server that plays the browser: it follows ``window/showDocument`` and
+    answers the loopback callback with the state of the request (or a wrong one)."""
+
+    def __init__(self, state: str | None = None) -> None:
+        super().__init__()
+        self.state, self.threads, self.urls = state, [], []
+
+    def write(self, data) -> int:
+        written = super().write(data)
+        if b"window/showDocument" in data and b"/authorize" in data:
+            message = json.loads(data.split(b"\r\n\r\n", 1)[1])
+            self.urls.append(message["params"]["uri"])
+            thread = threading.Thread(target=self.follow, args=(message["params"]["uri"],))
+            thread.start()
+            self.threads.append(thread)
+        return written
+
+    def follow(self, uri: str) -> None:
+        query = parse_qs(urlsplit(uri).query)
+        redirect = urlsplit(query["redirect_uri"][0])
+        state = self.state or query["state"][0]
+        connection = http.client.HTTPConnection(redirect.hostname, redirect.port, timeout=10)
+        connection.request("GET", f"{redirect.path}?code=authcode&state={state}")
+        connection.getresponse().read()
+        connection.close()
+
+
+def ide_finding(finding_id: int, path: str, line: int, commit: str) -> dict:
+    return {
+        "id": finding_id,
+        "rule_id": "PY-012",
+        "title": "Command injection",
+        "severity": "high",
+        "status": "open",
+        "cwe": "CWE-78",
+        "file_path": path,
+        "line_start": line,
+        "line_end": line,
+        "recommendation": "Use a list of arguments",
+        "report_id": 3,
+        "branch": "dev",
+        "commit_sha": commit,
+        "report_created_at": "2026-01-01T00:00:00Z",
+        "url": f"/ui/findings/{finding_id}",
+    }
+
+
+def oauth_controller(calls: list):
+    """The routes of the controller used by the OAuth tests: the first ide call is refused
+    (401) to force a renewal, the pages of the findings are two items long."""
+    findings = [ide_finding(1, "a.py", 2, "abcdef1"), ide_finding(2, "b.py", 1, "1234567")]
+    state = {"refused": False, "tokens": 0}
+
+    def answers(route, query):
+        calls.append((route, query))
+        if route == ".well-known/oauth-authorization-server":
+            return ok(b'{"scopes_supported": ["mcp", "ide"]}')
+        if route == "register":
+            return 201, "application/json", b'{"client_id": "cid"}', None
+        if route == "token":
+            state["tokens"] += 1
+            refresh, access = (REFRESH, ACCESS) if state["tokens"] == 1 else (REFRESH_2, "sr_a2")
+            return ok(
+                json.dumps(
+                    {
+                        "access_token": access,
+                        "refresh_token": refresh,
+                        "expires_in": 3600,
+                        "scope": "ide",
+                    }
+                ).encode()
+            )
+        if route == "revoke":
+            return ok(b"{}")
+        if route == "ide/findings":
+            if not state["refused"]:
+                state["refused"] = True
+                return 401, "application/json", b'{"detail": "expired"}', None
+            offset = int(parse_qs(query)["offset"][0])
+            page = findings[offset : offset + 1]  # the server caps the page: one item
+            return ok(json.dumps({"total": 2, "findings": page}).encode())
+        if route == "ide/gate":
+            return ok(GATE)
+        return 404, "application/json", b"{}", None
+
+    return answers
+
+
+def secrets_sent(session: Session) -> list:
+    return [
+        m["params"]
+        for m in parse(session.out.getvalue())
+        if m.get("method") == "secreview/storeSecret"
+    ]
+
+
+def test_sign_in_uses_ide_routes_and_keeps_secret(tmp_path):
+    """signIn: browser flow, secret handed to the wrapper, ide routes with per-finding
+    shifted-line downgrade, renewal after a 401; signOut revokes and returns to the ci token."""
+    (tmp_path / "a.py").write_text("import os\nos.system(cmd)\n")
+    (tmp_path / "b.py").write_text("os.system(cmd)\n")
+    calls: list = []
+    git = {
+        ("rev-parse", "--abbrev-ref", "HEAD"): (0, "dev\n"),
+        ("diff", "--quiet", "abcdef1", "--", "a.py"): (1, ""),  # a.py changed since c1
+        ("diff", "--quiet", "1234567", "--", "b.py"): (0, ""),
+    }
+    out = Browser()
+    session = Session(tmp_path, oauth_controller(calls), git, out=out)
+    session.start()
+    session.send("workspace/executeCommand", {"command": "secreview.signIn"}, 2)
+    for thread in out.threads:
+        thread.join()
+    (url,) = out.urls
+    query = parse_qs(urlsplit(url).query)
+    assert query["scope"] == ["ide"] and query["code_challenge_method"] == ["S256"]
+    assert query["resource"] == [f"{URL}/api/v1/ide"]
+    token_call = next(b for m, u, b in session.requests if u.endswith("/token"))
+    assert b"grant_type=authorization_code" in token_call and b"code_verifier=" in token_call
+    # The secret is handed to the wrapper, compact JSON of the client and the refresh token
+    assert secrets_sent(session)[0] == {
+        "name": "refreshToken",
+        "value": json.dumps({"client_id": "cid", "refresh_token": REFRESH}, separators=(",", ":")),
+    }
+    status = session.sent("secreview/status")[-1]
+    assert status["authenticated"] and status["findings"] == 2 and status["error"] is None
+    assert status["gate"]["blocking"] == 2
+    # The 401 renewed the grant once: the secret rotated, the retry used the new access token
+    assert secrets_sent(session)[-1]["value"] == json.dumps(
+        {"client_id": "cid", "refresh_token": REFRESH_2}, separators=(",", ":")
+    )
+    assert session.auth[-1] == "Bearer sr_a2"
+    shifted = session.diagnostics(tmp_path / "a.py")[0]
+    kept = session.diagnostics(tmp_path / "b.py")[0]
+    assert shifted["severity"] == lsp.HINT and "abcdef1" in shifted["message"]
+    assert kept["severity"] == lsp.ERROR
+    assert kept["codeDescription"]["href"] == f"{URL}/ui/findings/2"
+    # No access token in the output; the refresh token only in storeSecret requests
+    output = session.out.getvalue().decode()
+    assert ACCESS not in output and "sr_a2" not in output and "authcode" not in output
+    holders = [m for m in parse(session.out.getvalue()) if REFRESH in json.dumps(m)]
+    assert holders and all(m.get("method") == "secreview/storeSecret" for m in holders)
+    # Sign out: revoked, secret erased, back to the ci routes
+    session.send("workspace/executeCommand", {"command": "secreview.signOut"}, 3)
+    assert any(route == "revoke" for route, _ in calls)
+    assert secrets_sent(session)[-1]["value"] is None
+    assert session.requests[-1][1].startswith(f"{URL}/api/v1/ci/")
+    assert session.auth[-1] == f"Bearer {TOKEN}"
+
+
+def test_restart_refreshes_from_stored_secret_and_refuses_wrong_state(tmp_path):
+    """The secret of the wrapper signs in again without a browser; a callback with another
+    state is refused before any code exchange."""
+    calls: list = []
+    secret = json.dumps({"client_id": "cid", "refresh_token": REFRESH})
+    session = Session(
+        tmp_path, oauth_controller(calls), {}, token=None, env={lsp.IDE_SECRET_VARIABLE: secret}
+    )
+    session.start()
+    assert session.sent("secreview/status")[-1]["authenticated"] is True
+    assert any(b"grant_type=refresh_token" in (b or b"") for _, _, b in session.requests)
+    other_calls: list = []
+    forged = Browser(state="forged")
+    session = Session(tmp_path, oauth_controller(other_calls), {}, out=forged)
+    session.start()
+    session.send("workspace/executeCommand", {"command": "secreview.signIn"}, 2)
+    for thread in forged.threads:
+        thread.join()
+    assert not any(route == "token" for route, _ in other_calls)
+    assert any("Sign-in failed" in m["message"] for m in session.sent("window/showMessage"))
