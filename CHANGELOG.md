@@ -1,5 +1,13 @@
 # Changelog
 
+## [14.2.1](https://github.com/cyr-ius/security-review/compare/v14.2.0...v14.2.1) (2026-12-18)
+
+
+### Bug Fixes
+
+* **engines:** run OpenGrep with a UTF-8 locale ([7d5c7c9](https://github.com/cyr-ius/security-review/commit/7d5c7c9f1ca30529679a451e2250f5eb44a5e4a6))
+* **engines:** run OpenGrep with a UTF-8 locale ([03bc913](https://github.com/cyr-ius/security-review/commit/03bc91315d680877015927895c8bbd434c068ac5))
+
 ## [14.2.0](https://github.com/cyr-ius/security-review/compare/v14.1.0...v14.2.0) (2026-12-06)
 
 
