@@ -1,5 +1,12 @@
 # Changelog
 
+## [14.2.2](https://github.com/cyr-ius/security-review/compare/v14.2.1...v14.2.2) (2026-12-18)
+
+
+### Documentation
+
+* **ide:** add a configuration example, what the editor shows and troubleshooting ([97e294a](https://github.com/cyr-ius/security-review/commit/97e294ad78c55e8b5f42739999421638a0057fcb))
+
 ## [14.2.1](https://github.com/cyr-ius/security-review/compare/v14.2.0...v14.2.1) (2026-12-18)
 
 
