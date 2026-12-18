@@ -21,7 +21,7 @@ import time
 from collections.abc import Callable
 
 from fastapi.concurrency import run_in_threadpool
-from sqlalchemy import delete
+from sqlalchemy import delete, update
 from sqlalchemy.dialects import postgresql, sqlite
 from sqlalchemy.exc import IntegrityError
 from sqlmodel import Session, col, select
@@ -132,12 +132,32 @@ class RateLimit:
 
     def hit(self, *parts: str) -> float:
         """Record an event of a key; return the estimated number of events, this one included."""
+        return self.reserve(*parts)[1]
+
+    def reserve(self, *parts: str) -> tuple[int, float]:
+        """Record an event of a key at once (atomic), before knowing whether it counts; return
+        the window it was recorded in, for ``release``, and the estimated number of events,
+        this one included."""
         now = self.clock()
         current, _, _ = self._windows(now)
         with session_scope() as session:
             _upsert(session, self._key(parts), current)
         _purge(now)
-        return self.count(*parts)
+        return current, self.count(*parts)
+
+    def release(self, window_start: int, *parts: str) -> None:
+        """Take back an event recorded by ``reserve`` in the window starting at
+        ``window_start``, once it turns out not to count."""
+        with session_scope() as session:
+            session.execute(
+                update(RateLimitCounter)
+                .where(
+                    col(RateLimitCounter.key) == self._key(parts),
+                    col(RateLimitCounter.window_start) == window_start,
+                    col(RateLimitCounter.hits) > 0,
+                )
+                .values(hits=col(RateLimitCounter.hits) - 1)
+            )
 
     def reset(self, *parts: str) -> None:
         """Forget the events of a key."""
@@ -241,22 +261,34 @@ class RateLimitMiddleware:
         self, scope: Scope, receive: Receive, send: Send, address: str
     ) -> None:
         """Serve a request of which only a refusal (401, 403) counts; refuse it (429) when the
-        address already reached the stricter limit with refused requests."""
-        if await run_in_threadpool(self.failures.count, address) >= self.max_auth_requests:
+        address already reached the stricter limit with refused requests.
+
+        A place is reserved (atomic hit) before the request is served and given back as soon as
+        the answer is not a refusal: requests sent at the same time cannot all read the count
+        under the limit, while an authenticated engine is still never limited.
+        """
+        start, used = await run_in_threadpool(self.failures.reserve, address)
+        if used > self.max_auth_requests:
+            await run_in_threadpool(self.failures.release, start, address)
             logger.warning("Too many refused requests from %s: refused", address)
             await _too_many(send, self.window)
             return
-        refused = False
+        settled = False
 
         async def watch(message: Message) -> None:
-            nonlocal refused
-            if message["type"] == "http.response.start" and message["status"] in (401, 403):
-                refused = True
+            nonlocal settled
+            if message["type"] == "http.response.start" and not settled:
+                settled = True
+                if message["status"] not in (401, 403):
+                    await run_in_threadpool(self.failures.release, start, address)
             await send(message)
 
-        await self.app(scope, receive, watch)
-        if refused:
-            await run_in_threadpool(self.failures.hit, address)
+        try:
+            await self.app(scope, receive, watch)
+        finally:
+            if not settled:
+                # No answer (an error): not a refusal
+                await run_in_threadpool(self.failures.release, start, address)
 
 
 async def _too_many(send: Send, retry_after: int) -> None:
