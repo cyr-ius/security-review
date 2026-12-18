@@ -193,6 +193,54 @@ Aucune action ne change un statut, ne propose de statut ni n'enregistre de rappo
 stdout est réservé au protocole LSP, comme pour le serveur MCP en stdio : les journaux vont sur
 stderr ou par `window/logMessage`, sans jeton ni URL avec identifiants.
 
+### Contrat avec les enveloppes
+
+Ce contrat est commun au serveur LSP, à l'extension VS Code et au plugin IntelliJ. Toute
+modification se fait ici d'abord.
+
+**Lancement** : `security-review-ci lsp`, en stdio. Variables d'environnement lues au
+démarrage :
+
+| Variable | Rôle |
+|---|---|
+| `SECREVIEW_CONTROLLER_URL` | URL du serveur Controller, si `controllerUrl` n'est pas donné |
+| `SECREVIEW_CI_TOKEN` | Jeton `ci` personnel (v0, et repli après M4) |
+| `SECREVIEW_IDE_REFRESH_TOKEN` | Jeton de rafraîchissement OAuth du rôle `ide`, gardé par l'enveloppe (M4) |
+
+**Réponse à `initialize`** : `serverInfo` = `{"name": "security-review-ci", "version": "<version>"}`.
+L'enveloppe compare cette version à sa version minimale.
+
+**Commandes** (`workspace/executeCommand`, annoncées dans `executeCommandProvider`) :
+
+| Commande | Arguments | Effet |
+|---|---|---|
+| `secreview.refresh` | aucun | Relit les findings et le gate |
+| `secreview.scanFile` | `[uri]` | Scanne ce fichier, même sans `scanOnSave` |
+| `secreview.openFinding` | `[findingId]` | Ouvre `/ui/findings/<id>` par `window/showDocument` (`external: true`) |
+| `secreview.signIn` | aucun | Connexion OAuth du rôle `ide` (M4) |
+| `secreview.signOut` | aucun | Oublie les jetons OAuth (M4) |
+
+**Notification du serveur `secreview/status`**, envoyée après chaque rafraîchissement :
+
+```json
+{
+  "project": "security-review",
+  "branch": "feat/ide-integration",
+  "shownBranch": "dev",
+  "findings": 12,
+  "gate": {"passed": false, "failOn": "high", "blocking": 2},
+  "authenticated": true,
+  "error": null
+}
+```
+
+`gate` vaut `null` quand il n'a pas pu être lu ; `error` est un message court, sans jeton ni
+URL avec identifiants. L'enveloppe l'affiche dans la barre d'état.
+
+**Requête du serveur `secreview/storeSecret`** (M4) : `{"name": "refreshToken", "value": "..."}`,
+ou `"value": null` pour l'effacer. L'enveloppe le garde dans son coffre et le repasse dans
+`SECREVIEW_IDE_REFRESH_TOKEN` au lancement suivant. Elle répond `null`.
+
 ## Changements côté serveur Controller
 
 Deux changements, compatibles avec l'existant, sont nécessaires dès M1.
@@ -334,7 +382,7 @@ par fichier évite de télécharger tout le SARIF d'un gros projet.
 | M2 | Extension VS Code v0 | aucun |
 | M3 | Plugin IntelliJ v0 | aucun |
 | M4 | Rôle `ide`, scope OAuth `ide`, routes `/api/v1/ide/*` ; le serveur LSP les utilise, le jeton `ci` reste un repli | oui |
-| M5 | Gate dans la barre d'état | aucun |
+| M5 | (intégré à M1 : gate dans `secreview/status`) | aucun |
 
 M0 peut être livré tout de suite, sur `dev`. M1 demande deux petits changements compatibles
 du serveur Controller ; M2 et M3 aucun.
@@ -346,13 +394,13 @@ du serveur Controller ; M2 et M3 aucun.
 | Un fichier ou un paquet pour le client | Un petit paquet, avec des imports relatifs (voir [Structure du client](#structure-du-client-un-petit-paquet)) |
 | Findings affichés | Ceux de la branche courante, avec repli sur `fallbackBranch` |
 | Adresse d'un finding | Oui : `/ui/findings/<id>` (voir [Adresse d'un finding](#adresse-dun-finding)) |
+| Client LSP d'IntelliJ | LSP4IJ, qui fonctionne avec les éditions Community et Ultimate |
+| Gate du projet | Dans la notification `secreview/status`, dès M1 (ancien M5) |
 
 ## Questions ouvertes
 
-1. **IntelliJ** : quelles éditions sont utilisées (Community, Ultimate) ? La réponse décide entre
-   l'API LSP de la plateforme et LSP4IJ.
-2. **Jeton `ci` personnel** : les jetons personnels sont-ils activés sur votre instance ? Sinon,
+1. **Jeton `ci` personnel** : les jetons personnels sont-ils activés sur votre instance ? Sinon,
    la v0 attend M4 ou passe par un jeton créé par un administrateur.
-3. **Limite de débit** : le scan à l'enregistrement de nombreux postes reste-t-il dans les
+2. **Limite de débit** : le scan à l'enregistrement de nombreux postes reste-t-il dans les
    limites du `RateLimitMiddleware`, qui compte par adresse cliente (un NAT d'entreprise
    regroupe les postes) ?

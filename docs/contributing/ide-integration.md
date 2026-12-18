@@ -193,6 +193,53 @@ No action changes a status, proposes a status or saves a report.
 stdout is reserved for the LSP protocol, as for the MCP server over stdio: logs go to
 stderr or through `window/logMessage`, without a token or a URL with credentials.
 
+### Contract with the wrappers
+
+This contract is shared by the LSP server, the VS Code extension and the IntelliJ plugin. Any
+change is made here first.
+
+**Startup**: `security-review-ci lsp`, over stdio. Environment variables read at startup:
+
+| Variable | Role |
+|---|---|
+| `SECREVIEW_CONTROLLER_URL` | URL of the Controller server, when `controllerUrl` is not given |
+| `SECREVIEW_CI_TOKEN` | Personal `ci` token (v0, and fallback after M4) |
+| `SECREVIEW_IDE_REFRESH_TOKEN` | OAuth refresh token of the `ide` role, kept by the wrapper (M4) |
+
+**Response to `initialize`**: `serverInfo` = `{"name": "security-review-ci", "version": "<version>"}`.
+The wrapper compares this version with its minimum version.
+
+**Commands** (`workspace/executeCommand`, announced in `executeCommandProvider`):
+
+| Command | Arguments | Effect |
+|---|---|---|
+| `secreview.refresh` | none | Reads the findings and the gate again |
+| `secreview.scanFile` | `[uri]` | Scans this file, even without `scanOnSave` |
+| `secreview.openFinding` | `[findingId]` | Opens `/ui/findings/<id>` with `window/showDocument` (`external: true`) |
+| `secreview.signIn` | none | OAuth sign-in of the `ide` role (M4) |
+| `secreview.signOut` | none | Forgets the OAuth tokens (M4) |
+
+**Server notification `secreview/status`**, sent after each refresh:
+
+```json
+{
+  "project": "security-review",
+  "branch": "feat/ide-integration",
+  "shownBranch": "dev",
+  "findings": 12,
+  "gate": {"passed": false, "failOn": "high", "blocking": 2},
+  "authenticated": true,
+  "error": null
+}
+```
+
+`gate` is `null` when it could not be read; `error` is a short message, without a token or a
+URL with credentials. The wrapper shows it in the status bar.
+
+**Server request `secreview/storeSecret`** (M4): `{"name": "refreshToken", "value": "..."}`,
+or `"value": null` to erase it. The wrapper keeps it in its vault and passes it again in
+`SECREVIEW_IDE_REFRESH_TOKEN` at the next startup. It answers `null`.
+
 ## Changes to the Controller server
 
 Two changes, compatible with the existing behavior, are needed from M1.
@@ -334,7 +381,7 @@ by file avoids downloading the whole SARIF of a large project.
 | M2 | VS Code extension v0 | none |
 | M3 | IntelliJ plugin v0 | none |
 | M4 | `ide` role, `ide` OAuth scope, `/api/v1/ide/*` routes; the LSP server uses them, the `ci` token remains a fallback | yes |
-| M5 | Gate in the status bar | none |
+| M5 | (merged into M1: gate in `secreview/status`) | none |
 
 M0 can ship right away, on `dev`. M1 needs two small compatible changes to the Controller
 server; M2 and M3 none.
@@ -346,13 +393,13 @@ server; M2 and M3 none.
 | One file or a package for the client | A small package, with relative imports (see [Client structure](#client-structure-a-small-package)) |
 | Findings shown | Those of the current branch, with a fallback to `fallbackBranch` |
 | Address of a finding | Yes: `/ui/findings/<id>` (see [Address of a finding](#address-of-a-finding)) |
+| IntelliJ LSP client | LSP4IJ, which works with the Community and Ultimate editions |
+| Project gate | In the `secreview/status` notification, from M1 (formerly M5) |
 
 ## Open questions
 
-1. **IntelliJ**: which editions are used (Community, Ultimate)? The answer decides between
-   the platform's LSP API and LSP4IJ.
-2. **Personal `ci` token**: are personal tokens enabled on your instance? If not,
+1. **Personal `ci` token**: are personal tokens enabled on your instance? If not,
    v0 waits for M4 or uses a token created by an administrator.
-3. **Rate limit**: does scan on save from many workstations stay within the
+2. **Rate limit**: does scan on save from many workstations stay within the
    limits of the `RateLimitMiddleware`, which counts per client address (a corporate NAT
    groups workstations together)?
