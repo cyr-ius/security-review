@@ -31,6 +31,10 @@ Une ligne affichée à un commit plus ancien que votre fichier est rétrogradée
   `uvx` (depuis PyPI, ou depuis `--find-links <controller>/api/ci-client/` quand le serveur
   Controller sert son client, voir le [client de pipeline](../advanced/architecture/ci.md#depuis-le-serveur-controller)).
 - Un projet au nom du dépôt, ou le réglage **Project**.
+- La version **14.3.0 ou plus récente** de `security-review-ci` (la première avec la commande
+  `lsp`) et du serveur Controller (filtre par branche, page `/ui/findings/<id>`, **Sign in**). Avec
+  un serveur Controller plus ancien, les findings de toutes les branches sont affichés et seul un
+  jeton `ci` personnel fonctionne.
 
 ## Installation
 
@@ -58,6 +62,27 @@ actions dans **Tools > Security Review**.
 
 Le jeton n'est jamais un réglage : il reste dans le coffre de l'éditeur.
 
+### Exemple (VS Code)
+
+Dans **Settings** (recherchez `Security Review`) ou dans le `settings.json` de l'espace de travail :
+
+```json
+{
+  "securityReview.controllerUrl": "https://controller.example.com",
+  "securityReview.project": "my-project",
+  "securityReview.scanOnSave": true
+}
+```
+
+- **Server path** n'est utile que si `security-review-ci` n'est ni dans le `PATH` ni installable
+  avec `uvx`, ou pour utiliser une version de développement, par exemple celle d'un environnement
+  virtuel : `"securityReview.serverPath": "/path/to/.venv/bin/security-review-ci"`.
+- Dans une fenêtre distante (dev container, SSH, WSL), l'extension et le serveur de langage
+  tournent côté distant : le chemin, Python ou `uv` doivent exister là, pas sur votre ordinateur.
+- **MCP server URL** (`securityReview.mcpUrl`) déclare le serveur MCP à VS Code : laissez-le vide
+  si votre `.vscode/mcp.json` le déclare déjà (voir [Connexion de l'hôte](host.md)), pour éviter un
+  doublon.
+
 ## Authentification
 
 - **Connexion** (quand l'administrateur a activé la connexion OAuth des clients MCP, voir
@@ -68,6 +93,37 @@ Le jeton n'est jamais un réglage : il reste dans le coffre de l'éditeur.
   **Security Review: Set token** dans VS Code, ou renseignez **CI token** dans les réglages
   IntelliJ. VS Code le garde dans `SecretStorage`, IntelliJ dans son coffre de mots de passe.
   **Security Review: Clear token** le supprime.
+
+## Ce que vous voyez
+
+- **Barre d'état** : `secreview: 12 ✓` (findings ouverts, gate passé) ou `secreview: 12 ✗` (gate
+  bloqué). Son infobulle donne le projet, la branche, la branche dont les findings sont affichés
+  quand elle diffère (branche de repli), et le gate. Un clic rafraîchit. `secreview: !` indique
+  que le dernier rafraîchissement a échoué, `secreview: not started` que le serveur de langage n'a
+  pas pu démarrer.
+- **Panneau Problems** (VS Code) ou fenêtre **Problems** (IntelliJ), par source :
+
+    | Source | Contenu |
+    |---|---|
+    | `secreview` | Findings ouverts enregistrés sur le serveur Controller ; le lien de la règle ouvre `/ui/findings/<id>` |
+    | `secreview (scan)` | Pistes du scan à l'enregistrement, non enregistrées |
+    | `secreview (ai)` | Texte caché trouvé hors ligne (règles `AI-*`) |
+
+- **Corrections rapides** (ampoule) sur un finding : **Ignore ... with a justification** et
+  **Open in Security Review**.
+- **Journaux** : **View > Output > Security Review** dans VS Code ; dans IntelliJ, la fenêtre
+  **Language Servers** de LSP4IJ. Ils ne contiennent jamais de jeton.
+
+## Dépannage
+
+| Symptôme | Cause | Solution |
+|---|---|---|
+| `secreview: not started`, « cannot start the server » | `security-review-ci` introuvable, ou une version sans la commande `lsp` | Installez `uv` ou `security-review-ci` 14.3.0 ou plus récent, ou réglez **Server path** |
+| « security-review-ci ... is older than ... » | Le serveur de langage est plus ancien que ce qu'attend l'extension | `uv tool upgrade security-review-ci`, ou mettez à jour l'environnement de **Server path** |
+| `secreview: !` | Serveur Controller injoignable, URL refusée (HTTP vers un hôte distant) ou jeton refusé (401) | Lisez les journaux ; vérifiez **Controller server URL** ; relancez **Set token** ou **Sign in** |
+| Aucun finding, `secreview: 0` | Mauvais projet, aucun rapport sur cette branche ni sur la branche de repli, ou **Minimum severity** trop haute | Vérifiez **Project** et l'infobulle (branche affichée) ; ouvrez le projet dans l'interface web |
+| **Sign in** échoue | La connexion OAuth des clients MCP est désactivée, ou le serveur Controller est antérieur à la 14.3.0 | Utilisez un jeton `ci` personnel, ou demandez à l'administrateur ([connexion OAuth, éditeurs](../advanced/mcp-oauth.md#editeurs-portee-ide)) |
+| Rien après un enregistrement | **Scan on save** est désactivé, le fichier est hors de l'espace de travail, ignoré par git, d'un type non pris en charge ou trop gros, ou le serveur Controller est occupé (scans suspendus le temps demandé) | Activez **Scan on save**, ou lancez **Security Review: Scan current file** |
 
 ## Ce qui quitte le poste
 
