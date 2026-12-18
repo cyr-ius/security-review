@@ -82,6 +82,7 @@ plugins:
             Connectors in detail: Connecteurs en détail
             Connectors: Connecteurs
             Contributing: Contribuer
+            IDE integration (proposal): Intégration aux IDE (proposition)
             Controller server (FastAPI): Serveur Controller (FastAPI)
             Controller server: Serveur Controller
             Database: Base de données
@@ -235,6 +236,7 @@ nav:
       - "Controller server (FastAPI)": contributing/controller.md
       - "Web interface (Angular)": contributing/web-ui.md
       - Writing a connector: contributing/connectors.md
+      - IDE integration (proposal): contributing/ide-integration.md
       - Tests: contributing/tests.md
       - Documentation: contributing/documentation.md
       - Checks, reviews and releases: contributing/checks-and-releases.md
