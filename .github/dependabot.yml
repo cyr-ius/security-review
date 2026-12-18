@@ -11,6 +11,10 @@ updates:
     target-branch: "dev"
     schedule:
       interval: "weekly"
+    # All github/codeql-action steps must run the same version: update them together
+    groups:
+      codeql-action:
+        patterns: ["github/codeql-action*"]
 
   # Web interface (Angular); Angular packages are upgraded together with `ng update`
   - package-ecosystem: "npm"
