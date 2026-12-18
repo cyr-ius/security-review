@@ -283,7 +283,9 @@
   contrôle du jeton, pour limiter aussi les essais de jetons ; sur les routes des moteurs de
   scan, `/api/v1/engine/`, que seul leur jeton d'accès atteint, seules les requêtes refusées
   comptent, contre `SECREVIEW_RATE_LIMIT_AUTH_MAX_REQUESTS`, pour qu'un moteur authentifié ne
-  soit jamais limité ; les compteurs enregistrent des
+  soit jamais limité (chaque requête prend une place avant d'être servie et la rend si elle
+  n'est pas refusée : des requêtes envoyées en même temps ne contournent pas la limite) ; les
+  compteurs enregistrent des
   empreintes SHA-256, jamais les adresses) ; derrière un reverse proxy,
   l'adresse du client n'est lue dans `X-Forwarded-For` que pour les proxies listés dans
   `SECREVIEW_FORWARDED_ALLOW_IPS` (`*` laisse tout client choisir son adresse et contourner les
