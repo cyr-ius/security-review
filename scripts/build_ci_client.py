@@ -1,9 +1,9 @@
 """Write the project of the standalone ``security-review-ci`` distribution.
 
-The pipeline client (``src/security_review/ci_client.py``) only uses the standard library,
+The pipeline client (the package ``src/security_review/ci_client/``) only uses the standard library,
 so it is also published alone on PyPI, without the dependencies of the server: a developer
 installs it with ``uv tool install security-review-ci`` (uv downloads a Python when none is
-installed). The module is copied as ``security_review_ci.py``; the version and the Python
+installed). The package is copied as ``security_review_ci/``; the version and the Python
 requirement are those of ``pyproject.toml``: both distributions are released from the same tag.
 
     python scripts/build_ci_client.py build/security-review-ci
@@ -50,7 +50,7 @@ Issues = "https://github.com/cyr-ius/security-review/issues"
 {name} = "{module}:main"
 
 [tool.setuptools]
-py-modules = ["{module}"]
+packages = ["{module}"]
 """
 
 README = """\
@@ -91,7 +91,11 @@ def write_project(dest: Path, root: Path = ROOT) -> Path:
     (dest / "pyproject.toml").write_text(PYPROJECT.format(**values), encoding="utf-8")
     (dest / "README.md").write_text(README.format(**values), encoding="utf-8")
     shutil.copyfile(root / "LICENSE", dest / "LICENSE")
-    shutil.copyfile(root / "src" / "security_review" / "ci_client.py", dest / f"{MODULE}.py")
+    shutil.copytree(
+        root / "src" / "security_review" / "ci_client",
+        dest / MODULE,
+        ignore=shutil.ignore_patterns("__pycache__"),
+    )
     return dest
 
 
