@@ -43,6 +43,7 @@ from . import (
     guard_matches,
     urllib_fetch,
 )
+from .oauth import OAuthError, OAuthTokenProvider, TokenProvider
 
 # Bound of one incoming message (the content of a file is at most a few MiB)
 MAX_MESSAGE_BYTES = 16 * 1024 * 1024
@@ -60,6 +61,14 @@ MAX_DIAGNOSTICS_PER_FILE = 500
 SOURCE_STORED = "secreview"
 SOURCE_SCAN = "secreview (scan)"
 SOURCE_AI = "secreview (ai)"
+
+IDE_PREFIX = "ide/"
+# Findings read from the ide routes in pages, up to this many (the server caps each page)
+IDE_PAGE_SIZE = 500
+MAX_IDE_FINDINGS = 5000
+SIGN_IN_REQUEST = "secreview-signin-open"
+SECRET_NAME = "refreshToken"
+IDE_SECRET_VARIABLE = "SECREVIEW_IDE_REFRESH_TOKEN"
 
 COMMANDS = (
     "secreview.refresh",
@@ -132,14 +141,6 @@ def thread_timer(delay: float, function: Callable[[], None]) -> Cancelable:
 def thread_spawn(function: Callable[[], None]) -> None:
     """Default background runner: a daemon thread."""
     threading.Thread(target=function, daemon=True).start()
-
-
-class TokenProvider:
-    """Source of the bearer token: the environment today, OAuth later (M4)."""
-
-    def bearer(self) -> str | None:
-        """Return the token to send, or None when the user is not signed in."""
-        raise NotImplementedError
 
 
 class EnvTokenProvider(TokenProvider):
@@ -269,7 +270,11 @@ class LspServer:
         self._wfile = wfile
         self._fetch = fetch
         self._env = dict(os.environ) if environ is None else environ
-        self._tokens = tokens or EnvTokenProvider(self._env)
+        self._ci_tokens = tokens or EnvTokenProvider(self._env)
+        self._oauth: OAuthTokenProvider | None = None  # the ``ide`` OAuth sign-in, when active
+        self._secret_requests = 0
+        self._signing_in = False
+        self._sign_in_url = ""
         self._timer = timer
         self._spawn = spawn
         self._now = now
@@ -362,7 +367,8 @@ class LspServer:
         """Handle one request, notification or response of the editor."""
         method = message.get("method")
         if not isinstance(method, str):
-            return  # a response to a request of the server: nothing to do
+            self._response(message)  # a response to a request of the server
+            return
         params = message.get("params")
         params = params if isinstance(params, dict) else {}
         request_id = message.get("id")
@@ -373,6 +379,16 @@ class LspServer:
             self._request(request_id, method, params)
         else:
             self._notification(method, params)
+
+    def _response(self, message: dict) -> None:
+        """A client that refuses ``window/showDocument`` gets the sign-in URL as a message."""
+        if message.get("id") != SIGN_IN_REQUEST:
+            return
+        result = message.get("result")
+        if "error" in message or (isinstance(result, dict) and result.get("success") is False):
+            url = self._sign_in_url
+            if url:
+                self._show(f"Open this address in your browser to sign in: {url}")
 
     def _request(self, request_id: int | str, method: str, params: dict) -> None:
         """Answer a request."""
@@ -450,6 +466,7 @@ class LspServer:
         self._controller_url = (
             url.strip() if isinstance(url, str) and url.strip() else self._env.get(URL_VARIABLE, "")
         )
+        self._oauth = self._restore_oauth()
         severity = options.get("minSeverity")
         self._min_severity = severity if severity in SEVERITIES else "low"
         self._scan_on_save = options.get("scanOnSave") is True
@@ -546,30 +563,42 @@ class LspServer:
         Raises:
             RequestError: No URL or token, unreachable controller or refused request.
         """
-        token = self._tokens.bearer()
+        ide = route.startswith(IDE_PREFIX)
+        provider: TokenProvider | None = self._oauth if ide else self._ci_tokens
+        token = provider.bearer() if provider else None
         if not self._controller_url:
             raise RequestError(f"No controller URL: set {URL_VARIABLE}")
-        if not token:
-            raise RequestError(f"Not signed in: set {TOKEN_VARIABLE} and restart the server")
+        if not token or provider is None:
+            raise RequestError(
+                "Not signed in: sign in from the editor"
+                if ide
+                else f"Not signed in: set {TOKEN_VARIABLE} and restart the server"
+            )
         try:
-            url = controller_endpoint(self._controller_url, route)
+            url = self._endpoint(route)
         except ValueError as exc:
             raise RequestError(str(exc)) from exc
         if params:
             url = f"{url}?{urlencode(params)}"
-        headers = {"Authorization": f"Bearer {token}", "Accept": "application/json"}
         data = None
         if payload is not None:
-            headers["Content-Type"] = "application/json"
             data = json.dumps(payload).encode("utf-8")
         if self._fetch is None:
             self._fetch = urllib_fetch(timeout=REQUEST_TIMEOUT_SECONDS)
-        try:
-            status, _, body, retry_after = self._fetch(
-                "GET" if data is None else "POST", url, headers, data
-            )
-        except ValueError as exc:
-            raise RequestError(str(exc)) from exc
+        for attempt in (1, 2):
+            headers = {"Authorization": f"Bearer {token}", "Accept": "application/json"}
+            if data is not None:
+                headers["Content-Type"] = "application/json"
+            try:
+                status, _, body, retry_after = self._fetch(
+                    "GET" if data is None else "POST", url, headers, data
+                )
+            except ValueError as exc:
+                raise RequestError(str(exc)) from exc
+            if status == 401 and attempt == 1 and (renewed := provider.rejected(token)):
+                token = renewed  # the access token expired or was revoked: one more try
+                continue
+            break
         if len(body) > MAX_ANSWER_BYTES:
             raise RequestError(f"Answer of {route} too large")
         if status != 200:
@@ -578,6 +607,12 @@ class LspServer:
                 f"The controller refused the request ({status}): {detail}", status, retry_after
             )
         return body
+
+    def _endpoint(self, route: str) -> str:
+        """URL of a route: ``ide/...`` under ``/api/v1``, the others under ``/api/v1/ci``."""
+        if route.startswith(IDE_PREFIX):
+            return f"{self._web_base()}/api/v1/{route}"
+        return controller_endpoint(self._controller_url, route)
 
     def _api_json(
         self, route: str, params: dict[str, str] | None = None, payload: dict | None = None
@@ -645,24 +680,25 @@ class LspServer:
         """Body of ``refresh``."""
         project = self._project_name()
         branch = self._current_branch()
+        ide = self._use_ide()
         status: dict[str, Any] = {
             "project": project,
             "branch": branch,
             "shownBranch": branch,
             "findings": 0,
             "gate": None,
-            "authenticated": self._tokens.bearer() is not None,
+            "authenticated": ide or self._ci_tokens.bearer() is not None,
             "error": None,
         }
         try:
             if not project:
                 raise RequestError("No project: set the project option")
-            log = self._sarif(project, branch)
+            log = self._findings(project, branch, ide)
             if not self._results(log) and (fallback := self._default_branch()) not in (
                 None,
                 branch,
             ):
-                log = self._sarif(project, fallback)
+                log = self._findings(project, fallback, ide)
                 status["shownBranch"] = fallback
                 self._log(
                     f"No findings for branch {branch or 'HEAD'}: showing the findings of {fallback}"
@@ -673,7 +709,13 @@ class LspServer:
             self._log(f"Refresh failed: {exc}", 2)
         else:
             try:
-                gate = self._api_json("gate", {"project": project})
+                if ide:
+                    gate_params = {"project": project}
+                    if status["shownBranch"]:
+                        gate_params["branch"] = status["shownBranch"]
+                    gate = self._api_json("ide/gate", gate_params)
+                else:
+                    gate = self._api_json("gate", {"project": project})
                 if isinstance(gate.get("passed"), bool):
                     status["gate"] = {
                         "passed": gate["passed"],
@@ -685,6 +727,64 @@ class LspServer:
         with self._lock:
             self._status = status
         self._notify("secreview/status", status)
+
+    def _use_ide(self) -> bool:
+        """Whether the ``ide`` OAuth token is available (else the ``ci`` token is used)."""
+        return self._oauth is not None and self._oauth.bearer() is not None
+
+    def _findings(self, project: str, branch: str | None, ide: bool) -> dict:
+        """Open findings of a branch as a SARIF-shaped log: ``ide/findings`` pages with the
+        OAuth token (each result carries its own commit), the SARIF of the ``ci`` route else."""
+        if not ide:
+            return self._sarif(project, branch)
+        results: list[dict] = []
+        offset = 0
+        while len(results) < MAX_IDE_FINDINGS:
+            params = {"project": project, "limit": str(IDE_PAGE_SIZE), "offset": str(offset)}
+            if branch:
+                params["branch"] = branch
+            page = self._api_json("ide/findings", params)
+            items = page.get("findings")
+            items = [i for i in items if isinstance(i, dict)] if isinstance(items, list) else []
+            results.extend(self._ide_result(item) for item in items)
+            offset += len(items)
+            total = page.get("total")
+            if not items or not isinstance(total, int) or offset >= total:
+                break
+        return {"runs": [{"results": results}]}
+
+    @staticmethod
+    def _ide_result(item: dict) -> dict:
+        """SARIF-shaped result of a finding of ``ide/findings``."""
+        start, end = item.get("line_start"), item.get("line_end")
+        region = {}
+        if isinstance(start, int) and not isinstance(start, bool):
+            region["startLine"] = start
+        if isinstance(end, int) and not isinstance(end, bool):
+            region["endLine"] = end
+        result: dict[str, Any] = {
+            "ruleId": item.get("rule_id") or "",
+            "message": {"text": str(item.get("title") or "")},
+            "properties": {
+                "severity": item.get("severity"),
+                "findingId": item.get("id"),
+                "cwe": item.get("cwe"),
+                "recommendation": item.get("recommendation"),
+                "url": item.get("url"),
+                "commit": item.get("commit_sha"),
+            },
+        }
+        file_path = item.get("file_path")
+        if isinstance(file_path, str) and file_path:
+            result["locations"] = [
+                {
+                    "physicalLocation": {
+                        "artifactLocation": {"uri": file_path},
+                        "region": region,
+                    }
+                }
+            ]
+        return result
 
     def _sarif(self, project: str, branch: str | None) -> dict:
         """Download the SARIF log of the open findings of a branch."""
@@ -714,12 +814,15 @@ class LspServer:
     def _load(self, log: dict, shown: str | None) -> int:
         """Turn the SARIF results into diagnostics of the existing files; return their count."""
         root = self._root
-        commit = self._commit_of(log)
+        log_commit = self._commit_of(log)
         base = self._web_base() if self._controller_url else ""
         stored: dict[Path, list[dict]] = {}
-        changed: dict[Path, bool] = {}
+        changed: dict[tuple[Path, str], bool] = {}
         count = 0
         for result in self._results(log):
+            properties = result.get("properties")
+            own = properties.get("commit") if isinstance(properties, dict) else None
+            commit = own if isinstance(own, str) and own else log_commit
             diagnostic = self._diagnostic(result, base, shown, commit)
             location = self._location(result)
             if diagnostic is None or location is None or root is None:
@@ -727,9 +830,9 @@ class LspServer:
             path = self._local_file(root, location[0])
             if path is None:
                 continue
-            if commit and path not in changed:
-                changed[path] = self._changed_since(commit, path)
-            if changed.get(path):
+            if commit and (path, commit) not in changed:
+                changed[(path, commit)] = self._changed_since(commit, path)
+            if commit and changed.get((path, commit)):
                 diagnostic["severity"] = HINT
                 diagnostic["message"] += f"\n(line at commit {commit[:7]}, the file has changed)"
             lines = self._lines(path)
@@ -818,7 +921,11 @@ class LspServer:
             "data": {"ruleId": rule, "findingId": finding_id},
         }
         if finding_id is not None and base:
-            diagnostic["codeDescription"] = {"href": f"{base}/ui/findings/{finding_id}"}
+            link = properties.get("url")
+            link = link if isinstance(link, str) and link.startswith("/ui/") else None
+            diagnostic["codeDescription"] = {
+                "href": f"{base}{link or f'/ui/findings/{finding_id}'}"
+            }
         return diagnostic
 
     # ── Publication ─────────────────────────────────────────────────────────
@@ -992,6 +1099,15 @@ class LspServer:
             if explicit:
                 self._show(f"The file was not scanned: {reason}.", 2)
             return
+        if self._use_ide():
+            ide_payload = {"project": project, "path": relative, "content": content}
+            try:
+                result = self._api_json("ide/scan", payload=ide_payload)
+            except RequestError as exc:
+                self._scan_failed(exc, explicit)
+                return
+            self._publish_scan(path, content, result)
+            return
         payload = {
             "project": project,
             "fail_on": "high",
@@ -1009,6 +1125,10 @@ class LspServer:
         except RequestError as exc:
             self._scan_failed(exc, explicit)
             return
+        self._publish_scan(path, content, result)
+
+    def _publish_scan(self, path: Path, content: str, result: dict) -> None:
+        """Publish the matches of a scan answer as ``secreview (scan)`` diagnostics."""
         lines = _split_lines(content)
         diagnostics: list[dict] = []
         files = result.get("files")
@@ -1064,6 +1184,85 @@ class LspServer:
         self._log(f"Scan failed: {exc}", 2)
         if explicit:
             self._show(f"Scan failed: {exc}", 1)
+
+    # ── OAuth sign-in of the ``ide`` scope ──────────────────────────────────
+
+    def _restore_oauth(self) -> OAuthTokenProvider | None:
+        """Provider of the secret kept by the wrapper (``SECREVIEW_IDE_REFRESH_TOKEN``)."""
+        secret = self._env.get(IDE_SECRET_VARIABLE, "")
+        if not secret.strip() or not self._controller_url:
+            return None
+        try:
+            return OAuthTokenProvider(
+                self._controller_url, self._store_secret, secret, self._fetch, self._now
+            )
+        except ValueError:
+            return None  # invalid controller URL: reported by the first request
+
+    def _store_secret(self, value: str | None) -> None:
+        """Ask the wrapper to keep (or erase, with None) the secret of the sign-in. The secret
+        goes in the request only: it is never logged."""
+        with self._lock:
+            self._secret_requests += 1
+            request_id = f"secreview-secret-{self._secret_requests}"
+        self._send(
+            {
+                "id": request_id,
+                "method": "secreview/storeSecret",
+                "params": {"name": SECRET_NAME, "value": value},
+            }
+        )
+
+    def _open_sign_in(self, url: str) -> None:
+        """Show the authorization URL in the browser of the user."""
+        self._sign_in_url = url
+        self._send(
+            {
+                "id": SIGN_IN_REQUEST,
+                "method": "window/showDocument",
+                "params": {"uri": url, "external": True},
+            }
+        )
+
+    def _sign_in(self) -> None:
+        """``secreview.signIn``: authorization code flow, then switch to the ``ide`` routes."""
+        with self._lock:
+            if self._signing_in:
+                self._show("A sign-in is already in progress.")
+                return
+            self._signing_in = True
+        try:
+            provider = self._oauth
+            if provider is None:
+                try:
+                    provider = OAuthTokenProvider(
+                        self._controller_url, self._store_secret, None, self._fetch, self._now
+                    )
+                except ValueError as exc:
+                    self._show(f"Sign-in impossible: {exc}", 1)
+                    return
+            self._show("Sign-in: finish it in your browser.")
+            try:
+                provider.sign_in(self._open_sign_in)
+            except OAuthError as exc:
+                self._show(f"Sign-in failed: {exc}", 1)
+                return
+            finally:
+                self._sign_in_url = ""
+            self._oauth = provider
+            self._show("Signed in.")
+            self.refresh()
+        finally:
+            with self._lock:
+                self._signing_in = False
+
+    def _sign_out(self) -> None:
+        """``secreview.signOut``: revoke the grant, then fall back to the ``ci`` token."""
+        provider, self._oauth = self._oauth, None
+        if provider is not None:
+            provider.sign_out()
+        self._show("Signed out.")
+        self.refresh()
 
     # ── Quick actions and commands ──────────────────────────────────────────
 
@@ -1168,11 +1367,10 @@ class LspServer:
                         "params": {"uri": uri, "external": True},
                     }
                 )
-        elif command in ("secreview.signIn", "secreview.signOut"):
-            self._show(
-                "Sign-in with the browser is not available yet: create a personal ci token "
-                f"in the web interface and set {TOKEN_VARIABLE}."
-            )
+        elif command == "secreview.signIn":
+            self._spawn(self._sign_in)
+        elif command == "secreview.signOut":
+            self._spawn(self._sign_out)
         else:
             self._show(f"Unknown command: {str(command)[:100]}", 2)
 

@@ -332,6 +332,18 @@ Choices made while implementing M4:
   `/api/v1/ci/scan/code` (an extra field is ignored).
 - **`SECREVIEW_IDE_OAUTH_ENABLED` is a variable only**, without a switch in the web interface.
 
+Choices made while implementing the LSP side (`ci_client/oauth.py`):
+
+- **Secret kept by the wrapper**: compact JSON `{"client_id":"...","refresh_token":"..."}`
+  (`storeSecret` `value`, and `SECREVIEW_IDE_REFRESH_TOKEN`), so that a restart refreshes
+  without registering again. Each sign-in registers a new client (the loopback port changes).
+- **Sign-in**: a one-shot listener on `127.0.0.1` (ephemeral port, 5 minutes) takes the first
+  `GET /callback`; a wrong `state` ends the sign-in. If the editor refuses `window/showDocument`,
+  the URL is shown with `window/showMessage`.
+- **Routes**: with a valid OAuth token the server reads `ide/findings` (pages of 500, at most
+  5000), `ide/gate` (of the shown branch) and `ide/scan`; otherwise the `ci` routes. A 401 renews
+  the access token once. Each finding carries its own commit for the shifted-line downgrade.
+
 ## The wrappers
 
 ### VS Code extension (`ide/vscode/`)
