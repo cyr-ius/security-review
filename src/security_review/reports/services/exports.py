@@ -329,11 +329,13 @@ def evaluate_gate(
 def collect_sarif_items(
     report_id: int | None = None,
     project: str | None = None,
+    branch: str | None = None,
 ) -> tuple[str, list]:
     """Collect the findings to export as SARIF, with their report context.
 
     Give exactly one of ``report_id`` or ``project``. For a project, the findings of all its
-    reports are merged and a finding reported several times is kept once (latest occurrence).
+    reports are merged and a finding reported several times is kept once (latest occurrence);
+    ``branch`` keeps only the reports of that branch (project only).
 
     Returns:
         ``(project_name, items)``.
@@ -360,6 +362,8 @@ def collect_sarif_items(
         else:
             project = normalize_project(str(project))
             statement = statement.where(SecurityReport.project == project, _current())
+            if branch is not None:
+                statement = statement.where(SecurityReport.branch == branch)
         statement = statement.order_by(col(SecurityReport.created_at), col(SecurityReport.id))
 
         items = [

@@ -20,8 +20,9 @@ from a JSON file.
 checks the files that the call reads with a copy of the ``AI-*`` rules (hidden text, text
 addressed to an assistant), offline, and refuses the read or asks the person.
 
-The module only uses the Python standard library and imports nothing from the package, so it
-can also be copied alone to a build agent and run with ``python3 ci_client.py``. That is why it
+The package only uses the Python standard library and relative imports, so it also works alone
+(the ``security_review_ci`` distribution, or the directory copied to a build agent and run with
+``python3 -m ci_client``). That is why it
 reads its two variables (``SECREVIEW_CONTROLLER_URL``, ``SECREVIEW_CI_TOKEN``) from the environment
 itself instead of through ``config.Settings``, and ignores the ``.env`` file. The file listing
 (``detect_language``...) is defined here and reused by ``codescan`` on the controller.
@@ -1119,6 +1120,7 @@ def _parser() -> argparse.ArgumentParser:
         "sarif", parents=[common], help="download the findings as a SARIF 2.1.0 log"
     )
     exporter.add_argument("--include-resolved", action="store_true")
+    exporter.add_argument("--branch", help="only the findings of the reports of this branch")
     exporter.add_argument("--output", "-o", help="file to write (default: standard output)")
     trend = commands.add_parser("trend", parents=[common], help="print the trend of a project")
     trend.add_argument("--days", type=int, default=90)
@@ -1424,7 +1426,11 @@ def main(argv: list[str] | None = None, fetch: Fetch | None = None) -> int:
                 "report_id": args.report_id,
             }
         elif args.command == "sarif":
-            params = {"project": args.project, "include_resolved": args.include_resolved}
+            params = {
+                "project": args.project,
+                "include_resolved": args.include_resolved,
+                "branch": args.branch,
+            }
         else:
             params = {
                 "project": args.project,
@@ -1466,7 +1472,3 @@ def main(argv: list[str] | None = None, fetch: Fetch | None = None) -> int:
             else str(exc)
         )
         return _fail(detail, **({"passed": False} if args.command == "gate" else {}))
-
-
-if __name__ == "__main__":
-    sys.exit(main())
