@@ -305,9 +305,8 @@ autorisation) et la page de consentement.
 
 ### Routes à ajouter (cible)
 
-**État : fait côté serveur (M4).** Activé par `SECREVIEW_IDE_OAUTH_ENABLED` (désactivé par
-défaut, variable uniquement) ; les routes OAuth sont servies quand la connexion MCP ou celle-ci
-est active. Voir [Connexion OAuth, éditeurs](../advanced/mcp-oauth.md#editeurs-portee-ide).
+**État : fait côté serveur (M4).** Servi avec la connexion OAuth des clients MCP (aucun
+paramètre distinct). Voir [Connexion OAuth, éditeurs](../advanced/mcp-oauth.md#editeurs-portee-ide).
 
 | Route | Rôles | Effet |
 |---|---|---|
@@ -331,8 +330,8 @@ Choix faits pendant la réalisation de M4 :
   permission ; les jetons `ci`, `mcp` et `metrics` sont refusés sur `/api/v1/ide/*`.
 - **Le scan ne prend pas de `language`** : le langage est déduit de `path`, comme pour
   `/api/v1/ci/scan/code` (un champ en trop est ignoré).
-- **`SECREVIEW_IDE_OAUTH_ENABLED` est une variable uniquement**, sans interrupteur dans
-  l'interface web.
+- **Aucun paramètre distinct** : la portée `ide` suit la connexion OAuth des clients MCP
+  (variable ou interface web).
 
 Choix faits à l'implémentation côté LSP (`ci_client/oauth.py`) :
 

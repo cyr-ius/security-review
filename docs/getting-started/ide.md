@@ -59,7 +59,7 @@ The token is never a setting: it stays in the vault of the editor.
 
 ## Authentication
 
-- **Sign in** (when the administrator enabled `SECREVIEW_IDE_OAUTH_ENABLED`, see
+- **Sign in** (when the administrator turned on the OAuth login of the MCP clients, see
   [OAuth login, editors](../advanced/mcp-oauth.md#editors-ide-scope)): run **Security Review: Sign in**
   in VS Code, or **Tools > Security Review > Sign In** in IntelliJ. The browser opens on the
   Controller server; **Sign out** forgets the tokens.

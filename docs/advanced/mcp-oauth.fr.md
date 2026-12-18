@@ -128,11 +128,12 @@ l'hôte doit se reconnecter.
 
 ## Éditeurs (portée `ide`)
 
-Avec `SECREVIEW_IDE_OAUTH_ENABLED=true` (variable uniquement, `SECREVIEW_PUBLIC_URL` requis), les
-mêmes routes connectent aussi les éditeurs : le serveur LSP de `security-review-ci` (VS Code,
-IntelliJ) obtient un jeton de portée `ide` au lieu de demander un jeton `ci` personnel. La
-connexion MCP peut rester désactivée : les routes OAuth sont servies dès que l'une des deux est
-active.
+Tant que la connexion OAuth des clients MCP est active (`SECREVIEW_MCP_OAUTH_ENABLED` ou
+l'interface web), les mêmes routes connectent aussi les éditeurs : le serveur LSP de
+`security-review-ci` (VS Code, IntelliJ) obtient un jeton de portée `ide` au lieu de demander un
+jeton `ci` personnel. Il n'y a pas d'interrupteur distinct : désactiver la connexion MCP refuse
+aussi les jetons `ide` (les autorisations sont conservées et de nouveau acceptées quand elle est
+réactivée).
 
 | Étape | Paramètres |
 |---|---|

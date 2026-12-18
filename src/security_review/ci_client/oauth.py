@@ -228,7 +228,7 @@ class OAuthClient:
         scopes = document.get("scopes_supported")
         if not isinstance(scopes, list) or SCOPE not in scopes:
             raise OAuthError(
-                "The controller does not serve the ide scope (SECREVIEW_IDE_OAUTH_ENABLED)"
+                "The controller does not serve the ide scope (OAuth login of the MCP clients off)"
             )
 
     def register(self, redirect_uri: str) -> str:

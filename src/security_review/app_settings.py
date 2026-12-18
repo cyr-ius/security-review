@@ -445,10 +445,10 @@ def ide_resource_of(issuer: str | None) -> str | None:
 
 def ide_oauth_accepts(session: Session, resource: str | None) -> bool:
     """Whether the tokens of an ``ide`` grant issued for this resource are valid now: the OAuth
-    login of the editors is on (SECREVIEW_IDE_OAUTH_ENABLED) and the resource is the ide
-    resource of the stored controller URL or below it. While it is off, the grants are kept but
-    their tokens are refused."""
-    if not get_settings().ide_oauth_enabled or resource is None:
+    login follows that of the MCP clients (on while MCP_OAUTH_RESOURCE is stored) and the
+    resource is the ide resource of the stored controller URL or below it. While it is off, the
+    grants are kept but their tokens are refused."""
+    if resource is None or session.get(AppSetting, MCP_OAUTH_RESOURCE) is None:
         return False
     row = session.get(AppSetting, CONTROLLER_URL)
     target = ide_resource_of(row.value if row is not None else None)

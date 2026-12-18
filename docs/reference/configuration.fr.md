@@ -122,7 +122,6 @@ Lues par `security-review-controller` uniquement.
 | `SECREVIEW_MCP_OAUTH_MAX_CLIENTS` | `1000` | Clients enregistrés à la fois ; un client que personne n'a autorisé dans la journée est supprimé |
 | `SECREVIEW_MCP_OAUTH_REDIRECT_HOSTS` | — | Hôtes joints en https acceptés comme URI de redirection d'un client, séparés par des virgules (`mcp-client.example.com`), hôtes de confiance seulement (tous les chemins sont acceptés) ; vide : l'interface loopback seulement |
 | `SECREVIEW_MCP_OAUTH_REDIRECT_SCHEMES` | — | Schémas d'URI personnalisés acceptés comme URI de redirection, séparés par des virgules (`cursor`) ; vide : aucun |
-| `SECREVIEW_IDE_OAUTH_ENABLED` | `false` | Active la [connexion OAuth des éditeurs](../advanced/mcp-oauth.md#editeurs-portee-ide) : les mêmes routes OAuth délivrent aussi des jetons de portée `ide`, avec le rôle `ide` (routes `/api/v1/ide/*` uniquement). Exige `SECREVIEW_PUBLIC_URL` ; les durées de vie et les réglages de redirection ci-dessus s'appliquent. Variable uniquement |
 
 ### Proxy sortant
 

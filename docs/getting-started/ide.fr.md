@@ -60,7 +60,7 @@ Le jeton n'est jamais un réglage : il reste dans le coffre de l'éditeur.
 
 ## Authentification
 
-- **Connexion** (quand l'administrateur a activé `SECREVIEW_IDE_OAUTH_ENABLED`, voir
+- **Connexion** (quand l'administrateur a activé la connexion OAuth des clients MCP, voir
   [connexion OAuth, éditeurs](../advanced/mcp-oauth.md#editeurs-portee-ide)) : lancez
   **Security Review: Sign in** dans VS Code, ou **Tools > Security Review > Sign In** dans
   IntelliJ. Le navigateur s'ouvre sur le serveur Controller ; **Sign out** oublie les jetons.

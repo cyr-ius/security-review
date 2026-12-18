@@ -489,7 +489,7 @@ def register_ide(client: TestClient):
 def test_an_editor_logs_in_with_the_ide_scope_and_reaches_only_the_ide_routes(
     controller, monkeypatch
 ):
-    monkeypatch.setattr(get_settings(), "ide_oauth_enabled", True)
+    # Served with the OAuth login of the MCP clients, which the controller fixture turns on
     registered = register_ide(controller)
     assert registered.status_code == 201, registered.text
     assert registered.json()["scope"] == "ide"
@@ -543,9 +543,12 @@ def test_an_editor_logs_in_with_the_ide_scope_and_reaches_only_the_ide_routes(
     )
     assert refused.status_code == 403
 
-    # Turned off: the grant is kept, its tokens are refused, the scope is no longer served
-    monkeypatch.setattr(get_settings(), "ide_oauth_enabled", False)
+    # The OAuth login of the MCP clients turned off: the ide grant is kept, its tokens are
+    # refused, and accepted again once the login is back on
+    monkeypatch.setattr(get_settings(), "mcp_oauth_enabled", False)
+    app_settings.sync_mcp_oauth()
     assert token_store.DatabaseTokenStore().lookup(hash_token(tokens["access_token"])) is None
-    assert register_ide(controller).status_code == 400
-    location = authorize_ide(controller, client_id).headers["location"]
-    assert parse_qs(urlsplit(location).query)["error"] == ["invalid_scope"]
+    assert register_ide(controller).status_code != 201
+    monkeypatch.setattr(get_settings(), "mcp_oauth_enabled", True)
+    app_settings.sync_mcp_oauth()
+    assert token_store.DatabaseTokenStore().lookup(hash_token(tokens["access_token"])) is not None

@@ -124,10 +124,11 @@ presented again (a copy, maybe stolen) revokes the whole grant: the host must lo
 
 ## Editors (`ide` scope)
 
-With `SECREVIEW_IDE_OAUTH_ENABLED=true` (variable only, `SECREVIEW_PUBLIC_URL` required), the
-same routes also sign in the editors: the LSP server of `security-review-ci` (VS Code,
-IntelliJ) gets a token of the `ide` scope instead of asking for a personal `ci` token. The MCP
-login may stay off: the OAuth routes are served as soon as one of the two is on.
+While the OAuth login of the MCP clients is on (`SECREVIEW_MCP_OAUTH_ENABLED` or the web
+interface), the same routes also sign in the editors: the LSP server of `security-review-ci`
+(VS Code, IntelliJ) gets a token of the `ide` scope instead of asking for a personal `ci` token.
+There is no separate switch: turning the MCP login off also refuses the `ide` tokens (the grants
+are kept and accepted again once it is back on).
 
 | Step | Parameters |
 |---|---|

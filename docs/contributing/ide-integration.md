@@ -304,8 +304,8 @@ authorization) and the consent page.
 
 ### Routes to add (target)
 
-**Status: done on the server side (M4).** Enabled by `SECREVIEW_IDE_OAUTH_ENABLED` (off by
-default, variable only); the OAuth routes are served when the MCP login or this one is on.
+**Status: done on the server side (M4).** Served together with the OAuth login of the MCP clients
+(no separate setting).
 See [OAuth login, editors](../advanced/mcp-oauth.md#editors-ide-scope).
 
 | Route | Roles | Effect |
@@ -330,7 +330,8 @@ Choices made while implementing M4:
   permission; `ci`, `mcp` and `metrics` tokens are refused on `/api/v1/ide/*`.
 - **The scan takes no `language`**: the language is detected from `path`, as for
   `/api/v1/ci/scan/code` (an extra field is ignored).
-- **`SECREVIEW_IDE_OAUTH_ENABLED` is a variable only**, without a switch in the web interface.
+- **No separate setting**: the `ide` scope follows the OAuth login of the MCP clients
+  (variable or web interface).
 
 Choices made while implementing the LSP side (`ci_client/oauth.py`):
 

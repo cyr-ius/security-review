@@ -344,7 +344,7 @@ def _oauth_info(session: Session, digest: bytes) -> TokenInfo | None:
     """Identity of an OAuth access token (see oauth_server): the projects the user who approved
     the client may read and write to now, as a personal ``mcp`` token without the pipeline
     routes, or with the ``ide`` role for a grant of the ``ide`` scope (the routes of the
-    editors only, while SECREVIEW_IDE_OAUTH_ENABLED is set). None when unknown, when the user
+    editors only, served with the OAuth login of the MCP clients). None when unknown, when the user
     is gone or must change its password, while the OAuth login of its scope is off (the grant
     is kept for when it is turned on again), when it was issued for another URL of the MCP
     endpoint (or of the controller) or while SECREVIEW_PERSONAL_TOKENS_ENABLED is false; an

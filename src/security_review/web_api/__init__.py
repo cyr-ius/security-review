@@ -202,7 +202,7 @@ def oauth_routes_of(issuer: str | None, settings: Settings | None = None) -> lis
     url = TypeAdapter(AnyHttpUrl, config=ConfigDict(url_preserve_empty_path=True)).validate_python(
         issuer
     )
-    # mcp and/or ide (SECREVIEW_IDE_OAUTH_ENABLED); register_client gives the first by default
+    # mcp and ide while the OAuth login of the MCP clients is on; register_client gives the first
     scopes = oauth_server.enabled_scopes(settings or get_settings()) or [oauth_server.SCOPE]
     registration = ClientRegistrationOptions(enabled=True, valid_scopes=scopes)
     revocation = RevocationOptions(enabled=True)

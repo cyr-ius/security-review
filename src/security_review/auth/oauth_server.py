@@ -27,7 +27,7 @@ An access token acts as a personal ``mcp`` token of the user who approved the cl
 token_store.DatabaseTokenStore.lookup): the projects the user may read now, the MCP server
 only, never the routes of the controller.
 
-With SECREVIEW_IDE_OAUTH_ENABLED, the same routes serve the editors (LSP server of
+While it is on, the same routes also serve the editors (LSP server of
 security-review-ci) with a second scope, ``ide``: a client registers with ``scope=ide`` (or
 ``mcp ide``), asks /authorize for ``scope=ide`` with ``resource=<controller URL>/api/v1/ide``
 (the default resource of that scope) and gets tokens that act as the ``ide`` role of the user
@@ -88,7 +88,7 @@ logger = logging.getLogger("security_review.oauth")
 
 # Scope of the MCP clients: the tools, prompts and resources of the MCP server
 SCOPE = "mcp"
-# Scope of the editors: the /api/v1/ide routes of the controller (SECREVIEW_IDE_OAUTH_ENABLED)
+# Scope of the editors: the /api/v1/ide routes of the controller, served with mcp
 IDE_SCOPE = "ide"
 SCOPES = (SCOPE, IDE_SCOPE)
 # Consent screen of the web interface, given the request handle
@@ -190,16 +190,9 @@ def _token_answer(settings: Settings, access: str, refresh: str, scope: str) -> 
 
 
 def enabled_scopes(settings: Settings) -> list[str]:
-    """Scopes served with these (effective) settings: ``mcp`` while the OAuth login of the MCP
-    clients is on, ``ide`` while that of the editors is."""
-    return [
-        scope
-        for scope, enabled in (
-            (SCOPE, settings.mcp_oauth_enabled),
-            (IDE_SCOPE, settings.ide_oauth_enabled),
-        )
-        if enabled
-    ]
+    """Scopes served with these (effective) settings: ``mcp`` and ``ide`` while the OAuth login
+    of the MCP clients is on (the editors follow it), none otherwise."""
+    return [SCOPE, IDE_SCOPE] if settings.mcp_oauth_enabled else []
 
 
 def _grant_details(session: Session, grant: OAuthGrant) -> dict[str, Any]:
