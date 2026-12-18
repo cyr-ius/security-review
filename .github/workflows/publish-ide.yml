@@ -22,9 +22,14 @@ jobs:
   vscode:
     if: inputs.component == 'vscode'
     runs-on: ubuntu-latest
-    # Protected environment holding the marketplace secrets
+    # Protected environment: the Trusted Publishing policy of the publisher names it
     environment:
       name: ide-marketplace
+    # id-token: the OIDC token of the job, exchanged by vsce for a Marketplace token (Trusted
+    # Publishing): no secret is stored
+    permissions:
+      contents: read
+      id-token: write
     defaults:
       run:
         working-directory: ide/vscode
@@ -53,9 +58,7 @@ jobs:
       - name: Package
         run: npm run package
       - name: Publish to the VS Code Marketplace
-        env:
-          VSCE_PAT: ${{ secrets.VSCE_PAT }}
-        run: npx vsce publish --no-dependencies --packagePath ./*.vsix
+        run: npx vsce publish --oidc --no-dependencies --packagePath ./*.vsix
       - name: Collect the release asset
         run: mkdir -p "$GITHUB_WORKSPACE/ide-dist" && cp ./*.vsix "$GITHUB_WORKSPACE/ide-dist/"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

@@ -149,6 +149,10 @@ publiés à part du paquet Python :
   tag (il peut aussi être lancé à la main avec les entrées `component` et `tag`). Il vérifie que
   le tag correspond à la version, publie sur la place de marché, puis joint le paquet à la
   release et la publie.
-- Mise en place : un environnement GitHub `ide-marketplace` (avec des relecteurs obligatoires)
-  contenant les secrets `VSCE_PAT` (jeton du Visual Studio Marketplace) et
-  `JETBRAINS_MARKETPLACE_TOKEN` (jeton du JetBrains Marketplace).
+- Mise en place : un environnement GitHub `ide-marketplace` (avec des relecteurs obligatoires,
+  déploiements limités aux tags `security-review-vscode-v*` et `security-review-intellij-v*`)
+  contenant le secret `JETBRAINS_MARKETPLACE_TOKEN` (jeton du JetBrains Marketplace ; le plugin
+  doit avoir été envoyé une fois à la main). L'extension VS Code n'a besoin d'aucun secret : elle
+  est publiée par Trusted Publishing (OIDC, `vsce publish --oidc`), autorisé par une politique de
+  l'éditeur `cyr-ius` qui nomme ce dépôt, le workflow `publish-ide.yml` et l'environnement
+  `ide-marketplace`.
