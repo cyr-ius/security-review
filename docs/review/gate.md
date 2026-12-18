@@ -27,6 +27,6 @@ expires: from its expiry date, the finding blocks again. Fourteen days before, t
 `expiry_warning_days` (14), and `security-review-ci gate` prints a warning on the error output,
 without changing its exit code. A decision is carried to the same
 issue raised by a later report ([finding reported again](../usage/triage.md#finding-reported-again)):
-the gate of the next report does not block on an accepted risk. The exit code of
-`scan-code` and `scan-deps`, on the other hand, counts every match above its threshold (see
+the gate of the next report does not block on an accepted risk, nor does the exit code of
+`scan-code` and `scan-deps`, saved or not, until the decision expires (see
 [typical pipeline](../advanced/architecture/ci.md#typical-pipeline)).

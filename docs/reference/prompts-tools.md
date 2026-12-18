@@ -165,7 +165,9 @@ The **risk level** of the report is computed (highest severity of the findings).
 
 A finding already raised by a previous report of the project replaces it and keeps the
 decision taken on it; reported with a lower severity, it keeps the severity of the previous
-report. The result gives `recurring_findings`, `carried_decisions` and `kept_severities` (see
+report; still accepted or marked as a false positive, it counts neither in the risk level nor
+in `findings_by_severity`. The result gives `recurring_findings`, `carried_decisions`,
+`kept_severities` and `dismissed_findings` (see
 [finding reported again](../usage/triage.md#finding-reported-again)).
 
 ### Project name

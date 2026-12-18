@@ -129,9 +129,10 @@ security-review-ci gate --project portal --fail-on high
    ([Export SARIF](../reports/sarif.md)).
 3. `gate` décide : elle échoue (code `1`) tant que des findings ouverts atteignent `--fail-on`.
 
-Le code de sortie d'un scan compte toutes les correspondances au-dessus de son propre
-`--fail-on`, sans tenir compte des décisions de triage ; seule la gate tient compte des findings
-qu'une personne a acceptés ou marqués comme faux positifs. `|| [ $? -eq 1 ]` laisse un scan qui
+Le code de sortie d'un scan compte les correspondances au-dessus de son propre `--fail-on`, sauf
+celles d'un problème qu'une personne a accepté ou marqué comme faux positif dans le projet,
+jusqu'à l'expiration de cette décision (avec ou sans `--save`) ; la gate décide sur tous les
+findings ouverts du projet. `|| [ $? -eq 1 ]` laisse un scan qui
 a trouvé quelque chose (code `1`) continuer jusqu'à la gate, mais arrête toujours le job sur une
 erreur (code `2` : serveur Controller injoignable, jeton refusé...). Sans lui, les scans bloquent
 d'eux-mêmes, ce qui suffit pour un premier essai.

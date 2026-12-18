@@ -61,7 +61,9 @@ advisory (or its hygiene rule and file name), whatever its title: a dependency r
 dependency scan report a vulnerable package once.
 
 - A still valid **acceptance** or **false positive** is carried over, with its reason, approver
-  and expiry date, as are the comments and a raised severity. The gate does not block again.
+  and expiry date, as are the comments and a raised severity. The gate does not block again,
+  nor do `scan-code` and `scan-deps`; the finding is not counted in the risk level and the
+  counts of the new report.
 - A **fixed** finding that comes back is **open** again.
 - A review (agent) that reports the issue with a **lower severity** does not lower it: the
   finding keeps the severity of its previous report, so the gate keeps blocking. Only a new

@@ -3377,7 +3377,7 @@ def test_ci_token_scans_code_and_stores_a_report_without_secrets(secured, ci_tok
     assert "Sup3rSecret99" not in report.model_dump_json()
 
 
-def test_ci_token_scans_dependencies(secured, ci_token):
+def test_ci_token_scans_dependencies(secured, ci_token, triage):
     body = {
         "project": "shop-api",
         "files": [{"path": "requirements.txt", "content": "flask\n"}],
@@ -3393,6 +3393,13 @@ def test_ci_token_scans_dependencies(secured, ci_token):
     assert scan["vulnerability_check"] == "skipped_no_advisory_database"
     assert "components" not in scan and scan["hygiene"][0]["rule_id"].startswith("DEP-")
     assert services.get_report(result["saved_report"]["report_id"]).review_type == "dependency-scan"
+
+    # Issues marked false positive no longer block the next scan, saved or not, until expiry
+    for finding in services.get_report(result["saved_report"]["report_id"]).findings:
+        triage(finding.id, FindingStatus.FALSE_POSITIVE)
+    unsaved = body | {"save": False}
+    again = secured.post("/api/v1/ci/scan/deps", json=unsaved, headers=auth("ci")).json()
+    assert (again["blocked"], again["blocking_findings"]) == (False, 0)
 
     refused = secured.post(
         "/api/v1/ci/scan/deps", json=body | {"require_database": True}, headers=auth("ci")

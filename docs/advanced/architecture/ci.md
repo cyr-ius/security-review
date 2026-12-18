@@ -123,9 +123,9 @@ security-review-ci gate --project portal --fail-on high
    ([SARIF export](../reports/sarif.md)).
 3. `gate` decides: it fails (code `1`) while open findings reach `--fail-on`.
 
-The exit code of a scan counts every match above its own `--fail-on`, triage decisions
-ignored; only the gate takes into account the findings that a person accepted or marked as
-false positives. `|| [ $? -eq 1 ]` lets a scan that found something (code `1`) go on to the gate,
+The exit code of a scan counts the matches above its own `--fail-on`, except those of an issue
+that a person accepted or marked as a false positive in the project, until that decision
+expires (with or without `--save`); the gate decides on all the open findings of the project. `|| [ $? -eq 1 ]` lets a scan that found something (code `1`) go on to the gate,
 but still stops the job on an error (code `2`: Controller server unreachable, token refused...).
 Without it, the scans block by themselves, which is enough for a first test.
 

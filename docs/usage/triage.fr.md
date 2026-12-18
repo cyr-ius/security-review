@@ -67,7 +67,8 @@ titre : une revue et un scan des dépendances signalent une seule fois un paquet
 
 - Une **acceptation** ou un **faux positif** encore valide est repris, avec son motif, son
   approbateur et sa date d'expiration, de même que les commentaires et une criticité relevée.
-  La gate ne bloque pas de nouveau.
+  Ni la gate ni `scan-code` et `scan-deps` ne bloquent de nouveau ; le finding n'est compté ni
+  dans le niveau de risque ni dans les totaux du nouveau rapport.
 - Un finding **corrigé** qui revient est de nouveau **ouvert**.
 - Une revue (agent) qui signale le problème avec une **sévérité plus faible** ne la baisse pas :
   le finding garde la sévérité de son rapport précédent, et la gate continue de bloquer. Seul un
