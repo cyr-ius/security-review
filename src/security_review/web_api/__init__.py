@@ -59,6 +59,7 @@ from . import (
     ci_routes,
     connector_routes,
     engine_routes,
+    ide_routes,
     oauth_routes,
     opengrep_routes,
     report_routes,
@@ -143,6 +144,7 @@ for _domain in (
     connector_routes,
     oauth_routes,
     engine_routes,
+    ide_routes,
 ):
     api_router.include_router(_domain.router)
 
@@ -184,7 +186,8 @@ def resolve_ui_dir(configured: str | None) -> Path | None:
 def oauth_routes_of(issuer: str | None, settings: Settings | None = None) -> list[BaseRoute]:
     """Routes of the OAuth authorization server of the MCP clients (see oauth_server): those of
     the MCP SDK, at the root of the controller URL, its issuer. Every client is public (PKCE)
-    with the single ``mcp`` scope; registration and revocation are served.
+    with the scopes served (``mcp``, ``ide`` for the editors); registration and revocation are
+    served.
 
     Raises:
         ValueError: If the controller URL is unknown, or not https outside the loopback
@@ -199,10 +202,9 @@ def oauth_routes_of(issuer: str | None, settings: Settings | None = None) -> lis
     url = TypeAdapter(AnyHttpUrl, config=ConfigDict(url_preserve_empty_path=True)).validate_python(
         issuer
     )
-    scopes = [oauth_server.SCOPE]
-    registration = ClientRegistrationOptions(
-        enabled=True, valid_scopes=scopes, default_scopes=scopes
-    )
+    # mcp and/or ide (SECREVIEW_IDE_OAUTH_ENABLED); register_client gives the first by default
+    scopes = oauth_server.enabled_scopes(settings or get_settings()) or [oauth_server.SCOPE]
+    registration = ClientRegistrationOptions(enabled=True, valid_scopes=scopes)
     revocation = RevocationOptions(enabled=True)
     routes = create_auth_routes(
         oauth_server.OAuthProvider(issuer, settings),
@@ -242,7 +244,7 @@ class OAuthRoutes(BaseRoute):
     def current(self) -> list[BaseRoute] | None:
         """Routes of the effective settings, or None while the login is off."""
         settings = app_settings.effective_settings(get_settings())
-        if not settings.mcp_oauth_enabled:
+        if not oauth_server.enabled_scopes(settings):
             return None
         issuer = app_settings.controller_url()
         with self._lock:
@@ -257,7 +259,11 @@ class OAuthRoutes(BaseRoute):
                 self._routes, self._key, self._refused = None, None, (issuer, settings)
                 return None
             self._key, self._refused = (issuer, settings), None  # type: ignore[assignment]
-            logger.info("OAuth login of the MCP clients on for %s", settings.mcp_url)
+            logger.info(
+                "OAuth login on for %s (scopes: %s)",
+                settings.mcp_url or issuer,
+                " ".join(oauth_server.enabled_scopes(settings)),
+            )
             return self._routes
 
     def matches(self, scope: Scope) -> tuple[Match, Scope]:
@@ -332,6 +338,7 @@ def create_app(
     app.include_router(api_router)
     app.include_router(ci_routes.router)
     app.include_router(scan_routes.router)
+    app.include_router(ide_routes.router)
     # Outside api_router: the access token of a scan engine reaches these routes only
     app.include_router(engine_routes.engine_router)
     if settings.ci_client_download_enabled:
@@ -339,7 +346,7 @@ def create_app(
 
     app.state.oauth = OAuthRoutes()
     effective = app_settings.effective_settings(settings)
-    if effective.mcp_oauth_enabled:
+    if oauth_server.enabled_scopes(effective):
         # Invalid settings stop the start; those stored later are checked when they are stored
         oauth_routes_of(app_settings.controller_url(), effective)
     app.router.routes.append(app.state.oauth)

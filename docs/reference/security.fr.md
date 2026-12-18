@@ -27,7 +27,11 @@
   l'opérateur, signé par une
   [autorité de certification](../advanced/tls.md#autorite-de-certification). Il n'y a
   pas de limitation de débit. Chaque jeton porte un [rôle](../usage/tokens.md)
-  (`mcp`, `api`, `admin`, `ci`, `metrics`). Un jeton `api` ne porte que des droits du contrôle
+  (`mcp`, `api`, `admin`, `ci`, `metrics`). Le rôle `ide` n'est jamais stocké : il marque le
+  jeton d'accès OAuth d'un éditeur ([portée `ide`](../advanced/mcp-oauth.md#editeurs-portee-ide),
+  désactivée par défaut), qui n'atteint que `/api/v1/ide/*` (lecture des findings ouverts et du
+  gate des projets que lit son utilisateur, scan d'un fichier sans l'enregistrer), jamais le
+  serveur MCP ni une autre route ; un jeton `mcp` ou `ci` n'atteint jamais `/api/v1/ide/*`. Un jeton `api` ne porte que des droits du contrôle
   d'accès, lus à chaque requête : ceux de son utilisateur (jeton personnel, supprimé avec
   l'utilisateur, jamais renouvelé par un tiers, dont le nouveau secret porterait les droits de
   l'utilisateur) ou ceux de son rôle et ses droits par projet sur ses projets (jeton de rôle,

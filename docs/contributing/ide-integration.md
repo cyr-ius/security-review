@@ -303,13 +303,33 @@ authorization) and the consent page.
 
 ### Routes to add (target)
 
+**Status: done on the server side (M4).** Enabled by `SECREVIEW_IDE_OAUTH_ENABLED` (off by
+default, variable only); the OAuth routes are served when the MCP login or this one is on.
+See [OAuth login, editors](../advanced/mcp-oauth.md#editors-ide-scope).
+
 | Route | Roles | Effect |
 |---|---|---|
-| `GET /api/v1/ide/findings?project=&branch=&file=` | `ide`, web roles | Open findings, paginated, bounded by `SECREVIEW_MAX_LIST_LIMIT`, with the URL of the finding |
-| `POST /api/v1/ide/scan` | `ide`, web roles | Scan of a single file, never saved, bounded size |
+| `GET /api/v1/ide/findings?project=&branch=&file=&limit=&offset=` | `ide`, web roles | Open findings, paginated, bounded by `SECREVIEW_MAX_LIST_LIMIT`, with the URL of the finding (`url`: `/ui/findings/<id>`, relative) |
+| `GET /api/v1/ide/gate?project=&branch=&fail_on=` | `ide`, web roles | Gate, as `/api/v1/ci/gate`, restricted to the reports of the branch when given |
+| `POST /api/v1/ide/scan` | `ide`, web roles | Scan of a single file `{project, path, content, fail_on?}`, never saved, bounded size; answer of `/api/v1/ci/scan/code` |
 
-Each declares its response model in `web_api/schemas/ide.py`. The filter by branch and
-by file avoids downloading the whole SARIF of a large project.
+Each declares its response model in `web_api/schemas/ide.py` (the scan and gate reuse
+`CodeScanResult` and `GateResult`). The filter by branch and by file avoids downloading the
+whole SARIF of a large project.
+
+Choices made while implementing M4:
+
+- **OAuth parameters**: registration with `scope=ide` (or `mcp ide`); `/authorize` with
+  `scope=ide` and `resource=<controller URL>/api/v1/ide` (default resource of the scope when
+  left out); one scope per request; a scope and a resource of different kinds are refused
+  (`invalid_target`), a scope not served `invalid_scope`. The token answer gives
+  `"scope": "ide"`.
+- **Scope stored** on the request and the grant (`scope` column, migration `0059`).
+- **Role `ide`**: never a stored token; same projects as the user's (like `mcp`), no
+  permission; `ci`, `mcp` and `metrics` tokens are refused on `/api/v1/ide/*`.
+- **The scan takes no `language`**: the language is detected from `path`, as for
+  `/api/v1/ci/scan/code` (an extra field is ignored).
+- **`SECREVIEW_IDE_OAUTH_ENABLED` is a variable only**, without a switch in the web interface.
 
 ## The wrappers
 

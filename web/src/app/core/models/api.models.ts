@@ -526,10 +526,15 @@ export interface AuditQuery {
 }
 
 /** A pending OAuth request of an MCP client, shown by the consent screen. */
+/** Scope of an OAuth request or grant: MCP agent or editor. */
+export type OAuthScope = 'mcp' | 'ide';
+
 export interface OAuthPendingRequest {
   client_id: string;
   /** Chosen by the client itself: shown, never trusted. */
   client_name: string | null;
+  /** mcp: an MCP agent (MCP server); ide: an editor (/api/v1/ide routes). */
+  scope: OAuthScope;
   redirect_host: string;
   expires_at: string;
 }
@@ -592,6 +597,7 @@ export interface OAuthGrant {
   id: string;
   client_id: string;
   client_name: string | null;
+  scope: OAuthScope;
   created_at: string;
   last_used_at: string | null;
   expires_at: string;
