@@ -3,7 +3,8 @@
 L'extension VS Code et le plugin IntelliJ affichent dans l'éditeur, à la bonne ligne, les findings
 du [serveur Controller](../advanced/architecture/controller.md), sans agent IA. Tous deux lancent le
 même serveur de langage, `security-review-ci lsp`, et n'ajoutent que la partie éditeur (réglages,
-coffre du jeton, commandes, barre d'état).
+coffre du jeton, commandes, barre d'état). Leur code source est dans le dépôt
+[cyr-ius/security-review-ide](https://github.com/cyr-ius/security-review-ide).
 
 ## Ce que vous obtenez
 
@@ -124,6 +125,10 @@ Dans **Settings** (recherchez `Security Review`) ou dans le `settings.json` de l
 | Aucun finding, `secreview: 0` | Mauvais projet, aucun rapport sur cette branche ni sur la branche de repli, ou **Minimum severity** trop haute | Vérifiez **Project** et l'infobulle (branche affichée) ; ouvrez le projet dans l'interface web |
 | **Sign in** échoue | La connexion OAuth des clients MCP est désactivée, ou le serveur Controller est antérieur à la 14.3.0 | Utilisez un jeton `ci` personnel, ou demandez à l'administrateur ([connexion OAuth, éditeurs](../advanced/mcp-oauth.md#editeurs-portee-ide)) |
 | Rien après un enregistrement | **Scan on save** est désactivé, le fichier est hors de l'espace de travail, ignoré par git, d'un type non pris en charge ou trop gros, ou le serveur Controller est occupé (scans suspendus le temps demandé) | Activez **Scan on save**, ou lancez **Security Review: Scan current file** |
+
+Un problème de l'extension ou du plugin eux-mêmes se signale dans les
+[issues de cyr-ius/security-review-ide](https://github.com/cyr-ius/security-review-ide/issues) ;
+un problème de findings, de scan ou du serveur Controller dans celles de Security Review.
 
 ## Ce qui quitte le poste
 
