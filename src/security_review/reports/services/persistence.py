@@ -44,7 +44,7 @@ from ...storage.models import (
 )
 from ...storage.project_names import normalize_project
 from ...storage.projects import ensure_project
-from .. import coverage
+from .. import coverage, policies
 from ..sarif import issue_fingerprint
 from .core import (
     NotFoundError,
@@ -190,19 +190,37 @@ def _match_occurrences(
     return pairs, recurring, carried, kept
 
 
-def count_blocking(project: str, findings: list[FindingCreate], fail_on: Severity) -> int:
-    """Count the findings of a scan that reach ``fail_on``, leaving out those whose issue a
-    person dismissed (false positive, acceptance) and whose decision has not expired: the
-    verdict of a CI scan, saved or not. Read-only; the severity a person raised is counted."""
+def scan_verdict(project: str, findings: list[FindingCreate], fail_on: Severity | None) -> dict:
+    """Verdict of a CI scan, saved or not: the findings of the scan judged by the security
+    policy of the project and the ``fail_on`` threshold, as the gate does (see
+    evaluate_gate), leaving out those whose issue a person dismissed (false positive,
+    acceptance) and whose decision has not expired. Read-only; the severity a person raised is
+    counted, and an issue already reported keeps its first occurrence date (``max_age_days``).
+    """
+    project = normalize_project(project)
     rows = [_sanitize_finding(item, get_settings().max_content_chars) for item in findings]
+    now = utcnow()
     with session_scope() as session:
-        _match_occurrences(session, normalize_project(project), rows, utcnow(), from_scan=True)
-    threshold = SEVERITY_RANK[fail_on]
-    return sum(
-        1
-        for row in rows
-        if row.status not in DISMISSED_STATUSES and SEVERITY_RANK[row.severity] >= threshold
-    )
+        _match_occurrences(session, project, rows, now, from_scan=True)
+        applied = policies.applied_policy(session, project)
+    reference, rules = applied if applied is not None else (None, None)
+    if rules is None and fail_on is None:
+        fail_on = Severity.HIGH
+    items = [
+        policies.PolicyItem(
+            index, row.severity, row.category, row.cwe, row.rule_id, row.first_seen_at or now
+        )
+        for index, row in enumerate(rows)
+        if row.status not in DISMISSED_STATUSES
+    ]
+    violations, blocking = policies.evaluate(rules, items, fail_on, now)
+    return {
+        "fail_on": fail_on.value if fail_on is not None else None,
+        "policy": reference,
+        "blocked": bool(blocking),
+        "blocking_findings": len(blocking),
+        "violations": violations,
+    }
 
 
 def _supersede(session: Session, pairs: list[tuple[Finding, Finding]]) -> None:

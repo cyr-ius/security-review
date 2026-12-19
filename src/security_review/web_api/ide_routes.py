@@ -103,7 +103,7 @@ async def ide_findings(
 async def ide_gate(
     project: ProjectQuery,
     identity: IdeIdentity,
-    fail_on: Severity = Severity.HIGH,
+    fail_on: Severity | None = None,
     branch: BranchQuery = None,
 ) -> GateResult:
     """Security gate of a project, as /api/v1/ci/gate, optionally on the reports of ``branch``."""

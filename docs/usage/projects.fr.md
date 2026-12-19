@@ -47,6 +47,12 @@ droits dans **Utilisateurs** ou dans la correspondance.
 
 ![Les membres d'un projet](../assets/screenshots/project-members.png)
 
+## Politique de sécurité
+
+Une personne avec `policies.manage` affecte une [politique de sécurité](../review/policies.md) au
+projet sur sa page : sa [gate](../review/gate.md) l'applique alors. Sans politique affectée, le
+projet suit la politique par défaut, s'il y en a une.
+
 ## Création d'un projet
 
 Si vous avez la permission `projects.create`, le bouton **Nouveau projet** apparaît sur la page

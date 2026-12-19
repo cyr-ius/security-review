@@ -141,7 +141,7 @@ error is hidden from it.
 | Tool | Type | Parameters | Returns |
 |---|---|---|---|
 | `get_project_security_posture` | read-only | `project` | Open findings by severity, worst open severity and total, both without the `info` findings, counted in `open_observations` |
-| `check_project_gate` | read-only | `project`, `fail_on` (`high` by default), `report_id` (optional) | `passed` false while an open finding reaches `fail_on` ([gate](../../review/gate.md)) |
+| `check_project_gate` | read-only | `project`, `fail_on` (optional), `report_id` (optional) | `passed` false while an open finding reaches `fail_on` or breaks the [security policy](../../review/policies.md); `policy`, `violations` ([gate](../../review/gate.md)) |
 | `export_sarif` | read-only | `report_id` **or** `project`, `include_resolved` (`false` by default) | A SARIF 2.1.0 log; for a project, each finding once (latest report) |
 | `get_trend_report` | read-only | `project`, `days` (1 to 1,095, `90` by default), `granularity` (`day`, `week` by default, `month`), `format` | New and fixed findings, open backlog, risk score, MTTR |
 

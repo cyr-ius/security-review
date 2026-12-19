@@ -46,6 +46,12 @@ themselves or by an [OIDC mapping](sso.md#oidc-mappings), are listed apart, unde
 
 ![The members of a project](../assets/screenshots/project-members.png)
 
+## Security policy
+
+A person with `policies.manage` assigns a [security policy](../review/policies.md) to the project
+on its page: its [gate](../review/gate.md) then applies it. Without one, the project follows the
+default policy, if there is one.
+
 ## Creating a project
 
 With the `projects.create` permission, the **New project** button shows on the **Projects**

@@ -59,6 +59,8 @@ class Permission(StrEnum):
     PROJECTS_DELETE = "projects.delete"
     # Join an existing project, to review it, when the MCP agent requests it (see request_project)
     PROJECTS_AUTOJOIN = "projects.autojoin"
+    # Security policies and the policy of each project: they decide what blocks the gates
+    POLICIES_MANAGE = "policies.manage"
 
 
 # Per-project permissions: given with a project (or every project), never by a role; the others

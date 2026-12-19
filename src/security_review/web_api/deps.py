@@ -265,6 +265,7 @@ UsersManager = Annotated[Identity, Depends(require(Permission.USERS_MANAGE))]
 AuditReader = Annotated[Identity, Depends(require(Permission.AUDIT_READ))]
 ProjectCreator = Annotated[Identity, Depends(require(Permission.PROJECTS_CREATE))]
 ProjectDeleter = Annotated[Identity, Depends(require(Permission.PROJECTS_DELETE))]
+PoliciesManager = Annotated[Identity, Depends(require(Permission.POLICIES_MANAGE))]
 
 
 def in_scope(identity: Identity, project: str) -> bool:

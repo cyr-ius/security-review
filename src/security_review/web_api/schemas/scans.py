@@ -21,6 +21,7 @@ from ...storage.models import (
     Severity,
 )
 from ...storage.project_names import ProjectName
+from .policies import PolicyRef, PolicyViolation
 from .settings import AdvisoryDatabase
 
 # ── Pipeline scans (security-review-ci scan-code and scan-deps) ─────────────
@@ -51,7 +52,9 @@ class ScanRequest(BaseModel):
     """Fields shared by the scan requests: project, threshold and report to store."""
 
     project: ProjectName
-    fail_on: Severity = Severity.HIGH
+    # Threshold on top of the security policy of the project (None: the policy alone, high
+    # without a policy)
+    fail_on: Severity | None = None
     # Store the result as a report of the project
     save: bool = False
     repository: str | None = Field(default=None, max_length=500)
@@ -236,11 +239,14 @@ class CodeScanFile(BaseModel):
 
 
 class ScanVerdict(BaseModel):
-    """Verdict of a scan at the requested threshold, and the report stored with ``save``."""
+    """Verdict of a scan (security policy of the project and requested threshold), and the
+    report stored with ``save``."""
 
-    fail_on: Severity
+    fail_on: Severity | None
+    policy: PolicyRef | None
     blocked: bool
     blocking_findings: int
+    violations: list[PolicyViolation]
     saved_report: SavedReport | None
 
 

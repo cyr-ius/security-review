@@ -48,6 +48,9 @@ import {
   ProjectFindingPage,
   ProjectFindingQuery,
   PendingProject,
+  ProjectPolicy,
+  SecurityPolicy,
+  SecurityPolicyWrite,
   Permission,
   PendingProjectApproved,
   ProjectAutojoin,
@@ -872,6 +875,38 @@ export class ApiService {
 
   deleteRole(id: number): Observable<void> {
     return this.http.delete<void>(`${API_URL}/roles/${id}`);
+  }
+
+  /** The security policies (policies.manage), the default one first. */
+  policies(): Observable<SecurityPolicy[]> {
+    return this.http.get<SecurityPolicy[]>(`${API_URL}/policies`);
+  }
+
+  createPolicy(policy: SecurityPolicyWrite): Observable<SecurityPolicy> {
+    return this.http.post<SecurityPolicy>(`${API_URL}/policies`, policy);
+  }
+
+  updatePolicy(id: number, policy: SecurityPolicyWrite): Observable<SecurityPolicy> {
+    return this.http.put<SecurityPolicy>(`${API_URL}/policies/${id}`, policy);
+  }
+
+  deletePolicy(id: number): Observable<void> {
+    return this.http.delete<void>(`${API_URL}/policies/${id}`);
+  }
+
+  /** The policy that applies to a project. */
+  projectPolicy(project: string): Observable<ProjectPolicy> {
+    return this.http.get<ProjectPolicy>(
+      `${API_URL}/projects/${encodeURIComponent(project)}/policy`,
+    );
+  }
+
+  /** Assign a policy to a project (null: the default policy). */
+  setProjectPolicy(project: string, policyId: number | null): Observable<ProjectPolicy> {
+    return this.http.put<ProjectPolicy>(
+      `${API_URL}/projects/${encodeURIComponent(project)}/policy`,
+      { policy_id: policyId },
+    );
   }
 
   /** The OIDC mappings of the roles claim, with the OIDC settings that use them and the

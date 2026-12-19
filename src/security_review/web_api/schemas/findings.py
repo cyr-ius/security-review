@@ -17,6 +17,7 @@ from ...storage.models import (
 )
 from ...storage.project_names import ProjectName
 from .common import Granularity
+from .policies import PolicyRef, PolicyViolation
 
 # ── Projects, reports and findings ───────────────────────────────────────────
 
@@ -319,13 +320,18 @@ class Trend(BaseModel):
 
 
 class GateResult(BaseModel):
-    """Security gate of a project: ``passed`` is false while open findings reach ``fail_on``."""
+    """Security gate of a project: ``passed`` is false while its open findings break its
+    security policy or reach ``fail_on``."""
 
     project: str
     report_id: int | None
-    fail_on: Severity
+    # Threshold applied on top of the policy (None: the policy alone)
+    fail_on: Severity | None
+    # Policy that judged the gate (None: none, the threshold alone)
+    policy: PolicyRef | None
     passed: bool
     blocking_findings: int
+    violations: list[PolicyViolation]
     open_findings_by_severity: dict[str, int]
     # Decisions at or above fail_on that expire within expiry_warning_days: they block again then
     expiring_soon: int

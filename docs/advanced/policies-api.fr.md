@@ -1,0 +1,59 @@
+# Politiques de sécurité par l'API REST
+
+Les [politiques de sécurité](../review/policies.md) se gèrent par l'API REST du serveur
+Controller (`/api/v1`). Lire et écrire une politique demande la permission `policies.manage`, et
+une écriture n'est possible que pour un utilisateur connecté à l'interface web, jamais avec un
+jeton Bearer.
+
+## Limites
+
+| Élément | Limite |
+|---|---|
+| Politiques | 100 |
+| Nom | 100 caractères, unique (sans tenir compte de la casse : `409` s'il est pris) |
+| Description | 500 caractères |
+| `blocked_categories`, `blocked_cwes`, `blocked_rule_ids` | 100 entrées de 60 caractères |
+| `max_age_days` | 1 à 3650 |
+
+Une CWE s'écrit `CWE-89` ; `89` et `cwe-89` sont acceptés. Une politique au plus est la politique
+par défaut (`is_default`) : en marquer une autre remplace la précédente.
+
+## Politiques
+
+| Appel | Action |
+|---|---|
+| `GET /api/v1/policies` | Liste les politiques |
+| `POST /api/v1/policies` | Crée une politique |
+| `GET /api/v1/policies/{id}` | Lit une politique |
+| `PUT /api/v1/policies/{id}` | Remplace une politique |
+| `DELETE /api/v1/policies/{id}` | Supprime une politique : ses projets reviennent à la politique par défaut |
+
+```bash
+curl -X POST https://secreview.example.com/api/v1/policies \
+  -H 'Content-Type: application/json' -b cookies.txt -d '{
+  "name": "Production",
+  "description": "Internet-facing services",
+  "is_default": false,
+  "rules": {
+    "code": {"max_open": {"critical": 0, "high": 0, "medium": 10}, "max_age_days": {"medium": 90}},
+    "dependencies": {"max_open": {"critical": 0}, "max_age_days": {"high": 30}},
+    "blocked_categories": ["secret"],
+    "blocked_cwes": ["CWE-89"],
+    "blocked_rule_ids": []
+  }
+}'
+```
+
+## Politique d'un projet
+
+| Appel | Action |
+|---|---|
+| `GET /api/v1/projects/{project}/policy` | Lit la politique d'un projet (tout lecteur du projet) : `{"project", "assigned", "policy"}` ; `assigned` est faux quand le projet suit la politique par défaut |
+| `PUT /api/v1/projects/{project}/policy` | Affecte une politique : corps `{"policy_id": 3}`, ou `{"policy_id": null}` pour la politique par défaut |
+
+## Audit et base de données
+
+`policy.created`, `policy.updated` (avec les règles avant et après), `policy.deleted` et
+`project.policy_changed` sont enregistrés dans le [journal d'audit](audit-log.md). Les politiques
+sont stockées dans la table `securitypolicy` et la colonne `project.policy_id`, créées par la
+révision Alembic `0060` ([base de données](database.md)).

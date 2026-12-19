@@ -1122,11 +1122,16 @@ def check_project_gate(
     ctx: Context,
     project: ProjectName,
     fail_on: Annotated[
-        Severity, Field(description="Lowest severity that blocks (default: high)")
-    ] = Severity.HIGH,
+        Severity | None,
+        Field(
+            description="Lowest severity that blocks, on top of the security policy of the "
+            "project (default: the policy alone; high without a policy)"
+        ),
+    ] = None,
     report_id: Annotated[int | None, Field(description="Check one report only")] = None,
 ) -> dict:
-    """Security gate: `passed` is false while an open finding reaches the `fail_on` severity."""
+    """Security gate: `passed` is false while the open findings break the security policy of
+    the project or reach `fail_on`; `violations` names each broken rule."""
     allowed = _caller_projects(ctx)
     services.check_project_scope(allowed, project)
     if report_id is not None:

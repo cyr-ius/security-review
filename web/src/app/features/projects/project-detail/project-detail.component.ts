@@ -10,6 +10,7 @@ import { ProjectFinding, SEVERITIES, Severity, Trend } from '../../../core/model
 import { ApiService, saveBlob } from '../../../core/services/api.service';
 import { AuthService } from '../../../core/services/auth.service';
 import { ProjectCodebaseReviewComponent } from '../project-codebase-review/project-codebase-review.component';
+import { ProjectPolicyComponent } from '../project-policy/project-policy.component';
 import { ProjectMembersComponent } from '../project-members/project-members.component';
 import { RefreshButtonComponent } from '../../../shared/components/refresh-button/refresh-button.component';
 import { SeverityBadgeComponent } from '../../../shared/components/severity-badge/severity-badge.component';
@@ -51,6 +52,7 @@ const TOP_OPEN_FINDINGS = 20;
     DatePipe,
     DecimalPipe,
     ProjectCodebaseReviewComponent,
+    ProjectPolicyComponent,
     ProjectMembersComponent,
     CwePieComponent,
     RefreshButtonComponent,

@@ -1,0 +1,29 @@
+.policy-dialog {
+  inline-size: min(60rem, calc(100vw - 2rem));
+  max-block-size: calc(100dvh - 2rem);
+  padding: 0;
+  border: 0;
+  border-radius: var(--bs-border-radius-lg);
+  background: transparent;
+  color: var(--bs-body-color);
+}
+
+.policy-dialog::backdrop {
+  background: var(--app-backdrop);
+}
+
+.policy-editor {
+  max-block-size: calc(100dvh - 2rem);
+}
+
+.policy-editor .card-body {
+  overflow-y: auto;
+}
+
+.policy-name {
+  min-width: 14rem;
+}
+
+.policy-limit {
+  max-width: 8rem;
+}

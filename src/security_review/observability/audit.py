@@ -131,6 +131,11 @@ class AuditAction(StrEnum):
     SCAN_ENGINE_REVOKED = "scan_engine.revoked"
     SCAN_ENGINE_LEFT = "scan_engine.left"
     SCAN_ENGINE_EXPIRED = "scan_engine.expired"
+    # Security policies (see reports.policies) and the policy of a project
+    POLICY_CREATED = "policy.created"
+    POLICY_UPDATED = "policy.updated"
+    POLICY_DELETED = "policy.deleted"
+    PROJECT_POLICY_CHANGED = "project.policy_changed"
 
 
 def user_actor(username: str) -> str:

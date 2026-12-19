@@ -1,0 +1,80 @@
+# Security policies
+
+A **security policy** defines the risk a project may carry before its [gate](gate.md) fails: how
+many open findings it tolerates, for how long, and which findings never pass. One policy
+applies to several projects, so that every team is judged by the same rules.
+
+A person with the [`policies.manage`](../usage/access-control.md#permissions) permission creates
+the policies in the **Security policies** page of the web interface and assigns one to each project (on
+the [page of the project](../usage/projects.md#security-policy)). Marking one policy as the
+**default** policy (at most one) applies it to every project that has none.
+
+## Rules of a policy
+
+The rules are set separately for the **code** (every finding whose category is not
+`dependency`) and for the **dependencies** (category `dependency`):
+
+| Rule | Meaning |
+|---|---|
+| `max_open` | Most open findings tolerated for each severity (`critical`, `high`, `medium`, `low`, `info`). Empty: no limit; `0`: none tolerated. Above the limit, the gate blocks and lists every finding of that severity |
+| `max_age_days` | Most days a finding of a severity may stay open (1 to 3650), counted from its first occurrence, kept across the reports. An older finding blocks: it is a deadline to fix (SLA) |
+
+Whatever the severity, three more lists block on any open finding that matches them:
+
+| Rule | Example |
+|---|---|
+| `blocked_categories` | `secret` |
+| `blocked_cwes` | `CWE-89` (`89` and `cwe-89` are accepted) |
+| `blocked_rule_ids` | `PY-004` |
+
+A policy holds at most 100 entries of 60 characters per list. The findings that a person
+[accepted or marked as a false positive](../usage/triage.md) do not count, until the decision
+expires, as for the gate itself.
+
+```json
+{
+  "name": "Production",
+  "description": "Internet-facing services",
+  "is_default": false,
+  "rules": {
+    "code": {"max_open": {"critical": 0, "high": 0, "medium": 10}, "max_age_days": {"medium": 90}},
+    "dependencies": {"max_open": {"critical": 0}, "max_age_days": {"high": 30}},
+    "blocked_categories": ["secret"],
+    "blocked_cwes": ["CWE-89"],
+    "blocked_rule_ids": []
+  }
+}
+```
+
+This policy tolerates no critical or high finding in the code, at most ten medium findings, none
+older than 90 days, no critical vulnerable dependency, no high one older than 30 days, and
+blocks any secret and any SQL injection (CWE-89).
+
+## Policy of a project
+
+The gate of a project applies its own policy, else the **default** policy. Without any policy,
+the gate keeps its threshold `high`: a policy **replaces** that default threshold. Deleting a
+policy sends its projects back to the default policy.
+
+The gate and the verdict of the pipeline scans apply the policy: `security-review-ci gate`,
+`scan-code` and `scan-deps`, the MCP tool `check_project_gate` and the editors
+([details](gate.md#answer-of-the-gate)). The exit code stays `0` (passes), `1` (blocked) or `2`
+(error).
+
+## With `--fail-on`
+
+`--fail-on` is optional. When given, it applies **on top of** the policy: it can only make the gate
+stricter, never looser.
+
+| Policy | `--fail-on` | Threshold applied |
+|---|---|---|
+| none | not given | `high` |
+| none | `medium` | `medium` |
+| yes | not given | the policy alone |
+| yes | `critical` | the policy, and no open critical finding |
+
+An older `security-review-ci` always sends `--fail-on high`: with a policy, that adds the
+threshold `high` to it. Upgrade the client, or the pipeline keeps blocking on `high`.
+
+The REST API of the policies is in [Security policies through the REST API](../advanced/policies-api.md);
+the changes are recorded in the [audit log](../advanced/audit-log.md).

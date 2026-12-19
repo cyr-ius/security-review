@@ -166,11 +166,9 @@ def scan_content(content: str, language: str) -> dict:
     }
 
 
-def blocking_count(result: dict, fail_on: Severity, project: str | None = None) -> int:
-    """Count the matches whose severity reaches the threshold; with ``project``, leave out the
-    issues a person dismissed (false positive, acceptance) until their decision expires."""
-    if project is not None:
-        return services.count_blocking(project, to_findings(result), fail_on)
+def blocking_count(result: dict, fail_on: Severity) -> int:
+    """Count the matches whose severity reaches the threshold (without a project: see
+    services.scan_verdict for the verdict of a project scan)."""
     threshold = SEVERITY_RANK[fail_on]
     return sum(
         1

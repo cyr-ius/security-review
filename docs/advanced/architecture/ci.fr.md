@@ -128,7 +128,7 @@ security-review-ci gate --project portal --fail-on high
    ([Scan de tout le dépôt](../../review/analysis/code-scan.md), [Analyse des dépendances](../../review/analysis/dependencies.md#scan-dans-un-pipeline-security-review-ci-scan-deps)).
 2. `sarif` télécharge les findings ouverts du projet, pour le code scanning de la plateforme
    ([Export SARIF](../reports/sarif.md)).
-3. `gate` décide : elle échoue (code `1`) tant que des findings ouverts atteignent `--fail-on`.
+3. `gate` décide : elle échoue (code `1`) tant que des findings ouverts enfreignent la [politique de sécurité](../../review/policies.md) du projet ou atteignent `--fail-on`, facultatif et ajouté à la politique (`high` sans politique).
 
 Le code de sortie d'un scan compte les correspondances au-dessus de son propre `--fail-on`, sauf
 celles d'un problème qu'une personne a accepté ou marqué comme faux positif dans le projet,

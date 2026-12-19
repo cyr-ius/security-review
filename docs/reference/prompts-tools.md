@@ -94,7 +94,7 @@ developer and offers to fix them once the current task is done, never without th
 | `decide_finding_status` | **Local mode (stdio) only**: applies a triage decision the developer stated in the conversation, once they confirm it in the host ([decision of the developer in local mode](#decision-of-the-developer-in-local-mode)) |
 | `propose_opengrep_rule` | **Proposes** an [OpenGrep rule](../review/analysis/opengrep.md#rules-proposed-by-agents) for a vulnerable pattern the scan missed; installed only once a person approves it |
 | `get_project_security_posture` | Open findings by severity, `info` observations counted apart (useful as a CI safeguard) |
-| `check_project_gate` | CI gate: `passed` is false while an **open** finding reaches the `fail_on` threshold |
+| `check_project_gate` | CI gate: `passed` is false while an **open** finding reaches the optional `fail_on` threshold or breaks the [security policy](../review/policies.md) of the project; returns `policy` and `violations` |
 | `export_sarif` | SARIF 2.1.0 export of a report or a project |
 | `export_findings_report` | Current findings of a project as one Markdown document (`detail`: `compact` by default, one line per finding, or `full`), shown to the developer or written by the agent to `SECURITY_REPORT.md` ([findings report](../getting-started/stdio.md#findings-report-security_reportmd)) |
 | `get_trend_report` | Trend of a project: new / fixed, backlog, risk score, MTTR |
