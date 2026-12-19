@@ -50,7 +50,7 @@ A page is missing? You do not hold its permission: ask an administrator (see
     `#report:` or `#finding:` (`#R`, `#F`) per search; the rest of the text is searched. An unknown filter
     value (`sev:urgent`) is searched as text. A project name typed in full comes first. The
     findings need `reports.read`.
-- At the end of the menu: **About** (version, links, status of the Controller server). Your name,
+- At the bottom of the menu, always visible: **About** (version, links, status of the Controller server). Your name,
   at the right of the top bar, opens **My account** and **Log out**. **My account** holds the password, the personal tokens and the **Display** card: language (English,
   French, Spanish), visual identity (**Cobalt**, the default, or **Classic**: palette, fonts and
   logo) and theme (automatic, light, dark). The language only changes the interface: the language
@@ -83,7 +83,7 @@ A page is missing? You do not hold its permission: ask an administrator (see
 | Page | What for |
 |---|---|
 | **Findings** (**Findings to review**) | Every open finding of a project or of every project, once each, worst first: this is where you triage (a finding also opens at [`/ui/findings/<id>`](triage.md#opening-a-finding-directly)). The search field (title, rule, CWE, file path, description, project, branch, token of the report, and its author for a manager of the users or tokens, `#report:<number>` for the findings of one report, as in the global search, `#R<number>` for the same, `#F<number>` alone for one finding, `#PY-004` alone for the findings of one rule, a `*` at the end for the numbers or ids starting so (`#F1*`, `#AI*`), and the filters `project:`, `sev:`, `status:` (which replaces the status filter), `date:` and `author:`, as the findings listed on the page of a project link to it) narrows the list; the status, severity and review type filters accept several values; **With a proposal only** keeps the findings an agent proposed a status for. The [advisories of one vulnerable dependency](../review/analysis/dependencies.md#reading-the-result) are folded in one card, whose box selects them all for a bulk decision |
-| **Risk acceptances** | The accepted risks, with their expiry date, filtered by state and severity (several values each) |
+| **Risk acceptances** | The accepted risks, with their expiry date, filtered by project, state and severity (several values each) |
 | **Reports**, **Report** | Every saved review, filtered by one or several projects and risk levels (the search also reads `#R12`, `#R1*`, `project:`, `sev:`, `date:` and `author:`), and its detail: summary, [review coverage](../reference/prompts-tools.md#review-coverage), related reports of a codebase review, scanned files of a [code](../review/analysis/code-scan.md) or [dependency](../review/analysis/dependencies.md) scan, findings (searched by text, filtered by severity and status, the advisories of one vulnerable dependency grouped), Markdown and SARIF download |
 
 **Reference**, edited by the administrators (**Export** and **Import** exchange the rules, checklists and standards as TOML files)

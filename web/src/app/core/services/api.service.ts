@@ -695,8 +695,9 @@ export class ApiService {
   /** Accepted risks of a project (or of every project), expired ones included. */
   riskAcceptances(query: RiskAcceptanceQuery): Observable<RiskAcceptancePage> {
     let params = new HttpParams().set('limit', query.limit).set('offset', query.offset);
-    if (query.project) {
-      params = params.set('project', query.project);
+    const projects = typeof query.project === 'string' ? [query.project] : (query.project ?? []);
+    for (const project of projects) {
+      params = params.append('project', project);
     }
     return this.http.get<RiskAcceptancePage>(`${API_URL}/risk-acceptances`, { params });
   }

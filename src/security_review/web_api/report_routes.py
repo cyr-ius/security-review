@@ -422,16 +422,19 @@ async def project_finding(finding_id: int, identity: CurrentIdentity) -> Project
 @router.get("/risk-acceptances")
 async def risk_acceptances(
     identity: CurrentIdentity,
-    project: Annotated[ProjectName | None, Query()] = None,
+    project: Annotated[
+        list[Annotated[str, StringConstraints(max_length=MAX_RAW_PROJECT_CHARS)]] | None,
+        Query(max_length=MAX_FILTER_PROJECTS),
+    ] = None,
     limit: Annotated[int, Query(ge=1)] = 100,
     offset: Annotated[int, Query(ge=0)] = 0,
 ) -> RiskAcceptancePage:
     """Accepted risks of a project (or of every project in the scope of the caller), expired
-    ones included, nearest expiry first. limit is capped by SECREVIEW_MAX_LIST_LIMIT."""
-    if project is not None:
-        scoped_project(identity, project)
+    ones included, nearest expiry first. ``project`` may be repeated (any of the values
+    matches). limit is capped by SECREVIEW_MAX_LIST_LIMIT."""
+    names = [scoped_project(identity, name) for name in project or [] if name]
     return await run_in_threadpool(
-        services.list_risk_acceptances, project, identity.projects, limit, offset
+        services.list_risk_acceptances, names, identity.projects, limit, offset
     )
 
 

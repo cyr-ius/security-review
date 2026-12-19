@@ -2515,6 +2515,17 @@ def test_risk_acceptances_and_their_append_only_comments(secured, web_sessions, 
         "/api/v1/risk-acceptances", params={"project": "shop-api"}, headers=auth("reader")
     ).json()
     assert [(row["id"], row["expired"]) for row in page["acceptances"]] == [(finding_id, False)]
+    # The project filter may be repeated (any of the projects matches)
+    page = secured.get(
+        "/api/v1/risk-acceptances",
+        params=[("project", "Billing"), ("project", "shop-api")],
+        headers=auth("reader"),
+    ).json()
+    assert (page["project"], page["total"]) == (None, 1)
+    page = secured.get(
+        "/api/v1/risk-acceptances", params={"project": "billing"}, headers=auth("reader")
+    ).json()
+    assert (page["project"], page["total"]) == ("billing", 0)
     url = f"/api/v1/findings/{finding_id}/comments"
 
     # Only a person logged in with the triage permission comments, never a bearer token

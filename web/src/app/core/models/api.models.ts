@@ -1086,7 +1086,10 @@ export interface RiskAcceptance extends ProjectFinding {
   comments_total: number;
 }
 
-/** GET /api/v1/risk-acceptances: one page of the accepted risks (project null: every project). */
+/**
+ * GET /api/v1/risk-acceptances: one page of the accepted risks (project null: every project or
+ * several of them).
+ */
 export interface RiskAcceptancePage {
   project: string | null;
   total: number;
@@ -1095,8 +1098,8 @@ export interface RiskAcceptancePage {
 
 /** Query of GET /api/v1/risk-acceptances. */
 export interface RiskAcceptanceQuery {
-  /** Omitted: the acceptances of every project in the scope of the caller. */
-  project?: string;
+  /** Omitted or empty: the acceptances of every project in the scope of the caller. */
+  project?: string | readonly string[];
   limit: number;
   offset: number;
 }
