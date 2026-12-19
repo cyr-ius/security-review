@@ -71,7 +71,9 @@ politique : cette carte est grisée et inutilisée. Les prompts, `get_review_che
 
 La gate d'un projet applique sa propre politique, sinon la politique **par défaut**. Sans aucune
 politique, la gate garde son seuil `high` : une politique **remplace** ce seuil par défaut.
-Supprimer une politique renvoie ses projets à la politique par défaut.
+Supprimer une politique renvoie ses projets à la politique par défaut. Un projet peut aussi avoir
+sa politique [surchargée pour lui seul](../usage/projects.md#politique-de-securite) : ces règles
+jugent alors sa gate et fixent ses findings à corriger.
 
 La gate et le verdict des scans de pipeline appliquent la politique : `security-review-ci gate`,
 `scan-code` et `scan-deps`, l'outil MCP `check_project_gate` et les éditeurs

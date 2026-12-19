@@ -117,6 +117,7 @@ from .policies import (  # noqa: F401
     PolicyRef,
     PolicyViolation,
     ProjectPolicy,
+    ProjectPolicyOverride,
     ProjectPolicyUpdate,
     SecurityPolicy,
     SecurityPolicyWrite,

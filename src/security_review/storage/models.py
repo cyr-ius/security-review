@@ -773,6 +773,9 @@ class Project(SQLModel, table=True):
     # Security policy that judges the gate of the project (see reports.policies); None: the
     # default policy, if any
     policy_id: int | None = Field(default=None, foreign_key="securitypolicy.id", index=True)
+    # Rules of the policy overridden for this project only (JSON of policies.PolicyRules); None:
+    # the rules of its policy. Ignored while no policy applies to the project
+    policy_rules: str | None = Field(default=None)
 
 
 class SecurityPolicy(SQLModel, table=True):

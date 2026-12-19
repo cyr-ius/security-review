@@ -51,16 +51,25 @@ curl -X POST https://secreview.example.com/api/v1/policies \
 
 | Appel | Action |
 |---|---|
-| `GET /api/v1/projects/{project}/policy` | Lit la politique d'un projet (tout lecteur du projet) : `{"project", "assigned", "policy"}` ; `assigned` est faux quand le projet suit la politique par défaut |
-| `PUT /api/v1/projects/{project}/policy` | Affecte une politique : corps `{"policy_id": 3}`, ou `{"policy_id": null}` pour la politique par défaut |
+| `GET /api/v1/projects/{project}/policy` | Lit la politique d'un projet (tout lecteur du projet) : `{"project", "assigned", "policy", "override"}` ; `assigned` est faux quand le projet suit la politique par défaut, `override` contient les règles surchargées pour le projet (`null` : celles de la politique) |
+| `PUT /api/v1/projects/{project}/policy` | Affecte une politique : corps `{"policy_id": 3}`, ou `{"policy_id": null}` pour la politique par défaut ; un changement supprime la surcharge du projet |
+| `PUT /api/v1/projects/{project}/policy/override` | Surcharge les règles de la politique pour ce projet seul : corps `{"rules": {...}}` (mêmes règles qu'une politique) ; `422` quand aucune politique ne s'applique au projet |
+| `DELETE /api/v1/projects/{project}/policy/override` | Revient aux règles de la politique |
 | `GET /api/v1/projects/{project}/gate` | Gate d'un projet, pour tout lecteur du projet : la réponse de la [gate du pipeline](../review/gate.md#reponse-de-la-gate) sans `fail_on` (`passed`, `policy`, `violations`...) |
+
+La surcharge et sa suppression demandent `policies.manage` et une session web, comme
+l'affectation. La gate répond alors `"policy": {"id", "name", "overridden": true}`. Une surcharge
+est ignorée tant qu'aucune politique ne s'applique au projet (ni politique par défaut, ni politique
+affectée).
 
 `GET /api/v1/projects` donne à chaque projet `gate_passed`, `gate_blocking_findings` et
 `gate_policy` (nom de la politique, `null` pour le seuil `high`), sans les règles enfreintes.
 
 ## Audit et base de données
 
-`policy.created`, `policy.updated` (avec les règles avant et après), `policy.deleted` et
-`project.policy_changed` sont enregistrés dans le [journal d'audit](audit-log.md). Les politiques
-sont stockées dans la table `securitypolicy` et la colonne `project.policy_id`, créées par la
-révision Alembic `0060` ([base de données](database.md)).
+`policy.created`, `policy.updated` (avec les règles avant et après), `policy.deleted`,
+`project.policy_changed` et `project.policy_overridden` (avec les règles avant et après) sont
+enregistrés dans le [journal d'audit](audit-log.md). Les politiques sont stockées dans la table
+`securitypolicy` et la colonne `project.policy_id`, créées par la révision Alembic `0060`, et les
+surcharges dans la colonne `project.policy_rules`, créée par la révision `0061`
+([base de données](database.md)).

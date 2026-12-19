@@ -21,6 +21,7 @@ from .schemas import (
     FallbackFixSeverity,
     FixSeverityUpdate,
     ProjectPolicy,
+    ProjectPolicyOverride,
     ProjectPolicyUpdate,
     SecurityPolicy,
     SecurityPolicyWrite,
@@ -172,3 +173,44 @@ async def set_project_policy(
         raise unprocessable(exc) from exc
     logger.info("Security policy of project %s changed by %s", changed["project"], identity.client)
     return changed
+
+
+async def _override(
+    request: Request, project: str, rules: policies.PolicyRules | None, identity
+) -> dict:
+    """Store (or drop, with None) the rules overridden for a project."""
+    web_user_id(request)
+    try:
+        changed = await run_in_threadpool(
+            policies.set_project_override, project, rules, actor_of(identity)
+        )
+    except services.NotFoundError as exc:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Not found") from exc
+    except ValueError as exc:
+        raise unprocessable(exc) from exc
+    logger.info(
+        "Security policy of project %s overridden by %s", changed["project"], identity.client
+    )
+    return changed
+
+
+@router.put("/projects/{project}/policy/override")
+async def override_project_policy(
+    request: Request,
+    project: Annotated[ProjectName, Path()],
+    body: ProjectPolicyOverride,
+    identity: PoliciesManager,
+) -> ProjectPolicy:
+    """Override the rules of the policy of a project for that project alone, with
+    ``policies.manage`` (logged-in web user only). An unknown project is not found (404); a
+    project that no policy judges cannot be overridden (422)."""
+    return await _override(request, project, body.rules, identity)
+
+
+@router.delete("/projects/{project}/policy/override")
+async def drop_project_policy_override(
+    request: Request, project: Annotated[ProjectName, Path()], identity: PoliciesManager
+) -> ProjectPolicy:
+    """Go back to the rules of the policy of a project, with ``policies.manage`` (logged-in web
+    user only). An unknown project is not found (404)."""
+    return await _override(request, project, None, identity)

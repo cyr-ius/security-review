@@ -97,6 +97,7 @@ export const audit = defineMessages({
     'audit.action.policy.updated': 'Policy changed',
     'audit.action.policy.deleted': 'Policy deleted',
     'audit.action.project.policy_changed': 'Policy of a project changed',
+    'audit.action.project.policy_overridden': 'Policy of a project overridden',
   },
   fr: {
     'audit.subtitle':
@@ -194,6 +195,7 @@ export const audit = defineMessages({
     'audit.action.policy.updated': 'Politique modifiée',
     'audit.action.policy.deleted': 'Politique supprimée',
     'audit.action.project.policy_changed': "Politique d'un projet modifiée",
+    'audit.action.project.policy_overridden': "Politique d'un projet surchargée",
   },
   es: {
     'audit.subtitle':
@@ -291,5 +293,6 @@ export const audit = defineMessages({
     'audit.action.policy.updated': 'Política modificada',
     'audit.action.policy.deleted': 'Política eliminada',
     'audit.action.project.policy_changed': 'Política de un proyecto modificada',
+    'audit.action.project.policy_overridden': 'Política de un proyecto sobrescrita',
   },
 });

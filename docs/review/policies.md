@@ -67,7 +67,9 @@ default policy; `request_project` gives that of the policy of the project.
 
 The gate of a project applies its own policy, else the **default** policy. Without any policy,
 the gate keeps its threshold `high`: a policy **replaces** that default threshold. Deleting a
-policy sends its projects back to the default policy.
+policy sends its projects back to the default policy. A project may also have its policy
+[overridden for itself alone](../usage/projects.md#security-policy): those rules then judge its
+gate and set its findings to fix.
 
 The gate and the verdict of the pipeline scans apply the policy: `security-review-ci gate`,
 `scan-code` and `scan-deps`, the MCP tool `check_project_gate` and the editors

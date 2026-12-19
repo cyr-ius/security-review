@@ -4084,3 +4084,19 @@ def test_security_policies_are_managed_by_web_users_and_judge_the_ci_scans(
     assert gates()["shop-api"] == (True, "No secrets")
     page = accounts.get("/api/v1/projects/shop-api/gate", headers=reader).json()
     assert (page["passed"], page["policy"]["name"]) == (True, "No secrets")
+
+    # Its rules overridden for shop-api alone: the hard-coded secret no longer blocks its gate
+    override = f"{url}/override"
+    assert accounts.put(override, json={"rules": {}}, headers=reader).status_code == 403
+    assert accounts.put(override, json={"rules": {}}, headers=auth("admin")).status_code == 403
+    overridden = accounts.put(override, json={"rules": {}}, headers=headers)
+    assert (overridden.status_code, overridden.json()["override"]["blocked_categories"]) == (
+        200,
+        [],
+    )
+    page = accounts.get("/api/v1/projects/shop-api/gate", headers=reader).json()
+    assert page["policy"]["overridden"] is True
+    dropped = accounts.delete(override, headers=headers).json()
+    assert dropped["override"] is None
+    actions = [event["action"] for event in audit.list_events(limit=50)["events"]]
+    assert "project.policy_overridden" in actions

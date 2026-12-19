@@ -20,6 +20,9 @@
           } @else {
             {{ 'policies.projectDefault' | t: { policy: current.policy.name } }}
           }
+          @if (current.override && current.policy) {
+            <span class="badge text-bg-warning ms-1">{{ 'policies.projectOverridden' | t }}</span>
+          }
         </span>
       }
       <i
@@ -41,32 +44,70 @@
           @if (policy.description) {
             <p class="small text-body-secondary">{{ policy.description }}</p>
           }
+          <!-- The rules that judge the project: those overridden for it, else those of the policy -->
+          @let rules = current.override ?? policy.rules;
+          @if (current.override) {
+            <p class="small text-warning-emphasis">
+              <i class="bi bi-pencil-square me-1" aria-hidden="true"></i>
+              {{ 'policies.projectOverrideNote' | t: { policy: policy.name } }}
+            </p>
+          }
           <dl class="row small mb-3">
             <dt class="col-sm-3">{{ 'policies.code' | t }}</dt>
-            <dd class="col-sm-9">{{ summary(policy.rules.code) }}</dd>
+            <dd class="col-sm-9">{{ summary(rules.code) }}</dd>
             <dt class="col-sm-3">{{ 'policies.dependencies' | t }}</dt>
-            <dd class="col-sm-9">{{ summary(policy.rules.dependencies) }}</dd>
+            <dd class="col-sm-9">{{ summary(rules.dependencies) }}</dd>
             <dt class="col-sm-3">{{ 'policies.blocked' | t }}</dt>
-            <dd class="col-sm-9 mb-0">{{ blocked(policy.rules) }}</dd>
+            <dd class="col-sm-9 mb-0">{{ blocked(rules) }}</dd>
           </dl>
         } @else {
           <p class="small text-body-secondary">{{ 'policies.projectNone' | t }}</p>
         }
         @if (canEdit()) {
-          <label class="form-label small mb-1" for="project-policy">{{
-            'policies.projectSelect' | t
-          }}</label>
-          <select
-            id="project-policy"
-            class="form-select form-select-sm w-auto"
-            [formField]="selectionForm.policyId"
-            (change)="save()"
-          >
-            <option value="">{{ 'policies.projectUseDefault' | t }}</option>
-            @for (item of policies.value() ?? []; track item.id) {
-              <option [value]="'' + item.id">{{ item.name }}</option>
-            }
-          </select>
+          <!-- Same columns as the rules above: the label under theirs, the list under their values -->
+          <div class="row small align-items-center">
+            <label class="col-sm-3 col-form-label col-form-label-sm fw-bold" for="project-policy">{{
+              'policies.projectSelect' | t
+            }}</label>
+            <div class="col-sm-9 d-flex flex-wrap align-items-center gap-3">
+              <select
+                id="project-policy"
+                class="form-select form-select-sm w-auto"
+                [formField]="selectionForm.policyId"
+                (change)="save()"
+              >
+                <option value="">{{ 'policies.projectUseDefault' | t }}</option>
+                @for (item of policies.value() ?? []; track item.id) {
+                  <option [value]="'' + item.id">{{ item.name }}</option>
+                }
+              </select>
+              @if (current.policy; as policy) {
+                <button
+                  type="button"
+                  class="btn btn-link btn-sm p-0"
+                  [disabled]="saving()"
+                  (click)="openOverride(policy, current.override ?? policy.rules)"
+                >
+                  <i class="bi bi-pencil-square" aria-hidden="true"></i>
+                  {{
+                    (current.override ? 'policies.projectOverrideEdit' : 'policies.projectOverride')
+                      | t
+                  }}
+                </button>
+                @if (current.override) {
+                  <button
+                    type="button"
+                    class="btn btn-link btn-sm p-0"
+                    [disabled]="saving()"
+                    (click)="dropOverride()"
+                  >
+                    <i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i>
+                    {{ 'policies.projectOverrideDrop' | t }}
+                  </button>
+                }
+              }
+            </div>
+          </div>
           <div aria-live="polite">
             @if (error(); as text) {
               <div class="text-danger small mt-1">{{ text | t }}</div>
@@ -79,3 +120,5 @@
     </div>
   }
 </div>
+
+<app-policy-editor (saved)="onOverridden($event)" />

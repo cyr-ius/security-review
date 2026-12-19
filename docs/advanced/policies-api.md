@@ -50,16 +50,23 @@ curl -X POST https://secreview.example.com/api/v1/policies \
 
 | Call | Does |
 |---|---|
-| `GET /api/v1/projects/{project}/policy` | Reads the policy of a project (any reader of the project): `{"project", "assigned", "policy"}`; `assigned` is false when the project follows the default policy |
-| `PUT /api/v1/projects/{project}/policy` | Assigns a policy: body `{"policy_id": 3}`, or `{"policy_id": null}` for the default policy |
+| `GET /api/v1/projects/{project}/policy` | Reads the policy of a project (any reader of the project): `{"project", "assigned", "policy", "override"}`; `assigned` is false when the project follows the default policy, `override` holds the rules overridden for the project (`null`: those of the policy) |
+| `PUT /api/v1/projects/{project}/policy` | Assigns a policy: body `{"policy_id": 3}`, or `{"policy_id": null}` for the default policy; a change drops the override of the project |
+| `PUT /api/v1/projects/{project}/policy/override` | Overrides the rules of the policy for this project alone: body `{"rules": {...}}` (same rules as a policy); `422` when no policy applies to the project |
+| `DELETE /api/v1/projects/{project}/policy/override` | Goes back to the rules of the policy |
 | `GET /api/v1/projects/{project}/gate` | Gate of a project, for any reader of the project: the answer of the [pipeline gate](../review/gate.md#answer-of-the-gate) without `fail_on` (`passed`, `policy`, `violations`...) |
+
+The override and its removal need `policies.manage` and a web session, like the assignment. The
+gate then answers `"policy": {"id", "name", "overridden": true}`. An override is ignored while no
+policy applies to the project (no default policy and none assigned).
 
 `GET /api/v1/projects` gives each project `gate_passed`, `gate_blocking_findings` and
 `gate_policy` (name of the policy, `null` for the `high` threshold), without the violations.
 
 ## Audit and database
 
-`policy.created`, `policy.updated` (with the rules before and after), `policy.deleted` and
-`project.policy_changed` are recorded in the [audit log](audit-log.md). The policies are stored in
-the table `securitypolicy` and the column `project.policy_id`, created by the Alembic revision
-`0060` ([database](database.md)).
+`policy.created`, `policy.updated` (with the rules before and after), `policy.deleted`,
+`project.policy_changed` and `project.policy_overridden` (with the rules before and after) are
+recorded in the [audit log](audit-log.md). The policies are stored in the table `securitypolicy`
+and the column `project.policy_id`, created by the Alembic revision `0060`, and the overrides in
+the column `project.policy_rules`, created by the revision `0061` ([database](database.md)).

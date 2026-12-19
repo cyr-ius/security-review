@@ -48,6 +48,7 @@ import {
   ProjectFindingPage,
   ProjectFindingQuery,
   PendingProject,
+  PolicyRules,
   ProjectPolicy,
   FallbackFixSeverity,
   GateResult,
@@ -911,6 +912,21 @@ export class ApiService {
   projectPolicy(project: string): Observable<ProjectPolicy> {
     return this.http.get<ProjectPolicy>(
       `${API_URL}/projects/${encodeURIComponent(project)}/policy`,
+    );
+  }
+
+  /** Override the rules of the policy of a project for that project alone. */
+  overrideProjectPolicy(project: string, rules: PolicyRules): Observable<ProjectPolicy> {
+    return this.http.put<ProjectPolicy>(
+      `${API_URL}/projects/${encodeURIComponent(project)}/policy/override`,
+      { rules },
+    );
+  }
+
+  /** Go back to the rules of the policy of a project. */
+  dropProjectPolicyOverride(project: string): Observable<ProjectPolicy> {
+    return this.http.delete<ProjectPolicy>(
+      `${API_URL}/projects/${encodeURIComponent(project)}/policy/override`,
     );
   }
 

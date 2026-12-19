@@ -11,9 +11,11 @@ but those of the ``dependency`` category) and for the dependencies:
 and blocks at once any open finding of a listed category, CWE or rule.
 
 The gate (services.evaluate_gate) and the verdict of a CI scan (services.scan_verdict) apply
-the policy of the project. A ``fail_on`` threshold given by the caller (a pipeline, an agent)
-is applied on top of it: it can only make the gate stricter, never looser. Without a policy,
-the gate keeps its single threshold (high by default).
+the policy of the project, or its rules overridden for that project alone
+(``Project.policy_rules``, ignored while no policy applies to it). A ``fail_on`` threshold
+given by the caller (a pipeline, an agent) is applied on top of it: it can only make the gate
+stricter, never looser. Without a policy, the gate keeps its single threshold (high by
+default).
 
 This module imports nothing from the controller: the MCP server uses it.
 """
@@ -502,8 +504,36 @@ def _policy_of(session: Session, project: str) -> SecurityPolicy | None:
     return session.exec(default).first()
 
 
+def _override_of(row: Project | None, fail_closed: bool = False) -> PolicyRules | None:
+    """Rules overridden for the project of ``row`` (None: none). An unreadable value is logged
+    and gives empty rules, or FAIL_CLOSED_RULES with ``fail_closed``."""
+    if row is None or row.policy_rules is None:
+        return None
+    try:
+        return PolicyRules.model_validate_json(row.policy_rules)
+    except ValueError:
+        logger.error("Overridden policy of project %s is unreadable: its gate blocks", row.name)
+        return FAIL_CLOSED_RULES if fail_closed else PolicyRules()
+
+
+def _judging(
+    session: Session, project: str, fail_closed: bool = False
+) -> tuple[SecurityPolicy, PolicyRules, bool] | None:
+    """Policy that judges ``project`` (normalized), the rules that apply (its overridden ones,
+    if any) and whether they are overridden; None without a policy."""
+    policy = _policy_of(session, project)
+    if policy is None:
+        return None
+    row = session.exec(select(Project).where(Project.name == project)).first()
+    override = _override_of(row, fail_closed)
+    if override is not None:
+        return policy, override, True
+    return policy, _rules_of(policy, fail_closed), False
+
+
 def project_policy(project: str) -> dict[str, Any]:
-    """Policy of a project: its own (``assigned``), else the default one, else none.
+    """Policy of a project: its own (``assigned``), else the default one, else none, with its
+    rules ``override`` for this project (None: none, and always None without a policy).
 
     Raises:
         ValueError: Invalid project name.
@@ -513,10 +543,12 @@ def project_policy(project: str) -> dict[str, Any]:
         row = session.exec(select(Project).where(Project.name == project)).first()
         policy = _policy_of(session, project)
         assigned = row is not None and policy is not None and row.policy_id == policy.id
+        override = _override_of(row) if policy is not None else None
         return {
             "project": project,
             "assigned": assigned,
             "policy": _public(policy) if policy is not None else None,
+            "override": override.model_dump(mode="json") if override is not None else None,
         }
 
 
@@ -530,13 +562,17 @@ def fix_min_severity(project: str | None = None) -> str | None:
     """
     with session_scope() as session:
         if project:
-            policy = _policy_of(session, normalize_project(project))
+            judging = _judging(session, normalize_project(project))
+            if judging is None:
+                return None
+            rules = judging[1]
         else:
             default = select(SecurityPolicy).where(col(SecurityPolicy.is_default).is_(True))
             policy = session.exec(default).first()
-        if policy is None:
-            return None
-        severity = _rules_of(policy).fix_min_severity
+            if policy is None:
+                return None
+            rules = _rules_of(policy)
+        severity = rules.fix_min_severity
         return severity.value if severity else ""
 
 
@@ -558,12 +594,13 @@ def default_policy_name() -> str | None:
 
 
 def applied_policy(session: Session, project: str) -> tuple[dict[str, Any], PolicyRules] | None:
-    """Reference (id, name) and rules of the policy that judges ``project`` (normalized), for
-    the gate; None without one."""
-    policy = _policy_of(session, project)
-    if policy is None:
+    """Reference (id, name, whether its rules are overridden for the project) and rules of the
+    policy that judges ``project`` (normalized), for the gate; None without one."""
+    judging = _judging(session, project, fail_closed=True)
+    if judging is None:
         return None
-    return {"id": policy.id, "name": policy.name}, _rules_of(policy, fail_closed=True)
+    policy, rules, overridden = judging
+    return {"id": policy.id, "name": policy.name, "overridden": overridden}, rules
 
 
 def applied_policies(
@@ -571,13 +608,9 @@ def applied_policies(
 ) -> dict[str, tuple[dict[str, Any], PolicyRules]]:
     """applied_policy of several projects (normalized) at once; a project without any policy
     is left out."""
-    assigned = dict(
-        session.exec(
-            select(Project.name, Project.policy_id).where(
-                col(Project.name).in_(projects), col(Project.policy_id).is_not(None)
-            )
-        ).all()
-    )
+    rows = session.exec(select(Project).where(col(Project.name).in_(projects))).all()
+    known = {row.name: row for row in rows}
+    assigned = {name: row.policy_id for name, row in known.items() if row.policy_id is not None}
     rows = session.exec(
         select(SecurityPolicy).where(
             col(SecurityPolicy.id).in_(set(assigned.values()))
@@ -589,11 +622,13 @@ def applied_policies(
     found = {}
     for project in projects:
         policy = by_id.get(assigned.get(project)) or default
-        if policy is not None:
-            found[project] = (
-                {"id": policy.id, "name": policy.name},
-                _rules_of(policy, fail_closed=True),
-            )
+        if policy is None:
+            continue
+        override = _override_of(known.get(project), fail_closed=True)
+        found[project] = (
+            {"id": policy.id, "name": policy.name, "overridden": override is not None},
+            override if override is not None else _rules_of(policy, fail_closed=True),
+        )
     return found
 
 
@@ -601,7 +636,7 @@ def set_project_policy(
     project: str, policy_id: int | None, actor: str | None = None
 ) -> dict[str, Any]:
     """Give ``project`` its policy (None: the default one). A change is audited, a repeated
-    one is not.
+    one is not; it drops the rules overridden for the project (they changed another policy).
 
     Raises:
         ValueError: Invalid project name.
@@ -615,8 +650,8 @@ def set_project_policy(
         if policy_id is not None:
             _row(session, policy_id)
         if row.policy_id != policy_id:
-            before = row.policy_id
-            row.policy_id = policy_id
+            before, dropped = row.policy_id, row.policy_rules is not None
+            row.policy_id, row.policy_rules = policy_id, None
             session.add(row)
             audit.record(
                 session,
@@ -625,7 +660,42 @@ def set_project_policy(
                 "project",
                 project,
                 project,
-                {"before": before, "policy_id": policy_id},
+                {"before": before, "policy_id": policy_id, "override_dropped": dropped},
+            )
+    return project_policy(project)
+
+
+def set_project_override(
+    project: str, rules: PolicyRules | None, actor: str | None = None
+) -> dict[str, Any]:
+    """Override the rules of the policy of ``project`` for this project alone (None: go back
+    to the rules of its policy). A change is audited with the rules before and after, a
+    repeated one is not.
+
+    Raises:
+        ValueError: Invalid project name, or rules given while no policy applies to it.
+        NotFoundError: Unknown project.
+    """
+    project = normalize_project(project)
+    with session_scope() as session:
+        row = session.exec(select(Project).where(Project.name == project)).first()
+        if row is None:
+            raise NotFoundError(f"Project '{project}' not found")
+        if rules is not None and _policy_of(session, project) is None:
+            raise ValueError(f"No security policy applies to project '{project}'")
+        stored = rules.model_dump_json() if rules is not None else None
+        if row.policy_rules != stored:
+            before = row.policy_rules
+            row.policy_rules = stored
+            session.add(row)
+            audit.record(
+                session,
+                audit.AuditAction.PROJECT_POLICY_OVERRIDDEN,
+                actor,
+                "project",
+                project,
+                project,
+                {"before": before, "rules": stored},
             )
     return project_policy(project)
 

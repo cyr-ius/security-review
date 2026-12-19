@@ -1,12 +1,27 @@
-import { Component, computed, inject, input, linkedSignal, output, signal } from '@angular/core';
+import {
+  Component,
+  computed,
+  inject,
+  input,
+  linkedSignal,
+  output,
+  signal,
+  viewChild,
+} from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { FormField, disabled, form } from '@angular/forms/signals';
 import { firstValueFrom, of } from 'rxjs';
 import { I18nService, Message, msg } from '../../../core/i18n/i18n.service';
 import { TranslatePipe } from '../../../core/i18n/translate.pipe';
-import { DimensionRules, PolicyRules, ProjectPolicy } from '../../../core/models/api.models';
+import {
+  DimensionRules,
+  PolicyRules,
+  ProjectPolicy,
+  SecurityPolicy,
+} from '../../../core/models/api.models';
 import { ApiService } from '../../../core/services/api.service';
 import { AuthService } from '../../../core/services/auth.service';
+import { PolicyEditorComponent } from '../../policies/policy-editor/policy-editor.component';
 import { blockedSummary, dimensionSummary } from '../../policies/policy-summary';
 
 /** Value of the select: the id of the policy, or '' for the default policy. */
@@ -16,17 +31,19 @@ function selectionOf(state: ProjectPolicy | undefined): { policyId: string } {
 
 /**
  * Security policy that judges the gate of one project: shown to every reader, chosen by a
- * holder of policies.manage. Folded by default, as the codebase review card.
+ * holder of policies.manage, who may also override its rules for this project alone (the
+ * policy dialog of the Policies page). Folded by default, as the codebase review card.
  */
 @Component({
   selector: 'app-project-policy',
-  imports: [FormField, TranslatePipe],
+  imports: [FormField, PolicyEditorComponent, TranslatePipe],
   templateUrl: './project-policy.component.html',
 })
 export class ProjectPolicyComponent {
   private readonly api = inject(ApiService);
   private readonly auth = inject(AuthService);
   private readonly i18n = inject(I18nService);
+  private readonly editor = viewChild.required(PolicyEditorComponent);
 
   readonly project = input.required<string>();
   /** Emitted once the policy of the project changed: the gate is judged anew. */
@@ -82,6 +99,38 @@ export class ProjectPolicyComponent {
       this.changed.emit();
     } catch {
       this.model.set(selectionOf(this.state.value()));
+      this.error.set(msg('policies.failed'));
+    } finally {
+      this.saving.set(false);
+    }
+  }
+
+  /** Open the policy dialog on the rules that judge the project, to change them for it alone. */
+  openOverride(policy: SecurityPolicy, rules: PolicyRules): void {
+    this.error.set(null);
+    this.message.set(null);
+    this.editor().override(this.project(), policy, rules);
+  }
+
+  /** The rules overridden in the dialog were saved: the gate is judged anew. */
+  onOverridden({ notice, project }: { notice: Message; project?: ProjectPolicy }): void {
+    if (project) {
+      this.state.set(project);
+    }
+    this.message.set(notice);
+    this.changed.emit();
+  }
+
+  /** Go back to the rules of the policy. */
+  async dropOverride(): Promise<void> {
+    this.saving.set(true);
+    this.error.set(null);
+    this.message.set(null);
+    try {
+      this.state.set(await firstValueFrom(this.api.dropProjectPolicyOverride(this.project())));
+      this.message.set(msg('policies.projectOverrideDropped'));
+      this.changed.emit();
+    } catch {
       this.error.set(msg('policies.failed'));
     } finally {
       this.saving.set(false);

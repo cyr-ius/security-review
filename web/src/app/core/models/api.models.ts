@@ -408,6 +408,7 @@ export type AuditAction =
   | 'policy.updated'
   | 'policy.deleted'
   | 'project.policy_changed'
+  | 'project.policy_overridden'
   | 'fix_severity.changed'
   | 'user.roles_changed'
   | 'user.projects_changed'
@@ -472,6 +473,7 @@ export const AUDIT_ACTIONS: readonly AuditAction[] = [
   'policy.updated',
   'policy.deleted',
   'project.policy_changed',
+  'project.policy_overridden',
   'fix_severity.changed',
   'user.roles_changed',
   'user.projects_changed',
@@ -1665,7 +1667,8 @@ export interface GateResult {
   project: string;
   report_id: number | null;
   fail_on: Severity | null;
-  policy: { id: number; name: string } | null;
+  /** ``overridden``: its rules were changed for this project alone. */
+  policy: { id: number; name: string; overridden: boolean } | null;
   passed: boolean;
   blocking_findings: number;
   violations: PolicyViolation[];
@@ -1679,4 +1682,6 @@ export interface ProjectPolicy {
   project: string;
   assigned: boolean;
   policy: SecurityPolicy | null;
+  /** Rules of the policy overridden for this project alone (null: those of the policy). */
+  override: PolicyRules | null;
 }

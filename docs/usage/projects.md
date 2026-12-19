@@ -62,6 +62,11 @@ A person with `policies.manage` assigns a [security policy](../review/policies.m
 in the **Security policy** card of its page (folded by default): its gate then applies it.
 Without one, the project follows the default policy, if there is one.
 
+**Override for this project**, next to the list, opens the policy dialog on the rules that judge
+the project: what is saved there judges this project alone, the policy and its other projects
+keep their rules. The card then shows the overridden rules, marked **Overridden**; **Back to the
+policy** drops them, and so does choosing another policy for the project.
+
 ## Creating a project
 
 With the `projects.create` permission, the **New project** button shows on the **Projects**

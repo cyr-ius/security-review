@@ -18,6 +18,8 @@ class PolicyRef(BaseModel):
 
     id: int
     name: str
+    # Its rules were overridden for the project (see ProjectPolicy.override)
+    overridden: bool = False
 
 
 class PolicyViolation(BaseModel):
@@ -74,14 +76,22 @@ class FallbackFixSeverity(BaseModel):
 
 
 class ProjectPolicy(BaseModel):
-    """Policy of a project: its own (``assigned``), else the default one, else none."""
+    """Policy of a project: its own (``assigned``), else the default one, else none, with its
+    rules overridden for this project alone (None: the rules of the policy apply)."""
 
     project: str
     assigned: bool
     policy: SecurityPolicy | None
+    override: PolicyRules | None = None
 
 
 class ProjectPolicyUpdate(BaseModel):
     """Policy given to a project (None: the default one)."""
 
     policy_id: int | None = Field(default=None, ge=1)
+
+
+class ProjectPolicyOverride(BaseModel):
+    """Rules of the policy of a project overridden for that project alone."""
+
+    rules: PolicyRules

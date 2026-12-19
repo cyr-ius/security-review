@@ -71,6 +71,17 @@ export const policies = defineMessages({
     'policies.projectSelect': 'Policy of the project',
     'policies.projectUseDefault': 'Default policy',
     'policies.projectSaved': 'Policy of the project changed.',
+    'policies.projectOverride': 'Override for this project',
+    'policies.projectOverrideEdit': 'Edit the override',
+    'policies.projectOverrideDrop': 'Back to the policy',
+    'policies.projectOverridden': 'Overridden',
+    'policies.projectOverrideNote':
+      'Rules of “{policy}” overridden for this project alone: the policy itself and its other projects are unchanged.',
+    'policies.projectOverrideDropped': 'The project is judged by the rules of its policy again.',
+    'policies.overrideTitle': 'Override “{policy}” for {project}',
+    'policies.overrideHelp':
+      'These rules judge this project alone; the policy and its other projects keep theirs. Choosing another policy for the project drops the override.',
+    'policies.overrideSaved': 'Policy overridden for the project.',
     'policies.projectLoadError': 'Could not load the policy of the project.',
     'policies.projectSummary':
       'Code: {code} · Dependencies: {dependencies}. Manage the policies on the Security policies page.',
@@ -145,6 +156,18 @@ export const policies = defineMessages({
     'policies.projectSelect': 'Politique du projet',
     'policies.projectUseDefault': 'Politique par défaut',
     'policies.projectSaved': 'Politique du projet modifiée.',
+    'policies.projectOverride': 'Surcharger pour ce projet',
+    'policies.projectOverrideEdit': 'Modifier la surcharge',
+    'policies.projectOverrideDrop': 'Revenir à la politique',
+    'policies.projectOverridden': 'Surchargée',
+    'policies.projectOverrideNote':
+      'Règles de « {policy} » surchargées pour ce projet seul : la politique et ses autres projets ne changent pas.',
+    'policies.projectOverrideDropped':
+      'Le projet est de nouveau jugé par les règles de sa politique.',
+    'policies.overrideTitle': 'Surcharger « {policy} » pour {project}',
+    'policies.overrideHelp':
+      'Ces règles jugent ce projet seul ; la politique et ses autres projets gardent les leurs. Choisir une autre politique pour le projet supprime la surcharge.',
+    'policies.overrideSaved': 'Politique surchargée pour le projet.',
     'policies.projectLoadError': 'Impossible de charger la politique du projet.',
     'policies.projectSummary':
       'Code : {code} · Dépendances : {dependencies}. Gérez les politiques sur la page Politiques de sécurité.',
@@ -220,6 +243,18 @@ export const policies = defineMessages({
     'policies.projectSelect': 'Política del proyecto',
     'policies.projectUseDefault': 'Política predeterminada',
     'policies.projectSaved': 'Política del proyecto modificada.',
+    'policies.projectOverride': 'Sobrescribir para este proyecto',
+    'policies.projectOverrideEdit': 'Modificar la sobrescritura',
+    'policies.projectOverrideDrop': 'Volver a la política',
+    'policies.projectOverridden': 'Sobrescrita',
+    'policies.projectOverrideNote':
+      'Reglas de «{policy}» sobrescritas solo para este proyecto: la política y sus demás proyectos no cambian.',
+    'policies.projectOverrideDropped':
+      'El proyecto vuelve a ser juzgado por las reglas de su política.',
+    'policies.overrideTitle': 'Sobrescribir «{policy}» para {project}',
+    'policies.overrideHelp':
+      'Estas reglas juzgan solo este proyecto; la política y sus demás proyectos conservan las suyas. Elegir otra política para el proyecto elimina la sobrescritura.',
+    'policies.overrideSaved': 'Política sobrescrita para el proyecto.',
     'policies.projectLoadError': 'No se pudo cargar la política del proyecto.',
     'policies.projectSummary':
       'Código: {code} · Dependencias: {dependencies}. Gestione las políticas en la página Políticas de seguridad.',

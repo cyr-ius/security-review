@@ -63,6 +63,12 @@ Une personne avec `policies.manage` affecte une [politique de sécurité](../rev
 projet dans la carte **Politique de sécurité** de sa page (repliée par défaut) : sa gate
 l'applique alors. Sans politique affectée, le projet suit la politique par défaut, s'il y en a une.
 
+**Surcharger pour ce projet**, à côté de la liste, ouvre la fenêtre de la politique sur les règles
+qui jugent le projet : ce qui y est enregistré juge ce projet seul, la politique et ses autres
+projets gardent leurs règles. La carte montre alors les règles surchargées, marquées
+**Surchargée** ; **Revenir à la politique** les supprime, comme le choix d'une autre politique
+pour le projet.
+
 ## Création d'un projet
 
 Si vous avez la permission `projects.create`, le bouton **Nouveau projet** apparaît sur la page

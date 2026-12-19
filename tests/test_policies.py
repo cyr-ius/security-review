@@ -142,3 +142,28 @@ def test_a_policy_sets_the_findings_to_fix_of_its_projects():
     assert policies.configured_fix_severity("other") == ""
     assert policies.configured_fix_severity() == ""
     assert policies.configured_fix_severity("shop") == "high"
+
+
+def test_a_project_overrides_the_rules_of_its_policy_for_itself_alone():
+    """The override judges the gate and sets the findings to fix of its project only; giving
+    the project another policy drops it, and no override exists without a policy."""
+    services.save_report("shop", "review", [finding(Severity.HIGH)])
+    services.save_report("billing", "review", [finding(Severity.HIGH)])
+    with pytest.raises(ValueError, match="No security policy"):
+        policies.set_project_override("shop", rules())
+    policies.create_policy("Strict", rules(code={"max_open": {"high": 0}}), is_default=True)
+
+    shown = policies.set_project_override(
+        "shop", rules(code={"max_open": {"high": 1}}, fix_min_severity="critical")
+    )
+    assert shown["override"]["code"]["max_open"]["high"] == 1
+    gate = services.evaluate_gate("shop")
+    assert (gate["passed"], gate["policy"]["overridden"]) == (True, True)
+    assert services.evaluate_gate("billing")["passed"] is False
+    assert policies.configured_fix_severity("shop") == "critical"
+    assert services.gate_states(["shop", "billing"])["shop"]["passed"] is True
+
+    other = policies.create_policy("Other", rules())
+    assert policies.set_project_policy("shop", other["id"])["override"] is None
+    policies.set_project_policy("shop", None)
+    assert services.evaluate_gate("shop")["passed"] is False
