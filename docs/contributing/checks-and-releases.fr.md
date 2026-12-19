@@ -134,25 +134,14 @@ de l'image PostgreSQL (son volume de données demande une migration) : faites-le
 
 ## Extensions pour IDE
 
-L'extension VS Code (`ide/vscode`) et le plugin IntelliJ (`ide/intellij`) sont construits et
-publiés à part du paquet Python :
+L'extension VS Code et le plugin IntelliJ sont dans leur propre dépôt,
+[cyr-ius/security-review-ide](https://github.com/cyr-ius/security-review-ide), avec leur CI,
+leurs versions et leur publication (son `AGENTS.md` décrit le déroulé). Ce dépôt ne garde que
+ce qu'elles appellent : le serveur LSP `security-review-ci lsp` et les routes `/api/v1/ide/*`,
+ainsi que la [documentation utilisateur](../getting-started/ide.md).
 
-- `.github/workflows/ide.yml` s'exécute sur les pull requests et sur `dev` / `master` quand
-  `ide/` change : lint, tests et paquet de l'extension (artefact `.vsix`) ; `build`,
-  `buildPlugin` et `verifyPlugin` du plugin (artefact `.zip`).
-- Release Please a un composant par extension, avec sa version et son changelog :
-  `security-review-vscode` (tag `security-review-vscode-vX.Y.Z`) et `security-review-intellij`
-  (tag `security-review-intellij-vX.Y.Z` ; la version est dans `ide/intellij/gradle.properties`).
-  Le composant racine garde les tags `vX.Y.Z` et ignore `ide/` : un tag d'IDE ne lance jamais
-  `publish.yml`. Utilisez le type `feat(ide):` ou `fix(ide):` pour un changement sous `ide/`.
-- La fusion de la PR de release d'un composant lance `.github/workflows/publish-ide.yml` sur son
-  tag (il peut aussi être lancé à la main avec les entrées `component` et `tag`). Il vérifie que
-  le tag correspond à la version, publie sur la place de marché, puis joint le paquet à la
-  release et la publie.
-- Mise en place : un environnement GitHub `ide-marketplace` (avec des relecteurs obligatoires,
-  déploiements limités aux tags `security-review-vscode-v*` et `security-review-intellij-v*`)
-  contenant le secret `JETBRAINS_MARKETPLACE_TOKEN` (jeton du JetBrains Marketplace ; le plugin
-  doit avoir été envoyé une fois à la main). L'extension VS Code n'a besoin d'aucun secret : elle
-  est publiée par Trusted Publishing (OIDC, `vsce publish --oidc`), autorisé par une politique de
-  l'éditeur `cyr-ius` qui nomme ce dépôt, le workflow `publish-ide.yml` et l'environnement
-  `ide-marketplace`.
+- Une évolution du protocole LSP est d'abord publiée ici, sur PyPI ; les extensions relèvent
+  ensuite leur version minimale du serveur (`MIN_SERVER_VERSION`). Leur workflow de publication
+  refuse une version minimale absente de PyPI.
+- Un changement visible d'une extension (réglage, commande) se documente ici, dans
+  `docs/getting-started/ide.md` et sa version française.

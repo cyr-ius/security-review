@@ -347,7 +347,10 @@ Choices made while implementing the LSP side (`ci_client/oauth.py`):
 
 ## The wrappers
 
-### VS Code extension (`ide/vscode/`)
+Both live in the [cyr-ius/security-review-ide](https://github.com/cyr-ius/security-review-ide)
+repository.
+
+### VS Code extension (`vscode/`)
 
 - TypeScript, `vscode-languageclient`, npm lockfile, Dependabot.
 - Starts `security-review-ci lsp`: configured path, otherwise
@@ -359,7 +362,7 @@ Choices made while implementing the LSP side (`ci_client/oauth.py`):
 - Status bar: result of the project gate (`GET /api/v1/ci/gate`).
 - Published on the VS Code Marketplace.
 
-### IntelliJ plugin (`ide/intellij/`)
+### IntelliJ plugin (`intellij/`)
 
 - Kotlin, Gradle, IntelliJ Platform Gradle Plugin, verification with the Plugin Verifier.
 - LSP client: the platform's LSP API, or the LSP4IJ plugin if the editions
@@ -384,8 +387,9 @@ Choices made while implementing the LSP side (`ci_client/oauth.py`):
 ## Versions and publication
 
 - The LSP server follows the version of the Python package and of the `security-review-ci` client.
-- The extension and the plugin each have a Release Please component, with its own version: a
-  fix to the wrapper does not publish the Python package.
+- The extension and the plugin are released from their own repository, each with its own
+  Release Please component and version: a fix to the wrapper does not publish the Python
+  package. Their publication refuses a minimum server version that is not on PyPI.
 - The wrapper checks the version of the LSP server (`serverInfo.version` in the response to
   `initialize`) and offers an update below the minimum version.
 - New workflows: build and tests on PR; publication on the component's tag

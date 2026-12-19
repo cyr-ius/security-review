@@ -48,9 +48,3 @@ src/security_review/webui/
 
 # Database dumps (PostgreSQL upgrade)
 *.dump
-
-# VS Code extension
-ide/vscode/*.vsix
-ide/vscode/dist/
-ide/vscode/out/
-ide/vscode/node_modules/

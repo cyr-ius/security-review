@@ -4,7 +4,6 @@
     ".": {
       "release-type": "python",
       "include-component-in-tag": false,
-      "exclude-paths": ["ide/vscode", "ide/intellij"],
       "draft": true,
       "force-tag-creation": true,
       "extra-files": [
@@ -27,24 +26,6 @@
           "type": "json",
           "path": "web/package-lock.json",
           "jsonpath": "$.packages[''].version"
-        }
-      ]
-    },
-    "ide/vscode": {
-      "release-type": "node",
-      "component": "security-review-vscode",
-      "draft": true,
-      "force-tag-creation": true
-    },
-    "ide/intellij": {
-      "release-type": "simple",
-      "component": "security-review-intellij",
-      "draft": true,
-      "force-tag-creation": true,
-      "extra-files": [
-        {
-          "type": "generic",
-          "path": "gradle.properties"
         }
       ]
     }
