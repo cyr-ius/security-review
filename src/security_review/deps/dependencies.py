@@ -185,7 +185,7 @@ def _is_insecure_url(url: str) -> bool:
 
 
 # URL credentials (scheme://user:password@host), never echoed  # secreview:ignore GEN-007
-_URL_USERINFO_RE = re.compile(r"(?<=://)[^/\s@]+@")
+_URL_USERINFO_RE = re.compile(r"(?<=://)[^/\s]*@")
 
 
 def _shown(text: str, limit: int | None = 80) -> str:
@@ -211,7 +211,7 @@ def _add_requirement(builder: _Builder, text: str, line: int | None, dev: bool =
         return
     name, rest = match.group("name"), match.group("rest").strip()
     if rest.startswith("@"):
-        builder.component(name, None, spec=rest, line=line, dev=dev)
+        builder.component(name, None, spec=_shown(rest, None), line=line, dev=dev)
         builder.issue("DEP-003", f"{name} is installed from {_shown(rest[1:].strip())}", line, name)
         if _is_insecure_url(rest[1:]):
             builder.issue("DEP-004", f"{name} is downloaded over HTTP", line, name)
@@ -483,7 +483,7 @@ def parse_package_json(content: str) -> Parsed:
     for hook in _NPM_HOOKS:
         command = scripts.get(hook)
         if isinstance(command, str):
-            builder.issue("DEP-006", f"{hook}: {command[:120]}", None, hook)
+            builder.issue("DEP-006", f"{hook}: {_shown(command, 120)}", None, hook)
             if re.search(r"(curl|wget)[^|]*\|\s*(ba)?sh", command):
                 builder.issue("DEP-002", f"{hook} downloads and executes a script", None, hook)
     return builder.finish()
