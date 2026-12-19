@@ -1,4 +1,4 @@
-import { Component, computed, inject, input, output, signal } from '@angular/core';
+import { Component, computed, inject, input, linkedSignal, output } from '@angular/core';
 import { FormField, form, maxLength, required, validate } from '@angular/forms/signals';
 import { STATUS_META } from '../../../../core/constants/labels';
 import { I18nService } from '../../../../core/i18n/i18n.service';
@@ -37,9 +37,9 @@ function isoDay(days: number): string {
   return new Date(Date.now() + days * 86_400_000).toISOString().slice(0, 10);
 }
 
-function newModel(): BulkFormModel {
+function newModel(status: FindingStatus = 'fixed'): BulkFormModel {
   return {
-    status: 'fixed',
+    status,
     reason: '',
     expiresOn: isoDay(DEFAULT_DISMISSAL_DAYS),
     noExpiry: false,
@@ -68,6 +68,10 @@ export class BulkTriageComponent {
   readonly riskAcceptanceMinSeverity = input<Severity | null>(null);
   /** The decision is being saved. */
   readonly saving = input(false);
+  /** Prefix of the ids of its fields (several forms may be shown on one page). */
+  readonly idPrefix = input('bulk');
+  /** Status chosen at first (the one proposed by an agent, for a group of findings). */
+  readonly initialStatus = input<FindingStatus>('fixed');
 
   /** The decision to save for every selected finding. */
   readonly decided = output<FindingDecision>();
@@ -96,7 +100,7 @@ export class BulkTriageComponent {
   /** More findings are selected than one decision accepts. */
   readonly tooMany = computed(() => this.findings().length > MAX_BULK_FINDINGS);
 
-  readonly model = signal<BulkFormModel>(newModel());
+  readonly model = linkedSignal<BulkFormModel>(() => newModel(this.initialStatus()));
   readonly bulkForm = form(this.model, (path) => {
     validate(path.reason, ({ value }) =>
       this.reasonAsked() &&
@@ -158,6 +162,6 @@ export class BulkTriageComponent {
 
   /** Start again from an empty decision (after a save). */
   reset(): void {
-    this.bulkForm().reset(newModel());
+    this.bulkForm().reset(newModel(this.initialStatus()));
   }
 }

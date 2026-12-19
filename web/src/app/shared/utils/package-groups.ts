@@ -1,4 +1,4 @@
-import { Finding, SEVERITY_RANK, Severity } from '../../core/models/api.models';
+import { Finding, FindingStatus, SEVERITY_RANK, Severity } from '../../core/models/api.models';
 
 /** CWE of the vulnerable component findings of a dependency scan (deps/depscan.py). */
 const VULNERABLE_COMPONENT_CWE = 'CWE-1395';
@@ -17,6 +17,40 @@ export interface PackageGroup<T extends Finding> {
   /** Open findings, and findings with a status proposed by an agent. */
   open: number;
   proposals: number;
+  /** Proposal made in the same terms on every finding of the group (null: none or differing). */
+  proposal: SharedProposal | null;
+}
+
+/** Status proposed by an agent with the same reason on every finding of a group. */
+export interface SharedProposal {
+  status: FindingStatus;
+  reason: string | null;
+  by: string | null;
+  /** Latest date of the proposals. */
+  at: string | null;
+}
+
+/** The proposal of ``findings`` when every one carries the same status, reason and author. */
+function sharedProposal(findings: readonly Finding[]): SharedProposal | null {
+  const [first] = findings;
+  const status = first?.proposed_status;
+  if (!status) {
+    return null;
+  }
+  let at = first.proposed_at;
+  for (const finding of findings) {
+    if (
+      finding.proposed_status !== status ||
+      finding.proposed_reason !== first.proposed_reason ||
+      finding.proposed_by !== first.proposed_by
+    ) {
+      return null;
+    }
+    if (finding.proposed_at && (!at || finding.proposed_at > at)) {
+      at = finding.proposed_at;
+    }
+  }
+  return { status, reason: first.proposed_reason, by: first.proposed_by, at };
 }
 
 /** A finding on its own, or the advisories of one package, at the place of the first one. */
@@ -70,8 +104,13 @@ export function groupByPackage<T extends Finding>(findings: readonly T[]): Findi
         findings: [finding],
         open: finding.status === 'open' ? 1 : 0,
         proposals: finding.proposed_status ? 1 : 0,
+        proposal: null,
       });
     }
+  }
+
+  for (const group of groups.values()) {
+    group.proposal = sharedProposal(group.findings);
   }
 
   const entries: FindingEntry<T>[] = [];

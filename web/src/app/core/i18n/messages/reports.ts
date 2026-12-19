@@ -42,6 +42,9 @@ export const reports = defineMessages({
     'packageGroup.proposals': 'Status proposals: {count}',
     'packageGroup.toggle': 'Show or hide the advisories of {component}',
     'packageGroup.select': 'Select the advisories of {component}',
+    'packageGroup.proposalBy': '{by} proposes "{status}" for the {count} advisories ({date})',
+    'packageGroup.proposalApply': 'Apply to {count} advisories',
+    'packageGroup.proposalReject': 'Reject for {count} advisories',
     'report.triageForbidden': 'Your role does not allow changing the status of a finding.',
     'report.triageFailed': 'The status of finding F{id} could not be saved.',
     'report.triageInvalid':
@@ -162,6 +165,9 @@ export const reports = defineMessages({
     'packageGroup.proposals': 'Propositions de statut : {count}',
     'packageGroup.toggle': 'Afficher ou masquer les avis de {component}',
     'packageGroup.select': 'Sélectionner les avis de {component}',
+    'packageGroup.proposalBy': '{by} propose « {status} » pour les {count} avis ({date})',
+    'packageGroup.proposalApply': 'Appliquer aux {count} avis',
+    'packageGroup.proposalReject': 'Rejeter pour les {count} avis',
     'report.triageForbidden': "Votre rôle ne permet pas de modifier le statut d'un finding.",
     'report.triageFailed': "Le statut du finding F{id} n'a pas pu être enregistré.",
     'report.triageInvalid':
@@ -283,6 +289,9 @@ export const reports = defineMessages({
     'packageGroup.proposals': 'Propuestas de estado: {count}',
     'packageGroup.toggle': 'Mostrar u ocultar los avisos de {component}',
     'packageGroup.select': 'Seleccionar los avisos de {component}',
+    'packageGroup.proposalBy': '{by} propone «{status}» para los {count} avisos ({date})',
+    'packageGroup.proposalApply': 'Aplicar a los {count} avisos',
+    'packageGroup.proposalReject': 'Rechazar para los {count} avisos',
     'report.triageForbidden': 'Su rol no permite cambiar el estado de un hallazgo.',
     'report.triageFailed': 'No se pudo guardar el estado del hallazgo F{id}.',
     'report.triageInvalid':
