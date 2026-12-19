@@ -526,6 +526,37 @@ def applied_policy(session: Session, project: str) -> tuple[dict[str, Any], Poli
     return {"id": policy.id, "name": policy.name}, _rules_of(policy, fail_closed=True)
 
 
+def applied_policies(
+    session: Session, projects: Sequence[str]
+) -> dict[str, tuple[dict[str, Any], PolicyRules]]:
+    """applied_policy of several projects (normalized) at once; a project without any policy
+    is left out."""
+    assigned = dict(
+        session.exec(
+            select(Project.name, Project.policy_id).where(
+                col(Project.name).in_(projects), col(Project.policy_id).is_not(None)
+            )
+        ).all()
+    )
+    rows = session.exec(
+        select(SecurityPolicy).where(
+            col(SecurityPolicy.id).in_(set(assigned.values()))
+            | col(SecurityPolicy.is_default).is_(True)
+        )
+    ).all()
+    by_id = {row.id: row for row in rows}
+    default = next((row for row in rows if row.is_default), None)
+    found = {}
+    for project in projects:
+        policy = by_id.get(assigned.get(project)) or default
+        if policy is not None:
+            found[project] = (
+                {"id": policy.id, "name": policy.name},
+                _rules_of(policy, fail_closed=True),
+            )
+    return found
+
+
 def set_project_policy(
     project: str, policy_id: int | None, actor: str | None = None
 ) -> dict[str, Any]:

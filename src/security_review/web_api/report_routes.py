@@ -52,6 +52,7 @@ from .schemas import (
     FindingCommentCreate,
     FindingSeverityUpdate,
     FindingStatusUpdate,
+    GateResult,
     Granularity,
     Identity,
     PendingProject,
@@ -117,12 +118,38 @@ def _known_projects() -> list[dict]:
     ]
 
 
+def _with_gates(projects: list[dict]) -> list[dict]:
+    """The projects with the state of their gate (see services.gate_states)."""
+    gates = services.gate_states([item["project"] for item in projects])
+    return [
+        item
+        | {
+            "gate_passed": gates[item["project"]]["passed"],
+            "gate_blocking_findings": gates[item["project"]]["blocking_findings"],
+            "gate_policy": gates[item["project"]]["policy"],
+        }
+        for item in projects
+    ]
+
+
 @router.get("/projects")
 async def projects(identity: CurrentIdentity) -> list[ProjectSummary]:
-    """List the projects with their open findings, latest activity first (then the projects
-    without any report yet)."""
+    """List the projects with their open findings and the state of their gate, latest activity
+    first (then the projects without any report yet)."""
     projects = await run_in_threadpool(_known_projects)
-    return [item for item in projects if in_scope(identity, item["project"])]
+    visible = [item for item in projects if in_scope(identity, item["project"])]
+    return await run_in_threadpool(_with_gates, visible)
+
+
+@router.get("/projects/{project}/gate")
+async def project_gate(
+    project: Annotated[ProjectName, Path()], identity: CurrentIdentity
+) -> GateResult:
+    """Security gate of a project the caller reads, as the pipeline gets it without
+    ``fail_on``: its security policy (else the high threshold) and the rules its open findings
+    break. A project outside the scope of the caller is not found (404)."""
+    cleaned = scoped_project(identity, project)
+    return await run_in_threadpool(services.evaluate_gate, cleaned)
 
 
 @router.post("/projects", status_code=status.HTTP_201_CREATED)

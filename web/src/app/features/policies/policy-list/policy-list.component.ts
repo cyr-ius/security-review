@@ -14,6 +14,7 @@ import {
   Severity,
 } from '../../../core/models/api.models';
 import { ApiService } from '../../../core/services/api.service';
+import { dimensionSummary } from '../policy-summary';
 import { SEVERITY_META } from '../../../core/constants/labels';
 import { SeverityBadgeComponent } from '../../../shared/components/severity-badge/severity-badge.component';
 
@@ -113,16 +114,7 @@ export class PolicyListComponent {
 
   /** Short text of the limits of one dimension, for the list. */
   summary(rules: DimensionRules): string {
-    const parts = SEVERITIES.flatMap((severity) => {
-      const open = rules.max_open[severity];
-      const age = rules.max_age_days[severity];
-      const label = this.i18n.translate(SEVERITY_META[severity].label);
-      const limits = [open !== null ? `≤ ${open}` : '', age !== null ? `${age} d` : '']
-        .filter(Boolean)
-        .join(', ');
-      return limits ? [`${label} ${limits}`] : [];
-    });
-    return parts.join(' · ') || this.i18n.translate('policies.noLimit');
+    return dimensionSummary(this.i18n, rules);
   }
 
   blockedCount(rules: PolicyRules): number {

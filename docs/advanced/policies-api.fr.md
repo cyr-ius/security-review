@@ -50,6 +50,10 @@ curl -X POST https://secreview.example.com/api/v1/policies \
 |---|---|
 | `GET /api/v1/projects/{project}/policy` | Lit la politique d'un projet (tout lecteur du projet) : `{"project", "assigned", "policy"}` ; `assigned` est faux quand le projet suit la politique par défaut |
 | `PUT /api/v1/projects/{project}/policy` | Affecte une politique : corps `{"policy_id": 3}`, ou `{"policy_id": null}` pour la politique par défaut |
+| `GET /api/v1/projects/{project}/gate` | Gate d'un projet, pour tout lecteur du projet : la réponse de la [gate du pipeline](../review/gate.md#reponse-de-la-gate) sans `fail_on` (`passed`, `policy`, `violations`...) |
+
+`GET /api/v1/projects` donne à chaque projet `gate_passed`, `gate_blocking_findings` et
+`gate_policy` (nom de la politique, `null` pour le seuil `high`), sans les règles enfreintes.
 
 ## Audit et base de données
 

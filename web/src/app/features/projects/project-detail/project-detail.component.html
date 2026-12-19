@@ -43,10 +43,12 @@
     </button>
     <app-refresh-button
       [loading]="trend.isLoading() || openFindings.isLoading()"
-      (refresh)="reload()"
+      (refresh)="reload(); gateCard.reload()"
     />
   </div>
 </div>
+
+<app-project-gate #gateCard [project]="project()" />
 
 @if (exportError()) {
   <div class="alert alert-warning py-2" role="alert">{{ 'project.exportFailed' | t }}</div>
@@ -201,7 +203,7 @@
 
 <app-project-codebase-review [project]="project()" />
 
-<app-project-policy [project]="project()" />
+<app-project-policy [project]="project()" (changed)="gateCard.reload()" />
 
 <div class="card mb-4">
   <div class="card-header d-flex flex-wrap align-items-baseline gap-2">

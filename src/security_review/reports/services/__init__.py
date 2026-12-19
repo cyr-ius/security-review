@@ -16,6 +16,7 @@ from .exports import (  # noqa: F401
     FINDINGS_REPORT_FILE,
     collect_sarif_items,
     evaluate_gate,
+    gate_states,
     render_findings_markdown,
     render_report_markdown,
 )

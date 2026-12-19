@@ -135,13 +135,14 @@ export class ProjectListComponent {
   readonly pendingError = signal<Message | null>(null);
 
   readonly search = signal('');
-  readonly sort = new TableSort<'name' | 'risk' | 'activity'>(
+  readonly sort = new TableSort<'name' | 'gate' | 'risk' | 'activity'>(
     'projects',
-    ['name', 'risk', 'activity'],
+    ['name', 'gate', 'risk', 'activity'],
     'risk',
     'desc',
   );
   readonly severityFilter = signal<(Severity | 'none')[]>([]);
+  readonly gateFilter = signal<('passed' | 'blocked')[]>([]);
   readonly filters = computed<TableControlMultiFilter[]>(() => [
     {
       key: 'severity',
@@ -154,6 +155,16 @@ export class ProjectListComponent {
           label: this.i18n.translate(this.severityMeta[severity].label),
         })),
         { value: 'none', label: this.i18n.translate('projects.none') },
+      ],
+    },
+    {
+      key: 'gate',
+      label: this.i18n.translate('projects.gate'),
+      allLabel: this.i18n.translate('common.all'),
+      values: this.gateFilter(),
+      options: [
+        { value: 'passed', label: this.i18n.translate('projects.gatePassed') },
+        { value: 'blocked', label: this.i18n.translate('projects.gateBlocked') },
       ],
     },
   ]);
@@ -171,8 +182,11 @@ export class ProjectListComponent {
 
   readonly visible = computed(() => {
     const severity = this.severityFilter();
-    const rows = (this.projects.value() ?? []).filter((project) =>
-      matchesFilter(severity, project.worst_open_severity ?? 'none'),
+    const gate = this.gateFilter();
+    const rows = (this.projects.value() ?? []).filter(
+      (project) =>
+        matchesFilter(severity, project.worst_open_severity ?? 'none') &&
+        matchesFilter(gate, project.gate_passed ? 'passed' : 'blocked'),
     );
     const sort = this.sort.key();
     return filterAndSortRows(
@@ -186,6 +200,12 @@ export class ProjectListComponent {
             numeric: true,
             sensitivity: 'base',
           });
+        }
+        if (sort === 'gate') {
+          return (
+            Number(!a.gate_passed) - Number(!b.gate_passed) ||
+            a.gate_blocking_findings - b.gate_blocking_findings
+          );
         }
         if (sort === 'activity') {
           return (a.last_report_at ?? '').localeCompare(b.last_report_at ?? '');
@@ -437,6 +457,9 @@ export class ProjectListComponent {
   onProjectTableFilter({ key, values }: TableControlMultiFilterChange): void {
     if (key === 'severity') {
       this.severityFilter.set(knownValues(values, [...SEVERITIES, 'none' as const]));
+    }
+    if (key === 'gate') {
+      this.gateFilter.set(knownValues(values, ['passed', 'blocked'] as const));
     }
   }
 }

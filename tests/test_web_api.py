@@ -1214,6 +1214,9 @@ def test_a_web_user_with_projects_create_creates_a_project(accounts, reports):
         "open_observations": 0,
         "autojoin_blocked": False,
         "codebase_review_due": False,
+        "gate_passed": True,
+        "gate_blocking_findings": 0,
+        "gate_policy": None,
     }
     me = accounts.get("/api/v1/me", headers=headers).json()
     assert me["permissions"] == {
@@ -4032,6 +4035,13 @@ def test_security_policies_are_managed_by_web_users_and_judge_the_ci_scans(
     bad = body | {"name": "Bad", "rules": {"code": {"max_open": {"high": -1}}}}
     assert accounts.post("/api/v1/policies", json=bad, headers=headers).status_code == 422
 
+    def gates() -> dict:
+        listed = accounts.get("/api/v1/projects", headers=reader).json()
+        return {p["project"]: (p["gate_passed"], p["gate_policy"]) for p in listed}
+
+    # Without a policy, the high finding of shop-api blocks its gate (the high threshold)
+    assert gates() == {"shop-api": (False, None), "billing": (True, None)}
+
     url = "/api/v1/projects/shop-api/policy"
     assert accounts.put(url, json={"policy_id": policy_id}, headers=reader).status_code == 403
     assert accounts.put(url, json={"policy_id": 999}, headers=headers).status_code == 404
@@ -4055,3 +4065,7 @@ def test_security_policies_are_managed_by_web_users_and_judge_the_ci_scans(
     assert [v["rule"] for v in result["violations"]] == ["blocked_category"]
     gate = accounts.get("/api/v1/ci/gate?project=shop-api", headers=auth("ci")).json()
     assert (gate["passed"], gate["policy"]["id"], gate["violations"]) == (True, policy_id, [])
+    # The web interface shows the same gate, in the list and on the page of the project
+    assert gates()["shop-api"] == (True, "No secrets")
+    page = accounts.get("/api/v1/projects/shop-api/gate", headers=reader).json()
+    assert (page["passed"], page["policy"]["name"]) == (True, "No secrets")

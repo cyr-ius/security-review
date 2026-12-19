@@ -49,6 +49,10 @@ curl -X POST https://secreview.example.com/api/v1/policies \
 |---|---|
 | `GET /api/v1/projects/{project}/policy` | Reads the policy of a project (any reader of the project): `{"project", "assigned", "policy"}`; `assigned` is false when the project follows the default policy |
 | `PUT /api/v1/projects/{project}/policy` | Assigns a policy: body `{"policy_id": 3}`, or `{"policy_id": null}` for the default policy |
+| `GET /api/v1/projects/{project}/gate` | Gate of a project, for any reader of the project: the answer of the [pipeline gate](../review/gate.md#answer-of-the-gate) without `fail_on` (`passed`, `policy`, `violations`...) |
+
+`GET /api/v1/projects` gives each project `gate_passed`, `gate_blocking_findings` and
+`gate_policy` (name of the policy, `null` for the `high` threshold), without the violations.
 
 ## Audit and database
 

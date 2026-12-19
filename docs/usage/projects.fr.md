@@ -47,11 +47,19 @@ droits dans **Utilisateurs** ou dans la correspondance.
 
 ![Les membres d'un projet](../assets/screenshots/project-members.png)
 
+## Gate d'un projet
+
+La colonne **Gate** de la page **Projets** indique si la [gate](../review/gate.md) de chaque
+projet est réussie ou bloquée, avec le nombre de findings bloquants ; elle se trie et se filtre.
+Sur la page d'un projet, la carte **Gate de sécurité** nomme la politique qui la juge et liste
+chaque règle enfreinte par ses findings ouverts (trop de findings ouverts, délai de correction
+dépassé, catégorie, CWE ou règle bloquée). C'est la gate qu'obtient le pipeline sans `--fail-on`.
+
 ## Politique de sécurité
 
 Une personne avec `policies.manage` affecte une [politique de sécurité](../review/policies.md) au
-projet sur sa page : sa [gate](../review/gate.md) l'applique alors. Sans politique affectée, le
-projet suit la politique par défaut, s'il y en a une.
+projet dans la carte **Politique de sécurité** de sa page (repliée par défaut) : sa gate
+l'applique alors. Sans politique affectée, le projet suit la politique par défaut, s'il y en a une.
 
 ## Création d'un projet
 

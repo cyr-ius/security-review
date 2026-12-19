@@ -1,50 +1,81 @@
 <div class="card mb-4">
-  <div class="card-header d-flex flex-wrap align-items-center gap-2">
-    <span class="fw-semibold"
-      ><i class="bi bi-shield-lock me-2" aria-hidden="true"></i
-      >{{ 'policies.projectSection' | t }}</span
+  <div class="card-header p-0">
+    <button
+      type="button"
+      class="btn w-100 d-flex flex-wrap align-items-center gap-2 text-start px-3 py-2"
+      aria-controls="project-policy-body"
+      [attr.aria-expanded]="expanded()"
+      (click)="toggle()"
     >
-    @if (state.value(); as current) {
-      <span class="small text-body-secondary ms-sm-auto">
-        @if (!current.policy) {
-          {{ 'policies.projectNone' | t }}
-        } @else if (current.assigned) {
-          {{ 'policies.projectAssigned' | t: { policy: current.policy.name } }}
-        } @else {
-          {{ 'policies.projectDefault' | t: { policy: current.policy.name } }}
-        }
-      </span>
-    }
-  </div>
-  @if (state.error()) {
-    <div class="card-body">
-      <div class="alert alert-danger py-2 mb-0" role="alert">
-        {{ 'policies.projectLoadError' | t }}
-      </div>
-    </div>
-  } @else if (canEdit() && state.hasValue()) {
-    <div class="card-body">
-      <label class="form-label small mb-1" for="project-policy">{{
-        'policies.projectSelect' | t
-      }}</label>
-      <select
-        id="project-policy"
-        class="form-select form-select-sm w-auto"
-        [formField]="selectionForm.policyId"
-        (change)="save()"
+      <span class="fw-semibold"
+        ><i class="bi bi-shield-lock me-2" aria-hidden="true"></i
+        >{{ 'policies.projectSection' | t }}</span
       >
-        <option value="">{{ 'policies.projectUseDefault' | t }}</option>
-        @for (policy of policies.value() ?? []; track policy.id) {
-          <option [value]="'' + policy.id">{{ policy.name }}</option>
+      @if (state.value(); as current) {
+        <span class="small text-body-secondary ms-sm-auto">
+          @if (!current.policy) {
+            {{ 'policies.projectNone' | t }}
+          } @else if (current.assigned) {
+            {{ 'policies.projectAssigned' | t: { policy: current.policy.name } }}
+          } @else {
+            {{ 'policies.projectDefault' | t: { policy: current.policy.name } }}
+          }
+        </span>
+      }
+      <i
+        class="bi ms-auto ms-sm-0"
+        [class.bi-chevron-up]="expanded()"
+        [class.bi-chevron-down]="!expanded()"
+        aria-hidden="true"
+      ></i>
+    </button>
+  </div>
+  @if (expanded()) {
+    <div id="project-policy-body" class="card-body">
+      @if (state.error()) {
+        <div class="alert alert-danger py-2 mb-0" role="alert">
+          {{ 'policies.projectLoadError' | t }}
+        </div>
+      } @else if (state.value(); as current) {
+        @if (current.policy; as policy) {
+          @if (policy.description) {
+            <p class="small text-body-secondary">{{ policy.description }}</p>
+          }
+          <dl class="row small mb-3">
+            <dt class="col-sm-3">{{ 'policies.code' | t }}</dt>
+            <dd class="col-sm-9">{{ summary(policy.rules.code) }}</dd>
+            <dt class="col-sm-3">{{ 'policies.dependencies' | t }}</dt>
+            <dd class="col-sm-9">{{ summary(policy.rules.dependencies) }}</dd>
+            <dt class="col-sm-3">{{ 'policies.blocked' | t }}</dt>
+            <dd class="col-sm-9 mb-0">{{ blocked(policy.rules) }}</dd>
+          </dl>
+        } @else {
+          <p class="small text-body-secondary">{{ 'policies.projectNone' | t }}</p>
         }
-      </select>
-      <div aria-live="polite">
-        @if (error(); as text) {
-          <div class="text-danger small mt-1">{{ text | t }}</div>
-        } @else if (message(); as text) {
-          <div class="text-success small mt-1">{{ text | t }}</div>
+        @if (canEdit()) {
+          <label class="form-label small mb-1" for="project-policy">{{
+            'policies.projectSelect' | t
+          }}</label>
+          <select
+            id="project-policy"
+            class="form-select form-select-sm w-auto"
+            [formField]="selectionForm.policyId"
+            (change)="save()"
+          >
+            <option value="">{{ 'policies.projectUseDefault' | t }}</option>
+            @for (item of policies.value() ?? []; track item.id) {
+              <option [value]="'' + item.id">{{ item.name }}</option>
+            }
+          </select>
+          <div aria-live="polite">
+            @if (error(); as text) {
+              <div class="text-danger small mt-1">{{ text | t }}</div>
+            } @else if (message(); as text) {
+              <div class="text-success small mt-1">{{ text | t }}</div>
+            }
+          </div>
         }
-      </div>
+      }
     </div>
   }
 </div>

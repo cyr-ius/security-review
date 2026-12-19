@@ -46,11 +46,19 @@ themselves or by an [OIDC mapping](sso.md#oidc-mappings), are listed apart, unde
 
 ![The members of a project](../assets/screenshots/project-members.png)
 
+## Gate of a project
+
+The **Gate** column of the **Projects** page tells whether the [gate](../review/gate.md) of each
+project passes or blocks, with the number of blocking findings; it can be sorted and filtered.
+On the page of a project, the **Security gate** card names the policy that judges it and lists
+every rule its open findings break (too many open findings, deadline to fix exceeded, blocked
+category, CWE or rule). This is the gate the pipeline gets without `--fail-on`.
+
 ## Security policy
 
 A person with `policies.manage` assigns a [security policy](../review/policies.md) to the project
-on its page: its [gate](../review/gate.md) then applies it. Without one, the project follows the
-default policy, if there is one.
+in the **Security policy** card of its page (folded by default): its gate then applies it.
+Without one, the project follows the default policy, if there is one.
 
 ## Creating a project
 

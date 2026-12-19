@@ -828,6 +828,11 @@ export interface ProjectSummary {
   autojoin_blocked: boolean;
   /** A review of the whole repository is asked of the MCP agent (once or periodically). */
   codebase_review_due: boolean;
+  /** Gate of the project without fail_on: its security policy, else the high threshold. */
+  gate_passed: boolean;
+  gate_blocking_findings: number;
+  /** Name of the policy that judges the gate (null: the high threshold). */
+  gate_policy: string | null;
 }
 
 /** GET and PUT /api/v1/projects/{project}/codebase-review: the review of the whole repository
@@ -1620,6 +1625,33 @@ export interface SecurityPolicyWrite {
   description: string;
   is_default: boolean;
   rules: PolicyRules;
+}
+
+/** A rule of the security policy (or the fail_on threshold) that the open findings break. */
+export interface PolicyViolation {
+  rule: 'fail_on' | 'max_open' | 'max_age' | 'blocked_category' | 'blocked_cwe' | 'blocked_rule';
+  dimension: 'code' | 'dependencies' | null;
+  severity: Severity | null;
+  /** max_open: findings tolerated; max_age: days. */
+  limit: number | null;
+  /** blocked_*: the category, CWE or rule id. */
+  value: string | null;
+  count: number;
+  message: string;
+}
+
+/** GET /api/v1/projects/{project}/gate: the gate of a project, as the pipeline gets it. */
+export interface GateResult {
+  project: string;
+  report_id: number | null;
+  fail_on: Severity | null;
+  policy: { id: number; name: string } | null;
+  passed: boolean;
+  blocking_findings: number;
+  violations: PolicyViolation[];
+  open_findings_by_severity: SeverityCounts;
+  expiring_soon: number;
+  expiry_warning_days: number;
 }
 
 /** GET /api/v1/projects/{project}/policy (assigned false: the default policy, or none). */

@@ -49,6 +49,7 @@ import {
   ProjectFindingQuery,
   PendingProject,
   ProjectPolicy,
+  GateResult,
   SecurityPolicy,
   SecurityPolicyWrite,
   Permission,
@@ -892,6 +893,11 @@ export class ApiService {
 
   deletePolicy(id: number): Observable<void> {
     return this.http.delete<void>(`${API_URL}/policies/${id}`);
+  }
+
+  /** The security gate of a project, as the pipeline gets it without fail_on. */
+  projectGate(project: string): Observable<GateResult> {
+    return this.http.get<GateResult>(`${API_URL}/projects/${encodeURIComponent(project)}/gate`);
   }
 
   /** The policy that applies to a project. */

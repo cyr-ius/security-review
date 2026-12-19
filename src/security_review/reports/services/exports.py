@@ -1,7 +1,7 @@
 """Markdown renderings, gate evaluation and SARIF items."""
 
 from collections import Counter
-from collections.abc import Collection
+from collections.abc import Collection, Sequence
 
 from sqlalchemy import func
 from sqlmodel import col, select
@@ -259,6 +259,64 @@ def _gate_threshold(fail_on: Severity | None, rules: policies.PolicyRules | None
     return min(ranks) if ranks else SEVERITY_RANK[Severity.HIGH]
 
 
+# Projects whose open findings one query of gate_states reads
+_GATE_BATCH = 200
+
+
+def gate_states(projects: Sequence[str]) -> dict[str, dict]:
+    """Gate of several known projects (normalized) at once, as evaluate_gate judges it without
+    ``fail_on``: ``passed``, ``blocking_findings`` and the name of the ``policy`` (None: the
+    ``high`` threshold). For the list of the projects: no violation details."""
+    now = utcnow()
+    states: dict[str, dict] = {}
+    with session_scope() as session:
+        for start in range(0, len(projects), _GATE_BATCH):
+            batch = list(projects[start : start + _GATE_BATCH])
+            applied = policies.applied_policies(session, batch)
+            items: dict[str, list[policies.PolicyItem]] = {name: [] for name in batch}
+            rows = session.exec(
+                _open_items()
+                .add_columns(SecurityReport.project)
+                .where(col(SecurityReport.project).in_(batch), _current())
+            ).all()
+            for *fields, project in rows:
+                items[project].append(_policy_item(fields))
+            for name in batch:
+                reference, rules = applied.get(name, (None, None))
+                fail_on = Severity.HIGH if rules is None else None
+                _, blocking = policies.evaluate(rules, items[name], fail_on, now)
+                states[name] = {
+                    "passed": not blocking,
+                    "blocking_findings": len(blocking),
+                    "policy": reference["name"] if reference else None,
+                }
+    return states
+
+
+def _open_items():
+    """Query of what a policy reads of the open findings (see _policy_item), with their
+    reports joined."""
+    return (
+        select(
+            Finding.id,
+            Finding.severity,
+            Finding.category,
+            Finding.cwe,
+            Finding.rule_id,
+            Finding.first_seen_at,
+            SecurityReport.created_at,
+        )
+        .join(SecurityReport, col(SecurityReport.id) == col(Finding.report_id))
+        .where(_status_is(FindingStatus.OPEN))
+    )
+
+
+def _policy_item(fields: Sequence) -> policies.PolicyItem:
+    """PolicyItem of a row of _open_items (first seen: else the date of its report)."""
+    key, severity, category, cwe, rule_id, first_seen, created = fields
+    return policies.PolicyItem(key, severity, category, cwe, rule_id, first_seen or created)
+
+
 def evaluate_gate(
     project: str,
     fail_on: Severity | None = None,
@@ -294,19 +352,7 @@ def evaluate_gate(
         reference, rules = applied if applied is not None else (None, None)
         if rules is None and fail_on is None:
             fail_on = Severity.HIGH
-        statement = (
-            select(
-                Finding.id,
-                Finding.severity,
-                Finding.category,
-                Finding.cwe,
-                Finding.rule_id,
-                Finding.first_seen_at,
-                SecurityReport.created_at,
-            )
-            .join(SecurityReport, col(SecurityReport.id) == col(Finding.report_id))
-            .where(SecurityReport.project == project, _status_is(FindingStatus.OPEN, now))
-        )
+        statement = _open_items().where(SecurityReport.project == project)
         if report_id is not None:
             report = session.get(SecurityReport, report_id)
             if report is None:
@@ -318,12 +364,7 @@ def evaluate_gate(
             statement = statement.where(_current())
         if branch is not None:
             statement = statement.where(SecurityReport.branch == branch)
-        items = [
-            policies.PolicyItem(key, severity, category, cwe, rule_id, first_seen or created)
-            for key, severity, category, cwe, rule_id, first_seen, created in session.exec(
-                statement
-            ).all()
-        ]
+        items = [_policy_item(row) for row in session.exec(statement).all()]
         threshold = _gate_threshold(fail_on, rules)
         ranked = [s for s in Severity if SEVERITY_RANK[s] >= threshold]
         expiring = (

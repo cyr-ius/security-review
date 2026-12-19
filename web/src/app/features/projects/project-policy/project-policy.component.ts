@@ -1,12 +1,13 @@
-import { Component, computed, inject, input, linkedSignal, signal } from '@angular/core';
+import { Component, computed, inject, input, linkedSignal, output, signal } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { FormField, disabled, form } from '@angular/forms/signals';
 import { firstValueFrom, of } from 'rxjs';
-import { Message, msg } from '../../../core/i18n/i18n.service';
+import { I18nService, Message, msg } from '../../../core/i18n/i18n.service';
 import { TranslatePipe } from '../../../core/i18n/translate.pipe';
-import { ProjectPolicy } from '../../../core/models/api.models';
+import { DimensionRules, PolicyRules, ProjectPolicy } from '../../../core/models/api.models';
 import { ApiService } from '../../../core/services/api.service';
 import { AuthService } from '../../../core/services/auth.service';
+import { blockedSummary, dimensionSummary } from '../../policies/policy-summary';
 
 /** Value of the select: the id of the policy, or '' for the default policy. */
 function selectionOf(state: ProjectPolicy | undefined): { policyId: string } {
@@ -15,7 +16,7 @@ function selectionOf(state: ProjectPolicy | undefined): { policyId: string } {
 
 /**
  * Security policy that judges the gate of one project: shown to every reader, chosen by a
- * holder of policies.manage.
+ * holder of policies.manage. Folded by default, as the codebase review card.
  */
 @Component({
   selector: 'app-project-policy',
@@ -25,8 +26,11 @@ function selectionOf(state: ProjectPolicy | undefined): { policyId: string } {
 export class ProjectPolicyComponent {
   private readonly api = inject(ApiService);
   private readonly auth = inject(AuthService);
+  private readonly i18n = inject(I18nService);
 
   readonly project = input.required<string>();
+  /** Emitted once the policy of the project changed: the gate is judged anew. */
+  readonly changed = output<void>();
 
   readonly state = rxResource({
     params: () => this.project(),
@@ -39,6 +43,8 @@ export class ProjectPolicyComponent {
     stream: ({ params }) => (params ? this.api.policies() : of([])),
   });
 
+  /** Folded by default: the header already names the policy that applies. */
+  readonly expanded = signal(false);
   readonly saving = signal(false);
   readonly error = signal<Message | null>(null);
   readonly message = signal<Message | null>(null);
@@ -46,6 +52,18 @@ export class ProjectPolicyComponent {
   readonly selectionForm = form(this.model, (path) => {
     disabled(path.policyId, () => this.saving());
   });
+
+  toggle(): void {
+    this.expanded.update((expanded) => !expanded);
+  }
+
+  summary(rules: DimensionRules): string {
+    return dimensionSummary(this.i18n, rules);
+  }
+
+  blocked(rules: PolicyRules): string {
+    return blockedSummary(rules);
+  }
 
   /** Save the choice as soon as it changes: no save button. */
   async save(): Promise<void> {
@@ -61,6 +79,7 @@ export class ProjectPolicyComponent {
       );
       this.state.set(saved);
       this.message.set(msg('policies.projectSaved'));
+      this.changed.emit();
     } catch {
       this.model.set(selectionOf(this.state.value()));
       this.error.set(msg('policies.failed'));
