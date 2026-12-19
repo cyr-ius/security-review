@@ -121,7 +121,8 @@ delegation of the code scans and the scan engines. See [Activity](activity.md).
 ## Points to watch
 
 - **An agent never closes a finding.** A blinking robot icon in the **Proposal** column marks a
-  status proposed by an agent: a person with the triage permission applies or rejects it.
+  status proposed by an agent: a person with the triage permission applies or rejects it. On the
+  row of a vulnerable dependency, the icon opens its card on **Findings to review**.
 - **An accepted risk expires.** Past its date, the finding counts as open again (gate, trends):
   check **Risk acceptances** regularly.
 - **The secret of a token is shown only once.** Copy it at once. If it is lost or leaked,

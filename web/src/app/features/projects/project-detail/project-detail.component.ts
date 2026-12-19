@@ -18,7 +18,7 @@ import { SeverityBadgeComponent } from '../../../shared/components/severity-badg
 import { SeverityCountsComponent } from '../../../shared/components/severity-counts/severity-counts.component';
 import { CwePieComponent } from '../../../shared/components/cwe-pie/cwe-pie.component';
 import { TrendChartComponent } from '../../../shared/components/trend-chart/trend-chart.component';
-import { PackageGroup, groupByPackage } from '../../../shared/utils/package-groups';
+import { PackageGroup, groupByPackage, packageSearch } from '../../../shared/utils/package-groups';
 
 interface TrendWindow {
   days: number;
@@ -124,6 +124,9 @@ export class ProjectDetailComponent {
     return rows;
   });
   private readonly expanded = signal<ReadonlySet<string>>(new Set());
+
+  /** Search of the findings page that lists the advisories of a group. */
+  readonly packageSearch = packageSearch;
 
   toggleGroup(key: string): void {
     this.expanded.update((keys) => {

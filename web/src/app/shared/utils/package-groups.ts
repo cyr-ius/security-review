@@ -53,6 +53,14 @@ function sharedProposal(findings: readonly Finding[]): SharedProposal | null {
   return { status, reason: first.proposed_reason, by: first.proposed_by, at };
 }
 
+/**
+ * Search of the findings page that lists the advisories of a group: their titles all start
+ * with ``name version:`` (deps/depscan.py, vulnerability_title).
+ */
+export function packageSearch(group: PackageGroup<Finding>): string {
+  return `${group.component}:`;
+}
+
 /** A finding on its own, or the advisories of one package, at the place of the first one. */
 export type FindingEntry<T extends Finding> =
   | { kind: 'finding'; key: string; finding: T }

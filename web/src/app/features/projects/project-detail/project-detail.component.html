@@ -280,9 +280,16 @@
                   </td>
                   <td class="text-center small text-body-secondary">
                     @if (group.proposals) {
-                      <span [title]="'packageGroup.proposals' | t: { count: group.proposals }">
-                        <i class="bi bi-robot" aria-hidden="true"></i> {{ group.proposals }}
-                      </span>
+                      @let hint = 'packageGroup.proposals' | t: { count: group.proposals };
+                      <!-- The findings page then lists the group card alone, with its proposal -->
+                      <a
+                        class="text-reset text-decoration-none"
+                        [routerLink]="['/projects', project(), 'findings']"
+                        [queryParams]="{ search: packageSearch(group) }"
+                        [attr.aria-label]="hint"
+                        [title]="hint"
+                        ><i class="bi bi-robot" aria-hidden="true"></i> {{ group.proposals }}</a
+                      >
                     }
                   </td>
                 </tr>
