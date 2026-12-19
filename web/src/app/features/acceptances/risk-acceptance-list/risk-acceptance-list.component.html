@@ -94,6 +94,9 @@
                 <th scope="col" class="text-end" [appSortHeader]="sort" sortKey="comments">
                   {{ 'acceptances.comments' | t }}
                 </th>
+                <th scope="col" class="disclosure-col">
+                  <span class="visually-hidden">{{ 'common.actions' | t }}</span>
+                </th>
               </tr>
             </thead>
             <tbody>
@@ -105,22 +108,7 @@
                 >
                   <td><app-severity-badge [severity]="row.severity" /></td>
                   <td>
-                    <button
-                      type="button"
-                      class="btn btn-link p-0 text-start fw-semibold"
-                      [attr.aria-expanded]="selectedId() === row.id"
-                      [attr.aria-controls]="'acceptance-' + row.id"
-                      [attr.aria-label]="'acceptances.details' | t: { id: row.id }"
-                      (click)="toggle(row.id)"
-                    >
-                      <i
-                        class="bi"
-                        [class.bi-chevron-down]="selectedId() === row.id"
-                        [class.bi-chevron-right]="selectedId() !== row.id"
-                        aria-hidden="true"
-                      ></i>
-                      {{ row.title }}
-                    </button>
+                    <div class="fw-semibold">{{ row.title }}</div>
                     @if (row.file_path) {
                       <div class="small text-body-secondary text-break">
                         <code>{{ row.file_path }}</code>
@@ -158,10 +146,23 @@
                     }
                   </td>
                   <td class="text-end">{{ row.comments_total }}</td>
+                  <td class="disclosure-col text-end">
+                    <button
+                      type="button"
+                      class="btn btn-sm disclosure"
+                      [class.open]="selectedId() === row.id"
+                      [attr.aria-expanded]="selectedId() === row.id"
+                      [attr.aria-controls]="'acceptance-' + row.id"
+                      [attr.aria-label]="'acceptances.details' | t: { id: row.id }"
+                      (click)="toggle(row.id)"
+                    >
+                      <i class="bi bi-chevron-down" aria-hidden="true"></i>
+                    </button>
+                  </td>
                 </tr>
                 @if (selectedId() === row.id) {
                   <tr class="details" [id]="'acceptance-' + row.id">
-                    <td [attr.colspan]="project() ? 6 : 7" class="p-0">
+                    <td [attr.colspan]="project() ? 7 : 8" class="p-0">
                       <app-risk-acceptance-detail
                         [acceptance]="row"
                         [canTriage]="auth.canTriage()"
