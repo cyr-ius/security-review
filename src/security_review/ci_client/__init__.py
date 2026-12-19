@@ -1224,10 +1224,13 @@ def _parser() -> argparse.ArgumentParser:
         default="claude",
         help="format of the hook event and of the decision (default: claude)",
     )
-    commands.add_parser(
+    lsp_parser = commands.add_parser(
         "lsp",
         help="language server of the IDE integration (stdio, token in SECREVIEW_CI_TOKEN)",
     )
+    # Language clients (vscode-languageclient, LSP4IJ) append --stdio by convention: accept it,
+    # stdio being the only transport.
+    lsp_parser.add_argument("--stdio", action="store_true", help=argparse.SUPPRESS)
     return parser
 
 
