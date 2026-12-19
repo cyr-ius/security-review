@@ -4,12 +4,12 @@
   novalidate
   [attr.aria-label]="'projectFindings.bulkTitle' | t"
 >
-  <div class="d-flex flex-wrap align-items-end gap-2">
+  <div class="d-flex flex-wrap align-items-center gap-2">
     <span class="fw-semibold me-auto" aria-live="polite">
       {{ 'projectFindings.bulkSelected' | t: { count: findings().length } }}
     </span>
-    <div>
-      <label class="form-label small mb-1" [for]="idPrefix() + '-status'">{{
+    <div class="d-flex align-items-center gap-2">
+      <label class="form-label small mb-0 text-nowrap" [for]="idPrefix() + '-status'">{{
         'projectFindings.bulkStatus' | t
       }}</label>
       <select
@@ -31,9 +31,11 @@
     >
       {{ 'projectFindings.bulkApply' | t: { count: findings().length } }}
     </button>
-    <button type="button" class="btn btn-sm btn-outline-secondary" (click)="cleared.emit()">
-      {{ 'projectFindings.bulkClear' | t }}
-    </button>
+    @if (cancellable()) {
+      <button type="button" class="btn btn-sm btn-outline-secondary" (click)="cancelled.emit()">
+        {{ 'report.dismissCancel' | t }}
+      </button>
+    }
   </div>
 
   @if (tooMany()) {

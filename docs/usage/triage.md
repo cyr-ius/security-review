@@ -51,8 +51,8 @@ logging in. The [editors](../getting-started/ide.md) and the links of the report
 
 ## Several findings at once
 
-On the **Findings to review** page, a triager ticks the findings to decide on (or
-**Select the loaded findings**), then chooses a **New status** and clicks **Apply to N
+On the **Findings to review** page, a triager ticks the findings to decide on (a click on the header of a card ticks it too, or
+**Select**, which ticks every loaded finding), then chooses a **New status** and clicks **Apply to N
 finding(s)**. The bar asks what a single decision asks: a **Reason** and an **Expiry date** to
 accept a risk when one of the findings needs them, an optional **Reason** for a false positive. It refuses to accept a selection that holds an
 `info` finding, and to mark as **Read** a selection that holds a risk.

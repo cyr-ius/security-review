@@ -72,11 +72,13 @@ export class BulkTriageComponent {
   readonly idPrefix = input('bulk');
   /** Status chosen at first (the one proposed by an agent, for a group of findings). */
   readonly initialStatus = input<FindingStatus>('fixed');
+  /** Offer a button that closes the form (the form of a group; the page bar has none). */
+  readonly cancellable = input(false);
 
   /** The decision to save for every selected finding. */
   readonly decided = output<FindingDecision>();
-  /** Clear the selection. */
-  readonly cleared = output<void>();
+  /** Close the form without a decision (offered when ``cancellable``). */
+  readonly cancelled = output<void>();
 
   readonly statuses = FINDING_STATUSES;
   readonly statusMeta = STATUS_META;

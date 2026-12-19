@@ -382,6 +382,26 @@ export class ProjectFindingsComponent {
     });
   }
 
+  /** Keys of the package groups unfolded (folded at first). */
+  readonly expandedGroups = signal<ReadonlySet<string>>(new Set());
+
+  toggleGroup(key: string): void {
+    this.expandedGroups.update((keys) => {
+      const next = new Set(keys);
+      if (!next.delete(key)) {
+        next.add(key);
+      }
+      return next;
+    });
+  }
+
+  /** Fold or unfold a group, unless the click picked it or followed a link of its header. */
+  onGroupHeaderClick(key: string, event: MouseEvent): void {
+    if (!(event.target as HTMLElement).closest('a, button, input, label')) {
+      this.toggleGroup(key);
+    }
+  }
+
   /** Pick every loaded finding that can be triaged, or none. */
   selectAll(event: Event): void {
     const picked = (event.target as HTMLInputElement).checked;

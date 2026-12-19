@@ -1,10 +1,6 @@
 /* Advisories of one vulnerable package: a header that folds their finding cards */
-.package-group > details > summary {
+.package-header {
   cursor: pointer;
-}
-
-.package-group > details:not([open]):last-child > summary {
-  border-bottom: 0;
 }
 
 /* An agent proposal is untrusted input: set apart as on a finding card */

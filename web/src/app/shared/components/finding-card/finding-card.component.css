@@ -53,3 +53,8 @@
 .expiry {
   max-width: 12rem;
 }
+
+/* Header of a card that can be picked for a bulk decision: a click picks it */
+.card-header.pickable {
+  cursor: pointer;
+}

@@ -131,6 +131,17 @@ export class FindingCardComponent {
     this.selectedChange.emit((event.target as HTMLInputElement).checked);
   }
 
+  /** Pick or leave the card from a click on its header, unless the click hit a control. */
+  onHeaderClick(event: MouseEvent): void {
+    if (!this.selectable() || !this.triageable()) {
+      return;
+    }
+    if ((event.target as HTMLElement).closest('a, button, input, select, textarea, label')) {
+      return;
+    }
+    this.selectedChange.emit(!this.selected());
+  }
+
   /** Connectors offered: those without a record for this finding yet (none once reported again). */
   readonly sendableKinds = computed(() => {
     if (this.finding().superseded_by !== null) {

@@ -16,6 +16,7 @@ export const projects = defineMessages({
     'projects.gatePolicy': 'Judged by the security policy “{policy}”',
     'projects.gateThreshold': 'No security policy: blocks from the high severity',
     'projects.gateTitle': 'Security gate',
+    'projects.gateState': 'Security gate: {state}',
     'projects.gateHelp':
       'The gate as the pipeline gets it without --fail-on. Every rule the open findings break is listed below.',
     'projects.gateNoViolation': 'No open finding breaks the rules.',
@@ -163,12 +164,11 @@ export const projects = defineMessages({
     'projectFindings.notFound': 'This project does not exist or is outside your scope.',
     'projectFindings.none': 'No open findings: nothing to review.',
     'projectFindings.bulkTitle': 'Decision for the selected findings',
-    'projectFindings.bulkSelectAll': 'Select the loaded findings',
+    'projectFindings.bulkSelectAll': 'Select',
     'projectFindings.bulkPick': 'Select finding F{id}',
     'projectFindings.bulkSelected': '{count} finding(s) selected',
     'projectFindings.bulkStatus': 'New status',
     'projectFindings.bulkApply': 'Apply to {count} finding(s)',
-    'projectFindings.bulkClear': 'Clear the selection',
     'projectFindings.bulkInvalid':
       'Nothing was saved: the decision was refused for finding F{id} (check the reason, 10 characters or more, and the expiry date).',
     'projectFindings.bulkNotFound':
@@ -196,6 +196,7 @@ export const projects = defineMessages({
     'projects.gatePolicy': 'Jugée par la politique de sécurité « {policy} »',
     'projects.gateThreshold': 'Aucune politique de sécurité : bloque à partir de la sévérité haute',
     'projects.gateTitle': 'Gate de sécurité',
+    'projects.gateState': 'Gate de sécurité : {state}',
     'projects.gateHelp':
       'La gate telle que le pipeline l’obtient sans --fail-on. Chaque règle enfreinte par les findings ouverts est listée ci-dessous.',
     'projects.gateNoViolation': 'Aucun finding ouvert n’enfreint les règles.',
@@ -344,12 +345,11 @@ export const projects = defineMessages({
     'projectFindings.notFound': "Ce projet n'existe pas ou est hors de votre périmètre.",
     'projectFindings.none': 'Aucun finding ouvert : rien à revoir.',
     'projectFindings.bulkTitle': 'Décision pour les findings sélectionnés',
-    'projectFindings.bulkSelectAll': 'Sélectionner les findings chargés',
+    'projectFindings.bulkSelectAll': 'Sélectionner',
     'projectFindings.bulkPick': 'Sélectionner le finding F{id}',
     'projectFindings.bulkSelected': '{count} finding(s) sélectionné(s)',
     'projectFindings.bulkStatus': 'Nouveau statut',
     'projectFindings.bulkApply': 'Appliquer à {count} finding(s)',
-    'projectFindings.bulkClear': 'Vider la sélection',
     'projectFindings.bulkInvalid':
       "Rien n'a été enregistré : la décision a été refusée pour le finding F{id} (vérifiez le motif, 10 caractères ou plus, et la date d'expiration).",
     'projectFindings.bulkNotFound':
@@ -378,6 +378,7 @@ export const projects = defineMessages({
     'projects.gatePolicy': 'Evaluada por la política de seguridad «{policy}»',
     'projects.gateThreshold': 'Sin política de seguridad: bloquea a partir de la severidad alta',
     'projects.gateTitle': 'Gate de seguridad',
+    'projects.gateState': 'Gate de seguridad: {state}',
     'projects.gateHelp':
       'La gate tal como la obtiene el pipeline sin --fail-on. Cada regla que incumplen los hallazgos abiertos aparece a continuación.',
     'projects.gateNoViolation': 'Ningún hallazgo abierto incumple las reglas.',
@@ -526,12 +527,11 @@ export const projects = defineMessages({
     'projectFindings.notFound': 'Este proyecto no existe o está fuera de su ámbito.',
     'projectFindings.none': 'No hay hallazgos abiertos: nada que revisar.',
     'projectFindings.bulkTitle': 'Decisión para los hallazgos seleccionados',
-    'projectFindings.bulkSelectAll': 'Seleccionar los hallazgos cargados',
+    'projectFindings.bulkSelectAll': 'Seleccionar',
     'projectFindings.bulkPick': 'Seleccionar el hallazgo F{id}',
     'projectFindings.bulkSelected': '{count} hallazgo(s) seleccionado(s)',
     'projectFindings.bulkStatus': 'Nuevo estado',
     'projectFindings.bulkApply': 'Aplicar a {count} hallazgo(s)',
-    'projectFindings.bulkClear': 'Vaciar la selección',
     'projectFindings.bulkInvalid':
       'No se guardó nada: la decisión fue rechazada para el hallazgo F{id} (compruebe el motivo, 10 caracteres o más, y la fecha de caducidad).',
     'projectFindings.bulkNotFound':

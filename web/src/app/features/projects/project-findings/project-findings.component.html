@@ -29,7 +29,17 @@
       <p class="text-body-secondary mb-0">{{ 'projectFindings.subtitleAll' | t }}</p>
     }
   </div>
-  <app-refresh-button [loading]="firstPage.isLoading()" (refresh)="firstPage.reload()" />
+  <div class="d-flex align-items-center gap-3">
+    <span class="text-body-secondary small" aria-live="polite">
+      @if (firstPage.value()) {
+        {{ 'projectFindings.count' | t: { shown: findings().length, total: total() } }}
+        @if (triagedCount() > 0) {
+          · {{ 'projectFindings.triaged' | t: { count: triagedCount() } }}
+        }
+      }
+    </span>
+    <app-refresh-button [loading]="firstPage.isLoading()" (refresh)="firstPage.reload()" />
+  </div>
 </div>
 
 <app-table-controls
@@ -55,14 +65,6 @@
       }}</label>
     </div>
   }
-  <span aria-live="polite">
-    @if (firstPage.value()) {
-      {{ 'projectFindings.count' | t: { shown: findings().length, total: total() } }}
-      @if (triagedCount() > 0) {
-        · {{ 'projectFindings.triaged' | t: { count: triagedCount() } }}
-      }
-    }
-  </span>
   <div class="form-check form-switch mb-0">
     <input
       type="checkbox"
@@ -97,7 +99,6 @@
     [riskAcceptanceMinSeverity]="auth.riskAcceptanceMinSeverity()"
     [saving]="triage.savingMany()"
     (decided)="decideMany($event)"
-    (cleared)="clearSelection()"
   />
 }
 
@@ -156,53 +157,73 @@
     @if (entry.kind === 'package') {
       @let group = entry.group;
       <div class="card package-group mb-3">
-        <details>
-          <summary class="card-header d-flex flex-wrap align-items-center gap-2">
-            @if (auth.canTriage() && groupTriageable(group).length) {
-              <input
-                type="checkbox"
-                class="form-check-input mt-0"
-                [checked]="groupSelected(group)"
-                [indeterminate]="groupPartlySelected(group)"
-                [attr.aria-label]="'packageGroup.select' | t: { component: group.component }"
-                (change)="selectGroup(group, $event)"
-              />
-            }
-            <app-severity-badge [severity]="group.severity" />
-            <span class="fw-semibold me-auto text-break">
-              {{ 'packageGroup.title' | t: { component: group.component } }}
+        @let expanded = expandedGroups().has(group.key);
+        <!-- A click on the header folds the group; only the box picks its advisories -->
+        <div
+          class="card-header package-header d-flex flex-wrap align-items-center gap-2"
+          [class.border-bottom-0]="!expanded && !group.proposal"
+          (click)="onGroupHeaderClick(group.key, $event)"
+        >
+          <button
+            type="button"
+            class="btn btn-sm btn-link p-0 text-decoration-none"
+            [attr.aria-expanded]="expanded"
+            [attr.aria-label]="'packageGroup.toggle' | t: { component: group.component }"
+            (click)="toggleGroup(group.key)"
+          >
+            <i
+              class="bi"
+              [class.bi-chevron-down]="expanded"
+              [class.bi-chevron-right]="!expanded"
+              aria-hidden="true"
+            ></i>
+          </button>
+          @if (auth.canTriage() && groupTriageable(group).length) {
+            <input
+              type="checkbox"
+              class="form-check-input mt-0"
+              [checked]="groupSelected(group)"
+              [indeterminate]="groupPartlySelected(group)"
+              [attr.aria-label]="'packageGroup.select' | t: { component: group.component }"
+              (change)="selectGroup(group, $event)"
+            />
+          }
+          <app-severity-badge [severity]="group.severity" />
+          <span class="fw-semibold me-auto text-break">
+            {{ 'packageGroup.title' | t: { component: group.component } }}
+          </span>
+          @if (!project()) {
+            <a [routerLink]="['/projects', group.findings[0].project]" class="small text-break">
+              <i class="bi bi-folder" aria-hidden="true"></i> {{ group.findings[0].project }}
+            </a>
+          }
+          @if (group.filePath) {
+            <code class="small">{{ group.filePath }}</code>
+          }
+          <span class="badge bg-body-secondary text-body border">
+            {{ 'packageGroup.advisories' | t: { count: group.findings.length } }}
+          </span>
+          @if (group.open) {
+            <span class="small text-body-secondary">
+              {{ 'packageGroup.open' | t: { count: group.open } }}
             </span>
-            @if (!project()) {
-              <a [routerLink]="['/projects', group.findings[0].project]" class="small text-break">
-                <i class="bi bi-folder" aria-hidden="true"></i> {{ group.findings[0].project }}
-              </a>
-            }
-            @if (group.filePath) {
-              <code class="small">{{ group.filePath }}</code>
-            }
-            <span class="badge bg-body-secondary text-body border">
-              {{ 'packageGroup.advisories' | t: { count: group.findings.length } }}
+          }
+          @if (group.proposals) {
+            <span
+              class="small text-body-secondary"
+              [title]="'packageGroup.proposals' | t: { count: group.proposals }"
+            >
+              <i class="bi bi-robot" aria-hidden="true"></i> {{ group.proposals }}
             </span>
-            @if (group.open) {
-              <span class="small text-body-secondary">
-                {{ 'packageGroup.open' | t: { count: group.open } }}
-              </span>
-            }
-            @if (group.proposals) {
-              <span
-                class="small text-body-secondary"
-                [title]="'packageGroup.proposals' | t: { count: group.proposals }"
-              >
-                <i class="bi bi-robot" aria-hidden="true"></i> {{ group.proposals }}
-              </span>
-            }
-          </summary>
+          }
+        </div>
+        @if (expanded) {
           <div class="card-body pb-0">
             @for (finding of group.findings; track finding.id) {
               <ng-container *ngTemplateOutlet="card; context: { $implicit: finding }" />
             }
           </div>
-        </details>
+        }
         <!-- The same proposal on every advisory: shown and decided once, like on a finding card -->
         @if (group.proposal; as proposal) {
           <div class="card-body">
@@ -235,7 +256,8 @@
                       [riskAcceptanceMinSeverity]="auth.riskAcceptanceMinSeverity()"
                       [saving]="savingAny()"
                       (decided)="decideGroup(group, $event)"
-                      (cleared)="groupDecisionKey.set(null)"
+                      [cancellable]="true"
+                      (cancelled)="groupDecisionKey.set(null)"
                     />
                   </div>
                 } @else {

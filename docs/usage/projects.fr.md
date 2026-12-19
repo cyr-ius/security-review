@@ -53,7 +53,9 @@ La colonne **Gate** de la page **Projets** indique si la [gate](../review/gate.m
 projet est réussie ou bloquée, avec le nombre de findings bloquants ; elle se trie et se filtre.
 Sur la page d'un projet, la carte **Gate de sécurité** nomme la politique qui la juge et liste
 chaque règle enfreinte par ses findings ouverts (trop de findings ouverts, délai de correction
-dépassé, catégorie, CWE ou règle bloquée). C'est la gate qu'obtient le pipeline sans `--fail-on`.
+dépassé, catégorie, CWE ou règle bloquée) ; repliée au départ, elle montre l'état dans son en-tête,
+et un point vert (réussie) ou rouge (bloquée) à côté du nom du projet le rappelle. C'est la gate
+qu'obtient le pipeline sans `--fail-on`.
 
 ## Politique de sécurité
 

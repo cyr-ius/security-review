@@ -1,4 +1,4 @@
-import { Component, inject, input } from '@angular/core';
+import { Component, computed, inject, input, signal } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { MessageKey } from '../../../core/i18n/messages';
 import { TranslatePipe } from '../../../core/i18n/translate.pipe';
@@ -32,6 +32,16 @@ export class ProjectGateComponent {
     params: () => this.project(),
     stream: ({ params }) => this.api.projectGate(params),
   });
+
+  /** Whether the gate passes (null while loading or after an error), for the page title. */
+  readonly passed = computed(() => (this.gate.hasValue() ? this.gate.value().passed : null));
+
+  /** Folded at first, like the other cards of the project page: the header gives the state. */
+  readonly expanded = signal(false);
+
+  toggle(): void {
+    this.expanded.update((expanded) => !expanded);
+  }
 
   /** Reload after a change elsewhere on the page (policy, triage). */
   reload(): void {

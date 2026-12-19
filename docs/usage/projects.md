@@ -52,7 +52,9 @@ The **Gate** column of the **Projects** page tells whether the [gate](../review/
 project passes or blocks, with the number of blocking findings; it can be sorted and filtered.
 On the page of a project, the **Security gate** card names the policy that judges it and lists
 every rule its open findings break (too many open findings, deadline to fix exceeded, blocked
-category, CWE or rule). This is the gate the pipeline gets without `--fail-on`.
+category, CWE or rule); folded at first, it shows the state in its header, and a green (passed) or
+red (blocked) dot next to the project name repeats it. This is the gate the pipeline gets without
+`--fail-on`.
 
 ## Security policy
 
