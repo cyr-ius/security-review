@@ -187,6 +187,7 @@ export type Permission =
   | 'rules.manage'
   | 'standards.read'
   | 'standards.manage'
+  | 'policies.manage'
   | 'tokens.manage'
   | 'settings.manage'
   | 'users.manage'
@@ -403,6 +404,12 @@ export type AuditAction =
   | 'project.joined'
   | 'project.autojoin_changed'
   | 'project.codebase_review_changed'
+  | 'policy.created'
+  | 'policy.updated'
+  | 'policy.deleted'
+  | 'project.policy_changed'
+  | 'project.policy_overridden'
+  | 'fix_severity.changed'
   | 'user.roles_changed'
   | 'user.projects_changed'
   | 'oidc.mappings_changed'
@@ -462,6 +469,12 @@ export const AUDIT_ACTIONS: readonly AuditAction[] = [
   'project.joined',
   'project.autojoin_changed',
   'project.codebase_review_changed',
+  'policy.created',
+  'policy.updated',
+  'policy.deleted',
+  'project.policy_changed',
+  'project.policy_overridden',
+  'fix_severity.changed',
   'user.roles_changed',
   'user.projects_changed',
   'oidc.mappings_changed',
@@ -819,6 +832,13 @@ export interface ProjectSummary {
   autojoin_blocked: boolean;
   /** A review of the whole repository is asked of the MCP agent (once or periodically). */
   codebase_review_due: boolean;
+  /** Gate of the project without fail_on: its security policy, else gate_fail_on. */
+  gate_passed: boolean;
+  gate_blocking_findings: number;
+  /** Name of the policy that judges the gate (null: the threshold gate_fail_on). */
+  gate_policy: string | null;
+  /** Threshold of a project without a policy: the findings to fix of those projects, else high. */
+  gate_fail_on: Severity | null;
 }
 
 /** GET and PUT /api/v1/projects/{project}/codebase-review: the review of the whole repository
@@ -1070,7 +1090,10 @@ export interface RiskAcceptance extends ProjectFinding {
   comments_total: number;
 }
 
-/** GET /api/v1/risk-acceptances: one page of the accepted risks (project null: every project). */
+/**
+ * GET /api/v1/risk-acceptances: one page of the accepted risks (project null: every project or
+ * several of them).
+ */
 export interface RiskAcceptancePage {
   project: string | null;
   total: number;
@@ -1079,8 +1102,8 @@ export interface RiskAcceptancePage {
 
 /** Query of GET /api/v1/risk-acceptances. */
 export interface RiskAcceptanceQuery {
-  /** Omitted: the acceptances of every project in the scope of the caller. */
-  project?: string;
+  /** Omitted or empty: the acceptances of every project in the scope of the caller. */
+  project?: string | readonly string[];
   limit: number;
   offset: number;
 }
@@ -1569,4 +1592,98 @@ export interface AgentActivity {
   processing_fragments: number;
   /** All its requests by family (absent from an MCP server of an earlier version). */
   processing?: Processing;
+}
+
+/** Open findings tolerated, or days they may stay open, by severity (null: no limit). */
+export type SeverityLimits = Record<Severity, number | null>;
+
+/** Limits of one dimension of a security policy: the code or the dependencies. */
+export interface DimensionRules {
+  /** Open findings tolerated per severity (0: none, null: no limit, at most 1000000). */
+  max_open: SeverityLimits;
+  /** Days a finding may stay open (1 to 3650, null: no deadline). */
+  max_age_days: SeverityLimits;
+}
+
+/** Rules of a security policy; a matching open finding of a blocked list always blocks. */
+export interface PolicyRules {
+  code: DimensionRules;
+  dependencies: DimensionRules;
+  blocked_categories: string[];
+  blocked_cwes: string[];
+  blocked_rule_ids: string[];
+  /** Lowest severity the agent must fix in the projects of the policy (null: no instruction). */
+  fix_min_severity: Severity | null;
+}
+
+/** GET and PUT /api/v1/policies/fix-severity: the findings to fix of the projects without a
+ * security policy; unused while a default policy exists. */
+export interface FallbackFixSeverity {
+  /** Set in the web interface; ignored when env_set. */
+  value: string | null;
+  env: string;
+  /** SECREVIEW_FIX_MIN_SEVERITY is set: it takes precedence over the stored value. */
+  env_set: boolean;
+  effective: string;
+  /** Name of the default policy: every project then has a policy. */
+  default_policy: string | null;
+}
+
+/** GET /api/v1/policies: the risk a project may carry before its gate fails. */
+export interface SecurityPolicy {
+  id: number;
+  name: string;
+  description: string;
+  is_default: boolean;
+  rules: PolicyRules;
+  projects: string[];
+  created_at: string;
+  created_by: string | null;
+  updated_at: string;
+  updated_by: string | null;
+}
+
+/** Body of POST and PUT /api/v1/policies. */
+export interface SecurityPolicyWrite {
+  name: string;
+  description: string;
+  is_default: boolean;
+  rules: PolicyRules;
+}
+
+/** A rule of the security policy (or the fail_on threshold) that the open findings break. */
+export interface PolicyViolation {
+  rule: 'fail_on' | 'max_open' | 'max_age' | 'blocked_category' | 'blocked_cwe' | 'blocked_rule';
+  dimension: 'code' | 'dependencies' | null;
+  severity: Severity | null;
+  /** max_open: findings tolerated; max_age: days. */
+  limit: number | null;
+  /** blocked_*: the category, CWE or rule id. */
+  value: string | null;
+  count: number;
+  message: string;
+}
+
+/** GET /api/v1/projects/{project}/gate: the gate of a project, as the pipeline gets it. */
+export interface GateResult {
+  project: string;
+  report_id: number | null;
+  fail_on: Severity | null;
+  /** ``overridden``: its rules were changed for this project alone. */
+  policy: { id: number; name: string; overridden: boolean } | null;
+  passed: boolean;
+  blocking_findings: number;
+  violations: PolicyViolation[];
+  open_findings_by_severity: SeverityCounts;
+  expiring_soon: number;
+  expiry_warning_days: number;
+}
+
+/** GET /api/v1/projects/{project}/policy (assigned false: the default policy, or none). */
+export interface ProjectPolicy {
+  project: string;
+  assigned: boolean;
+  policy: SecurityPolicy | null;
+  /** Rules of the policy overridden for this project alone (null: those of the policy). */
+  override: PolicyRules | null;
 }

@@ -10,13 +10,15 @@ import { ProjectFinding, SEVERITIES, Severity, Trend } from '../../../core/model
 import { ApiService, saveBlob } from '../../../core/services/api.service';
 import { AuthService } from '../../../core/services/auth.service';
 import { ProjectCodebaseReviewComponent } from '../project-codebase-review/project-codebase-review.component';
+import { ProjectGateComponent } from '../project-gate/project-gate.component';
+import { ProjectPolicyComponent } from '../project-policy/project-policy.component';
 import { ProjectMembersComponent } from '../project-members/project-members.component';
 import { RefreshButtonComponent } from '../../../shared/components/refresh-button/refresh-button.component';
 import { SeverityBadgeComponent } from '../../../shared/components/severity-badge/severity-badge.component';
 import { SeverityCountsComponent } from '../../../shared/components/severity-counts/severity-counts.component';
 import { CwePieComponent } from '../../../shared/components/cwe-pie/cwe-pie.component';
 import { TrendChartComponent } from '../../../shared/components/trend-chart/trend-chart.component';
-import { PackageGroup, groupByPackage } from '../../../shared/utils/package-groups';
+import { PackageGroup, groupByPackage, packageSearch } from '../../../shared/utils/package-groups';
 
 interface TrendWindow {
   days: number;
@@ -51,6 +53,8 @@ const TOP_OPEN_FINDINGS = 20;
     DatePipe,
     DecimalPipe,
     ProjectCodebaseReviewComponent,
+    ProjectGateComponent,
+    ProjectPolicyComponent,
     ProjectMembersComponent,
     CwePieComponent,
     RefreshButtonComponent,
@@ -120,6 +124,9 @@ export class ProjectDetailComponent {
     return rows;
   });
   private readonly expanded = signal<ReadonlySet<string>>(new Set());
+
+  /** Search of the findings page that lists the advisories of a group. */
+  readonly packageSearch = packageSearch;
 
   toggleGroup(key: string): void {
     this.expanded.update((keys) => {

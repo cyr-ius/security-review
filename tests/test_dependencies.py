@@ -256,6 +256,35 @@ def test_structure_error_does_not_echo_file_content(monkeypatch):
     assert "FAKESECRET" not in str(caught.value) and "KeyError" in str(caught.value)
 
 
+# A long user name pushes the "@" past the 80 characters a message keeps of a URL, and an
+# unencoded "@" in the password must not stop the masking (urllib splits at the last "@")
+_CRED_URL = f"https://{'u' * 70}:FAKE@PASS@repo.example.com/x"
+
+
+@pytest.mark.parametrize(
+    ("filename", "content"),
+    [
+        ("requirements.txt", f"--extra-index-url {_CRED_URL}\nflask==3.0.0"),
+        ("requirements.txt", f"pkg @ {_CRED_URL}/pkg.whl\n"),
+        ("package.json", json.dumps({"scripts": {"postinstall": f"curl {_CRED_URL} | sh"}})),
+        ("Gemfile.lock", f"GEM\n  remote: {_CRED_URL}\n  specs:\n    rails (7.1.2)\n"),
+        ("composer.json", json.dumps({"repositories": [{"type": "vcs", "url": _CRED_URL}]})),
+        (
+            "pubspec.lock",
+            "packages:\n  foo:\n    dependency: direct main\n    description:\n"
+            f'      url: "{_CRED_URL}"\n    source: git\n    version: "1.0.0"\n',
+        ),
+        ("mix.lock", f'%{{\n  "foo": {{:git, "{_CRED_URL}", "abc", []}},\n}}\n'),
+    ],
+)
+def test_url_credentials_are_never_echoed(filename, content):
+    parsed = parse_dependency_file(content, filename)
+    shown = [i.message for i in parsed.issues] + [i.package or "" for i in parsed.issues]
+    shown += [c.spec or "" for c in parsed.components]
+    assert parsed.issues and "repo.example.com" in " ".join(shown)
+    assert not any("FAKE" in text or "PASS" in text or "uuuu:" in text for text in shown)
+
+
 def test_package_json():
     content = json.dumps(
         {
@@ -493,7 +522,7 @@ SBOM_JSON = {
         {"purl": "pkg:npm/@scope/raw@1.2.3"},
         {"purl": "pkg:pypi/requests@2.19.0"},
         {"purl": "pkg:pypi/noversion"},
-        {"purl": "pkg:gem/rails@7.0.0"},
+        {"purl": "pkg:conan/rails@7.0.0"},
         {"name": "no-purl", "version": "1.0"},
         {"purl": 1},
         "not an object",
@@ -520,7 +549,7 @@ def test_cyclonedx_json_sbom():
     assert next(c for c in parsed.components if c.name == "junit:junit").dev
     assert rules(parsed) == {"DEP-002"}
     notes = " ".join(parsed.notes)
-    assert "gem (1)" in notes and "no package URL" in notes and "no version" in notes
+    assert "conan (1)" in notes and "no package URL" in notes and "no version" in notes
 
 
 def test_cyclonedx_xml_sbom():
@@ -705,6 +734,8 @@ def test_sbom_go_cargo_and_nuget_package_urls():
             {"purl": "pkg:golang/github.com/gin-gonic/gin@v1.9.0"},
             {"purl": "pkg:cargo/time@0.1.43"},
             {"purl": "pkg:nuget/Newtonsoft.Json@12.0.1"},
+            {"purl": "pkg:composer/guzzlehttp/guzzle@7.4.1"},
+            {"purl": "pkg:gem/rails@7.1.2"},
         ],
     }
     parsed = parse_dependency_file(json.dumps(sbom), "bom.json")
@@ -712,7 +743,109 @@ def test_sbom_go_cargo_and_nuget_package_urls():
         ("Go", "github.com/gin-gonic/gin", "v1.9.0"),
         ("crates.io", "time", "0.1.43"),
         ("NuGet", "Newtonsoft.Json", "12.0.1"),
+        ("Packagist", "guzzlehttp/guzzle", "7.4.1"),
+        ("RubyGems", "rails", "7.1.2"),
     }
+
+
+def test_php_ruby_dart_and_elixir_files():
+    lock = {
+        "packages": [
+            {"name": "monolog/monolog", "version": "3.5.0"},
+            {"name": "acme/fork", "version": "dev-main"},
+            {"name": "old/http", "version": "1.0.0", "dist": {"url": "http://repo.example/x"}},
+        ],
+        "packages-dev": [{"name": "phpunit/phpunit", "version": "v10.5.1"}],
+    }
+    parsed = parse_dependency_file(json.dumps(lock), "composer.lock")
+    assert parsed.ecosystem == "Packagist" and parsed.is_lockfile
+    assert versions(parsed) == {
+        "monolog/monolog": "3.5.0",
+        "acme/fork": None,
+        "old/http": "1.0.0",
+        "phpunit/phpunit": "10.5.1",
+    }
+    assert next(c for c in parsed.components if c.name == "phpunit/phpunit").dev
+    assert rules(parsed) == {"DEP-002", "DEP-004"}
+
+    manifest = {
+        "require": {"php": ">=8.1", "ext-json": "*", "symfony/yaml": "^6.4", "a/b": "1.2.3"},
+        "require-dev": {"c/d": "*"},
+        "repositories": [{"type": "vcs", "url": "https://github.com/x/y"}],
+        "config": {"secure-http": False},
+    }
+    parsed = parse_dependency_file(json.dumps(manifest), "composer.json")
+    assert versions(parsed) == {"symfony/yaml": None, "a/b": "1.2.3", "c/d": None}
+    assert rules(parsed) == {"DEP-002", "DEP-003", "DEP-008"}
+
+    gemfile_lock = """GIT
+  remote: https://github.com/x/forked.git
+  revision: abc
+  specs:
+    forked (0.1.0)
+
+GEM
+  remote: http://gems.example.com/
+  specs:
+    rails (7.1.2)
+      actionpack (= 7.1.2)
+    nokogiri (1.15.4-x86_64-linux)
+
+BUNDLED WITH
+   2.5.3
+"""
+    parsed = parse_dependency_file(gemfile_lock, "Gemfile.lock")
+    assert parsed.ecosystem == "RubyGems"
+    assert versions(parsed) == {"forked": None, "rails": "7.1.2", "nokogiri": "1.15.4"}
+    assert rules(parsed) == {"DEP-003", "DEP-004"}
+
+    pubspec_lock = """packages:
+  collection:
+    dependency: transitive
+    description:
+      name: collection
+      url: "https://pub.dev"
+    source: hosted
+    version: "1.18.0"
+  flutter:
+    dependency: "direct main"
+    description: flutter
+    source: sdk
+    version: "0.0.0"
+  lints:
+    dependency: "direct dev"
+    description:
+      name: lints
+      url: "https://pub.dev"
+    source: hosted
+    version: "3.0.0"
+  mine:
+    dependency: "direct main"
+    description:
+      path: "../mine"
+      relative: true
+    source: path
+    version: "1.0.0"
+sdks:
+  dart: ">=3.2.0 <4.0.0"
+"""
+    parsed = parse_dependency_file(pubspec_lock, "pubspec.lock")
+    assert versions(parsed) == {"collection": "1.18.0", "lints": "3.0.0", "mine": None}
+    assert next(c for c in parsed.components if c.name == "lints").dev
+    assert rules(parsed) == {"DEP-007"}
+
+    jason_deps = '[{:decimal, "~> 2.0", [hex: :decimal, repo: "hexpm", optional: true]}]'
+    mix_lock = (
+        "%{\n"
+        f'  "jason": {{:hex, :jason, "1.4.1", "aa", [:mix], {jason_deps}, "hexpm", "bb"}},\n'
+        '  "priv": {:hex, :priv, "0.1.0", "cc", [:mix], [], "acme", "dd"},\n'
+        '  "forked": {:git, "https://github.com/x/forked.git", "abc", []},\n'
+        "}\n"
+    )
+    parsed = parse_dependency_file(mix_lock, "mix.lock")
+    assert parsed.ecosystem == "Hex"
+    assert versions(parsed) == {"jason": "1.4.1", "priv": "0.1.0", "forked": None}
+    assert rules(parsed) == {"DEP-003", "DEP-005"}
 
 
 def test_many_occurrences_are_merged_into_one_issue():

@@ -381,7 +381,9 @@ def build_dependency_review_prompt(
     fix_min_severity: str = "",
 ) -> str:
     """Build the dependency / supply-chain review prompt."""
-    scope = ecosystem.strip() or "PyPI, npm, Maven, Go, crates.io and NuGet"
+    scope = ecosystem.strip() or (
+        "PyPI, npm, Maven, Go, crates.io, NuGet, Packagist, RubyGems, Pub and Hex"
+    )
     sections = [
         f"You are a senior application security engineer reviewing the **dependencies** ({scope}) "
         "of a project: known vulnerabilities and supply-chain hygiene.",

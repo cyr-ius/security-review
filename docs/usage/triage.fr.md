@@ -56,8 +56,8 @@ l'utilisent.
 
 ## Plusieurs findings à la fois
 
-Sur la page **Findings à revoir**, un trieur coche les findings à traiter (ou
-**Sélectionner les findings chargés**), choisit un **Nouveau statut** puis clique sur
+Sur la page **Findings à revoir**, un trieur coche les findings à traiter (un clic sur l'en-tête d'une carte la coche aussi, ou
+**Sélectionner**, qui coche tous les findings chargés), choisit un **Nouveau statut** puis clique sur
 **Appliquer à N finding(s)**. La barre demande ce que demande une décision unique : un
 **Motif** et une **Date d'expiration** pour accepter un risque quand l'un des findings les
 exige, un **Motif** facultatif pour un faux positif. Elle refuse d'accepter une sélection qui

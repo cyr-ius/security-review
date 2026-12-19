@@ -117,6 +117,12 @@ export class LayoutComponent {
       permission: 'standards.read',
     },
     {
+      path: '/policies',
+      label: 'layout.policies',
+      icon: 'bi-shield-lock',
+      permission: 'policies.manage',
+    },
+    {
       path: '/settings/advisories',
       label: 'layout.advisories',
       icon: 'bi-database',

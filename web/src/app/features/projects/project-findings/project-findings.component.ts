@@ -16,11 +16,13 @@ import {
   REVIEW_TYPE_META,
   SEVERITY_META,
   STATUS_FILTER_META,
+  STATUS_META,
 } from '../../../core/constants/labels';
 import { I18nService, Message } from '../../../core/i18n/i18n.service';
 import { TranslatePipe } from '../../../core/i18n/translate.pipe';
 import { HelpLinkComponent } from '../../../shared/components/help-link/help-link.component';
 import {
+  DISMISSED_STATUSES,
   FINDING_STATUS_FILTERS,
   FindingStatusFilter,
   statusFilterOf,
@@ -33,6 +35,7 @@ import {
   SEVERITIES,
   Severity,
   ConnectorKind,
+  plainAcceptance,
 } from '../../../core/models/api.models';
 import { AuthService } from '../../../core/services/auth.service';
 import { ExportService, kindsByProject, systemNames } from '../../../core/services/export.service';
@@ -91,6 +94,7 @@ export class ProjectFindingsComponent {
   readonly project = input<string>();
 
   readonly reviewTypeMeta = REVIEW_TYPE_META;
+  readonly statusMeta = STATUS_META;
 
   /** Query parameters ?status=&severity= (set by the search of the top bar, may be repeated). */
   readonly status = input<string | string[]>();
@@ -224,6 +228,12 @@ export class ProjectFindingsComponent {
   readonly loadingMore = signal(false);
   readonly loadMoreFailed = signal(false);
   readonly triageError = signal<Message | null>(null);
+
+  /** Key of the group whose shared proposal waits for a reason or an expiry date (null: none). */
+  readonly groupDecisionKey = signal<string | null>(null);
+
+  /** A decision (one finding or several) is being saved. */
+  readonly savingAny = computed(() => this.triage.savingMany() || this.triage.saving() !== null);
 
   /** Findings whose status changed on this page (they stay listed until the next reload). */
   readonly triagedCount = computed(
@@ -372,6 +382,26 @@ export class ProjectFindingsComponent {
     });
   }
 
+  /** Keys of the package groups unfolded (folded at first). */
+  readonly expandedGroups = signal<ReadonlySet<string>>(new Set());
+
+  toggleGroup(key: string): void {
+    this.expandedGroups.update((keys) => {
+      const next = new Set(keys);
+      if (!next.delete(key)) {
+        next.add(key);
+      }
+      return next;
+    });
+  }
+
+  /** Fold or unfold a group, unless the click picked it or followed a link of its header. */
+  onGroupHeaderClick(key: string, event: MouseEvent): void {
+    if (!(event.target as HTMLElement).closest('a, button, input, label')) {
+      this.toggleGroup(key);
+    }
+  }
+
   /** Pick every loaded finding that can be triaged, or none. */
   selectAll(event: Event): void {
     const picked = (event.target as HTMLInputElement).checked;
@@ -384,11 +414,65 @@ export class ProjectFindingsComponent {
 
   /** Save the same decision on every picked finding (all or nothing), then clear the pick. */
   async decideMany(decision: FindingDecision): Promise<void> {
+    if (await this.saveMany(this.selectedFindings(), decision)) {
+      this.clearSelection();
+    }
+  }
+
+  /**
+   * Apply the status proposed in the same terms on every finding of a group, as a finding card
+   * does: at once, or after a reason and an expiry date when the decision needs them.
+   */
+  async applyGroupProposal(group: PackageGroup<ProjectFinding>): Promise<void> {
+    const status = group.proposal?.status;
+    const findings = this.groupTriageable(group);
+    if (!status || !findings.length) {
+      return;
+    }
+    const plain =
+      status === 'accepted' &&
+      findings.every((f) => plainAcceptance(f.severity, this.auth.riskAcceptanceMinSeverity()));
+    if (DISMISSED_STATUSES.includes(status) && !plain) {
+      this.groupDecisionKey.set(group.key);
+    } else {
+      await this.saveMany(findings, { status });
+    }
+  }
+
+  /** Save the decision completed in the form of a group (all or nothing), then close it. */
+  async decideGroup(group: PackageGroup<ProjectFinding>, decision: FindingDecision): Promise<void> {
+    if (await this.saveMany(this.groupTriageable(group), decision)) {
+      this.groupDecisionKey.set(null);
+    }
+  }
+
+  /** Reject the proposal of every finding of a group, one after the other (stops at a refusal). */
+  async rejectGroupProposal(group: PackageGroup<ProjectFinding>): Promise<void> {
     this.triageError.set(null);
-    const result = await this.triage.decideMany(this.selectedFindings(), decision);
+    this.groupDecisionKey.set(null);
+    for (const finding of this.groupTriageable(group)) {
+      if (!finding.proposed_status) {
+        continue;
+      }
+      const result = await this.triage.decide(finding, null);
+      if ('error' in result) {
+        this.triageError.set(result.error);
+        return;
+      }
+      this.onUpdated(result.finding);
+    }
+  }
+
+  /** Save one decision on ``findings`` (all or nothing) and keep the saved rows. */
+  private async saveMany(
+    findings: readonly ProjectFinding[],
+    decision: FindingDecision,
+  ): Promise<boolean> {
+    this.triageError.set(null);
+    const result = await this.triage.decideMany(findings, decision);
     if ('error' in result) {
       this.triageError.set(result.error);
-      return;
+      return false;
     }
     const saved = new Map(result.findings.map((f) => [f.id, f]));
     this.findings.update((all) =>
@@ -397,7 +481,7 @@ export class ProjectFindingsComponent {
         return updated ? { ...f, ...updated } : f;
       }),
     );
-    this.clearSelection();
+    return true;
   }
 
   /** Send a finding through a connector and show its record. */

@@ -47,6 +47,30 @@ droits dans **Utilisateurs** ou dans la correspondance.
 
 ![Les membres d'un projet](../assets/screenshots/project-members.png)
 
+## Gate d'un projet
+
+La colonne **Gate** de la page **Projets** indique si la [gate](../review/gate.md) de chaque
+projet est réussie ou bloquée, avec le nombre de findings bloquants ; elle se trie et se filtre.
+Sur la page d'un projet, la carte **Gate de sécurité** nomme la politique qui la juge (sans politique : la
+sévérité à partir de laquelle elle bloque, choisie dans la carte **Findings à corriger sans
+politique** de la page **Politiques de sécurité**) et liste
+chaque règle enfreinte par ses findings ouverts (trop de findings ouverts, délai de correction
+dépassé, catégorie, CWE ou règle bloquée) ; repliée au départ, elle montre l'état dans son en-tête,
+et un point vert (réussie) ou rouge (bloquée) à côté du nom du projet le rappelle. C'est la gate
+qu'obtient le pipeline sans `--fail-on`.
+
+## Politique de sécurité
+
+Une personne avec `policies.manage` affecte une [politique de sécurité](../review/policies.md) au
+projet dans la carte **Politique de sécurité** de sa page (repliée par défaut) : sa gate
+l'applique alors. Sans politique affectée, le projet suit la politique par défaut, s'il y en a une.
+
+**Surcharger pour ce projet**, à côté de la liste, ouvre la fenêtre de la politique sur les règles
+qui jugent le projet : ce qui y est enregistré juge ce projet seul, la politique et ses autres
+projets gardent leurs règles. La carte montre alors les règles surchargées, marquées
+**Surchargée** ; **Revenir à la politique** les supprime, comme le choix d'une autre politique
+pour le projet.
+
 ## Création d'un projet
 
 Si vous avez la permission `projects.create`, le bouton **Nouveau projet** apparaît sur la page

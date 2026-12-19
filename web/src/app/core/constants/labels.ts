@@ -113,6 +113,10 @@ export const PERMISSION_META: Record<Permission, { label: MessageKey; help: Mess
     label: 'permission.standardsManage',
     help: 'permission.standardsManageHelp',
   },
+  'policies.manage': {
+    label: 'permission.policiesManage',
+    help: 'permission.policiesManageHelp',
+  },
   'tokens.manage': { label: 'permission.tokensManage', help: 'permission.tokensManageHelp' },
   'settings.manage': { label: 'permission.settingsManage', help: 'permission.settingsManageHelp' },
   'users.manage': { label: 'permission.usersManage', help: 'permission.usersManageHelp' },

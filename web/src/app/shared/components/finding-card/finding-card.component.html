@@ -4,7 +4,12 @@
   [class.target]="highlighted()"
   [id]="'finding-' + finding().id"
 >
-  <div class="card-header d-flex flex-wrap align-items-center gap-2">
+  <!-- When the card can be picked, a click on its header (not on a control) picks it -->
+  <div
+    class="card-header d-flex flex-wrap align-items-center gap-2"
+    [class.pickable]="selectable() && triageable()"
+    (click)="onHeaderClick($event)"
+  >
     @if (selectable() && triageable()) {
       <input
         type="checkbox"

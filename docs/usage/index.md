@@ -50,7 +50,7 @@ A page is missing? You do not hold its permission: ask an administrator (see
     `#report:` or `#finding:` (`#R`, `#F`) per search; the rest of the text is searched. An unknown filter
     value (`sev:urgent`) is searched as text. A project name typed in full comes first. The
     findings need `reports.read`.
-- At the end of the menu: **About** (version, links, status of the Controller server). Your name,
+- At the bottom of the menu, always visible: **About** (version, links, status of the Controller server). Your name,
   at the right of the top bar, opens **My account** and **Log out**. **My account** holds the password, the personal tokens and the **Display** card: language (English,
   French, Spanish), visual identity (**Cobalt**, the default, or **Classic**: palette, fonts and
   logo) and theme (automatic, light, dark). The language only changes the interface: the language
@@ -82,14 +82,15 @@ A page is missing? You do not hold its permission: ask an administrator (see
 
 | Page | What for |
 |---|---|
-| **Findings** (**Findings to review**) | Every open finding of a project or of every project, once each, worst first: this is where you triage (a finding also opens at [`/ui/findings/<id>`](triage.md#opening-a-finding-directly)). The search field (title, rule, CWE, file path, description, project, branch, token of the report, and its author for a manager of the users or tokens, `#report:<number>` for the findings of one report, as in the global search, `#R<number>` for the same, `#F<number>` alone for one finding, `#PY-004` alone for the findings of one rule, a `*` at the end for the numbers or ids starting so (`#F1*`, `#AI*`), and the filters `project:`, `sev:`, `status:` (which replaces the status filter), `date:` and `author:`, as the findings listed on the page of a project link to it) narrows the list; the status, severity and review type filters accept several values; **With a proposal only** keeps the findings an agent proposed a status for. The [advisories of one vulnerable dependency](../review/analysis/dependencies.md#reading-the-result) are folded in one card, whose box selects them all for a bulk decision |
-| **Risk acceptances** | The accepted risks, with their expiry date, filtered by state and severity (several values each) |
+| **Findings** (**Findings to review**) | Every open finding of a project or of every project, once each, worst first: this is where you triage (a finding also opens at [`/ui/findings/<id>`](triage.md#opening-a-finding-directly)). The search field (title, rule, CWE, file path, description, project, branch, token of the report, and its author for a manager of the users or tokens, `#report:<number>` for the findings of one report, as in the global search, `#R<number>` for the same, `#F<number>` alone for one finding, `#PY-004` alone for the findings of one rule, a `*` at the end for the numbers or ids starting so (`#F1*`, `#AI*`), and the filters `project:`, `sev:`, `status:` (which replaces the status filter), `date:` and `author:`, as the findings listed on the page of a project link to it) narrows the list; the status, severity and review type filters accept several values; **With a proposal only** keeps the findings an agent proposed a status for. The [advisories of one vulnerable dependency](../review/analysis/dependencies.md#reading-the-result) are folded in one card, whose box selects them all for a bulk decision; when an agent proposes the same status with the same reason for all of them, the card shows that proposal, applied or rejected once for the whole group |
+| **Risk acceptances** | The accepted risks, with their expiry date, filtered by project, state and severity (several values each) |
 | **Reports**, **Report** | Every saved review, filtered by one or several projects and risk levels (the search also reads `#R12`, `#R1*`, `project:`, `sev:`, `date:` and `author:`), and its detail: summary, [review coverage](../reference/prompts-tools.md#review-coverage), related reports of a codebase review, scanned files of a [code](../review/analysis/code-scan.md) or [dependency](../review/analysis/dependencies.md) scan, findings (searched by text, filtered by severity and status, the advisories of one vulnerable dependency grouped), Markdown and SARIF download |
 
 **Reference**, edited by the administrators (**Export** and **Import** exchange the rules, checklists and standards as TOML files)
 
 | Page | What for |
 |---|---|
+| **Security policies** | The [security policies](../review/policies.md) the gate applies (code and dependencies) and the findings the agent must fix, with `policies.manage` |
 | **Rules** | The rules of the code scan, one tab per engine: **Pattern rules** ([rules](../review/rules.md)) and **OpenGrep rules**, with the rules proposed by the agents ([OpenGrep](../review/analysis/opengrep.md#managing-rules-from-the-web-interface)) |
 | **Checklists** | The check items followed by the agents ([checklists](../review/checklists.md)) |
 | **Standards** | The development standards given to the AI assistants ([standards](../review/standards.md)) |
@@ -104,7 +105,7 @@ together. The changes go to the form, which still saves or cancels them.
 
 | Page | What for |
 |---|---|
-| **General** | Report language, findings the agent must fix (from which severity), Controller server address and outgoing proxy (OSV download and OIDC login); while the address is unknown, a banner at the top of every page links to it |
+| **General** | Report language, Controller server address and outgoing proxy (OSV download and OIDC login); while the address is unknown, a banner at the top of every page links to it |
 | **Activity** | What runs now, the delegation of `scan_code` and `start_codebase_scan` to the Controller server, and the scan engines with their revocation (`settings.manage`): see [Activity](#activity) |
 | **Users** | One tab each: **Accounts**, with their roles and their projects ([user accounts](user-accounts.md)), **Roles** ([roles and permissions](access-control.md)) and **OIDC sign-in**, the company login ([OIDC login](sso.md)) (`users.manage`) |
 | **Tokens** | The tokens of the agents and the pipelines ([tokens](tokens.md)) |
@@ -120,7 +121,8 @@ delegation of the code scans and the scan engines. See [Activity](activity.md).
 ## Points to watch
 
 - **An agent never closes a finding.** A blinking robot icon in the **Proposal** column marks a
-  status proposed by an agent: a person with the triage permission applies or rejects it.
+  status proposed by an agent: a person with the triage permission applies or rejects it. On the
+  row of a vulnerable dependency, the icon opens its card on **Findings to review**.
 - **An accepted risk expires.** Past its date, the finding counts as open again (gate, trends):
   check **Risk acceptances** regularly.
 - **The secret of a token is shown only once.** Copy it at once. If it is lost or leaked,

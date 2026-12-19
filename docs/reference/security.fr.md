@@ -345,7 +345,8 @@
   projets du jeton ; ils n'enregistrent un rapport qu'avec `save`. Le corps de la requête est
   borné (`SECREVIEW_MAX_SCAN_REQUEST_MB`, `413` au-delà, lu après la vérification du jeton),
   comme le nombre de fichiers (`SECREVIEW_MAX_SCAN_FILES`) et leur taille ; les secrets sont
-  masqués dans les extraits et dans le rapport enregistré.
+  masqués dans les extraits et dans le rapport enregistré, et le scan des dépendances ne reprend
+  jamais les identifiants d'une URL de dépôt (`user:password@`) dans ses messages ni dans sa liste de composants.
 - **Revues des agents sans MCP** : `POST /api/v1/ci/reports` (`security-review-ci report`)
   enregistre une revue avec les contrôles d'un scan qui enregistre : un jeton `ci` ou `admin`,
   jamais une session web ni un ticket de scan, un jeton personnel seulement sur les projets de

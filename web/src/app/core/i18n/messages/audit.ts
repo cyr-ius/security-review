@@ -52,6 +52,7 @@ export const audit = defineMessages({
     'audit.action.user.logout': 'Logout',
     'audit.action.audit_syslog.changed': 'Syslog forwarding changed',
     'audit.action.controller_url.changed': 'Controller server address changed',
+    'audit.action.fix_severity.changed': 'Findings to fix without a policy changed',
     'audit.action.mcp_scan_delegation.changed':
       'scan_code delegation to the Controller server changed',
     'audit.action.scan_engine_fallback.changed': 'Scan engine fallback changed',
@@ -92,6 +93,11 @@ export const audit = defineMessages({
     'audit.syslogMissing': 'Enter the address of the syslog server.',
     'audit.syslogSaved': 'Syslog forwarding saved.',
     'audit.syslogLoadError': 'Could not load the syslog settings.',
+    'audit.action.policy.created': 'Policy created',
+    'audit.action.policy.updated': 'Policy changed',
+    'audit.action.policy.deleted': 'Policy deleted',
+    'audit.action.project.policy_changed': 'Policy of a project changed',
+    'audit.action.project.policy_overridden': 'Policy of a project overridden',
   },
   fr: {
     'audit.subtitle':
@@ -144,6 +150,7 @@ export const audit = defineMessages({
     'audit.action.user.logout': 'Déconnexion',
     'audit.action.audit_syslog.changed': 'Envoi syslog modifié',
     'audit.action.controller_url.changed': 'Adresse du serveur Controller modifiée',
+    'audit.action.fix_severity.changed': 'Findings à corriger sans politique modifiés',
     'audit.action.mcp_scan_delegation.changed':
       'Délégation de scan_code au serveur Controller modifiée',
     'audit.action.scan_engine_fallback.changed': 'Repli des moteurs de scan modifié',
@@ -184,6 +191,11 @@ export const audit = defineMessages({
     'audit.syslogMissing': 'Saisissez l’adresse du serveur syslog.',
     'audit.syslogSaved': 'Envoi syslog enregistré.',
     'audit.syslogLoadError': 'Impossible de charger les réglages syslog.',
+    'audit.action.policy.created': 'Politique créée',
+    'audit.action.policy.updated': 'Politique modifiée',
+    'audit.action.policy.deleted': 'Politique supprimée',
+    'audit.action.project.policy_changed': "Politique d'un projet modifiée",
+    'audit.action.project.policy_overridden': "Politique d'un projet surchargée",
   },
   es: {
     'audit.subtitle':
@@ -236,6 +248,7 @@ export const audit = defineMessages({
     'audit.action.user.logout': 'Cierre de sesión',
     'audit.action.audit_syslog.changed': 'Envío a syslog modificado',
     'audit.action.controller_url.changed': 'Dirección del servidor Controller modificada',
+    'audit.action.fix_severity.changed': 'Hallazgos que corregir sin política modificados',
     'audit.action.mcp_scan_delegation.changed':
       'Delegación de scan_code en el servidor Controller modificada',
     'audit.action.scan_engine_fallback.changed': 'Respaldo de los motores de escaneo modificado',
@@ -276,5 +289,10 @@ export const audit = defineMessages({
     'audit.syslogMissing': 'Introduzca la dirección del servidor syslog.',
     'audit.syslogSaved': 'Envío a syslog guardado.',
     'audit.syslogLoadError': 'No se pudo cargar la configuración de syslog.',
+    'audit.action.policy.created': 'Política creada',
+    'audit.action.policy.updated': 'Política modificada',
+    'audit.action.policy.deleted': 'Política eliminada',
+    'audit.action.project.policy_changed': 'Política de un proyecto modificada',
+    'audit.action.project.policy_overridden': 'Política de un proyecto sobrescrita',
   },
 });

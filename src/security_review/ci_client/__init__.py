@@ -301,7 +301,18 @@ SKIPPED_DIRS = frozenset(
 
 # Generated files: huge and never hand-written
 SKIPPED_NAMES = frozenset(
-    {"package-lock.json", "yarn.lock", "pnpm-lock.yaml", "poetry.lock", "Pipfile.lock", "uv.lock"}
+    {
+        "package-lock.json",
+        "yarn.lock",
+        "pnpm-lock.yaml",
+        "poetry.lock",
+        "Pipfile.lock",
+        "uv.lock",
+        "composer.lock",
+        "Gemfile.lock",
+        "pubspec.lock",
+        "mix.lock",
+    }
 )
 
 _EXTENSIONS = {
@@ -552,6 +563,11 @@ DEPENDENCY_FILE_NAMES = frozenset(
         "nuget.config",
         "directory.packages.props",
         "directory.build.props",
+        "composer.lock",
+        "composer.json",
+        "gemfile.lock",
+        "pubspec.lock",
+        "mix.lock",
     }
 )
 DEPENDENCY_PROJECT_SUFFIXES = (".csproj", ".fsproj", ".vbproj")
@@ -634,7 +650,21 @@ def _clean(value: object) -> str:
     return "".join(c if c.isprintable() else "?" for c in str(value))
 
 
-def print_code_text(result: dict, fail_on: str) -> None:
+def print_verdict(result: dict) -> None:
+    """Print the verdict of a scan or a gate: OK, or BLOCKED with the policy and each rule the
+    findings break (``violations``, given by the controller)."""
+    if not result.get("blocked", not result.get("passed", True)):
+        print("RESULT: OK")
+        return
+    policy = result.get("policy")
+    by = f", policy {policy['name']}" if isinstance(policy, dict) and policy.get("name") else ""
+    print(_clean(f"RESULT: BLOCKED ({result.get('blocking_findings')} finding(s){by})"))
+    for violation in result.get("violations") or []:
+        if isinstance(violation, dict):
+            print(_clean(f"  - {violation.get('message')}"))
+
+
+def print_code_text(result: dict) -> None:
     """Print a short human-readable summary of a code scan answered by the controller."""
     for entry in result["files"]:
         for match in entry["matches"]:
@@ -654,11 +684,10 @@ def print_code_text(result: dict, fail_on: str) -> None:
             f"{result['suppressed_count']} suppressed"
         )
     )
-    blocked = result["blocking_findings"]
-    print(f"RESULT: {f'BLOCKED ({blocked} match(es) >= {fail_on})' if blocked else 'OK'}")
+    print_verdict(result)
 
 
-def print_code_summary(result: dict, fail_on: str, top: int = SUMMARY_TOP) -> None:
+def print_code_summary(result: dict, top: int = SUMMARY_TOP) -> None:
     """Print a compact summary of a code scan for an agent: the counts, then the files and the
     rules with the most matches (no excerpt), so that it knows what to read first."""
     files = sorted(
@@ -694,11 +723,10 @@ def print_code_summary(result: dict, fail_on: str, top: int = SUMMARY_TOP) -> No
     ranked = sorted(rules.items(), key=lambda item: (-item[1][1], item[0]))
     for rule_id, (match, count) in ranked[:top]:
         print(_clean(f"  {rule_id} [{match['severity']}] {match['title']}: {count}"))
-    blocked = result["blocking_findings"]
-    print(f"RESULT: {f'BLOCKED ({blocked} match(es) >= {fail_on})' if blocked else 'OK'}")
+    print_verdict(result)
 
 
-def print_deps_text(results: list[dict], blocked: int, fail_on: str) -> None:
+def print_deps_text(results: list[dict]) -> None:
     """Print a short human-readable summary of dependency scans (also used by scan-deps)."""
     for result in results:
         kind = "lockfile" if result["is_lockfile"] else "manifest"
@@ -721,8 +749,6 @@ def print_deps_text(results: list[dict], blocked: int, fail_on: str) -> None:
             print(f"  {_clean(line)}")
         for note in result["notes"]:
             print(f"  note: {_clean(note)}")
-    verdict = f"BLOCKED ({blocked} finding(s) >= {fail_on})" if blocked else "OK"
-    print(f"RESULT: {verdict}")
 
 
 def warn_unchecked(results: list[dict]) -> list[str]:
@@ -1035,8 +1061,9 @@ def _add_report_options(parser: argparse.ArgumentParser) -> None:
     parser.add_argument(
         "--fail-on",
         choices=SEVERITIES,
-        default="high",
-        help="lowest blocking severity (default: high)",
+        default=None,
+        help="lowest blocking severity, on top of the security policy of the project "
+        "(default: the policy alone; high without a policy)",
     )
     parser.add_argument("--save", action="store_true", help="store the result as a report")
     parser.add_argument("--repository", help="repository URL stored with the report")
@@ -1112,8 +1139,9 @@ def _parser() -> argparse.ArgumentParser:
     gate.add_argument(
         "--fail-on",
         choices=SEVERITIES,
-        default="high",
-        help="lowest blocking severity (default: high)",
+        default=None,
+        help="lowest blocking severity, on top of the security policy of the project "
+        "(default: the policy alone; high without a policy)",
     )
     gate.add_argument("--report-id", type=int, default=None, help="check a single report")
     exporter = commands.add_parser(
@@ -1256,9 +1284,11 @@ def _read_token(from_stdin: bool) -> str:
 
 def _report_fields(args: argparse.Namespace) -> dict:
     """Fields of a scan request shared by scan-code and scan-deps."""
-    return {
+    # Without --fail-on, the threshold is left out: the policy of the project decides (and
+    # an older controller keeps its default threshold)
+    threshold = {"fail_on": args.fail_on} if args.fail_on else {}
+    return threshold | {
         "project": args.project,
-        "fail_on": args.fail_on,
         "save": args.save,
         "repository": args.repository,
         "branch": args.branch,
@@ -1292,7 +1322,7 @@ def _scan_code(args: argparse.Namespace, send: Callable[[str, dict], bytes]) -> 
     code = EXIT_BLOCKED if result["blocked"] else EXIT_PASSED
     if args.format in ("text", "summary"):
         printer = print_code_text if args.format == "text" else print_code_summary
-        printer(result, args.fail_on)
+        printer(result)
         print_saved_line(result, args.project)
         return code
     message = f"{result['matches_count']} match(es) written to {args.output}"
@@ -1324,7 +1354,8 @@ def _scan_deps(args: argparse.Namespace, send: Callable[[str, dict], bytes]) -> 
     if args.format == "json":
         print(json.dumps(result, indent=2))
     else:
-        print_deps_text(result["files"], result["blocking_findings"], args.fail_on)
+        print_deps_text(result["files"])
+        print_verdict(result)
         print_saved_line(result, args.project)
     return EXIT_BLOCKED if result["blocked"] else EXIT_PASSED
 

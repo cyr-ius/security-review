@@ -1,0 +1,8 @@
+.policy-name {
+  min-width: 14rem;
+}
+
+/* Setting of the projects without a policy, unused while a default policy exists */
+.policy-unused {
+  opacity: 0.6;
+}

@@ -33,6 +33,10 @@ SUPPORTED_ECOSYSTEMS: dict[str, str] = {
     "go": "Go",
     "crates.io": "crates.io",
     "nuget": "NuGet",
+    "packagist": "Packagist",
+    "rubygems": "RubyGems",
+    "pub": "Pub",
+    "hex": "Hex",
 }
 MAX_RECORD_BYTES = 5 * 1024 * 1024
 BATCH_SIZE = 400

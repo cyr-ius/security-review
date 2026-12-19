@@ -29,7 +29,17 @@
       <p class="text-body-secondary mb-0">{{ 'projectFindings.subtitleAll' | t }}</p>
     }
   </div>
-  <app-refresh-button [loading]="firstPage.isLoading()" (refresh)="firstPage.reload()" />
+  <div class="d-flex align-items-center gap-3">
+    <span class="text-body-secondary small" aria-live="polite">
+      @if (firstPage.value()) {
+        {{ 'projectFindings.count' | t: { shown: findings().length, total: total() } }}
+        @if (triagedCount() > 0) {
+          · {{ 'projectFindings.triaged' | t: { count: triagedCount() } }}
+        }
+      }
+    </span>
+    <app-refresh-button [loading]="firstPage.isLoading()" (refresh)="firstPage.reload()" />
+  </div>
 </div>
 
 <app-table-controls
@@ -55,14 +65,6 @@
       }}</label>
     </div>
   }
-  <span aria-live="polite">
-    @if (firstPage.value()) {
-      {{ 'projectFindings.count' | t: { shown: findings().length, total: total() } }}
-      @if (triagedCount() > 0) {
-        · {{ 'projectFindings.triaged' | t: { count: triagedCount() } }}
-      }
-    }
-  </span>
   <div class="form-check form-switch mb-0">
     <input
       type="checkbox"
@@ -97,7 +99,6 @@
     [riskAcceptanceMinSeverity]="auth.riskAcceptanceMinSeverity()"
     [saving]="triage.savingMany()"
     (decided)="decideMany($event)"
-    (cleared)="clearSelection()"
   />
 }
 
@@ -155,8 +156,28 @@
   @for (entry of entries(); track entry.key) {
     @if (entry.kind === 'package') {
       @let group = entry.group;
-      <details class="card package-group mb-3">
-        <summary class="card-header d-flex flex-wrap align-items-center gap-2">
+      <div class="card package-group mb-3">
+        @let expanded = expandedGroups().has(group.key);
+        <!-- A click on the header folds the group; only the box picks its advisories -->
+        <div
+          class="card-header package-header d-flex flex-wrap align-items-center gap-2"
+          [class.border-bottom-0]="!expanded && !group.proposal"
+          (click)="onGroupHeaderClick(group.key, $event)"
+        >
+          <button
+            type="button"
+            class="btn btn-sm btn-link p-0 text-decoration-none"
+            [attr.aria-expanded]="expanded"
+            [attr.aria-label]="'packageGroup.toggle' | t: { component: group.component }"
+            (click)="toggleGroup(group.key)"
+          >
+            <i
+              class="bi"
+              [class.bi-chevron-down]="expanded"
+              [class.bi-chevron-right]="!expanded"
+              aria-hidden="true"
+            ></i>
+          </button>
           @if (auth.canTriage() && groupTriageable(group).length) {
             <input
               type="checkbox"
@@ -195,13 +216,79 @@
               <i class="bi bi-robot" aria-hidden="true"></i> {{ group.proposals }}
             </span>
           }
-        </summary>
-        <div class="card-body pb-0">
-          @for (finding of group.findings; track finding.id) {
-            <ng-container *ngTemplateOutlet="card; context: { $implicit: finding }" />
-          }
         </div>
-      </details>
+        @if (expanded) {
+          <div class="card-body pb-0">
+            @for (finding of group.findings; track finding.id) {
+              <ng-container *ngTemplateOutlet="card; context: { $implicit: finding }" />
+            }
+          </div>
+        }
+        <!-- The same proposal on every advisory: shown and decided once, like on a finding card -->
+        @if (group.proposal; as proposal) {
+          <div class="card-body">
+            <div class="proposal small" role="note">
+              <div class="fw-semibold">
+                <i class="bi bi-robot" aria-hidden="true"></i>
+                {{
+                  'packageGroup.proposalBy'
+                    | t
+                      : {
+                          by: proposal.by ?? '',
+                          status: statusMeta[proposal.status].label | t,
+                          date: (proposal.at | date: 'dd/MM/yyyy') ?? '',
+                          count: group.findings.length,
+                        }
+                }}
+              </div>
+              <div class="text-body-secondary">{{ 'report.proposalUntrusted' | t }}</div>
+              @if (proposal.reason) {
+                <div class="prewrap mt-1">{{ proposal.reason }}</div>
+              }
+              @if (auth.canTriage() && groupTriageable(group).length) {
+                @if (groupDecisionKey() === group.key) {
+                  <div class="mt-2">
+                    <app-bulk-triage
+                      [findings]="groupTriageable(group)"
+                      [initialStatus]="proposal.status"
+                      [idPrefix]="'group-' + $index"
+                      [permanentAcceptance]="auth.permanentAcceptance()"
+                      [riskAcceptanceMinSeverity]="auth.riskAcceptanceMinSeverity()"
+                      [saving]="savingAny()"
+                      (decided)="decideGroup(group, $event)"
+                      [cancellable]="true"
+                      (cancelled)="groupDecisionKey.set(null)"
+                    />
+                  </div>
+                } @else {
+                  <div class="d-flex gap-2 mt-2">
+                    <button
+                      type="button"
+                      class="btn btn-sm btn-outline-primary"
+                      [disabled]="savingAny()"
+                      (click)="applyGroupProposal(group)"
+                    >
+                      {{
+                        'packageGroup.proposalApply' | t: { count: groupTriageable(group).length }
+                      }}
+                    </button>
+                    <button
+                      type="button"
+                      class="btn btn-sm btn-outline-secondary"
+                      [disabled]="savingAny()"
+                      (click)="rejectGroupProposal(group)"
+                    >
+                      {{
+                        'packageGroup.proposalReject' | t: { count: groupTriageable(group).length }
+                      }}
+                    </button>
+                  </div>
+                }
+              }
+            </div>
+          </div>
+        }
+      </div>
     } @else {
       <ng-container *ngTemplateOutlet="card; context: { $implicit: entry.finding }" />
     }

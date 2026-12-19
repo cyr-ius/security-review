@@ -134,10 +134,60 @@ PACKAGES_LOCK = json.dumps(
     }
 )
 
+COMPOSER_LOCK = json.dumps(
+    {"packages": [{"name": "guzzlehttp/guzzle", "version": "v7.4.1"}], "packages-dev": []}
+)
+GEMFILE_LOCK = """GEM
+  remote: https://rubygems.org/
+  specs:
+    nokogiri (1.13.1-x86_64-linux)
+      racc (~> 1.4)
+
+PLATFORMS
+  x86_64-linux
+"""
+PUBSPEC_LOCK = """packages:
+  http:
+    dependency: "direct main"
+    description:
+      name: http
+      url: "https://pub.dev"
+    source: hosted
+    version: "0.13.0"
+"""
+MIX_LOCK = """%{
+  "plug": {:hex, :plug, "1.14.0", "abc", [:mix], [], "hexpm", "def"},
+}
+"""
+
 
 @pytest.mark.parametrize(
     ("content", "filename", "record", "expected"),
     [
+        (
+            COMPOSER_LOCK,
+            "composer.lock",
+            osv("GHSA-p", "guzzlehttp/guzzle", "Packagist", fixed="7.4.5"),
+            ("guzzlehttp/guzzle", "7.4.1", None, "7.4.5"),
+        ),
+        (
+            GEMFILE_LOCK,
+            "Gemfile.lock",
+            osv("GHSA-r", "nokogiri", "RubyGems", fixed="1.13.2"),
+            ("nokogiri", "1.13.1", 4, "1.13.2"),
+        ),
+        (
+            PUBSPEC_LOCK,
+            "pubspec.lock",
+            osv("GHSA-d", "http", "Pub", fixed="0.13.3"),
+            ("http", "0.13.0", 2, "0.13.3"),
+        ),
+        (
+            MIX_LOCK,
+            "mix.lock",
+            osv("GHSA-x", "plug", "Hex", fixed="1.14.2"),
+            ("plug", "1.14.0", 2, "1.14.2"),
+        ),
         (
             GO_MOD,
             "go.mod",
@@ -158,7 +208,9 @@ PACKAGES_LOCK = json.dumps(
         ),
     ],
 )
-def test_go_rust_and_nuget_components_are_matched(tmp_path, content, filename, record, expected):
+def test_lockfile_components_of_other_ecosystems_are_matched(
+    tmp_path, content, filename, record, expected
+):
     load(record, tmp_path=tmp_path)
     result = depscan.scan_dependencies(content, filename)
     assert result["vulnerability_check"] == "performed" and result["is_lockfile"]

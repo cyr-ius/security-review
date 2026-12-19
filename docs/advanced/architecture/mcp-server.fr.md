@@ -83,7 +83,7 @@ la revue, que l'agent suit ensuite. Chaque argument est une chaîne facultative.
 | `api-security-review` | `framework` (`FastAPI`, `Spring Boot`, `Express`…), `code`, `context`, `focus`, `report_language`, `fix_min_severity` | Revue d'une API REST selon l'OWASP API Security Top 10 |
 | `configuration-review` | `config_type` (`Dockerfile`, `GitLab CI`, `Jenkinsfile`…), `content`, `context`, `focus`, `report_language`, `fix_min_severity` | Revue de fichiers Docker, CI/CD, Spring, YAML ou properties |
 | `codebase-review` | `languages`, `scan_results` (sortie JSON de `security-review-ci scan-code . --project <name> --format json`), `context`, `focus`, `report_language`, `fix_min_severity` | Revue du dépôt entier, à partir des résultats du scan ([fichiers lus, règles, checklists, consommation de tokens](../../review/analysis/code-scan.md#ce-que-fait-codebase-review)) |
-| `dependency-review` | `ecosystem` (`PyPI`, `npm`, `Maven`, `Go`, `crates.io`, `NuGet` ; vide : tous), `files`, `context`, `report_language`, `fix_min_severity` | Revue des manifestes et lockfiles |
+| `dependency-review` | `ecosystem` (`PyPI`, `npm`, `Maven`, `Go`, `crates.io`, `NuGet`, `Packagist`, `RubyGems`, `Pub`, `Hex` ; vide : tous), `files`, `context`, `report_language`, `fix_min_severity` | Revue des manifestes et lockfiles |
 | `triage-report` | `report_id` (obligatoire, entier), `context`, `report_language` | Requalification des findings d'un rapport enregistré, inclus en Markdown sans son auteur |
 | `development-standards` | `technologies`, `files` (séparés par des virgules ou des retours à la ligne), `task`, `context` | Les [normes de développement](../../review/standards.md) de la pile (le catalogue si les deux listes sont vides) ; n'enregistre rien |
 
@@ -96,7 +96,8 @@ la revue, que l'agent suit ensuite. Chaque argument est une chaîne facultative.
   lui, `SECREVIEW_REPORT_LANGUAGE`, sinon la page **Général**
   ([langue des rapports](../../reference/prompts-tools.md#langue-des-rapports)).
 - `fix_min_severity` : `critical`, `high`, `medium`, `low` ou `info` (casse indifférente) ; sans
-  lui, `SECREVIEW_FIX_MIN_SEVERITY`, sinon la page **Général**
+  lui, la politique de sécurité par défaut, sinon `SECREVIEW_FIX_MIN_SEVERITY`, sinon la page
+  **Politiques de sécurité**
   ([findings à corriger](../../reference/prompts-tools.md#findings-a-corriger)).
 - Un argument invalide renvoie l'erreur MCP `INVALID_PARAMS` avec sa raison : `report_language`
   ou `fix_min_severity` refusé, `scan_results` ou `task` + `context` au-delà de `SECREVIEW_MAX_CONTENT_CHARS`, rapport
@@ -143,7 +144,7 @@ message de toute autre erreur lui est masqué.
 | Outil | Type | Paramètres | Renvoie |
 |---|---|---|---|
 | `get_project_security_posture` | lecture seule | `project` | Findings ouverts par sévérité, pire sévérité ouverte et total, tous deux sans les findings `info`, comptés dans `open_observations` |
-| `check_project_gate` | lecture seule | `project`, `fail_on` (`high` par défaut), `report_id` (facultatif) | `passed` faux tant qu'un finding ouvert atteint `fail_on` ([gate](../../review/gate.md)) |
+| `check_project_gate` | lecture seule | `project`, `fail_on` (facultatif), `report_id` (facultatif) | `passed` faux tant qu'un finding ouvert atteint `fail_on` ou enfreint la [politique de sécurité](../../review/policies.md) ; `policy`, `violations` ([gate](../../review/gate.md)) |
 | `export_sarif` | lecture seule | `report_id` **ou** `project`, `include_resolved` (`false` par défaut) | Un journal SARIF 2.1.0 ; pour un projet, chaque finding une fois (dernier rapport) |
 | `get_trend_report` | lecture seule | `project`, `days` (1 à 1 095, `90` par défaut), `granularity` (`day`, `week` par défaut, `month`), `format` | Findings nouveaux et corrigés, stock ouvert, score de risque, MTTR |
 

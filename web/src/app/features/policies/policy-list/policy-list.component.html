@@ -1,0 +1,175 @@
+<div class="d-flex flex-wrap justify-content-between align-items-end gap-2 mb-3">
+  <div>
+    <h1 class="h3 mb-0">{{ 'policies.title' | t }}</h1>
+    <p class="text-body-secondary mb-0">{{ 'policies.help' | t }}</p>
+  </div>
+  <button type="button" class="btn btn-sm btn-primary" (click)="startCreate()">
+    <i class="bi bi-plus-lg" aria-hidden="true"></i>
+    {{ 'policies.new' | t }}
+  </button>
+</div>
+
+@if (error(); as message) {
+  <div class="alert alert-danger py-2" role="alert">
+    <i class="bi bi-exclamation-triangle" aria-hidden="true"></i>
+    {{ message | t }}
+  </div>
+}
+@if (notice(); as message) {
+  <div class="alert alert-success py-2" role="status">{{ message | t }}</div>
+}
+
+@if (catalog.error()) {
+  <div class="alert alert-danger" role="alert">{{ 'policies.loadError' | t }}</div>
+} @else if (catalog.isLoading() && !catalog.hasValue()) {
+  <div class="text-center my-5">
+    <span class="spinner-border text-secondary" aria-hidden="true"></span>
+    <span class="visually-hidden">{{ 'common.loading' | t }}</span>
+  </div>
+} @else if (catalog.hasValue()) {
+  <p class="small text-body-secondary mb-2" aria-live="polite">
+    {{ 'policies.count' | t: { count: catalog.value().length } }}
+  </p>
+  <div class="card">
+    @if (catalog.value().length > 0) {
+      <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+          <thead>
+            <tr>
+              <th scope="col">{{ 'policies.name' | t }}</th>
+              <th scope="col">{{ 'policies.code' | t }}</th>
+              <th scope="col">{{ 'policies.dependencies' | t }}</th>
+              <th scope="col">{{ 'policies.blocked' | t }}</th>
+              <th scope="col">{{ 'policies.fixColumn' | t }}</th>
+              <th scope="col">{{ 'policies.projects' | t }}</th>
+              <th scope="col">{{ 'policies.updated' | t }}</th>
+              <th scope="col" class="text-end">{{ 'common.actions' | t }}</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (policy of catalog.value(); track policy.id) {
+              <tr>
+                <td class="policy-name">
+                  <span class="fw-semibold">{{ policy.name }}</span>
+                  @if (policy.is_default) {
+                    <span class="badge text-bg-primary ms-1">{{ 'policies.default' | t }}</span>
+                  }
+                  @if (policy.description) {
+                    <div class="small text-body-secondary">{{ policy.description }}</div>
+                  }
+                </td>
+                <td class="small">{{ summary(policy.rules.code) }}</td>
+                <td class="small">{{ summary(policy.rules.dependencies) }}</td>
+                <td class="small">{{ blockedCount(policy.rules) || '—' }}</td>
+                <td class="small">{{ fixLabel(policy.rules.fix_min_severity) }}</td>
+                <td class="small" [title]="policy.projects.join(', ')">
+                  {{ policy.projects.length }}
+                </td>
+                <td class="small text-nowrap">
+                  {{ policy.updated_at.slice(0, 10) }}
+                  @if (policy.updated_by) {
+                    <div class="text-body-secondary">{{ policy.updated_by }}</div>
+                  }
+                </td>
+                <td class="text-end text-nowrap">
+                  <button
+                    type="button"
+                    class="btn btn-sm btn-outline-secondary"
+                    [attr.aria-label]="'policies.editOf' | t: { policy: policy.name }"
+                    [title]="'common.edit' | t"
+                    (click)="startEdit(policy)"
+                  >
+                    <i class="bi bi-pencil" aria-hidden="true"></i>
+                  </button>
+                  <button
+                    type="button"
+                    class="btn btn-sm btn-outline-danger ms-1"
+                    [attr.aria-label]="'policies.deleteOf' | t: { policy: policy.name }"
+                    [title]="'common.delete' | t"
+                    (click)="remove(policy)"
+                  >
+                    <i class="bi bi-trash" aria-hidden="true"></i>
+                  </button>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    } @else {
+      <p class="text-body-secondary text-center my-4">{{ 'policies.empty' | t }}</p>
+    }
+  </div>
+}
+
+<section
+  class="card mt-4"
+  aria-labelledby="fallback-fix-title"
+  [class.policy-unused]="!!fallback.value()?.default_policy"
+>
+  <div class="card-body">
+    <h2 id="fallback-fix-title" class="h6">
+      <i class="bi bi-wrench-adjustable me-2" aria-hidden="true"></i
+      >{{ 'policies.fallbackTitle' | t }}
+    </h2>
+    <p class="text-body-secondary small">{{ 'policies.fallbackHelp' | t }}</p>
+    @if (fallback.error()) {
+      <div class="alert alert-danger py-2 mb-0" role="alert">{{ 'policies.loadError' | t }}</div>
+    } @else if (fallback.value(); as current) {
+      @if (current.default_policy) {
+        <div class="alert alert-secondary py-2" role="status">
+          <i class="bi bi-info-circle me-1" aria-hidden="true"></i>
+          {{ 'policies.fallbackUnused' | t: { policy: current.default_policy } }}
+        </div>
+      }
+      <p class="mb-3">
+        {{ 'settings.fixApplied' | t }} <strong>{{ fixLabel(current.effective) }}</strong>
+      </p>
+      @if (current.env_set) {
+        <div class="alert alert-info py-2 mb-0" role="status">
+          <span class="badge text-bg-secondary">
+            <i class="bi bi-lock" aria-hidden="true"></i>
+            {{ 'settings.variable' | t }}
+          </span>
+          <span class="ms-1">
+            {{ 'settings.fixLockedHelp' | t: { variable: 'SECREVIEW_FIX_MIN_SEVERITY' } }}
+          </span>
+          @if (current.value !== null) {
+            <span class="text-body-secondary ms-1">{{ 'settings.fixStoredIgnored' | t }}</span>
+            <button
+              type="button"
+              class="btn btn-link btn-sm p-0 ms-1 align-baseline"
+              [attr.aria-label]="
+                'settings.fixDeleteStored' | t: { variable: 'SECREVIEW_FIX_MIN_SEVERITY' }
+              "
+              (click)="deleteStoredFallback()"
+            >
+              {{ 'common.delete' | t }}
+            </button>
+          }
+        </div>
+      } @else {
+        <form class="row g-2 align-items-end" (submit)="$event.preventDefault()" novalidate>
+          <div class="col-md-5">
+            <label for="fallback-fix-severity" class="form-label small mb-1">{{
+              'settings.fixLabel' | t
+            }}</label>
+            <select
+              id="fallback-fix-severity"
+              class="form-select form-select-sm"
+              [formField]="fallbackForm.severity"
+              (change)="saveFallback()"
+            >
+              <option value="">{{ fixLabel('') }}</option>
+              @for (severity of severities; track severity) {
+                <option [value]="severity">{{ fixLabel(severity) }}</option>
+              }
+            </select>
+          </div>
+        </form>
+      }
+    }
+  </div>
+</section>
+
+<app-policy-editor (saved)="onSaved($event)" />

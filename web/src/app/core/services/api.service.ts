@@ -48,6 +48,12 @@ import {
   ProjectFindingPage,
   ProjectFindingQuery,
   PendingProject,
+  PolicyRules,
+  ProjectPolicy,
+  FallbackFixSeverity,
+  GateResult,
+  SecurityPolicy,
+  SecurityPolicyWrite,
   Permission,
   PendingProjectApproved,
   ProjectAutojoin,
@@ -690,8 +696,9 @@ export class ApiService {
   /** Accepted risks of a project (or of every project), expired ones included. */
   riskAcceptances(query: RiskAcceptanceQuery): Observable<RiskAcceptancePage> {
     let params = new HttpParams().set('limit', query.limit).set('offset', query.offset);
-    if (query.project) {
-      params = params.set('project', query.project);
+    const projects = typeof query.project === 'string' ? [query.project] : (query.project ?? []);
+    for (const project of projects) {
+      params = params.append('project', project);
     }
     return this.http.get<RiskAcceptancePage>(`${API_URL}/risk-acceptances`, { params });
   }
@@ -730,9 +737,14 @@ export class ApiService {
     return this.http.put<AppSettings>(`${API_URL}/settings/report-language`, { value });
   }
 
-  /** Lowest severity to fix; '' gives no instruction, null restores SECREVIEW_FIX_MIN_SEVERITY. */
-  setFixSeverity(value: string | null): Observable<AppSettings> {
-    return this.http.put<AppSettings>(`${API_URL}/settings/fix-severity`, { value });
+  /** Lowest severity to fix of the projects without a security policy. */
+  fallbackFixSeverity(): Observable<FallbackFixSeverity> {
+    return this.http.get<FallbackFixSeverity>(`${API_URL}/policies/fix-severity`);
+  }
+
+  /** Set it; '' gives no instruction, null restores SECREVIEW_FIX_MIN_SEVERITY. */
+  setFallbackFixSeverity(value: string | null): Observable<FallbackFixSeverity> {
+    return this.http.put<FallbackFixSeverity>(`${API_URL}/policies/fix-severity`, { value });
   }
 
   /** null (or '') removes the stored URL of the controller. */
@@ -872,6 +884,58 @@ export class ApiService {
 
   deleteRole(id: number): Observable<void> {
     return this.http.delete<void>(`${API_URL}/roles/${id}`);
+  }
+
+  /** The security policies (policies.manage), the default one first. */
+  policies(): Observable<SecurityPolicy[]> {
+    return this.http.get<SecurityPolicy[]>(`${API_URL}/policies`);
+  }
+
+  createPolicy(policy: SecurityPolicyWrite): Observable<SecurityPolicy> {
+    return this.http.post<SecurityPolicy>(`${API_URL}/policies`, policy);
+  }
+
+  updatePolicy(id: number, policy: SecurityPolicyWrite): Observable<SecurityPolicy> {
+    return this.http.put<SecurityPolicy>(`${API_URL}/policies/${id}`, policy);
+  }
+
+  deletePolicy(id: number): Observable<void> {
+    return this.http.delete<void>(`${API_URL}/policies/${id}`);
+  }
+
+  /** The security gate of a project, as the pipeline gets it without fail_on. */
+  projectGate(project: string): Observable<GateResult> {
+    return this.http.get<GateResult>(`${API_URL}/projects/${encodeURIComponent(project)}/gate`);
+  }
+
+  /** The policy that applies to a project. */
+  projectPolicy(project: string): Observable<ProjectPolicy> {
+    return this.http.get<ProjectPolicy>(
+      `${API_URL}/projects/${encodeURIComponent(project)}/policy`,
+    );
+  }
+
+  /** Override the rules of the policy of a project for that project alone. */
+  overrideProjectPolicy(project: string, rules: PolicyRules): Observable<ProjectPolicy> {
+    return this.http.put<ProjectPolicy>(
+      `${API_URL}/projects/${encodeURIComponent(project)}/policy/override`,
+      { rules },
+    );
+  }
+
+  /** Go back to the rules of the policy of a project. */
+  dropProjectPolicyOverride(project: string): Observable<ProjectPolicy> {
+    return this.http.delete<ProjectPolicy>(
+      `${API_URL}/projects/${encodeURIComponent(project)}/policy/override`,
+    );
+  }
+
+  /** Assign a policy to a project (null: the default policy). */
+  setProjectPolicy(project: string, policyId: number | null): Observable<ProjectPolicy> {
+    return this.http.put<ProjectPolicy>(
+      `${API_URL}/projects/${encodeURIComponent(project)}/policy`,
+      { policy_id: policyId },
+    );
   }
 
   /** The OIDC mappings of the roles claim, with the OIDC settings that use them and the

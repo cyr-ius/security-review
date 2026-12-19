@@ -34,12 +34,16 @@ exists exactly when the change was committed.
 | `project.autojoin_changed` | A user with `users.manage` [blocks or allows again the autojoin](../usage/projects.md#blocking-the-autojoin) of a project (`blocked` in the details) |
 | `project.renamed` | A user with `projects.delete` [renames a project](../usage/projects.md#renaming-a-project) (previous name, counts of reports, findings and tokens, OIDC mappings changed in the details); the events of the old name keep it |
 | `project.deleted` | A user with `projects.delete` [deletes a project](../usage/projects.md#deleting-a-project) (counts of reports, findings, members and tokens, OIDC mappings changed in the details) |
+| `policy.created`, `policy.updated`, `policy.deleted` | A user with `policies.manage` creates, changes (the rules before and after in the details) or deletes a [security policy](../review/policies.md) |
+| `project.policy_changed` | A user with `policies.manage` assigns a security policy to a project, or goes back to the default policy ([policy of a project](../usage/projects.md#security-policy)) |
+| `project.policy_overridden` | A user with `policies.manage` overrides the rules of the policy of a project for that project alone, or goes back to the rules of the policy, with the rules before and after ([policy of a project](../usage/projects.md#security-policy)) |
 | `user.roles_changed` | An administrator replaces the roles of an account (added and removed role ids); a login keeps the OIDC claims of the last holder of `users.manage` (actor `oidc`). Events of older versions (`roles`: `role` or `role:project,project`, former direct roles) stay in the history |
 | `user.projects_changed` | An administrator replaces the projects of an account (or its permissions on every project), or the [members](../usage/projects.md#members) of a project, or a project request adds a project with its reading and writing (`project=permissions` of each project, projects removed) |
 | `user.login` | A web user logs in (method `password` or `oidc`, address) |
 | `user.login_failed` | A login fails: wrong password, refused OIDC login (method, address, and the user name only when it is valid) |
 | `user.logout` | A web user logs out with **Log out** (address) |
 | `audit_syslog.changed` | The [syslog server](#forwarding-to-syslog) is changed on the **Audit log** page (address and facility set, `null`: stored value deleted) |
+| `fix_severity.changed` | The findings to fix of the projects without a security policy are changed on the **Security policies** page ([findings to fix](../review/policies.md#findings-to-fix)); `null`: stored value deleted |
 | `controller_url.changed` | The public URL of the Controller server, whose web interface is given to the agents without a token, is changed on the **General** page, or copied from `SECREVIEW_PUBLIC_URL` by the Controller server at start (actor `environment`); `null`: stored value deleted |
 | `scan_engine_fallback.changed` | The fallback of the [scan engines](architecture/scan-engine.md) (`refuse` or `local`) is changed on the **Activity** page (`fallback`) |
 | `mcp_scan_delegation.changed` | The [delegation of `scan_code`](../review/analysis/opengrep.md#fragment-scans-scan_code) to the Controller server address is turned on or off on the **Activity** page, or turned off by a change of that address (`enabled`) |

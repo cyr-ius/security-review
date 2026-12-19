@@ -7,11 +7,33 @@ on the build agent (no database driver, no SQLModel, no database URL). The Contr
 (`security-review-controller`) has no pipeline command.
 
 ```bash
-security-review-ci gate --project portal --fail-on high
+security-review-ci gate --project portal
 # exit code: 0 = passes, 1 = blocked, 2 = error (project/report not found, outside the token,
 # Controller server unreachable, token refused)
-# options: --report-id N to judge only one report
+# options: --report-id N to judge only one report, --fail-on SEV to add a threshold
 ```
+
+The gate applies the [security policy](policies.md) of the project (its own, else the default
+policy). `--fail-on` is optional: when given, it applies **on top of** the policy and can only make
+the gate stricter, never looser. Without a policy and without `--fail-on`, the threshold is the severity of the
+[findings to fix of the projects without a policy](policies.md#findings-to-fix), else `high`; a
+policy replaces that default threshold.
+
+## Answer of the gate
+
+The answer (`GET /api/v1/ci/gate`, `GET /api/v1/ide/gate`, tool `check_project_gate`) holds
+`passed`, `fail_on` (null when not given), `policy` (`{id, name}`, or null without a policy) and
+`violations`: one entry per broken rule, with `rule` (`fail_on`, `max_open`, `max_age`,
+`blocked_category`, `blocked_cwe` or `blocked_rule`), `dimension` (`code`, `dependencies` or
+null), `severity`, `limit`, `value`, `count` and a readable `message`. The command prints:
+
+```text
+RESULT: BLOCKED (3 finding(s), policy Production)
+  - code: 2 open critical finding(s), limit 0
+  - …
+```
+
+or `RESULT: OK`. The verdict of `scan-code` and `scan-deps` follows the same policy.
 
 The client, its installation, the `ci` token and pipeline examples for GitHub Actions, GitLab CI,
 Jenkins, Azure Pipelines, Bitbucket Pipelines and CircleCI: see

@@ -52,7 +52,7 @@ Une page manque ? Vous n'avez pas sa permission : demandez-la à un administrate
     Un seul `#report:` ou `#finding:` (`#R`, `#F`) par recherche ; le reste du texte est recherché. Une valeur
     de filtre inconnue (`sev:urgent`) est recherchée comme du texte. Un nom de projet saisi en
     entier passe en premier. Les findings exigent `reports.read`.
-- En fin de menu : **À propos** (version, liens, état du serveur Controller). Votre nom, à
+- En pied de menu, toujours visible : **À propos** (version, liens, état du serveur Controller). Votre nom, à
   droite de la barre du haut, ouvre **Mon compte** et **Déconnexion**. **Mon compte** regroupe le mot de passe, les jetons personnels et la carte **Affichage** : langue (anglais,
   français, espagnol), identité visuelle (**Cobalt**, par défaut, ou **Classique** : palette,
   polices et logo) et thème (automatique, clair, sombre). La langue ne change que l'interface :
@@ -87,14 +87,15 @@ Une page manque ? Vous n'avez pas sa permission : demandez-la à un administrate
 
 | Page | À quoi elle sert |
 |---|---|
-| **Findings** (**Findings à revoir**) | Tous les findings ouverts d'un projet ou de tous les projets, une seule fois chacun, du plus grave au moins grave : c'est là que se fait le triage (un finding s'ouvre aussi à l'adresse [`/ui/findings/<id>`](triage.md#ouvrir-un-finding-directement)). Le champ de recherche (titre, règle, CWE, chemin du fichier, description, projet, branche, jeton du rapport, et son auteur pour qui gère les utilisateurs ou les jetons, `#report:<n°>` pour les findings d'un rapport, comme dans la recherche générale, `#R<n°>` pour la même chose, `#F<n°>` seul pour un seul finding, `#PY-004` seul pour les findings d'une règle, un `*` final pour les numéros ou identifiants qui commencent ainsi (`#F1*`, `#AI*`), et les filtres `project:`, `sev:`, `status:` (qui remplace le filtre de statut), `date:` et `author:`, comme y mènent les findings listés sur la page d'un projet) restreint la liste ; les filtres de statut, de sévérité et de type de revue acceptent plusieurs valeurs ; **Possède une proposition** garde les findings dont un agent propose un statut. Les [avis d'une même dépendance vulnérable](../review/analysis/dependencies.md#lire-le-resultat) sont repliés dans une carte, dont la case les sélectionne tous pour une décision groupée |
-| **Acceptations de risque** | Les risques acceptés, avec leur date d'expiration, filtrés par état et par sévérité (plusieurs valeurs chacun) |
+| **Findings** (**Findings à revoir**) | Tous les findings ouverts d'un projet ou de tous les projets, une seule fois chacun, du plus grave au moins grave : c'est là que se fait le triage (un finding s'ouvre aussi à l'adresse [`/ui/findings/<id>`](triage.md#ouvrir-un-finding-directement)). Le champ de recherche (titre, règle, CWE, chemin du fichier, description, projet, branche, jeton du rapport, et son auteur pour qui gère les utilisateurs ou les jetons, `#report:<n°>` pour les findings d'un rapport, comme dans la recherche générale, `#R<n°>` pour la même chose, `#F<n°>` seul pour un seul finding, `#PY-004` seul pour les findings d'une règle, un `*` final pour les numéros ou identifiants qui commencent ainsi (`#F1*`, `#AI*`), et les filtres `project:`, `sev:`, `status:` (qui remplace le filtre de statut), `date:` et `author:`, comme y mènent les findings listés sur la page d'un projet) restreint la liste ; les filtres de statut, de sévérité et de type de revue acceptent plusieurs valeurs ; **Possède une proposition** garde les findings dont un agent propose un statut. Les [avis d'une même dépendance vulnérable](../review/analysis/dependencies.md#lire-le-resultat) sont repliés dans une carte, dont la case les sélectionne tous pour une décision groupée ; quand un agent propose le même statut avec le même motif pour tous, la carte affiche cette proposition, appliquée ou rejetée en une fois pour tout le groupe |
+| **Acceptations de risque** | Les risques acceptés, avec leur date d'expiration, filtrés par projet, par état et par sévérité (plusieurs valeurs chacun) |
 | **Rapports**, **Rapport** | Toutes les revues enregistrées, filtrées par un ou plusieurs projets et niveaux de risque (la recherche comprend aussi `#R12`, `#R1*`, `project:`, `sev:`, `date:` et `author:`), et le détail de chacune : résumé, [couverture de la revue](../reference/prompts-tools.md#couverture-de-la-revue), rapports liés d'une revue du code complet, fichiers scannés d'un scan de [code](../review/analysis/code-scan.md) ou de [dépendances](../review/analysis/dependencies.md), findings (recherche par texte, filtres de sévérité et de statut, avis d'une même dépendance vulnérable regroupés), téléchargement Markdown et SARIF |
 
 **Référentiel**, modifié par les administrateurs (**Exporter** et **Importer** échangent les règles, checklists et normes en fichiers TOML)
 
 | Page | À quoi elle sert |
 |---|---|
+| **Politiques de sécurité** | Les [politiques de sécurité](../review/policies.md) que la gate applique (code et dépendances) et les findings que l'agent doit corriger, avec `policies.manage` |
 | **Règles** | Les règles du scan de code, un onglet par moteur : **Règles par motifs** ([règles](../review/rules.md)) et **Règles OpenGrep**, avec les règles proposées par les agents ([OpenGrep](../review/analysis/opengrep.md#gestion-des-regles-depuis-linterface-web)) |
 | **Checklists** | Les points de contrôle suivis par les agents ([checklists](../review/checklists.md)) |
 | **Normes** | Les normes de développement données aux assistants IA ([normes](../review/standards.md)) |
@@ -110,7 +111,7 @@ qui les enregistre ou les annule.
 
 | Page | À quoi elle sert |
 |---|---|
-| **Général** | Langue des rapports, findings que l'agent doit corriger (à partir de quelle sévérité), adresse du serveur Controller et proxy sortant (téléchargement OSV et connexion OIDC) ; tant que l'adresse est inconnue, un bandeau en haut de chaque page y renvoie |
+| **Général** | Langue des rapports, adresse du serveur Controller et proxy sortant (téléchargement OSV et connexion OIDC) ; tant que l'adresse est inconnue, un bandeau en haut de chaque page y renvoie |
 | **Activité** | Ce qui tourne en ce moment, la délégation de `scan_code` et `start_codebase_scan` au serveur Controller et les moteurs de scan avec leur révocation (`settings.manage`) : voir [Activité](#activite) |
 | **Utilisateurs** | Un onglet chacun : **Comptes**, avec leurs rôles et leurs projets ([comptes utilisateurs](user-accounts.md)), **Rôles** ([rôles et permissions](access-control.md)) et **Connexion OIDC**, la connexion d'entreprise ([connexion OIDC](sso.md)) (`users.manage`) |
 | **Jetons** | Les jetons des agents et des pipelines ([jetons](tokens.md)) |
@@ -127,7 +128,8 @@ d'activité, la délégation des scans de code et les moteurs de scan. Voir [Act
 
 - **Un agent ne ferme jamais un finding.** Une icône de robot clignotante dans la colonne
   **Proposition** signale un statut proposé par un agent : une personne qui a la permission de
-  triage l'applique ou le rejette.
+  triage l'applique ou le rejette. Sur la ligne d'une dépendance vulnérable, l'icône ouvre sa
+  carte dans **Findings à revoir**.
 - **Un risque accepté expire.** Passé sa date, le finding compte de nouveau comme ouvert (gate,
   tendances) : consultez régulièrement **Acceptations de risque**.
 - **Le secret d'un jeton n'est affiché qu'une fois.** Copiez-le tout de suite. S'il est perdu ou

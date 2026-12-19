@@ -67,8 +67,22 @@ export class RiskAcceptanceListComponent {
 
   readonly severityMeta = SEVERITY_META;
 
+  /** Projects chosen in the filter at /risk-acceptances (none: every project in the scope). */
+  readonly projectFilter = signal<string[]>([]);
+  /** Projects the acceptances are read from: the route project, else the filter. */
+  readonly queriedProjects = computed(() => {
+    const project = this.project();
+    return project ? [project] : this.projectFilter();
+  });
+
+  /** Options of the project filter (only at /risk-acceptances). */
+  readonly projects = rxResource({
+    params: () => (this.project() ? undefined : true),
+    stream: () => this.api.projects(),
+  });
+
   readonly firstPage = rxResource({
-    params: () => ({ project: this.project(), limit: PAGE_SIZE, offset: 0 }),
+    params: () => ({ project: this.queriedProjects(), limit: PAGE_SIZE, offset: 0 }),
     stream: ({ params }) => this.api.riskAcceptances(params),
   });
 
@@ -102,6 +116,7 @@ export class RiskAcceptanceListComponent {
     'asc',
   );
   readonly filters = computed<TableControlMultiFilter[]>(() => [
+    ...(this.project() ? [] : [this.projectFilterControl()]),
     {
       key: 'state',
       label: this.i18n.translate('acceptances.state'),
@@ -123,6 +138,22 @@ export class RiskAcceptanceListComponent {
       })),
     },
   ]);
+
+  /** The project filter is applied by the server: paging goes over the chosen projects only. */
+  private projectFilterControl(): TableControlMultiFilter {
+    const known = (this.projects.value() ?? []).map((p) => p.project);
+    // Keep a chosen project in the options even if the list has not loaded yet
+    const names = [...new Set([...known, ...this.projectFilter()])].sort((a, b) =>
+      a.localeCompare(b),
+    );
+    return {
+      key: 'project',
+      label: this.i18n.translate('reportTable.project'),
+      allLabel: this.i18n.translate('reports.allProjects'),
+      values: this.projectFilter(),
+      options: names.map((name) => ({ value: name, label: name })),
+    };
+  }
 
   readonly visible = computed(() => {
     const states = this.stateFilter();
@@ -146,7 +177,11 @@ export class RiskAcceptanceListComponent {
   });
 
   onFilter(change: TableControlMultiFilterChange): void {
-    if (change.key === 'state') {
+    if (change.key === 'project') {
+      this.removedCount.set(0);
+      this.selectedId.set(null);
+      this.projectFilter.set([...change.values]);
+    } else if (change.key === 'state') {
       this.stateFilter.set(STATES.filter((state) => change.values.includes(state)));
     } else if (change.key === 'severity') {
       this.severityFilter.set(SEVERITIES.filter((severity) => change.values.includes(severity)));
@@ -185,7 +220,7 @@ export class RiskAcceptanceListComponent {
     try {
       const page = await firstValueFrom(
         this.api.riskAcceptances({
-          project: this.project(),
+          project: this.queriedProjects(),
           limit: PAGE_SIZE,
           // Removed acceptances left the list on the server
           offset: this.acceptances().length + this.removedCount(),

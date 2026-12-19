@@ -6,6 +6,8 @@ pom.xml, build.gradle, build.gradle.kts (Maven);
 go.mod (Go); Cargo.lock, Cargo.toml (crates.io);
 packages.lock.json, *.csproj / *.fsproj / *.vbproj, Directory.Packages.props,
 Directory.Build.props, packages.config, nuget.config (NuGet);
+composer.lock, composer.json (Packagist); Gemfile.lock (RubyGems); pubspec.lock (Pub);
+mix.lock (Hex);
 CycloneDX SBOMs in JSON or XML (bom.json, bom.xml, *.cdx.json...), any of these ecosystems.
 
 Lockfiles and SBOMs list the exact resolved versions, including transitive dependencies: they
@@ -51,6 +53,11 @@ SUPPORTED_FILES = (
     "Directory.Build.props",
     "packages.config",
     "nuget.config",
+    "composer.lock",
+    "composer.json",
+    "Gemfile.lock",
+    "pubspec.lock",
+    "mix.lock",
     "bom.json",
     "bom.xml",
     "*.cdx.json",
@@ -164,7 +171,7 @@ class _Builder:
                 f"{unresolved} dependency version(s) are ranges or managed elsewhere and cannot be "
                 "checked against advisories: scan the lockfile (package-lock.json, poetry.lock, "
                 "Pipfile.lock, uv.lock, yarn.lock, pnpm-lock.yaml, Cargo.lock, "
-                "packages.lock.json) or a CycloneDX SBOM (bom.json) instead."
+                "packages.lock.json, composer.lock) or a CycloneDX SBOM (bom.json) instead."
             )
         return self.parsed
 
@@ -175,6 +182,16 @@ def _is_insecure_url(url: str) -> bool:
     return lowered.startswith("http://") and not any(
         lowered.startswith(f"http://{host}") for host in _LOCAL_HOSTS
     )
+
+
+# URL credentials (scheme://user:password@host), never echoed  # secreview:ignore GEN-007
+_URL_USERINFO_RE = re.compile(r"(?<=://)[^/\s]*@")
+
+
+def _shown(text: str, limit: int | None = 80) -> str:
+    """Return text fit for a message: URL credentials removed first, then truncated."""
+    cleaned = _URL_USERINFO_RE.sub("", text)
+    return cleaned if limit is None else cleaned[:limit]
 
 
 # ── Python ───────────────────────────────────────────────────────────────────
@@ -194,8 +211,8 @@ def _add_requirement(builder: _Builder, text: str, line: int | None, dev: bool =
         return
     name, rest = match.group("name"), match.group("rest").strip()
     if rest.startswith("@"):
-        builder.component(name, None, spec=rest, line=line, dev=dev)
-        builder.issue("DEP-003", f"{name} is installed from {rest[1:].strip()[:80]}", line, name)
+        builder.component(name, None, spec=_shown(rest, None), line=line, dev=dev)
+        builder.issue("DEP-003", f"{name} is installed from {_shown(rest[1:].strip())}", line, name)
         if _is_insecure_url(rest[1:]):
             builder.issue("DEP-004", f"{name} is downloaded over HTTP", line, name)
         return
@@ -242,29 +259,29 @@ def parse_requirements(content: str) -> Parsed:
             continue
         if line.startswith(("-r ", "--requirement", "-c ", "--constraint")):
             builder.parsed.notes.append(
-                f"line {number}: includes another file ({line}); scan it too"
+                f"line {number}: includes another file ({_shown(line, None)}); scan it too"
             )
             continue
         index = _PY_INDEX_RE.match(line)
         if index:
             option, url = index.groups()
             if _is_insecure_url(url):
-                builder.issue("DEP-004", f"{option} {url}", number)
+                builder.issue("DEP-004", f"{option} {_shown(url, None)}", number)
             if option == "--extra-index-url":
-                builder.issue("DEP-005", f"extra index {url}", number)
+                builder.issue("DEP-005", f"extra index {_shown(url, None)}", number)
             continue
         if line.startswith("--trusted-host"):
             builder.issue("DEP-008", line, number)
             continue
         if line.startswith(("-e ", "--editable")):
-            builder.issue("DEP-003", f"editable install: {line[:80]}", number)
+            builder.issue("DEP-003", f"editable install: {_shown(line)}", number)
             continue
         if line.startswith("-"):
             continue
         if _DIRECT_REFERENCE.match(line):
-            builder.issue("DEP-003", f"installed from {line[:80]}", number)
+            builder.issue("DEP-003", f"installed from {_shown(line)}", number)
             if _is_insecure_url(line.split("+", 1)[-1]):
-                builder.issue("DEP-004", f"downloaded over HTTP: {line[:80]}", number)
+                builder.issue("DEP-004", f"downloaded over HTTP: {_shown(line)}", number)
             continue
         _add_requirement(builder, line, number)
     return builder.finish()
@@ -443,7 +460,7 @@ def _add_npm_spec(builder: _Builder, name: str, spec: object, dev: bool) -> None
     if text in ("", "*", "x", "latest", "next") or text.startswith(("latest", "next")):
         builder.issue("DEP-002", f'{name}: "{text or "*"}"', None, name)
     elif _NPM_VCS.match(text):
-        builder.issue("DEP-003", f"{name}: {text[:80]}", None, name)
+        builder.issue("DEP-003", f"{name}: {_shown(text)}", None, name)
         if _is_insecure_url(text):
             builder.issue("DEP-004", f"{name} is downloaded over HTTP", None, name)
     elif re.fullmatch(r">=?\s*[\d.]+", text):
@@ -466,7 +483,7 @@ def parse_package_json(content: str) -> Parsed:
     for hook in _NPM_HOOKS:
         command = scripts.get(hook)
         if isinstance(command, str):
-            builder.issue("DEP-006", f"{hook}: {command[:120]}", None, hook)
+            builder.issue("DEP-006", f"{hook}: {_shown(command, 120)}", None, hook)
             if re.search(r"(curl|wget)[^|]*\|\s*(ba)?sh", command):
                 builder.issue("DEP-002", f"{hook} downloads and executes a script", None, hook)
     return builder.finish()
@@ -485,7 +502,7 @@ def parse_package_lock(content: str) -> Parsed:
         if _is_insecure_url(resolved):
             builder.issue("DEP-004", f"{name} is downloaded over HTTP", None, name)
         elif resolved.startswith(("git+", "git:", "github:")):
-            builder.issue("DEP-003", f"{name} comes from {resolved[:80]}", None, name)
+            builder.issue("DEP-003", f"{name} comes from {_shown(resolved)}", None, name)
 
     packages = data.get("packages")
     if isinstance(packages, dict):
@@ -820,9 +837,9 @@ def parse_go_mod(content: str) -> Parsed:
             continue
         new, new_version = target
         if new_version is None or _GO_LOCAL_PATH.match(new):
-            builder.component(name, None, spec=f"=> {new[:80]}", line=number)
+            builder.component(name, None, spec=f"=> {_shown(new)}", line=number)
             builder.issue(
-                "DEP-007", f"{name} is replaced by the local path {new[:80]}", number, name
+                "DEP-007", f"{name} is replaced by the local path {_shown(new)}", number, name
             )
             continue
         builder.component(new, new_version, spec=f"replaces {name}", line=number)
@@ -856,9 +873,9 @@ def parse_cargo_lock(content: str) -> Parsed:
             continue  # no source: a member of the workspace, the project itself
         builder.component(name, version)
         if source.startswith("git+"):
-            builder.issue("DEP-003", f"{name} comes from {source[:80]}", None, name)
+            builder.issue("DEP-003", f"{name} comes from {_shown(source)}", None, name)
         elif not source.startswith(_CRATES_IO_SOURCES):
-            builder.issue("DEP-005", f"{name} comes from {source[:80]}", None, name)
+            builder.issue("DEP-005", f"{name} comes from {_shown(source)}", None, name)
         if _is_insecure_url(source.split("+", 1)[-1]):
             builder.issue("DEP-004", f"{name} is downloaded over HTTP", None, name)
     return builder.finish()
@@ -873,14 +890,14 @@ def _add_cargo_dependency(builder: _Builder, name: str, spec: object, dev: bool)
         return
     if "git" in table:
         url = str(table["git"])
-        builder.component(name, None, spec=url[:80], dev=dev)
-        builder.issue("DEP-003", f"{name}: {url[:80]}", None, name)
+        builder.component(name, None, spec=_shown(url), dev=dev)
+        builder.issue("DEP-003", f"{name}: {_shown(url)}", None, name)
         if _is_insecure_url(url):
             builder.issue("DEP-004", f"{name} is downloaded over HTTP", None, name)
         return
     if "path" in table and "version" not in table:
-        builder.component(name, None, spec=str(table["path"])[:80], dev=dev)
-        builder.issue("DEP-007", f"{name}: path {str(table['path'])[:80]}", None, name)
+        builder.component(name, None, spec=_shown(str(table["path"])), dev=dev)
+        builder.issue("DEP-007", f"{name}: path {_shown(str(table['path']))}", None, name)
         return
     text = str(table.get("version", "")).strip()
     exact = _CARGO_EXACT.fullmatch(text)
@@ -891,7 +908,10 @@ def _add_cargo_dependency(builder: _Builder, name: str, spec: object, dev: bool)
         builder.issue("DEP-001", f"{name}: {text} has no upper bound", None, name)
     if "registry" in table:
         builder.issue(
-            "DEP-005", f"{name} comes from the registry {str(table['registry'])[:40]}", None, name
+            "DEP-005",
+            f"{name} comes from the registry {_shown(str(table['registry']), 40)}",
+            None,
+            name,
         )
     # "1.2" is a caret range, the normal practice when Cargo.lock is committed
 
@@ -910,7 +930,10 @@ def parse_cargo_toml(content: str) -> Parsed:
         for name, spec in (patches or {}).items():
             where = str(spec.get("git") or spec.get("path") if isinstance(spec, dict) else spec)
             builder.issue(
-                "DEP-003", f"{name} is patched ({registry[:40]}) with {where[:80]}", None, name
+                "DEP-003",
+                f"{name} is patched ({_shown(registry, 40)}) with {_shown(where)}",
+                None,
+                name,
             )
     return builder.finish()
 
@@ -1001,7 +1024,7 @@ def parse_nuget_config(content: str) -> Parsed:
     ]
     for key, url in sources:
         if _is_insecure_url(url):
-            builder.issue("DEP-004", f"source {key} uses HTTP: {url[:80]}", None, key)
+            builder.issue("DEP-004", f"source {key} uses HTTP: {_shown(url)}", None, key)
     mapped = any(_local(e.tag) == "packageSourceMapping" for e in root.iter())
     if len(sources) > 1 and not mapped:
         names = ", ".join(key for key, _ in sources)
@@ -1014,9 +1037,210 @@ def parse_nuget_config(content: str) -> Parsed:
     return builder.finish()
 
 
+# ── PHP (Composer) ───────────────────────────────────────────────────────────
+
+# Platform requirements (PHP itself, extensions, system libraries): not Packagist packages
+_COMPOSER_PLATFORM = re.compile(r"^(php(-64bit|-ipv6|-zts|-debug)?|hhvm|composer(-[\w-]+)?)$")
+_COMPOSER_PLATFORM_PREFIXES = ("ext-", "lib-")
+_COMPOSER_EXACT = re.compile(r"=?\s*v?(\d+(?:\.\d+){0,3}(?:-[0-9A-Za-z.]+)?)")
+
+
+def _is_composer_platform(name: str) -> bool:
+    """Tell whether a Composer requirement names the platform rather than a package."""
+    lowered = name.lower()
+    return bool(_COMPOSER_PLATFORM.match(lowered)) or lowered.startswith(
+        _COMPOSER_PLATFORM_PREFIXES
+    )
+
+
+def parse_composer_lock(content: str) -> Parsed:
+    """Parse a composer.lock file (every package of the project, transitive included)."""
+    data = _load_json(content)
+    builder = _Builder("composer.lock", "Packagist", True)
+    for section, dev in (("packages", False), ("packages-dev", True)):
+        for package in data.get(section) or []:
+            if not isinstance(package, dict):
+                continue
+            name, version = package.get("name"), package.get("version")
+            if not isinstance(name, str) or not isinstance(version, str):
+                continue
+            if version.startswith("dev-") or version.endswith("-dev"):
+                builder.component(name, None, spec=version, dev=dev)
+                builder.issue("DEP-002", f"{name} is locked on the branch {version}", None, name)
+            else:
+                builder.component(name, version.removeprefix("v"), dev=dev)
+            urls = [
+                str(block.get("url") or "")
+                for block in (package.get("dist"), package.get("source"))
+                if isinstance(block, dict)
+            ]
+            if any(_is_insecure_url(url) for url in urls):
+                builder.issue("DEP-004", f"{name} is downloaded over HTTP", None, name)
+    return builder.finish()
+
+
+def parse_composer_json(content: str) -> Parsed:
+    """Parse a composer.json file (constraints are ranges: composer.lock holds the versions)."""
+    data = _load_json(content)
+    builder = _Builder("composer.json", "Packagist", False)
+    for section, dev in (("require", False), ("require-dev", True)):
+        for name, spec in (data.get(section) or {}).items():
+            if _is_composer_platform(name):
+                continue
+            text = str(spec).strip()
+            exact = _COMPOSER_EXACT.fullmatch(text)
+            builder.component(name, exact.group(1) if exact else None, spec=text, dev=dev)
+            if text in ("", "*") or text.startswith("dev-") or "@dev" in text:
+                builder.issue("DEP-002", f'{name}: "{text or "*"}"', None, name)
+            elif re.fullmatch(r">=?\s*v?[\d.]+", text):
+                builder.issue("DEP-001", f"{name}: {text} has no upper bound", None, name)
+    repositories = data.get("repositories") or []
+    if isinstance(repositories, dict):  # the object form: {"name": {...}}
+        repositories = list(repositories.values())
+    for repository in repositories:
+        if not isinstance(repository, dict):
+            continue
+        kind, url = str(repository.get("type") or ""), str(repository.get("url") or "")
+        if kind == "path":
+            builder.issue("DEP-007", f"local path repository {_shown(url)}", None, _shown(url))
+        elif kind in ("vcs", "git", "github", "gitlab", "bitbucket", "package", "artifact"):
+            builder.issue("DEP-003", f"{kind} repository {_shown(url)}", None, _shown(url))
+        elif kind == "composer":
+            builder.issue("DEP-005", f"extra Composer repository {_shown(url)}", None, _shown(url))
+        if _is_insecure_url(url):
+            builder.issue("DEP-004", f"repository {_shown(url)} uses HTTP", None, _shown(url))
+    config = data.get("config") or {}
+    if isinstance(config, dict) and config.get("secure-http") is False:
+        builder.issue("DEP-008", "config.secure-http is false", None, "secure-http")
+    for script in (data.get("scripts") or {}).keys():
+        if script.startswith(("pre-install", "post-install", "pre-update", "post-update")):
+            builder.issue("DEP-006", f"{script} script", None, script)
+    return builder.finish()
+
+
+# ── Ruby (Bundler) ───────────────────────────────────────────────────────────
+
+# "    rails (7.1.2)" or "    nokogiri (1.15.4-x86_64-linux)": a spec, indented by four spaces
+_GEM_SPEC_RE = re.compile(r"^ {4}([A-Za-z0-9_.-]+) \(([^)\s]+)\)\s*$")
+_RUBYGEMS_REMOTES = ("https://rubygems.org", "https://rubygems.org/")
+
+
+def parse_gemfile_lock(content: str) -> Parsed:
+    """Parse a Gemfile.lock file (every gem of the bundle, transitive included).
+
+    Gems of a ``GIT`` or ``PATH`` section are reported, not matched: their code does not come
+    from a published release. A platform suffix (``-x86_64-linux``) is dropped from the version.
+    """
+    builder = _Builder("Gemfile.lock", "RubyGems", True)
+    section = ""
+    remote = ""
+    for number, line in enumerate(content.splitlines(), start=1):
+        if line and not line.startswith(" "):
+            section, remote = line.strip(), ""
+            continue
+        stripped = line.strip()
+        if stripped.startswith("remote:"):
+            remote = stripped.removeprefix("remote:").strip()
+            if section == "GEM" and _is_insecure_url(remote):
+                builder.issue("DEP-004", f"gems are downloaded over HTTP from {_shown(remote)}")
+            elif section == "GEM" and remote not in _RUBYGEMS_REMOTES:
+                builder.issue("DEP-005", f"gem source {_shown(remote)}", number, _shown(remote))
+            continue
+        if section not in ("GEM", "GIT", "PATH") or not (found := _GEM_SPEC_RE.match(line)):
+            continue
+        name, version = found.group(1), found.group(2).split("-", 1)[0]
+        if section == "GEM":
+            builder.component(name, version, line=number)
+        else:
+            builder.component(name, None, spec=_shown(remote), line=number)
+            rule = "DEP-003" if section == "GIT" else "DEP-007"
+            builder.issue(rule, f"{name} comes from {_shown(remote)}", number, name)
+    return builder.finish()
+
+
+# ── Dart / Flutter (pub) ─────────────────────────────────────────────────────
+
+_PUB_HOSTS = ("https://pub.dev", "https://pub.dartlang.org")
+
+
+def parse_pubspec_lock(content: str) -> Parsed:
+    """Parse a pubspec.lock file without a YAML library (every package, transitive included).
+
+    Packages of the SDK (``flutter``...) are skipped; ``git`` and ``path`` packages are
+    reported, not matched.
+    """
+    builder = _Builder("pubspec.lock", "Pub", True)
+    section = ""
+    packages: list[dict[str, str | int]] = []
+    for number, line in enumerate(content.splitlines(), start=1):
+        if not line.strip() or line.lstrip().startswith("#"):
+            continue
+        if not line.startswith(" "):
+            section = line.split(":", 1)[0].strip()
+            continue
+        if section != "packages":
+            continue
+        indent = len(line) - len(line.lstrip(" "))
+        key, _, value = line.strip().partition(":")
+        value = value.strip().strip("'\"")
+        if indent == 2:
+            packages.append({"name": key.strip("'\""), "line": number})
+        elif packages and indent == 4 and key in ("dependency", "source", "version"):
+            packages[-1][key] = value
+        elif packages and indent == 6 and key in ("url", "path"):
+            packages[-1][key] = value
+    for package in packages:
+        name, number = str(package["name"]), int(package["line"])
+        source, url = str(package.get("source", "")), str(package.get("url", ""))
+        dev = "dev" in str(package.get("dependency", ""))
+        if source == "sdk":
+            continue
+        if source == "hosted":
+            builder.component(name, str(package.get("version") or "") or None, line=number, dev=dev)
+            if _is_insecure_url(url):
+                builder.issue("DEP-004", f"{name} is downloaded over HTTP", number, name)
+            elif url and url.rstrip("/") not in _PUB_HOSTS:
+                builder.issue("DEP-005", f"{name} comes from {_shown(url)}", number, name)
+            continue
+        where = url or str(package.get("path", ""))
+        builder.component(name, None, spec=_shown(where) or source, line=number, dev=dev)
+        rule = "DEP-007" if source == "path" else "DEP-003"
+        builder.issue(rule, f"{name} comes from {source} {_shown(where)}".rstrip(), number, name)
+    return builder.finish()
+
+
+# ── Elixir / Erlang (Hex) ────────────────────────────────────────────────────
+
+# "plug": {:hex, :plug, "1.14.0", "<sha>", [:mix], [...], "hexpm", "<sha>"},
+_MIX_HEX_RE = re.compile(r'^\s*"([\w.-]+)":\s*\{:hex,\s*:"?([\w.-]+)"?,\s*"([^"]+)"(.*)$')
+# "foo": {:git, "https://github.com/x/foo.git", "<ref>", [...]},
+_MIX_GIT_RE = re.compile(r'^\s*"([\w.-]+)":\s*\{:(git|path),\s*"([^"]*)"')
+_MIX_REPO_RE = re.compile(r'\],\s*"([\w.:/-]+)",\s*"[0-9a-f]+"\s*\},?\s*$')
+
+
+def parse_mix_lock(content: str) -> Parsed:
+    """Parse a mix.lock file (every Hex package of the project, transitive included)."""
+    builder = _Builder("mix.lock", "Hex", True)
+    for number, line in enumerate(content.splitlines(), start=1):
+        if found := _MIX_HEX_RE.match(line):
+            name, version, rest = found.group(2), found.group(3), found.group(4)
+            builder.component(name, version, line=number)
+            repo = _MIX_REPO_RE.search(rest)
+            if repo and repo.group(1) != "hexpm":
+                builder.issue("DEP-005", f"{name} comes from the repository {repo.group(1)[:40]}")
+        elif found := _MIX_GIT_RE.match(line):
+            name, kind, where = found.groups()
+            builder.component(name, None, spec=_shown(where), line=number)
+            rule = "DEP-007" if kind == "path" else "DEP-003"
+            builder.issue(rule, f"{name} comes from {_shown(where)}", number, name)
+            if _is_insecure_url(where):
+                builder.issue("DEP-004", f"{name} is downloaded over HTTP", number, name)
+    return builder.finish()
+
+
 # ── CycloneDX SBOM ───────────────────────────────────────────────────────────
 
-# Package URL type -> advisory ecosystem; the other types (gem, composer...) are not checked
+# Package URL type -> advisory ecosystem; the other types (swift, conan...) are not checked
 _PURL_ECOSYSTEMS = {
     "pypi": "PyPI",
     "npm": "npm",
@@ -1024,6 +1248,10 @@ _PURL_ECOSYSTEMS = {
     "golang": "Go",
     "cargo": "crates.io",
     "nuget": "NuGet",
+    "composer": "Packagist",
+    "gem": "RubyGems",
+    "pub": "Pub",
+    "hex": "Hex",
 }
 _CYCLONEDX_XML_NS = "http://cyclonedx.org/schema/bom/"  # secreview:ignore GEN-004 XML namespace
 
@@ -1052,7 +1280,8 @@ def _parse_purl(purl: str) -> tuple[str, str, str | None] | None:
         if len(segments) < 2:
             return None
         return kind, f"{'.'.join(segments[:-1])}:{segments[-1]}", version
-    if kind in ("npm", "golang"):  # the namespace is part of the name (@scope, github.com/x)
+    # The namespace is part of the name (@scope, github.com/x, vendor/package)
+    if kind in ("npm", "golang", "composer"):
         return kind, "/".join(segments), version
     return kind, segments[-1], version
 
@@ -1166,6 +1395,11 @@ _PARSERS = {
     "packages.lock.json": parse_packages_lock,
     "packages.config": parse_packages_config,
     "nuget.config": parse_nuget_config,
+    "composer.lock": parse_composer_lock,
+    "composer.json": parse_composer_json,
+    "gemfile.lock": parse_gemfile_lock,
+    "pubspec.lock": parse_pubspec_lock,
+    "mix.lock": parse_mix_lock,
     "directory.packages.props": partial(
         parse_msbuild_project, file_type="Directory.Packages.props"
     ),

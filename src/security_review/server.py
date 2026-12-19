@@ -37,7 +37,7 @@ from .config import (
 from .deps import advisories, depscan
 from .observability import audit
 from .reports import codebase_review as codebase_reviews
-from .reports import sarif, services, trends
+from .reports import policies, sarif, services, trends
 from .rules import opengrep_proposals, opengrep_rule_store, registry, remote_scan, scanner
 from .storage import server_instances
 from .storage.database import SchemaError, check_db, init_db, session_scope
@@ -384,10 +384,10 @@ def _report_language(requested: str) -> str:
 
 
 def _fix_min_severity(requested: str) -> str:
-    """Resolve the lowest severity to fix: prompt argument, web interface,
-    SECREVIEW_FIX_MIN_SEVERITY."""
+    """Resolve the lowest severity to fix: prompt argument, else the configured one (see
+    policies.configured_fix_severity)."""
     try:
-        return check_fix_min_severity(requested) or app_settings.fix_min_severity()
+        return check_fix_min_severity(requested) or policies.configured_fix_severity()
     except ValueError as exc:
         raise MCPError(code=INVALID_PARAMS, message=str(exc)) from exc
 
@@ -550,7 +550,8 @@ def dependency_review(
     """Build the dependency review prompt.
 
     Args:
-        ecosystem: PyPI, npm, Maven, Go, crates.io or NuGet (leave empty for all).
+        ecosystem: PyPI, npm, Maven, Go, crates.io, NuGet, Packagist, RubyGems, Pub or Hex
+            (leave empty for all).
         files: Dependency files with their names (leave empty to read the workspace files).
         context: Optional context (exposure, runtime vs dev usage...).
         report_language: Language of the reply and of the stored report.
@@ -656,7 +657,7 @@ def get_review_checklist(
     findings to fix."""
     checklist = registry.render_checklist_markdown(domain)
     language_block = prompts.report_language_block(app_settings.report_language())
-    fix_block = prompts.fix_severity_block(app_settings.fix_min_severity())
+    fix_block = prompts.fix_severity_block(policies.configured_fix_severity())
     return "\n\n".join(x for x in (checklist, language_block, fix_block) if x)
 
 
@@ -723,7 +724,7 @@ def scan_code(
         # Lowest severity of the findings to fix in the code after the review (None: no rule).
         # The configured default only: the "Findings to fix" section of a prompt, which may
         # carry another severity given by the caller, takes precedence (INSTRUCTIONS)
-        "fix_min_severity": app_settings.fix_min_severity() or None,
+        "fix_min_severity": policies.configured_fix_severity() or None,
         "note": (
             "Leads only: verify each one in context. No match does not mean safe. "
             "Suppressed lines carry an inline secreview:ignore marker: review them too."
@@ -1122,11 +1123,16 @@ def check_project_gate(
     ctx: Context,
     project: ProjectName,
     fail_on: Annotated[
-        Severity, Field(description="Lowest severity that blocks (default: high)")
-    ] = Severity.HIGH,
+        Severity | None,
+        Field(
+            description="Lowest severity that blocks, on top of the security policy of the "
+            "project (default: the policy alone; high without a policy)"
+        ),
+    ] = None,
     report_id: Annotated[int | None, Field(description="Check one report only")] = None,
 ) -> dict:
-    """Security gate: `passed` is false while an open finding reaches the `fail_on` severity."""
+    """Security gate: `passed` is false while the open findings break the security policy of
+    the project or reach `fail_on`; `violations` names each broken rule."""
     allowed = _caller_projects(ctx)
     services.check_project_scope(allowed, project)
     if report_id is not None:
@@ -1224,7 +1230,8 @@ def scan_dependencies(
     the best results. Supported: requirements*.txt, pyproject.toml, poetry.lock, Pipfile.lock,
     uv.lock, package.json, package-lock.json, yarn.lock, pnpm-lock.yaml, pom.xml,
     build.gradle(.kts), go.mod, Cargo.lock, Cargo.toml, packages.lock.json, *.csproj,
-    Directory.Packages.props, packages.config, nuget.config and CycloneDX SBOMs (bom.json,
+    Directory.Packages.props, packages.config, nuget.config, composer.lock, composer.json,
+    Gemfile.lock, pubspec.lock, mix.lock and CycloneDX SBOMs (bom.json,
     bom.xml, *.cdx.json): use an SBOM for the transitive dependencies of a Maven or Gradle
     project.
     """
@@ -1338,8 +1345,9 @@ def _with_reminders(result: dict) -> dict:
 
 def _with_findings_to_fix(result: dict) -> dict:
     """Add ``findings_to_fix`` when open findings of the project reach the severity to fix
-    (SECREVIEW_FIX_MIN_SEVERITY or the web interface); nothing when no severity is set."""
-    severity = app_settings.fix_min_severity()
+    (its security policy, else SECREVIEW_FIX_MIN_SEVERITY or the web interface); nothing when
+    no severity is set."""
+    severity = policies.configured_fix_severity(result["project"])
     if severity not in FIX_SEVERITIES:
         return result
     pending = services.findings_to_fix(result["project"], severity)

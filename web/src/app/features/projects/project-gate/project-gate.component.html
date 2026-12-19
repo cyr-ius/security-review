@@ -1,0 +1,101 @@
+<div class="card mb-4">
+  <div class="card-header p-0">
+    <button
+      type="button"
+      class="btn w-100 d-flex flex-wrap align-items-center gap-2 text-start px-3 py-2"
+      aria-controls="project-gate-body"
+      [attr.aria-expanded]="expanded()"
+      (click)="toggle()"
+    >
+      <span class="fw-semibold"
+        ><i class="bi bi-signpost-split me-2" aria-hidden="true"></i
+        >{{ 'projects.gateTitle' | t }}</span
+      >
+      @if (gate.value(); as current) {
+        @if (current.passed) {
+          <span class="badge text-bg-success">
+            <i class="bi bi-check-circle" aria-hidden="true"></i>
+            {{ 'projects.gatePassed' | t }}
+          </span>
+        } @else {
+          <span class="badge text-bg-danger">
+            <i class="bi bi-x-octagon" aria-hidden="true"></i>
+            {{ 'projects.gateBlockedCount' | t: { count: current.blocking_findings } }}
+          </span>
+        }
+        <span class="small text-body-secondary ms-sm-auto">
+          @if (current.policy; as policy) {
+            {{ 'projects.gatePolicy' | t: { policy: policy.name } }}
+          } @else {
+            {{
+              'projects.gateThreshold'
+                | t: { severity: (severityMeta[current.fail_on ?? 'high'].label | t) }
+            }}
+          }
+        </span>
+      }
+      <i
+        class="bi"
+        [class.ms-auto]="!gate.value()"
+        [class.bi-chevron-up]="expanded()"
+        [class.bi-chevron-down]="!expanded()"
+        aria-hidden="true"
+      ></i>
+    </button>
+  </div>
+  @if (gate.error()) {
+    <div class="card-body">
+      <div class="alert alert-danger py-2 mb-0" role="alert">
+        {{ 'projects.gateLoadError' | t }}
+      </div>
+    </div>
+  } @else if (expanded() && gate.value(); as current) {
+    <div id="project-gate-body">
+      @if (current.violations.length) {
+        <ul class="list-group list-group-flush">
+          @for (violation of current.violations; track $index) {
+            <li class="list-group-item d-flex flex-wrap align-items-center gap-2">
+              <i class="bi bi-x-circle text-danger" aria-hidden="true"></i>
+              <span class="fw-semibold">{{ ruleLabels[violation.rule] | t }}</span>
+              @if (violation.dimension) {
+                <span class="badge text-bg-light border">
+                  {{
+                    (violation.dimension === 'code' ? 'policies.code' : 'policies.dependencies') | t
+                  }}
+                </span>
+              }
+              @if (violation.severity) {
+                <app-severity-badge [severity]="violation.severity" />
+              }
+              @if (violation.value) {
+                <code>{{ violation.value }}</code>
+              }
+              @if (violation.rule === 'max_open' && violation.limit !== null) {
+                <span class="small text-body-secondary">≤ {{ violation.limit }}</span>
+              }
+              @if (violation.rule === 'max_age' && violation.limit !== null) {
+                <span class="small text-body-secondary"
+                  >{{ violation.limit }} {{ 'policies.unitDays' | t }}</span
+                >
+              }
+              <span class="small ms-auto">{{
+                'projects.gateViolationCount' | t: { count: violation.count }
+              }}</span>
+            </li>
+          }
+        </ul>
+      }
+      @if (current.expiring_soon) {
+        <div class="card-body py-2">
+          <p class="small text-warning-emphasis mb-0">
+            <i class="bi bi-hourglass-split me-1" aria-hidden="true"></i>
+            {{
+              'projects.gateExpiring'
+                | t: { count: current.expiring_soon, days: current.expiry_warning_days }
+            }}
+          </p>
+        </div>
+      }
+    </div>
+  }
+</div>

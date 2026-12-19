@@ -17,6 +17,7 @@ from ...storage.models import (
 )
 from ...storage.project_names import ProjectName
 from .common import Granularity
+from .policies import PolicyRef, PolicyViolation
 
 # ── Projects, reports and findings ───────────────────────────────────────────
 
@@ -40,6 +41,12 @@ class ProjectSummary(BaseModel):
     autojoin_blocked: bool = False
     # A codebase review is due: asked by a person or periodic (see reports.codebase_review)
     codebase_review_due: bool = False
+    # Gate of the project without fail_on (see services.gate_states): its security policy, else
+    # the threshold of the projects without a policy (gate_fail_on)
+    gate_passed: bool = True
+    gate_blocking_findings: int = 0
+    gate_policy: str | None = None
+    gate_fail_on: Severity | None = None
 
 
 class ProjectAutojoin(BaseModel):
@@ -319,13 +326,18 @@ class Trend(BaseModel):
 
 
 class GateResult(BaseModel):
-    """Security gate of a project: ``passed`` is false while open findings reach ``fail_on``."""
+    """Security gate of a project: ``passed`` is false while its open findings break its
+    security policy or reach ``fail_on``."""
 
     project: str
     report_id: int | None
-    fail_on: Severity
+    # Threshold applied on top of the policy (None: the policy alone)
+    fail_on: Severity | None
+    # Policy that judged the gate (None: none, the threshold alone)
+    policy: PolicyRef | None
     passed: bool
     blocking_findings: int
+    violations: list[PolicyViolation]
     open_findings_by_severity: dict[str, int]
     # Decisions at or above fail_on that expire within expiry_warning_days: they block again then
     expiring_soon: int

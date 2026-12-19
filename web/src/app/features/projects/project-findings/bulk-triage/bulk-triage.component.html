@@ -4,15 +4,19 @@
   novalidate
   [attr.aria-label]="'projectFindings.bulkTitle' | t"
 >
-  <div class="d-flex flex-wrap align-items-end gap-2">
+  <div class="d-flex flex-wrap align-items-center gap-2">
     <span class="fw-semibold me-auto" aria-live="polite">
       {{ 'projectFindings.bulkSelected' | t: { count: findings().length } }}
     </span>
-    <div>
-      <label class="form-label small mb-1" for="bulk-status">{{
+    <div class="d-flex align-items-center gap-2">
+      <label class="form-label small mb-0 text-nowrap" [for]="idPrefix() + '-status'">{{
         'projectFindings.bulkStatus' | t
       }}</label>
-      <select class="form-select form-select-sm" id="bulk-status" [formField]="bulkForm.status">
+      <select
+        class="form-select form-select-sm"
+        [id]="idPrefix() + '-status'"
+        [formField]="bulkForm.status"
+      >
         @for (status of statuses; track status) {
           <option [value]="status">{{ statusMeta[status].label | t }}</option>
         }
@@ -27,9 +31,11 @@
     >
       {{ 'projectFindings.bulkApply' | t: { count: findings().length } }}
     </button>
-    <button type="button" class="btn btn-sm btn-outline-secondary" (click)="cleared.emit()">
-      {{ 'projectFindings.bulkClear' | t }}
-    </button>
+    @if (cancellable()) {
+      <button type="button" class="btn btn-sm btn-outline-secondary" (click)="cancelled.emit()">
+        {{ 'report.dismissCancel' | t }}
+      </button>
+    }
   </div>
 
   @if (tooMany()) {
@@ -46,29 +52,33 @@
 
   @if (reasonAsked()) {
     <div class="mt-2">
-      <label class="form-label small" for="bulk-reason">{{ 'report.dismissReason' | t }}</label>
+      <label class="form-label small" [for]="idPrefix() + '-reason'">{{
+        'report.dismissReason' | t
+      }}</label>
       <textarea
         class="form-control form-control-sm"
-        id="bulk-reason"
+        [id]="idPrefix() + '-reason'"
         rows="2"
-        aria-describedby="bulk-reason-help"
+        [attr.aria-describedby]="idPrefix() + '-reason-help'"
         [formField]="bulkForm.reason"
         [class.is-invalid]="bulkForm.reason().touched() && bulkForm.reason().invalid()"
       ></textarea>
-      <div class="form-text" id="bulk-reason-help">{{ reasonHelp() | t }}</div>
+      <div class="form-text" [id]="idPrefix() + '-reason-help'">{{ reasonHelp() | t }}</div>
     </div>
   }
 
   @if (expiryAsked()) {
     <div class="mt-2">
-      <label class="form-label small" for="bulk-expiry">{{ 'report.dismissExpiry' | t }}</label>
+      <label class="form-label small" [for]="idPrefix() + '-expiry'">{{
+        'report.dismissExpiry' | t
+      }}</label>
       @if (!withoutExpiry()) {
         <input
           type="date"
           class="form-control form-control-sm w-auto"
-          id="bulk-expiry"
+          [id]="idPrefix() + '-expiry'"
           [min]="minExpiry"
-          aria-describedby="bulk-expiry-help"
+          [attr.aria-describedby]="idPrefix() + '-expiry-help'"
           [formField]="bulkForm.expiresOn"
           [class.is-invalid]="bulkForm.expiresOn().touched() && bulkForm.expiresOn().invalid()"
         />
@@ -78,15 +88,15 @@
           <input
             type="checkbox"
             class="form-check-input"
-            id="bulk-no-expiry"
+            [id]="idPrefix() + '-no-expiry'"
             [formField]="bulkForm.noExpiry"
           />
-          <label class="form-check-label" for="bulk-no-expiry">{{
+          <label class="form-check-label" [for]="idPrefix() + '-no-expiry'">{{
             'report.dismissNoExpiry' | t
           }}</label>
         </div>
       }
-      <div class="form-text" id="bulk-expiry-help">
+      <div class="form-text" [id]="idPrefix() + '-expiry-help'">
         {{ (withoutExpiry() ? 'report.dismissNoExpiryHelp' : 'report.dismissExpiryHelp') | t }}
       </div>
     </div>

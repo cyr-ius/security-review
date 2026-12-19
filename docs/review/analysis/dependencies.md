@@ -6,7 +6,8 @@
 `uv.lock`, `package.json`, `package-lock.json` / `npm-shrinkwrap.json`, `yarn.lock` (v1 and
 berry), `pnpm-lock.yaml` (v5, v6 and v9), `pom.xml`, `build.gradle(.kts)`, `go.mod`, `Cargo.lock`, `Cargo.toml`,
 `packages.lock.json`, `*.csproj` / `*.fsproj` / `*.vbproj`, `Directory.Packages.props`,
-`Directory.Build.props`, `packages.config`, `nuget.config`, CycloneDX SBOMs (`bom.json`,
+`Directory.Build.props`, `packages.config`, `nuget.config`, `composer.lock`, `composer.json`,
+`Gemfile.lock`, `pubspec.lock`, `mix.lock`, CycloneDX SBOMs (`bom.json`,
 `bom.xml`, `sbom.json`, `*.cdx.json`, `*.cdx.xml`...).
 
 | Ecosystem | Best file to scan | Notes |
@@ -14,6 +15,10 @@ berry), `pnpm-lock.yaml` (v5, v6 and v9), `pom.xml`, `build.gradle(.kts)`, `go.m
 | Go | `go.mod` | Since Go 1.17, it lists every module of the build (`// indirect` included) at its selected version: it is handled like a lockfile. `replace` directives are applied (a fork raises `DEP-003`, a local path `DEP-007`). Pseudo-versions (`v0.0.0-<date>-<commit>`) are compared by date. The standard library (`go` and `toolchain` directives) is not checked: scan the binary with `govulncheck`. |
 | Rust (crates.io) | `Cargo.lock` | Every crate of the build, transitive included; the workspace members are skipped. A `git` source raises `DEP-003`, another registry `DEP-005`. `Cargo.toml` only holds ranges (`"1.0"` is `^1.0`): it is checked for hygiene (`*`, `git`, `path`, `registry`, `[patch]`, `workspace = true`). |
 | .NET (NuGet) | `packages.lock.json` | Enable it with `<RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>`; the packages of every target framework are checked. In a `*.csproj`, `Version="1.2.3"` is the version restored (lowest applicable) and is checked; floating versions (`1.*`) raise `DEP-002`, versions managed in `Directory.Packages.props` or by an MSBuild property `DEP-009`. `nuget.config` is checked for HTTP sources (`DEP-004`) and for several sources without `packageSourceMapping` (`DEP-005`, dependency confusion). |
+| PHP (Packagist) | `composer.lock` | Every package, `packages-dev` included (marked `dev`). A package locked on a branch (`dev-main`) raises `DEP-002`, a download over HTTP `DEP-004`. `composer.json` only holds constraints: it is checked for hygiene (`*`, `dev-*`, no upper bound, `vcs` / `path` / extra `composer` repositories, `secure-http: false`, install scripts); `php`, `ext-*` and `lib-*` are skipped. |
+| Ruby (RubyGems) | `Gemfile.lock` | Every gem of the bundle, transitive included; a platform suffix (`-x86_64-linux`) is dropped from the version. Gems of a `GIT` section raise `DEP-003`, of a `PATH` section `DEP-007`; a source other than rubygems.org raises `DEP-005`, over HTTP `DEP-004`. The `Gemfile` is not read. |
+| Dart / Flutter (Pub) | `pubspec.lock` | Every hosted package, transitive included (`direct dev` marked `dev`); the SDK packages (`flutter`...) are skipped. A `git` package raises `DEP-003`, a `path` package `DEP-007`, a host other than pub.dev `DEP-005`. |
+| Elixir / Erlang (Hex) | `mix.lock` | Every Hex package, transitive included. A repository other than `hexpm` raises `DEP-005`, a `git` dependency `DEP-003`, a `path` dependency `DEP-007`. |
 
 In a `uv.lock`, the project itself and its workspace members (editable or virtual sources) are
 not dependencies and are skipped; any other `git`, `url`, `path`, `directory` or `editable`
@@ -38,8 +43,9 @@ With Gradle, the `cyclonedxBom` task of the `org.cyclonedx.bom` plugin produces 
   components are included. An XML SBOM with a `DOCTYPE` or `ENTITY` is refused.
 - Each component is identified by its package URL (`purl`): `pkg:maven/...` (Maven),
   `pkg:npm/...` (npm), `pkg:pypi/...` (PyPI), `pkg:golang/...` (Go), `pkg:cargo/...`
-  (crates.io) and `pkg:nuget/...` (NuGet). An SBOM may mix these ecosystems. The other types
-  (`pkg:gem`, `pkg:composer`...) and the components without a `purl` are counted in a note and
+  (crates.io), `pkg:nuget/...` (NuGet), `pkg:composer/...` (Packagist), `pkg:gem/...`
+  (RubyGems), `pkg:pub/...` (Pub) and `pkg:hex/...` (Hex). An SBOM may mix these ecosystems.
+  The other types (`pkg:swift`, `pkg:conan`...) and the components without a `purl` are counted in a note and
   not checked.
 - The versions are resolved: the SBOM is handled like a lockfile. A component of scope
   `excluded` is marked `dev`; a Maven `-SNAPSHOT` version raises `DEP-002`.
@@ -57,7 +63,7 @@ database. Two ways to fill it:
 
 On a connected machine, download the osv.dev exports
 (`https://osv-vulnerabilities.storage.googleapis.com/PyPI/all.zip`, same for `npm`, `Maven`,
-`Go`, `crates.io` and `NuGet`), transfer them, then import them (CLI-only operation, idempotent):
+`Go`, `crates.io`, `NuGet`, `Packagist`, `RubyGems`, `Pub` and `Hex`), transfer them, then import them (CLI-only operation, idempotent):
 
 ```bash
 security-review-controller advisories import PyPI.zip      # .json, folder or .zip
@@ -96,7 +102,8 @@ HTTPS_PROXY=http://user:password@proxy.example.com:3128
 - **Mirror**: `SECREVIEW_OSV_URL` replaces the source (Nexus, Artifactory, internal bucket…) as
   long as it serves `<URL>/<ecosystem>/all.zip` over HTTPS. Plain HTTP, credentials in the URL
   and redirects to anything other than HTTPS are refused.
-- `SECREVIEW_OSV_ECOSYSTEMS` (`PyPI,npm,Maven,Go,crates.io,NuGet` by default) limits the downloaded exports.
+- `SECREVIEW_OSV_ECOSYSTEMS` (`PyPI,npm,Maven,Go,crates.io,NuGet` by default) limits the downloaded exports;
+  `Packagist`, `RubyGems`, `Pub` and `Hex` can be added.
   While this variable is not set, an administrator can tick the ecosystems to download on the
   **OSV database** page (**Downloaded ecosystems**), applied at the next update; the variable,
   when set, takes precedence. Every

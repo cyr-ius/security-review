@@ -46,6 +46,29 @@ themselves or by an [OIDC mapping](sso.md#oidc-mappings), are listed apart, unde
 
 ![The members of a project](../assets/screenshots/project-members.png)
 
+## Gate of a project
+
+The **Gate** column of the **Projects** page tells whether the [gate](../review/gate.md) of each
+project passes or blocks, with the number of blocking findings; it can be sorted and filtered.
+On the page of a project, the **Security gate** card names the policy that judges it (without one: the
+severity it blocks from, set in the **Findings to fix without a policy** card of the **Security
+policies** page) and lists
+every rule its open findings break (too many open findings, deadline to fix exceeded, blocked
+category, CWE or rule); folded at first, it shows the state in its header, and a green (passed) or
+red (blocked) dot next to the project name repeats it. This is the gate the pipeline gets without
+`--fail-on`.
+
+## Security policy
+
+A person with `policies.manage` assigns a [security policy](../review/policies.md) to the project
+in the **Security policy** card of its page (folded by default): its gate then applies it.
+Without one, the project follows the default policy, if there is one.
+
+**Override for this project**, next to the list, opens the policy dialog on the rules that judge
+the project: what is saved there judges this project alone, the policy and its other projects
+keep their rules. The card then shows the overridden rules, marked **Overridden**; **Back to the
+policy** drops them, and so does choosing another policy for the project.
+
 ## Creating a project
 
 With the `projects.create` permission, the **New project** button shows on the **Projects**

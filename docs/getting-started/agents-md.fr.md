@@ -59,8 +59,9 @@ Si le serveur `security-review` ne répond pas, dites-le. Ne prétendez pas avoi
 ```
 
 L'étape 5 suit les [findings à corriger](../reference/prompts-tools.md#findings-a-corriger)
-réglés une fois pour tous les dépôts dans la page **Général** (ou `SECREVIEW_FIX_MIN_SEVERITY`) :
-changez la sévérité là plutôt que dans chaque `AGENTS.md`.
+réglés une fois pour tous les dépôts dans les politiques de sécurité, page **Politiques de
+sécurité** (ou `SECREVIEW_FIX_MIN_SEVERITY` pour les projets sans politique) : changez la
+sévérité là plutôt que dans chaque `AGENTS.md`.
 
 ## Les autres hôtes
 

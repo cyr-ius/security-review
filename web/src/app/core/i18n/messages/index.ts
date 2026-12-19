@@ -22,6 +22,7 @@ import { connectors } from './connectors';
 import { oauth } from './oauth';
 import { opengrepRules } from './opengrep-rules';
 import { scanEngines } from './scan-engines';
+import { policies } from './policies';
 
 /** Messages of every screen; add the catalog of a new screen here. */
 const CATALOGS = [
@@ -48,6 +49,7 @@ const CATALOGS = [
   oauth,
   opengrepRules,
   scanEngines,
+  policies,
 ] as const;
 
 type KeysOf<C> = C extends { en: Record<infer K, string> } ? K : never;

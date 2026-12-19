@@ -74,7 +74,7 @@ Le client choisit les fichiers ; le serveur Controller ne lit jamais son propre 
 
 ### Seuil et enregistrement
 
-- `--fail-on` (défaut `high`) fixe le seuil de blocage ; les [règles](../rules.md) de la base et
+- `--fail-on` ajoute un seuil de blocage en plus de la [politique de sécurité](../policies.md) du projet (défaut : la politique seule ; sans politique, les findings à corriger des projets sans politique, sinon `high`) ; les [règles](../rules.md) de la base et
   les marqueurs `secreview:ignore` s'appliquent comme pour `scan_code`.
 - `--save` enregistre les correspondances comme un rapport `code-scan` (au plus
   `SECREVIEW_MAX_FINDINGS_PER_REPORT` findings, les plus sévères d'abord), avec la liste des

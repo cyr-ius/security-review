@@ -23,7 +23,7 @@ from security_review.config import get_settings
 from security_review.deps import advisories
 from security_review.engines.opengrep import OpenGrepBusyError
 from security_review.http_server import Role
-from security_review.reports import services
+from security_review.reports import policies, services
 from security_review.storage.models import FindingCreate, Severity
 from security_review.web_api import ci_routes
 
@@ -93,6 +93,14 @@ def test_gate_blocks_then_passes_with_a_higher_threshold(controller, ci_token, m
     argv = ["gate", "--project", "shop-api", "--fail-on", "critical"]
     assert run(controller, monkeypatch, argv, ci_token) == 0
     assert json.loads(capsys.readouterr().out)["passed"] is True
+
+    # Without --fail-on, the security policy of the project decides; --fail-on tightens it
+    tolerant = policies.PolicyRules.model_validate({"code": {"max_open": {"high": 5}}})
+    policies.create_policy("Tolerant", tolerant, is_default=True)
+    assert run(controller, monkeypatch, ["gate", "--project", "shop-api"], ci_token) == 0
+    assert json.loads(capsys.readouterr().out)["policy"]["name"] == "Tolerant"
+    argv = ["gate", "--project", "shop-api", "--fail-on", "high"]
+    assert run(controller, monkeypatch, argv, ci_token) == 1
 
 
 def test_sarif_is_written_to_a_file(controller, ci_token, monkeypatch, capsys, tmp_path):

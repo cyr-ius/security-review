@@ -187,10 +187,23 @@ def fix_min_severity(settings: Settings | None = None) -> str:
     return _stored().get(FIX_MIN_SEVERITY, settings.fix_min_severity)
 
 
-def set_fix_min_severity(
-    value: str | None, updated_by: str, settings: Settings | None = None
-) -> None:
-    """Store the lowest severity to fix; "" gives no instruction, None removes the stored value.
+def describe_fix_min_severity(settings: Settings | None = None, stored: dict | None = None) -> dict:
+    """Describe the lowest severity to fix of the projects without a security policy: stored
+    value, variable, whether it is set, effective value ("": no instruction)."""
+    settings = settings or get_settings()
+    stored = _stored() if stored is None else stored
+    return {
+        "value": stored.get(FIX_MIN_SEVERITY),
+        "env": settings.fix_min_severity,
+        "env_set": env_set(settings, FIX_MIN_SEVERITY),
+        "effective": fix_min_severity(settings),
+    }
+
+
+def set_fix_min_severity(value: str | None, actor: str, settings: Settings | None = None) -> None:
+    """Store the lowest severity to fix of the projects without a security policy; "" gives no
+    instruction, None removes the stored value. A change is recorded in the audit log, in the
+    same transaction (it tells the agents what to fix); a repeated one is not.
 
     Raises:
         ValueError: If the value is not a severity, or if SECREVIEW_FIX_MIN_SEVERITY is set.
@@ -198,7 +211,19 @@ def set_fix_min_severity(
     if value is not None:
         _check_not_env(settings or get_settings(), FIX_MIN_SEVERITY, "SECREVIEW_FIX_MIN_SEVERITY")
         value = check_fix_min_severity(value)
-    _write({FIX_MIN_SEVERITY: value}, updated_by)
+    with session_scope() as session:
+        row = session.get(AppSetting, FIX_MIN_SEVERITY)
+        if (row.value if row is not None else None) == value:
+            return
+        _apply(session, {FIX_MIN_SEVERITY: value}, actor)
+        audit.record(
+            session,
+            audit.AuditAction.FIX_SEVERITY_CHANGED,
+            actor,
+            "setting",
+            FIX_MIN_SEVERITY,
+            details={"value": value},
+        )
 
 
 # ── Public URL of the controller ─────────────────────────────────────────────
@@ -1100,12 +1125,7 @@ def describe(settings: Settings | None = None) -> dict:
             "env_set": env_set(settings, REPORT_LANGUAGE),
             "effective": report_language(settings),
         },
-        "fix_min_severity": {
-            "value": stored.get(FIX_MIN_SEVERITY),
-            "env": settings.fix_min_severity,
-            "env_set": env_set(settings, FIX_MIN_SEVERITY),
-            "effective": fix_min_severity(settings),
-        },
+        "fix_min_severity": describe_fix_min_severity(settings, stored),
         "controller_url": {
             "value": stored.get(CONTROLLER_URL),
             "env": settings.controller_url,

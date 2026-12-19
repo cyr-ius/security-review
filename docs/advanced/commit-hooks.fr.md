@@ -11,7 +11,7 @@ commit au-dessus du seuil.
 
 | Hook | Quand | Ce qu'il fait | Bloque le commit |
 |---|---|---|---|
-| `scan-deps` | avant le commit, quand un manifeste ou un lockfile change | Envoie les fichiers de dépendances au serveur Controller, qui les compare à sa base d'avis ([analyse des dépendances](../review/analysis/dependencies.md)) | Oui, quand une dépendance vulnérable atteint le seuil (`--fail-on`, `high` par défaut) |
+| `scan-deps` | avant le commit, quand un manifeste ou un lockfile change | Envoie les fichiers de dépendances au serveur Controller, qui les compare à sa base d'avis ([analyse des dépendances](../review/analysis/dependencies.md)) | Oui, quand une dépendance vulnérable atteint le seuil (`--fail-on`) ou enfreint la [politique de sécurité](../review/policies.md) (sans politique : les findings à corriger des projets sans politique, sinon `high`) |
 
 ## 1. Préparer le poste (une fois)
 

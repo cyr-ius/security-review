@@ -38,3 +38,12 @@
 .clickable-row {
   cursor: pointer;
 }
+
+/* State of the security gate next to the project name: green passed, red blocked */
+.gate-dot {
+  display: inline-block;
+  flex-shrink: 0;
+  width: 0.75rem;
+  height: 0.75rem;
+  border-radius: 50%;
+}

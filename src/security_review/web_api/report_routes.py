@@ -52,6 +52,7 @@ from .schemas import (
     FindingCommentCreate,
     FindingSeverityUpdate,
     FindingStatusUpdate,
+    GateResult,
     Granularity,
     Identity,
     PendingProject,
@@ -117,12 +118,40 @@ def _known_projects() -> list[dict]:
     ]
 
 
+def _with_gates(projects: list[dict]) -> list[dict]:
+    """The projects with the state of their gate (see services.gate_states)."""
+    gates = services.gate_states([item["project"] for item in projects])
+    return [
+        item
+        | {
+            "gate_passed": gates[item["project"]]["passed"],
+            "gate_blocking_findings": gates[item["project"]]["blocking_findings"],
+            "gate_policy": gates[item["project"]]["policy"],
+            "gate_fail_on": gates[item["project"]]["fail_on"],
+        }
+        for item in projects
+    ]
+
+
 @router.get("/projects")
 async def projects(identity: CurrentIdentity) -> list[ProjectSummary]:
-    """List the projects with their open findings, latest activity first (then the projects
-    without any report yet)."""
+    """List the projects with their open findings and the state of their gate, latest activity
+    first (then the projects without any report yet)."""
     projects = await run_in_threadpool(_known_projects)
-    return [item for item in projects if in_scope(identity, item["project"])]
+    visible = [item for item in projects if in_scope(identity, item["project"])]
+    return await run_in_threadpool(_with_gates, visible)
+
+
+@router.get("/projects/{project}/gate")
+async def project_gate(
+    project: Annotated[ProjectName, Path()], identity: CurrentIdentity
+) -> GateResult:
+    """Security gate of a project the caller reads, as the pipeline gets it without
+    ``fail_on``: its security policy (else the threshold of the projects without a
+    policy) and the rules its open findings
+    break. A project outside the scope of the caller is not found (404)."""
+    cleaned = scoped_project(identity, project)
+    return await run_in_threadpool(services.evaluate_gate, cleaned)
 
 
 @router.post("/projects", status_code=status.HTTP_201_CREATED)
@@ -145,14 +174,17 @@ async def create_project(
             raise HTTPException(status.HTTP_409_CONFLICT, str(exc)) from exc
         raise unprocessable(exc) from exc
     logger.info("Project %s created by %s", created["project"], identity.client)
-    return ProjectSummary(
-        project=created["project"],
-        reports_total=0,
-        last_report_at=None,
-        open_findings_total=0,
-        open_findings_by_severity={severity.value: 0 for severity in Severity},
-        worst_open_severity=None,
-    )
+    summary = {
+        "project": created["project"],
+        "reports_total": 0,
+        "last_report_at": None,
+        "open_findings_total": 0,
+        "open_findings_by_severity": {severity.value: 0 for severity in Severity},
+        "worst_open_severity": None,
+    }
+    # Its gate as the list of the projects shows it (the default policy, else the threshold)
+    (summary,) = await run_in_threadpool(_with_gates, [summary])
+    return ProjectSummary(**summary)
 
 
 @router.get("/projects/pending")
@@ -395,16 +427,19 @@ async def project_finding(finding_id: int, identity: CurrentIdentity) -> Project
 @router.get("/risk-acceptances")
 async def risk_acceptances(
     identity: CurrentIdentity,
-    project: Annotated[ProjectName | None, Query()] = None,
+    project: Annotated[
+        list[Annotated[str, StringConstraints(max_length=MAX_RAW_PROJECT_CHARS)]] | None,
+        Query(max_length=MAX_FILTER_PROJECTS),
+    ] = None,
     limit: Annotated[int, Query(ge=1)] = 100,
     offset: Annotated[int, Query(ge=0)] = 0,
 ) -> RiskAcceptancePage:
     """Accepted risks of a project (or of every project in the scope of the caller), expired
-    ones included, nearest expiry first. limit is capped by SECREVIEW_MAX_LIST_LIMIT."""
-    if project is not None:
-        scoped_project(identity, project)
+    ones included, nearest expiry first. ``project`` may be repeated (any of the values
+    matches). limit is capped by SECREVIEW_MAX_LIST_LIMIT."""
+    names = [scoped_project(identity, name) for name in project or [] if name]
     return await run_in_threadpool(
-        services.list_risk_acceptances, project, identity.projects, limit, offset
+        services.list_risk_acceptances, names, identity.projects, limit, offset
     )
 
 

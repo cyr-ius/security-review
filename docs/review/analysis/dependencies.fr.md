@@ -6,7 +6,8 @@
 `uv.lock`, `package.json`, `package-lock.json` / `npm-shrinkwrap.json`, `yarn.lock` (v1 et
 berry), `pnpm-lock.yaml` (v5, v6 et v9), `pom.xml`, `build.gradle(.kts)`, `go.mod`, `Cargo.lock`, `Cargo.toml`,
 `packages.lock.json`, `*.csproj` / `*.fsproj` / `*.vbproj`, `Directory.Packages.props`,
-`Directory.Build.props`, `packages.config`, `nuget.config`, SBOM CycloneDX (`bom.json`,
+`Directory.Build.props`, `packages.config`, `nuget.config`, `composer.lock`, `composer.json`,
+`Gemfile.lock`, `pubspec.lock`, `mix.lock`, SBOM CycloneDX (`bom.json`,
 `bom.xml`, `sbom.json`, `*.cdx.json`, `*.cdx.xml`...).
 
 | Écosystème | Fichier à analyser en priorité | Remarques |
@@ -14,6 +15,10 @@ berry), `pnpm-lock.yaml` (v5, v6 et v9), `pom.xml`, `build.gradle(.kts)`, `go.mo
 | Go | `go.mod` | Depuis Go 1.17, il liste tous les modules de la compilation (`// indirect` compris) à leur version sélectionnée : il est traité comme un lockfile. Les directives `replace` sont appliquées (un fork lève `DEP-003`, un chemin local `DEP-007`). Les pseudo-versions (`v0.0.0-<date>-<commit>`) sont comparées par date. La bibliothèque standard (directives `go` et `toolchain`) n'est pas vérifiée : analysez le binaire avec `govulncheck`. |
 | Rust (crates.io) | `Cargo.lock` | Toutes les crates de la compilation, transitives comprises ; les membres du workspace sont ignorés. Une source `git` lève `DEP-003`, un autre registre `DEP-005`. `Cargo.toml` ne contient que des plages (`"1.0"` vaut `^1.0`) : il est contrôlé pour l'hygiène (`*`, `git`, `path`, `registry`, `[patch]`, `workspace = true`). |
 | .NET (NuGet) | `packages.lock.json` | Activez-le avec `<RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>` ; les paquets de chaque framework cible sont vérifiés. Dans un `*.csproj`, `Version="1.2.3"` est la version restaurée (la plus basse applicable) et elle est vérifiée ; les versions flottantes (`1.*`) lèvent `DEP-002`, les versions gérées dans `Directory.Packages.props` ou par une propriété MSBuild `DEP-009`. `nuget.config` est contrôlé pour les sources HTTP (`DEP-004`) et pour plusieurs sources sans `packageSourceMapping` (`DEP-005`, confusion de dépendances). |
+| PHP (Packagist) | `composer.lock` | Tous les paquets, `packages-dev` compris (marqués `dev`). Un paquet verrouillé sur une branche (`dev-main`) lève `DEP-002`, un téléchargement en HTTP `DEP-004`. `composer.json` ne contient que des contraintes : il est contrôlé pour l'hygiène (`*`, `dev-*`, absence de borne haute, dépôts `vcs` / `path` / `composer` supplémentaires, `secure-http: false`, scripts d'installation) ; `php`, `ext-*` et `lib-*` sont ignorés. |
+| Ruby (RubyGems) | `Gemfile.lock` | Toutes les gems du bundle, transitives comprises ; un suffixe de plateforme (`-x86_64-linux`) est retiré de la version. Les gems d'une section `GIT` lèvent `DEP-003`, d'une section `PATH` `DEP-007` ; une source autre que rubygems.org lève `DEP-005`, en HTTP `DEP-004`. Le `Gemfile` n'est pas lu. |
+| Dart / Flutter (Pub) | `pubspec.lock` | Tous les paquets hébergés, transitifs compris (`direct dev` marqués `dev`) ; les paquets du SDK (`flutter`...) sont ignorés. Un paquet `git` lève `DEP-003`, un paquet `path` `DEP-007`, un hôte autre que pub.dev `DEP-005`. |
+| Elixir / Erlang (Hex) | `mix.lock` | Tous les paquets Hex, transitifs compris. Un dépôt autre que `hexpm` lève `DEP-005`, une dépendance `git` `DEP-003`, une dépendance `path` `DEP-007`. |
 
 Dans un `uv.lock`, le projet lui-même et les membres de son workspace (sources `editable` ou
 `virtual`) ne sont pas des dépendances et sont ignorés ; toute autre source `git`, `url`,
@@ -39,8 +44,9 @@ Avec Gradle, la tâche `cyclonedxBom` du plugin `org.cyclonedx.bom` produit le m
   composants imbriqués sont inclus. Un SBOM XML contenant un `DOCTYPE` ou une `ENTITY` est refusé.
 - Chaque composant est identifié par son package URL (`purl`) : `pkg:maven/...` (Maven),
   `pkg:npm/...` (npm), `pkg:pypi/...` (PyPI), `pkg:golang/...` (Go), `pkg:cargo/...`
-  (crates.io) et `pkg:nuget/...` (NuGet). Un SBOM peut mélanger ces écosystèmes. Les autres
-  types (`pkg:gem`, `pkg:composer`...) et les composants sans `purl` sont comptés dans une note
+  (crates.io), `pkg:nuget/...` (NuGet), `pkg:composer/...` (Packagist), `pkg:gem/...`
+  (RubyGems), `pkg:pub/...` (Pub) et `pkg:hex/...` (Hex). Un SBOM peut mélanger ces
+  écosystèmes. Les autres types (`pkg:swift`, `pkg:conan`...) et les composants sans `purl` sont comptés dans une note
   et ne sont pas vérifiés.
 - Les versions sont résolues : le SBOM est traité comme un lockfile. Un composant de portée
   `excluded` est marqué `dev` ; une version Maven `-SNAPSHOT` lève `DEP-002`.
@@ -58,7 +64,7 @@ base de données. Deux façons de l'alimenter :
 
 Sur une machine connectée, téléchargez les exports d'osv.dev
 (`https://osv-vulnerabilities.storage.googleapis.com/PyPI/all.zip`, idem `npm`, `Maven`, `Go`,
-`crates.io` et `NuGet`), transférez-les, puis importez-les (opération réservée à la CLI, idempotente) :
+`crates.io`, `NuGet`, `Packagist`, `RubyGems`, `Pub` et `Hex`), transférez-les, puis importez-les (opération réservée à la CLI, idempotente) :
 
 ```bash
 security-review-controller advisories import PyPI.zip      # .json, dossier ou .zip
@@ -98,7 +104,8 @@ HTTPS_PROXY=http://utilisateur:motdepasse@proxy.example.com:3128
 - **Miroir** : `SECREVIEW_OSV_URL` remplace la source (Nexus, Artifactory, bucket interne…)
   tant qu'il sert `<URL>/<écosystème>/all.zip` en HTTPS. HTTP en clair, identifiants dans l'URL
   et redirections vers autre chose que HTTPS sont refusés.
-- `SECREVIEW_OSV_ECOSYSTEMS` (`PyPI,npm,Maven,Go,crates.io,NuGet` par défaut) limite les exports téléchargés.
+- `SECREVIEW_OSV_ECOSYSTEMS` (`PyPI,npm,Maven,Go,crates.io,NuGet` par défaut) limite les exports téléchargés ;
+  `Packagist`, `RubyGems`, `Pub` et `Hex` peuvent s'y ajouter.
   Tant que cette variable n'est pas définie, un administrateur peut cocher les écosystèmes à
   télécharger sur la page **Base OSV** (**Écosystèmes téléchargés**), appliqués à la prochaine
   mise à jour ; la variable, si elle est définie, l'emporte. Chaque archive est bornée par `SECREVIEW_OSV_MAX_DOWNLOAD_MB` (1024 Mio), écrite dans un

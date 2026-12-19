@@ -770,6 +770,32 @@ class Project(SQLModel, table=True):
     # a person since this date (None: not asked), and every that many days (None: never)
     codebase_review_requested_at: datetime | None = Field(default=None)
     codebase_review_interval_days: int | None = Field(default=None)
+    # Security policy that judges the gate of the project (see reports.policies); None: the
+    # default policy, if any
+    policy_id: int | None = Field(default=None, foreign_key="securitypolicy.id", index=True)
+    # Rules of the policy overridden for this project only (JSON of policies.PolicyRules); None:
+    # the rules of its policy. Ignored while no policy applies to the project
+    policy_rules: str | None = Field(default=None)
+
+
+class SecurityPolicy(SQLModel, table=True):
+    """Security policy: the risk a project may carry, in its code and in its dependencies,
+    before its gate fails (see reports.policies).
+
+    ``rules`` is the JSON of policies.PolicyRules. The ``is_default`` policy (one at most)
+    judges the projects that were given none; without one, the gate keeps its single severity
+    threshold.
+    """
+
+    id: int | None = Field(default=None, primary_key=True)
+    name: str = Field(unique=True, index=True, max_length=100)
+    description: str = Field(default="", max_length=500)
+    rules: str = Field(default="{}")
+    is_default: bool = Field(default=False)
+    created_at: datetime = Field(default_factory=utcnow)
+    created_by: str | None = Field(default=None, max_length=200)
+    updated_at: datetime = Field(default_factory=utcnow)
+    updated_by: str | None = Field(default=None, max_length=200)
 
 
 # ── Audit log (see audit) ────────────────────────────────────────────────────

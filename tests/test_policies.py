@@ -1,0 +1,192 @@
+"""Tests for the security policies: their rules, the gate and the scan verdict that apply them."""
+
+from datetime import timedelta
+
+import pytest
+from sqlmodel import select
+
+from security_review.reports import policies, services
+from security_review.storage.database import session_scope
+from security_review.storage.models import (
+    Finding,
+    FindingCreate,
+    SecurityPolicy,
+    Severity,
+    utcnow,
+)
+
+
+def finding(severity: Severity, category: str = "code", **fields) -> FindingCreate:
+    """Build a minimal valid finding."""
+    fields = {"title": "Issue", "description": "Wrong"} | fields
+    return FindingCreate(severity=severity, category=category, **fields)
+
+
+def rules(**fields) -> policies.PolicyRules:
+    return policies.PolicyRules.model_validate(fields)
+
+
+def test_a_policy_limits_the_code_and_the_dependencies_separately():
+    policy = policies.create_policy(
+        "Strict code",
+        rules(code={"max_open": {"high": 0}}, dependencies={"max_open": {"high": 2}}),
+    )
+    deps = [finding(Severity.HIGH, "dependency", title=f"Lib {n}") for n in range(2)]
+    services.save_report("shop", "review", deps)
+    policies.set_project_policy("shop", policy["id"])
+
+    gate = services.evaluate_gate("shop")
+    assert (gate["passed"], gate["policy"]["name"], gate["fail_on"]) == (True, "Strict code", None)
+
+    services.save_report("shop", "review", [finding(Severity.HIGH, "dependency", title="Other")])
+    services.save_report("shop", "review", [finding(Severity.HIGH, "api")])
+    gate = services.evaluate_gate("shop")
+    assert not gate["passed"]
+    assert gate["blocking_findings"] == 4
+    assert {(v["rule"], v["dimension"], v["count"]) for v in gate["violations"]} == {
+        ("max_open", "dependencies", 3),
+        ("max_open", "code", 1),
+    }
+
+
+def test_a_finding_left_open_too_long_or_of_a_blocked_kind_blocks():
+    policies.create_policy(
+        "Deadlines",
+        rules(
+            code={"max_age_days": {"low": 30}}, blocked_categories=["Secret"], blocked_cwes=["89"]
+        ),
+        is_default=True,
+    )
+    services.save_report("shop", "review", [finding(Severity.LOW)])
+    assert services.evaluate_gate("shop")["passed"]
+
+    with session_scope() as session:
+        row = session.exec(select(Finding)).one()
+        row.first_seen_at = utcnow() - timedelta(days=31)
+        session.add(row)
+    services.save_report(
+        "shop",
+        "review",
+        [finding(Severity.INFO, "secret", title="Key"), finding(Severity.INFO, cwe="CWE-89")],
+    )
+    gate = services.evaluate_gate("shop")
+    assert {(v["rule"], v["value"]) for v in gate["violations"]} == {
+        ("max_age", None),
+        ("blocked_category", "secret"),
+        ("blocked_cwe", "CWE-89"),
+    }
+
+
+def test_the_threshold_of_a_caller_only_tightens_the_policy():
+    """A policy replaces the default threshold (high): fail_on adds to it, never relaxes it.
+    The projects of a deleted policy fall back to the default policy, then to the threshold."""
+    tolerant = policies.create_policy("Tolerant", rules(code={"max_open": {"high": 5}}))
+    strict = policies.create_policy("Strict", rules(code={"max_open": {"low": 0}}), is_default=True)
+    services.save_report("shop", "review", [finding(Severity.HIGH)])
+    policies.set_project_policy("shop", tolerant["id"])
+
+    assert services.evaluate_gate("shop")["passed"]
+    assert not services.evaluate_gate("shop", Severity.HIGH)["passed"]
+    verdict = services.scan_verdict("shop", [finding(Severity.HIGH)], None)
+    assert (verdict["blocked"], verdict["policy"]["name"]) == (False, "Tolerant")
+    assert (
+        services.scan_verdict("shop", [finding(Severity.HIGH)], Severity.CRITICAL)["blocked"]
+        is False
+    )
+
+    policies.delete_policy(tolerant["id"])
+    assert services.evaluate_gate("shop")["policy"]["name"] == "Strict"
+    policies.delete_policy(strict["id"])
+    gate = services.evaluate_gate("shop")
+    assert (gate["policy"], gate["fail_on"], gate["passed"]) == (None, "high", False)
+
+
+def test_policy_rules_and_names_are_validated():
+    with pytest.raises(ValueError, match="not a CWE"):
+        rules(blocked_cwes=["SQLi"])
+    with pytest.raises(ValueError):
+        rules(code={"max_age_days": {"high": 0}})
+    with pytest.raises(ValueError):
+        rules(unknown=True)
+    policies.create_policy("Base", rules())
+    with pytest.raises(ValueError, match="already exists"):
+        policies.create_policy("base", rules())
+
+
+def test_a_policy_whose_rules_cannot_be_read_blocks_the_gate():
+    policy = policies.create_policy("Broken", rules(), is_default=True)
+    services.save_report("shop", "review", [finding(Severity.INFO)])
+    with session_scope() as session:
+        row = session.get(SecurityPolicy, policy["id"])
+        row.rules = "{not json"
+        session.add(row)
+
+    assert services.evaluate_gate("shop")["passed"] is False
+    assert policies.get_policy(policy["id"])["rules"]["blocked_cwes"] == []
+
+
+def test_a_policy_sets_the_findings_to_fix_of_its_projects():
+    """The setting of the web interface applies to the projects without a policy only."""
+    from security_review import app_settings
+
+    app_settings.set_fix_min_severity("critical", "admin")
+    services.save_report("shop", "review", [finding(Severity.LOW)])
+    own = policies.create_policy("Own", rules(fix_min_severity="high"))
+    policies.set_project_policy("shop", own["id"])
+
+    assert policies.configured_fix_severity("shop") == "high"
+    assert policies.configured_fix_severity("other") == "critical"
+    assert policies.configured_fix_severity() == "critical"
+
+    policies.create_policy("Default", rules(), is_default=True)
+    assert policies.configured_fix_severity("other") == ""
+    assert policies.configured_fix_severity() == ""
+    assert policies.configured_fix_severity("shop") == "high"
+
+
+def test_without_a_policy_the_gate_blocks_from_the_findings_to_fix():
+    """The gate, the list of the projects and the scan verdict of a project without a policy
+    block from the findings to fix of the projects without a policy, else from high."""
+    from security_review import app_settings
+
+    services.save_report("shop", "review", [finding(Severity.MEDIUM)])
+    gate = services.evaluate_gate("shop")
+    assert (gate["passed"], gate["fail_on"]) == (True, "high")
+
+    app_settings.set_fix_min_severity("medium", "admin")
+    gate = services.evaluate_gate("shop")
+    assert (gate["passed"], gate["fail_on"]) == (False, "medium")
+    assert services.gate_states(["shop"])["shop"] | {"policy": None} == {
+        "passed": False,
+        "blocking_findings": 1,
+        "policy": None,
+        "fail_on": Severity.MEDIUM,
+    }
+    assert services.scan_verdict("shop", [finding(Severity.MEDIUM)], None)["blocked"] is True
+    # A threshold given by the caller still takes precedence
+    assert services.evaluate_gate("shop", fail_on=Severity.HIGH)["passed"] is True
+
+
+def test_a_project_overrides_the_rules_of_its_policy_for_itself_alone():
+    """The override judges the gate and sets the findings to fix of its project only; giving
+    the project another policy drops it, and no override exists without a policy."""
+    services.save_report("shop", "review", [finding(Severity.HIGH)])
+    services.save_report("billing", "review", [finding(Severity.HIGH)])
+    with pytest.raises(ValueError, match="No security policy"):
+        policies.set_project_override("shop", rules())
+    policies.create_policy("Strict", rules(code={"max_open": {"high": 0}}), is_default=True)
+
+    shown = policies.set_project_override(
+        "shop", rules(code={"max_open": {"high": 1}}, fix_min_severity="critical")
+    )
+    assert shown["override"]["code"]["max_open"]["high"] == 1
+    gate = services.evaluate_gate("shop")
+    assert (gate["passed"], gate["policy"]["overridden"]) == (True, True)
+    assert services.evaluate_gate("billing")["passed"] is False
+    assert policies.configured_fix_severity("shop") == "critical"
+    assert services.gate_states(["shop", "billing"])["shop"]["passed"] is True
+
+    other = policies.create_policy("Other", rules())
+    assert policies.set_project_policy("shop", other["id"])["override"] is None
+    policies.set_project_policy("shop", None)
+    assert services.evaluate_gate("shop")["passed"] is False

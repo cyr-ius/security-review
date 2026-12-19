@@ -369,12 +369,13 @@ def get_project_finding(finding_id: int, projects: Collection[str] | None = None
 
 
 def list_risk_acceptances(
-    project: str | None,
+    project: str | Collection[str] | None,
     projects: Collection[str] | None = None,
     limit: int | None = None,
     offset: int = 0,
 ) -> dict:
-    """List the accepted risks of a project (or of every project), expired ones included.
+    """List the accepted risks of a project, of several (any of them matches) or of every
+    project, expired ones included.
 
     Nearest expiry first, the acceptances without expiry date last. Each acceptance carries the
     context of its report, ``expired`` (it counts as open again), ``expiring_soon`` (it expires
@@ -387,8 +388,10 @@ def list_risk_acceptances(
     limit = max(1, min(limit or settings.max_list_limit, settings.max_list_limit))
     offset = max(0, offset)
     filters = [Finding.status == FindingStatus.ACCEPTED, _current()]
-    if project is not None:
-        filters.append(SecurityReport.project == normalize_project(project))
+    names = [project] if isinstance(project, str) else list(project or [])
+    names = sorted({normalize_project(name) for name in names})
+    if names:
+        filters.append(col(SecurityReport.project).in_(names))
     if projects is not None:
         filters.append(col(SecurityReport.project).in_(list(projects)))
     comments = (
@@ -433,7 +436,8 @@ def list_risk_acceptances(
             }
             for finding, report, comment_count in rows
         ]
-    return {"project": project, "total": total, "acceptances": acceptances}
+    single = names[0] if len(names) == 1 else None
+    return {"project": single, "total": total, "acceptances": acceptances}
 
 
 def list_finding_comments(finding_id: int) -> list[FindingCommentPublic]:

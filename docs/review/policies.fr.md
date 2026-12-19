@@ -1,0 +1,102 @@
+# Politiques de sécurité
+
+Une **politique de sécurité** définit le risque qu'un projet peut porter avant que sa
+[gate](gate.md) échoue : combien de findings ouverts elle tolère, pendant combien de temps, et
+quels findings ne passent jamais. Une même politique s'applique à plusieurs projets, pour que
+chaque équipe soit jugée selon les mêmes règles.
+
+Une personne qui a la permission [`policies.manage`](../usage/access-control.md#permissions)
+crée les politiques dans la page **Politiques de sécurité** de l'interface web et en affecte
+une à chaque projet (sur la [page du projet](../usage/projects.md#politique-de-securite)). Une
+politique peut être marquée comme politique **par défaut** (une au plus) : elle s'applique à tout
+projet qui n'en a pas.
+
+## Règles d'une politique
+
+Les règles sont fixées séparément pour le **code** (tout finding dont la catégorie n'est pas
+`dependency`) et pour les **dépendances** (catégorie `dependency`) :
+
+| Règle | Signification |
+|---|---|
+| `max_open` | Nombre maximal de findings ouverts toléré pour chaque sévérité (`critical`, `high`, `medium`, `low`, `info`). Vide : pas de limite ; `0` : aucun toléré. Au-delà, la gate bloque et liste tous les findings de cette sévérité |
+| `max_age_days` | Nombre maximal de jours pendant lesquels un finding d'une sévérité peut rester ouvert (1 à 3650), compté depuis sa première occurrence, conservée d'un rapport à l'autre. Un finding plus ancien bloque : c'est un délai de correction (SLA) |
+
+Quelle que soit la sévérité, trois listes de plus bloquent sur tout finding ouvert qui y
+correspond :
+
+| Règle | Exemple |
+|---|---|
+| `blocked_categories` | `secret` |
+| `blocked_cwes` | `CWE-89` (`89` et `cwe-89` sont acceptés) |
+| `blocked_rule_ids` | `PY-004` |
+
+Une politique contient au plus 100 entrées de 60 caractères par liste. Les findings qu'une
+personne a [acceptés ou marqués faux positifs](../usage/triage.md) ne comptent pas, jusqu'à
+l'expiration de la décision, comme pour la gate elle-même.
+
+```json
+{
+  "name": "Production",
+  "description": "Internet-facing services",
+  "is_default": false,
+  "rules": {
+    "code": {"max_open": {"critical": 0, "high": 0, "medium": 10}, "max_age_days": {"medium": 90}},
+    "dependencies": {"max_open": {"critical": 0}, "max_age_days": {"high": 30}},
+    "blocked_categories": ["secret"],
+    "blocked_cwes": ["CWE-89"],
+    "blocked_rule_ids": [],
+    "fix_min_severity": "high"
+  }
+}
+```
+
+Cette politique ne tolère aucun finding critique ou élevé dans le code, au plus dix findings
+moyens, aucun de plus de 90 jours, aucune dépendance vulnérable critique, aucune de sévérité
+élevée de plus de 30 jours, et bloque tout secret et toute injection SQL (CWE-89) ; après une
+revue, l'agent corrige les findings critiques et hauts.
+
+## Findings à corriger
+
+Une politique fixe aussi les [findings à corriger](../reference/prompts-tools.md#findings-a-corriger) :
+après la revue d'un de ses projets, l'agent corrige dans le code les findings confirmés de cette
+sévérité ou plus (`fix_min_severity` dans les règles ; vide : aucune consigne). Elle remplace,
+pour ses projets, le réglage des projets sans politique, choisi dans la carte **Findings à
+corriger sans politique** de la page **Politiques de sécurité** (ou
+`SECREVIEW_FIX_MIN_SEVERITY`). Ce réglage est aussi le seuil de la [gate](gate.md) des projets
+sans politique : un finding ouvert de cette sévérité ou plus la fait échouer (`high` si le
+réglage est vide). Avec une politique par défaut, tous les projets ont une
+politique : cette carte est grisée et inutilisée. Les prompts, `get_review_checklist` et
+`scan_code`, qui ne connaissent pas le projet, donnent la sévérité de la politique par défaut ;
+`request_project` donne celle de la politique du projet.
+
+## Politique d'un projet
+
+La gate d'un projet applique sa propre politique, sinon la politique **par défaut**. Sans aucune
+politique, la gate garde son seuil `high` : une politique **remplace** ce seuil par défaut.
+Supprimer une politique renvoie ses projets à la politique par défaut. Un projet peut aussi avoir
+sa politique [surchargée pour lui seul](../usage/projects.md#politique-de-securite) : ces règles
+jugent alors sa gate et fixent ses findings à corriger.
+
+La gate et le verdict des scans de pipeline appliquent la politique : `security-review-ci gate`,
+`scan-code` et `scan-deps`, l'outil MCP `check_project_gate` et les éditeurs
+([détail](gate.md#reponse-de-la-gate)). Le code de sortie reste `0` (passe), `1` (bloqué) ou `2`
+(erreur).
+
+## Avec `--fail-on`
+
+`--fail-on` est facultatif. S'il est donné, il s'applique **en plus** de la politique : il ne peut
+que rendre la gate plus stricte, jamais plus souple.
+
+| Politique | `--fail-on` | Seuil appliqué |
+|---|---|---|
+| aucune | non donné | `high` |
+| aucune | `medium` | `medium` |
+| oui | non donné | la politique seule |
+| oui | `critical` | la politique, et aucun finding critique ouvert |
+
+Un ancien `security-review-ci` envoie toujours `--fail-on high` : avec une politique, cela y ajoute
+le seuil `high`. Mettez le client à jour, sinon le pipeline continue de bloquer sur `high`.
+
+L'API REST des politiques est dans
+[Politiques de sécurité par l'API REST](../advanced/policies-api.md) ; les changements sont
+tracés dans le [journal d'audit](../advanced/audit-log.md).

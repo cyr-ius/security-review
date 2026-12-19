@@ -149,6 +149,15 @@ export const routes: Routes = [
           ),
       },
       {
+        path: 'policies',
+        canActivate: [permissionGuard('policies.manage')],
+        title: 'layout.policies',
+        loadComponent: () =>
+          import('./features/policies/policy-list/policy-list.component').then(
+            (m) => m.PolicyListComponent,
+          ),
+      },
+      {
         path: 'about',
         title: 'about.title',
         loadComponent: () =>
