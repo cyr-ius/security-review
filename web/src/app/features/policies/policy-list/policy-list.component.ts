@@ -1,7 +1,7 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, ElementRef, inject, signal, viewChild } from '@angular/core';
+import { Component, ElementRef, inject, linkedSignal, signal, viewChild } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
-import { FormField, form, maxLength, pattern, required } from '@angular/forms/signals';
+import { FormField, disabled, form, maxLength, pattern, required } from '@angular/forms/signals';
 import { firstValueFrom } from 'rxjs';
 import { I18nService, Message, msg, serverDetail } from '../../../core/i18n/i18n.service';
 import { TranslatePipe } from '../../../core/i18n/translate.pipe';
@@ -39,6 +39,8 @@ interface PolicyFormModel {
   blocked_categories: string;
   blocked_cwes: string;
   blocked_rule_ids: string;
+  /** '' gives no instruction. */
+  fix_min_severity: Severity | '';
 }
 
 /** Same limits as the API (reports/policies.py). */
@@ -64,6 +66,7 @@ function emptyModel(): PolicyFormModel {
     blocked_categories: '',
     blocked_cwes: '',
     blocked_rule_ids: '',
+    fix_min_severity: '',
   };
 }
 
@@ -83,6 +86,15 @@ export class PolicyListComponent {
   readonly severityMeta = SEVERITY_META;
   readonly dimensions = DIMENSIONS;
   readonly catalog = rxResource({ stream: () => this.api.policies() });
+  /** Findings to fix of the projects without a policy (unused while a default policy exists). */
+  readonly fallback = rxResource({ stream: () => this.api.fallbackFixSeverity() });
+  readonly fallbackSaving = signal(false);
+  readonly fallbackModel = linkedSignal(() => ({
+    severity: (this.fallback.value()?.value ?? '') as Severity | '',
+  }));
+  readonly fallbackForm = form(this.fallbackModel, (path) => {
+    disabled(path.severity, () => this.fallbackSaving() || !!this.fallback.value()?.default_policy);
+  });
 
   readonly formModel = signal<PolicyFormModel>(emptyModel());
   readonly policyForm = form(this.formModel, (path) => {
@@ -115,6 +127,43 @@ export class PolicyListComponent {
   /** Short text of the limits of one dimension, for the list. */
   summary(rules: DimensionRules): string {
     return dimensionSummary(this.i18n, rules);
+  }
+
+  /** "High or above"..., or the absence of instruction. */
+  fixLabel(severity: string | null | undefined): string {
+    const meta = severity ? SEVERITY_META[severity as Severity] : undefined;
+    return meta
+      ? this.i18n.translate('settings.fixOrAbove', { severity: this.i18n.translate(meta.label) })
+      : this.i18n.translate('settings.fixNone');
+  }
+
+  /** Saved as soon as another severity is chosen. */
+  async saveFallback(): Promise<void> {
+    // Read the model once every listener of the change event ran, formField included
+    await Promise.resolve();
+    const { severity } = this.fallbackModel();
+    this.clearMessages();
+    this.fallbackSaving.set(true);
+    try {
+      this.fallback.set(await firstValueFrom(this.api.setFallbackFixSeverity(severity || null)));
+      this.notice.set(msg('settings.fixSaved'));
+    } catch (error: unknown) {
+      this.error.set(describeError(error));
+      this.fallback.reload();
+    } finally {
+      this.fallbackSaving.set(false);
+    }
+  }
+
+  /** Delete the stored value that SECREVIEW_FIX_MIN_SEVERITY hides. */
+  async deleteStoredFallback(): Promise<void> {
+    this.clearMessages();
+    try {
+      this.fallback.set(await firstValueFrom(this.api.setFallbackFixSeverity(null)));
+      this.notice.set(msg('settings.storedDeleted'));
+    } catch (error: unknown) {
+      this.error.set(describeError(error));
+    }
   }
 
   blockedCount(rules: PolicyRules): number {
@@ -153,6 +202,7 @@ export class PolicyListComponent {
       blocked_categories: policy.rules.blocked_categories.join('\n'),
       blocked_cwes: policy.rules.blocked_cwes.join('\n'),
       blocked_rule_ids: policy.rules.blocked_rule_ids.join('\n'),
+      fix_min_severity: policy.rules.fix_min_severity ?? '',
     });
     this.openEditor();
   }
@@ -193,6 +243,7 @@ export class PolicyListComponent {
       }
       this.cancelEdit();
       this.catalog.reload();
+      this.fallback.reload();
     } catch (error: unknown) {
       this.formError.set(describeError(error));
     } finally {
@@ -213,6 +264,7 @@ export class PolicyListComponent {
       await firstValueFrom(this.api.deletePolicy(policy.id));
       this.notice.set(msg('policies.deleted', { policy: policy.name }));
       this.catalog.reload();
+      this.fallback.reload();
     } catch (error: unknown) {
       this.error.set(describeError(error));
     }
@@ -253,6 +305,7 @@ function toPayload(model: PolicyFormModel): SecurityPolicyWrite {
       blocked_categories: splitList(model.blocked_categories),
       blocked_cwes: splitList(model.blocked_cwes),
       blocked_rule_ids: splitList(model.blocked_rule_ids),
+      fix_min_severity: model.fix_min_severity || null,
     },
   };
 }

@@ -44,14 +44,28 @@ l'expiration de la décision, comme pour la gate elle-même.
     "dependencies": {"max_open": {"critical": 0}, "max_age_days": {"high": 30}},
     "blocked_categories": ["secret"],
     "blocked_cwes": ["CWE-89"],
-    "blocked_rule_ids": []
+    "blocked_rule_ids": [],
+    "fix_min_severity": "high"
   }
 }
 ```
 
 Cette politique ne tolère aucun finding critique ou élevé dans le code, au plus dix findings
 moyens, aucun de plus de 90 jours, aucune dépendance vulnérable critique, aucune de sévérité
-élevée de plus de 30 jours, et bloque tout secret et toute injection SQL (CWE-89).
+élevée de plus de 30 jours, et bloque tout secret et toute injection SQL (CWE-89) ; après une
+revue, l'agent corrige les findings critiques et hauts.
+
+## Findings à corriger
+
+Une politique fixe aussi les [findings à corriger](../reference/prompts-tools.md#findings-a-corriger) :
+après la revue d'un de ses projets, l'agent corrige dans le code les findings confirmés de cette
+sévérité ou plus (`fix_min_severity` dans les règles ; vide : aucune consigne). Elle remplace,
+pour ses projets, le réglage des projets sans politique, choisi dans la carte **Findings à
+corriger sans politique** de la page **Politiques de sécurité** (ou
+`SECREVIEW_FIX_MIN_SEVERITY`). Avec une politique par défaut, tous les projets ont une
+politique : cette carte est grisée et inutilisée. Les prompts, `get_review_checklist` et
+`scan_code`, qui ne connaissent pas le projet, donnent la sévérité de la politique par défaut ;
+`request_project` donne celle de la politique du projet.
 
 ## Politique d'un projet
 

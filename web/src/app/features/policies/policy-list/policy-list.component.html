@@ -40,6 +40,7 @@
               <th scope="col">{{ 'policies.code' | t }}</th>
               <th scope="col">{{ 'policies.dependencies' | t }}</th>
               <th scope="col">{{ 'policies.blocked' | t }}</th>
+              <th scope="col">{{ 'policies.fixColumn' | t }}</th>
               <th scope="col">{{ 'policies.projects' | t }}</th>
               <th scope="col">{{ 'policies.updated' | t }}</th>
               <th scope="col" class="text-end">{{ 'common.actions' | t }}</th>
@@ -60,6 +61,7 @@
                 <td class="small">{{ summary(policy.rules.code) }}</td>
                 <td class="small">{{ summary(policy.rules.dependencies) }}</td>
                 <td class="small">{{ blockedCount(policy.rules) || '—' }}</td>
+                <td class="small">{{ fixLabel(policy.rules.fix_min_severity) }}</td>
                 <td class="small" [title]="policy.projects.join(', ')">
                   {{ policy.projects.length }}
                 </td>
@@ -99,6 +101,76 @@
     }
   </div>
 }
+
+<section
+  class="card mt-4"
+  aria-labelledby="fallback-fix-title"
+  [class.policy-unused]="!!fallback.value()?.default_policy"
+>
+  <div class="card-body">
+    <h2 id="fallback-fix-title" class="h6">
+      <i class="bi bi-wrench-adjustable me-2" aria-hidden="true"></i
+      >{{ 'policies.fallbackTitle' | t }}
+    </h2>
+    <p class="text-body-secondary small">{{ 'policies.fallbackHelp' | t }}</p>
+    @if (fallback.error()) {
+      <div class="alert alert-danger py-2 mb-0" role="alert">{{ 'policies.loadError' | t }}</div>
+    } @else if (fallback.value(); as current) {
+      @if (current.default_policy) {
+        <div class="alert alert-secondary py-2" role="status">
+          <i class="bi bi-info-circle me-1" aria-hidden="true"></i>
+          {{ 'policies.fallbackUnused' | t: { policy: current.default_policy } }}
+        </div>
+      }
+      <p class="mb-3">
+        {{ 'settings.fixApplied' | t }} <strong>{{ fixLabel(current.effective) }}</strong>
+      </p>
+      @if (current.env_set) {
+        <div class="alert alert-info py-2 mb-0" role="status">
+          <span class="badge text-bg-secondary">
+            <i class="bi bi-lock" aria-hidden="true"></i>
+            {{ 'settings.variable' | t }}
+          </span>
+          <span class="ms-1">
+            {{ 'settings.fixLockedHelp' | t: { variable: 'SECREVIEW_FIX_MIN_SEVERITY' } }}
+          </span>
+          @if (current.value !== null) {
+            <span class="text-body-secondary ms-1">{{ 'settings.fixStoredIgnored' | t }}</span>
+            <button
+              type="button"
+              class="btn btn-link btn-sm p-0 ms-1 align-baseline"
+              [attr.aria-label]="
+                'settings.fixDeleteStored' | t: { variable: 'SECREVIEW_FIX_MIN_SEVERITY' }
+              "
+              (click)="deleteStoredFallback()"
+            >
+              {{ 'common.delete' | t }}
+            </button>
+          }
+        </div>
+      } @else {
+        <form class="row g-2 align-items-end" (submit)="$event.preventDefault()" novalidate>
+          <div class="col-md-5">
+            <label for="fallback-fix-severity" class="form-label small mb-1">{{
+              'settings.fixLabel' | t
+            }}</label>
+            <select
+              id="fallback-fix-severity"
+              class="form-select form-select-sm"
+              [formField]="fallbackForm.severity"
+              (change)="saveFallback()"
+            >
+              <option value="">{{ fixLabel('') }}</option>
+              @for (severity of severities; track severity) {
+                <option [value]="severity">{{ fixLabel(severity) }}</option>
+              }
+            </select>
+          </div>
+        </form>
+      }
+    }
+  </div>
+</section>
 
 <dialog
   #editorDialog
@@ -249,6 +321,26 @@
             <i class="bi bi-info-circle me-1" aria-hidden="true"></i>
             {{ 'policies.dimensionHelp' | t }}
           </p>
+
+          <fieldset class="col-12 policy-section">
+            <legend class="h6 mb-1">
+              <i class="bi bi-wrench-adjustable me-1" aria-hidden="true"></i>
+              {{ 'policies.fixTitle' | t }}
+            </legend>
+            <p id="policy-fix-help" class="form-text mt-0 mb-2">{{ 'policies.fixHelp' | t }}</p>
+            <select
+              id="policy-fix"
+              class="form-select form-select-sm w-auto"
+              aria-describedby="policy-fix-help"
+              [attr.aria-label]="'policies.fixTitle' | t"
+              [formField]="policyForm.fix_min_severity"
+            >
+              <option value="">{{ fixLabel('') }}</option>
+              @for (severity of severities; track severity) {
+                <option [value]="severity">{{ fixLabel(severity) }}</option>
+              }
+            </select>
+          </fieldset>
 
           <fieldset class="col-12 policy-section">
             <legend class="h6 mb-1">

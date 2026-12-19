@@ -42,6 +42,7 @@ exists exactly when the change was committed.
 | `user.login_failed` | A login fails: wrong password, refused OIDC login (method, address, and the user name only when it is valid) |
 | `user.logout` | A web user logs out with **Log out** (address) |
 | `audit_syslog.changed` | The [syslog server](#forwarding-to-syslog) is changed on the **Audit log** page (address and facility set, `null`: stored value deleted) |
+| `fix_severity.changed` | The findings to fix of the projects without a security policy are changed on the **Security policies** page ([findings to fix](../review/policies.md#findings-to-fix)); `null`: stored value deleted |
 | `controller_url.changed` | The public URL of the Controller server, whose web interface is given to the agents without a token, is changed on the **General** page, or copied from `SECREVIEW_PUBLIC_URL` by the Controller server at start (actor `environment`); `null`: stored value deleted |
 | `scan_engine_fallback.changed` | The fallback of the [scan engines](architecture/scan-engine.md) (`refuse` or `local`) is changed on the **Activity** page (`fallback`) |
 | `mcp_scan_delegation.changed` | The [delegation of `scan_code`](../review/analysis/opengrep.md#fragment-scans-scan_code) to the Controller server address is turned on or off on the **Activity** page, or turned off by a change of that address (`enabled`) |

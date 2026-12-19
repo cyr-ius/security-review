@@ -41,14 +41,27 @@ expires, as for the gate itself.
     "dependencies": {"max_open": {"critical": 0}, "max_age_days": {"high": 30}},
     "blocked_categories": ["secret"],
     "blocked_cwes": ["CWE-89"],
-    "blocked_rule_ids": []
+    "blocked_rule_ids": [],
+    "fix_min_severity": "high"
   }
 }
 ```
 
 This policy tolerates no critical or high finding in the code, at most ten medium findings, none
 older than 90 days, no critical vulnerable dependency, no high one older than 30 days, and
-blocks any secret and any SQL injection (CWE-89).
+blocks any secret and any SQL injection (CWE-89); after a review, the agent fixes the critical and
+high findings.
+
+## Findings to fix
+
+A policy also sets the [findings to fix](../reference/prompts-tools.md#findings-to-fix): after a
+review of one of its projects, the agent fixes in the code the confirmed findings of that
+severity or above (`fix_min_severity` in the rules; empty: no instruction). It replaces, for its
+projects, the setting of the projects without a policy, chosen in the **Findings to fix without
+a policy** card of the **Security policies** page (or `SECREVIEW_FIX_MIN_SEVERITY`). With a
+default policy, every project has a policy: that card is greyed out and unused. The prompts,
+`get_review_checklist` and `scan_code`, which do not know the project, give the severity of the
+default policy; `request_project` gives that of the policy of the project.
 
 ## Policy of a project
 

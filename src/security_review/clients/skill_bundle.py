@@ -21,6 +21,7 @@ from datetime import UTC, datetime
 
 from .. import __version__, app_settings, prompts, standards
 from ..config import FIX_SEVERITIES
+from ..reports import policies
 from ..rules import registry, rules_loader
 
 SKILL_NAME = "security-review"
@@ -136,11 +137,12 @@ def _checklist_index(available: tuple[str, ...]) -> str:
 
 
 def _settings_blocks() -> str:
-    """Report language and severity to fix chosen by the administrators."""
+    """Report language and severity to fix chosen by the administrators (that of the default
+    security policy, if any: a Skill reviews any project)."""
     parts = []
     if language := app_settings.report_language():
         parts.append(prompts.report_language_block(language))
-    severity = app_settings.fix_min_severity()
+    severity = policies.configured_fix_severity()
     if severity in FIX_SEVERITIES:
         levels = ", ".join(FIX_SEVERITIES[: FIX_SEVERITIES.index(severity) + 1])
         parts.append(

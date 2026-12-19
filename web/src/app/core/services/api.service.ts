@@ -49,6 +49,7 @@ import {
   ProjectFindingQuery,
   PendingProject,
   ProjectPolicy,
+  FallbackFixSeverity,
   GateResult,
   SecurityPolicy,
   SecurityPolicyWrite,
@@ -734,9 +735,14 @@ export class ApiService {
     return this.http.put<AppSettings>(`${API_URL}/settings/report-language`, { value });
   }
 
-  /** Lowest severity to fix; '' gives no instruction, null restores SECREVIEW_FIX_MIN_SEVERITY. */
-  setFixSeverity(value: string | null): Observable<AppSettings> {
-    return this.http.put<AppSettings>(`${API_URL}/settings/fix-severity`, { value });
+  /** Lowest severity to fix of the projects without a security policy. */
+  fallbackFixSeverity(): Observable<FallbackFixSeverity> {
+    return this.http.get<FallbackFixSeverity>(`${API_URL}/policies/fix-severity`);
+  }
+
+  /** Set it; '' gives no instruction, null restores SECREVIEW_FIX_MIN_SEVERITY. */
+  setFallbackFixSeverity(value: string | null): Observable<FallbackFixSeverity> {
+    return this.http.put<FallbackFixSeverity>(`${API_URL}/policies/fix-severity`, { value });
   }
 
   /** null (or '') removes the stored URL of the controller. */

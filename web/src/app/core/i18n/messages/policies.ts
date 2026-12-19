@@ -35,6 +35,15 @@ export const policies = defineMessages({
       'A finding open for longer, since it was first detected, fails the gate.',
     'policies.unitFindings': 'findings',
     'policies.unitDays': 'days',
+    'policies.fixTitle': 'Findings to fix',
+    'policies.fixHelp':
+      'After a review of a project of this policy, the agent fixes in the code the confirmed findings of this severity or above. Replaces the setting of the projects without a policy.',
+    'policies.fixColumn': 'Findings to fix',
+    'policies.fallbackTitle': 'Findings to fix without a policy',
+    'policies.fallbackHelp':
+      'Applies only to the projects judged by no security policy: each policy sets its own findings to fix. The fix_min_severity argument of a prompt takes precedence.',
+    'policies.fallbackUnused':
+      'The default policy “{policy}” applies to every project: this setting is not used. Set the findings to fix in the policy.',
     'policies.noLimit': 'No limit',
     'policies.blocked': 'Blocked findings',
     'policies.blockedHelp':
@@ -100,6 +109,15 @@ export const policies = defineMessages({
       'Un finding ouvert depuis plus longtemps, depuis sa première détection, fait échouer la gate.',
     'policies.unitFindings': 'findings',
     'policies.unitDays': 'jours',
+    'policies.fixTitle': 'Findings à corriger',
+    'policies.fixHelp':
+      'Après la revue d’un projet de cette politique, l’agent corrige dans le code les findings confirmés de cette sévérité ou plus. Remplace le réglage des projets sans politique.',
+    'policies.fixColumn': 'Findings à corriger',
+    'policies.fallbackTitle': 'Findings à corriger sans politique',
+    'policies.fallbackHelp':
+      'S’applique uniquement aux projets qu’aucune politique de sécurité ne juge : chaque politique fixe ses propres findings à corriger. L’argument fix_min_severity d’un prompt reste prioritaire.',
+    'policies.fallbackUnused':
+      'La politique par défaut « {policy} » s’applique à tous les projets : ce réglage n’est pas utilisé. Réglez les findings à corriger dans la politique.',
     'policies.noLimit': 'Sans limite',
     'policies.blocked': 'Findings bloquants',
     'policies.blockedHelp':
@@ -166,6 +184,15 @@ export const policies = defineMessages({
       'Un hallazgo abierto desde hace más tiempo, desde su primera detección, hace fallar la gate.',
     'policies.unitFindings': 'hallazgos',
     'policies.unitDays': 'días',
+    'policies.fixTitle': 'Hallazgos que corregir',
+    'policies.fixHelp':
+      'Tras la revisión de un proyecto de esta política, el agente corrige en el código los hallazgos confirmados de esta severidad o superior. Sustituye el ajuste de los proyectos sin política.',
+    'policies.fixColumn': 'Hallazgos que corregir',
+    'policies.fallbackTitle': 'Hallazgos que corregir sin política',
+    'policies.fallbackHelp':
+      'Solo se aplica a los proyectos que ninguna política de seguridad evalúa: cada política fija sus propios hallazgos que corregir. El argumento fix_min_severity de un prompt tiene prioridad.',
+    'policies.fallbackUnused':
+      'La política predeterminada «{policy}» se aplica a todos los proyectos: este ajuste no se usa. Configure los hallazgos que corregir en la política.',
     'policies.noLimit': 'Sin límite',
     'policies.blocked': 'Hallazgos bloqueantes',
     'policies.blockedHelp':

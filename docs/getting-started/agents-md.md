@@ -59,8 +59,9 @@ If the `security-review` server does not answer, say so. Never claim the review 
 ```
 
 Step 5 follows the [findings to fix](../reference/prompts-tools.md#findings-to-fix) set once
-for all the repositories on the **General** page (or `SECREVIEW_FIX_MIN_SEVERITY`): change the
-severity there rather than in each `AGENTS.md`.
+for all the repositories in the security policies, on the **Security policies** page (or
+`SECREVIEW_FIX_MIN_SEVERITY` for the projects without a policy): change the severity there
+rather than in each `AGENTS.md`.
 
 ## Other hosts
 

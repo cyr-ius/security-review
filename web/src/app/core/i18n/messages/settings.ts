@@ -39,10 +39,6 @@ export const settings = defineMessages({
     'settings.languageLockedHelp': 'Set by {variable}',
     'settings.languageStoredIgnored': 'value set here ignored',
     'settings.languageDeleteStored': 'Delete the value set here for {variable}',
-    'settings.fixTitle': 'Findings to fix',
-    'settings.fixHelpBefore':
-      'Lowest severity of the findings the agent must fix in the code once the report is saved, then propose as fixed. The review prompts, get_review_checklist and scan_code tell it. The argument',
-    'settings.fixHelpAfter': ' of a prompt takes precedence.',
     'settings.fixApplied': 'Findings to fix:',
     'settings.fixNone': 'no instruction (the agent fixes what the user asks)',
     'settings.fixOrAbove': '{severity} or above',
@@ -190,10 +186,6 @@ export const settings = defineMessages({
     'settings.languageLockedHelp': 'Défini par {variable}',
     'settings.languageStoredIgnored': 'valeur définie ici ignorée',
     'settings.languageDeleteStored': 'Supprimer la valeur définie ici pour {variable}',
-    'settings.fixTitle': 'Findings à corriger',
-    'settings.fixHelpBefore':
-      "Sévérité minimale des findings que l'agent doit corriger dans le code une fois le rapport enregistré, puis proposer comme corrigés. Les prompts de revue, get_review_checklist et scan_code la lui indiquent. L'argument",
-    'settings.fixHelpAfter': " d'un prompt reste prioritaire.",
     'settings.fixApplied': 'Findings à corriger :',
     'settings.fixNone': "aucune consigne (l'agent corrige ce que demande l'utilisateur)",
     'settings.fixOrAbove': '{severity} ou plus',
@@ -350,10 +342,6 @@ export const settings = defineMessages({
     'settings.languageLockedHelp': 'Definido por {variable}',
     'settings.languageStoredIgnored': 'valor definido aquí ignorado',
     'settings.languageDeleteStored': 'Eliminar el valor definido aquí para {variable}',
-    'settings.fixTitle': 'Hallazgos a corregir',
-    'settings.fixHelpBefore':
-      'Severidad mínima de los hallazgos que el agente debe corregir en el código una vez guardado el informe, y luego proponer como corregidos. Los prompts de revisión, get_review_checklist y scan_code se la indican. El argumento',
-    'settings.fixHelpAfter': ' de un prompt tiene prioridad.',
     'settings.fixApplied': 'Hallazgos a corregir:',
     'settings.fixNone': 'ninguna instrucción (el agente corrige lo que pide el usuario)',
     'settings.fixOrAbove': '{severity} o superior',

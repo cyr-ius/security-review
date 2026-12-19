@@ -108,6 +108,9 @@ class PolicyRules(BaseModel):
     blocked_categories: list[_Value] = Field(default_factory=list, max_length=MAX_BLOCKED_VALUES)
     blocked_cwes: list[_Value] = Field(default_factory=list, max_length=MAX_BLOCKED_VALUES)
     blocked_rule_ids: list[_Value] = Field(default_factory=list, max_length=MAX_BLOCKED_VALUES)
+    # Lowest severity of the findings the agent must fix after a review of a project judged by
+    # this policy (None: no instruction); replaces SECREVIEW_FIX_MIN_SEVERITY for its projects
+    fix_min_severity: Severity | None = None
 
     @field_validator("blocked_categories")
     @classmethod
@@ -515,6 +518,43 @@ def project_policy(project: str) -> dict[str, Any]:
             "assigned": assigned,
             "policy": _public(policy) if policy is not None else None,
         }
+
+
+def fix_min_severity(project: str | None = None) -> str | None:
+    """Lowest severity to fix that the policy judging ``project`` sets ("": no instruction);
+    without a project, that of the default policy. None when no policy applies: the setting
+    of the projects without a policy (SECREVIEW_FIX_MIN_SEVERITY or the web interface) does.
+
+    Raises:
+        ValueError: Invalid project name.
+    """
+    with session_scope() as session:
+        if project:
+            policy = _policy_of(session, normalize_project(project))
+        else:
+            default = select(SecurityPolicy).where(col(SecurityPolicy.is_default).is_(True))
+            policy = session.exec(default).first()
+        if policy is None:
+            return None
+        severity = _rules_of(policy).fix_min_severity
+        return severity.value if severity else ""
+
+
+def configured_fix_severity(project: str | None = None) -> str:
+    """Lowest severity to fix set by the administrators: that of the policy judging ``project``
+    (without a project: the default policy), else the setting of the projects without a policy
+    (web interface, SECREVIEW_FIX_MIN_SEVERITY). "": no instruction."""
+    from .. import app_settings  # shared module: imported where it is used
+
+    from_policy = fix_min_severity(project)
+    return app_settings.fix_min_severity() if from_policy is None else from_policy
+
+
+def default_policy_name() -> str | None:
+    """Name of the default policy, if any."""
+    with session_scope() as session:
+        default = select(SecurityPolicy.name).where(col(SecurityPolicy.is_default).is_(True))
+        return session.exec(default).first()
 
 
 def applied_policy(session: Session, project: str) -> tuple[dict[str, Any], PolicyRules] | None:

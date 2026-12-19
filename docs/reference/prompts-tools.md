@@ -62,10 +62,13 @@ every confirmed finding of that severity or above (`critical`, `high`, `medium`,
 `info`; `high` means critical and high), most severe first, with a test when the project has
 tests, then a `propose_finding_status` with status `fixed` for each one (a person still approves
 it). The less severe findings stay in the report without a code change, unless the user asks.
-Without this argument, the prompt uses
+Without this argument, the severity comes from the [security policy](../review/policies.md#findings-to-fix):
+that of the project for `request_project`, that of the default policy for the prompts,
+`get_review_checklist` and `scan_code`, which do not know the project. Without a policy, it is
 [`SECREVIEW_FIX_MIN_SEVERITY`](configuration.md#mcp-server) when it is set, else the severity
-chosen by an administrator on the [**General**](../usage/index.md#pages) page; if none is set,
-the prompt gives no instruction and the agent fixes only what the user asks. This replaces a
+chosen on the [**Security policies**](../usage/index.md#pages) page for the projects without a
+policy; if none is set, the prompt gives no instruction and the agent fixes only what the user
+asks. This replaces a
 rule such as "fix the critical and high findings" written in the `AGENTS.md` of each repository.
 
 As for the language, an agent that reviews without a prompt gets the configured severity in the

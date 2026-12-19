@@ -52,6 +52,7 @@ export const audit = defineMessages({
     'audit.action.user.logout': 'Logout',
     'audit.action.audit_syslog.changed': 'Syslog forwarding changed',
     'audit.action.controller_url.changed': 'Controller server address changed',
+    'audit.action.fix_severity.changed': 'Findings to fix without a policy changed',
     'audit.action.mcp_scan_delegation.changed':
       'scan_code delegation to the Controller server changed',
     'audit.action.scan_engine_fallback.changed': 'Scan engine fallback changed',
@@ -148,6 +149,7 @@ export const audit = defineMessages({
     'audit.action.user.logout': 'Déconnexion',
     'audit.action.audit_syslog.changed': 'Envoi syslog modifié',
     'audit.action.controller_url.changed': 'Adresse du serveur Controller modifiée',
+    'audit.action.fix_severity.changed': 'Findings à corriger sans politique modifiés',
     'audit.action.mcp_scan_delegation.changed':
       'Délégation de scan_code au serveur Controller modifiée',
     'audit.action.scan_engine_fallback.changed': 'Repli des moteurs de scan modifié',
@@ -244,6 +246,7 @@ export const audit = defineMessages({
     'audit.action.user.logout': 'Cierre de sesión',
     'audit.action.audit_syslog.changed': 'Envío a syslog modificado',
     'audit.action.controller_url.changed': 'Dirección del servidor Controller modificada',
+    'audit.action.fix_severity.changed': 'Hallazgos que corregir sin política modificados',
     'audit.action.mcp_scan_delegation.changed':
       'Delegación de scan_code en el servidor Controller modificada',
     'audit.action.scan_engine_fallback.changed': 'Respaldo de los motores de escaneo modificado',

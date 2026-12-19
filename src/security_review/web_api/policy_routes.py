@@ -6,6 +6,7 @@ from typing import Annotated
 from fastapi import APIRouter, HTTPException, Path, Request, status
 from fastapi.concurrency import run_in_threadpool
 
+from .. import app_settings
 from ..reports import policies, services
 from ..storage.project_names import ProjectName
 from .deps import (
@@ -16,7 +17,14 @@ from .deps import (
     unprocessable,
     web_user_id,
 )
-from .schemas import ProjectPolicy, ProjectPolicyUpdate, SecurityPolicy, SecurityPolicyWrite
+from .schemas import (
+    FallbackFixSeverity,
+    FixSeverityUpdate,
+    ProjectPolicy,
+    ProjectPolicyUpdate,
+    SecurityPolicy,
+    SecurityPolicyWrite,
+)
 
 logger = logging.getLogger("security_review.web")
 
@@ -29,6 +37,36 @@ PolicyId = Annotated[int, Path(ge=1)]
 async def list_policies(identity: PoliciesManager) -> list[SecurityPolicy]:
     """List the security policies, the default one first, with the projects given each."""
     return await run_in_threadpool(policies.list_policies)
+
+
+def _fallback_fix_severity() -> dict:
+    """The severity to fix of the projects without a policy, with the default policy."""
+    return app_settings.describe_fix_min_severity() | {
+        "default_policy": policies.default_policy_name()
+    }
+
+
+@router.get("/policies/fix-severity")
+async def fallback_fix_severity(identity: PoliciesManager) -> FallbackFixSeverity:
+    """Lowest severity the agent must fix in the projects without a security policy (a policy
+    sets its own). With a default policy, every project has one and this setting is unused."""
+    return await run_in_threadpool(_fallback_fix_severity)
+
+
+@router.put("/policies/fix-severity")
+async def set_fallback_fix_severity(
+    request: Request, body: FixSeverityUpdate, identity: PoliciesManager
+) -> FallbackFixSeverity:
+    """Set the lowest severity to fix of the projects without a security policy ("": no
+    instruction, null removes the stored value; 422 when SECREVIEW_FIX_MIN_SEVERITY is set),
+    logged-in web user only. Same setting as PUT /settings/fix-severity."""
+    web_user_id(request)
+    try:
+        await run_in_threadpool(app_settings.set_fix_min_severity, body.value, actor_of(identity))
+    except ValueError as exc:
+        raise unprocessable(exc) from exc
+    logger.info("Fix severity set to %r by %s", body.value, identity.client)
+    return await run_in_threadpool(_fallback_fix_severity)
 
 
 @router.get("/policies/{policy_id}")

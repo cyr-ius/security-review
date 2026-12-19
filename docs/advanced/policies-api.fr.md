@@ -27,6 +27,8 @@ par défaut (`is_default`) : en marquer une autre remplace la précédente.
 | `GET /api/v1/policies/{id}` | Lit une politique |
 | `PUT /api/v1/policies/{id}` | Remplace une politique |
 | `DELETE /api/v1/policies/{id}` | Supprime une politique : ses projets reviennent à la politique par défaut |
+| `GET /api/v1/policies/fix-severity` | [Findings à corriger](../review/policies.md#findings-a-corriger) des projets sans politique : `value`, `env`, `env_set`, `effective` et `default_policy` (nom de la politique par défaut, qui le rend inutilisé) |
+| `PUT /api/v1/policies/fix-severity` | Le règle : corps `{"value": "high"}`, `""` pour aucune consigne, `null` pour supprimer la valeur enregistrée (422 quand `SECREVIEW_FIX_MIN_SEVERITY` est définie) ; même réglage que `PUT /api/v1/settings/fix-severity` |
 
 ```bash
 curl -X POST https://secreview.example.com/api/v1/policies \
@@ -39,7 +41,8 @@ curl -X POST https://secreview.example.com/api/v1/policies \
     "dependencies": {"max_open": {"critical": 0}, "max_age_days": {"high": 30}},
     "blocked_categories": ["secret"],
     "blocked_cwes": ["CWE-89"],
-    "blocked_rule_ids": []
+    "blocked_rule_ids": [],
+    "fix_min_severity": "high"
   }
 }'
 ```

@@ -65,11 +65,13 @@ enregistré : chaque finding confirmé de cette sévérité ou plus (`critical`,
 `low` ou `info` ; `high` signifie critiques et hauts), du plus grave au moins grave, avec un test
 quand le projet en a, puis un `propose_finding_status` au statut `fixed` pour chacun (une
 personne le valide toujours). Les findings moins graves restent dans le rapport sans changement
-du code, sauf demande de l'utilisateur. Sans cet argument, le prompt reprend
+du code, sauf demande de l'utilisateur. Sans cet argument, la sévérité vient de la [politique de sécurité](../review/policies.md#findings-a-corriger) :
+celle du projet pour `request_project`, celle de la politique par défaut pour les prompts,
+`get_review_checklist` et `scan_code`, qui ne connaissent pas le projet. Sans politique, c'est
 [`SECREVIEW_FIX_MIN_SEVERITY`](configuration.md#serveur-mcp) quand elle est définie, sinon la
-sévérité choisie par un administrateur dans la page [**Général**](../usage/index.md#pages) ; si
-aucune n'est définie, le prompt ne donne aucune consigne et l'agent ne corrige que ce que
-l'utilisateur demande. Cela remplace une règle comme « corrige les findings critiques et hauts »
+sévérité choisie dans la page [**Politiques de sécurité**](../usage/index.md#pages) pour les
+projets sans politique ; si aucune n'est définie, le prompt ne donne aucune consigne et l'agent
+ne corrige que ce que l'utilisateur demande. Cela remplace une règle comme « corrige les findings critiques et hauts »
 écrite dans le `AGENTS.md` de chaque dépôt.
 
 Comme pour la langue, un agent qui fait la revue sans prompt reçoit la sévérité configurée dans

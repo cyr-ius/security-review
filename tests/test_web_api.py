@@ -4027,6 +4027,10 @@ def test_security_policies_are_managed_by_web_users_and_judge_the_ci_scans(
     body = {"name": "No secrets", "rules": {"blocked_categories": ["secret"]}}
 
     assert accounts.post("/api/v1/policies", json=body, headers=reader).status_code == 403
+    fix_url = "/api/v1/policies/fix-severity"
+    assert accounts.put(fix_url, json={"value": "high"}, headers=reader).status_code == 403
+    fallback = accounts.put(fix_url, json={"value": "high"}, headers=headers).json()
+    assert (fallback["effective"], fallback["default_policy"]) == ("high", None)
     assert accounts.post("/api/v1/policies", json=body, headers=auth("admin")).status_code == 403
     created = accounts.post("/api/v1/policies", json=body, headers=headers)
     assert created.status_code == 201, created.text
@@ -4052,7 +4056,7 @@ def test_security_policies_are_managed_by_web_users_and_judge_the_ci_scans(
     listed = accounts.get("/api/v1/policies", headers=headers).json()
     assert listed[0]["projects"] == ["shop-api"]
     actions = [event["action"] for event in audit.list_events(limit=50)["events"]]
-    assert {"policy.created", "project.policy_changed"} <= set(actions)
+    assert {"policy.created", "project.policy_changed", "fix_severity.changed"} <= set(actions)
 
     # The policy replaces the default threshold: the hard-coded secret blocks, by its category
     scan = accounts.post("/api/v1/ci/scan/code", json=code_scan_body(), headers=auth("ci"))

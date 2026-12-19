@@ -408,6 +408,7 @@ export type AuditAction =
   | 'policy.updated'
   | 'policy.deleted'
   | 'project.policy_changed'
+  | 'fix_severity.changed'
   | 'user.roles_changed'
   | 'user.projects_changed'
   | 'oidc.mappings_changed'
@@ -471,6 +472,7 @@ export const AUDIT_ACTIONS: readonly AuditAction[] = [
   'policy.updated',
   'policy.deleted',
   'project.policy_changed',
+  'fix_severity.changed',
   'user.roles_changed',
   'user.projects_changed',
   'oidc.mappings_changed',
@@ -1603,6 +1605,21 @@ export interface PolicyRules {
   blocked_categories: string[];
   blocked_cwes: string[];
   blocked_rule_ids: string[];
+  /** Lowest severity the agent must fix in the projects of the policy (null: no instruction). */
+  fix_min_severity: Severity | null;
+}
+
+/** GET and PUT /api/v1/policies/fix-severity: the findings to fix of the projects without a
+ * security policy; unused while a default policy exists. */
+export interface FallbackFixSeverity {
+  /** Set in the web interface; ignored when env_set. */
+  value: string | null;
+  env: string;
+  /** SECREVIEW_FIX_MIN_SEVERITY is set: it takes precedence over the stored value. */
+  env_set: boolean;
+  effective: string;
+  /** Name of the default policy: every project then has a policy. */
+  default_policy: string | null;
 }
 
 /** GET /api/v1/policies: the risk a project may carry before its gate fails. */

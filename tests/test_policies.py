@@ -123,3 +123,22 @@ def test_a_policy_whose_rules_cannot_be_read_blocks_the_gate():
 
     assert services.evaluate_gate("shop")["passed"] is False
     assert policies.get_policy(policy["id"])["rules"]["blocked_cwes"] == []
+
+
+def test_a_policy_sets_the_findings_to_fix_of_its_projects():
+    """The setting of the web interface applies to the projects without a policy only."""
+    from security_review import app_settings
+
+    app_settings.set_fix_min_severity("critical", "admin")
+    services.save_report("shop", "review", [finding(Severity.LOW)])
+    own = policies.create_policy("Own", rules(fix_min_severity="high"))
+    policies.set_project_policy("shop", own["id"])
+
+    assert policies.configured_fix_severity("shop") == "high"
+    assert policies.configured_fix_severity("other") == "critical"
+    assert policies.configured_fix_severity() == "critical"
+
+    policies.create_policy("Default", rules(), is_default=True)
+    assert policies.configured_fix_severity("other") == ""
+    assert policies.configured_fix_severity() == ""
+    assert policies.configured_fix_severity("shop") == "high"

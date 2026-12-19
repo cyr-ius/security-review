@@ -113,6 +113,7 @@ from .identity import (  # noqa: F401
     UpdateStatus,
 )
 from .policies import (  # noqa: F401
+    FallbackFixSeverity,
     PolicyRef,
     PolicyViolation,
     ProjectPolicy,

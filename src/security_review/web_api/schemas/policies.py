@@ -61,6 +61,18 @@ class SecurityPolicyWrite(BaseModel):
     rules: PolicyRules = Field(default_factory=PolicyRules)
 
 
+class FallbackFixSeverity(BaseModel):
+    """Lowest severity the agent must fix in the projects without a security policy: stored
+    value, variable (which takes precedence when set), effective value ("": no instruction),
+    and the default policy, whose own setting then applies to every project instead."""
+
+    value: str | None
+    env: str
+    env_set: bool
+    effective: str
+    default_policy: str | None
+
+
 class ProjectPolicy(BaseModel):
     """Policy of a project: its own (``assigned``), else the default one, else none."""
 

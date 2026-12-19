@@ -94,7 +94,8 @@ review, which the agent then follows. Every argument is an optional string.
   without it, `SECREVIEW_REPORT_LANGUAGE`, else the **General** page
   ([report language](../../reference/prompts-tools.md#report-language)).
 - `fix_min_severity`: `critical`, `high`, `medium`, `low` or `info` (any case); without it,
-  `SECREVIEW_FIX_MIN_SEVERITY`, else the **General** page
+  the default security policy, else `SECREVIEW_FIX_MIN_SEVERITY`, else the **Security
+  policies** page
   ([findings to fix](../../reference/prompts-tools.md#findings-to-fix)).
 - An invalid argument returns the MCP error `INVALID_PARAMS` with its reason: refused
   `report_language` or `fix_min_severity`, `scan_results` or `task` + `context` beyond

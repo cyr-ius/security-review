@@ -46,3 +46,8 @@
     grid-column: 1 / -1;
   }
 }
+
+/* Setting of the projects without a policy, unused while a default policy exists */
+.policy-unused {
+  opacity: 0.6;
+}

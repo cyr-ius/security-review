@@ -42,6 +42,7 @@ lui-même : un événement existe exactement quand le changement a été validé
 | `user.login_failed` | Une connexion échoue : mot de passe incorrect, connexion OIDC refusée (méthode, adresse, et l'identifiant seulement s'il est valide) |
 | `user.logout` | Un utilisateur web se déconnecte avec **Déconnexion** (adresse) |
 | `audit_syslog.changed` | Le [serveur syslog](#envoi-vers-syslog) est modifié sur la page **Journal d'audit** (adresse et *facility* définies, `null` : valeur enregistrée supprimée) |
+| `fix_severity.changed` | Les findings à corriger des projets sans politique de sécurité sont modifiés dans la page **Politiques de sécurité** ([findings à corriger](../review/policies.md#findings-a-corriger)) ; `null` : valeur enregistrée supprimée |
 | `controller_url.changed` | L'URL publique du serveur Controller, dont l'interface web est donnée aux agents sans jeton, est modifiée dans la page **Général**, ou recopiée depuis `SECREVIEW_PUBLIC_URL` par le serveur Controller au démarrage (acteur `environment`) ; `null` : valeur enregistrée supprimée |
 | `scan_engine_fallback.changed` | Le repli des [moteurs de scan](architecture/scan-engine.md) (`refuse` ou `local`) est modifié dans la page **Activité** (`fallback`) |
 | `mcp_scan_delegation.changed` | La [délégation de `scan_code`](../review/analysis/opengrep.md#scans-de-fragments-scan_code) à l'adresse du serveur Controller est activée ou désactivée dans la page **Activité**, ou désactivée par un changement de cette adresse (`enabled`) |

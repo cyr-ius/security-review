@@ -136,6 +136,8 @@ class AuditAction(StrEnum):
     POLICY_UPDATED = "policy.updated"
     POLICY_DELETED = "policy.deleted"
     PROJECT_POLICY_CHANGED = "project.policy_changed"
+    # Findings to fix of the projects without a security policy (see app_settings)
+    FIX_SEVERITY_CHANGED = "fix_severity.changed"
 
 
 def user_actor(username: str) -> str:

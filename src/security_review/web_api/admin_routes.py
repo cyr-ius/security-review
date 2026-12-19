@@ -118,7 +118,7 @@ async def set_fix_severity(body: FixSeverityUpdate, identity: SettingsManager) -
     """Set the lowest severity of the findings the agent must fix (used by the MCP server for the
     next prompts and tool calls)."""
     try:
-        await run_in_threadpool(app_settings.set_fix_min_severity, body.value, identity.client)
+        await run_in_threadpool(app_settings.set_fix_min_severity, body.value, actor_of(identity))
     except ValueError as exc:
         raise unprocessable(exc) from exc
     logger.info("Fix severity set to %r by %s", body.value, identity.client)

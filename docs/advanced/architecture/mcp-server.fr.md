@@ -96,7 +96,8 @@ la revue, que l'agent suit ensuite. Chaque argument est une chaîne facultative.
   lui, `SECREVIEW_REPORT_LANGUAGE`, sinon la page **Général**
   ([langue des rapports](../../reference/prompts-tools.md#langue-des-rapports)).
 - `fix_min_severity` : `critical`, `high`, `medium`, `low` ou `info` (casse indifférente) ; sans
-  lui, `SECREVIEW_FIX_MIN_SEVERITY`, sinon la page **Général**
+  lui, la politique de sécurité par défaut, sinon `SECREVIEW_FIX_MIN_SEVERITY`, sinon la page
+  **Politiques de sécurité**
   ([findings à corriger](../../reference/prompts-tools.md#findings-a-corriger)).
 - Un argument invalide renvoie l'erreur MCP `INVALID_PARAMS` avec sa raison : `report_language`
   ou `fix_min_severity` refusé, `scan_results` ou `task` + `context` au-delà de `SECREVIEW_MAX_CONTENT_CHARS`, rapport
