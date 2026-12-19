@@ -16,6 +16,7 @@ services:
       - ${HOME}/.claude:/home/vscode/.claude:cached
     environment:
       SECREVIEW_DATABASE_URL: postgresql+psycopg2://secreview:secreview@db:5432/secreview # secreview:ignore GEN-007 local dev database
+      GITHUB_PERSONAL_ACCESS_TOKEN: ${GITHUB_PERSONAL_ACCESS_TOKEN}
     depends_on:
       db:
         condition: service_healthy

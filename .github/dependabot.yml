@@ -54,15 +54,3 @@ updates:
     ignore:
       - dependency-name: "postgres"
         update-types: ["version-update:semver-major"]
-
-  # IDE extensions: VS Code (npm) and IntelliJ plugin (Gradle)
-  - package-ecosystem: "npm"
-    directory: "/ide/vscode"
-    target-branch: "dev"
-    schedule:
-      interval: "weekly"
-  - package-ecosystem: "gradle"
-    directory: "/ide/intellij"
-    target-branch: "dev"
-    schedule:
-      interval: "weekly"

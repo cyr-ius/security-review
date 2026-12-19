@@ -3,7 +3,8 @@
 The VS Code extension and the IntelliJ plugin show the findings of the
 [Controller server](../advanced/architecture/controller.md) in the editor, at the right line,
 without an AI agent. Both start the same language server, `security-review-ci lsp`, and only add
-the editor parts (settings, token vault, commands, status bar).
+the editor parts (settings, token vault, commands, status bar). Their source code lives in the
+[cyr-ius/security-review-ide](https://github.com/cyr-ius/security-review-ide) repository.
 
 ## What you get
 
@@ -30,7 +31,7 @@ A line shown at a commit older than your file is downgraded to a hint ("line at 
   `uvx` (from PyPI, or from `--find-links <controller>/api/ci-client/` when the Controller server
   serves its client, see [pipeline client](../advanced/architecture/ci.md#from-the-controller-server)).
 - A project with the name of the repository, or the **Project** setting.
-- Version **14.3.0 or later** of `security-review-ci` (the first with the `lsp` command) and of the
+- Version **14.2.2 or later** of `security-review-ci` (the first with the `lsp` command) and of the
   Controller server (filter by branch, `/ui/findings/<id>` page, **Sign in**). With an older
   Controller server, the findings of every branch are shown and only a personal `ci` token works.
 
@@ -115,12 +116,16 @@ In **Settings** (search `Security Review`) or in the `settings.json` of the work
 
 | Symptom | Cause | Fix |
 |---|---|---|
-| `secreview: not started`, "cannot start the server" | `security-review-ci` not found, or a version without the `lsp` command | Install `uv` or `security-review-ci` 14.3.0 or later, or set **Server path** |
+| `secreview: not started`, "cannot start the server" | `security-review-ci` not found, or a version without the `lsp` command | Install `uv` or `security-review-ci` 14.2.2 or later, or set **Server path** |
 | "security-review-ci ... is older than ..." | The language server is older than the extension expects | `uv tool upgrade security-review-ci`, or update the environment of **Server path** |
 | `secreview: !` | Controller server unreachable, URL refused (HTTP to a remote host) or token refused (401) | Read the logs; check **Controller server URL**; run **Set token** or **Sign in** again |
 | No finding, `secreview: 0` | Wrong project, no report on this branch nor on the fallback branch, or **Minimum severity** too high | Check **Project** and the tooltip (branch shown); open the project in the web interface |
-| **Sign in** fails | The OAuth login of the MCP clients is off, or the Controller server is older than 14.3.0 | Use a personal `ci` token, or ask the administrator ([OAuth login, editors](../advanced/mcp-oauth.md#editors-ide-scope)) |
+| **Sign in** fails | The OAuth login of the MCP clients is off, or the Controller server is older than 14.2.2 | Use a personal `ci` token, or ask the administrator ([OAuth login, editors](../advanced/mcp-oauth.md#editors-ide-scope)) |
 | Nothing after a save | **Scan on save** is off, the file is outside the workspace, ignored by git, of an unsupported type or too large, or the Controller server is busy (scans paused for the time it asks) | Turn on **Scan on save**, or run **Security Review: Scan current file** |
+
+A problem with the extension or the plugin themselves is reported in the
+[cyr-ius/security-review-ide issues](https://github.com/cyr-ius/security-review-ide/issues);
+a problem with the findings, the scan or the Controller server in those of Security Review.
 
 ## What leaves the workstation
 

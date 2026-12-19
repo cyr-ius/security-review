@@ -1,10 +1,9 @@
 ---
 name: Release Please
 
-# Same flow as the shared cyr-ius/.github web-release-please workflow, inlined to read the
-# outputs of each component: the root release (PyPI and Docker, dispatch of publish.yml, merge
-# of master into dev) and the IDE components (dispatch of publish-ide.yml). Each action reads
-# only the outputs of its own component.
+# Same flow as the shared cyr-ius/.github web-release-please workflow, inlined: release PR,
+# dispatch of publish.yml (PyPI and Docker) and merge of master into dev. The IDE extensions
+# are released from their own repository, cyr-ius/security-review-ide.
 on:
   push:
     branches: [master]
@@ -18,16 +17,10 @@ jobs:
       contents: write
       pull-requests: write
     outputs:
-      # Root component: unprefixed outputs
       release_created: ${{ steps.release.outputs.release_created }}
       tag_name: ${{ steps.release.outputs.tag_name }}
-      # Other components: outputs prefixed with their path
-      vscode_release_created: ${{ steps.release.outputs['ide/vscode--release_created'] }}
-      vscode_tag_name: ${{ steps.release.outputs['ide/vscode--tag_name'] }}
-      intellij_release_created: ${{ steps.release.outputs['ide/intellij--release_created'] }}
-      intellij_tag_name: ${{ steps.release.outputs['ide/intellij--tag_name'] }}
     steps:
-      - uses: googleapis/release-please-action@45996ed1f6d02564a971a2fa1b5860e934307cf7 # v5.0.0
+      - uses: googleapis/release-please-action@551209b7dd10cb61b2fbcdce28aa097d1e689759 # v5.0.3
         id: release
 
   # A tag pushed with the workflow token triggers no workflow: dispatch it. A job of its own,
@@ -46,40 +39,10 @@ jobs:
           TAG: ${{ needs.release-please.outputs.tag_name }}
         run: gh workflow run publish.yml --repo "$GITHUB_REPOSITORY" --ref "$TAG" -f target=pypi
 
-  publish-vscode:
-    needs: release-please
-    if: needs.release-please.outputs.vscode_release_created == 'true'
-    runs-on: ubuntu-latest
-    permissions:
-      actions: write
-    steps:
-      - name: Publish the VS Code extension
-        env:
-          GH_TOKEN: ${{ github.token }}
-          TAG: ${{ needs.release-please.outputs.vscode_tag_name }}
-        run: gh workflow run publish-ide.yml --repo "$GITHUB_REPOSITORY" --ref "$TAG" -f component=vscode -f "tag=$TAG"
-
-  publish-intellij:
-    needs: release-please
-    if: needs.release-please.outputs.intellij_release_created == 'true'
-    runs-on: ubuntu-latest
-    permissions:
-      actions: write
-    steps:
-      - name: Publish the IntelliJ plugin
-        env:
-          GH_TOKEN: ${{ github.token }}
-          TAG: ${{ needs.release-please.outputs.intellij_tag_name }}
-        run: gh workflow run publish-ide.yml --repo "$GITHUB_REPOSITORY" --ref "$TAG" -f component=intellij -f "tag=$TAG"
-
-  # Bring the release commit (CHANGELOG.md, versions) back to the development branch: for any
-  # release (the root one or an IDE component), as each release commit changes master
+  # Bring the release commit (CHANGELOG.md, versions) back to the development branch
   sync-dev:
     needs: release-please
-    if: >-
-      needs.release-please.outputs.release_created == 'true' ||
-      needs.release-please.outputs.vscode_release_created == 'true' ||
-      needs.release-please.outputs.intellij_release_created == 'true'
+    if: needs.release-please.outputs.release_created == 'true'
     runs-on: ubuntu-latest
     permissions:
       contents: write

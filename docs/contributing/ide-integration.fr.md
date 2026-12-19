@@ -349,7 +349,9 @@ Choix faits à l'implémentation côté LSP (`ci_client/oauth.py`) :
 
 ## Les enveloppes
 
-### Extension VS Code (`ide/vscode/`)
+Toutes deux sont dans le dépôt [cyr-ius/security-review-ide](https://github.com/cyr-ius/security-review-ide).
+
+### Extension VS Code (`vscode/`)
 
 - TypeScript, `vscode-languageclient`, lockfile npm, Dependabot.
 - Lance `security-review-ci lsp` : chemin configuré, sinon
@@ -361,7 +363,7 @@ Choix faits à l'implémentation côté LSP (`ci_client/oauth.py`) :
 - Barre d'état : résultat du gate du projet (`GET /api/v1/ci/gate`).
 - Publiée sur le Marketplace de VS Code.
 
-### Plugin IntelliJ (`ide/intellij/`)
+### Plugin IntelliJ (`intellij/`)
 
 - Kotlin, Gradle, IntelliJ Platform Gradle Plugin, vérification par le Plugin Verifier.
 - Client LSP : l'API LSP de la plateforme, ou le plugin LSP4IJ s'il faut couvrir les éditions
@@ -386,8 +388,9 @@ Choix faits à l'implémentation côté LSP (`ci_client/oauth.py`) :
 ## Versions et publication
 
 - Le serveur LSP suit la version du paquet Python et du client `security-review-ci`.
-- L'extension et le plugin ont chacun un composant Release Please, avec sa version : une
-  correction de l'enveloppe ne publie pas le paquet Python.
+- L'extension et le plugin sont publiés depuis leur propre dépôt, chacun avec son composant
+  Release Please et sa version : une correction de l'enveloppe ne publie pas le paquet Python.
+  Leur publication refuse une version minimale du serveur absente de PyPI.
 - L'enveloppe vérifie la version du serveur LSP (`serverInfo.version` dans la réponse à
   `initialize`) et propose une mise à jour sous la version minimale.
 - Nouveaux workflows : construction et tests sur PR ; publication sur le tag du composant
