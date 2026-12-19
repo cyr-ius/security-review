@@ -34,6 +34,8 @@ exists exactly when the change was committed.
 | `project.autojoin_changed` | A user with `users.manage` [blocks or allows again the autojoin](../usage/projects.md#blocking-the-autojoin) of a project (`blocked` in the details) |
 | `project.renamed` | A user with `projects.delete` [renames a project](../usage/projects.md#renaming-a-project) (previous name, counts of reports, findings and tokens, OIDC mappings changed in the details); the events of the old name keep it |
 | `project.deleted` | A user with `projects.delete` [deletes a project](../usage/projects.md#deleting-a-project) (counts of reports, findings, members and tokens, OIDC mappings changed in the details) |
+| `policy.created`, `policy.updated`, `policy.deleted` | A user with `policies.manage` creates, changes (the rules before and after in the details) or deletes a [security policy](../review/policies.md) |
+| `project.policy_changed` | A user with `policies.manage` assigns a security policy to a project, or goes back to the default policy ([policy of a project](../usage/projects.md#security-policy)) |
 | `user.roles_changed` | An administrator replaces the roles of an account (added and removed role ids); a login keeps the OIDC claims of the last holder of `users.manage` (actor `oidc`). Events of older versions (`roles`: `role` or `role:project,project`, former direct roles) stay in the history |
 | `user.projects_changed` | An administrator replaces the projects of an account (or its permissions on every project), or the [members](../usage/projects.md#members) of a project, or a project request adds a project with its reading and writing (`project=permissions` of each project, projects removed) |
 | `user.login` | A web user logs in (method `password` or `oidc`, address) |

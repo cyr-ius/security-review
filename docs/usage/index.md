@@ -90,6 +90,7 @@ A page is missing? You do not hold its permission: ask an administrator (see
 
 | Page | What for |
 |---|---|
+| **Security policies** | The [security policies](../review/policies.md) the gate applies (code and dependencies), with `policies.manage` |
 | **Rules** | The rules of the code scan, one tab per engine: **Pattern rules** ([rules](../review/rules.md)) and **OpenGrep rules**, with the rules proposed by the agents ([OpenGrep](../review/analysis/opengrep.md#managing-rules-from-the-web-interface)) |
 | **Checklists** | The check items followed by the agents ([checklists](../review/checklists.md)) |
 | **Standards** | The development standards given to the AI assistants ([standards](../review/standards.md)) |

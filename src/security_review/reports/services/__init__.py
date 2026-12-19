@@ -30,11 +30,11 @@ from .findings import (  # noqa: F401
     project_posture,
 )
 from .persistence import (  # noqa: F401
-    count_blocking,
     get_report,
     list_reports,
     prune_empty_reports,
     save_report,
+    scan_verdict,
 )
 from .scope import (  # noqa: F401
     check_finding_scope,

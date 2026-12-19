@@ -86,12 +86,12 @@ Without arguments, `security-review-ci` prints its help and exits with code `2`.
 
 | Command | Role | Page |
 |---|---|---|
-| `gate --project P [--fail-on SEV] [--report-id N]` | Deployment gate through the REST API | [Pipeline client](../advanced/architecture/ci.md) |
+| `gate --project P [--fail-on SEV] [--report-id N]` | Deployment gate through the REST API, on the [security policy](../review/policies.md) of the project; `--fail-on`: lowest blocking severity, on top of the security policy of the project (default: the policy alone; `high` without a policy) | [Pipeline client](../advanced/architecture/ci.md) |
 | `sarif --project P [--include-resolved] [--branch B] [-o FILE]` | SARIF 2.1.0 export through the REST API; `--branch` keeps only the findings of the reports of that branch | [SARIF](../advanced/reports/sarif.md) |
 | `trend --project P [--days N] [--granularity G] [--format markdown\|json]` | Trend report through the REST API | [Trends](../advanced/architecture/ci.md#trend-report) |
 | `lsp` | Language server of the editors (stdio, `--stdio` accepted and ignored; address in `SECREVIEW_CONTROLLER_URL`, token in `SECREVIEW_CI_TOKEN`); started by the VS Code extension and the IntelliJ plugin | [Editors](../getting-started/ide.md) |
-| `scan-code [PATH] --project P [--exclude GLOB …] [--max-file-bytes N] [--no-git] [--fail-on SEV] [--format text\|json\|sarif\|summary\|github\|gitlab] [-o FILE] [--save]` | Reads the files of the repository and has the Controller server scan them with its rules; `--save` stores a report; `summary` prints only the counts and the files and rules with the most matches (for an AI agent); `github` prints GitHub Actions annotations, `gitlab` a GitLab Code Quality report | [Whole codebase analysis](../review/analysis/code-scan.md) |
-| `scan-deps FILE\|DIR… --project P [--exclude GLOB …] [--no-git] [--fail-on SEV] [--format text\|json] [--require-database] [--skip-unconfigured] [--save]` | Sends manifests, lockfiles or CycloneDX SBOMs to the Controller server, which checks them against its advisory database; a directory (`.`) is searched for them like `scan-code` lists its files; `--save` stores a report; `--skip-unconfigured` exits successfully even if the Controller server is unreachable | [Dependencies](../review/analysis/dependencies.md#scan-in-a-pipeline-security-review-ci-scan-deps) |
+| `scan-code [PATH] --project P [--exclude GLOB …] [--max-file-bytes N] [--no-git] [--fail-on SEV] [--format text\|json\|sarif\|summary\|github\|gitlab] [-o FILE] [--save]` | Reads the files of the repository (`--fail-on`: same as `gate`) and has the Controller server scan them with its rules; `--save` stores a report; `summary` prints only the counts and the files and rules with the most matches (for an AI agent); `github` prints GitHub Actions annotations, `gitlab` a GitLab Code Quality report | [Whole codebase analysis](../review/analysis/code-scan.md) |
+| `scan-deps FILE\|DIR… --project P [--exclude GLOB …] [--no-git] [--fail-on SEV] [--format text\|json] [--require-database] [--skip-unconfigured] [--save]` | Sends manifests, lockfiles or CycloneDX SBOMs (`--fail-on`: same as `gate`) to the Controller server, which checks them against its advisory database; a directory (`.`) is searched for them like `scan-code` lists its files; `--save` stores a report; `--skip-unconfigured` exits successfully even if the Controller server is unreachable | [Dependencies](../review/analysis/dependencies.md#scan-in-a-pipeline-security-review-ci-scan-deps) |
 | `report FILE\|- --project P [--fail-on SEV] [--repository URL] [--branch B] [--commit SHA] [--author USER]` | Stores a whole review written as JSON by an agent without MCP (summary, findings, checklist results, scan leads): the equivalent of `save_security_report`; `--fail-on` exits with `1` when the review holds a finding of that severity or above | [Agent Skill](../advanced/agent-skill.md#recording-the-review) |
 | `guard [--agent claude\|copilot\|codex]` | Hook of the coding agent before a tool call: reads the event on stdin, scans the files read by the call with the `AI-*` rules, offline, and writes the decision (refuse hidden text, ask about text addressed to an assistant); never contacts the Controller server; always exits with `0` | [Read guard](../review/analysis/read-guard.md) |
 
@@ -110,7 +110,7 @@ The check commands (`security-review-ci gate`, `scan-code` and `scan-deps`, `db 
 | Code | Meaning |
 |---|---|
 | `0` | Passes |
-| `1` | Blocked: at least one finding reaches the `--fail-on` threshold (or, for `db status`, schema not up to date) |
+| `1` | Blocked: at least one finding reaches the `--fail-on` threshold or breaks the security policy (or, for `db status`, schema not up to date) |
 | `2` | Error (project or report not found, unreadable file, schema to migrate…) |
 
 The administration commands (`token`, `rules`, `advisories`, `db upgrade`,

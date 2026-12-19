@@ -143,7 +143,7 @@ message de toute autre erreur lui est masqué.
 | Outil | Type | Paramètres | Renvoie |
 |---|---|---|---|
 | `get_project_security_posture` | lecture seule | `project` | Findings ouverts par sévérité, pire sévérité ouverte et total, tous deux sans les findings `info`, comptés dans `open_observations` |
-| `check_project_gate` | lecture seule | `project`, `fail_on` (`high` par défaut), `report_id` (facultatif) | `passed` faux tant qu'un finding ouvert atteint `fail_on` ([gate](../../review/gate.md)) |
+| `check_project_gate` | lecture seule | `project`, `fail_on` (facultatif), `report_id` (facultatif) | `passed` faux tant qu'un finding ouvert atteint `fail_on` ou enfreint la [politique de sécurité](../../review/policies.md) ; `policy`, `violations` ([gate](../../review/gate.md)) |
 | `export_sarif` | lecture seule | `report_id` **ou** `project`, `include_resolved` (`false` par défaut) | Un journal SARIF 2.1.0 ; pour un projet, chaque finding une fois (dernier rapport) |
 | `get_trend_report` | lecture seule | `project`, `days` (1 à 1 095, `90` par défaut), `granularity` (`day`, `week` par défaut, `month`), `format` | Findings nouveaux et corrigés, stock ouvert, score de risque, MTTR |
 

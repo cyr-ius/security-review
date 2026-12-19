@@ -187,6 +187,7 @@ export type Permission =
   | 'rules.manage'
   | 'standards.read'
   | 'standards.manage'
+  | 'policies.manage'
   | 'tokens.manage'
   | 'settings.manage'
   | 'users.manage'
@@ -403,6 +404,10 @@ export type AuditAction =
   | 'project.joined'
   | 'project.autojoin_changed'
   | 'project.codebase_review_changed'
+  | 'policy.created'
+  | 'policy.updated'
+  | 'policy.deleted'
+  | 'project.policy_changed'
   | 'user.roles_changed'
   | 'user.projects_changed'
   | 'oidc.mappings_changed'
@@ -462,6 +467,10 @@ export const AUDIT_ACTIONS: readonly AuditAction[] = [
   'project.joined',
   'project.autojoin_changed',
   'project.codebase_review_changed',
+  'policy.created',
+  'policy.updated',
+  'policy.deleted',
+  'project.policy_changed',
   'user.roles_changed',
   'user.projects_changed',
   'oidc.mappings_changed',
@@ -1569,4 +1578,53 @@ export interface AgentActivity {
   processing_fragments: number;
   /** All its requests by family (absent from an MCP server of an earlier version). */
   processing?: Processing;
+}
+
+/** Open findings tolerated, or days they may stay open, by severity (null: no limit). */
+export type SeverityLimits = Record<Severity, number | null>;
+
+/** Limits of one dimension of a security policy: the code or the dependencies. */
+export interface DimensionRules {
+  /** Open findings tolerated per severity (0: none, null: no limit, at most 1000000). */
+  max_open: SeverityLimits;
+  /** Days a finding may stay open (1 to 3650, null: no deadline). */
+  max_age_days: SeverityLimits;
+}
+
+/** Rules of a security policy; a matching open finding of a blocked list always blocks. */
+export interface PolicyRules {
+  code: DimensionRules;
+  dependencies: DimensionRules;
+  blocked_categories: string[];
+  blocked_cwes: string[];
+  blocked_rule_ids: string[];
+}
+
+/** GET /api/v1/policies: the risk a project may carry before its gate fails. */
+export interface SecurityPolicy {
+  id: number;
+  name: string;
+  description: string;
+  is_default: boolean;
+  rules: PolicyRules;
+  projects: string[];
+  created_at: string;
+  created_by: string | null;
+  updated_at: string;
+  updated_by: string | null;
+}
+
+/** Body of POST and PUT /api/v1/policies. */
+export interface SecurityPolicyWrite {
+  name: string;
+  description: string;
+  is_default: boolean;
+  rules: PolicyRules;
+}
+
+/** GET /api/v1/projects/{project}/policy (assigned false: the default policy, or none). */
+export interface ProjectPolicy {
+  project: string;
+  assigned: boolean;
+  policy: SecurityPolicy | null;
 }

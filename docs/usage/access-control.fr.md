@@ -27,6 +27,7 @@ gardent un rôle fixe ([jetons](tokens.md)).
 | `settings.manage` | Modifier les réglages généraux, le proxy sortant et la base OSV ; lister et révoquer les moteurs de scan | |
 | `users.manage` | Gérer les utilisateurs et leurs rôles, les rôles, les correspondances OIDC et la connexion OIDC | |
 | `audit.read` | Lire le journal d'audit | |
+| `policies.manage` | Créer les [politiques de sécurité](../review/policies.md) et les affecter aux projets | |
 | `projects.create` | [Créer un projet](projects.md#creation-dun-projet) et valider les projets demandés par les agents | |
 | `projects.delete` | [Supprimer un projet](projects.md#suppression-dun-projet) ou [le renommer](projects.md#renommage-dun-projet) | |
 | `projects.autojoin` | [Rejoindre un projet existant](projects.md#rejoindre-un-projet) aussitôt, avec `reports.read` et `reports.write`, quand l'agent le demande, sauf si [son adhésion automatique est bloquée](projects.md#blocage-de-ladhesion-automatique) | |

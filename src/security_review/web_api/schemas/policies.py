@@ -1,0 +1,75 @@
+"""Schemas of the security policies (see reports.policies) and of the gate verdicts."""
+
+from typing import Literal
+
+from pydantic import BaseModel, Field
+
+from ...reports.policies import (
+    MAX_DESCRIPTION_CHARS,
+    MAX_NAME_CHARS,
+    Dimension,
+    PolicyRules,
+)
+from ...storage.models import Severity
+
+
+class PolicyRef(BaseModel):
+    """The policy that judged a gate or a scan."""
+
+    id: int
+    name: str
+
+
+class PolicyViolation(BaseModel):
+    """One rule of the policy (or the ``fail_on`` threshold) that the open findings break."""
+
+    rule: Literal[
+        "fail_on", "max_open", "max_age", "blocked_category", "blocked_cwe", "blocked_rule"
+    ]
+    dimension: Dimension | None
+    severity: Severity | None
+    # max_open: findings tolerated; max_age: days
+    limit: int | None
+    # blocked_*: the category, CWE or rule id
+    value: str | None
+    # Findings that break the rule
+    count: int
+    message: str
+
+
+class SecurityPolicy(BaseModel):
+    """A security policy, with the projects given it."""
+
+    id: int
+    name: str
+    description: str
+    is_default: bool
+    rules: PolicyRules
+    projects: list[str]
+    created_at: str
+    created_by: str | None
+    updated_at: str
+    updated_by: str | None
+
+
+class SecurityPolicyWrite(BaseModel):
+    """Creation or replacement of a security policy."""
+
+    name: str = Field(min_length=1, max_length=MAX_NAME_CHARS)
+    description: str = Field(default="", max_length=MAX_DESCRIPTION_CHARS)
+    is_default: bool = False
+    rules: PolicyRules = Field(default_factory=PolicyRules)
+
+
+class ProjectPolicy(BaseModel):
+    """Policy of a project: its own (``assigned``), else the default one, else none."""
+
+    project: str
+    assigned: bool
+    policy: SecurityPolicy | None
+
+
+class ProjectPolicyUpdate(BaseModel):
+    """Policy given to a project (None: the default one)."""
+
+    policy_id: int | None = Field(default=None, ge=1)

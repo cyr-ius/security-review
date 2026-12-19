@@ -92,6 +92,10 @@ export const audit = defineMessages({
     'audit.syslogMissing': 'Enter the address of the syslog server.',
     'audit.syslogSaved': 'Syslog forwarding saved.',
     'audit.syslogLoadError': 'Could not load the syslog settings.',
+    'audit.action.policy.created': 'Policy created',
+    'audit.action.policy.updated': 'Policy changed',
+    'audit.action.policy.deleted': 'Policy deleted',
+    'audit.action.project.policy_changed': 'Policy of a project changed',
   },
   fr: {
     'audit.subtitle':
@@ -184,6 +188,10 @@ export const audit = defineMessages({
     'audit.syslogMissing': 'Saisissez l’adresse du serveur syslog.',
     'audit.syslogSaved': 'Envoi syslog enregistré.',
     'audit.syslogLoadError': 'Impossible de charger les réglages syslog.',
+    'audit.action.policy.created': 'Politique créée',
+    'audit.action.policy.updated': 'Politique modifiée',
+    'audit.action.policy.deleted': 'Politique supprimée',
+    'audit.action.project.policy_changed': "Politique d'un projet modifiée",
   },
   es: {
     'audit.subtitle':
@@ -276,5 +284,9 @@ export const audit = defineMessages({
     'audit.syslogMissing': 'Introduzca la dirección del servidor syslog.',
     'audit.syslogSaved': 'Envío a syslog guardado.',
     'audit.syslogLoadError': 'No se pudo cargar la configuración de syslog.',
+    'audit.action.policy.created': 'Política creada',
+    'audit.action.policy.updated': 'Política modificada',
+    'audit.action.policy.deleted': 'Política eliminada',
+    'audit.action.project.policy_changed': 'Política de un proyecto modificada',
   },
 });

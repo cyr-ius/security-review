@@ -61,10 +61,12 @@ router = APIRouter(prefix="/api/v1/ci", tags=["ci"], dependencies=[Depends(pipel
 async def ci_gate(
     project: ProjectQuery,
     identity: PipelineIdentity,
-    fail_on: Severity = Severity.HIGH,
+    fail_on: Severity | None = None,
     report_id: Annotated[int | None, Query(ge=1)] = None,
 ) -> GateResult:
-    """Security gate of a project: ``passed`` is false while open findings reach ``fail_on``.
+    """Security gate of a project: ``passed`` is false while its open findings break its
+    security policy or reach ``fail_on``, which can only make the policy stricter (without a
+    policy nor ``fail_on``: high).
 
     ``report_id`` judges one report of the project only.
     """
@@ -135,9 +137,10 @@ async def _ticket_use(request: Request, kind: scan_tickets.Kind) -> AsyncIterato
         raise
 
 
-def _verdict(blocking: int, request: CodeScanRequest | DependencyScanRequest) -> dict:
-    """Verdict fields of a scan answer."""
-    return {"fail_on": request.fail_on, "blocked": blocking > 0, "blocking_findings": blocking}
+def _verdict(findings: list, request: CodeScanRequest | DependencyScanRequest) -> dict:
+    """Verdict fields of a scan answer: its findings judged by the security policy of the
+    project and the ``fail_on`` threshold of the request (see services.scan_verdict)."""
+    return services.scan_verdict(request.project, findings, request.fail_on)
 
 
 def _ticket_id(request: Request) -> str | None:
@@ -175,8 +178,8 @@ def _code_scan(
             **fields,
         )
     log = codescan.to_sarif(result, request.project, saved, **fields) if request.sarif else None
-    blocking = codescan.blocking_count(result, request.fail_on, request.project)
-    return result | _verdict(blocking, request) | {"saved_report": saved, "sarif": log}
+    verdict = _verdict(codescan.to_findings(result), request)
+    return result | verdict | {"saved_report": saved, "sarif": log}
 
 
 def _dependency_scan(
@@ -199,9 +202,9 @@ def _dependency_scan(
             submitted_by=client,
             review_group=group,
         )
-    blocking = depscan.blocking_count(results, request.fail_on, request.project)
+    verdict = _verdict([f for r in results for f in depscan.to_findings(r)], request)
     slim = [{k: v for k, v in r.items() if k != "components"} for r in results]
-    return _verdict(blocking, request) | {"saved_report": saved, "files": slim}
+    return verdict | {"saved_report": saved, "files": slim}
 
 
 @router.post("/scan/code")

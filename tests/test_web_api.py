@@ -4009,3 +4009,49 @@ def test_ide_routes_read_the_open_findings_of_a_branch_and_scan_without_saving(
     for role in ("mcp", "ci", "metrics"):
         refused = secured.post("/api/v1/ide/scan", json=body, headers=auth(role))
         assert refused.status_code == 403, role
+
+
+# ── Security policies ────────────────────────────────────────────────────────
+
+
+def test_security_policies_are_managed_by_web_users_and_judge_the_ci_scans(
+    accounts, reports, ci_token
+):
+    governor = access_control.create_role("Governor", ["policies.manage"])
+    make_user("gina", USER_PASSWORD, role_ids=[governor["id"]])
+    make_user("rita", USER_PASSWORD, "reader")
+    headers, reader = session_headers(accounts, "gina"), session_headers(accounts, "rita")
+    body = {"name": "No secrets", "rules": {"blocked_categories": ["secret"]}}
+
+    assert accounts.post("/api/v1/policies", json=body, headers=reader).status_code == 403
+    assert accounts.post("/api/v1/policies", json=body, headers=auth("admin")).status_code == 403
+    created = accounts.post("/api/v1/policies", json=body, headers=headers)
+    assert created.status_code == 201, created.text
+    policy_id = created.json()["id"]
+    assert accounts.post("/api/v1/policies", json=body, headers=headers).status_code == 409
+    bad = body | {"name": "Bad", "rules": {"code": {"max_open": {"high": -1}}}}
+    assert accounts.post("/api/v1/policies", json=bad, headers=headers).status_code == 422
+
+    url = "/api/v1/projects/shop-api/policy"
+    assert accounts.put(url, json={"policy_id": policy_id}, headers=reader).status_code == 403
+    assert accounts.put(url, json={"policy_id": 999}, headers=headers).status_code == 404
+    changed = accounts.put(url, json={"policy_id": policy_id}, headers=headers)
+    assert (changed.status_code, changed.json()["assigned"]) == (200, True)
+    seen = accounts.get(url, headers=reader).json()
+    assert seen["policy"]["name"] == "No secrets"
+    listed = accounts.get("/api/v1/policies", headers=headers).json()
+    assert listed[0]["projects"] == ["shop-api"]
+    actions = [event["action"] for event in audit.list_events(limit=50)["events"]]
+    assert {"policy.created", "project.policy_changed"} <= set(actions)
+
+    # The policy replaces the default threshold: the hard-coded secret blocks, by its category
+    scan = accounts.post("/api/v1/ci/scan/code", json=code_scan_body(), headers=auth("ci"))
+    result = scan.json()
+    assert (result["blocked"], result["fail_on"], result["policy"]["name"]) == (
+        True,
+        None,
+        "No secrets",
+    )
+    assert [v["rule"] for v in result["violations"]] == ["blocked_category"]
+    gate = accounts.get("/api/v1/ci/gate?project=shop-api", headers=auth("ci")).json()
+    assert (gate["passed"], gate["policy"]["id"], gate["violations"]) == (True, policy_id, [])

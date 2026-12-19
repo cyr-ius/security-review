@@ -27,6 +27,7 @@ machines keep a fixed role ([tokens](tokens.md)).
 | `settings.manage` | Change the general settings, the outgoing proxy and the OSV database; list and revoke the scan engines | |
 | `users.manage` | Manage the users and their roles, the roles, the OIDC mappings and the OIDC login | |
 | `audit.read` | Read the audit log | |
+| `policies.manage` | Create the [security policies](../review/policies.md) and assign them to the projects | |
 | `projects.create` | [Create a project](projects.md#creating-a-project) and approve the projects requested by the agents | |
 | `projects.delete` | [Delete a project](projects.md#deleting-a-project) or [rename it](projects.md#renaming-a-project) | |
 | `projects.autojoin` | [Join an existing project](projects.md#joining-a-project) at once, with `reports.read` and `reports.write`, when the agent requests it, unless [its autojoin is blocked](projects.md#blocking-the-autojoin) | |

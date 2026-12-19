@@ -23,6 +23,7 @@ from ...storage.models import (
     utcnow,
 )
 from ...storage.project_names import normalize_project
+from .. import policies
 from .core import (
     DISMISSAL_EXPIRY_WARNING,
     NotFoundError,
@@ -247,24 +248,38 @@ def render_findings_markdown(
     return "\n".join(lines) + "\n"
 
 
+def _gate_threshold(fail_on: Severity | None, rules: policies.PolicyRules | None) -> int:
+    """Rank of the lowest severity whose dismissals may block the gate again when they expire:
+    that of ``fail_on`` or of the lowest severity the policy limits (every severity when the
+    policy limits none but blocks categories, CWEs or rules)."""
+    ranks = [SEVERITY_RANK[fail_on]] if fail_on is not None else []
+    if rules is not None:
+        lowest = policies.lowest_limited_severity(rules)
+        ranks.append(SEVERITY_RANK[lowest] if lowest is not None else 0)
+    return min(ranks) if ranks else SEVERITY_RANK[Severity.HIGH]
+
+
 def evaluate_gate(
     project: str,
-    fail_on: Severity = Severity.HIGH,
+    fail_on: Severity | None = None,
     report_id: int | None = None,
     branch: str | None = None,
 ) -> dict:
     """Decide whether a project (or one report) passes a security gate.
 
-    The gate fails when at least one finding with status ``open`` has a severity greater than
-    or equal to ``fail_on``. A triager unblocks it by marking findings ``fixed``, ``accepted``
-    or ``false_positive``; an expired acceptance or false positive blocks again. For the whole
+    The gate applies the security policy of the project (see reports.policies): its own, else
+    the default one. ``fail_on`` adds a severity threshold: at least one open finding at or
+    above it fails the gate. It can only make the policy stricter; without a policy nor
+    ``fail_on``, the threshold is ``high``. ``violations`` names each rule the open findings
+    break. A triager unblocks the gate by marking findings ``fixed``, ``accepted`` or
+    ``false_positive``; an expired acceptance or false positive blocks again. For the whole
     project, an issue reported again by a later report counts once (its latest occurrence).
-    ``expiring_soon`` counts the decisions at or above ``fail_on`` that expire within
-    DISMISSAL_EXPIRY_WARNING: the findings that will block again unless decided anew.
+    ``expiring_soon`` counts the decisions that may block (see _gate_threshold) and expire
+    within DISMISSAL_EXPIRY_WARNING: the findings that will block again unless decided anew.
 
     Args:
         project: Project name.
-        fail_on: Lowest severity that blocks (default: high).
+        fail_on: Lowest severity that blocks, on top of the policy (None: the policy alone).
         report_id: Restrict the check to one report (it must belong to the project).
         branch: Restrict the check to the reports of that branch (whole project only).
 
@@ -273,12 +288,24 @@ def evaluate_gate(
         ValueError: If the report belongs to another project.
     """
     project = normalize_project(project)
-    threshold = SEVERITY_RANK[fail_on]
+    now = utcnow()
     with session_scope() as session:
+        applied = policies.applied_policy(session, project)
+        reference, rules = applied if applied is not None else (None, None)
+        if rules is None and fail_on is None:
+            fail_on = Severity.HIGH
         statement = (
-            select(Finding.severity, func.count())
+            select(
+                Finding.id,
+                Finding.severity,
+                Finding.category,
+                Finding.cwe,
+                Finding.rule_id,
+                Finding.first_seen_at,
+                SecurityReport.created_at,
+            )
             .join(SecurityReport, col(SecurityReport.id) == col(Finding.report_id))
-            .where(SecurityReport.project == project, _status_is(FindingStatus.OPEN))
+            .where(SecurityReport.project == project, _status_is(FindingStatus.OPEN, now))
         )
         if report_id is not None:
             report = session.get(SecurityReport, report_id)
@@ -291,7 +318,13 @@ def evaluate_gate(
             statement = statement.where(_current())
         if branch is not None:
             statement = statement.where(SecurityReport.branch == branch)
-        rows = session.exec(statement.group_by(Finding.severity)).all()  # type: ignore[arg-type]
+        items = [
+            policies.PolicyItem(key, severity, category, cwe, rule_id, first_seen or created)
+            for key, severity, category, cwe, rule_id, first_seen, created in session.exec(
+                statement
+            ).all()
+        ]
+        threshold = _gate_threshold(fail_on, rules)
         ranked = [s for s in Severity if SEVERITY_RANK[s] >= threshold]
         expiring = (
             select(func.count())
@@ -299,7 +332,7 @@ def evaluate_gate(
             .join(SecurityReport, col(SecurityReport.id) == col(Finding.report_id))
             .where(
                 SecurityReport.project == project,
-                _expiring_dismissal(utcnow()),
+                _expiring_dismissal(now),
                 col(Finding.severity).in_(ranked),
             )
         )
@@ -312,21 +345,16 @@ def evaluate_gate(
             expiring = expiring.where(SecurityReport.branch == branch)
         expiring_soon = session.exec(expiring).one()
 
-    open_by_severity = {severity.value: 0 for severity in Severity}
-    for severity, number in rows:
-        open_by_severity[severity.value] = number
-    blocking = sum(
-        number
-        for name, number in open_by_severity.items()
-        if SEVERITY_RANK[Severity(name)] >= threshold
-    )
+    violations, blocking = policies.evaluate(rules, items, fail_on, now)
     return {
         "project": project,
         "report_id": report_id,
-        "fail_on": fail_on.value,
-        "passed": blocking == 0,
-        "blocking_findings": blocking,
-        "open_findings_by_severity": open_by_severity,
+        "fail_on": fail_on.value if fail_on is not None else None,
+        "policy": reference,
+        "passed": not blocking,
+        "blocking_findings": len(blocking),
+        "violations": violations,
+        "open_findings_by_severity": policies.severity_counts(items),
         "expiring_soon": expiring_soon,
         "expiry_warning_days": DISMISSAL_EXPIRY_WARNING.days,
     }

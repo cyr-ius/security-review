@@ -7,11 +7,32 @@ Python 3.14 sur l'agent de build (ni pilote de base, ni SQLModel, ni URL de base
 serveur Controller (`security-review-controller`) n'a aucune commande de pipeline.
 
 ```bash
-security-review-ci gate --project portal --fail-on high
+security-review-ci gate --project portal
 # code de sortie : 0 = passe, 1 = bloqué, 2 = erreur (projet/rapport introuvable, hors du jeton,
 # serveur Controller injoignable, jeton refusé)
-# options : --report-id N pour ne juger qu'un rapport
+# options : --report-id N pour ne juger qu'un rapport, --fail-on SEV pour ajouter un seuil
 ```
+
+La gate applique la [politique de sécurité](policies.md) du projet (la sienne, sinon la politique
+par défaut). `--fail-on` est facultatif : s'il est donné, il s'applique **en plus** de la politique
+et ne peut que rendre la gate plus stricte, jamais plus souple. Sans politique et sans
+`--fail-on`, le seuil reste `high` ; une politique remplace ce seuil par défaut.
+
+## Réponse de la gate
+
+La réponse (`GET /api/v1/ci/gate`, `GET /api/v1/ide/gate`, outil `check_project_gate`) contient
+`passed`, `fail_on` (null s'il n'est pas donné), `policy` (`{id, name}`, ou null sans politique)
+et `violations` : une entrée par règle enfreinte, avec `rule` (`fail_on`, `max_open`, `max_age`,
+`blocked_category`, `blocked_cwe` ou `blocked_rule`), `dimension` (`code`, `dependencies` ou
+null), `severity`, `limit`, `value`, `count` et un `message` lisible. La commande affiche :
+
+```text
+RESULT: BLOCKED (3 finding(s), policy Production)
+  - code: 2 open critical finding(s), limit 0
+  - …
+```
+
+ou `RESULT: OK`. Le verdict de `scan-code` et de `scan-deps` suit la même politique.
 
 Le client, son installation, le jeton `ci` et des exemples de pipeline pour GitHub Actions,
 GitLab CI, Jenkins, Azure Pipelines, Bitbucket Pipelines et CircleCI : voir
