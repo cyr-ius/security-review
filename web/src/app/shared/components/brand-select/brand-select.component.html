@@ -1,0 +1,11 @@
+<select
+  class="form-select form-select-sm"
+  [attr.aria-label]="'brand.label' | t"
+  [title]="'brand.label' | t"
+  (change)="onChange($event)"
+>
+  <!-- [selected] on each option, not [value] on the select: see the language picker -->
+  @for (brand of brands; track brand) {
+    <option [value]="brand" [selected]="brand === service.brand()">{{ names[brand] | t }}</option>
+  }
+</select>

@@ -12,8 +12,7 @@ import { AuthService } from '../core/services/auth.service';
 import { ControllerUrlService } from '../core/services/controller-url.service';
 import { PendingCountsService } from '../core/services/pending-counts.service';
 import { ThemeService } from '../core/services/theme.service';
-import { LanguageSelectComponent } from '../shared/components/language-select/language-select.component';
-import { ThemeButtonComponent } from '../shared/components/theme-button/theme-button.component';
+import { BrandMarkComponent } from '../shared/components/brand-mark/brand-mark.component';
 import { describeGrants } from '../shared/utils/permission-utils';
 import { scanEngineOutage } from '../shared/utils/scan-engine-outage';
 import { GlobalSearchComponent } from './global-search/global-search.component';
@@ -53,9 +52,8 @@ interface NavItem {
     RouterLink,
     RouterLinkActive,
     TranslatePipe,
-    LanguageSelectComponent,
     SessionExpiredComponent,
-    ThemeButtonComponent,
+    BrandMarkComponent,
   ],
   templateUrl: './layout.component.html',
   styleUrl: './layout.component.css',
@@ -165,6 +163,8 @@ export class LayoutComponent {
 
   /** Sidebar opened in full over the page (small screens, or after the expand button). */
   readonly menuOpen = signal(false);
+  /** User menu of the top bar (My account, log out). */
+  readonly userMenuOpen = signal(false);
 
   /** Large screens: the user reduced the sidebar to its icons (remembered by the browser). */
   readonly collapsed = signal(storedCollapsed());
@@ -312,6 +312,15 @@ export class LayoutComponent {
 
   onEscape(): void {
     this.closeMenu();
+    this.userMenuOpen.set(false);
+  }
+
+  /** Close the user menu of the top bar when the focus leaves it. */
+  onUserMenuFocusOut(event: FocusEvent): void {
+    const menu = event.currentTarget as HTMLElement;
+    if (!menu.contains(event.relatedTarget as Node | null)) {
+      this.userMenuOpen.set(false);
+    }
   }
 
   async logout(): Promise<void> {

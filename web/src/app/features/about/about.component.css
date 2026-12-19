@@ -1,3 +1,127 @@
-dd a {
+/* Identity banner: the brand surface of the login page */
+.hero {
+  color: var(--app-brand-fg);
+  background: var(--app-brand-bg);
+  box-shadow: var(--app-shadow-lg);
+}
+
+.hero-name {
+  color: var(--app-brand-fg);
+}
+
+.hero-muted,
+.hero-muted:hover {
+  color: var(--app-brand-muted);
+}
+
+a.hero-muted:hover {
+  color: var(--app-brand-accent);
+}
+
+.hero-version {
+  padding: 0.1rem 0.55rem;
+  border: 1px solid rgba(var(--app-brand-glow-rgb), 0.45);
+  border-radius: 999px;
+  font-size: 0.85rem;
+  color: var(--app-brand-accent);
+}
+
+.status-box {
+  min-width: 15rem;
+  padding: 0.75rem 1rem;
+  border: 1px solid rgb(255 255 255 / 12%);
+  border-radius: 0.75rem;
+  background: rgb(255 255 255 / 6%);
+}
+
+.dot {
+  width: 0.6rem;
+  height: 0.6rem;
+  border-radius: 50%;
+}
+
+.dot.up {
+  background: var(--bs-success);
+  box-shadow: 0 0 0 0.2rem rgba(var(--bs-success-rgb), 0.3);
+}
+
+.dot.down {
+  background: var(--bs-danger);
+  box-shadow: 0 0 0 0.2rem rgba(var(--bs-danger-rgb), 0.3);
+}
+
+.spin {
+  display: inline-block;
+  animation: spin 0.8s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* Link tiles */
+.tile {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  padding: 1rem 1.1rem;
+  color: var(--bs-body-color);
+  text-decoration: none;
+  transition:
+    border-color 0.15s,
+    transform 0.15s,
+    box-shadow 0.15s;
+}
+
+a.tile:hover,
+a.tile:focus-visible {
+  border-color: var(--app-accent);
+  box-shadow: var(--app-shadow);
+  transform: translateY(-1px);
+}
+
+.tile-icon {
+  display: inline-grid;
+  place-items: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  margin-bottom: 0.5rem;
+  border-radius: 0.6rem;
+  font-size: 1.1rem;
+  color: var(--app-accent);
+  background: rgba(var(--app-accent-rgb), 0.12);
+}
+
+.tile-title {
+  font-weight: 600;
+}
+
+.tile-sub {
+  font-size: 0.8rem;
+  color: var(--bs-secondary-color);
   overflow-wrap: anywhere;
+}
+
+.tile-out {
+  position: absolute;
+  top: 1rem;
+  right: 1rem;
+  font-size: 0.8rem;
+  color: var(--bs-secondary-color);
+}
+
+.tile.disabled .tile-icon {
+  color: var(--bs-secondary-color);
+  background: var(--bs-tertiary-bg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tile,
+  .spin {
+    transition: none;
+    animation: none;
+  }
 }

@@ -70,7 +70,11 @@ est ouvert sur le poste local et le port 4200 est redirigé automatiquement.
   `app-refresh-button`. Une page dont les données ne changent que par elle-même (réglages,
   règles, rôles) n'a pas de bouton d'actualisation.
 - **Couleurs** : variables Bootstrap (`var(--bs-…)`) ou jetons de `styles.css` (`--app-…`),
-  jamais une couleur écrite dans un composant, pour que les thèmes clair et sombre fonctionnent.
+  jamais une couleur écrite dans un composant, pour que les thèmes clair et sombre fonctionnent,
+  ainsi que les deux identités visuelles : `data-app-brand` sur l'élément racine (`BrandService`)
+  choisit les jetons de l'identité cobalt (`[data-app-brand='cobalt']`, polices embarquées depuis
+  `@fontsource-variable`) ou garde les jetons classiques. Un nouveau jeton reçoit une valeur dans
+  les deux.
 
 ## Traductions de l'interface
 

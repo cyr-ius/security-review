@@ -4,7 +4,8 @@ import { defineMessages } from '../catalog';
 export const layout = defineMessages({
   en: {
     'layout.mainNav': 'Main navigation',
-    'layout.subtitle': 'Supervision console',
+    // Brand tagline under the logo: the same English words in every language
+    'layout.subtitle': 'AI-assisted security code review',
     'layout.sectionSupervision': 'Supervision',
     'layout.sectionReference': 'Reference',
     'layout.sectionAdmin': 'Administration',
@@ -34,7 +35,6 @@ export const layout = defineMessages({
     'layout.logout': 'Log out',
     'layout.expandMenu': 'Expand the menu',
     'layout.collapseMenu': 'Reduce the menu to its icons',
-    'layout.connected': 'Connected',
     'layout.controllerUrlMissing':
       'The public address of the Controller server is not set: the MCP server cannot give the web interface to the clients without a token, and the connectors cannot link to it.',
     'layout.controllerUrlSet': 'Set the address',
@@ -71,10 +71,14 @@ export const layout = defineMessages({
     'theme.light': 'light',
     'theme.dark': 'dark',
     'theme.button': 'Theme: {current}. Switch to {next}',
+    'brand.label': 'Visual identity',
+    'brand.cobalt': 'Cobalt',
+    'brand.classic': 'Classic',
   },
   fr: {
     'layout.mainNav': 'Navigation principale',
-    'layout.subtitle': 'Console de supervision',
+    // Brand tagline under the logo: the same English words in every language
+    'layout.subtitle': 'AI-assisted security code review',
     'layout.sectionSupervision': 'Supervision',
     'layout.sectionReference': 'Référentiel',
     'layout.sectionAdmin': 'Administration',
@@ -104,7 +108,6 @@ export const layout = defineMessages({
     'layout.logout': 'Déconnexion',
     'layout.expandMenu': 'Déplier le menu',
     'layout.collapseMenu': 'Réduire le menu à ses icônes',
-    'layout.connected': 'Connecté',
     'layout.controllerUrlMissing':
       'L’adresse publique du serveur Controller n’est pas définie : le serveur MCP ne peut pas donner l’interface web aux clients sans jeton, ni les connecteurs y renvoyer.',
     'layout.controllerUrlSet': 'Définir l’adresse',
@@ -141,10 +144,14 @@ export const layout = defineMessages({
     'theme.light': 'clair',
     'theme.dark': 'sombre',
     'theme.button': 'Thème : {current}. Passer en {next}',
+    'brand.label': 'Identité visuelle',
+    'brand.cobalt': 'Cobalt',
+    'brand.classic': 'Classique',
   },
   es: {
     'layout.mainNav': 'Navegación principal',
-    'layout.subtitle': 'Consola de supervisión',
+    // Brand tagline under the logo: the same English words in every language
+    'layout.subtitle': 'AI-assisted security code review',
     'layout.sectionSupervision': 'Supervisión',
     'layout.sectionReference': 'Referencias',
     'layout.sectionAdmin': 'Administración',
@@ -175,7 +182,6 @@ export const layout = defineMessages({
     'layout.logout': 'Cerrar sesión',
     'layout.expandMenu': 'Desplegar el menú',
     'layout.collapseMenu': 'Reducir el menú a sus iconos',
-    'layout.connected': 'Conectado',
     'layout.controllerUrlMissing':
       'La dirección pública del servidor Controller no está definida: el servidor MCP no puede dar la interfaz web a los clientes sin token, ni los conectores enlazar con ella.',
     'layout.controllerUrlSet': 'Definir la dirección',
@@ -213,5 +219,8 @@ export const layout = defineMessages({
     'theme.light': 'claro',
     'theme.dark': 'oscuro',
     'theme.button': 'Tema: {current}. Cambiar a {next}',
+    'brand.label': 'Identidad visual',
+    'brand.cobalt': 'Cobalto',
+    'brand.classic': 'Clásica',
   },
 });

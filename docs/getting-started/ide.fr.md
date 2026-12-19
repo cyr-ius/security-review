@@ -13,6 +13,10 @@ coffre du jeton, commandes, barre d'état). Leur code source est dans le dépôt
   branche de fonctionnalité) affiche les findings de la branche de repli, et le message le dit.
 - **Scan à l'enregistrement** (désactivé par défaut) : le fichier enregistré est scanné avec les
   règles du serveur Controller ; rien n'est stocké.
+- **Revue de chaque commit par l'agent** : après un commit, fait dans l'éditeur ou dans un
+  terminal, l'extension confie sa revue de sécurité à votre agent de code, qui suit le prompt
+  `security-review` du [serveur MCP](host.md) et enregistre le rapport (voir
+  [Revue de chaque commit](#revue-de-chaque-commit)).
 - **Texte caché, hors ligne** : les règles `AI-*` de la [garde de lecture](../review/analysis/read-guard.md)
   signalent les caractères cachés et les textes adressés à un assistant pendant la frappe, sans réseau.
 - **Actions rapides** : insérer un commentaire `secreview:ignore <ID>` justifié, ou ouvrir le
@@ -60,6 +64,8 @@ actions dans **Tools > Security Review**.
 | `securityReview.refreshMinutes` | Refresh every (minutes) | Intervalle d'actualisation des findings | `10` |
 | `securityReview.fallbackBranch` | Fallback branch | Branche affichée si la branche courante n'a pas de rapport | branche par défaut du dépôt |
 | `securityReview.serverPath` | Server path | Chemin de `security-review-ci` | `PATH`, puis `uvx` |
+| `securityReview.reviewOnCommit` | Review each commit | `off`, `ask` ou `auto` (voir [Revue de chaque commit](#revue-de-chaque-commit)) | `ask` |
+| `securityReview.reviewAgent` | (aucun) | Agent qui relit les commits : `copilot` (chat de VS Code) ou `claude-code` | `copilot` |
 
 Le jeton n'est jamais un réglage : il reste dans le coffre de l'éditeur.
 
@@ -83,6 +89,30 @@ Dans **Settings** (recherchez `Security Review`) ou dans le `settings.json` de l
 - **MCP server URL** (`securityReview.mcpUrl`) déclare le serveur MCP à VS Code : laissez-le vide
   si votre `.vscode/mcp.json` le déclare déjà (voir [Connexion de l'hôte](host.md)), pour éviter un
   doublon.
+
+## Revue de chaque commit
+
+Après chaque nouveau commit (`commit`, `amend` ou `merge`, lu dans `.git/logs/HEAD` ; un
+checkout, un pull ou un rebase ne déclenche rien), l'extension prépare une demande pour votre
+agent de code : lire le commit avec `git show`, suivre le prompt `security-review` du serveur MCP,
+puis appeler `save_security_report` avec le projet, la branche et le commit. C'est l'agent qui
+fait la revue : le [serveur MCP](host.md) Security Review doit y être configuré.
+
+| Mode | VS Code | IntelliJ |
+|---|---|---|
+| `off` | Rien | Rien |
+| `ask` | Une notification propose **Review** (ouvre l'agent avec la demande) ou **Copy prompt** | Une notification propose **Copy review prompt** |
+| `auto` | L'agent s'ouvre avec la demande à chaque commit | La demande est copiée dans le presse-papiers à chaque commit |
+
+- **`copilot`** : le chat de VS Code s'ouvre en mode agent et la demande est envoyée.
+- **`claude-code`** : l'extension [Claude Code](https://code.claude.com/docs/en/vs-code) s'ouvre
+  avec la demande pré-remplie ; appuyez sur Entrée pour la lancer (le lien de Claude Code ne fait que
+  pré-remplir le prompt). Sans l'extension, la demande est copiée dans le
+  presse-papiers.
+- **IntelliJ** n'a pas d'API pour piloter un agent : collez la demande dans l'agent de votre
+  choix. Le commit est détecté par le plugin Git de l'IDE.
+- La demande ne contient que le SHA du commit et le projet : jamais le message du commit ni un
+  texte du dépôt. Chaque revue consomme les jetons de votre agent : `ask` vous laisse choisir.
 
 ## Authentification
 
@@ -136,6 +166,8 @@ un problème de findings, de scan ou du serveur Controller dans celles de Securi
   contenu du fichier enregistré (un seul fichier, jamais un lien symbolique, sous la limite de
   taille, rien n'est stocké).
 - La détection du texte caché s'exécute en local et n'envoie rien.
+- La revue d'un commit est faite par votre agent de code, avec son serveur MCP : l'extension ne
+  fait qu'ouvrir l'agent, elle n'envoie rien elle-même.
 - **Aucun triage dans l'éditeur** : le statut d'un finding est décidé par une personne dans
   l'[interface web](../usage/triage.md). L'éditeur ne fait qu'y renvoyer.
 

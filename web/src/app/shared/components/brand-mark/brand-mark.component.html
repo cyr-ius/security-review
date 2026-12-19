@@ -1,0 +1,29 @@
+<span class="brand-mark" [class.lg]="large()" [class.on-surface]="onSurface()">
+  @if (service.brand() === 'cobalt') {
+    <svg viewBox="0 0 64 64" focusable="false">
+      <path
+        class="shield"
+        d="M32 4 55 11.5V30c0 14.5-9.5 24.5-23 30C18.5 54.5 9 44.5 9 30V11.5Z"
+        stroke-width="3.2"
+      />
+      <path
+        d="M24 21 16.5 32 24 43M40 21l7.5 11L40 43"
+        fill="none"
+        stroke="var(--app-brand-mark-chevron)"
+        stroke-width="4.5"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+      />
+      <path
+        d="m26.5 32.5 4 4 7-8.5"
+        fill="none"
+        stroke="var(--app-brand-mark-check)"
+        stroke-width="4.5"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+      />
+    </svg>
+  } @else {
+    <i class="bi bi-shield-lock-fill"></i>
+  }
+</span>

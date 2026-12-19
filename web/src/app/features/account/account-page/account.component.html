@@ -120,6 +120,10 @@
       </ul>
     </section>
   </div>
+
+  <div class="col-12">
+    <app-account-preferences />
+  </div>
 </div>
 
 @if (auth.identity()?.auth_source && !auth.identity()?.must_change_password) {

@@ -12,14 +12,17 @@ import { PasswordPolicyComponent } from '../../../shared/components/password-pol
 import { describeGrants } from '../../../shared/utils/permission-utils';
 import { ApiTokensComponent } from '../api-tokens/api-tokens.component';
 import { OAuthGrantsComponent } from '../oauth-grants/oauth-grants.component';
+import { AccountPreferencesComponent } from '../preferences/preferences.component';
 
 /**
  * Account page: who is logged in and, for a web user, the change of its own password (the
- * other sessions of the user end, this tab gets a new session) and its API tokens.
+ * other sessions of the user end, this tab gets a new session), its display preferences
+ * (language, visual identity, theme) and its API tokens.
  */
 @Component({
   selector: 'app-account',
   imports: [
+    AccountPreferencesComponent,
     ApiTokensComponent,
     FormField,
     OAuthGrantsComponent,

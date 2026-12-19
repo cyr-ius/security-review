@@ -50,11 +50,12 @@ A page is missing? You do not hold its permission: ask an administrator (see
     `#report:` or `#finding:` (`#R`, `#F`) per search; the rest of the text is searched. An unknown filter
     value (`sev:urgent`) is searched as text. A project name typed in full comes first. The
     findings need `reports.read`.
-- At the top right, choose the language (English, French, Spanish) and the theme (automatic,
-  light, dark). The language only changes the interface: the language of the reports is set in
-  **General**.
-- At the bottom of the sidebar: **My account** (password, personal tokens) and the version, a
-  link to **About**.
+- At the end of the menu: **About** (version, links, status of the Controller server). Your name,
+  at the right of the top bar, opens **My account** and **Log out**. **My account** holds the password, the personal tokens and the **Display** card: language (English,
+  French, Spanish), visual identity (**Cobalt**, the default, or **Classic**: palette, fonts and
+  logo) and theme (automatic, light, dark). The language only changes the interface: the language
+  of the reports is set in **General**. Your account keeps the theme for every browser; the
+  browser remembers the language and the visual identity, which the login page also offers.
 - Click a column header to sort a table; the browser remembers the sort.
 - **Projects**, **Findings**, **Reports** and **Audit log** read their data again when you come
   back to the browser tab, so that the reviews saved meanwhile show up (not after **Load more**,

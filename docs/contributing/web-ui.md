@@ -68,7 +68,10 @@ local workstation and port 4200 is forwarded automatically.
   added (**Load more**); it keeps an `app-refresh-button`. A page whose data only changes through
   the page itself (settings, rules, roles) has no refresh button.
 - **Colors**: Bootstrap variables (`var(--bs-…)`) or the design tokens of `styles.css`
-  (`--app-…`), never a color written in a component, so that the light and dark themes work.
+  (`--app-…`), never a color written in a component, so that the light and dark themes work,
+  and both visual identities: `data-app-brand` on the root element (`BrandService`) selects the
+  tokens of the cobalt identity (`[data-app-brand='cobalt']`, its fonts bundled from
+  `@fontsource-variable`) or keeps the classic ones. A new token gets a value in both.
 
 ## Interface translations
 

@@ -21,6 +21,13 @@ export const account = defineMessages({
     'account.refusedDetail': 'Password refused: {detail}',
     'account.refused': 'Password refused.',
     'account.failed': 'The password change failed.',
+    'account.preferencesTitle': 'Display',
+    'account.preferencesHelp':
+      'Applied at once. Your account keeps the theme for every browser; this browser remembers the language and the visual identity.',
+    'account.theme': 'Theme',
+    'account.themeAuto': 'Automatic',
+    'account.themeLight': 'Light',
+    'account.themeDark': 'Dark',
     'apiTokens.title': 'Personal tokens',
     'apiTokens.help':
       'One token per usage: REST API (Swagger, scripts), MCP (your agent) or CI (security-review-ci on your workstation). It acts with your current rights and stops working if you lose them. You hold one of each: revoke it to create another. If your MCP client signs in through the browser (OAuth), it needs no token.',
@@ -50,6 +57,13 @@ export const account = defineMessages({
     'account.refusedDetail': 'Mot de passe refusé : {detail}',
     'account.refused': 'Mot de passe refusé.',
     'account.failed': 'Le changement de mot de passe a échoué.',
+    'account.preferencesTitle': 'Affichage',
+    'account.preferencesHelp':
+      "Appliqué aussitôt. Votre compte garde le thème pour tous vos navigateurs ; ce navigateur retient la langue et l'identité visuelle.",
+    'account.theme': 'Thème',
+    'account.themeAuto': 'Automatique',
+    'account.themeLight': 'Clair',
+    'account.themeDark': 'Sombre',
     'apiTokens.title': 'Jetons personnels',
     'apiTokens.help':
       "Un jeton par usage : API REST (Swagger, scripts), MCP (votre agent) ou CI (security-review-ci sur votre poste). Il agit avec vos droits actuels et cesse de fonctionner si vous les perdez. Vous en avez un de chaque : révoquez-le pour en créer un autre. Si votre client MCP se connecte par le navigateur (OAuth), il n'a pas besoin de jeton.",
@@ -79,6 +93,13 @@ export const account = defineMessages({
     'account.refusedDetail': 'Contraseña rechazada: {detail}',
     'account.refused': 'Contraseña rechazada.',
     'account.failed': 'El cambio de contraseña ha fallado.',
+    'account.preferencesTitle': 'Visualización',
+    'account.preferencesHelp':
+      'Se aplica de inmediato. Su cuenta guarda el tema para todos sus navegadores; este navegador recuerda el idioma y la identidad visual.',
+    'account.theme': 'Tema',
+    'account.themeAuto': 'Automático',
+    'account.themeLight': 'Claro',
+    'account.themeDark': 'Oscuro',
     'apiTokens.title': 'Tokens personales',
     'apiTokens.help':
       'Un token por uso: API REST (Swagger, scripts), MCP (su agente) o CI (security-review-ci en su equipo). Actúa con sus permisos actuales y deja de funcionar si los pierde. Tiene uno de cada tipo: revóquelo para crear otro. Si su cliente MCP inicia sesión con el navegador (OAuth), no necesita token.',

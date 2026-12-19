@@ -4,7 +4,7 @@
     <div class="hero-glow"></div>
     <div class="hero-inner">
       <div class="d-flex align-items-center gap-3">
-        <span class="brand-mark lg"><i class="bi bi-shield-lock-fill"></i></span>
+        <app-brand-mark [large]="true" />
         <span class="hero-brand">Security Review</span>
       </div>
 
@@ -38,13 +38,12 @@
   <section class="panel">
     <div class="panel-tools">
       <app-language-select />
+      <app-brand-select />
       <app-theme-button />
     </div>
 
     <div class="login-box">
-      <span class="brand-mark lg mb-4 d-lg-none" aria-hidden="true">
-        <i class="bi bi-shield-lock-fill"></i>
-      </span>
+      <app-brand-mark class="mb-4 d-lg-none" [large]="true" [onSurface]="true" />
       <h1 class="h3 mb-1">{{ 'login.title' | t }}</h1>
       <p class="text-body-secondary mb-4">{{ 'login.subtitle' | t }}</p>
 

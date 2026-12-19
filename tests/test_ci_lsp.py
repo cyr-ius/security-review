@@ -154,6 +154,13 @@ def test_initialize_announces_capabilities(tmp_path):
     assert "codeActionProvider" in reply["capabilities"]
 
 
+@pytest.mark.parametrize("argv", [["lsp"], ["lsp", "--stdio"]])
+def test_lsp_command_accepts_stdio_flag(monkeypatch, argv):
+    """Language clients append --stdio by convention: refusing it made the extension crash."""
+    monkeypatch.setattr(lsp, "run", lambda fetch: 0)
+    assert ci_client.main(argv) == 0
+
+
 def test_refresh_falls_back_to_default_branch_and_sends_status(tmp_path):
     """No report on the current branch: the fallback branch is shown and says so."""
     (tmp_path / "app.py").write_text("import os\nos.system(cmd)\n")

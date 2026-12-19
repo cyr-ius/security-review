@@ -1,5 +1,6 @@
 .shell {
-  --sidebar-w: 16rem;
+  /* Wide enough for the brand tagline on one line, next to the logo */
+  --sidebar-w: 17rem;
   --rail-w: 4.5rem;
   min-height: 100vh;
 }
@@ -43,10 +44,15 @@
 }
 
 .brand-sub,
-.nav-section,
-.version {
+.nav-section {
   font-size: 0.75rem;
   color: var(--app-sidebar-muted);
+}
+
+/* Brand tagline: always one line */
+.brand-sub {
+  font-size: 0.6875rem;
+  white-space: nowrap;
 }
 
 .nav-scroll {
@@ -115,86 +121,61 @@
   background: linear-gradient(var(--app-brand-accent-strong), var(--app-brand-accent-2));
 }
 
-.nav-entry:focus-visible,
-.icon-btn:focus-visible {
+.nav-entry:focus-visible {
   outline: 2px solid var(--app-brand-accent-strong);
   outline-offset: 2px;
 }
 
-/* ── User card ── */
-.user-card {
+/* ── User menu (top bar) ── */
+.user-toggle {
   display: flex;
   align-items: center;
-  gap: 0.625rem;
-  padding: 0.625rem;
-  border: 1px solid rgba(var(--bs-white-rgb), 0.08);
-  border-radius: 0.75rem;
-  background: rgba(var(--bs-white-rgb), 0.04);
+  gap: 0.5rem;
+  padding: 0.2rem 0.5rem 0.2rem 0.2rem;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  color: var(--bs-body-color);
+  background: transparent;
+  text-align: start;
+}
+
+.user-toggle:hover,
+.user-toggle[aria-expanded='true'] {
+  border-color: var(--bs-border-color);
+  background: var(--app-surface);
+}
+
+.user-toggle:focus-visible {
+  outline: 2px solid var(--app-accent);
+  outline-offset: 2px;
 }
 
 .avatar {
   display: grid;
   place-items: center;
   flex: none;
-  width: 2.25rem;
-  height: 2.25rem;
+  width: 2rem;
+  height: 2rem;
   border-radius: 50%;
   color: var(--bs-white);
-  font-size: 0.8rem;
+  font-size: 0.75rem;
   font-weight: 700;
   background: var(--app-brand-avatar);
 }
 
 .user-name {
+  max-width: 12rem;
   overflow: hidden;
-  color: var(--bs-white);
-  font-size: 0.875rem;
+  font-size: 0.85rem;
   font-weight: 600;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .user-role {
-  overflow: hidden;
-  font-size: 0.75rem;
-  color: var(--app-sidebar-muted);
-  text-overflow: ellipsis;
+  font-size: 0.72rem;
+  color: var(--bs-secondary-color);
   white-space: nowrap;
-}
-
-.icon-btn {
-  margin-left: auto;
-  padding: 0.35rem 0.5rem;
-  border: 0;
-  border-radius: 0.5rem;
-  color: var(--app-sidebar-fg);
-  background: transparent;
-}
-
-.icon-btn:hover {
-  color: var(--bs-white);
-  background: rgba(var(--bs-white-rgb), 0.08);
-}
-
-/* Several buttons: only the first one is pushed to the right */
-.icon-btn + .icon-btn {
-  margin-left: 0;
-}
-
-a.icon-btn {
-  line-height: 1.5;
-  text-decoration: none;
-}
-
-.version {
-  display: block;
-  margin: 0.5rem 0 0;
-  text-align: center;
-  text-decoration: none;
-}
-
-.version:hover {
-  color: var(--app-sidebar-fg);
 }
 
 /* ── Main column ── */
@@ -216,25 +197,6 @@ a.icon-btn {
   border-bottom: 1px solid var(--bs-border-color);
   background: rgba(var(--bs-body-bg-rgb), 0.8);
   backdrop-filter: saturate(180%) blur(10px);
-}
-
-.status-pill {
-  align-items: center;
-  gap: 0.4rem;
-  padding: 0.2rem 0.65rem;
-  border: 1px solid var(--bs-border-color);
-  border-radius: 999px;
-  font-size: 0.8rem;
-  color: var(--bs-secondary-color);
-  background: var(--app-surface);
-}
-
-.dot {
-  width: 0.5rem;
-  height: 0.5rem;
-  border-radius: 50%;
-  background: var(--bs-success);
-  box-shadow: 0 0 0 3px rgba(var(--bs-success-rgb), 0.2);
 }
 
 .content {
@@ -261,10 +223,6 @@ a.icon-btn {
 
 .rail .nav-entry.active::before {
   left: -0.5rem;
-}
-
-.rail .icon-btn {
-  margin-left: 0;
 }
 
 /* Small screen, sidebar opened in full over the page */
