@@ -60,6 +60,13 @@
   overflow-y: auto;
 }
 
+.nav-footer {
+  flex: none;
+  margin-top: 0.5rem;
+  padding-top: 0.5rem;
+  border-top: 1px solid rgba(var(--bs-white-rgb), 0.08);
+}
+
 .nav-section {
   margin: 1rem 0.75rem 0.4rem;
   font-weight: 600;
