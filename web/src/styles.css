@@ -473,13 +473,26 @@ dialog::backdrop {
   font-size: 1.5rem;
 }
 
-/* Cobalt logo: chevrons and check mark on an ink tile, with a faint cobalt edge */
+/*
+ * Cobalt logo: the shield, outlined on the ink brand surfaces (sidebar, brand panel), filled
+ * with ink on the page surface of the light theme (login form on small screens)
+ */
 [data-app-brand='cobalt'] .brand-mark {
-  background: var(--app-brand-mark-bg);
-  box-shadow: inset 0 0 0 1px rgb(110 155 255 / 30%);
+  background: none;
+  box-shadow: none;
+}
+
+[data-app-brand='cobalt'] .brand-mark .shield {
+  fill: none;
+  stroke: var(--app-brand-mark-chevron);
+}
+
+[data-app-brand='cobalt'][data-bs-theme='light'] .brand-mark.on-surface .shield {
+  fill: var(--app-brand-mark-bg);
+  stroke: var(--app-brand-mark-bg);
 }
 
 .brand-mark > svg {
-  width: 78%;
-  height: 78%;
+  width: 100%;
+  height: 100%;
 }

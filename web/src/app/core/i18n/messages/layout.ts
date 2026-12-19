@@ -4,7 +4,8 @@ import { defineMessages } from '../catalog';
 export const layout = defineMessages({
   en: {
     'layout.mainNav': 'Main navigation',
-    'layout.subtitle': 'Supervision console',
+    // Brand tagline under the logo: the same English words in every language
+    'layout.subtitle': 'AI-assisted security code review',
     'layout.sectionSupervision': 'Supervision',
     'layout.sectionReference': 'Reference',
     'layout.sectionAdmin': 'Administration',
@@ -77,7 +78,8 @@ export const layout = defineMessages({
   },
   fr: {
     'layout.mainNav': 'Navigation principale',
-    'layout.subtitle': 'Console de supervision',
+    // Brand tagline under the logo: the same English words in every language
+    'layout.subtitle': 'AI-assisted security code review',
     'layout.sectionSupervision': 'Supervision',
     'layout.sectionReference': 'Référentiel',
     'layout.sectionAdmin': 'Administration',
@@ -150,7 +152,8 @@ export const layout = defineMessages({
   },
   es: {
     'layout.mainNav': 'Navegación principal',
-    'layout.subtitle': 'Consola de supervisión',
+    // Brand tagline under the logo: the same English words in every language
+    'layout.subtitle': 'AI-assisted security code review',
     'layout.sectionSupervision': 'Supervisión',
     'layout.sectionReference': 'Referencias',
     'layout.sectionAdmin': 'Administración',
