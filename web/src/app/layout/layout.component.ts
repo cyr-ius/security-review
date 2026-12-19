@@ -13,6 +13,8 @@ import { ControllerUrlService } from '../core/services/controller-url.service';
 import { PendingCountsService } from '../core/services/pending-counts.service';
 import { ThemeService } from '../core/services/theme.service';
 import { LanguageSelectComponent } from '../shared/components/language-select/language-select.component';
+import { BrandMarkComponent } from '../shared/components/brand-mark/brand-mark.component';
+import { BrandSelectComponent } from '../shared/components/brand-select/brand-select.component';
 import { ThemeButtonComponent } from '../shared/components/theme-button/theme-button.component';
 import { describeGrants } from '../shared/utils/permission-utils';
 import { scanEngineOutage } from '../shared/utils/scan-engine-outage';
@@ -56,6 +58,8 @@ interface NavItem {
     LanguageSelectComponent,
     SessionExpiredComponent,
     ThemeButtonComponent,
+    BrandMarkComponent,
+    BrandSelectComponent,
   ],
   templateUrl: './layout.component.html',
   styleUrl: './layout.component.css',

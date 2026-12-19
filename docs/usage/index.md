@@ -50,9 +50,10 @@ A page is missing? You do not hold its permission: ask an administrator (see
     `#report:` or `#finding:` (`#R`, `#F`) per search; the rest of the text is searched. An unknown filter
     value (`sev:urgent`) is searched as text. A project name typed in full comes first. The
     findings need `reports.read`.
-- At the top right, choose the language (English, French, Spanish) and the theme (automatic,
+- At the top right, choose the language (English, French, Spanish), the visual identity
+  (**Cobalt**, the default, or **Classic**: palette, fonts and logo) and the theme (automatic,
   light, dark). The language only changes the interface: the language of the reports is set in
-  **General**.
+  **General**. The browser remembers the visual identity, which the login page also offers.
 - At the bottom of the sidebar: **My account** (password, personal tokens) and the version, a
   link to **About**.
 - Click a column header to sort a table; the browser remembers the sort.

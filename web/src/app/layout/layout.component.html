@@ -7,7 +7,7 @@
       routerLink="/"
       (click)="closeMenu()"
     >
-      <span class="brand-mark" aria-hidden="true"><i class="bi bi-shield-lock-fill"></i></span>
+      <app-brand-mark />
       <span class="brand-text" [class.visually-hidden]="rail()">
         <span class="brand-name">Security Review</span>
         <span class="brand-sub">{{ 'layout.subtitle' | t }}</span>
@@ -235,6 +235,7 @@
           {{ 'layout.connected' | t }}
         </span>
         <app-language-select />
+        <app-brand-select />
         <app-theme-button />
       </div>
     </header>

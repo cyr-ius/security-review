@@ -71,6 +71,9 @@ export const layout = defineMessages({
     'theme.light': 'light',
     'theme.dark': 'dark',
     'theme.button': 'Theme: {current}. Switch to {next}',
+    'brand.label': 'Visual identity',
+    'brand.cobalt': 'Cobalt',
+    'brand.classic': 'Classic',
   },
   fr: {
     'layout.mainNav': 'Navigation principale',
@@ -141,6 +144,9 @@ export const layout = defineMessages({
     'theme.light': 'clair',
     'theme.dark': 'sombre',
     'theme.button': 'Thème : {current}. Passer en {next}',
+    'brand.label': 'Identité visuelle',
+    'brand.cobalt': 'Cobalt',
+    'brand.classic': 'Classique',
   },
   es: {
     'layout.mainNav': 'Navegación principal',
@@ -213,5 +219,8 @@ export const layout = defineMessages({
     'theme.light': 'claro',
     'theme.dark': 'oscuro',
     'theme.button': 'Tema: {current}. Cambiar a {next}',
+    'brand.label': 'Identidad visual',
+    'brand.cobalt': 'Cobalto',
+    'brand.classic': 'Clásica',
   },
 });

@@ -52,9 +52,10 @@ Une page manque ? Vous n'avez pas sa permission : demandez-la à un administrate
     Un seul `#report:` ou `#finding:` (`#R`, `#F`) par recherche ; le reste du texte est recherché. Une valeur
     de filtre inconnue (`sev:urgent`) est recherchée comme du texte. Un nom de projet saisi en
     entier passe en premier. Les findings exigent `reports.read`.
-- En haut à droite, choisissez la langue (anglais, français, espagnol) et le thème
-  (automatique, clair, sombre). La langue ne change que l'interface : celle des rapports se règle
-  dans **Général**.
+- En haut à droite, choisissez la langue (anglais, français, espagnol), l'identité visuelle
+  (**Cobalt**, par défaut, ou **Classique** : palette, polices et logo) et le thème (automatique,
+  clair, sombre). La langue ne change que l'interface : celle des rapports se règle dans
+  **Général**. Le navigateur retient l'identité visuelle, que la page de connexion propose aussi.
 - En bas de la barre : **Mon compte** (mot de passe, jetons personnels) et la version, un lien
   vers **À propos**.
 - Cliquez sur l'en-tête d'une colonne pour trier un tableau ; le navigateur mémorise le tri.

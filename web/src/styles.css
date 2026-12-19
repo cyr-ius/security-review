@@ -108,6 +108,86 @@
 }
 
 /*
+ * Cobalt identity (picker of the top bar, BrandService): the same tokens, another palette and
+ * self-hosted fonts (@fontsource-variable, bundled by angular.json). Ink brand surfaces in both
+ * themes, a cobalt accent that no severity uses, Space Grotesk headings, JetBrains Mono code.
+ * The classic identity is the default tokens above.
+ */
+[data-app-brand='cobalt'] {
+  --app-font:
+    'Inter Variable', 'Inter', 'Segoe UI Variable', 'Segoe UI', system-ui, -apple-system, Roboto,
+    'Helvetica Neue', Arial, sans-serif;
+  --app-font-display: 'Space Grotesk Variable', var(--app-font);
+  --bs-font-monospace:
+    'JetBrains Mono Variable', SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono',
+    'Courier New', monospace;
+
+  --app-sidebar-bg: #0b1220;
+  --app-sidebar-fg: #c5ccd6;
+  --app-sidebar-muted: #8b95a3;
+  --app-sidebar-active: rgb(110 155 255 / 14%);
+
+  --app-brand-bg: #0b1220;
+  --app-brand-fg: #e6e9ee;
+  --app-brand-muted: #a4adba;
+  --app-brand-subtle: #8b95a3;
+  /* Same color twice: the accent words of the login page are plain, not a gradient */
+  --app-brand-accent: #6e9bff;
+  --app-brand-accent-strong: #6e9bff;
+  --app-brand-accent-2: #6e9bff;
+  --app-brand-glow-rgb: 47, 95, 224;
+  --app-brand-avatar: #1f2833;
+  --app-brand-mark-bg: #0b1220;
+  --app-brand-mark-chevron: #6e9bff;
+  --app-brand-mark-check: #ffffff;
+}
+
+[data-app-brand='cobalt'][data-bs-theme='light'] {
+  --app-accent: #1d4ed8;
+  --app-accent-rgb: 29, 78, 216;
+  --app-accent-hover: #1e40af;
+  --app-accent-2: #6e9bff;
+  --app-surface: #ffffff;
+  --app-canvas: #f4f6fa;
+  --app-shadow: 0 1px 2px rgb(11 18 32 / 4%), 0 4px 16px rgb(11 18 32 / 6%);
+  --app-shadow-lg: 0 10px 40px rgb(11 18 32 / 12%);
+
+  --bs-body-bg-rgb: 244, 246, 250;
+  --bs-tertiary-bg: #eef1f6;
+  --bs-border-color: #e2e6ee;
+  --bs-border-color-translucent: rgb(11 18 32 / 8%);
+  --app-input-border: #7a8496;
+  --bs-primary-bg-subtle: #e8eefc;
+  --bs-primary-text-emphasis: #1e3a8a;
+  --bs-link-hover-color-rgb: 30, 64, 175;
+}
+
+[data-app-brand='cobalt'][data-bs-theme='dark'] {
+  --app-accent: #6e9bff;
+  --app-accent-rgb: 110, 155, 255;
+  --app-accent-hover: #a5c0ff;
+  --app-accent-2: #6e9bff;
+  --app-surface: #121922;
+  --app-canvas: #0a0e13;
+  --app-sidebar-bg: #070a0f;
+  --app-sidebar-active: rgb(110 155 255 / 16%);
+
+  --bs-body-bg-rgb: 10, 14, 19;
+  --bs-secondary-bg: #1b2430;
+  --bs-tertiary-bg: #161e29;
+  --bs-border-color: #243041;
+  --bs-border-color-translucent: rgb(255 255 255 / 8%);
+  --app-input-border: #5d6b80;
+  --bs-primary-bg-subtle: rgb(110 155 255 / 15%);
+  --bs-primary-text-emphasis: #c7d7ff;
+  --bs-link-hover-color-rgb: 165, 192, 255;
+}
+
+[data-app-brand='cobalt'] :is(h1, h2, h3, .h1, .h2, .h3, .brand-name, .hero-brand, .hero-title) {
+  font-family: var(--app-font-display);
+}
+
+/*
  * Severity colors: the status palette of the dataviz reference (critical, serious, warning),
  * then neutral steps. A color always comes with an icon and a name, never alone.
  */
@@ -190,6 +270,18 @@ h1,
   --bs-btn-active-border-color: #4f46e5;
   --bs-btn-disabled-bg: #6366f1;
   --bs-btn-disabled-border-color: #6366f1;
+}
+
+/* White text on the cobalt button: 5.3:1 */
+[data-app-brand='cobalt'][data-bs-theme='dark'] .btn-primary {
+  --bs-btn-bg: #2f5fe0;
+  --bs-btn-border-color: #2f5fe0;
+  --bs-btn-hover-bg: #2451d6;
+  --bs-btn-hover-border-color: #2451d6;
+  --bs-btn-active-bg: #2451d6;
+  --bs-btn-active-border-color: #2451d6;
+  --bs-btn-disabled-bg: #2f5fe0;
+  --bs-btn-disabled-border-color: #2f5fe0;
 }
 
 .btn-outline-secondary {
@@ -379,4 +471,15 @@ dialog::backdrop {
   height: 3rem;
   border-radius: 0.875rem;
   font-size: 1.5rem;
+}
+
+/* Cobalt logo: chevrons and check mark on an ink tile, with a faint cobalt edge */
+[data-app-brand='cobalt'] .brand-mark {
+  background: var(--app-brand-mark-bg);
+  box-shadow: inset 0 0 0 1px rgb(110 155 255 / 30%);
+}
+
+.brand-mark > svg {
+  width: 78%;
+  height: 78%;
 }

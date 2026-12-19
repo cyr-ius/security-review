@@ -9,6 +9,8 @@ import { TranslatePipe } from '../../core/i18n/translate.pipe';
 import { API_URL, ApiService } from '../../core/services/api.service';
 import { AuthService } from '../../core/services/auth.service';
 import { LanguageSelectComponent } from '../../shared/components/language-select/language-select.component';
+import { BrandMarkComponent } from '../../shared/components/brand-mark/brand-mark.component';
+import { BrandSelectComponent } from '../../shared/components/brand-select/brand-select.component';
 import { ThemeButtonComponent } from '../../shared/components/theme-button/theme-button.component';
 
 /** Messages of the oidcError codes sent back by /api/v1/auth/oidc/callback. */
@@ -31,7 +33,14 @@ const OIDC_ERRORS: Record<string, MessageKey> = {
  */
 @Component({
   selector: 'app-login',
-  imports: [FormField, TranslatePipe, LanguageSelectComponent, ThemeButtonComponent],
+  imports: [
+    FormField,
+    TranslatePipe,
+    LanguageSelectComponent,
+    BrandSelectComponent,
+    ThemeButtonComponent,
+    BrandMarkComponent,
+  ],
   templateUrl: './login.component.html',
   styleUrl: './login.component.css',
 })
