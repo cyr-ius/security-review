@@ -1,5 +1,16 @@
 # Changelog
 
+## [14.2.3](https://github.com/cyr-ius/security-review/compare/v14.2.2...v14.2.3) (2026-12-19)
+
+
+### Documentation
+
+* add an ide/ shortcut to the IDE extensions repository ([509c755](https://github.com/cyr-ius/security-review/commit/509c7557bf539e1afd519652d5b30407b1a2e60c))
+* link the editors page and the README to the IDE extensions repository ([8a1f249](https://github.com/cyr-ius/security-review/commit/8a1f249f9f90f43cef33190d283bbd175eaa3728))
+* link the editors page and the README to the IDE extensions repository ([3136722](https://github.com/cyr-ius/security-review/commit/313672215c9ff05b478ded5785b2ca49d79f4c2a))
+* the editors need security-review-ci 14.2.2, not 14.3.0 ([90f3bf3](https://github.com/cyr-ius/security-review/commit/90f3bf3f0ca7eeda73b7f3f1bde4faef1171a7d1))
+* the editors need security-review-ci 14.2.2, not 14.3.0 ([d342199](https://github.com/cyr-ius/security-review/commit/d3421995d56bd375029a7afa9701069ca66c0bfb))
+
 ## [14.2.2](https://github.com/cyr-ius/security-review/compare/v14.2.1...v14.2.2) (2026-12-18)
 
 
