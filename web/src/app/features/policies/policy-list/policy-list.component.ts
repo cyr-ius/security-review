@@ -15,6 +15,7 @@ import {
 } from '../../../core/models/api.models';
 import { ApiService } from '../../../core/services/api.service';
 import { SEVERITY_META } from '../../../core/constants/labels';
+import { SeverityBadgeComponent } from '../../../shared/components/severity-badge/severity-badge.component';
 
 /** The two dimensions of a policy, in display order. */
 export const DIMENSIONS = ['code', 'dependencies'] as const;
@@ -68,7 +69,7 @@ function emptyModel(): PolicyFormModel {
 /** Security policies: what a project may carry before its gate fails (policies.manage). */
 @Component({
   selector: 'app-policy-list',
-  imports: [FormField, TranslatePipe],
+  imports: [FormField, SeverityBadgeComponent, TranslatePipe],
   templateUrl: './policy-list.component.html',
   styleUrl: './policy-list.component.css',
 })

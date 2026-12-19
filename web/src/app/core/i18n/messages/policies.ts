@@ -26,7 +26,15 @@ export const policies = defineMessages({
       'Leave a field empty for no limit. 0 open findings tolerates none of that severity.',
     'policies.severity': 'Severity',
     'policies.maxOpen': 'Open findings tolerated',
-    'policies.maxAge': 'Days a finding may stay open',
+    'policies.maxAge': 'Deadline to fix',
+    'policies.codeHelp':
+      'Every finding of the code, configuration and secrets: all categories but dependency.',
+    'policies.dependenciesHelp': 'Vulnerable or unhealthy dependencies (category dependency).',
+    'policies.maxOpenHelp': 'Beyond this number of open findings of the severity, the gate fails.',
+    'policies.maxAgeHelp':
+      'A finding open for longer, since it was first detected, fails the gate.',
+    'policies.unitFindings': 'findings',
+    'policies.unitDays': 'days',
     'policies.noLimit': 'No limit',
     'policies.blocked': 'Blocked findings',
     'policies.blockedHelp':
@@ -82,7 +90,16 @@ export const policies = defineMessages({
       'Laissez un champ vide pour ne pas limiter. 0 finding ouvert n’en tolère aucun de cette sévérité.',
     'policies.severity': 'Sévérité',
     'policies.maxOpen': 'Findings ouverts tolérés',
-    'policies.maxAge': 'Jours d’ouverture tolérés',
+    'policies.maxAge': 'Délai de correction',
+    'policies.codeHelp':
+      'Tous les findings du code, de la configuration et des secrets : toutes les catégories sauf dependency.',
+    'policies.dependenciesHelp': 'Dépendances vulnérables ou mal tenues (catégorie dependency).',
+    'policies.maxOpenHelp':
+      'Au-delà de ce nombre de findings ouverts de cette sévérité, la gate échoue.',
+    'policies.maxAgeHelp':
+      'Un finding ouvert depuis plus longtemps, depuis sa première détection, fait échouer la gate.',
+    'policies.unitFindings': 'findings',
+    'policies.unitDays': 'jours',
     'policies.noLimit': 'Sans limite',
     'policies.blocked': 'Findings bloquants',
     'policies.blockedHelp':
@@ -138,7 +155,17 @@ export const policies = defineMessages({
       'Deje un campo vacío para no limitar. 0 hallazgos abiertos no tolera ninguno de esa severidad.',
     'policies.severity': 'Severidad',
     'policies.maxOpen': 'Hallazgos abiertos tolerados',
-    'policies.maxAge': 'Días que un hallazgo puede seguir abierto',
+    'policies.maxAge': 'Plazo de corrección',
+    'policies.codeHelp':
+      'Todos los hallazgos del código, de la configuración y de los secretos: todas las categorías salvo dependency.',
+    'policies.dependenciesHelp':
+      'Dependencias vulnerables o mal mantenidas (categoría dependency).',
+    'policies.maxOpenHelp':
+      'Por encima de este número de hallazgos abiertos de esta severidad, la gate falla.',
+    'policies.maxAgeHelp':
+      'Un hallazgo abierto desde hace más tiempo, desde su primera detección, hace fallar la gate.',
+    'policies.unitFindings': 'hallazgos',
+    'policies.unitDays': 'días',
     'policies.noLimit': 'Sin límite',
     'policies.blocked': 'Hallazgos bloqueantes',
     'policies.blockedHelp':
