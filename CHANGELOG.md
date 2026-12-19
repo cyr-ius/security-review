@@ -1,5 +1,30 @@
 # Changelog
 
+## [14.4.0](https://github.com/cyr-ius/security-review/compare/v14.3.0...v14.4.0) (2026-12-19)
+
+
+### Features
+
+* **deps:** Packagist, RubyGems, Pub and Hex advisories and lockfiles ([b19ebb9](https://github.com/cyr-ius/security-review/commit/b19ebb9b21840f2527fbcecaa5e02fc48318c33e))
+* findings to fix set by the security policies ([1944ae6](https://github.com/cyr-ius/security-review/commit/1944ae67f748ad389fafc4f0778a7fe88b3c6b35))
+* gate threshold of the projects without a policy set by their findings to fix ([9ab0710](https://github.com/cyr-ius/security-review/commit/9ab071058becaf257b93fc0109597f281795c998))
+* override the security policy of a project for that project alone ([1b71512](https://github.com/cyr-ius/security-review/commit/1b7151202459068d47d3629718b94e29c0c2be7c))
+* project filter on the risk acceptances page ([e22994c](https://github.com/cyr-ius/security-review/commit/e22994cea9e75bcec29868cc97b2e267f4dd5a0e))
+* security policies enforced by the gate ([8fa2e65](https://github.com/cyr-ius/security-review/commit/8fa2e658182eb3630d671c3f18f0e4acdec2e6fe))
+* **web:** About link pinned at the bottom of the menu ([2b97617](https://github.com/cyr-ius/security-review/commit/2b9761778902bd9609678bd54dc1c5decddbf679))
+* **web:** findings and project pages tweaks ([693b709](https://github.com/cyr-ius/security-review/commit/693b709dfaf76adaba729e9be120b8b3583d2e43))
+* **web:** fold chevron of a risk acceptance moved to its own column ([6b69aa6](https://github.com/cyr-ius/security-review/commit/6b69aa61d24fcafa491af114750404a2352e4dd2))
+* **web:** gate state of the projects ([f6f25cc](https://github.com/cyr-ius/security-review/commit/f6f25ccb286215fe6bb5cbdedb18f98764d11102))
+* **web:** robot icon of a dependency group opens its card on the findings page ([52375b3](https://github.com/cyr-ius/security-review/commit/52375b3feb54d63d18f7de8b99ddef286d24800b))
+* **web:** shared agent proposal of a vulnerable dependency group ([ead4ce8](https://github.com/cyr-ius/security-review/commit/ead4ce8660fae1cdda26d720220266bf7f953daf))
+
+
+### Bug Fixes
+
+* **deps:** mask URL credentials in requirement specs, npm scripts and "@" passwords ([0bbd637](https://github.com/cyr-ius/security-review/commit/0bbd637ad0d18a0e6c2e1ee47607c29c6d10690d))
+* **deps:** never echo repository URL credentials in dependency scan messages ([91182f5](https://github.com/cyr-ius/security-review/commit/91182f596cd294f24af3b03bdf773a885291f1f3))
+* **web:** clearer editor of the security policies ([be00639](https://github.com/cyr-ius/security-review/commit/be00639d320ce93ce3ea088ce1ab0a874c514c8d))
+
 ## [14.3.0](https://github.com/cyr-ius/security-review/compare/v14.2.3...v14.3.0) (2026-12-19)
 
 
