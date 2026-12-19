@@ -26,7 +26,7 @@ const COBALT_FAVICON =
   );
 
 /**
- * Visual identity chosen in the picker of the top bar and of the login page.
+ * Visual identity chosen in the picker of My account and of the login page.
  *
  * The browser remembers it; ``data-app-brand`` on the root element selects the design tokens of
  * ``styles.css``, so that every component follows without knowing the identity.

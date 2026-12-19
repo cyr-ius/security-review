@@ -52,12 +52,13 @@ Une page manque ? Vous n'avez pas sa permission : demandez-la à un administrate
     Un seul `#report:` ou `#finding:` (`#R`, `#F`) par recherche ; le reste du texte est recherché. Une valeur
     de filtre inconnue (`sev:urgent`) est recherchée comme du texte. Un nom de projet saisi en
     entier passe en premier. Les findings exigent `reports.read`.
-- En haut à droite, choisissez la langue (anglais, français, espagnol), l'identité visuelle
-  (**Cobalt**, par défaut, ou **Classique** : palette, polices et logo) et le thème (automatique,
-  clair, sombre). La langue ne change que l'interface : celle des rapports se règle dans
-  **Général**. Le navigateur retient l'identité visuelle, que la page de connexion propose aussi.
-- En bas de la barre : **Mon compte** (mot de passe, jetons personnels) et la version, un lien
-  vers **À propos**.
+- En fin de menu : **À propos** (version, liens, état du serveur Controller). Votre nom, à
+  droite de la barre du haut, ouvre **Mon compte** et **Déconnexion**. **Mon compte** regroupe le mot de passe, les jetons personnels et la carte **Affichage** : langue (anglais,
+  français, espagnol), identité visuelle (**Cobalt**, par défaut, ou **Classique** : palette,
+  polices et logo) et thème (automatique, clair, sombre). La langue ne change que l'interface :
+  celle des rapports se règle dans **Général**. Votre compte garde le thème pour tous vos
+  navigateurs ; le navigateur retient la langue et l'identité visuelle, que la page de connexion
+  propose aussi.
 - Cliquez sur l'en-tête d'une colonne pour trier un tableau ; le navigateur mémorise le tri.
 - **Projets**, **Findings**, **Rapports** et **Journal d'audit** relisent leurs données quand vous
   revenez sur l'onglet du navigateur, pour afficher les revues enregistrées entre-temps (pas après

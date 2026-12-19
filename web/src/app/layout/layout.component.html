@@ -158,52 +158,25 @@
           }
         </ul>
       }
-    </nav>
 
-    @if (auth.identity(); as identity) {
-      <div
-        class="user-card"
-        [class.flex-column]="rail()"
-        [class.px-1]="rail()"
-        [class.py-2]="rail()"
-      >
-        <span class="avatar" aria-hidden="true">{{ initials() }}</span>
-        <span class="user-text" [class.visually-hidden]="rail()">
-          <span class="user-name" [title]="identity.client">{{ identity.client }}</span>
-          <span class="user-role" [title]="permissions()">
-            <i class="bi" [class]="role().icon" aria-hidden="true"></i>
-            {{ role().label | t }}
-          </span>
-        </span>
-        <a
-          class="icon-btn"
-          routerLink="/account"
-          (click)="closeMenu()"
-          [attr.aria-label]="'layout.account' | t"
-          [title]="'layout.account' | t"
-        >
-          <i class="bi bi-person-gear" aria-hidden="true"></i>
-        </a>
-        <button
-          type="button"
-          class="icon-btn"
-          (click)="logout()"
-          [attr.aria-label]="'layout.logout' | t"
-          [title]="'layout.logout' | t"
-        >
-          <i class="bi bi-box-arrow-right" aria-hidden="true"></i>
-        </button>
-      </div>
-      <a
-        class="version"
-        routerLink="/about"
-        (click)="closeMenu()"
-        [attr.aria-label]="('about.title' | t) + ' · v' + identity.version"
-      >
-        <i class="bi bi-info-circle" aria-hidden="true"></i>
-        <span class="version-text" [class.visually-hidden]="rail()">v{{ identity.version }}</span>
-      </a>
-    }
+      <ul class="nav-list nav-about">
+        <li>
+          <a
+            class="nav-entry"
+            [attr.title]="rail() ? ('about.title' | t) : null"
+            [class.justify-content-center]="rail()"
+            [class.px-0]="rail()"
+            routerLink="/about"
+            routerLinkActive="active"
+            ariaCurrentWhenActive="page"
+            (click)="closeMenu()"
+          >
+            <i class="bi bi-info-circle" aria-hidden="true"></i>
+            <span class="nav-label" [class.visually-hidden]="rail()">{{ 'about.title' | t }}</span>
+          </a>
+        </li>
+      </ul>
+    </nav>
   </aside>
 
   <div class="backdrop" (click)="closeMenu()" aria-hidden="true"></div>
@@ -230,13 +203,50 @@
       </div>
       <app-global-search />
       <div class="d-flex align-items-center justify-content-end gap-2">
-        <span class="status-pill d-none d-md-inline-flex">
-          <span class="dot" aria-hidden="true"></span>
-          {{ 'layout.connected' | t }}
-        </span>
-        <app-language-select />
-        <app-brand-select />
-        <app-theme-button />
+        @if (auth.identity(); as identity) {
+          <div
+            class="dropdown"
+            (focusout)="onUserMenuFocusOut($event)"
+            (keydown.escape)="userMenuOpen.set(false)"
+          >
+            <button
+              type="button"
+              class="user-toggle"
+              aria-haspopup="true"
+              [attr.aria-expanded]="userMenuOpen()"
+              [title]="permissions()"
+              (click)="userMenuOpen.set(!userMenuOpen())"
+            >
+              <span class="avatar" aria-hidden="true">{{ initials() }}</span>
+              <span class="user-text d-none d-md-flex">
+                <span class="user-name">{{ identity.client }}</span>
+                <span class="user-role">
+                  <i class="bi" [class]="role().icon" aria-hidden="true"></i>
+                  {{ role().label | t }}
+                </span>
+              </span>
+              <i class="bi bi-chevron-down small text-body-secondary" aria-hidden="true"></i>
+            </button>
+            <ul
+              class="dropdown-menu dropdown-menu-end end-0 shadow-sm"
+              [class.show]="userMenuOpen()"
+            >
+              <li>
+                <a class="dropdown-item" routerLink="/account" (click)="userMenuOpen.set(false)">
+                  <i class="bi bi-person-gear me-2" aria-hidden="true"></i
+                  >{{ 'layout.account' | t }}
+                </a>
+              </li>
+              <li><hr class="dropdown-divider" /></li>
+              <li>
+                <button type="button" class="dropdown-item" (click)="logout()">
+                  <i class="bi bi-box-arrow-right me-2" aria-hidden="true"></i
+                  >{{ 'layout.logout' | t }}
+                </button>
+              </li>
+            </ul>
+          </div>
+        }
       </div>
     </header>
 

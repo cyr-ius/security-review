@@ -1,0 +1,27 @@
+<section class="card card-body" aria-labelledby="preferences-title">
+  <h2 id="preferences-title" class="h5">{{ 'account.preferencesTitle' | t }}</h2>
+  <dl class="row g-3 align-items-center mb-0">
+    <dt class="col-sm-4 col-lg-2 fw-normal small">{{ 'common.language' | t }}</dt>
+    <dd class="col-sm-8 col-lg-4 mb-0"><app-language-select /></dd>
+    <dt class="col-sm-4 col-lg-2 fw-normal small">{{ 'brand.label' | t }}</dt>
+    <dd class="col-sm-8 col-lg-4 mb-0"><app-brand-select /></dd>
+    <dt class="col-sm-4 col-lg-2 fw-normal small" id="theme-label">{{ 'account.theme' | t }}</dt>
+    <dd class="col-sm-8 col-lg-10 mb-0">
+      <div class="btn-group btn-group-sm" role="radiogroup" aria-labelledby="theme-label">
+        @for (option of themes; track option.value) {
+          <button
+            type="button"
+            class="btn btn-outline-secondary"
+            role="radio"
+            [class.active]="theme.choice() === option.value"
+            [attr.aria-checked]="theme.choice() === option.value"
+            (click)="choose(option.value)"
+          >
+            <i class="bi me-1" [class]="option.icon" aria-hidden="true"></i>{{ option.label | t }}
+          </button>
+        }
+      </div>
+    </dd>
+  </dl>
+  <p class="form-text mb-0 mt-3">{{ 'account.preferencesHelp' | t }}</p>
+</section>

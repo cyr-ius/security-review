@@ -3,12 +3,12 @@ import { rxResource } from '@angular/core/rxjs-interop';
 import { TranslatePipe } from '../../core/i18n/translate.pipe';
 import { ApiService } from '../../core/services/api.service';
 import { HealthService } from '../../core/services/health.service';
-import { RefreshButtonComponent } from '../../shared/components/refresh-button/refresh-button.component';
+import { BrandMarkComponent } from '../../shared/components/brand-mark/brand-mark.component';
 
-/** About page: version, documentation, source code, issues, Swagger and backend status. */
+/** About page: version, documentation, source code, issues, Swagger and Controller server status. */
 @Component({
   selector: 'app-about',
-  imports: [RefreshButtonComponent, TranslatePipe],
+  imports: [BrandMarkComponent, TranslatePipe],
   templateUrl: './about.component.html',
   styleUrl: './about.component.css',
 })
@@ -25,5 +25,10 @@ export class AboutComponent {
   /** Link to open a new issue on the repository. */
   newIssueUrl(issues: string): string {
     return `${issues}/new`;
+  }
+
+  /** ``url`` without its scheme nor trailing slash, for the link tiles. */
+  shortUrl(url: string): string {
+    return url.replace(/^https?:\/\//, '').replace(/\/$/, '');
   }
 }
