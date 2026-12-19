@@ -42,10 +42,11 @@ class ProjectSummary(BaseModel):
     # A codebase review is due: asked by a person or periodic (see reports.codebase_review)
     codebase_review_due: bool = False
     # Gate of the project without fail_on (see services.gate_states): its security policy, else
-    # the high threshold
+    # the threshold of the projects without a policy (gate_fail_on)
     gate_passed: bool = True
     gate_blocking_findings: int = 0
     gate_policy: str | None = None
+    gate_fail_on: Severity | None = None
 
 
 class ProjectAutojoin(BaseModel):

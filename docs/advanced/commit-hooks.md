@@ -11,7 +11,7 @@ commit above the threshold.
 
 | Hook | When | What it does | Blocks the commit |
 |---|---|---|---|
-| `scan-deps` | before the commit, when a manifest or a lockfile changes | Sends the dependency files to the Controller server, which checks them against its advisory database ([dependency analysis](../review/analysis/dependencies.md)) | Yes, when a vulnerable dependency reaches the threshold (`--fail-on`) or breaks the [security policy](../review/policies.md) (`high` without a policy) |
+| `scan-deps` | before the commit, when a manifest or a lockfile changes | Sends the dependency files to the Controller server, which checks them against its advisory database ([dependency analysis](../review/analysis/dependencies.md)) | Yes, when a vulnerable dependency reaches the threshold (`--fail-on`) or breaks the [security policy](../review/policies.md) (without a policy: the findings to fix of the projects without a policy, else `high`) |
 
 ## 1. Prepare the workstation (once)
 

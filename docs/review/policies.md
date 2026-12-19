@@ -58,7 +58,9 @@ A policy also sets the [findings to fix](../reference/prompts-tools.md#findings-
 review of one of its projects, the agent fixes in the code the confirmed findings of that
 severity or above (`fix_min_severity` in the rules; empty: no instruction). It replaces, for its
 projects, the setting of the projects without a policy, chosen in the **Findings to fix without
-a policy** card of the **Security policies** page (or `SECREVIEW_FIX_MIN_SEVERITY`). With a
+a policy** card of the **Security policies** page (or `SECREVIEW_FIX_MIN_SEVERITY`). That
+setting is also the threshold of the [gate](gate.md) of the projects without a policy: an open
+finding of that severity or above fails it (`high` when the setting is empty). With a
 default policy, every project has a policy: that card is greyed out and unused. The prompts,
 `get_review_checklist` and `scan_code`, which do not know the project, give the severity of the
 default policy; `request_project` gives that of the policy of the project.

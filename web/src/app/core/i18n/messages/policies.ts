@@ -41,7 +41,7 @@ export const policies = defineMessages({
     'policies.fixColumn': 'Findings to fix',
     'policies.fallbackTitle': 'Findings to fix without a policy',
     'policies.fallbackHelp':
-      'Applies only to the projects judged by no security policy: each policy sets its own findings to fix. The fix_min_severity argument of a prompt takes precedence.',
+      'Applies only to the projects judged by no security policy: each policy sets its own findings to fix. The fix_min_severity argument of a prompt takes precedence. The setting also fails the security gate of these projects from this severity (high when none is set).',
     'policies.fallbackUnused':
       'The default policy “{policy}” applies to every project: this setting is not used. Set the findings to fix in the policy.',
     'policies.noLimit': 'No limit',
@@ -126,7 +126,7 @@ export const policies = defineMessages({
     'policies.fixColumn': 'Findings à corriger',
     'policies.fallbackTitle': 'Findings à corriger sans politique',
     'policies.fallbackHelp':
-      'S’applique uniquement aux projets qu’aucune politique de sécurité ne juge : chaque politique fixe ses propres findings à corriger. L’argument fix_min_severity d’un prompt reste prioritaire.',
+      'S’applique uniquement aux projets qu’aucune politique de sécurité ne juge : chaque politique fixe ses propres findings à corriger. L’argument fix_min_severity d’un prompt reste prioritaire. Le réglage fait aussi échouer la gate de sécurité de ces projets à partir de cette sévérité (haute s’il n’est pas renseigné).',
     'policies.fallbackUnused':
       'La politique par défaut « {policy} » s’applique à tous les projets : ce réglage n’est pas utilisé. Réglez les findings à corriger dans la politique.',
     'policies.noLimit': 'Sans limite',
@@ -213,7 +213,7 @@ export const policies = defineMessages({
     'policies.fixColumn': 'Hallazgos que corregir',
     'policies.fallbackTitle': 'Hallazgos que corregir sin política',
     'policies.fallbackHelp':
-      'Solo se aplica a los proyectos que ninguna política de seguridad evalúa: cada política fija sus propios hallazgos que corregir. El argumento fix_min_severity de un prompt tiene prioridad.',
+      'Solo se aplica a los proyectos que ninguna política de seguridad evalúa: cada política fija sus propios hallazgos que corregir. El argumento fix_min_severity de un prompt tiene prioridad. El ajuste también hace fallar la gate de seguridad de estos proyectos a partir de esta severidad (alta si no se define).',
     'policies.fallbackUnused':
       'La política predeterminada «{policy}» se aplica a todos los proyectos: este ajuste no se usa. Configure los hallazgos que corregir en la política.',
     'policies.noLimit': 'Sin límite',

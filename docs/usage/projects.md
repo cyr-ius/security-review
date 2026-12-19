@@ -50,7 +50,9 @@ themselves or by an [OIDC mapping](sso.md#oidc-mappings), are listed apart, unde
 
 The **Gate** column of the **Projects** page tells whether the [gate](../review/gate.md) of each
 project passes or blocks, with the number of blocking findings; it can be sorted and filtered.
-On the page of a project, the **Security gate** card names the policy that judges it and lists
+On the page of a project, the **Security gate** card names the policy that judges it (without one: the
+severity it blocks from, set in the **Findings to fix without a policy** card of the **Security
+policies** page) and lists
 every rule its open findings break (too many open findings, deadline to fix exceeded, blocked
 category, CWE or rule); folded at first, it shows the state in its header, and a green (passed) or
 red (blocked) dot next to the project name repeats it. This is the gate the pipeline gets without

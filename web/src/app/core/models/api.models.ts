@@ -832,11 +832,13 @@ export interface ProjectSummary {
   autojoin_blocked: boolean;
   /** A review of the whole repository is asked of the MCP agent (once or periodically). */
   codebase_review_due: boolean;
-  /** Gate of the project without fail_on: its security policy, else the high threshold. */
+  /** Gate of the project without fail_on: its security policy, else gate_fail_on. */
   gate_passed: boolean;
   gate_blocking_findings: number;
-  /** Name of the policy that judges the gate (null: the high threshold). */
+  /** Name of the policy that judges the gate (null: the threshold gate_fail_on). */
   gate_policy: string | null;
+  /** Threshold of a project without a policy: the findings to fix of those projects, else high. */
+  gate_fail_on: Severity | null;
 }
 
 /** GET and PUT /api/v1/projects/{project}/codebase-review: the review of the whole repository

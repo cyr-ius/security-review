@@ -14,8 +14,8 @@ The gate (services.evaluate_gate) and the verdict of a CI scan (services.scan_ve
 the policy of the project, or its rules overridden for that project alone
 (``Project.policy_rules``, ignored while no policy applies to it). A ``fail_on`` threshold
 given by the caller (a pipeline, an agent) is applied on top of it: it can only make the gate
-stricter, never looser. Without a policy, the gate keeps its single threshold (high by
-default).
+stricter, never looser. Without a policy, the gate keeps a single threshold: the findings to
+fix of the projects without a policy, else high (see fallback_fail_on).
 
 This module imports nothing from the controller: the MCP server uses it.
 """
@@ -584,6 +584,23 @@ def configured_fix_severity(project: str | None = None) -> str:
 
     from_policy = fix_min_severity(project)
     return app_settings.fix_min_severity() if from_policy is None else from_policy
+
+
+def fallback_fail_on() -> Severity:
+    """Lowest severity that fails the gate of a project judged by no security policy: the
+    findings to fix of the projects without a policy (web interface,
+    SECREVIEW_FIX_MIN_SEVERITY), else high."""
+    from .. import app_settings  # shared module: imported where it is used
+
+    return Severity(app_settings.fix_min_severity() or Severity.HIGH.value)
+
+
+def gate_fail_on(rules: PolicyRules | None, fail_on: Severity | None) -> Severity | None:
+    """Threshold the gate applies on top of ``rules``: the ``fail_on`` of the caller, else,
+    without a policy, fallback_fail_on() (None: the policy alone)."""
+    if fail_on is not None or rules is not None:
+        return fail_on
+    return fallback_fail_on()
 
 
 def default_policy_name() -> str | None:

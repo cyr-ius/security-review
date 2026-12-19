@@ -1217,6 +1217,7 @@ def test_a_web_user_with_projects_create_creates_a_project(accounts, reports):
         "gate_passed": True,
         "gate_blocking_findings": 0,
         "gate_policy": None,
+        "gate_fail_on": "high",
     }
     me = accounts.get("/api/v1/me", headers=headers).json()
     assert me["permissions"] == {

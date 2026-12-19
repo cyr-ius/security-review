@@ -1,5 +1,6 @@
 import { Component, computed, inject, input, signal } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
+import { SEVERITY_META } from '../../../core/constants/labels';
 import { MessageKey } from '../../../core/i18n/messages';
 import { TranslatePipe } from '../../../core/i18n/translate.pipe';
 import { PolicyViolation } from '../../../core/models/api.models';
@@ -27,6 +28,7 @@ export class ProjectGateComponent {
 
   readonly project = input.required<string>();
   readonly ruleLabels = RULE_LABELS;
+  readonly severityMeta = SEVERITY_META;
 
   readonly gate = rxResource({
     params: () => this.project(),

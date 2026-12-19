@@ -144,6 +144,29 @@ def test_a_policy_sets_the_findings_to_fix_of_its_projects():
     assert policies.configured_fix_severity("shop") == "high"
 
 
+def test_without_a_policy_the_gate_blocks_from_the_findings_to_fix():
+    """The gate, the list of the projects and the scan verdict of a project without a policy
+    block from the findings to fix of the projects without a policy, else from high."""
+    from security_review import app_settings
+
+    services.save_report("shop", "review", [finding(Severity.MEDIUM)])
+    gate = services.evaluate_gate("shop")
+    assert (gate["passed"], gate["fail_on"]) == (True, "high")
+
+    app_settings.set_fix_min_severity("medium", "admin")
+    gate = services.evaluate_gate("shop")
+    assert (gate["passed"], gate["fail_on"]) == (False, "medium")
+    assert services.gate_states(["shop"])["shop"] | {"policy": None} == {
+        "passed": False,
+        "blocking_findings": 1,
+        "policy": None,
+        "fail_on": Severity.MEDIUM,
+    }
+    assert services.scan_verdict("shop", [finding(Severity.MEDIUM)], None)["blocked"] is True
+    # A threshold given by the caller still takes precedence
+    assert services.evaluate_gate("shop", fail_on=Severity.HIGH)["passed"] is True
+
+
 def test_a_project_overrides_the_rules_of_its_policy_for_itself_alone():
     """The override judges the gate and sets the findings to fix of its project only; giving
     the project another policy drops it, and no override exists without a policy."""

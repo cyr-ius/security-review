@@ -256,7 +256,7 @@ def _gate_threshold(fail_on: Severity | None, rules: policies.PolicyRules | None
     if rules is not None:
         lowest = policies.lowest_limited_severity(rules)
         ranks.append(SEVERITY_RANK[lowest] if lowest is not None else 0)
-    return min(ranks) if ranks else SEVERITY_RANK[Severity.HIGH]
+    return min(ranks) if ranks else SEVERITY_RANK[policies.fallback_fail_on()]
 
 
 # Projects whose open findings one query of gate_states reads
@@ -265,10 +265,12 @@ _GATE_BATCH = 200
 
 def gate_states(projects: Sequence[str]) -> dict[str, dict]:
     """Gate of several known projects (normalized) at once, as evaluate_gate judges it without
-    ``fail_on``: ``passed``, ``blocking_findings`` and the name of the ``policy`` (None: the
-    ``high`` threshold). For the list of the projects: no violation details."""
+    ``fail_on``: ``passed``, ``blocking_findings``, the name of the ``policy`` and the
+    ``fail_on`` threshold that applies without one (see policies.fallback_fail_on). For the list
+    of the projects: no violation details."""
     now = utcnow()
     states: dict[str, dict] = {}
+    fallback = policies.fallback_fail_on()
     with session_scope() as session:
         for start in range(0, len(projects), _GATE_BATCH):
             batch = list(projects[start : start + _GATE_BATCH])
@@ -283,12 +285,13 @@ def gate_states(projects: Sequence[str]) -> dict[str, dict]:
                 items[project].append(_policy_item(fields))
             for name in batch:
                 reference, rules = applied.get(name, (None, None))
-                fail_on = Severity.HIGH if rules is None else None
+                fail_on = fallback if rules is None else None
                 _, blocking = policies.evaluate(rules, items[name], fail_on, now)
                 states[name] = {
                     "passed": not blocking,
                     "blocking_findings": len(blocking),
                     "policy": reference["name"] if reference else None,
+                    "fail_on": fail_on,
                 }
     return states
 
@@ -328,7 +331,8 @@ def evaluate_gate(
     The gate applies the security policy of the project (see reports.policies): its own, else
     the default one. ``fail_on`` adds a severity threshold: at least one open finding at or
     above it fails the gate. It can only make the policy stricter; without a policy nor
-    ``fail_on``, the threshold is ``high``. ``violations`` names each rule the open findings
+    ``fail_on``, the threshold is the findings to fix of the projects without a policy, else
+    ``high`` (see policies.fallback_fail_on). ``violations`` names each rule the open findings
     break. A triager unblocks the gate by marking findings ``fixed``, ``accepted`` or
     ``false_positive``; an expired acceptance or false positive blocks again. For the whole
     project, an issue reported again by a later report counts once (its latest occurrence).
@@ -350,8 +354,7 @@ def evaluate_gate(
     with session_scope() as session:
         applied = policies.applied_policy(session, project)
         reference, rules = applied if applied is not None else (None, None)
-        if rules is None and fail_on is None:
-            fail_on = Severity.HIGH
+        fail_on = policies.gate_fail_on(rules, fail_on)
         statement = _open_items().where(SecurityReport.project == project)
         if report_id is not None:
             report = session.get(SecurityReport, report_id)

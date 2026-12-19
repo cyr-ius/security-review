@@ -14,7 +14,7 @@ export const projects = defineMessages({
     'projects.gateBlocked': 'Blocked',
     'projects.gateBlockedCount': 'Blocked ({count})',
     'projects.gatePolicy': 'Judged by the security policy “{policy}”',
-    'projects.gateThreshold': 'No security policy: blocks from the high severity',
+    'projects.gateThreshold': 'No security policy: blocks from the severity “{severity}”',
     'projects.gateTitle': 'Security gate',
     'projects.gateState': 'Security gate: {state}',
     'projects.gateHelp':
@@ -194,7 +194,8 @@ export const projects = defineMessages({
     'projects.gateBlocked': 'Bloquée',
     'projects.gateBlockedCount': 'Bloquée ({count})',
     'projects.gatePolicy': 'Jugée par la politique de sécurité « {policy} »',
-    'projects.gateThreshold': 'Aucune politique de sécurité : bloque à partir de la sévérité haute',
+    'projects.gateThreshold':
+      'Aucune politique de sécurité : bloque à partir de la sévérité « {severity} »',
     'projects.gateTitle': 'Gate de sécurité',
     'projects.gateState': 'Gate de sécurité : {state}',
     'projects.gateHelp':
@@ -376,7 +377,8 @@ export const projects = defineMessages({
     'projects.gateBlocked': 'Bloqueada',
     'projects.gateBlockedCount': 'Bloqueada ({count})',
     'projects.gatePolicy': 'Evaluada por la política de seguridad «{policy}»',
-    'projects.gateThreshold': 'Sin política de seguridad: bloquea a partir de la severidad alta',
+    'projects.gateThreshold':
+      'Sin política de seguridad: bloquea a partir de la severidad «{severity}»',
     'projects.gateTitle': 'Gate de seguridad',
     'projects.gateState': 'Gate de seguridad: {state}',
     'projects.gateHelp':

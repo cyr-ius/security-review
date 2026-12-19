@@ -16,7 +16,9 @@ security-review-ci gate --project portal
 La gate applique la [politique de sécurité](policies.md) du projet (la sienne, sinon la politique
 par défaut). `--fail-on` est facultatif : s'il est donné, il s'applique **en plus** de la politique
 et ne peut que rendre la gate plus stricte, jamais plus souple. Sans politique et sans
-`--fail-on`, le seuil reste `high` ; une politique remplace ce seuil par défaut.
+`--fail-on`, le seuil est la sévérité des
+[findings à corriger des projets sans politique](policies.md#findings-a-corriger), sinon `high` ;
+une politique remplace ce seuil par défaut.
 
 ## Réponse de la gate
 

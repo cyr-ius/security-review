@@ -62,8 +62,10 @@ l'affectation. La gate répond alors `"policy": {"id", "name", "overridden": tru
 est ignorée tant qu'aucune politique ne s'applique au projet (ni politique par défaut, ni politique
 affectée).
 
-`GET /api/v1/projects` donne à chaque projet `gate_passed`, `gate_blocking_findings` et
-`gate_policy` (nom de la politique, `null` pour le seuil `high`), sans les règles enfreintes.
+`GET /api/v1/projects` donne à chaque projet `gate_passed`, `gate_blocking_findings`,
+`gate_policy` (nom de la politique, `null` sans politique) et `gate_fail_on` (seuil d'un projet
+sans politique : les findings à corriger des projets sans politique, sinon `high` ; `null` avec
+une politique), sans les règles enfreintes.
 
 ## Audit et base de données
 

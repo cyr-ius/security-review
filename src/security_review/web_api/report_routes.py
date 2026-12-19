@@ -127,6 +127,7 @@ def _with_gates(projects: list[dict]) -> list[dict]:
             "gate_passed": gates[item["project"]]["passed"],
             "gate_blocking_findings": gates[item["project"]]["blocking_findings"],
             "gate_policy": gates[item["project"]]["policy"],
+            "gate_fail_on": gates[item["project"]]["fail_on"],
         }
         for item in projects
     ]
@@ -146,7 +147,8 @@ async def project_gate(
     project: Annotated[ProjectName, Path()], identity: CurrentIdentity
 ) -> GateResult:
     """Security gate of a project the caller reads, as the pipeline gets it without
-    ``fail_on``: its security policy (else the high threshold) and the rules its open findings
+    ``fail_on``: its security policy (else the threshold of the projects without a
+    policy) and the rules its open findings
     break. A project outside the scope of the caller is not found (404)."""
     cleaned = scoped_project(identity, project)
     return await run_in_threadpool(services.evaluate_gate, cleaned)
@@ -172,14 +174,17 @@ async def create_project(
             raise HTTPException(status.HTTP_409_CONFLICT, str(exc)) from exc
         raise unprocessable(exc) from exc
     logger.info("Project %s created by %s", created["project"], identity.client)
-    return ProjectSummary(
-        project=created["project"],
-        reports_total=0,
-        last_report_at=None,
-        open_findings_total=0,
-        open_findings_by_severity={severity.value: 0 for severity in Severity},
-        worst_open_severity=None,
-    )
+    summary = {
+        "project": created["project"],
+        "reports_total": 0,
+        "last_report_at": None,
+        "open_findings_total": 0,
+        "open_findings_by_severity": {severity.value: 0 for severity in Severity},
+        "worst_open_severity": None,
+    }
+    # Its gate as the list of the projects shows it (the default policy, else the threshold)
+    (summary,) = await run_in_threadpool(_with_gates, [summary])
+    return ProjectSummary(**summary)
 
 
 @router.get("/projects/pending")

@@ -205,7 +205,12 @@
                       [attr.title]="
                         project.gate_policy
                           ? ('projects.gatePolicy' | t: { policy: project.gate_policy })
-                          : ('projects.gateThreshold' | t)
+                          : ('projects.gateThreshold'
+                            | t
+                              : {
+                                  severity:
+                                    (severityMeta[project.gate_fail_on ?? 'high'].label | t),
+                                })
                       "
                     >
                       <i class="bi bi-check-circle" aria-hidden="true"></i>
@@ -217,7 +222,12 @@
                       [attr.title]="
                         project.gate_policy
                           ? ('projects.gatePolicy' | t: { policy: project.gate_policy })
-                          : ('projects.gateThreshold' | t)
+                          : ('projects.gateThreshold'
+                            | t
+                              : {
+                                  severity:
+                                    (severityMeta[project.gate_fail_on ?? 'high'].label | t),
+                                })
                       "
                     >
                       <i class="bi bi-x-octagon" aria-hidden="true"></i>

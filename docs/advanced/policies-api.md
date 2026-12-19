@@ -60,8 +60,10 @@ The override and its removal need `policies.manage` and a web session, like the 
 gate then answers `"policy": {"id", "name", "overridden": true}`. An override is ignored while no
 policy applies to the project (no default policy and none assigned).
 
-`GET /api/v1/projects` gives each project `gate_passed`, `gate_blocking_findings` and
-`gate_policy` (name of the policy, `null` for the `high` threshold), without the violations.
+`GET /api/v1/projects` gives each project `gate_passed`, `gate_blocking_findings`,
+`gate_policy` (name of the policy, `null` without one) and `gate_fail_on` (threshold of a project
+without a policy: the findings to fix of the projects without a policy, else `high`; `null` with a
+policy), without the violations.
 
 ## Audit and database
 

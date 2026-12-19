@@ -204,8 +204,7 @@ def scan_verdict(project: str, findings: list[FindingCreate], fail_on: Severity 
         _match_occurrences(session, project, rows, now, from_scan=True)
         applied = policies.applied_policy(session, project)
     reference, rules = applied if applied is not None else (None, None)
-    if rules is None and fail_on is None:
-        fail_on = Severity.HIGH
+    fail_on = policies.gate_fail_on(rules, fail_on)
     items = [
         policies.PolicyItem(
             index, row.severity, row.category, row.cwe, row.rule_id, row.first_seen_at or now

@@ -52,8 +52,8 @@ class ScanRequest(BaseModel):
     """Fields shared by the scan requests: project, threshold and report to store."""
 
     project: ProjectName
-    # Threshold on top of the security policy of the project (None: the policy alone, high
-    # without a policy)
+    # Threshold on top of the security policy of the project (None: the policy alone; without a
+    # policy, the findings to fix of the projects without a policy, else high)
     fail_on: Severity | None = None
     # Store the result as a report of the project
     save: bool = False

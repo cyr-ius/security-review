@@ -15,8 +15,9 @@ security-review-ci gate --project portal
 
 The gate applies the [security policy](policies.md) of the project (its own, else the default
 policy). `--fail-on` is optional: when given, it applies **on top of** the policy and can only make
-the gate stricter, never looser. Without a policy and without `--fail-on`, the threshold stays
-`high`; a policy replaces that default threshold.
+the gate stricter, never looser. Without a policy and without `--fail-on`, the threshold is the severity of the
+[findings to fix of the projects without a policy](policies.md#findings-to-fix), else `high`; a
+policy replaces that default threshold.
 
 ## Answer of the gate
 

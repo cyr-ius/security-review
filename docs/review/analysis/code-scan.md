@@ -72,7 +72,7 @@ The client chooses the files; the Controller server never reads its own disk.
 
 ### Threshold and saving
 
-- `--fail-on` adds a blocking threshold on top of the [security policy](../policies.md) of the project (default: the policy alone; `high` without a policy); the [rules](../rules.md) of the
+- `--fail-on` adds a blocking threshold on top of the [security policy](../policies.md) of the project (default: the policy alone; without a policy, the findings to fix of the projects without a policy, else `high`); the [rules](../rules.md) of the
   database and the `secreview:ignore` markers apply as for `scan_code`.
 - `--save` stores the matches as a `code-scan` report (at most
   `SECREVIEW_MAX_FINDINGS_PER_REPORT` findings, the most severe first), with the list of files

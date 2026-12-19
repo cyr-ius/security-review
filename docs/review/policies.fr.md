@@ -62,7 +62,9 @@ après la revue d'un de ses projets, l'agent corrige dans le code les findings c
 sévérité ou plus (`fix_min_severity` dans les règles ; vide : aucune consigne). Elle remplace,
 pour ses projets, le réglage des projets sans politique, choisi dans la carte **Findings à
 corriger sans politique** de la page **Politiques de sécurité** (ou
-`SECREVIEW_FIX_MIN_SEVERITY`). Avec une politique par défaut, tous les projets ont une
+`SECREVIEW_FIX_MIN_SEVERITY`). Ce réglage est aussi le seuil de la [gate](gate.md) des projets
+sans politique : un finding ouvert de cette sévérité ou plus la fait échouer (`high` si le
+réglage est vide). Avec une politique par défaut, tous les projets ont une
 politique : cette carte est grisée et inutilisée. Les prompts, `get_review_checklist` et
 `scan_code`, qui ne connaissent pas le projet, donnent la sévérité de la politique par défaut ;
 `request_project` donne celle de la politique du projet.

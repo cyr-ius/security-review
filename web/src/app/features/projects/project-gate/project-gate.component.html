@@ -27,7 +27,10 @@
           @if (current.policy; as policy) {
             {{ 'projects.gatePolicy' | t: { policy: policy.name } }}
           } @else {
-            {{ 'projects.gateThreshold' | t }}
+            {{
+              'projects.gateThreshold'
+                | t: { severity: (severityMeta[current.fail_on ?? 'high'].label | t) }
+            }}
           }
         </span>
       }
