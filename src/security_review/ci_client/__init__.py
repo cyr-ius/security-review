@@ -301,7 +301,18 @@ SKIPPED_DIRS = frozenset(
 
 # Generated files: huge and never hand-written
 SKIPPED_NAMES = frozenset(
-    {"package-lock.json", "yarn.lock", "pnpm-lock.yaml", "poetry.lock", "Pipfile.lock", "uv.lock"}
+    {
+        "package-lock.json",
+        "yarn.lock",
+        "pnpm-lock.yaml",
+        "poetry.lock",
+        "Pipfile.lock",
+        "uv.lock",
+        "composer.lock",
+        "Gemfile.lock",
+        "pubspec.lock",
+        "mix.lock",
+    }
 )
 
 _EXTENSIONS = {
@@ -552,6 +563,11 @@ DEPENDENCY_FILE_NAMES = frozenset(
         "nuget.config",
         "directory.packages.props",
         "directory.build.props",
+        "composer.lock",
+        "composer.json",
+        "gemfile.lock",
+        "pubspec.lock",
+        "mix.lock",
     }
 )
 DEPENDENCY_PROJECT_SUFFIXES = (".csproj", ".fsproj", ".vbproj")

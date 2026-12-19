@@ -186,7 +186,7 @@ def test_import_directory_and_find(tmp_path):
             osv("PYSEC-1", "Requests", fixed="2.20.0", severity="HIGH"),
             osv("GHSA-x", "left-pad", "npm", fixed="1.3.1"),
             osv("W-1", "x", withdrawn="2024-01-01T00:00:00Z"),
-            osv("G-1", "foo", "RubyGems"),
+            osv("G-1", "foo", "CRAN"),
             {
                 "id": "GIT-1",
                 "affected": [

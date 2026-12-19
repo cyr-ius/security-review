@@ -1,4 +1,4 @@
-"""Version comparison that works well enough for PyPI, npm, Maven, Go, crates.io and NuGet.
+"""Version comparison that works well enough for the ecosystems of the advisory database.
 
 Each ecosystem has its own rules (PEP 440, semver, Maven ordering, Go pseudo-versions). This
 comparator covers the common cases: dotted numbers, and pre-release tags (alpha, beta, rc,

@@ -550,7 +550,8 @@ def dependency_review(
     """Build the dependency review prompt.
 
     Args:
-        ecosystem: PyPI, npm, Maven, Go, crates.io or NuGet (leave empty for all).
+        ecosystem: PyPI, npm, Maven, Go, crates.io, NuGet, Packagist, RubyGems, Pub or Hex
+            (leave empty for all).
         files: Dependency files with their names (leave empty to read the workspace files).
         context: Optional context (exposure, runtime vs dev usage...).
         report_language: Language of the reply and of the stored report.
@@ -1229,7 +1230,8 @@ def scan_dependencies(
     the best results. Supported: requirements*.txt, pyproject.toml, poetry.lock, Pipfile.lock,
     uv.lock, package.json, package-lock.json, yarn.lock, pnpm-lock.yaml, pom.xml,
     build.gradle(.kts), go.mod, Cargo.lock, Cargo.toml, packages.lock.json, *.csproj,
-    Directory.Packages.props, packages.config, nuget.config and CycloneDX SBOMs (bom.json,
+    Directory.Packages.props, packages.config, nuget.config, composer.lock, composer.json,
+    Gemfile.lock, pubspec.lock, mix.lock and CycloneDX SBOMs (bom.json,
     bom.xml, *.cdx.json): use an SBOM for the transitive dependencies of a Maven or Gradle
     project.
     """

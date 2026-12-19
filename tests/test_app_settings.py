@@ -182,8 +182,8 @@ def test_osv_ecosystems_chosen_in_the_web_interface_apply_unless_the_variable_is
         "admin",
         {"before": default.split(","), "after": ["npm", "PyPI"]},
     )
-    with pytest.raises(ValueError, match="unsupported ecosystem 'RubyGems'"):
-        app_settings.set_osv_ecosystems(["RubyGems"], "admin", settings)
+    with pytest.raises(ValueError, match="unsupported ecosystem 'CRAN'"):
+        app_settings.set_osv_ecosystems(["CRAN"], "admin", settings)
     with pytest.raises(ValueError, match="at least one ecosystem"):
         app_settings.set_osv_ecosystems([], "admin", settings)
 
