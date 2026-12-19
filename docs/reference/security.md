@@ -324,7 +324,8 @@
   of the token; they store a report only with `save`. The request body is bounded
   (`SECREVIEW_MAX_SCAN_REQUEST_MB`, `413` beyond, read after the token check), as are the
   number of files (`SECREVIEW_MAX_SCAN_FILES`) and their size; secrets are masked in the
-  excerpts and in the stored report.
+  excerpts and in the stored report, and the dependency scan never echoes the credentials of a
+  repository URL (`user:password@`) in its messages.
 - **Reviews of the agents without MCP**: `POST /api/v1/ci/reports` (`security-review-ci
   report`) stores a review with the checks of a scan that saves: a `ci` or `admin` token, never
   a web session nor a scan ticket, a personal token only on the projects of `reports.write` of

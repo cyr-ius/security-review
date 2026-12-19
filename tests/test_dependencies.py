@@ -256,6 +256,32 @@ def test_structure_error_does_not_echo_file_content(monkeypatch):
     assert "FAKESECRET" not in str(caught.value) and "KeyError" in str(caught.value)
 
 
+# A long user name pushes the "@" past the 80 characters a message keeps of a URL
+_CRED_URL = f"https://{'u' * 70}:FAKEPASS@repo.example.com/x"
+
+
+@pytest.mark.parametrize(
+    ("filename", "content"),
+    [
+        ("requirements.txt", f"--extra-index-url {_CRED_URL}\nflask==3.0.0"),
+        ("Gemfile.lock", f"GEM\n  remote: {_CRED_URL}\n  specs:\n    rails (7.1.2)\n"),
+        ("composer.json", json.dumps({"repositories": [{"type": "vcs", "url": _CRED_URL}]})),
+        (
+            "pubspec.lock",
+            "packages:\n  foo:\n    dependency: direct main\n    description:\n"
+            f'      url: "{_CRED_URL}"\n    source: git\n    version: "1.0.0"\n',
+        ),
+        ("mix.lock", f'%{{\n  "foo": {{:git, "{_CRED_URL}", "abc", []}},\n}}\n'),
+    ],
+)
+def test_url_credentials_are_never_echoed(filename, content):
+    parsed = parse_dependency_file(content, filename)
+    shown = [i.message for i in parsed.issues] + [i.package or "" for i in parsed.issues]
+    shown += [c.spec or "" for c in parsed.components]
+    assert parsed.issues and "repo.example.com" in " ".join(shown)
+    assert not any("FAKEPASS" in text or "uuuu:" in text for text in shown)
+
+
 def test_package_json():
     content = json.dumps(
         {

@@ -184,6 +184,16 @@ def _is_insecure_url(url: str) -> bool:
     )
 
 
+# URL credentials (scheme://user:password@host), never echoed  # secreview:ignore GEN-007
+_URL_USERINFO_RE = re.compile(r"(?<=://)[^/\s@]+@")
+
+
+def _shown(text: str, limit: int | None = 80) -> str:
+    """Return text fit for a message: URL credentials removed first, then truncated."""
+    cleaned = _URL_USERINFO_RE.sub("", text)
+    return cleaned if limit is None else cleaned[:limit]
+
+
 # ── Python ───────────────────────────────────────────────────────────────────
 
 _REQ_RE = re.compile(
@@ -202,7 +212,7 @@ def _add_requirement(builder: _Builder, text: str, line: int | None, dev: bool =
     name, rest = match.group("name"), match.group("rest").strip()
     if rest.startswith("@"):
         builder.component(name, None, spec=rest, line=line, dev=dev)
-        builder.issue("DEP-003", f"{name} is installed from {rest[1:].strip()[:80]}", line, name)
+        builder.issue("DEP-003", f"{name} is installed from {_shown(rest[1:].strip())}", line, name)
         if _is_insecure_url(rest[1:]):
             builder.issue("DEP-004", f"{name} is downloaded over HTTP", line, name)
         return
@@ -249,29 +259,29 @@ def parse_requirements(content: str) -> Parsed:
             continue
         if line.startswith(("-r ", "--requirement", "-c ", "--constraint")):
             builder.parsed.notes.append(
-                f"line {number}: includes another file ({line}); scan it too"
+                f"line {number}: includes another file ({_shown(line, None)}); scan it too"
             )
             continue
         index = _PY_INDEX_RE.match(line)
         if index:
             option, url = index.groups()
             if _is_insecure_url(url):
-                builder.issue("DEP-004", f"{option} {url}", number)
+                builder.issue("DEP-004", f"{option} {_shown(url, None)}", number)
             if option == "--extra-index-url":
-                builder.issue("DEP-005", f"extra index {url}", number)
+                builder.issue("DEP-005", f"extra index {_shown(url, None)}", number)
             continue
         if line.startswith("--trusted-host"):
             builder.issue("DEP-008", line, number)
             continue
         if line.startswith(("-e ", "--editable")):
-            builder.issue("DEP-003", f"editable install: {line[:80]}", number)
+            builder.issue("DEP-003", f"editable install: {_shown(line)}", number)
             continue
         if line.startswith("-"):
             continue
         if _DIRECT_REFERENCE.match(line):
-            builder.issue("DEP-003", f"installed from {line[:80]}", number)
+            builder.issue("DEP-003", f"installed from {_shown(line)}", number)
             if _is_insecure_url(line.split("+", 1)[-1]):
-                builder.issue("DEP-004", f"downloaded over HTTP: {line[:80]}", number)
+                builder.issue("DEP-004", f"downloaded over HTTP: {_shown(line)}", number)
             continue
         _add_requirement(builder, line, number)
     return builder.finish()
@@ -450,7 +460,7 @@ def _add_npm_spec(builder: _Builder, name: str, spec: object, dev: bool) -> None
     if text in ("", "*", "x", "latest", "next") or text.startswith(("latest", "next")):
         builder.issue("DEP-002", f'{name}: "{text or "*"}"', None, name)
     elif _NPM_VCS.match(text):
-        builder.issue("DEP-003", f"{name}: {text[:80]}", None, name)
+        builder.issue("DEP-003", f"{name}: {_shown(text)}", None, name)
         if _is_insecure_url(text):
             builder.issue("DEP-004", f"{name} is downloaded over HTTP", None, name)
     elif re.fullmatch(r">=?\s*[\d.]+", text):
@@ -492,7 +502,7 @@ def parse_package_lock(content: str) -> Parsed:
         if _is_insecure_url(resolved):
             builder.issue("DEP-004", f"{name} is downloaded over HTTP", None, name)
         elif resolved.startswith(("git+", "git:", "github:")):
-            builder.issue("DEP-003", f"{name} comes from {resolved[:80]}", None, name)
+            builder.issue("DEP-003", f"{name} comes from {_shown(resolved)}", None, name)
 
     packages = data.get("packages")
     if isinstance(packages, dict):
@@ -827,9 +837,9 @@ def parse_go_mod(content: str) -> Parsed:
             continue
         new, new_version = target
         if new_version is None or _GO_LOCAL_PATH.match(new):
-            builder.component(name, None, spec=f"=> {new[:80]}", line=number)
+            builder.component(name, None, spec=f"=> {_shown(new)}", line=number)
             builder.issue(
-                "DEP-007", f"{name} is replaced by the local path {new[:80]}", number, name
+                "DEP-007", f"{name} is replaced by the local path {_shown(new)}", number, name
             )
             continue
         builder.component(new, new_version, spec=f"replaces {name}", line=number)
@@ -863,9 +873,9 @@ def parse_cargo_lock(content: str) -> Parsed:
             continue  # no source: a member of the workspace, the project itself
         builder.component(name, version)
         if source.startswith("git+"):
-            builder.issue("DEP-003", f"{name} comes from {source[:80]}", None, name)
+            builder.issue("DEP-003", f"{name} comes from {_shown(source)}", None, name)
         elif not source.startswith(_CRATES_IO_SOURCES):
-            builder.issue("DEP-005", f"{name} comes from {source[:80]}", None, name)
+            builder.issue("DEP-005", f"{name} comes from {_shown(source)}", None, name)
         if _is_insecure_url(source.split("+", 1)[-1]):
             builder.issue("DEP-004", f"{name} is downloaded over HTTP", None, name)
     return builder.finish()
@@ -880,14 +890,14 @@ def _add_cargo_dependency(builder: _Builder, name: str, spec: object, dev: bool)
         return
     if "git" in table:
         url = str(table["git"])
-        builder.component(name, None, spec=url[:80], dev=dev)
-        builder.issue("DEP-003", f"{name}: {url[:80]}", None, name)
+        builder.component(name, None, spec=_shown(url), dev=dev)
+        builder.issue("DEP-003", f"{name}: {_shown(url)}", None, name)
         if _is_insecure_url(url):
             builder.issue("DEP-004", f"{name} is downloaded over HTTP", None, name)
         return
     if "path" in table and "version" not in table:
-        builder.component(name, None, spec=str(table["path"])[:80], dev=dev)
-        builder.issue("DEP-007", f"{name}: path {str(table['path'])[:80]}", None, name)
+        builder.component(name, None, spec=_shown(str(table["path"])), dev=dev)
+        builder.issue("DEP-007", f"{name}: path {_shown(str(table['path']))}", None, name)
         return
     text = str(table.get("version", "")).strip()
     exact = _CARGO_EXACT.fullmatch(text)
@@ -898,7 +908,10 @@ def _add_cargo_dependency(builder: _Builder, name: str, spec: object, dev: bool)
         builder.issue("DEP-001", f"{name}: {text} has no upper bound", None, name)
     if "registry" in table:
         builder.issue(
-            "DEP-005", f"{name} comes from the registry {str(table['registry'])[:40]}", None, name
+            "DEP-005",
+            f"{name} comes from the registry {_shown(str(table['registry']), 40)}",
+            None,
+            name,
         )
     # "1.2" is a caret range, the normal practice when Cargo.lock is committed
 
@@ -917,7 +930,10 @@ def parse_cargo_toml(content: str) -> Parsed:
         for name, spec in (patches or {}).items():
             where = str(spec.get("git") or spec.get("path") if isinstance(spec, dict) else spec)
             builder.issue(
-                "DEP-003", f"{name} is patched ({registry[:40]}) with {where[:80]}", None, name
+                "DEP-003",
+                f"{name} is patched ({_shown(registry, 40)}) with {_shown(where)}",
+                None,
+                name,
             )
     return builder.finish()
 
@@ -1008,7 +1024,7 @@ def parse_nuget_config(content: str) -> Parsed:
     ]
     for key, url in sources:
         if _is_insecure_url(url):
-            builder.issue("DEP-004", f"source {key} uses HTTP: {url[:80]}", None, key)
+            builder.issue("DEP-004", f"source {key} uses HTTP: {_shown(url)}", None, key)
     mapped = any(_local(e.tag) == "packageSourceMapping" for e in root.iter())
     if len(sources) > 1 and not mapped:
         names = ", ".join(key for key, _ in sources)
@@ -1086,13 +1102,13 @@ def parse_composer_json(content: str) -> Parsed:
             continue
         kind, url = str(repository.get("type") or ""), str(repository.get("url") or "")
         if kind == "path":
-            builder.issue("DEP-007", f"local path repository {url[:80]}", None, url[:80])
+            builder.issue("DEP-007", f"local path repository {_shown(url)}", None, _shown(url))
         elif kind in ("vcs", "git", "github", "gitlab", "bitbucket", "package", "artifact"):
-            builder.issue("DEP-003", f"{kind} repository {url[:80]}", None, url[:80])
+            builder.issue("DEP-003", f"{kind} repository {_shown(url)}", None, _shown(url))
         elif kind == "composer":
-            builder.issue("DEP-005", f"extra Composer repository {url[:80]}", None, url[:80])
+            builder.issue("DEP-005", f"extra Composer repository {_shown(url)}", None, _shown(url))
         if _is_insecure_url(url):
-            builder.issue("DEP-004", f"repository {url[:80]} uses HTTP", None, url[:80])
+            builder.issue("DEP-004", f"repository {_shown(url)} uses HTTP", None, _shown(url))
     config = data.get("config") or {}
     if isinstance(config, dict) and config.get("secure-http") is False:
         builder.issue("DEP-008", "config.secure-http is false", None, "secure-http")
@@ -1126,9 +1142,9 @@ def parse_gemfile_lock(content: str) -> Parsed:
         if stripped.startswith("remote:"):
             remote = stripped.removeprefix("remote:").strip()
             if section == "GEM" and _is_insecure_url(remote):
-                builder.issue("DEP-004", f"gems are downloaded over HTTP from {remote[:80]}")
+                builder.issue("DEP-004", f"gems are downloaded over HTTP from {_shown(remote)}")
             elif section == "GEM" and remote not in _RUBYGEMS_REMOTES:
-                builder.issue("DEP-005", f"gem source {remote[:80]}", number, remote[:80])
+                builder.issue("DEP-005", f"gem source {_shown(remote)}", number, _shown(remote))
             continue
         if section not in ("GEM", "GIT", "PATH") or not (found := _GEM_SPEC_RE.match(line)):
             continue
@@ -1136,9 +1152,9 @@ def parse_gemfile_lock(content: str) -> Parsed:
         if section == "GEM":
             builder.component(name, version, line=number)
         else:
-            builder.component(name, None, spec=remote[:80], line=number)
+            builder.component(name, None, spec=_shown(remote), line=number)
             rule = "DEP-003" if section == "GIT" else "DEP-007"
-            builder.issue(rule, f"{name} comes from {remote[:80]}", number, name)
+            builder.issue(rule, f"{name} comes from {_shown(remote)}", number, name)
     return builder.finish()
 
 
@@ -1184,12 +1200,12 @@ def parse_pubspec_lock(content: str) -> Parsed:
             if _is_insecure_url(url):
                 builder.issue("DEP-004", f"{name} is downloaded over HTTP", number, name)
             elif url and url.rstrip("/") not in _PUB_HOSTS:
-                builder.issue("DEP-005", f"{name} comes from {url[:80]}", number, name)
+                builder.issue("DEP-005", f"{name} comes from {_shown(url)}", number, name)
             continue
         where = url or str(package.get("path", ""))
-        builder.component(name, None, spec=where[:80] or source, line=number, dev=dev)
+        builder.component(name, None, spec=_shown(where) or source, line=number, dev=dev)
         rule = "DEP-007" if source == "path" else "DEP-003"
-        builder.issue(rule, f"{name} comes from {source} {where[:80]}".rstrip(), number, name)
+        builder.issue(rule, f"{name} comes from {source} {_shown(where)}".rstrip(), number, name)
     return builder.finish()
 
 
@@ -1214,9 +1230,9 @@ def parse_mix_lock(content: str) -> Parsed:
                 builder.issue("DEP-005", f"{name} comes from the repository {repo.group(1)[:40]}")
         elif found := _MIX_GIT_RE.match(line):
             name, kind, where = found.groups()
-            builder.component(name, None, spec=where[:80], line=number)
+            builder.component(name, None, spec=_shown(where), line=number)
             rule = "DEP-007" if kind == "path" else "DEP-003"
-            builder.issue(rule, f"{name} comes from {where[:80]}", number, name)
+            builder.issue(rule, f"{name} comes from {_shown(where)}", number, name)
             if _is_insecure_url(where):
                 builder.issue("DEP-004", f"{name} is downloaded over HTTP", number, name)
     return builder.finish()
