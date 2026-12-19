@@ -13,6 +13,9 @@ the editor parts (settings, token vault, commands, status bar). Their source cod
   branch) shows the findings of the fallback branch, and the message says so.
 - **Scan on save** (off by default): the saved file is scanned with the rules of the Controller
   server; nothing is stored.
+- **Agent review of each commit**: after a commit, made in the editor or in a terminal, the
+  extension hands its security review to your coding agent, which follows the `security-review`
+  prompt of the [MCP server](host.md) and saves the report (see [Review of each commit](#review-of-each-commit)).
 - **Hidden text, offline**: the `AI-*` rules of the [Read guard](../review/analysis/read-guard.md)
   flag hidden characters and text addressed to an assistant as you type, without network.
 - **Quick actions**: insert a justified `secreview:ignore <ID>` comment, or open the finding in the
@@ -58,6 +61,8 @@ Plugin from Disk**). The settings are in **Settings > Tools > Security Review**,
 | `securityReview.refreshMinutes` | Refresh every (minutes) | Refresh interval of the findings | `10` |
 | `securityReview.fallbackBranch` | Fallback branch | Branch shown when the current one has no report | default branch of the repository |
 | `securityReview.serverPath` | Server path | Path of `security-review-ci` | `PATH`, then `uvx` |
+| `securityReview.reviewOnCommit` | Review each commit | `off`, `ask` or `auto` (see [Review of each commit](#review-of-each-commit)) | `ask` |
+| `securityReview.reviewAgent` | (none) | Agent that reviews the commits: `copilot` (VS Code chat) or `claude-code` | `copilot` |
 
 The token is never a setting: it stays in the vault of the editor.
 
@@ -81,6 +86,29 @@ In **Settings** (search `Security Review`) or in the `settings.json` of the work
 - **MCP server URL** (`securityReview.mcpUrl`) declares the MCP server to VS Code: leave it empty
   when your `.vscode/mcp.json` already declares it (see [Connecting the host](host.md)), to avoid
   a duplicate.
+
+## Review of each commit
+
+After each new commit (`commit`, `amend` or `merge`, read from `.git/logs/HEAD`; a checkout, a
+pull or a rebase starts nothing), the extension prepares a request for your coding agent: read
+the commit with `git show`, follow the `security-review` prompt of the MCP server, then call
+`save_security_report` with the project, the branch and the commit. The agent does the review:
+it must have the Security Review [MCP server](host.md) configured.
+
+| Mode | VS Code | IntelliJ |
+|---|---|---|
+| `off` | Nothing | Nothing |
+| `ask` | A notification offers **Review** (opens the agent with the request) or **Copy prompt** | A notification offers **Copy review prompt** |
+| `auto` | The agent opens with the request at each commit | The request is copied to the clipboard at each commit |
+
+- **`copilot`**: the VS Code chat opens in agent mode and the request is sent.
+- **`claude-code`**: the [Claude Code](https://code.claude.com/docs/en/vs-code) extension opens
+  with the request pre-filled; press Enter to start it (the link of Claude Code only pre-fills
+  the prompt). Without the extension, the request is copied to the clipboard.
+- **IntelliJ** has no API to drive an agent: paste the request in the agent of your choice. The
+  commit is detected with the Git plugin of the IDE.
+- The request only holds the SHA of the commit and the project: never the commit message nor
+  any text of the repository. Each review costs the tokens of your agent: `ask` lets you choose.
 
 ## Authentication
 
@@ -132,6 +160,8 @@ a problem with the findings, the scan or the Controller server in those of Secur
 - The Controller server receives the project name, the branch and, on a scan on save, the content of
   the saved file (a single file, never a symbolic link, under the size limit, nothing stored).
 - The hidden-text check runs locally and sends nothing.
+- The review of a commit is done by your coding agent, with its MCP server: the extension only
+  opens the agent, it sends nothing itself.
 - **There is no triage in the editor**: the status of a finding is decided by a person in the
   [web interface](../usage/triage.md). The editor only links to the finding.
 
