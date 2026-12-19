@@ -133,24 +133,14 @@ make these by hand.
 
 ## IDE extensions
 
-The VS Code extension (`ide/vscode`) and the IntelliJ plugin (`ide/intellij`) are built and
-released apart from the Python package:
+The VS Code extension and the IntelliJ plugin live in their own repository,
+[cyr-ius/security-review-ide](https://github.com/cyr-ius/security-review-ide), with their own
+CI, versions and release (its `AGENTS.md` describes the flow). This repository only holds what
+they call: the LSP server `security-review-ci lsp` and the `/api/v1/ide/*` routes, plus the
+[user documentation](../getting-started/ide.md).
 
-- `.github/workflows/ide.yml` runs on pull requests and on `dev` / `master` when `ide/` changes:
-  lint, tests and package of the extension (`.vsix` artifact); `build`, `buildPlugin` and
-  `verifyPlugin` of the plugin (`.zip` artifact).
-- Release Please has one component per extension, each with its own version and changelog:
-  `security-review-vscode` (tag `security-review-vscode-vX.Y.Z`) and `security-review-intellij`
-  (tag `security-review-intellij-vX.Y.Z`; the version lives in `ide/intellij/gradle.properties`).
-  The root component keeps the `vX.Y.Z` tags and ignores `ide/`, so an IDE tag never runs
-  `publish.yml`. Use a `feat(ide):` or `fix(ide):` type for a change under `ide/`.
-- The merge of a component release PR dispatches `.github/workflows/publish-ide.yml` on its tag
-  (it can also be run by hand with the `component` and `tag` inputs). It checks that the tag
-  matches the version, publishes to the marketplace, then attaches the package to the release
-  and publishes it.
-- Setup: a GitHub environment `ide-marketplace` (with required reviewers, deployments limited to
-  the `security-review-vscode-v*` and `security-review-intellij-v*` tags) holding the secret
-  `JETBRAINS_MARKETPLACE_TOKEN` (JetBrains Marketplace token; the plugin must have been uploaded
-  once by hand). The VS Code extension needs no secret: it is published with Trusted Publishing
-  (OIDC, `vsce publish --oidc`), allowed by a policy of the `cyr-ius` publisher that names this
-  repository, the `publish-ide.yml` workflow and the `ide-marketplace` environment.
+- A change of the LSP protocol is released here first, on PyPI; the extensions then raise their
+  minimum server version (`MIN_SERVER_VERSION`). Their publication workflow refuses a minimum
+  version that is not on PyPI.
+- A visible change of an extension (setting, command) is documented here, in
+  `docs/getting-started/ide.md` and its French version.
