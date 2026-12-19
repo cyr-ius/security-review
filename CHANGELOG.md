@@ -1,5 +1,25 @@
 # Changelog
 
+## [14.3.0](https://github.com/cyr-ius/security-review/compare/v14.2.3...v14.3.0) (2026-12-19)
+
+
+### Features
+
+* **web:** add the cobalt visual identity, with a picker to keep the classic one ([6599232](https://github.com/cyr-ius/security-review/commit/6599232065404d996aabec0c727ea1776d6211b5))
+* **web:** move the user menu to the top bar and the display settings to My account ([7422cf7](https://github.com/cyr-ius/security-review/commit/7422cf70de1e2fc8ca2389197ff26555e6fad303))
+
+
+### Bug Fixes
+
+* **ci:** accept the --stdio flag of language clients in security-review-ci lsp ([f032258](https://github.com/cyr-ius/security-review/commit/f032258b70234706aba8b0f4e0dcc631ac069099))
+* **web:** show the cobalt shield logo and the brand tagline in the sidebar ([d1df6ab](https://github.com/cyr-ius/security-review/commit/d1df6ab8180dbfbc16553ec5a2da389ca352df69))
+
+
+### Documentation
+
+* **brands:** add the logos and banners of the cobalt and classic identities ([37a6d90](https://github.com/cyr-ius/security-review/commit/37a6d9046bfba25db84798cabca44c760c2bcbd0))
+* describe the agent review of each commit in the editor extensions ([ae6b015](https://github.com/cyr-ius/security-review/commit/ae6b015074a0d20fc23ebb06324a97b0f6a9c4a5))
+
 ## [14.2.3](https://github.com/cyr-ius/security-review/compare/v14.2.2...v14.2.3) (2026-12-19)
 
 
