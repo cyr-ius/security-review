@@ -50,7 +50,7 @@ A page is missing? You do not hold its permission: ask an administrator (see
     `#report:` or `#finding:` (`#R`, `#F`) per search; the rest of the text is searched. An unknown filter
     value (`sev:urgent`) is searched as text. A project name typed in full comes first. The
     findings need `reports.read`.
-- At the bottom of the menu, always visible: **About** (version, links, status of the Controller server). Your name,
+- At the bottom of the menu, always visible: **About** (version, links, status of the Controller server; the documentation opens in French for a French interface, else in English). Your name,
   at the right of the top bar, opens **My account** and **Log out**. **My account** holds the password, the personal tokens and the **Display** card: language (English,
   French, Spanish), visual identity (**Cobalt**, the default, or **Classic**: palette, fonts and
   logo) and theme (automatic, light, dark). The language only changes the interface: the language

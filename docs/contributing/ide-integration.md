@@ -230,12 +230,52 @@ The wrapper compares this version with its minimum version.
   "findings": 12,
   "gate": {"passed": false, "failOn": "high", "blocking": 2},
   "authenticated": true,
-  "error": null
+  "error": null,
+  "codebaseReview": {"due": true, "reasons": ["requested"], "lastReviewAt": "2026-11-02T10:00:00+00:00"},
+  "summary": {
+    "code": {"info": 0, "low": 3, "medium": 5, "high": 2, "critical": 0},
+    "dependency": {"info": 0, "low": 0, "medium": 1, "high": 3, "critical": 1}
+  }
 }
 ```
 
 `gate` is `null` when it could not be read; `error` is a short message, without a token or a
-URL with credentials. The wrapper shows it in the status bar.
+URL with credentials. The wrapper shows it in the status bar. `codebaseReview` tells whether a
+[review of the whole repository](../usage/projects.md#full-codebase-review) is due (`reasons`:
+`requested` and/or `interval`); it is read with the OAuth token only, and is `null` otherwise or
+when it could not be read. The wrappers show it in the status bar and offer the review.
+`summary` counts **every** open finding of the shown branch by group and severity, whatever
+`minSeverity` and even when the file is missing locally: `dependency` for the findings of category
+`dependency` (vulnerable dependencies), `code` for every other category. It is `null` when the
+refresh failed. `findings` stays the count of the diagnostics shown. The diagnostics of the
+`dependency` findings have the source `secreview (dependency)`, the others `secreview`.
+
+**Client request `secreview/findings`** (no parameter): the open findings read by the last
+refresh, for a view of the wrapper. Worst first, at most 5000 whatever the token (the summary of `secreview/status` still counts them all):
+
+```json
+{
+  "project": "security-review",
+  "branch": "feat/x",
+  "shownBranch": "feat/x",
+  "findings": [
+    {"id": 42, "title": "Vulnerable lodash 4.17.20", "severity": "critical", "category": "dependency",
+     "ruleId": "GHSA-xxxx", "file": "web/package-lock.json", "line": 1,
+     "uri": "file:///work/web/package-lock.json", "url": "https://sr.example.com/ui/findings/42"}
+  ]
+}
+```
+
+`uri` is `null` when the file is missing locally; `url` is the page of the finding, `null`
+without a Controller URL or a finding id. Before the first refresh, `findings` is empty. Each
+finding also carries its explanation, `null` when unknown: `description` (why it matters),
+`evidence` (the excerpt, secrets masked), `recommendation`, `cwe`, `owasp` and `reportId` (for
+`get_security_report`).
+
+**Hover** (`textDocument/hover`, `hoverProvider`): on the line of a stored finding, a Markdown
+card: severity, rule, CWE (link to MITRE), OWASP, title, why it matters, the excerpt in a code
+block, how to fix it and the link to its page. The text of the finding is escaped: no link, image
+nor HTML of its own.
 
 **Server request `secreview/storeSecret`** (M4): `{"name": "refreshToken", "value": "..."}`,
 or `"value": null` to erase it. The wrapper keeps it in its vault and passes it again in
@@ -310,8 +350,9 @@ See [OAuth login, editors](../advanced/mcp-oauth.md#editors-ide-scope).
 
 | Route | Roles | Effect |
 |---|---|---|
-| `GET /api/v1/ide/findings?project=&branch=&file=&limit=&offset=` | `ide`, web roles | Open findings, paginated, bounded by `SECREVIEW_MAX_LIST_LIMIT`, with the URL of the finding (`url`: `/ui/findings/<id>`, relative) |
+| `GET /api/v1/ide/findings?project=&branch=&file=&limit=&offset=` | `ide`, web roles | Open findings, paginated, bounded by `SECREVIEW_MAX_LIST_LIMIT`, with the URL of the finding (`url`: `/ui/findings/<id>`, relative), its category, description, excerpt, CWE, OWASP and recommendation |
 | `GET /api/v1/ide/gate?project=&branch=&fail_on=` | `ide`, web roles | Gate, as `/api/v1/ci/gate`, restricted to the reports of the branch when given |
+| `GET /api/v1/ide/codebase-review?project=` | `ide`, web roles | Whether a review of the whole repository is due, as `GET /api/v1/projects/{project}/codebase-review` (read only) |
 | `POST /api/v1/ide/scan` | `ide`, web roles | Scan of a single file `{project, path, content, fail_on?}`, never saved, bounded size; answer of `/api/v1/ci/scan/code` |
 
 Each declares its response model in `web_api/schemas/ide.py` (the scan and gate reuse
@@ -342,7 +383,7 @@ Choices made while implementing the LSP side (`ci_client/oauth.py`):
   `GET /callback`; a wrong `state` ends the sign-in. If the editor refuses `window/showDocument`,
   the URL is shown with `window/showMessage`.
 - **Routes**: with a valid OAuth token the server reads `ide/findings` (pages of 500, at most
-  5000), `ide/gate` (of the shown branch) and `ide/scan`; otherwise the `ci` routes. A 401 renews
+  5000), `ide/gate` (of the shown branch), `ide/codebase-review` and `ide/scan`; otherwise the `ci` routes. A 401 renews
   the access token once. Each finding carries its own commit for the shifted-line downgrade.
 
 ## The wrappers

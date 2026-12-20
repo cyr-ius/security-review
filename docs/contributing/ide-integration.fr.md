@@ -231,12 +231,53 @@ L'enveloppe compare cette version à sa version minimale.
   "findings": 12,
   "gate": {"passed": false, "failOn": "high", "blocking": 2},
   "authenticated": true,
-  "error": null
+  "error": null,
+  "codebaseReview": {"due": true, "reasons": ["requested"], "lastReviewAt": "2026-11-02T10:00:00+00:00"},
+  "summary": {
+    "code": {"info": 0, "low": 3, "medium": 5, "high": 2, "critical": 0},
+    "dependency": {"info": 0, "low": 0, "medium": 1, "high": 3, "critical": 1}
+  }
 }
 ```
 
 `gate` vaut `null` quand il n'a pas pu être lu ; `error` est un message court, sans jeton ni
-URL avec identifiants. L'enveloppe l'affiche dans la barre d'état.
+URL avec identifiants. L'enveloppe l'affiche dans la barre d'état. `codebaseReview` indique si
+une [revue de tout le dépôt](../usage/projects.md#revue-complete-du-code) est due (`reasons` :
+`requested` et/ou `interval`) ; il n'est lu qu'avec le jeton OAuth, et vaut `null` sinon ou s'il
+n'a pas pu être lu. Les enveloppes l'affichent dans la barre d'état et proposent la revue.
+`summary` compte **tous** les findings ouverts de la branche affichée, par groupe et par sévérité,
+quel que soit `minSeverity` et même quand le fichier manque en local : `dependency` pour les
+findings de catégorie `dependency` (dépendances vulnérables), `code` pour toutes les autres
+catégories. Il vaut `null` quand le rafraîchissement a échoué. `findings` reste le nombre de
+diagnostics affichés. Les diagnostics des findings `dependency` ont la source
+`secreview (dependency)`, les autres `secreview`.
+
+**Requête du client `secreview/findings`** (sans paramètre) : les findings ouverts lus au dernier
+rafraîchissement, pour une vue de l'enveloppe. Du plus grave au moins grave, 5000 au plus quel que soit le jeton (le résumé de `secreview/status` les compte toujours tous) :
+
+```json
+{
+  "project": "security-review",
+  "branch": "feat/x",
+  "shownBranch": "feat/x",
+  "findings": [
+    {"id": 42, "title": "Vulnerable lodash 4.17.20", "severity": "critical", "category": "dependency",
+     "ruleId": "GHSA-xxxx", "file": "web/package-lock.json", "line": 1,
+     "uri": "file:///work/web/package-lock.json", "url": "https://sr.example.com/ui/findings/42"}
+  ]
+}
+```
+
+`uri` vaut `null` quand le fichier manque en local ; `url` est la page du finding, `null` sans
+URL du Controller ou sans identifiant de finding. Avant le premier rafraîchissement, `findings`
+est vide. Chaque finding porte aussi son explication, `null` quand elle est inconnue :
+`description` (pourquoi c'est un problème), `evidence` (l'extrait, secrets masqués),
+`recommendation`, `cwe`, `owasp` et `reportId` (pour `get_security_report`).
+
+**Survol** (`textDocument/hover`, `hoverProvider`) : sur la ligne d'un finding enregistré, une
+fiche Markdown : sévérité, règle, CWE (lien vers MITRE), OWASP, titre, pourquoi c'est un problème,
+l'extrait dans un bloc de code, comment corriger et le lien vers sa page. Le texte du finding est
+échappé : aucun lien, image ni HTML venant de lui.
 
 **Requête du serveur `secreview/storeSecret`** (M4) : `{"name": "refreshToken", "value": "..."}`,
 ou `"value": null` pour l'effacer. L'enveloppe le garde dans son coffre et le repasse dans
@@ -310,8 +351,9 @@ paramètre distinct). Voir [Connexion OAuth, éditeurs](../advanced/mcp-oauth.md
 
 | Route | Rôles | Effet |
 |---|---|---|
-| `GET /api/v1/ide/findings?project=&branch=&file=&limit=&offset=` | `ide`, rôles web | Findings ouverts, paginés, bornés par `SECREVIEW_MAX_LIST_LIMIT`, avec l'URL du finding (`url` : `/ui/findings/<id>`, relative) |
+| `GET /api/v1/ide/findings?project=&branch=&file=&limit=&offset=` | `ide`, rôles web | Findings ouverts, paginés, bornés par `SECREVIEW_MAX_LIST_LIMIT`, avec l'URL du finding (`url` : `/ui/findings/<id>`, relative), sa catégorie, sa description, son extrait, sa CWE, son OWASP et sa recommandation |
 | `GET /api/v1/ide/gate?project=&branch=&fail_on=` | `ide`, rôles web | Gate, comme `/api/v1/ci/gate`, limité aux rapports de la branche quand elle est donnée |
+| `GET /api/v1/ide/codebase-review?project=` | `ide`, rôles web | Si une revue de tout le dépôt est due, comme `GET /api/v1/projects/{project}/codebase-review` (lecture seule) |
 | `POST /api/v1/ide/scan` | `ide`, rôles web | Scan d'un fichier `{project, path, content, fail_on?}`, jamais enregistré, taille bornée ; réponse de `/api/v1/ci/scan/code` |
 
 Chacune déclare son modèle de réponse dans `web_api/schemas/ide.py` (le scan et le gate
@@ -343,7 +385,7 @@ Choix faits à l'implémentation côté LSP (`ci_client/oauth.py`) :
   premier `GET /callback` ; un `state` incorrect met fin à la connexion. Si l'éditeur refuse
   `window/showDocument`, l'adresse est affichée avec `window/showMessage`.
 - **Routes** : avec un jeton OAuth valide, le serveur lit `ide/findings` (pages de 500, 5000 au
-  plus), `ide/gate` (de la branche affichée) et `ide/scan` ; sinon les routes `ci`. Un 401
+  plus), `ide/gate` (de la branche affichée), `ide/codebase-review` et `ide/scan` ; sinon les routes `ci`. Un 401
   renouvelle une fois le jeton d'accès. Chaque finding porte son propre commit pour la rétrogradation
   des lignes décalées.
 

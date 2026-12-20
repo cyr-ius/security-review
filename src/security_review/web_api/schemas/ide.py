@@ -16,8 +16,14 @@ class IdeFinding(BaseModel):
     rule_id: str | None
     title: str
     severity: Severity
+    # code, configuration, dependency, secret, api... (dependency: a vulnerable dependency)
+    category: str
     status: FindingStatus
     cwe: str | None
+    owasp: str | None
+    # What is wrong and why it matters, the code excerpt (secrets masked)
+    description: str
+    evidence: str | None
     file_path: str | None
     line_start: int | None
     line_end: int | None

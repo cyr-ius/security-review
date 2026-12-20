@@ -52,7 +52,7 @@ Une page manque ? Vous n'avez pas sa permission : demandez-la à un administrate
     Un seul `#report:` ou `#finding:` (`#R`, `#F`) par recherche ; le reste du texte est recherché. Une valeur
     de filtre inconnue (`sev:urgent`) est recherchée comme du texte. Un nom de projet saisi en
     entier passe en premier. Les findings exigent `reports.read`.
-- En pied de menu, toujours visible : **À propos** (version, liens, état du serveur Controller). Votre nom, à
+- En pied de menu, toujours visible : **À propos** (version, liens, état du serveur Controller ; la documentation s'ouvre en français pour une interface en français, sinon en anglais). Votre nom, à
   droite de la barre du haut, ouvre **Mon compte** et **Déconnexion**. **Mon compte** regroupe le mot de passe, les jetons personnels et la carte **Affichage** : langue (anglais,
   français, espagnol), identité visuelle (**Cobalt**, par défaut, ou **Classique** : palette,
   polices et logo) et thème (automatique, clair, sombre). La langue ne change que l'interface :

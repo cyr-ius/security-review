@@ -1,5 +1,11 @@
 import { Component, computed, inject, input } from '@angular/core';
-import { DOCS_URL, DOC_LINKS, DocLink, DocTopic } from '../../../core/constants/doc-links';
+import {
+  DOCS_URL,
+  DOC_LINKS,
+  DocLink,
+  DocTopic,
+  localizedDocsUrl,
+} from '../../../core/constants/doc-links';
 import { I18nService } from '../../../core/i18n/i18n.service';
 import { TranslatePipe } from '../../../core/i18n/translate.pipe';
 
@@ -29,8 +35,8 @@ export class HelpLinkComponent {
 
   readonly url = computed(() => {
     const link: DocLink = DOC_LINKS[this.topic()];
-    const french = this.i18n.language() === 'fr';
-    const anchor = link.anchor ? '#' + (french ? link.anchor.fr : link.anchor.en) : '';
-    return DOCS_URL + (french ? 'fr/' : '') + link.path + anchor;
+    const language = this.i18n.language();
+    const anchor = link.anchor ? '#' + (language === 'fr' ? link.anchor.fr : link.anchor.en) : '';
+    return localizedDocsUrl(DOCS_URL + link.path, language) + anchor;
   });
 }

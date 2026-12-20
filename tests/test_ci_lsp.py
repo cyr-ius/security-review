@@ -114,7 +114,9 @@ def sarif(branch_results: list[dict], commit: str | None = None) -> bytes:
     return json.dumps({"runs": [run]}).encode()
 
 
-def result(path: str, line: int, finding_id: int = 7, severity: str = "high") -> dict:
+def result(
+    path: str, line: int, finding_id: int = 7, severity: str = "high", category: str = "code"
+) -> dict:
     return {
         "ruleId": "PY-012",
         "level": "error",
@@ -132,6 +134,7 @@ def result(path: str, line: int, finding_id: int = 7, severity: str = "high") ->
             "findingId": finding_id,
             "reportId": 3,
             "cwe": "CWE-78",
+            "category": category,
         },
     }
 
@@ -152,6 +155,7 @@ def test_initialize_announces_capabilities(tmp_path):
     assert reply["capabilities"]["textDocumentSync"]["change"] == 1  # full
     assert reply["capabilities"]["executeCommandProvider"]["commands"] == list(lsp.COMMANDS)
     assert "codeActionProvider" in reply["capabilities"]
+    assert reply["capabilities"]["hoverProvider"] is True
 
 
 @pytest.mark.parametrize("argv", [["lsp"], ["lsp", "--stdio"]])
@@ -161,8 +165,8 @@ def test_lsp_command_accepts_stdio_flag(monkeypatch, argv):
     assert ci_client.main(argv) == 0
 
 
-def test_refresh_falls_back_to_default_branch_and_sends_status(tmp_path):
-    """No report on the current branch: the fallback branch is shown and says so."""
+def test_refresh_falls_back_to_fallback_branch_and_sends_status(tmp_path):
+    """No report on the current branch: the fallbackBranch option is shown and says so."""
     (tmp_path / "app.py").write_text("import os\nos.system(cmd)\n")
 
     def answers(route, query):
@@ -174,10 +178,9 @@ def test_refresh_falls_back_to_default_branch_and_sends_status(tmp_path):
 
     git = {
         ("rev-parse", "--abbrev-ref", "HEAD"): (0, "feat\n"),
-        ("symbolic-ref", "--short", "refs/remotes/origin/HEAD"): (0, "origin/dev\n"),
         ("diff", "--quiet", "abcdef1234", "--", "app.py"): (1, ""),
     }
-    session = Session(tmp_path, answers, git)
+    session = Session(tmp_path, answers, git, options={"fallbackBranch": "dev"})
     session.start()
     status = session.sent("secreview/status")[-1]
     assert status == {
@@ -188,6 +191,12 @@ def test_refresh_falls_back_to_default_branch_and_sends_status(tmp_path):
         "gate": {"passed": False, "failOn": "high", "blocking": 2},
         "authenticated": True,
         "error": None,
+        "codebaseReview": None,  # read with the OAuth token only
+        # Every open finding counts, gone.py (missing locally) included
+        "summary": {
+            "code": {"info": 0, "low": 0, "medium": 0, "high": 2, "critical": 0},
+            "dependency": {"info": 0, "low": 0, "medium": 0, "high": 0, "critical": 0},
+        },
     }
     assert "branch=dev" in session.requests[1][1]
     (diagnostic,) = session.diagnostics(tmp_path / "app.py")
@@ -201,6 +210,156 @@ def test_refresh_falls_back_to_default_branch_and_sends_status(tmp_path):
     session.answers = lambda route, query: ok(GATE if route == "gate" else sarif([]))
     session.timers[0].function()
     assert session.diagnostics(tmp_path / "app.py") == []
+
+
+def test_refresh_has_no_fallback_branch_by_default(tmp_path):
+    """Without the fallbackBranch option, the default branch of the repository is not shown."""
+    (tmp_path / "app.py").write_text("import os\nos.system(cmd)\n")
+
+    def answers(route, query):
+        if route == "gate":
+            return ok(GATE)
+        if "branch=feat" in query:
+            return ok(sarif([]))
+        return ok(sarif([result("app.py", 2)], "abcdef1234"))
+
+    git = {
+        ("rev-parse", "--abbrev-ref", "HEAD"): (0, "feat\n"),
+        ("symbolic-ref", "--short", "refs/remotes/origin/HEAD"): (0, "origin/main\n"),
+    }
+    session = Session(tmp_path, answers, git)
+    session.start()
+    status = session.sent("secreview/status")[-1]
+    assert status["branch"] == "feat" and status["shownBranch"] == "feat"
+    assert status["findings"] == 0
+    assert not any("branch=main" in url for _, url, _ in session.requests)
+    assert session.diagnostics(tmp_path / "app.py") == []
+
+
+def test_save_tells_again_whether_the_file_changed_since_the_report(tmp_path):
+    """A save makes a fixed finding a hint at once (out of the problems panel), without asking
+    the Controller server; undoing the change makes it a problem again."""
+    (tmp_path / "app.py").write_text("import os\nos.system(cmd)\n")
+
+    def answers(route, query):
+        return ok(GATE if route == "gate" else sarif([result("app.py", 2)], "abcdef1234"))
+
+    git = {
+        ("rev-parse", "--abbrev-ref", "HEAD"): (0, "feat\n"),
+        ("diff", "--quiet", "abcdef1234", "--", "app.py"): (0, ""),
+    }
+    session = Session(tmp_path, answers, git, options={"scanOnSave": False})
+    session.start()
+    (diagnostic,) = session.diagnostics(tmp_path / "app.py")
+    assert diagnostic["severity"] == lsp.ERROR
+    requests = len(session.requests)
+    uri = (tmp_path / "app.py").as_uri()
+
+    git[("diff", "--quiet", "abcdef1234", "--", "app.py")] = (1, "")
+    session.send("textDocument/didSave", {"textDocument": {"uri": uri}})
+    (diagnostic,) = session.diagnostics(tmp_path / "app.py")
+    assert diagnostic["severity"] == lsp.HINT and "the file has changed" in diagnostic["message"]
+    assert diagnostic["range"]["start"]["line"] == 1
+
+    git[("diff", "--quiet", "abcdef1234", "--", "app.py")] = (0, "")
+    session.send("textDocument/didSave", {"textDocument": {"uri": uri}})
+    (diagnostic,) = session.diagnostics(tmp_path / "app.py")
+    assert diagnostic["severity"] == lsp.ERROR and "has changed" not in diagnostic["message"]
+    assert len(session.requests) == requests  # nothing asked to the Controller server
+
+
+def test_summary_and_listing_separate_dependencies(tmp_path, monkeypatch):
+    """The status counts every open finding by group and severity (below minSeverity and
+    missing locally included); secreview/findings lists them, worst first, up to
+    MAX_IDE_FINDINGS even from the unpaged SARIF of the ci route; a vulnerable dependency is
+    published under its own source."""
+    monkeypatch.setattr(lsp, "MAX_IDE_FINDINGS", 3)
+    (tmp_path / "app.py").write_text("import os\nos.system(cmd)\n")
+    (tmp_path / "uv.lock").write_text("version = 1\n")
+    results = [
+        result("app.py", 2, 1, "medium"),
+        result("app.py", 1, 2, "info"),
+        result("uv.lock", 1, 3, "critical", "Dependency"),
+        result("web/package-lock.json", 4, 4, "low", "dependency"),
+    ]
+
+    def answers(route, query):
+        return ok(GATE if route == "gate" else sarif(results, "abcdef1234"))
+
+    git = {
+        ("rev-parse", "--abbrev-ref", "HEAD"): (0, "feat\n"),
+        ("diff", "--quiet", "abcdef1234", "--", "app.py"): (0, ""),
+        ("diff", "--quiet", "abcdef1234", "--", "uv.lock"): (0, ""),
+    }
+    session = Session(tmp_path, answers, git, options={"scanOnSave": False})
+    session.start()
+    status = session.sent("secreview/status")[-1]
+    assert status["findings"] == 2  # shown: app.py (medium) and uv.lock (critical)
+    assert status["summary"]["code"] == {"info": 1, "low": 0, "medium": 1, "high": 0, "critical": 0}
+    assert status["summary"]["dependency"]["critical"] == 1
+    assert status["summary"]["dependency"]["low"] == 1
+    (dependency,) = session.diagnostics(tmp_path / "uv.lock")
+    assert dependency["source"] == lsp.SOURCE_DEPENDENCY
+    assert session.diagnostics(tmp_path / "app.py")[0]["source"] == lsp.SOURCE_STORED
+
+    session.send("secreview/findings", {}, 9)
+    (reply,) = [m for m in parse(session.out.getvalue()) if m.get("id") == 9]
+    listing = reply["result"]
+    assert (listing["project"], listing["branch"], listing["shownBranch"]) == (
+        "shop",
+        "feat",
+        "feat",
+    )
+    findings = listing["findings"]
+    assert [f["id"] for f in findings] == [3, 1, 4]  # worst first, capped (info 2 left out)
+    first, missing = findings[0], findings[2]
+    assert first["category"] == "dependency" and first["uri"] == (tmp_path / "uv.lock").as_uri()
+    assert first["line"] == 1 and first["url"] == f"{URL}/ui/findings/3"
+    assert missing["uri"] is None and missing["file"] == "web/package-lock.json"
+    assert findings[1]["title"] == "Command injection" and findings[1]["category"] == "code"
+
+
+def test_hover_explains_the_finding_with_escaped_text(tmp_path):
+    """Hovering the line of a stored finding gives why it matters, the excerpt, the fix and the
+    links; the text of the finding is escaped (no link nor HTML), the CWE links to MITRE."""
+    (tmp_path / "app.py").write_text("import os\nos.system(cmd)\n")
+    found = result("app.py", 2, 7, "high")
+    found["properties"] |= {
+        "description": "User input reaches a shell [click](https://evil.example) <b>now</b>",
+        "evidence": "os.system(cmd)  # ``` fence",
+        "recommendation": "Use subprocess.run with a list.",
+        "owasp": "A03:2021",
+        "reportId": 3,
+    }
+
+    def answers(route, query):
+        return ok(GATE if route == "gate" else sarif([found], "abcdef1234"))
+
+    git = {
+        ("rev-parse", "--abbrev-ref", "HEAD"): (0, "feat\n"),
+        ("diff", "--quiet", "abcdef1234", "--", "app.py"): (0, ""),
+    }
+    session = Session(tmp_path, answers, git, options={"scanOnSave": False})
+    session.start()
+    uri = (tmp_path / "app.py").as_uri()
+    session.send("textDocument/hover", {"textDocument": {"uri": uri}, "position": {"line": 1}}, 5)
+    session.send("textDocument/hover", {"textDocument": {"uri": uri}, "position": {"line": 0}}, 6)
+    replies = {m["id"]: m["result"] for m in parse(session.out.getvalue()) if m.get("id") in (5, 6)}
+    assert replies[6] is None  # no finding on the first line
+    card = replies[5]["contents"]["value"]
+    assert replies[5]["contents"]["kind"] == "markdown"
+    assert "**High** · `PY-012`" in card
+    assert "[CWE-78](https://cwe.mitre.org/data/definitions/78.html)" in card
+    assert "\\[click\\]\\(https://evil\\.example\\)" in card and "<b>" not in card
+    assert "````\nos.system(cmd)  # ``` fence\n````" in card
+    assert "**How to fix**: Use subprocess\\.run with a list\\." in card
+    assert f"[Open in Security Review]({URL}/ui/findings/7)" in card
+    # The view gets the same explanation
+    session.send("secreview/findings", {}, 7)
+    (reply,) = [m for m in parse(session.out.getvalue()) if m.get("id") == 7]
+    (listed,) = reply["result"]["findings"]
+    assert listed["recommendation"] == "Use subprocess.run with a list."
+    assert listed["reportId"] == 3 and listed["owasp"] == "A03:2021" and listed["cwe"] == "CWE-78"
 
 
 def test_save_scans_one_file_without_saving(tmp_path):
@@ -423,6 +582,9 @@ def oauth_controller(calls: list):
             return ok(json.dumps({"total": 2, "findings": page}).encode())
         if route == "ide/gate":
             return ok(GATE)
+        if route == "ide/codebase-review":
+            review = {"due": True, "reasons": ["interval"], "last_review_at": None, "x": 1}
+            return ok(json.dumps(review).encode())
         return 404, "application/json", b"{}", None
 
     return answers
@@ -467,11 +629,23 @@ def test_sign_in_uses_ide_routes_and_keeps_secret(tmp_path):
     status = session.sent("secreview/status")[-1]
     assert status["authenticated"] and status["findings"] == 2 and status["error"] is None
     assert status["gate"]["blocking"] == 2
+    assert status["codebaseReview"] == {"due": True, "reasons": ["interval"], "lastReviewAt": None}
     # The 401 renewed the grant once: the secret rotated, the retry used the new access token
     assert secrets_sent(session)[-1]["value"] == json.dumps(
         {"client_id": "cid", "refresh_token": REFRESH_2}, separators=(",", ":")
     )
     assert session.auth[-1] == "Bearer sr_a2"
+    # A Controller server without the route: no codebase review state, no error
+    answers = session.answers
+    session.answers = lambda route, query: (
+        (404, "application/json", b"{}", None)
+        if route == "ide/codebase-review"
+        else answers(route, query)
+    )
+    session.send("workspace/executeCommand", {"command": "secreview.refresh"}, 4)
+    status = session.sent("secreview/status")[-1]
+    assert status["codebaseReview"] is None and status["error"] is None
+    session.answers = answers
     shifted = session.diagnostics(tmp_path / "a.py")[0]
     kept = session.diagnostics(tmp_path / "b.py")[0]
     assert shifted["severity"] == lsp.HINT and "abcdef1" in shifted["message"]

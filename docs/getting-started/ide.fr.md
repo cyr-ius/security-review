@@ -10,13 +10,17 @@ coffre du jeton, commandes, barre d'état). Leur code source est dans le dépôt
 
 - **Findings de la branche courante** : soulignés dans le fichier et listés dans le panneau des
   problèmes, avec la règle, la CWE et la recommandation. Une branche sans rapport (nouvelle
-  branche de fonctionnalité) affiche les findings de la branche de repli, et le message le dit.
+  branche de fonctionnalité) n'affiche aucun finding, sauf si **Fallback branch** est renseigné :
+  les findings de cette branche sont alors affichés, et la barre d'état la nomme.
 - **Scan à l'enregistrement** (désactivé par défaut) : le fichier enregistré est scanné avec les
   règles du serveur Controller ; rien n'est stocké.
 - **Revue de chaque commit par l'agent** : après un commit, fait dans l'éditeur ou dans un
   terminal, l'extension confie sa revue de sécurité à votre agent de code, qui suit le prompt
   `security-review` du [serveur MCP](host.md) et enregistre le rapport (voir
   [Revue de chaque commit](#revue-de-chaque-commit)).
+- **Revues à la demande** : revue de sécurité d'un fichier ou d'une sélection, revue des
+  dépendances ou revue de tout le code, confiées à votre agent de code depuis les menus (voir
+  [Revues à la demande](#revues-a-la-demande)).
 - **Texte caché, hors ligne** : les règles `AI-*` de la [garde de lecture](../review/analysis/read-guard.md)
   signalent les caractères cachés et les textes adressés à un assistant pendant la frappe, sans réseau.
 - **Actions rapides** : insérer un commentaire `secreview:ignore <ID>` justifié, ou ouvrir le
@@ -26,7 +30,10 @@ coffre du jeton, commandes, barre d'état). Leur code source est dans le dépôt
   qui gère lui-même la [connexion MCP](../advanced/mcp-oauth.md).
 
 Une ligne affichée à un commit plus ancien que votre fichier est rétrogradée en simple indication
-(« ligne au commit ... »).
+(« ligne au commit ... »). C'est vérifié à nouveau à chaque enregistrement du fichier, sans
+interroger le serveur Controller : une ligne corrigée quitte aussitôt le panneau des problèmes. Le
+finding reste ouvert sur le serveur Controller jusqu'à ce qu'une personne le
+[trie](../usage/triage.md) (par exemple en `fixed`).
 
 ## Prérequis
 
@@ -62,7 +69,7 @@ actions dans **Tools > Security Review**.
 | `securityReview.scanOnSave` | Scan on save | Scanner le fichier à l'enregistrement | désactivé |
 | `securityReview.minSeverity` | Minimum severity | Sévérité minimale affichée | `low` |
 | `securityReview.refreshMinutes` | Refresh every (minutes) | Intervalle d'actualisation des findings | `10` |
-| `securityReview.fallbackBranch` | Fallback branch | Branche affichée si la branche courante n'a pas de rapport | branche par défaut du dépôt |
+| `securityReview.fallbackBranch` | Fallback branch | Branche affichée si la branche courante n'a pas de rapport | aucune (pas de repli) |
 | `securityReview.serverPath` | Server path | Chemin de `security-review-ci` | `PATH`, puis `uvx` |
 | `securityReview.reviewOnCommit` | Review each commit | `off`, `ask` ou `auto` (voir [Revue de chaque commit](#revue-de-chaque-commit)) | `ask` |
 | `securityReview.reviewAgent` | (aucun) | Agent qui relit les commits : `copilot` (chat de VS Code) ou `claude-code` | `copilot` |
@@ -114,6 +121,28 @@ fait la revue : le [serveur MCP](host.md) Security Review doit y être configur�
 - La demande ne contient que le SHA du commit et le projet : jamais le message du commit ni un
   texte du dépôt. Chaque revue consomme les jetons de votre agent : `ask` vous laisse choisir.
 
+## Revues à la demande
+
+L'extension confie un prompt de revue du serveur MCP à votre agent de code, comme pour la revue
+de chaque commit (même `reviewAgent`, mêmes règles ; dans IntelliJ, la demande est copiée dans le
+presse-papiers). L'agent fait la revue et enregistre le rapport.
+
+| Revue | Prompt | VS Code | IntelliJ |
+|---|---|---|---|
+| Revue de sécurité du fichier | `security-review` | Clic droit dans l'éditeur (la sélection seule, s'il y en a une) ou sur des fichiers de l'explorateur > **Security Review: Security review of the file (agent)** | Clic droit dans l'éditeur ou la vue projet > **Security Review of the File (Agent)** |
+| Revue des dépendances | `dependency-review` | Clic droit sur un manifeste ou un lockfile (`package.json`, `pyproject.toml`, `uv.lock`, `pom.xml`, `go.mod`, `Cargo.toml`...) > **Dependency review (agent)** ; depuis la palette de commandes, les manifestes de l'espace de travail (20 au plus) | Clic droit sur un manifeste ou un lockfile, ou **Tools > Security Review > Dependency Review (Agent)** |
+| Revue de tout le code | `codebase-review` | Palette de commandes > **Security Review: Review the whole codebase (agent)**, après confirmation | **Tools > Security Review > Review the Whole Codebase (Agent)**, après confirmation |
+
+Dans VS Code, un clic sur la barre d'état ouvre un menu avec ces revues et **Refresh findings**.
+La demande ne contient que le nom du prompt, le projet, les chemins des fichiers (refusés s'ils
+contiennent un accent grave, un guillemet, un saut de ligne ou `..`) et les lignes de la
+sélection : jamais le contenu d'un fichier, que l'agent lit lui-même. Une revue de tout le code
+scanne et lit chaque fichier : elle prend du temps et consomme les jetons de votre agent.
+
+Quand une [revue complète du code](../usage/projects.md#revue-complete-du-code) est due sur le
+projet (demandée par une personne ou périodique), la barre d'état affiche `review due` et une
+notification propose la revue une fois par session. Elle n'est lue qu'avec la connexion OAuth.
+
 ## Authentification
 
 - **Connexion** (quand l'administrateur a activé la connexion OAuth des clients MCP, voir
@@ -128,20 +157,43 @@ fait la revue : le [serveur MCP](host.md) Security Review doit y être configur�
 ## Ce que vous voyez
 
 - **Barre d'état** : `secreview: 12 ✓` (findings ouverts, gate passé) ou `secreview: 12 ✗` (gate
-  bloqué). Son infobulle donne le projet, la branche, la branche dont les findings sont affichés
-  quand elle diffère (branche de repli), et le gate. Un clic rafraîchit. `secreview: !` indique
+  bloqué). Son infobulle donne le projet, la branche et le gate. Quand les findings viennent de la
+  branche de repli, le texte la nomme (`secreview: 3 ✓ (main)`) et l'infobulle le dit ;
+  `review due` quand une revue complète du code est due. Un clic ouvre le menu des revues dans
+  VS Code, rafraîchit dans IntelliJ. `secreview: !` indique
   que le dernier rafraîchissement a échoué, `secreview: not started` que le serveur de langage n'a
-  pas pu démarrer.
+  pas pu démarrer. Avec `security-review-ci` 14.5.0 ou plus récent, le texte sépare les findings du
+  code des dépendances vulnérables (`secreview: 8 · deps 4 ✓`), en comptant tous les findings
+  ouverts de la branche (y compris sous **Minimum severity** et dans des fichiers absents en
+  local) ; l'infobulle les donne par sévérité.
+- **Vue Security Review** (VS Code : dans l'Explorateur ; IntelliJ : fenêtre d'outil
+  **Security Review**) : les findings ouverts de la branche en deux groupes, **Code** et
+  **Dependencies**, puis par sévérité. Un finding ouvre son fichier à sa ligne, ou sa page dans
+  l'interface web quand le fichier manque en local. Des boutons rafraîchissent et lancent une revue
+  des dépendances. Elle demande `security-review-ci` 14.5.0 ou plus récent.
 - **Panneau Problems** (VS Code) ou fenêtre **Problems** (IntelliJ), par source :
 
     | Source | Contenu |
     |---|---|
     | `secreview` | Findings ouverts enregistrés sur le serveur Controller ; le lien de la règle ouvre `/ui/findings/<id>` |
+    | `secreview (dependency)` | Dépendances vulnérables ouvertes enregistrées sur le serveur Controller, sur le manifeste ou le lockfile |
     | `secreview (scan)` | Pistes du scan à l'enregistrement, non enregistrées |
     | `secreview (ai)` | Texte caché trouvé hors ligne (règles `AI-*`) |
 
-- **Corrections rapides** (ampoule) sur un finding : **Ignore ... with a justification** et
-  **Open in Security Review**.
+- **Explication d'un finding** : survolez sa ligne pour une fiche avec sa sévérité, sa règle, sa
+  CWE (lien vers MITRE) et sa catégorie OWASP, pourquoi c'est un problème, l'extrait de code,
+  comment corriger et le lien vers sa page. Dans la vue Security Review, l'infobulle d'un finding
+  donne la même fiche, et **Show details** (VS Code) ou le panneau de détails (IntelliJ) l'affiche
+  pour un finding sans fichier local, comme une dépendance. Elle demande `security-review-ci`
+  14.5.0 ou plus récent.
+- **Corrections rapides** (ampoule) sur un finding : **Ignore ... with a justification**, **Open
+  in Security Review** et **Fix with the agent** (aussi sur un finding de la vue).
+- **Fix with the agent** : confie le finding à votre agent de code (`reviewAgent` ; IntelliJ : le
+  presse-papiers). L'agent le lit avec `get_security_report`, l'explique et propose une correction
+  minimale du code, que vous acceptez ou non. La demande ne contient que les identifiants du
+  finding et de son rapport, sa règle, son fichier et sa ligne : jamais le texte du finding.
+  L'agent ne change pas le statut du finding ; au plus, il propose `fixed` avec
+  `propose_finding_status`.
 - **Journaux** : **View > Output > Security Review** dans VS Code ; dans IntelliJ, la fenêtre
   **Language Servers** de LSP4IJ. Ils ne contiennent jamais de jeton.
 
@@ -152,7 +204,7 @@ fait la revue : le [serveur MCP](host.md) Security Review doit y être configur�
 | `secreview: not started`, « cannot start the server » | `security-review-ci` introuvable, ou une version sans la commande `lsp` | Installez `uv` ou `security-review-ci` 14.2.2 ou plus récent, ou réglez **Server path** |
 | « security-review-ci ... is older than ... » | Le serveur de langage est plus ancien que ce qu'attend l'extension | `uv tool upgrade security-review-ci`, ou mettez à jour l'environnement de **Server path** |
 | `secreview: !` | Serveur Controller injoignable, URL refusée (HTTP vers un hôte distant) ou jeton refusé (401) | Lisez les journaux ; vérifiez **Controller server URL** ; relancez **Set token** ou **Sign in** |
-| Aucun finding, `secreview: 0` | Mauvais projet, aucun rapport sur cette branche ni sur la branche de repli, ou **Minimum severity** trop haute | Vérifiez **Project** et l'infobulle (branche affichée) ; ouvrez le projet dans l'interface web |
+| Aucun finding, `secreview: 0` | Mauvais projet, aucun rapport sur cette branche (pas de branche de repli par défaut), ou **Minimum severity** trop haute | Vérifiez **Project** et l'infobulle (branche affichée) ; ouvrez le projet dans l'interface web |
 | **Sign in** échoue | La connexion OAuth des clients MCP est désactivée, ou le serveur Controller est antérieur à la 14.2.2 | Utilisez un jeton `ci` personnel, ou demandez à l'administrateur ([connexion OAuth, éditeurs](../advanced/mcp-oauth.md#editeurs-portee-ide)) |
 | Rien après un enregistrement | **Scan on save** est désactivé, le fichier est hors de l'espace de travail, ignoré par git, d'un type non pris en charge ou trop gros, ou le serveur Controller est occupé (scans suspendus le temps demandé) | Activez **Scan on save**, ou lancez **Security Review: Scan current file** |
 
