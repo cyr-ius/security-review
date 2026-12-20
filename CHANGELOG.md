@@ -1,5 +1,26 @@
 # Changelog
 
+## [14.6.0](https://github.com/cyr-ius/security-review/compare/v14.5.0...v14.6.0) (2026-12-20)
+
+
+### Features
+
+* **docker:** ship OpenGrep in the single image, disabled by default ([8771013](https://github.com/cyr-ius/security-review/commit/8771013ed331986d90cffcdb695c21bda3d256ca))
+* **opengrep:** OpenGrep 2.2.0 and optional cross-file taint analysis ([983e48e](https://github.com/cyr-ius/security-review/commit/983e48e8bdc6fdba919eb92c92d911331b624db2))
+* **policies:** warn about a policy that lets critical or high findings through ([900c522](https://github.com/cyr-ius/security-review/commit/900c522b765a013a50067e9533397f6e07b251b0))
+* the findings to fix of a security policy also fail its gate ([9c3dbef](https://github.com/cyr-ius/security-review/commit/9c3dbef256ed1bfca87b4c3d31d201c439c40f7d))
+
+
+### Bug Fixes
+
+* **deps:** delete an OSV advisory withdrawn since a previous import ([1ca1fef](https://github.com/cyr-ius/security-review/commit/1ca1fefcd2bde9b04f9ade89afc537707dd9764c))
+* **examples:** target Security Review 14 in the example connector ([82c1512](https://github.com/cyr-ius/security-review/commit/82c1512a57875d8c3c6bfd0f2190db15c82620e0))
+* **ide:** verdict of an editor scan judged like the gate without fail_on ([8043a57](https://github.com/cyr-ius/security-review/commit/8043a5735d06c057dc29570f548a121011940bdc))
+* include git context in repository reviews ([b4d126d](https://github.com/cyr-ius/security-review/commit/b4d126dead8683c0d5e6e1838f894b18536be1e6))
+* **lsp:** name the rule in the Open in Security Review quick fix ([ecce22d](https://github.com/cyr-ius/security-review/commit/ecce22d9ae9f387cf30bb4b139c1a27ef23d8669))
+* **opengrep:** warn about files left out of the interfile graph, fewer taint false positives ([c4cf1e0](https://github.com/cyr-ius/security-review/commit/c4cf1e0b020f33d29758e18cf31d58788877efce))
+* **policies:** keep a single default security policy under concurrent changes ([515e2bb](https://github.com/cyr-ius/security-review/commit/515e2bbc2ed1cb9208a82e963f9fb1b064222c89))
+
 ## [14.5.0](https://github.com/cyr-ius/security-review/compare/v14.4.0...v14.5.0) (2026-12-20)
 
 
