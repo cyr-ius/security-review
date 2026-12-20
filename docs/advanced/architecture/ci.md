@@ -122,7 +122,7 @@ security-review-ci gate --project portal --fail-on high
    ([Whole codebase analysis](../../review/analysis/code-scan.md), [Dependency analysis](../../review/analysis/dependencies.md#scan-in-a-pipeline-security-review-ci-scan-deps)).
 2. `sarif` downloads the open findings of the project, for the code scanning of the platform
    ([SARIF export](../reports/sarif.md)).
-3. `gate` decides: it fails (code `1`) while open findings break the [security policy](../../review/policies.md) of the project or reach `--fail-on`, optional and added to the policy (without a policy: the findings to fix of the projects without a policy, else `high`).
+3. `gate` decides: it fails (code `1`) while open findings break the [security policy](../../review/policies.md) of the project or reach `--fail-on`, optional and added to the policy (without a policy: the findings to fix of the projects without a policy, else `high`). On a pull request, `--require-review` also makes it fail without an [agent review](../../review/gate.md#requiring-an-agent-review) of the change.
 
 The exit code of a scan counts the matches above its own `--fail-on`, except those of an issue
 that a person accepted or marked as a false positive in the project, until that decision

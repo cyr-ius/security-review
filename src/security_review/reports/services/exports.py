@@ -1,5 +1,6 @@
 """Markdown renderings, gate evaluation and SARIF items."""
 
+import re
 from collections import Counter
 from collections.abc import Collection, Sequence
 
@@ -10,11 +11,13 @@ from ...config import get_settings
 from ...prompts import fenced
 from ...storage.database import session_scope
 from ...storage.models import (
+    MAX_BRANCH_CHARS,
     SEVERITY_RANK,
     Finding,
     FindingPublic,
     FindingStatus,
     FindingStatusFilter,
+    ReviewType,
     SecurityReport,
     SecurityReportPublic,
     Severity,
@@ -320,11 +323,79 @@ def _policy_item(fields: Sequence) -> policies.PolicyItem:
     return policies.PolicyItem(key, severity, category, cwe, rule_id, first_seen or created)
 
 
+# Reports written by an agent (MCP prompts, security-review-ci report): the scans of a pipeline
+# never count as a review
+AGENT_REVIEW_TYPES = (
+    ReviewType.SECURITY_REVIEW,
+    ReviewType.API_SECURITY_REVIEW,
+    ReviewType.CONFIGURATION_REVIEW,
+    ReviewType.DEPENDENCY_REVIEW,
+    ReviewType.CODEBASE_REVIEW,
+)
+# Commits a pipeline can give to find the review of a change (they travel in a query string)
+MAX_REVIEW_COMMITS = 100
+# Reports of the branch read to find the review (latest first)
+MAX_REVIEW_CANDIDATES = 1000
+# A full or abbreviated git commit id (SHA-1 or SHA-256)
+_COMMIT_RE = re.compile(r"[0-9a-f]{7,64}")
+
+
+def _review_commits(commits: Sequence[str]) -> set[str]:
+    """Validate the commits of a change, lowercased.
+
+    Raises:
+        ValueError: If there is none, more than MAX_REVIEW_COMMITS, or one is not a commit id.
+    """
+    if not commits:
+        raise ValueError("Give the commits of the change to find its review")
+    if len(commits) > MAX_REVIEW_COMMITS:
+        raise ValueError(f"Too many commits ({len(commits)}); the limit is {MAX_REVIEW_COMMITS}")
+    wanted = {commit.strip().lower() for commit in commits}
+    if not all(_COMMIT_RE.fullmatch(commit) for commit in wanted):
+        raise ValueError("A commit must be 7 to 64 hexadecimal characters")
+    return wanted
+
+
+def find_agent_review(project: str, branch: str, commits: Sequence[str]) -> int | None:
+    """Return the id of the latest review written by an agent for a change, or None.
+
+    The review must be on ``branch`` and stored for one of ``commits``: the commits of the pull
+    request and its base, since an agent often reviews before it commits. An abbreviated commit
+    on either side matches the full one.
+
+    Raises:
+        ValueError: If the branch or the commits are invalid (see _review_commits).
+    """
+    if not branch or len(branch) > MAX_BRANCH_CHARS:
+        raise ValueError(f"The branch must be 1 to {MAX_BRANCH_CHARS} characters")
+    wanted = _review_commits(commits)
+    statement = (
+        select(SecurityReport.id, SecurityReport.commit_sha)
+        .where(
+            SecurityReport.project == normalize_project(project),
+            SecurityReport.branch == branch,
+            col(SecurityReport.review_type).in_(AGENT_REVIEW_TYPES),
+            col(SecurityReport.commit_sha).is_not(None),
+        )
+        .order_by(col(SecurityReport.created_at).desc(), col(SecurityReport.id).desc())
+        .limit(MAX_REVIEW_CANDIDATES)
+    )
+    with session_scope() as session:
+        for report_id, stored in session.exec(statement).all():
+            stored = stored.strip().lower()
+            if len(stored) >= 7 and any(
+                stored.startswith(commit) or commit.startswith(stored) for commit in wanted
+            ):
+                return report_id
+    return None
+
+
 def evaluate_gate(
     project: str,
     fail_on: Severity | None = None,
     report_id: int | None = None,
     branch: str | None = None,
+    review: tuple[str, Sequence[str]] | None = None,
 ) -> dict:
     """Decide whether a project (or one report) passes a security gate.
 
@@ -344,12 +415,15 @@ def evaluate_gate(
         fail_on: Lowest severity that blocks, on top of the policy (None: the policy alone).
         report_id: Restrict the check to one report (it must belong to the project).
         branch: Restrict the check to the reports of that branch (whole project only).
+        review: ``(branch, commits)`` of a change that needs a review written by an agent
+            (see find_agent_review): without one, the gate fails whatever the findings.
 
     Raises:
         NotFoundError: If ``report_id`` does not exist.
-        ValueError: If the report belongs to another project.
+        ValueError: If the report belongs to another project, or ``review`` is invalid.
     """
     project = normalize_project(project)
+    review_report_id = find_agent_review(project, *review) if review is not None else None
     now = utcnow()
     with session_scope() as session:
         applied = policies.applied_policy(session, project)
@@ -395,8 +469,10 @@ def evaluate_gate(
         "report_id": report_id,
         "fail_on": fail_on.value if fail_on is not None else None,
         "policy": reference,
-        "passed": not blocking,
+        "passed": not blocking and (review is None or review_report_id is not None),
         "blocking_findings": len(blocking),
+        "review_required": review is not None,
+        "review_report_id": review_report_id,
         "violations": violations,
         "open_findings_by_severity": policies.severity_counts(items),
         "expiring_soon": expiring_soon,

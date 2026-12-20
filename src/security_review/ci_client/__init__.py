@@ -1091,6 +1091,24 @@ def _version() -> str:
     return "unknown"
 
 
+def _review_params(args: argparse.Namespace) -> dict[str, str | None]:
+    """Query parameters of the review a gate requires (none without --require-review).
+
+    Raises:
+        ValueError: If --require-review lacks the branch or the commits, or they are given
+            without it.
+    """
+    branch, commits = args.review_branch, args.review_commits
+    if not args.require_review:
+        if branch is not None or commits is not None:
+            raise ValueError("--review-branch and --review-commits need --require-review")
+        return {}
+    listed = [commit for commit in re.split(r"[\s,]+", commits or "") if commit]
+    if not branch or not listed:
+        raise ValueError("--require-review needs --review-branch and --review-commits")
+    return {"review_branch": branch, "review_commits": ",".join(listed)}
+
+
 def _parser() -> argparse.ArgumentParser:
     """Build the parser of ``security-review-ci`` and its sub-commands."""
     common = argparse.ArgumentParser(add_help=False)
@@ -1144,6 +1162,18 @@ def _parser() -> argparse.ArgumentParser:
         "(default: the policy alone; high without a policy)",
     )
     gate.add_argument("--report-id", type=int, default=None, help="check a single report")
+    gate.add_argument(
+        "--require-review",
+        action="store_true",
+        help="also fail when no agent review is stored for the change "
+        "(needs --review-branch and --review-commits)",
+    )
+    gate.add_argument("--review-branch", help="branch of the change (with --require-review)")
+    gate.add_argument(
+        "--review-commits",
+        help="commits of the change and its base, separated by spaces, commas or new lines "
+        "(with --require-review), for example the output of git rev-list",
+    )
     exporter = commands.add_parser(
         "sarif", parents=[common], help="download the findings as a SARIF 2.1.0 log"
     )
@@ -1466,6 +1496,7 @@ def main(argv: list[str] | None = None, fetch: Fetch | None = None) -> int:
                 "project": args.project,
                 "fail_on": args.fail_on,
                 "report_id": args.report_id,
+                **_review_params(args),
             }
         elif args.command == "sarif":
             params = {
@@ -1486,6 +1517,12 @@ def main(argv: list[str] | None = None, fetch: Fetch | None = None) -> int:
             if not isinstance(result.get("passed"), bool):
                 raise ValueError("Unexpected answer of gate: no 'passed' field")
             print(json.dumps(result, indent=2))
+            if result.get("review_required") and result.get("review_report_id") is None:
+                print(
+                    "error: no agent security review is stored for this change: ask the agent "
+                    "to review it and save its report on this branch",
+                    file=sys.stderr,
+                )
             expiring = result.get("expiring_soon")
             if isinstance(expiring, int) and expiring > 0:
                 days = result.get("expiry_warning_days")
