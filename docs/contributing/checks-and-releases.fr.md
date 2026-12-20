@@ -42,8 +42,15 @@ documentation (`mkdocs build --strict`) que si la pull request modifie `docs/`, 
 aussitôt. Ne le filtrez pas avec `paths` dans le déclencheur : un check obligatoire qui ne
 tourne jamais bloque la pull request.
 
-`codeql.yml` lance l'analyse CodeQL (GitHub Actions, JavaScript / TypeScript, Python) à chaque
-push et pull request, et chaque semaine. Sa configuration, `.github/codeql/codeql-config.yml`,
+`lint.yml` et `tests.yml` tournent sur les pull requests uniquement, pas sur un push sur `dev` :
+la pull request a déjà vérifié le résultat de la fusion, la pull request `dev` → `master` le
+vérifie à nouveau (la protection de `master` exige une branche à jour), et `publish.yml` lance
+les deux avant une release.
+
+`codeql.yml` lance l'analyse CodeQL (GitHub Actions, JavaScript / TypeScript, Python) sur les
+push sur `dev` et `master` (les références auxquelles les pull requests sont comparées), sur les
+pull requests vers `dev`, et chaque semaine ; ce n'est pas un check obligatoire, donc un
+changement limité à `docs/`, `mkdocs.yml` ou aux fichiers Markdown ne la lance pas. Sa configuration, `.github/codeql/codeql-config.yml`,
 exclut `tests/opengrep_rules/` : les cas de test des règles OpenGrep par défaut sont
 volontairement vulnérables. Ce workflow remplace le *default setup* de CodeQL, qui doit rester
 désactivé dans les réglages du dépôt (**Settings → Code security**).
@@ -113,7 +120,11 @@ Le job **ci-client** de `tests.yml` le construit et lance le wheel seul, sans le
 Le workflow `.github/workflows/docker.yml` construit l'image (`linux/amd64`, `linux/arm64`,
 avec le pilote PostgreSQL) et sa variante `-opengrep` avec le moteur OpenGrep (cible `opengrep`), et
 vérifie que les deux points d'entrée démarrent. Sur chaque pull
-request (la protection de `master` exige ces vérifications), il construit seulement ; sur un tag de
+request (la protection de `dev` et `master` exige le check **image**), il construit seulement, et
+uniquement si la pull request modifie une entrée de l'image (`src/`, `web/`, `pyproject.toml`,
+`uv.lock`, `README.md`, `scripts/docker-entrypoint.sh`, `Dockerfile`, `.dockerignore` ou le
+workflow) ; sinon, et pour la pull request de Release Please, le check passe aussitôt. Un
+nouveau push sur une pull request annule sa construction précédente. Sur un tag de
 version, il pousse les images sur `ghcr.io/cyr-ius/security-review` et
 `docker.io/cyrius44/security-review` (voir [images publiées](../advanced/deployment/docker.md#images-publiees)).
 Une exécution manuelle (**Actions → Docker image → Run workflow**, `push` coché) publie une
