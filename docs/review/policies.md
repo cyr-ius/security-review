@@ -71,8 +71,10 @@ default policy; `request_project` gives that of the policy of the project.
 ## Policy of a project
 
 The gate of a project applies its own policy, else the **default** policy. Without any policy,
-the gate keeps its threshold `high`: a policy **replaces** that default threshold. Deleting a
-policy sends its projects back to the default policy. A project may also have its policy
+the gate keeps its threshold `high`: a policy **replaces** that default threshold. The
+**Security policies** page and its editor therefore warn about a policy that lets critical or
+high findings stay open: limited neither by `max_open` nor by `max_age_days`, nor covered by its
+findings to fix. Deleting a policy sends its projects back to the default policy. A project may also have its policy
 [overridden for itself alone](../usage/projects.md#security-policy): those rules then judge its
 gate and set its findings to fix.
 

@@ -47,6 +47,13 @@ curl -X POST https://secreview.example.com/api/v1/policies \
 }'
 ```
 
+Une politique renvoyée par l'API contient aussi `unblocked`, les findings critical ou high
+qu'elle laisse ouverts sans faire échouer sa gate (voir
+[Politique d'un projet](../review/policies.md#politique-dun-projet)), par exemple
+`[{"dimension": "dependencies", "severity": "high"}]` ; `[]` quand elle n'en laisse passer
+aucun, comme la politique ci-dessus, dont les findings à corriger sont `high`. La base garde au plus une politique par défaut : une
+modification concurrente qui en créerait une seconde est refusée (`422`) et peut être renvoyée.
+
 ## Politique d'un projet
 
 | Appel | Action |
@@ -76,5 +83,6 @@ projets sans politique, sinon `high`), sans les règles enfreintes.
 `project.policy_changed` et `project.policy_overridden` (avec les règles avant et après) sont
 enregistrés dans le [journal d'audit](audit-log.md). Les politiques sont stockées dans la table
 `securitypolicy` et la colonne `project.policy_id`, créées par la révision Alembic `0060`, et les
-surcharges dans la colonne `project.policy_rules`, créée par la révision `0061`
+surcharges dans la colonne `project.policy_rules`, créée par la révision `0061` ; la révision `0062` ajoute l'index unique
+`ix_securitypolicy_default`, qui garde une seule politique par défaut
 ([base de données](database.md)).

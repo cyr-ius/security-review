@@ -1,5 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, ElementRef, inject, output, signal, viewChild } from '@angular/core';
+import { Component, ElementRef, computed, inject, output, signal, viewChild } from '@angular/core';
 import { FormField, form, maxLength, pattern, required } from '@angular/forms/signals';
 import { firstValueFrom } from 'rxjs';
 import { I18nService, Message, msg, serverDetail } from '../../../core/i18n/i18n.service';
@@ -15,6 +15,7 @@ import {
 } from '../../../core/models/api.models';
 import { ApiService } from '../../../core/services/api.service';
 import { SEVERITY_META } from '../../../core/constants/labels';
+import { unblockedSeverities, unblockedSummary } from '../policy-summary';
 import { SeverityBadgeComponent } from '../../../shared/components/severity-badge/severity-badge.component';
 
 /** The two dimensions of a policy, in display order. */
@@ -127,6 +128,10 @@ export class PolicyEditorComponent {
   readonly overriding = signal<OverrideTarget | null>(null);
   readonly saving = signal(false);
   readonly formError = signal<Message | null>(null);
+  /** Critical or high findings the rules being typed let through ('': none), as a warning. */
+  readonly unblocked = computed(() =>
+    unblockedSummary(this.i18n, unblockedSeverities(toPayload(this.formModel()).rules)),
+  );
 
   /** "High or above"..., or the absence of instruction. */
   fixLabel(severity: string | null | undefined): string {

@@ -12,7 +12,7 @@ import {
   Severity,
 } from '../../../core/models/api.models';
 import { ApiService } from '../../../core/services/api.service';
-import { dimensionSummary } from '../policy-summary';
+import { dimensionSummary, unblockedSummary } from '../policy-summary';
 import { SEVERITY_META } from '../../../core/constants/labels';
 import {
   PolicyEditorComponent,
@@ -49,6 +49,11 @@ export class PolicyListComponent {
   /** Short text of the limits of one dimension, for the list. */
   summary(rules: DimensionRules): string {
     return dimensionSummary(this.i18n, rules);
+  }
+
+  /** The critical or high findings ``policy`` lets through, for its warning. */
+  unblocked(policy: SecurityPolicy): string {
+    return unblockedSummary(this.i18n, policy.unblocked);
   }
 
   /** "High or above"..., or the absence of instruction. */

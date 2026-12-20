@@ -76,6 +76,9 @@ politique : cette carte est grisée et inutilisée. Les prompts, `get_review_che
 
 La gate d'un projet applique sa propre politique, sinon la politique **par défaut**. Sans aucune
 politique, la gate garde son seuil `high` : une politique **remplace** ce seuil par défaut.
+La page **Politiques de sécurité** et son éditeur signalent donc une politique qui laisse ouverts
+des findings critical ou high : limités ni par `max_open` ni par `max_age_days`, ni couverts par
+ses findings à corriger.
 Supprimer une politique renvoie ses projets à la politique par défaut. Un projet peut aussi avoir
 sa politique [surchargée pour lui seul](../usage/projects.md#politique-de-securite) : ces règles
 jugent alors sa gate et fixent ses findings à corriger.

@@ -114,6 +114,24 @@ def test_policy_rules_and_names_are_validated():
         policies.create_policy("base", rules())
 
 
+def test_a_policy_that_lets_critical_or_high_findings_through_is_flagged():
+    """A policy replaces the default threshold of the gate: the API flags the critical and
+    high findings it limits in no way, unless its findings to fix cover them."""
+    loose = policies.create_policy(
+        "Loose", rules(code={"max_open": {"medium": 10}, "max_age_days": {"high": 30}})
+    )
+    assert loose["unblocked"] == [
+        {"dimension": "code", "severity": "critical"},
+        {"dimension": "dependencies", "severity": "critical"},
+        {"dimension": "dependencies", "severity": "high"},
+    ]
+    assert policies.unblocked_severities(rules(fix_min_severity="high")) == []
+    assert policies.unblocked_severities(rules(fix_min_severity="critical")) == [
+        {"dimension": "code", "severity": "high"},
+        {"dimension": "dependencies", "severity": "high"},
+    ]
+
+
 def test_a_single_policy_is_the_default_one():
     """Making a policy the default unsets the previous one, and the database refuses a second
     default policy written by a concurrent change."""

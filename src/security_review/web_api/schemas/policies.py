@@ -39,6 +39,13 @@ class PolicyViolation(BaseModel):
     message: str
 
 
+class UnblockedSeverity(BaseModel):
+    """A severity of a dimension that never fails the gate of the policy (a warning)."""
+
+    dimension: Dimension
+    severity: Literal["critical", "high"]
+
+
 class SecurityPolicy(BaseModel):
     """A security policy, with the projects given it."""
 
@@ -47,6 +54,8 @@ class SecurityPolicy(BaseModel):
     description: str
     is_default: bool
     rules: PolicyRules
+    # Critical or high findings this policy lets stay open (see policies.unblocked_severities)
+    unblocked: list[UnblockedSeverity]
     projects: list[str]
     created_at: str
     created_by: str | None

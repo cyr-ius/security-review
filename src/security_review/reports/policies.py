@@ -268,6 +268,26 @@ def lowest_limited_severity(rules: PolicyRules) -> Severity | None:
     return min(limited, key=lambda severity: SEVERITY_RANK[severity]) if limited else None
 
 
+def unblocked_severities(rules: PolicyRules) -> list[dict[str, str]]:
+    """Dimensions where a policy lets critical or high findings stay open without failing the
+    gate: neither ``max_open`` nor ``max_age_days`` limits the severity, and the findings to fix
+    stop below it. A policy replaces the default threshold of the gate, so these are a warning
+    to show to whoever writes the policy, not an error."""
+    fix_rank = SEVERITY_RANK[rules.fix_min_severity] if rules.fix_min_severity else None
+    found = []
+    for dimension in ("code", "dependencies"):
+        limits: DimensionRules = getattr(rules, dimension)
+        for severity in (Severity.CRITICAL, Severity.HIGH):
+            if fix_rank is not None and SEVERITY_RANK[severity] >= fix_rank:
+                continue
+            if (
+                getattr(limits.max_open, severity.value) is None
+                and getattr(limits.max_age_days, severity.value) is None
+            ):
+                found.append({"dimension": dimension, "severity": severity.value})
+    return found
+
+
 # ── Storage ──────────────────────────────────────────────────────────────────
 
 
@@ -289,12 +309,14 @@ def _rules_of(row: SecurityPolicy, fail_closed: bool = False) -> PolicyRules:
 
 def _public(row: SecurityPolicy, projects: Iterable[str] = ()) -> dict[str, Any]:
     """A policy as the REST API returns it, with the projects given it."""
+    rules = _rules_of(row)
     return {
         "id": row.id,
         "name": row.name,
         "description": row.description,
         "is_default": row.is_default,
-        "rules": _rules_of(row).model_dump(mode="json"),
+        "rules": rules.model_dump(mode="json"),
+        "unblocked": unblocked_severities(rules),
         "projects": sorted(projects),
         "created_at": as_utc(row.created_at).isoformat(),
         "created_by": row.created_by,

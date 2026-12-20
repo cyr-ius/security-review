@@ -1639,12 +1639,20 @@ export interface FallbackFixSeverity {
 }
 
 /** GET /api/v1/policies: the risk a project may carry before its gate fails. */
+/** A severity of a dimension that never fails the gate of a policy (a warning). */
+export interface UnblockedSeverity {
+  dimension: 'code' | 'dependencies';
+  severity: 'critical' | 'high';
+}
+
 export interface SecurityPolicy {
   id: number;
   name: string;
   description: string;
   is_default: boolean;
   rules: PolicyRules;
+  /** Critical or high findings this policy lets stay open without failing its gate. */
+  unblocked: UnblockedSeverity[];
   projects: string[];
   created_at: string;
   created_by: string | null;
