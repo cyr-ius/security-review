@@ -251,7 +251,7 @@ refresh failed. `findings` stays the count of the diagnostics shown. The diagnos
 `dependency` findings have the source `secreview (dependency)`, the others `secreview`.
 
 **Client request `secreview/findings`** (no parameter): the open findings read by the last
-refresh, for a view of the wrapper. Worst first, at most 5000:
+refresh, for a view of the wrapper. Worst first, at most 5000 whatever the token (the summary of `secreview/status` still counts them all):
 
 ```json
 {

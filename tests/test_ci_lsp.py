@@ -268,10 +268,12 @@ def test_save_tells_again_whether_the_file_changed_since_the_report(tmp_path):
     assert len(session.requests) == requests  # nothing asked to the Controller server
 
 
-def test_summary_and_listing_separate_dependencies(tmp_path):
+def test_summary_and_listing_separate_dependencies(tmp_path, monkeypatch):
     """The status counts every open finding by group and severity (below minSeverity and
-    missing locally included); secreview/findings lists them, worst first; a vulnerable
-    dependency is published under its own source."""
+    missing locally included); secreview/findings lists them, worst first, up to
+    MAX_IDE_FINDINGS even from the unpaged SARIF of the ci route; a vulnerable dependency is
+    published under its own source."""
+    monkeypatch.setattr(lsp, "MAX_IDE_FINDINGS", 3)
     (tmp_path / "app.py").write_text("import os\nos.system(cmd)\n")
     (tmp_path / "uv.lock").write_text("version = 1\n")
     results = [
@@ -309,7 +311,7 @@ def test_summary_and_listing_separate_dependencies(tmp_path):
         "feat",
     )
     findings = listing["findings"]
-    assert [f["id"] for f in findings] == [3, 1, 4, 2]  # worst first
+    assert [f["id"] for f in findings] == [3, 1, 4]  # worst first, capped (info 2 left out)
     first, missing = findings[0], findings[2]
     assert first["category"] == "dependency" and first["uri"] == (tmp_path / "uv.lock").as_uri()
     assert first["line"] == 1 and first["url"] == f"{URL}/ui/findings/3"

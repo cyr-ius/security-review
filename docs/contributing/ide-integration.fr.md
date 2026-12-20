@@ -253,7 +253,7 @@ diagnostics affichés. Les diagnostics des findings `dependency` ont la source
 `secreview (dependency)`, les autres `secreview`.
 
 **Requête du client `secreview/findings`** (sans paramètre) : les findings ouverts lus au dernier
-rafraîchissement, pour une vue de l'enveloppe. Du plus grave au moins grave, 5000 au plus :
+rafraîchissement, pour une vue de l'enveloppe. Du plus grave au moins grave, 5000 au plus quel que soit le jeton (le résumé de `secreview/status` les compte toujours tous) :
 
 ```json
 {
