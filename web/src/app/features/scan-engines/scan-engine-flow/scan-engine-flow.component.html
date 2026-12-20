@@ -323,19 +323,6 @@
             />
           }
         }
-        @if (node.scans.codebase_slots + node.scans.fragment_slots) {
-          <g
-            class="opengrep-marker"
-            [attr.transform]="
-              'translate(' + (node.x + node.r * 0.55) + ' ' + (node.y - node.r * 0.75) + ')'
-            "
-            [attr.aria-label]="'scanEngines.opengrepEnabled' | t"
-          >
-            <title>{{ 'scanEngines.opengrepEnabled' | t }}</title>
-            <rect x="-40" y="-11" width="80" height="22" rx="11" />
-            <text y="4">OpenGrep</text>
-          </g>
-        }
         <circle class="surface" [attr.cx]="node.x" [attr.cy]="node.y" [attr.r]="node.r" />
         <circle
           class="ring ring-track"
@@ -402,6 +389,18 @@
             }
           </div>
         </foreignObject>
+        <!-- OpenGrep runs here: a chip on the bottom edge, drawn over the circle -->
+        @if (node.scans.codebase_slots + node.scans.fragment_slots) {
+          <g
+            class="opengrep-marker"
+            [attr.transform]="'translate(' + node.x + ' ' + (node.y + node.r) + ')'"
+            [attr.aria-label]="'scanEngines.opengrepEnabled' | t"
+          >
+            <title>{{ 'scanEngines.opengrepEnabled' | t }}</title>
+            <rect x="-32" y="-8" width="64" height="16" rx="8" />
+            <text y="3.5">OpenGrep</text>
+          </g>
+        }
         <text class="label" [attr.x]="node.x" [attr.y]="node.labelY">
           {{ 'scanEngines.flowControllerInstance' | t: { number: node.number } }}
         </text>
@@ -436,23 +435,6 @@
               [attr.r]="engineRadius"
             />
           }
-        }
-        @if (node.capacity) {
-          <g
-            class="opengrep-marker"
-            [attr.transform]="
-              'translate(' +
-              (node.x + engineRadius * 0.55) +
-              ' ' +
-              (node.y - engineRadius * 0.75) +
-              ')'
-            "
-            [attr.aria-label]="'scanEngines.opengrepEnabled' | t"
-          >
-            <title>{{ 'scanEngines.opengrepEnabled' | t }}</title>
-            <rect x="-40" y="-11" width="80" height="22" rx="11" />
-            <text y="4">OpenGrep</text>
-          </g>
         }
         <circle class="surface" [attr.cx]="node.x" [attr.cy]="node.y" [attr.r]="engineRadius" />
         <circle
@@ -508,6 +490,18 @@
             }
           </div>
         </foreignObject>
+        <!-- OpenGrep runs here: a chip on the bottom edge, drawn over the circle -->
+        @if (node.capacity) {
+          <g
+            class="opengrep-marker"
+            [attr.transform]="'translate(' + node.x + ' ' + (node.y + engineRadius) + ')'"
+            [attr.aria-label]="'scanEngines.opengrepEnabled' | t"
+          >
+            <title>{{ 'scanEngines.opengrepEnabled' | t }}</title>
+            <rect x="-32" y="-8" width="64" height="16" rx="8" />
+            <text y="3.5">OpenGrep</text>
+          </g>
+        }
         <text class="label" [attr.x]="node.x" [attr.y]="node.labelY">
           {{ 'scanEngines.flowEngineLabel' | t }}
         </text>

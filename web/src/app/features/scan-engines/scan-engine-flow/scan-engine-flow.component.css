@@ -256,15 +256,16 @@ svg {
 }
 
 .opengrep-marker rect {
-  fill: var(--bs-success);
-  stroke: var(--bs-body-bg);
-  stroke-width: 2;
+  fill: var(--bs-body-bg);
+  stroke: var(--bs-border-color);
+  stroke-width: 1;
 }
 
 .opengrep-marker text {
-  fill: var(--bs-white);
-  font-size: 10px;
-  font-weight: 700;
+  fill: var(--bs-secondary-color);
+  font-size: 9.5px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
   text-anchor: middle;
 }
 
