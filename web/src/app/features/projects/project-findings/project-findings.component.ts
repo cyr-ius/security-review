@@ -23,7 +23,9 @@ import { TranslatePipe } from '../../../core/i18n/translate.pipe';
 import { HelpLinkComponent } from '../../../shared/components/help-link/help-link.component';
 import {
   DISMISSED_STATUSES,
+  FINDING_DIMENSIONS,
   FINDING_STATUS_FILTERS,
+  FindingDimension,
   FindingStatusFilter,
   statusFilterOf,
   Finding,
@@ -111,6 +113,12 @@ export class ProjectFindingsComponent {
   /** Only the findings with a status proposed by an agent. */
   readonly proposedOnly = signal(false);
 
+  /** Query parameter ?dimension= (code or dependencies), and the tab shown (null: both). */
+  readonly dimension = input<string>();
+  readonly dimensionFilter = linkedSignal<FindingDimension | null>(
+    () => known(this.dimension(), FINDING_DIMENSIONS)[0] ?? null,
+  );
+
   /** Query parameter ?search= (set by the search field of the top bar). */
   readonly search = input<string>();
 
@@ -182,6 +190,7 @@ export class ProjectFindingsComponent {
       !this.severityFilter().length &&
       !this.reviewTypeFilter().length &&
       !this.proposedOnly() &&
+      !this.dimensionFilter() &&
       !this.appliedSearch(),
   );
 
@@ -194,6 +203,7 @@ export class ProjectFindingsComponent {
       reviewType: this.reviewTypeFilter(),
       ...this.searchQuery(),
       proposed: this.proposedOnly(),
+      dimension: this.dimensionFilter() ?? undefined,
       limit: PAGE_SIZE,
       offset: 0,
     }),
@@ -215,6 +225,40 @@ export class ProjectFindingsComponent {
   /** Loaded findings: the first page, then the pages added by "load more" and triage updates. */
   readonly findings = linkedSignal<ProjectFinding[]>(() => this.firstPage.value()?.findings ?? []);
   readonly total = computed(() => this.firstPage.value()?.total ?? 0);
+
+  /** Findings of the code and of the dependencies, kept while the next page loads (tab counts). */
+  readonly dimensionTotals = linkedSignal<
+    Record<FindingDimension, number> | undefined,
+    Record<FindingDimension, number> | null
+  >({
+    source: () => this.firstPage.value()?.dimension_totals,
+    computation: (totals, previous) => totals ?? previous?.value ?? null,
+  });
+
+  /** Tabs of the list: every finding, the code, the dependencies (SCA). */
+  readonly dimensionTabs = computed(() => {
+    const totals = this.dimensionTotals();
+    return [
+      {
+        value: null,
+        label: 'projectFindings.tabAll',
+        icon: 'bi-list-ul',
+        count: totals ? totals.code + totals.dependencies : null,
+      },
+      {
+        value: 'code',
+        label: 'projectFindings.tabCode',
+        icon: 'bi-code-slash',
+        count: totals?.code ?? null,
+      },
+      {
+        value: 'dependencies',
+        label: 'projectFindings.tabDependencies',
+        icon: 'bi-box-seam',
+        count: totals?.dependencies ?? null,
+      },
+    ] as const;
+  });
 
   /** Type the context of the finding card template (``let-`` variables are not typed). */
   asFinding(finding: ProjectFinding): ProjectFinding {
@@ -307,6 +351,7 @@ export class ProjectFindingsComponent {
       reviewType: this.reviewTypeFilter(),
       ...this.searchQuery(),
       proposed: this.proposedOnly(),
+      dimension: this.dimensionFilter() ?? undefined,
       limit: PAGE_SIZE,
       // Triaged findings left the filtered set on the server: skipping them in the offset
       // keeps the next page from jumping over findings not yet seen

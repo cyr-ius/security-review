@@ -89,6 +89,10 @@ export const FINDING_STATUS_FILTERS: readonly FindingStatusFilter[] = [
 ];
 
 /** Kind of review that produced a report: the MCP prompt used or the CLI scan. */
+/** Side of a finding: the code of the project, or its dependencies (category ``dependency``, SCA). */
+export type FindingDimension = 'code' | 'dependencies';
+export const FINDING_DIMENSIONS: readonly FindingDimension[] = ['code', 'dependencies'];
+
 export type ReviewType =
   | 'security-review'
   | 'api-security-review'
@@ -1079,6 +1083,8 @@ export interface ProjectFinding extends Finding {
 export interface ProjectFindingPage {
   project: string | null;
   total: number;
+  /** Matching findings of each dimension, the dimension filter aside (counts of the tabs). */
+  dimension_totals: Record<FindingDimension, number>;
   findings: ProjectFinding[];
 }
 
@@ -1133,6 +1139,8 @@ export interface ProjectFindingQuery {
   reportId?: number;
   /** The findings with a status proposed by an agent only. */
   proposed?: boolean;
+  /** The findings of the code or of the dependencies only (omitted: both). */
+  dimension?: FindingDimension;
   limit: number;
   offset: number;
 }

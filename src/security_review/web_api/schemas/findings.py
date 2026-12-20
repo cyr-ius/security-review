@@ -191,12 +191,20 @@ class ProjectFinding(FindingPublic):
     report_created_at: datetime
 
 
+class DimensionTotals(BaseModel):
+    """Matching findings of the code and of the dependencies (SCA), the dimension filter aside."""
+
+    code: int = 0
+    dependencies: int = 0
+
+
 class ProjectFindingPage(BaseModel):
     """One page of the findings of a project, or of every project in the scope of the caller
     (``project`` None; ``total`` counts every matching finding)."""
 
     project: str | None
     total: int
+    dimension_totals: DimensionTotals = Field(default_factory=DimensionTotals)
     findings: list[ProjectFinding]
 
 

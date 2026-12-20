@@ -42,6 +42,26 @@
   </div>
 </div>
 
+<!-- Findings of the code and vulnerabilities of the dependencies (SCA): fixed in different ways -->
+<nav class="nav nav-tabs mb-3" [attr.aria-label]="'projectFindings.tabs' | t">
+  @for (tab of dimensionTabs(); track tab.label) {
+    <button
+      type="button"
+      class="nav-link"
+      [class.active]="dimensionFilter() === tab.value"
+      [attr.aria-current]="dimensionFilter() === tab.value ? 'page' : null"
+      [attr.id]="'findings-tab-' + (tab.value ?? 'all')"
+      (click)="dimensionFilter.set(tab.value)"
+    >
+      <i [class]="'bi ' + tab.icon" aria-hidden="true"></i>
+      {{ tab.label | t }}
+      @if (tab.count !== null) {
+        <span class="badge rounded-pill text-bg-secondary ms-1">{{ tab.count }}</span>
+      }
+    </button>
+  }
+</nav>
+
 <app-table-controls
   idPrefix="findings"
   [search]="searchInput()"

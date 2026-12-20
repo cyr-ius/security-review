@@ -149,7 +149,10 @@ Voir [l'enrôlement](../advanced/architecture/mcp-server.md#enrolement-jeton-per
 
 - `project` (normalisé, voir [nom du projet](#nom-du-projet)), `summary` ;
 - une liste de `findings` : `title`, `severity`, `description`, et optionnellement `cwe`,
-  `owasp`, `file_path`, `line_start`, `line_end`, `evidence`, `recommendation`, `category` ;
+  `owasp`, `file_path`, `line_start`, `line_end`, `evidence`, `recommendation`, `category`
+  (`code` par défaut ; `dependency` pour une dépendance vulnérable ou mal déclarée, que le
+  serveur enregistre aussi pour `dependencies`, `deps` ou `sca`, et qui range le finding sous
+  [**Dépendances (SCA)**](../usage/triage.md#code-et-dependances)) ;
 - `repository`, `branch`, `commit_sha`, `reviewer`, `scope` ;
 - `review_type` : le type de revue, indiqué par chaque prompt de revue (voir ci-dessous) ;
 - `author` : inutile, le serveur prend l'utilisateur d'un jeton personnel (voir

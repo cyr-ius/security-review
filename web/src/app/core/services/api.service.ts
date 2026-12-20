@@ -665,6 +665,9 @@ export class ApiService {
     if (query.proposed) {
       params = params.set('proposed', true);
     }
+    if (query.dimension) {
+      params = params.set('dimension', query.dimension);
+    }
     return this.http.get<ProjectFindingPage>(`${API_URL}/findings`, { params });
   }
 

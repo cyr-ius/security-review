@@ -19,6 +19,7 @@ from ..storage.models import (
     DISMISSED_STATUSES,
     MAX_AUTHOR_CHARS,
     FindingCommentPublic,
+    FindingDimension,
     FindingPublic,
     FindingStatus,
     FindingStatusFilter,
@@ -386,6 +387,7 @@ async def project_findings(
     search: Annotated[str | None, Query(max_length=200)] = None,
     report_id: Annotated[int | None, Query(ge=1, le=2**53 - 1)] = None,
     proposed: Annotated[bool, Query()] = False,
+    dimension: Annotated[FindingDimension | None, Query()] = None,
     limit: Annotated[int, Query(ge=1)] = 100,
     offset: Annotated[int, Query(ge=0)] = 0,
 ) -> ProjectFindingPage:
@@ -397,8 +399,9 @@ async def project_findings(
     repeated (any of the values matches); ``search`` keeps the findings whose title, rule, CWE,
     file, description, project, branch or token label contains it (and the author of the report
     for a manager of the users or of the tokens); ``report_id`` keeps the findings of one
-    report and ``proposed`` those carrying a status proposed by an agent. limit is capped by
-    SECREVIEW_MAX_LIST_LIMIT.
+    report and ``proposed`` those carrying a status proposed by an agent. ``dimension`` keeps
+    the findings of the code or of the dependencies (SCA); ``dimension_totals`` counts both, for
+    the tabs of the page. limit is capped by SECREVIEW_MAX_LIST_LIMIT.
     """
     if project is not None:
         scoped_project(identity, project)
@@ -415,6 +418,7 @@ async def project_findings(
         report_id,
         proposed,
         sees_authors(identity),
+        dimension=dimension,
     )
 
 
