@@ -158,11 +158,21 @@ review once per session. It is read with the OAuth sign-in only.
   `review due` when a full codebase review is due. A click opens the menu of the reviews in VS Code,
   refreshes in IntelliJ. `secreview: !` means the last
   refresh failed, `secreview: not started` that the language server could not start.
+  With `security-review-ci` 14.5.0 or later, the text separates the code findings from the
+  vulnerable dependencies (`secreview: 8 · deps 4 ✓`), counting every open finding of the branch
+  (also below **Minimum severity** and in files missing locally); the tooltip gives them by
+  severity.
+- **Security Review view** (VS Code: in the Explorer; IntelliJ: **Security Review** tool window):
+  the open findings of the branch in two groups, **Code** and **Dependencies**, then by severity.
+  A finding opens its file at its line, or its page in the web interface when the file is missing
+  locally. Buttons refresh and start a dependency review. It needs `security-review-ci` 14.5.0 or
+  later.
 - **Problems panel** (VS Code) or **Problems** tool window (IntelliJ), by source:
 
     | Source | What |
     |---|---|
     | `secreview` | Open findings stored on the Controller server; the link of the rule opens `/ui/findings/<id>` |
+    | `secreview (dependency)` | Open vulnerable dependencies stored on the Controller server, on the manifest or the lockfile |
     | `secreview (scan)` | Leads of the scan on save, not stored |
     | `secreview (ai)` | Hidden text found offline (`AI-*` rules) |
 

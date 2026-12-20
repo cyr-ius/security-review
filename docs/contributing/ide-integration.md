@@ -231,7 +231,11 @@ The wrapper compares this version with its minimum version.
   "gate": {"passed": false, "failOn": "high", "blocking": 2},
   "authenticated": true,
   "error": null,
-  "codebaseReview": {"due": true, "reasons": ["requested"], "lastReviewAt": "2026-11-02T10:00:00+00:00"}
+  "codebaseReview": {"due": true, "reasons": ["requested"], "lastReviewAt": "2026-11-02T10:00:00+00:00"},
+  "summary": {
+    "code": {"info": 0, "low": 3, "medium": 5, "high": 2, "critical": 0},
+    "dependency": {"info": 0, "low": 0, "medium": 1, "high": 3, "critical": 1}
+  }
 }
 ```
 
@@ -240,6 +244,30 @@ URL with credentials. The wrapper shows it in the status bar. `codebaseReview` t
 [review of the whole repository](../usage/projects.md#full-codebase-review) is due (`reasons`:
 `requested` and/or `interval`); it is read with the OAuth token only, and is `null` otherwise or
 when it could not be read. The wrappers show it in the status bar and offer the review.
+`summary` counts **every** open finding of the shown branch by group and severity, whatever
+`minSeverity` and even when the file is missing locally: `dependency` for the findings of category
+`dependency` (vulnerable dependencies), `code` for every other category. It is `null` when the
+refresh failed. `findings` stays the count of the diagnostics shown. The diagnostics of the
+`dependency` findings have the source `secreview (dependency)`, the others `secreview`.
+
+**Client request `secreview/findings`** (no parameter): the open findings read by the last
+refresh, for a view of the wrapper. Worst first, at most 5000:
+
+```json
+{
+  "project": "security-review",
+  "branch": "feat/x",
+  "shownBranch": "feat/x",
+  "findings": [
+    {"id": 42, "title": "Vulnerable lodash 4.17.20", "severity": "critical", "category": "dependency",
+     "ruleId": "GHSA-xxxx", "file": "web/package-lock.json", "line": 1,
+     "uri": "file:///work/web/package-lock.json", "url": "https://sr.example.com/ui/findings/42"}
+  ]
+}
+```
+
+`uri` is `null` when the file is missing locally; `url` is the page of the finding, `null`
+without a Controller URL or a finding id. Before the first refresh, `findings` is empty.
 
 **Server request `secreview/storeSecret`** (M4): `{"name": "refreshToken", "value": "..."}`,
 or `"value": null` to erase it. The wrapper keeps it in its vault and passes it again in

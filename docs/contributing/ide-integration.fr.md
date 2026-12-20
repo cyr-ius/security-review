@@ -232,7 +232,11 @@ L'enveloppe compare cette version à sa version minimale.
   "gate": {"passed": false, "failOn": "high", "blocking": 2},
   "authenticated": true,
   "error": null,
-  "codebaseReview": {"due": true, "reasons": ["requested"], "lastReviewAt": "2026-11-02T10:00:00+00:00"}
+  "codebaseReview": {"due": true, "reasons": ["requested"], "lastReviewAt": "2026-11-02T10:00:00+00:00"},
+  "summary": {
+    "code": {"info": 0, "low": 3, "medium": 5, "high": 2, "critical": 0},
+    "dependency": {"info": 0, "low": 0, "medium": 1, "high": 3, "critical": 1}
+  }
 }
 ```
 
@@ -241,6 +245,32 @@ URL avec identifiants. L'enveloppe l'affiche dans la barre d'état. `codebaseRev
 une [revue de tout le dépôt](../usage/projects.md#revue-complete-du-code) est due (`reasons` :
 `requested` et/ou `interval`) ; il n'est lu qu'avec le jeton OAuth, et vaut `null` sinon ou s'il
 n'a pas pu être lu. Les enveloppes l'affichent dans la barre d'état et proposent la revue.
+`summary` compte **tous** les findings ouverts de la branche affichée, par groupe et par sévérité,
+quel que soit `minSeverity` et même quand le fichier manque en local : `dependency` pour les
+findings de catégorie `dependency` (dépendances vulnérables), `code` pour toutes les autres
+catégories. Il vaut `null` quand le rafraîchissement a échoué. `findings` reste le nombre de
+diagnostics affichés. Les diagnostics des findings `dependency` ont la source
+`secreview (dependency)`, les autres `secreview`.
+
+**Requête du client `secreview/findings`** (sans paramètre) : les findings ouverts lus au dernier
+rafraîchissement, pour une vue de l'enveloppe. Du plus grave au moins grave, 5000 au plus :
+
+```json
+{
+  "project": "security-review",
+  "branch": "feat/x",
+  "shownBranch": "feat/x",
+  "findings": [
+    {"id": 42, "title": "Vulnerable lodash 4.17.20", "severity": "critical", "category": "dependency",
+     "ruleId": "GHSA-xxxx", "file": "web/package-lock.json", "line": 1,
+     "uri": "file:///work/web/package-lock.json", "url": "https://sr.example.com/ui/findings/42"}
+  ]
+}
+```
+
+`uri` vaut `null` quand le fichier manque en local ; `url` est la page du finding, `null` sans
+URL du Controller ou sans identifiant de finding. Avant le premier rafraîchissement, `findings`
+est vide.
 
 **Requête du serveur `secreview/storeSecret`** (M4) : `{"name": "refreshToken", "value": "..."}`,
 ou `"value": null` pour l'effacer. L'enveloppe le garde dans son coffre et le repasse dans
