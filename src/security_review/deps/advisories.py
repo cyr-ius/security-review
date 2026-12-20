@@ -251,6 +251,16 @@ def _flush(batch: list[tuple[Advisory, list[AdvisoryAffected]]]) -> None:
         session.add_all([row for _, rows in batch for row in rows])
 
 
+def _drop(advisory_ids: list[str]) -> int:
+    """Delete the advisories withdrawn since a previous import; returns how many were stored."""
+    if not advisory_ids:
+        return 0
+    with session_scope() as session:
+        stored = col(AdvisoryAffected.advisory_id).in_(advisory_ids)
+        session.execute(delete(AdvisoryAffected).where(stored))
+        return session.execute(delete(Advisory).where(col(Advisory.id).in_(advisory_ids))).rowcount
+
+
 def import_advisories(path: str | Path, ecosystems: set[str] | None = None) -> dict:
     """Import OSV advisories from a file, directory or zip archive.
 
@@ -258,8 +268,12 @@ def import_advisories(path: str | Path, ecosystems: set[str] | None = None) -> d
         path: ``.json`` file, directory of ``.json`` files, or ``.zip`` archive.
         ecosystems: Ecosystems to keep (default: every supported ecosystem).
 
+    A withdrawn advisory is skipped, and deleted when a previous import stored it: it is no
+    longer reported.
+
     Returns:
-        Counters: ``read``, ``imported``, ``skipped`` and a list of ``errors`` (capped).
+        Counters: ``read``, ``imported``, ``skipped``, ``withdrawn`` (stored advisories deleted
+        because they were withdrawn) and a list of ``errors`` (capped).
     """
     wanted = (
         {canonical_ecosystem(e) or e for e in ecosystems}
@@ -270,13 +284,20 @@ def import_advisories(path: str | Path, ecosystems: set[str] | None = None) -> d
     if unknown:
         supported = sorted(SUPPORTED_ECOSYSTEMS.values())
         raise ValueError(f"Unsupported ecosystems {sorted(unknown)}; supported: {supported}")
-    stats: dict = {"read": 0, "imported": 0, "skipped": 0, "errors": []}
+    stats: dict = {"read": 0, "imported": 0, "skipped": 0, "withdrawn": 0, "errors": []}
     batch: list[tuple[Advisory, list[AdvisoryAffected]]] = []
+    withdrawn: list[str] = []
     for record in iter_records(Path(path), stats):
         stats["read"] += 1
         converted = convert_record(record, wanted)
         if converted is None:
             stats["skipped"] += 1
+            advisory_id = record.get("id")
+            if record.get("withdrawn") and isinstance(advisory_id, str) and advisory_id:
+                withdrawn.append(advisory_id)
+                if len(withdrawn) >= BATCH_SIZE:
+                    stats["withdrawn"] += _drop(withdrawn)
+                    withdrawn = []
             continue
         batch.append(converted)
         stats["imported"] += 1
@@ -284,6 +305,7 @@ def import_advisories(path: str | Path, ecosystems: set[str] | None = None) -> d
             _flush(batch)
             batch = []
     _flush(batch)
+    stats["withdrawn"] += _drop(withdrawn)
     stats["errors"] = stats["errors"][:20]
     logger.info("Advisories imported: %s", {k: v for k, v in stats.items() if k != "errors"})
     return stats
