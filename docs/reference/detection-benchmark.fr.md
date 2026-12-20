@@ -16,7 +16,9 @@ tournent : les règles par motifs intégrées et les règles OpenGrep par défau
 L'analyse de propagation suit une valeur **dans un fichier** : à travers les variables, la
 construction de chaînes, les listes et les dictionnaires, et à travers les fonctions du fichier
 (`--taint-intrafile`, `SECREVIEW_OPENGREP_TAINT_INTRAFILE`). Elle ne suit pas une valeur d'un
-fichier à l'autre (contrôleur, puis service, puis couche d'accès aux données). La revue par l'IA, guidée par les
+fichier à l'autre (contrôleur, puis service, puis couche d'accès aux données), sauf avec
+l'[analyse entre fichiers](../review/analysis/opengrep.md#analyse-entre-fichiers), que cette
+mesure n'évalue pas. La revue par l'IA, guidée par les
 [checklists](../review/checklists.md), et une relecture humaine couvrent ces flux, la logique
 métier et les contrôles absents (autorisation, par exemple).
 
