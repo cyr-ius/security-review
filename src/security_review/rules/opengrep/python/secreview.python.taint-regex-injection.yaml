@@ -229,7 +229,13 @@ rules:
       - patterns:
           - pattern-either:
               - pattern: re.$FUNC($PATTERN, ...)
-              - pattern: regex.$FUNC($PATTERN, ...)
+              # The "regex" module (third party); a variable holding a compiled pattern is
+              # not matched: its argument is the subject, not the pattern
+              - patterns:
+                  - pattern: regex.$FUNC($PATTERN, ...)
+                  - pattern-inside: |
+                      import regex
+                      ...
           - metavariable-regex:
               metavariable: $FUNC
               regex: ^(compile|match|fullmatch|search|findall|finditer|sub|subn|split)$

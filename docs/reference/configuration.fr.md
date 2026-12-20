@@ -203,7 +203,7 @@ Moteur du serveur Controller pour `scan-code`, désactivé par défaut et ignor�
 | `SECREVIEW_OPENGREP_MAX_MEMORY_MB` | `2048` | Mémoire en Mio d'un scan (`0` : sans limite) |
 | `SECREVIEW_OPENGREP_FRAGMENT_MAX_MEMORY_MB` | `512` | Mémoire en Mio d'un fragment de `scan_code`, scanné sur un seul cœur (`0` : sans limite) |
 | `SECREVIEW_OPENGREP_TAINT_INTRAFILE` | `true` | Suit le flux de données à travers les fonctions d'un même fichier (`--taint-intrafile`) ; `false` pour un exécutable OpenGrep plus ancien qui ne connaît pas l'option |
-| `SECREVIEW_OPENGREP_INTERFILE` | `false` | Suit le flux de données d'un fichier à l'autre dans un scan du dépôt, jamais dans un fragment de `scan_code` ([analyse entre fichiers](../review/analysis/opengrep.md#analyse-entre-fichiers), OpenGrep 2.0 ou plus récent) |
+| `SECREVIEW_OPENGREP_INTERFILE` | `true` | Suit le flux de données d'un fichier à l'autre dans un scan du dépôt, jamais dans un fragment de `scan_code` ([analyse entre fichiers](../review/analysis/opengrep.md#analyse-entre-fichiers), OpenGrep 2.0 ou plus récent ; scan refait sans elle si elle échoue) |
 | `SECREVIEW_OPENGREP_INTERFILE_DEPTH` | `3` | Plus longue chaîne d'appels suivie d'un fichier à l'autre (1 à 10), et borne de la profondeur demandée par une règle |
 | `SECREVIEW_OPENGREP_INTERFILE_TIMEOUT_SECONDS` | `300` | Durée maximale de l'analyse entre fichiers d'une règle (1 à 7200) |
 | `SECREVIEW_OPENGREP_MAX_PENDING_PROPOSALS` | `100` | Serveur MCP : règles OpenGrep proposées par les agents (`propose_opengrep_rule`) en attente de décision en même temps ; une nouvelle proposition est refusée au-delà |

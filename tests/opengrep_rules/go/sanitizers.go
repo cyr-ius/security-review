@@ -9,6 +9,8 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
+	"strings"
 
 	"al.essio.dev/pkg/shellescape"
 	"github.com/lib/pq"
@@ -25,4 +27,41 @@ func sanitizedHandler(w http.ResponseWriter, r *http.Request) {
 	exec.Command("sh", "-c", "ls "+shellescape.Quote(r.FormValue("dir"))).Run()
 	// ok: secreview.go.taint-path-traversal
 	os.ReadFile(filepath.Join("/srv/files", filepath.Clean("/"+r.FormValue("name"))))
+}
+
+func isValidHookName(name string) bool { return name != "" }
+
+func validatedPath(w http.ResponseWriter, r *http.Request) {
+	name := r.PathValue("name")
+	if !isValidHookName(name) {
+		return
+	}
+	// ok: secreview.go.taint-path-traversal
+	os.ReadFile(filepath.Join("/srv/hooks", name))
+	id, _ := strconv.ParseInt(r.PathValue("id"), 10, 64)
+	// ok: secreview.go.taint-path-traversal
+	os.ReadFile("/srv/blobs/" + strconv.FormatInt(id, 10))
+	// ruleid: secreview.go.taint-path-traversal
+	os.ReadFile(filepath.Join("/srv/hooks", r.PathValue("other")))
+}
+
+func comparedWithLiterals(w http.ResponseWriter, r *http.Request) {
+	name := r.PathValue("name")
+	if name == "a.txt" || name == "b.txt" {
+		// ok: secreview.go.taint-path-traversal
+		os.ReadFile(filepath.Join("/srv/files", name))
+	}
+	if strings.HasPrefix(name, "public/") || name == "index.txt" {
+		// ruleid: secreview.go.taint-path-traversal
+		os.ReadFile(filepath.Join("/srv/files", name))
+	}
+}
+
+func validatedCookie(w http.ResponseWriter, r *http.Request) {
+	cookie, err := r.Cookie("sid")
+	if err != nil || !isValidHookName(cookie.Value) {
+		return
+	}
+	// ok: secreview.go.taint-path-traversal
+	os.ReadFile(filepath.Join("/srv/sessions", cookie.Value))
 }

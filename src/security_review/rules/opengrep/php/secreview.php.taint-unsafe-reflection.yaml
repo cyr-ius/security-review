@@ -46,6 +46,10 @@ rules:
               - metavariable-regex:
                   metavariable: $BAG
                   regex: ^(query|request|cookies|headers|files|attributes)$
+              # The request object, not any object with a property of that name ($this->files->...)
+              - metavariable-regex:
+                  metavariable: $REQ
+                  regex: ^(\$(request|req)|\$this->request|\$\w+->getRequest\(\))$
     pattern-propagators:
       # A value added to an array taints it (implode...)
       - pattern: array_push($TO, $FROM)
@@ -71,6 +75,25 @@ rules:
           - focus-metavariable: $NAME
     pattern-sanitizers:
       - pattern-either:
+          # A name with a fixed prefix or taken from the application's own table: the caller
+          # picks among the allowed values, which is the fix the message recommends
+          - patterns:
+              - pattern: $PREFIX . $X
+              - metavariable-regex:
+                  metavariable: $PREFIX
+                  regex: ^["'].+["']$
+          # Callbacks registered in a property of the object, iterated by the code of that object
+          - patterns:
+              - pattern: $this->$PROP
+              - pattern-inside: |
+                  foreach ($this->$PROP as $ITEM) {
+                    ...
+                  }
+          - patterns:
+              - pattern: $MAP[$KEY]
+              - metavariable-regex:
+                  metavariable: $MAP
+                  regex: ^(\$this->\w+|self::\$?\w+|static::\$?\w+|[A-Z][A-Za-z_]*::\$?\w+)$
           - pattern: intval(...)
           - pattern: floatval(...)
           - pattern: (int) $X

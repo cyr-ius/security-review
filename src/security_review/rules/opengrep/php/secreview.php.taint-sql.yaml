@@ -43,6 +43,10 @@ rules:
               - metavariable-regex:
                   metavariable: $BAG
                   regex: ^(query|request|cookies|headers|files|attributes)$
+              # The request object, not any object with a property of that name ($this->files->...)
+              - metavariable-regex:
+                  metavariable: $REQ
+                  regex: ^(\$(request|req)|\$this->request|\$\w+->getRequest\(\))$
     pattern-sanitizers:
       - pattern-either:
           - pattern: intval(...)
@@ -79,11 +83,33 @@ rules:
               metavariable: $DB
               regex: ^(?!\$(request|req)\b)
           - focus-metavariable: $Q
+      # Query builder: only the methods taking a raw SQL fragment
+      - patterns:
+          - pattern: $QB->$RAW($Q, ...)
+          - metavariable-regex:
+              metavariable: $RAW
+              regex: ^(raw|whereRaw|orWhereRaw|havingRaw|orHavingRaw|orderByRaw|selectRaw|groupByRaw|fromRaw|joinRaw)$
+          - focus-metavariable: $Q
+      # DB facade and connection objects: select, insert, update, delete, statement and unprepared
+      # take a SQL string; on a query builder or a Storage disk the same names take an array or a
+      # path, which are bound parameters or not SQL at all
       - patterns:
           - pattern-either:
               - pattern: DB::$RAW($Q, ...)
-              - pattern: $QB->$RAW($Q, ...)
+              - pattern: DB::connection(...)->$RAW($Q, ...)
           - metavariable-regex:
               metavariable: $RAW
-              regex: ^(select|insert|update|delete|statement|unprepared|raw|whereRaw|orWhereRaw|havingRaw|orderByRaw|selectRaw|groupByRaw)$
+              regex: ^(select|selectOne|insert|update|delete|statement|unprepared|raw)$
+          - pattern-not: $X::$RAW([...], ...)
+          - pattern-not: $X->$RAW([...], ...)
+          - focus-metavariable: $Q
+      - patterns:
+          - pattern: $CONN->$RAW($Q, ...)
+          - metavariable-regex:
+              metavariable: $RAW
+              regex: ^(select|selectOne|insert|update|delete|statement|unprepared)$
+          - metavariable-regex:
+              metavariable: $CONN
+              regex: (?i)^\$(this->)?(db|conn|connection|database|pdo|wpdb)\w*$
+          - pattern-not: $CONN->$RAW([...], ...)
           - focus-metavariable: $Q

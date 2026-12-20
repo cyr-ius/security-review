@@ -36,5 +36,7 @@ def signin(db):
 def set_csrf(request):
     # ok: secreview.python.taint-trust-boundary
     request.session["csrf"] = request.META["CSRF_COOKIE"]
+    # ok: secreview.python.taint-trust-boundary
+    request.session["hash"] = user.get_session_auth_hash()
     # ruleid: secreview.python.taint-trust-boundary
     request.session["agent"] = request.META["HTTP_USER_AGENT"]

@@ -32,3 +32,28 @@ function dispatch($service)
     // ok: secreview.php.taint-unsafe-reflection
     strtolower($function);
 }
+
+class Notifier
+{
+    protected array $handlers = [];
+    protected array $callbacks = [];
+
+    public function handle(Request $request)
+    {
+        $type = $request->input('type');
+        foreach ($this->handlers[$type] ?? [] as $handlerClass) {
+            // ok: secreview.php.taint-unsafe-reflection
+            $handler = new $handlerClass();
+        }
+        $name = 'filter_' . $request->input('key');
+        // ok: secreview.php.taint-unsafe-reflection
+        $this->$name();
+        foreach ($this->callbacks as $callback) {
+            // ok: secreview.php.taint-unsafe-reflection
+            $callback($request);
+        }
+        $class = $request->input('class');
+        // ruleid: secreview.php.taint-unsafe-reflection
+        $other = new $class();
+    }
+}

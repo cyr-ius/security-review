@@ -115,12 +115,12 @@ the 200 matches kept per file.
 
 ### Cross-file analysis
 
-With `SECREVIEW_OPENGREP_INTERFILE=true`, a codebase scan (`start_codebase_scan`, `scan-code`)
-follows a value from one file to another: a request parameter read in a route, passed to a
-service, then used in a query of the data access layer. The match is reported on the dangerous
-call, in the file where it is. A [`scan_code` fragment](#fragment-scans-scan_code) and the scan of
-a file saved in the IDE hold one file: they never use it. A scan of the changed files only does
-not see the files they call: the cross-file analysis pays off on the whole repository.
+A codebase scan (`start_codebase_scan`, `scan-code`) follows a value from one file to another: a
+request parameter read in a route, passed to a service, then used in a query of the data access
+layer. The match is reported on the dangerous call, in the file where it is. A
+[`scan_code` fragment](#fragment-scans-scan_code) and the scan of a file saved in the IDE hold one
+file: they never use it. A scan of the changed files only does not see the files they call: the
+cross-file analysis pays off on the whole repository.
 
 Only the taint rules whose options set `taint_interfile: true` are concerned: every default taint
 rule does. Add the option to your own rules to include them:
@@ -131,21 +131,24 @@ rule does. Add the option to your own rules to include them:
       taint_interfile: true
 ```
 
-The cross-file analysis is disabled by default because it is costly: measured on the code of
-Security Review (450 files), a scan took 55 s and 620 MiB instead of 14 s and 290 MiB. Raise
-`SECREVIEW_OPENGREP_MAX_MEMORY_MB` and `SECREVIEW_OPENGREP_TIMEOUT_SECONDS` with it if needed.
-When the analysis of a rule stops at its depth or time limit, its matches are kept, a longer flow
-may be missed, and the Controller server logs the number of rules concerned.
+The cross-file analysis is enabled by default (`SECREVIEW_OPENGREP_INTERFILE`). It never loses a
+finding of the scan without it:
 
-A file that OpenGrep leaves out of its interfile graph (a TypeScript project of its own, for
-example) is not scanned by the taint rules at all: findings that a scan without the cross-file
-analysis reports may then be missing. The Controller server logs a warning with the number of
-files concerned, per language; disable the option if it appears.
+- a file that OpenGrep leaves out of its interfile graph (a TypeScript project of its own, for
+  example) gets no interfile taint rule: a second pass without the cross-file analysis covers it,
+  and the matches of both passes are merged;
+- when the scan with the cross-file analysis fails (time limit, error, an OpenGrep older than 2.0
+  that lacks the option), the scan runs again without it and the Controller server logs a warning.
 
-Measured on open-source projects, the cross-file analysis finds few additional flows and adds
-false positives on real applications: see the
-[detection benchmark](../../reference/detection-benchmark.md#cross-file-analysis) before enabling
-it.
+With the second pass or the new scan, a scan may take up to twice
+`SECREVIEW_OPENGREP_TIMEOUT_SECONDS`.
+
+It costs time and memory: measured on the code of Security Review (450 files), a scan took 55 s
+and 620 MiB instead of 14 s and 290 MiB. Raise `SECREVIEW_OPENGREP_MAX_MEMORY_MB` and
+`SECREVIEW_OPENGREP_TIMEOUT_SECONDS` if needed, or set `SECREVIEW_OPENGREP_INTERFILE=false`. When
+the analysis of a rule stops at its depth or time limit, its matches are kept, a longer flow may
+be missed, and the Controller server logs the number of rules concerned. Results on open-source
+projects: [detection benchmark](../../reference/detection-benchmark.md#cross-file-analysis).
 
 ## Default rules
 

@@ -15,6 +15,9 @@ public class LogsController : Controller
         _logger.LogWarning("Failed login for " + user);
         // ok: secreview.csharp.taint-log-injection
         _logger.LogWarning("Failed login for {User}", user.Replace("\n", "").Replace("\r", ""));
+        var account = _accounts.FirstOrDefault(a => a.Name == user);
+        // ok: secreview.csharp.taint-log-injection
+        _logger.LogWarning("Failed login for account " + account.Id);
         return Ok();
     }
 

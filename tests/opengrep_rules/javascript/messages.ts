@@ -37,6 +37,11 @@ async function preview(element: HTMLElement): Promise<void> {
   element.innerHTML = await response.text();
   // ruleid: secreview.js.taint-dom-xss
   element.innerHTML = decodeURIComponent(location.hash);
+  const modal = document.querySelector('#' + location.hash.slice(1));
+  // ok: secreview.js.taint-dom-xss
+  element.innerHTML = modal.outerHTML;
+  // ruleid: secreview.js.taint-dom-xss
+  element.outerHTML = decodeURIComponent(location.hash);
 }
 
 export class MessageListener {

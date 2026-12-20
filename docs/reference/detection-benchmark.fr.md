@@ -15,12 +15,13 @@ tournent : les règles par motifs intégrées et les règles OpenGrep par défau
 
 L'analyse de propagation suit une valeur **dans un fichier** : à travers les variables, la
 construction de chaînes, les listes et les dictionnaires, et à travers les fonctions du fichier
-(`--taint-intrafile`, `SECREVIEW_OPENGREP_TAINT_INTRAFILE`). Elle ne suit pas une valeur d'un
-fichier à l'autre (contrôleur, puis service, puis couche d'accès aux données), sauf avec
-l'[analyse entre fichiers](../review/analysis/opengrep.md#analyse-entre-fichiers), mesurée
-[à part](#analyse-entre-fichiers). La revue par l'IA, guidée par les
-[checklists](../review/checklists.md), et une relecture humaine couvrent ces flux, la logique
-métier et les contrôles absents (autorisation, par exemple).
+(`--taint-intrafile`, `SECREVIEW_OPENGREP_TAINT_INTRAFILE`).
+L'[analyse entre fichiers](../review/analysis/opengrep.md#analyse-entre-fichiers), activée par
+défaut, la suit aussi d'un fichier à l'autre (contrôleur, puis service, puis couche d'accès aux
+données) : elle est mesurée [à part](#analyse-entre-fichiers), les scores ci-dessous sont mesurés
+sans elle. La revue par l'IA, guidée par les [checklists](../review/checklists.md), et une
+relecture humaine couvrent les flux que le scan manque, la logique métier et les contrôles absents
+(autorisation, par exemple).
 
 ## Résultats
 
@@ -174,32 +175,46 @@ construit son XSS dans un fichier et l'affiche depuis un autre.
 
 Chaque projet du corpus a été scanné deux fois avec les règles OpenGrep par défaut, sans puis avec
 l'[analyse entre fichiers](../review/analysis/opengrep.md#analyse-entre-fichiers)
-(`--enable-interfile --interfile-depth 3`, `--taint-intrafile` dans les deux passes, 2 jobs) :
+(`--enable-interfile --interfile-depth 3`, `--taint-intrafile` dans les deux passes, 2 jobs). La
+première passe a trouvé surtout des faux positifs sur les applications réelles ; les règles ont
+ensuite été corrigées, chaque correction couverte par un test :
 
-| Projet | Alertes ajoutées | Dont réelles | Durée | Mémoire maximale |
-|---|---|---|---|---|
-| RailsGoat | 2 | 2 (commande et chemin dans un modèle appelé par un contrôleur) | 3 → 10 s | 259 → 319 Mio |
-| WebGoat | 4 | 1 ou 2 (un nom d'utilisateur concaténé dans du SQL, validé en entrée) | 25 → 134 s | 528 → 986 Mio |
-| OWASP Juice Shop | 7 | Injections de journal mineures | 15 → 67 s | 525 → 767 Mio |
-| DVWA, PyGoat, Spring PetClinic, Flask | 0 | | × 2 à 3 | + 10 à 25 % |
-| eShopOnWeb | 2 | Injections de journal mineures | × 2 | + 20 % |
-| Lobsters | 1 | 0 | × 3,5 | + 55 % |
-| BookStack | 24 | 0 dans l'échantillon | 14 → 48 s | 286 → 897 Mio |
-| Django | 7 | 0 | 27 → 96 s | 311 → 855 Mio |
-| Gitea | 5 à 37 | Pistes (identifiant de session utilisé dans un chemin de fichier) | 43 → 96 à 158 s | 300 Mio → 1,9 à 2,6 Gio |
+| Projet | Alertes ajoutées, première passe | Alertes ajoutées, règles corrigées | Dont réelles | Durée | Mémoire maximale |
+|---|---|---|---|---|---|
+| RailsGoat | 2 | 2 | 2 (commande et chemin dans un modèle appelé par un contrôleur) | 3 → 10 s | 259 → 319 Mio |
+| WebGoat | 4 | 4 | 1 ou 2 (un nom d'utilisateur concaténé dans du SQL, validé en entrée) | 25 → 134 s | 528 → 986 Mio |
+| OWASP Juice Shop | 7 | 1 | 0 (une pollution de prototype inatteignable en pratique) | 15 → 67 s | 525 → 767 Mio |
+| DVWA, PyGoat, Spring PetClinic, Flask | 0 | 0 | | × 2 à 3 | + 10 à 25 % |
+| eShopOnWeb | 3 | 0 | | × 2 | + 20 % |
+| Lobsters | 1 | 0 | | × 3,5 | + 55 % |
+| BookStack | 24 | 5 | 0 | 14 → 48 s | 286 → 897 Mio |
+| Django | 7 | 0 | | 27 → 96 s | 311 → 855 Mio |
+| Gitea | 5 | 1 | Une piste (redirection ouverte) | 43 → 96 s | 300 Mio → 1,9 Gio |
 
-Mesuré le 2026-12-20 avec OpenGrep 2.2.0, après les corrections ci-dessous. Pour Gitea, les valeurs basses viennent des fichiers
-qu'envoie `scan-code` (fichiers source uniquement : sans `go.mod`, les appels entre paquets Go ne
-sont pas résolus), les hautes du dépôt complet. Juice Shop est mesuré sur les fichiers qu'envoie
-`scan-code` : sur le dépôt complet, son `tsconfig.json` laisse 406 fichiers hors du graphe entre
-fichiers, et 9 injections SQL et NoSQL réelles trouvées sans l'analyse entre fichiers sont perdues.
+Mesuré le 2026-12-20 avec OpenGrep 2.2.0, sur les fichiers qu'envoie `scan-code` pour Juice Shop
+et Gitea (fichiers source uniquement). Les règles corrigées ne perdent aucun résultat du scan sans
+analyse entre fichiers sur les applications volontairement vulnérables, et l'analyse entre fichiers
+retire aussi des faux positifs : six redirections ouvertes sur Django (URL construites par son
+interface d'administration), quatre XSS DOM sur Gitea (HTML renvoyé par son propre serveur), un
+`send_file` sur Lobsters.
 
-Peu de flux traversent les fichiers par de simples appels de fonction : DVWA construit son XSS dans
-un fichier qu'un autre inclut, ce que l'analyse ne suit pas. Deux faux positifs révélés sur ce
-corpus sont corrigés et couverts par un test : une méthode de dépôt nommée comme un appel HTTP
-(`DeleteAsync`, `taint-ssrf` en C#), et les `Get` et `Exec` génériques d'un ORM Go avec un
-contexte et une condition construite comme un littéral (`taint-sql` en Go). L'option reste
-désactivée par défaut.
+Les corrections rendent les règles de propagation par défaut plus précises, avec ou sans analyse
+entre fichiers :
+
+- les sinks reconnus par leur seul nom exigent désormais le bon objet : un client HTTP
+  (`taint-ssrf` en C#), une connexion SQL ou un fragment de requête brut plutôt qu'un constructeur
+  de requêtes ou un disque de stockage (`taint-sql` en PHP et en Go), un template Go plutôt que
+  `url.Parse` ;
+- les valeurs de l'application ne sont plus des données de la requête : une entité trouvée en
+  base, une valeur lue dans une constante ou une liste blanche, une valeur comparée à des
+  littéraux, une valeur rejetée par un validateur avant usage, le chemin temporaire d'un fichier
+  téléversé, un secret CSRF ;
+- une source reconnue par un nom de propriété (`$this->files->...`) doit être l'objet requête.
+
+Les 5 alertes restantes sur BookStack demandent ce que le moteur ne suit pas : les clés d'un
+tableau, le `$fillable` d'un modèle déclaré dans un autre fichier. Peu de flux traversent les
+fichiers par de simples appels de fonction : DVWA construit son XSS dans un fichier qu'un autre
+inclut, ce que l'analyse ne suit pas. L'analyse entre fichiers est activée par défaut.
 
 ## Méthode
 

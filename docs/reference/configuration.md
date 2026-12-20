@@ -202,7 +202,7 @@ Engine of the Controller server for `scan-code`, disabled by default and skipped
 | `SECREVIEW_OPENGREP_MAX_MEMORY_MB` | `2048` | Memory in MiB of one scan (`0`: no limit) |
 | `SECREVIEW_OPENGREP_FRAGMENT_MAX_MEMORY_MB` | `512` | Memory in MiB of one `scan_code` fragment, scanned on a single core (`0`: no limit) |
 | `SECREVIEW_OPENGREP_TAINT_INTRAFILE` | `true` | Follow the data flow through the functions of a same file (`--taint-intrafile`); `false` for an older OpenGrep executable that lacks the option |
-| `SECREVIEW_OPENGREP_INTERFILE` | `false` | Follow the data flow from one file to another in a codebase scan, never in a `scan_code` fragment ([cross-file analysis](../review/analysis/opengrep.md#cross-file-analysis), OpenGrep 2.0 or later) |
+| `SECREVIEW_OPENGREP_INTERFILE` | `true` | Follow the data flow from one file to another in a codebase scan, never in a `scan_code` fragment ([cross-file analysis](../review/analysis/opengrep.md#cross-file-analysis), OpenGrep 2.0 or later; scanned again without it if it fails) |
 | `SECREVIEW_OPENGREP_INTERFILE_DEPTH` | `3` | Longest chain of calls followed from one file to another (1 to 10), also the bound of the depth a rule asks for |
 | `SECREVIEW_OPENGREP_INTERFILE_TIMEOUT_SECONDS` | `300` | Maximum duration of the cross-file analysis of one rule (1 to 7200) |
 | `SECREVIEW_OPENGREP_MAX_PENDING_PROPOSALS` | `100` | MCP server: OpenGrep rules proposed by agents (`propose_opengrep_rule`) and waiting for a decision at the same time; a new proposal is refused beyond |

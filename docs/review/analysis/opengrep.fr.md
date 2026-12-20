@@ -120,13 +120,13 @@ par fichier.
 
 ### Analyse entre fichiers
 
-Avec `SECREVIEW_OPENGREP_INTERFILE=true`, un scan du dépôt (`start_codebase_scan`, `scan-code`)
-suit une valeur d'un fichier à l'autre : un paramètre de requête lu dans une route, passé à un
-service, puis utilisé dans une requête de la couche d'accès aux données. Le résultat est signalé
-sur l'appel dangereux, dans le fichier où il se trouve. Un [fragment de `scan_code`](#scans-de-fragments-scan_code)
-et le scan d'un fichier enregistré dans l'IDE ne portent que sur un fichier : ils ne l'utilisent
-jamais. Un scan des seuls fichiers modifiés ne voit pas les fichiers qu'ils appellent : l'analyse
-entre fichiers vaut sur le dépôt entier.
+Un scan du dépôt (`start_codebase_scan`, `scan-code`) suit une valeur d'un fichier à l'autre : un
+paramètre de requête lu dans une route, passé à un service, puis utilisé dans une requête de la
+couche d'accès aux données. Le résultat est signalé sur l'appel dangereux, dans le fichier où il
+se trouve. Un [fragment de `scan_code`](#scans-de-fragments-scan_code) et le scan d'un fichier
+enregistré dans l'IDE ne portent que sur un fichier : ils ne l'utilisent jamais. Un scan des seuls
+fichiers modifiés ne voit pas les fichiers qu'ils appellent : l'analyse entre fichiers vaut sur le
+dépôt entier.
 
 Seules les règles de propagation dont les options définissent `taint_interfile: true` sont
 concernées : c'est le cas de toutes les règles de propagation par défaut. Ajoutez l'option à vos
@@ -138,23 +138,26 @@ propres règles pour les inclure :
       taint_interfile: true
 ```
 
-L'analyse entre fichiers est désactivée par défaut car elle est coûteuse : mesuré sur le code de
-Security Review (450 fichiers), un scan a pris 55 s et 620 Mio au lieu de 14 s et 290 Mio.
-Augmentez au besoin `SECREVIEW_OPENGREP_MAX_MEMORY_MB` et `SECREVIEW_OPENGREP_TIMEOUT_SECONDS`.
-Quand l'analyse d'une règle s'arrête à sa limite de profondeur ou de durée, ses résultats sont
-gardés, un flux plus long peut être manqué, et le serveur Controller journalise le nombre de
-règles concernées.
+L'analyse entre fichiers est activée par défaut (`SECREVIEW_OPENGREP_INTERFILE`). Elle ne perd
+jamais un résultat du scan sans elle :
 
-Un fichier qu'OpenGrep laisse hors de son graphe entre fichiers (un projet TypeScript distinct,
-par exemple) n'est plus du tout analysé par les règles de propagation : des résultats qu'un scan
-sans analyse entre fichiers signale peuvent alors manquer. Le serveur Controller journalise un
-avertissement avec le nombre de fichiers concernés, par langage ; désactivez l'option s'il
-apparaît.
+- un fichier qu'OpenGrep laisse hors de son graphe entre fichiers (un projet TypeScript distinct,
+  par exemple) ne reçoit aucune règle de propagation entre fichiers : une seconde passe sans
+  l'analyse entre fichiers le couvre, et les résultats des deux passes sont fusionnés ;
+- quand le scan avec l'analyse entre fichiers échoue (limite de durée, erreur, OpenGrep antérieur
+  à 2.0 qui n'a pas l'option), le scan est refait sans elle et le serveur Controller journalise un
+  avertissement.
 
-Mesurée sur des projets open source, l'analyse entre fichiers trouve peu de flux supplémentaires
-et ajoute des faux positifs sur les applications réelles : consultez la
-[mesure de détection](../../reference/detection-benchmark.md#analyse-entre-fichiers) avant de
-l'activer.
+Avec la seconde passe ou le nouveau scan, un scan peut durer jusqu'à deux fois
+`SECREVIEW_OPENGREP_TIMEOUT_SECONDS`.
+
+Elle coûte du temps et de la mémoire : mesuré sur le code de Security Review (450 fichiers), un
+scan a pris 55 s et 620 Mio au lieu de 14 s et 290 Mio. Augmentez au besoin
+`SECREVIEW_OPENGREP_MAX_MEMORY_MB` et `SECREVIEW_OPENGREP_TIMEOUT_SECONDS`, ou définissez
+`SECREVIEW_OPENGREP_INTERFILE=false`. Quand l'analyse d'une règle s'arrête à sa limite de
+profondeur ou de durée, ses résultats sont gardés, un flux plus long peut être manqué, et le
+serveur Controller journalise le nombre de règles concernées. Résultats sur des projets open
+source : [mesure de détection](../../reference/detection-benchmark.md#analyse-entre-fichiers).
 
 ## Règles par défaut
 

@@ -77,3 +77,22 @@ rules:
               - pattern: "($CTX : *gin.Context).Redirect($CODE, $URL)"
               - pattern: "($CTX : echo.Context).Redirect($CODE, $URL)"
           - focus-metavariable: $URL
+    pattern-sanitizers:
+      # A value compared with a literal is one of the allowed literals inside the branch:
+      # if proto == "http" || proto == "https" { use(proto) }
+      # (only equality tests: a condition that also accepts another case does not restrict $X)
+      - patterns:
+          - pattern: $X
+          - pattern-either:
+              - pattern-inside: |
+                  if $X == "..." {
+                    ...
+                  }
+              - pattern-inside: |
+                  if $X == "..." || $X == "..." {
+                    ...
+                  }
+              - pattern-inside: |
+                  if $X == "..." || $X == "..." || $X == "..." {
+                    ...
+                  }

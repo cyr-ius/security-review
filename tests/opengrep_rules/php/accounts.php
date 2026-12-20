@@ -26,3 +26,19 @@ function responseHeaders() {
     // ok: secreview.php.taint-response-header
     header("X-Name: fixed");
 }
+
+class Registration
+{
+    public function create(Request $request, User $user)
+    {
+        $data = $request->all();
+        // ok: secreview.php.taint-mass-assignment
+        $user->password = Hash::make($data['password']);
+        // ok: secreview.php.taint-mass-assignment
+        $user->forceFill(['owner_id' => $request->user()->id, 'name' => $data['name']]);
+        // ruleid: secreview.php.taint-mass-assignment
+        $user->forceFill($data);
+        // ok: secreview.php.taint-mass-assignment
+        $this->repo->update($user, $request->input('name'));
+    }
+}
