@@ -212,6 +212,36 @@ def test_refresh_falls_back_to_fallback_branch_and_sends_status(tmp_path):
     assert session.diagnostics(tmp_path / "app.py") == []
 
 
+def test_refresh_fallback_list_uses_first_available_candidate(tmp_path):
+    """Fallback candidates are tried in their comma-separated order."""
+    (tmp_path / "app.py").write_text("import os\nos.system(cmd)\n")
+
+    def answers(route, query):
+        if route == "gate":
+            return ok(GATE)
+        if "branch=feat" in query or "branch=dev" in query:
+            return ok(sarif([]))
+        return ok(sarif([result("app.py", 2)], "abcdef1234"))
+
+    git = {("rev-parse", "--abbrev-ref", "HEAD"): (0, "feat\n")}
+    session = Session(
+        tmp_path,
+        answers,
+        git,
+        options={"fallbackBranch": " dev, main "},
+    )
+    session.start()
+
+    status = session.sent("secreview/status")[-1]
+    assert status["shownBranch"] == "main"
+    requested_branches = [url for _, url, _ in session.requests if "branch=" in url]
+    assert any("branch=dev" in url for url in requested_branches)
+    assert any("branch=main" in url for url in requested_branches)
+    dev_index = next(i for i, url in enumerate(requested_branches) if "branch=dev" in url)
+    main_index = next(i for i, url in enumerate(requested_branches) if "branch=main" in url)
+    assert dev_index < main_index
+
+
 def test_refresh_has_no_fallback_branch_by_default(tmp_path):
     """Without the fallbackBranch option, the default branch of the repository is not shown."""
     (tmp_path / "app.py").write_text("import os\nos.system(cmd)\n")
