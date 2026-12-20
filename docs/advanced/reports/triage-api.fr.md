@@ -69,8 +69,9 @@ curl -H "Authorization: Bearer $TOKEN" \
 ```
 
 `GET /api/v1/findings` accepte `dimension=code` ou `dimension=dependencies` (les findings de
-catégorie `dependency`, sans tenir compte de la casse ni des espaces) ; sans lui, les deux sont
-listés. `dimension_totals` compte les findings de chaque dimension qui répondent aux autres
+catégorie `dependency`, sans tenir compte de la casse ni des espaces, ou `dependencies`, `deps`
+ou `sca` enregistrés par un rapport antérieur à leur normalisation, que le gate compte aussi
+comme dépendances) ; sans lui, les deux sont listés. `dimension_totals` compte les findings de chaque dimension qui répondent aux autres
 filtres (statut, sévérité, recherche...), quelle que soit `dimension` : ce sont les nombres
 affichés sur les onglets de la page **Findings à revoir**.
 

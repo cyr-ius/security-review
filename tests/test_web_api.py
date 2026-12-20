@@ -30,7 +30,7 @@ from security_review.connectors import transport
 from security_review.deps import advisory_sync
 from security_review.http_server import Role
 from security_review.observability import audit
-from security_review.reports import services
+from security_review.reports import policies, services
 from security_review.rules import opengrep_proposals, registry, rule_store
 from security_review.storage.database import session_scope
 from security_review.storage.models import (
@@ -521,11 +521,18 @@ def test_findings_split_the_code_and_the_dependencies(client):
             ),
         ],
     )
+    # A finding saved before the normalization keeps its alias: still a dependency finding,
+    # in the list as in the gate
+    with session_scope() as session:
+        legacy = session.exec(select(Finding).where(Finding.title == "requests 2.0.0: leak")).one()
+        legacy.category = " Deps "
+        session.add(legacy)
+    assert policies.dimension_of(" Deps ") == "dependencies"
     totals = {"code": 1, "dependencies": 2}
     deps = client.get("/api/v1/findings", params={"project": "split", "dimension": "dependencies"})
     assert deps.json()["total"] == 2
     assert deps.json()["dimension_totals"] == totals
-    assert {f["category"] for f in deps.json()["findings"]} == {"dependency"}
+    assert {f["category"] for f in deps.json()["findings"]} == {"dependency"}  # read normalized
     code = client.get("/api/v1/findings", params={"project": "split", "dimension": "code"}).json()
     assert ([f["title"] for f in code["findings"]], code["dimension_totals"]) == (
         ["SQL injection"],
