@@ -64,7 +64,8 @@ SOURCE_SCAN = "secreview (scan)"
 SOURCE_AI = "secreview (ai)"
 
 IDE_PREFIX = "ide/"
-# Findings read from the ide routes in pages, up to this many (the server caps each page)
+# Findings read from the ide routes in pages, up to this many (the server caps each page);
+# secreview/findings lists at most MAX_IDE_FINDINGS too, worst first, whatever the route
 IDE_PAGE_SIZE = 500
 MAX_IDE_FINDINGS = 5000
 SIGN_IN_REQUEST = "secreview-signin-open"
@@ -956,7 +957,6 @@ class LspServer:
         base = self._web_base() if self._controller_url else ""
         summary = {group: dict.fromkeys(SEVERITIES, 0) for group in ("code", "dependency")}
         findings: list[dict[str, Any]] = []
-        details: dict[int, dict[str, Any]] = {}
         for result in self._results(log):
             severity, group = self._severity(result), self._group(result)
             summary[group][severity] += 1
@@ -987,10 +987,12 @@ class LspServer:
                     **self._explanation(properties),
                 }
             )
-            if finding_id is not None:
-                details[finding_id] = findings[-1]
         rank = {severity: index for index, severity in enumerate(SEVERITIES)}
         findings.sort(key=lambda f: (-rank[f["severity"]], f["file"] or "", f["line"] or 0))
+        # The SARIF of the ci route is not paged: the summary counts every finding, the
+        # listing keeps the worst ones only
+        del findings[MAX_IDE_FINDINGS:]
+        details = {f["id"]: f for f in findings if f["id"] is not None}
         with self._lock:
             self._listing = {
                 "project": project,
