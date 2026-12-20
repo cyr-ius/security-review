@@ -25,6 +25,9 @@ the editor parts (settings, token vault, commands, status bar). Their source cod
   runs the [MCP login](../advanced/mcp-oauth.md) itself.
 
 A line shown at a commit older than your file is downgraded to a hint ("line at commit ...").
+This is checked again each time you save the file, without asking the Controller server: a line
+you fixed leaves the problems panel at once. The finding stays open on the Controller server until
+a person [triages it](../usage/triage.md) (for example as `fixed`).
 
 ## Prerequisites
 
