@@ -296,6 +296,9 @@ class LspServer:
         self._refresh_timer: Cancelable | None = None
         # Diagnostics by source, keyed by the resolved path of the file
         self._stored: dict[Path, list[dict]] = {}
+        # Stored findings as read, by file: (diagnostic, commit, first line, last line), so that
+        # a save can tell again whether the file changed since the commit of the report
+        self._stored_findings: dict[Path, list[tuple[dict, str | None, int, int]]] = {}
         self._scanned: dict[Path, list[dict]] = {}
         self._hidden: dict[Path, list[dict]] = {}
         self._uris: dict[Path, str] = {}
@@ -440,8 +443,11 @@ class LspServer:
                 self._on_close(document.get("uri"))
         elif method == "textDocument/didSave":
             document = params.get("textDocument")
-            if isinstance(document, dict) and self._scan_on_save:
-                self._schedule_scan(document.get("uri"))
+            if isinstance(document, dict):
+                uri = document.get("uri")
+                self._spawn(lambda: self._reevaluate(uri))
+                if self._scan_on_save:
+                    self._schedule_scan(uri)
         elif method == "workspace/didChangeWatchedFiles":
             changes = params.get("changes")
             if isinstance(changes, list) and any(
@@ -817,8 +823,7 @@ class LspServer:
         root = self._root
         log_commit = self._commit_of(log)
         base = self._web_base() if self._controller_url else ""
-        stored: dict[Path, list[dict]] = {}
-        changed: dict[tuple[Path, str], bool] = {}
+        findings: dict[Path, list[tuple[dict, str | None, int, int]]] = {}
         count = 0
         for result in self._results(log):
             properties = result.get("properties")
@@ -831,23 +836,53 @@ class LspServer:
             path = self._local_file(root, location[0])
             if path is None:
                 continue
-            if commit and (path, commit) not in changed:
-                changed[(path, commit)] = self._changed_since(commit, path)
-            if commit and changed.get((path, commit)):
-                diagnostic["severity"] = HINT
-                diagnostic["message"] += f"\n(line at commit {commit[:7]}, the file has changed)"
-            lines = self._lines(path)
-            diagnostic["range"] = _line_range(location[1], location[2], lines)
-            bucket = stored.setdefault(path, [])
+            bucket = findings.setdefault(path, [])
             if len(bucket) < MAX_DIAGNOSTICS_PER_FILE:
-                bucket.append(diagnostic)
+                bucket.append((diagnostic, commit, location[1], location[2]))
                 count += 1
+        stored = {path: self._evaluate(path, entries) for path, entries in findings.items()}
         with self._lock:
             previous = set(self._stored)
+            self._stored_findings = findings
             self._stored = stored
             for path in previous | set(stored):
                 self._publish(path)
         return count
+
+    def _evaluate(self, path: Path, entries: list[tuple[dict, str | None, int, int]]) -> list[dict]:
+        """Diagnostics of the stored findings of a file, from its current text: a finding whose
+        file changed since the commit of its report is only a hint (its line may have moved)."""
+        changed: dict[str, bool] = {}
+        lines = self._lines(path)
+        diagnostics = []
+        for stored, commit, first, last in entries:
+            diagnostic = dict(stored)
+            if commit and commit not in changed:
+                changed[commit] = self._changed_since(commit, path)
+            if commit and changed[commit]:
+                diagnostic["severity"] = HINT
+                diagnostic["message"] += f"\n(line at commit {commit[:7]}, the file has changed)"
+            diagnostic["range"] = _line_range(first, last, lines)
+            diagnostics.append(diagnostic)
+        return diagnostics
+
+    def _reevaluate(self, uri: object) -> None:
+        """After a save, tell again which stored findings of the file are only hints, without
+        asking the Controller server: a fixed line leaves the problems panel at once (the
+        finding stays open on the server until it is triaged)."""
+        path = self._document_path(uri)
+        if path is None:
+            return
+        with self._lock:
+            entries = self._stored_findings.get(path)
+        if not entries:
+            return
+        diagnostics = self._evaluate(path, entries)
+        with self._lock:
+            # A refresh read the findings again meanwhile: its diagnostics are newer
+            if self._stored_findings.get(path) is entries:
+                self._stored[path] = diagnostics
+                self._publish(path)
 
     def _changed_since(self, commit: str, path: Path) -> bool:
         """Tell whether the file differs from its version at ``commit`` (false if unknown)."""

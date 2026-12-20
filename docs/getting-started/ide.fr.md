@@ -27,7 +27,10 @@ coffre du jeton, commandes, barre d'état). Leur code source est dans le dépôt
   qui gère lui-même la [connexion MCP](../advanced/mcp-oauth.md).
 
 Une ligne affichée à un commit plus ancien que votre fichier est rétrogradée en simple indication
-(« ligne au commit ... »).
+(« ligne au commit ... »). C'est vérifié à nouveau à chaque enregistrement du fichier, sans
+interroger le serveur Controller : une ligne corrigée quitte aussitôt le panneau des problèmes. Le
+finding reste ouvert sur le serveur Controller jusqu'à ce qu'une personne le
+[trie](../usage/triage.md) (par exemple en `fixed`).
 
 ## Prérequis
 

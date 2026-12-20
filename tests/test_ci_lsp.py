@@ -226,6 +226,38 @@ def test_refresh_has_no_fallback_branch_by_default(tmp_path):
     assert session.diagnostics(tmp_path / "app.py") == []
 
 
+def test_save_tells_again_whether_the_file_changed_since_the_report(tmp_path):
+    """A save makes a fixed finding a hint at once (out of the problems panel), without asking
+    the Controller server; undoing the change makes it a problem again."""
+    (tmp_path / "app.py").write_text("import os\nos.system(cmd)\n")
+
+    def answers(route, query):
+        return ok(GATE if route == "gate" else sarif([result("app.py", 2)], "abcdef1234"))
+
+    git = {
+        ("rev-parse", "--abbrev-ref", "HEAD"): (0, "feat\n"),
+        ("diff", "--quiet", "abcdef1234", "--", "app.py"): (0, ""),
+    }
+    session = Session(tmp_path, answers, git, options={"scanOnSave": False})
+    session.start()
+    (diagnostic,) = session.diagnostics(tmp_path / "app.py")
+    assert diagnostic["severity"] == lsp.ERROR
+    requests = len(session.requests)
+    uri = (tmp_path / "app.py").as_uri()
+
+    git[("diff", "--quiet", "abcdef1234", "--", "app.py")] = (1, "")
+    session.send("textDocument/didSave", {"textDocument": {"uri": uri}})
+    (diagnostic,) = session.diagnostics(tmp_path / "app.py")
+    assert diagnostic["severity"] == lsp.HINT and "the file has changed" in diagnostic["message"]
+    assert diagnostic["range"]["start"]["line"] == 1
+
+    git[("diff", "--quiet", "abcdef1234", "--", "app.py")] = (0, "")
+    session.send("textDocument/didSave", {"textDocument": {"uri": uri}})
+    (diagnostic,) = session.diagnostics(tmp_path / "app.py")
+    assert diagnostic["severity"] == lsp.ERROR and "has changed" not in diagnostic["message"]
+    assert len(session.requests) == requests  # nothing asked to the Controller server
+
+
 def test_save_scans_one_file_without_saving(tmp_path):
     """Scan on save sends a single file with save false and keeps its own diagnostics."""
     (tmp_path / "app.py").write_text("import os\nos.system(cmd)\n")
