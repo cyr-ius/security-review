@@ -488,11 +488,31 @@ def test_collect_sources_rejects_a_file(tmp_path):
 # ── scan-code ────────────────────────────────────────────────────────────────
 
 
+def test_scan_code_requires_branch(ci_token, monkeypatch, capsys, tmp_path):
+    (tmp_path / "a.py").write_text("print('ok')\n", encoding="utf-8")
+    monkeypatch.setenv(ci_client.TOKEN_VARIABLE, ci_token)
+    assert (
+        ci_client.main(
+            ["scan-code", str(tmp_path), "--no-git", "--project", "shop-api", "--url", URL]
+        )
+        == 2
+    )
+    assert "scan-code requires --branch" in json.loads(capsys.readouterr().err)["error"]
+
+
 def test_scan_code_blocks_and_prints_the_matches(
     controller, ci_token, monkeypatch, capsys, tmp_path
 ):
     make_tree(tmp_path / "repo")
-    argv = ["scan-code", str(tmp_path / "repo"), "--no-git", "--project", "shop-api"]
+    argv = [
+        "scan-code",
+        str(tmp_path / "repo"),
+        "--no-git",
+        "--project",
+        "shop-api",
+        "--branch",
+        "main",
+    ]
 
     assert run(controller, monkeypatch, argv, ci_token) == 1
     out = capsys.readouterr().out
@@ -506,7 +526,15 @@ def test_scan_code_summary_lists_files_and_rules_without_excerpts(
     controller, ci_token, monkeypatch, capsys, tmp_path
 ):
     make_tree(tmp_path / "repo")
-    argv = ["scan-code", str(tmp_path / "repo"), "--no-git", "--project", "shop-api"]
+    argv = [
+        "scan-code",
+        str(tmp_path / "repo"),
+        "--no-git",
+        "--project",
+        "shop-api",
+        "--branch",
+        "main",
+    ]
 
     assert run(controller, monkeypatch, [*argv, "--format", "summary"], ci_token) == 1
     out = capsys.readouterr().out
@@ -518,7 +546,15 @@ def test_scan_code_summary_lists_files_and_rules_without_excerpts(
 
 def test_scan_code_passes_below_the_threshold(controller, ci_token, monkeypatch, tmp_path):
     (tmp_path / "a.py").write_text("print('ok')\n", encoding="utf-8")
-    argv = ["scan-code", str(tmp_path), "--no-git", "--project", "shop-api"]
+    argv = [
+        "scan-code",
+        str(tmp_path),
+        "--no-git",
+        "--project",
+        "shop-api",
+        "--branch",
+        "main",
+    ]
     assert run(controller, monkeypatch, argv, ci_token) == 0
 
 
@@ -540,7 +576,15 @@ def test_scan_code_saves_a_report_of_the_token(controller, ci_token, monkeypatch
 def test_scan_code_writes_a_sarif_log(controller, ci_token, monkeypatch, capsys, tmp_path):
     make_tree(tmp_path / "repo")
     output = tmp_path / "out.sarif"
-    argv = ["scan-code", str(tmp_path / "repo"), "--no-git", "--project", "shop-api"]
+    argv = [
+        "scan-code",
+        str(tmp_path / "repo"),
+        "--no-git",
+        "--project",
+        "shop-api",
+        "--branch",
+        "main",
+    ]
     argv += ["--format", "sarif", "-o", str(output)]
 
     assert run(controller, monkeypatch, argv, ci_token) == 1
@@ -556,7 +600,15 @@ def test_scan_code_writes_a_gitlab_code_quality_report(
 ):
     make_tree(tmp_path / "repo")
     output = tmp_path / "gl-code-quality-report.json"
-    argv = ["scan-code", str(tmp_path / "repo"), "--no-git", "--project", "shop-api"]
+    argv = [
+        "scan-code",
+        str(tmp_path / "repo"),
+        "--no-git",
+        "--project",
+        "shop-api",
+        "--branch",
+        "main",
+    ]
     argv += ["--format", "gitlab", "-o", str(output)]
 
     assert run(controller, monkeypatch, argv, ci_token) == 1
@@ -627,7 +679,16 @@ def test_scan_code_of_another_project_is_refused(
     controller, ci_token, monkeypatch, capsys, tmp_path
 ):
     (tmp_path / "a.py").write_text("eval(x)\n", encoding="utf-8")
-    argv = ["scan-code", str(tmp_path), "--no-git", "--project", "billing", "--save"]
+    argv = [
+        "scan-code",
+        str(tmp_path),
+        "--no-git",
+        "--project",
+        "billing",
+        "--save",
+        "--branch",
+        "main",
+    ]
 
     assert run(controller, monkeypatch, argv, ci_token) == 2
     assert "(404)" in json.loads(capsys.readouterr().err)["error"]
@@ -639,7 +700,15 @@ def test_scan_code_too_large_request_is_explained(
 ):
     monkeypatch.setattr(get_settings(), "max_scan_request_mb", 1)
     (tmp_path / "a.py").write_text("x = 1\n" * 300_000, encoding="utf-8")
-    argv = ["scan-code", str(tmp_path), "--no-git", "--project", "shop-api"]
+    argv = [
+        "scan-code",
+        str(tmp_path),
+        "--no-git",
+        "--project",
+        "shop-api",
+        "--branch",
+        "main",
+    ]
     argv += ["--max-file-bytes", str(4 * 1024 * 1024)]
 
     assert run(controller, monkeypatch, argv, ci_token) == 2
@@ -668,7 +737,15 @@ def busy_controller(monkeypatch, busy_answers: int) -> list[float]:
 def test_scan_code_retries_a_busy_controller(controller, ci_token, monkeypatch, capsys, tmp_path):
     waits = busy_controller(monkeypatch, busy_answers=2)
     (tmp_path / "a.py").write_text("x = 1\n", encoding="utf-8")
-    argv = ["scan-code", str(tmp_path), "--no-git", "--project", "shop-api"]
+    argv = [
+        "scan-code",
+        str(tmp_path),
+        "--no-git",
+        "--project",
+        "shop-api",
+        "--branch",
+        "main",
+    ]
 
     assert run(controller, monkeypatch, argv, ci_token) == 0
     # Retry-After of the controller (60 s), bounded by the client
@@ -679,7 +756,17 @@ def test_scan_code_retries_a_busy_controller(controller, ci_token, monkeypatch, 
 def test_scan_code_still_busy_is_explained(controller, ci_token, monkeypatch, capsys, tmp_path):
     waits = busy_controller(monkeypatch, busy_answers=10)
     (tmp_path / "a.py").write_text("x = 1\n", encoding="utf-8")
-    argv = ["scan-code", str(tmp_path), "--no-git", "--project", "shop-api", "--busy-retries", "1"]
+    argv = [
+        "scan-code",
+        str(tmp_path),
+        "--no-git",
+        "--project",
+        "shop-api",
+        "--busy-retries",
+        "1",
+        "--branch",
+        "main",
+    ]
 
     assert run(controller, monkeypatch, argv, ci_token) == 2
     assert len(waits) == 1
@@ -691,7 +778,14 @@ def test_scan_code_still_busy_is_explained(controller, ci_token, monkeypatch, ca
 def test_scan_code_of_a_missing_directory_is_a_usage_error(
     controller, ci_token, monkeypatch, capsys, tmp_path
 ):
-    argv = ["scan-code", str(tmp_path / "missing"), "--project", "shop-api"]
+    argv = [
+        "scan-code",
+        str(tmp_path / "missing"),
+        "--project",
+        "shop-api",
+        "--branch",
+        "main",
+    ]
     assert run(controller, monkeypatch, argv, ci_token) == 2
     assert "Not a directory" in capsys.readouterr().err
 

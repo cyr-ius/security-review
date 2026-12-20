@@ -45,11 +45,11 @@ repository is due), follow their `next_steps`."""
 _REPORT_REQUIRED = """\
 Saving the report is **required**: the review is not done until `save_security_report` has \
 returned a report id. Save it even when nothing was found, and before you end your turn or \
-tell the user that the review or the task is complete. For a repository review, determine the \
-Git context before saving: run `git branch --show-current` (or `git symbolic-ref --short HEAD`) \
-and `git rev-parse HEAD`. Pass the branch to `branch` unless HEAD is detached, and pass the \
-full commit id to `commit_sha`; do not guess or reuse metadata from another repository or \
-checkout. \
+tell the user that the review or the task is complete. For a repository review, use the `branch` \
+argument supplied to the prompt when one was supplied. If no branch was supplied, ask the user \
+for the branch before proceeding and do not save the report until it is available. Determine the \
+Git commit with `git rev-parse HEAD` only when it is needed for `commit_sha`; do not guess or \
+reuse metadata from another repository or checkout. \
 If Git metadata cannot be obtained, say so explicitly and omit only the unavailable field. \
 If the call fails, fix the arguments and call it again; \
 if it still fails, tell the user clearly that the report was NOT saved. Give the user the \
@@ -259,6 +259,21 @@ def fix_severity_block(severity: str) -> str:
     )
 
 
+def _branch_prompt_block(branch: str) -> str:
+    """Require an explicit branch for repository review prompts."""
+    if branch.strip():
+        return (
+            "## Repository branch\n"
+            f"Use branch `{branch.strip()}` for this review and pass it to "
+            "`save_security_report`."
+        )
+    return (
+        "## Repository branch\nAsk the user for the repository branch before starting the "
+        "review. Do not infer or reuse a branch, and do not save the report until the user "
+        "provides it."
+    )
+
+
 def _code_block(code: str, language: str) -> str:
     """Render the code to review, or tell the agent to read it from the workspace."""
     if code.strip():
@@ -276,6 +291,7 @@ def build_security_review_prompt(
     focus: str,
     report_language: str = "",
     fix_min_severity: str = "",
+    branch: str = "",
 ) -> str:
     """Build the general security-review prompt for one or more languages ("python, angular")."""
     langs = _words(language)
@@ -287,6 +303,7 @@ def build_security_review_prompt(
         _context_block(context, focus),
         report_language_block(report_language),
         fix_severity_block(fix_min_severity),
+        _branch_prompt_block(branch),
         _PROJECT_CHECK,
         _method("security-review"),
         _checklists([*_language_domains(language), "api", *_dependency_domains(code)]),
@@ -303,6 +320,7 @@ def build_api_review_prompt(
     focus: str,
     report_language: str = "",
     fix_min_severity: str = "",
+    branch: str = "",
 ) -> str:
     """Build the REST API security-review prompt (OWASP API Security Top 10)."""
     fw = framework.strip() or "unspecified framework"
@@ -314,6 +332,7 @@ def build_api_review_prompt(
         _context_block(context, focus),
         report_language_block(report_language),
         fix_severity_block(fix_min_severity),
+        _branch_prompt_block(branch),
         _PROJECT_CHECK,
         "For each endpoint you can see, determine: who may call it, how identity is "
         "established, how object ownership is verified, which fields are accepted and "
@@ -332,6 +351,7 @@ def build_config_review_prompt(
     focus: str,
     report_language: str = "",
     fix_min_severity: str = "",
+    branch: str = "",
 ) -> str:
     """Build the configuration review prompt (Docker, CI/CD, Spring, YAML, properties...)."""
     kind = config_type.strip() or "configuration"
@@ -342,6 +362,7 @@ def build_config_review_prompt(
         _context_block(context, focus),
         report_language_block(report_language),
         fix_severity_block(fix_min_severity),
+        _branch_prompt_block(branch),
         _PROJECT_CHECK,
         _method("configuration-review").replace(
             "`scan_code`", "`scan_code` (use language `config`, `yaml` or `docker`)"
@@ -384,6 +405,7 @@ def build_dependency_review_prompt(
     context: str,
     report_language: str = "",
     fix_min_severity: str = "",
+    branch: str = "",
 ) -> str:
     """Build the dependency / supply-chain review prompt."""
     scope = ecosystem.strip() or (
@@ -395,23 +417,24 @@ def build_dependency_review_prompt(
         _context_block(context, ""),
         report_language_block(report_language),
         fix_severity_block(fix_min_severity),
+        _branch_prompt_block(branch),
         _PROJECT_CHECK,
         f"""\
 ## Method
 1. List the dependency files of the project (manifests and lockfiles). Prefer lockfiles: they \
 contain the exact resolved versions, including transitive dependencies.
-2. If you can run shell commands, call `start_codebase_scan` with the project and `scope` \
-`deps`, and run the command it gives at the root of the repository: it finds the dependency \
-files, sends them to the Controller server exactly as they are (without you reading them nor \
-the size limit of a tool call) and saves the scan; keep the `review_group` it returns for the \
-report. Determine `branch` with `git branch --show-current` (or `git symbolic-ref --short HEAD`) \
-and `commit_sha` with `git rev-parse HEAD` before running the command, then add \
-`--branch <branch>` and `--commit <commit_sha>` to the `security-review-ci` command when \
-available (do not guess detached or unavailable metadata). Pass the same values to \
-`save_security_report`. If that tool is not available or fails, \
+2. If you can run shell commands, call `start_codebase_scan` with the project, the supplied \
+`branch`, and `scope` `deps`, and run the command it gives at the root of the repository: it \
+finds the dependency files, sends them to the Controller server exactly as they are (without you \
+reading them nor the size limit of a tool call) and saves the scan; keep the `review_group` it \
+returns for the report. Determine `commit_sha` with `git rev-parse HEAD` before running the \
+command, then add `--commit <commit_sha>` to the `security-review-ci` command when available \
+(do not guess detached or unavailable metadata). The returned command already carries the \
+supplied branch. Pass the same branch and commit to `save_security_report`. If that tool is not \
+available or fails, \
 and `security-review-ci` is set up (`SECREVIEW_CONTROLLER_URL` and a personal ci token in \
 `SECREVIEW_CI_TOKEN`), run `security-review-ci scan-deps . --project <name> --format json` with \
-the determined `--branch` and `--commit` options when available. \
+the supplied `--branch` and determined `--commit` options when available. \
 Otherwise call the `scan_dependencies` tool for each file with its content and its file name.
 3. Read `vulnerability_check` first. If it is not `performed`, say clearly that vulnerable \
 versions could NOT be checked: never report "no vulnerability" in that case.
@@ -458,9 +481,9 @@ vendored dependencies and build output). Identify the languages, frameworks, ent
 shell commands, call `start_codebase_scan` with the project and run the commands it gives at \
 the root of the repository: the Controller server scans every file as it is, without you \
 reading them, and the summary lists the files and rules to verify first; keep the \
-`review_group` it returns for the report. Before running the commands, determine `branch` with \
-`git branch --show-current` (or `git symbolic-ref --short HEAD`) and `commit_sha` with \
-`git rev-parse HEAD`. Add `--branch <branch>` and `--commit <commit_sha>` to both \
+`review_group` it returns for the report. Before running the commands, use the supplied \
+`branch` and determine `commit_sha` with `git rev-parse HEAD`. Add `--branch <branch>` and \
+`--commit <commit_sha>` to both \
 `security-review-ci` commands when available; do not guess detached or unavailable metadata. \
 Pass the same values to `save_security_report`. If that tool is not \
 available or fails, and `security-review-ci` is set up (`SECREVIEW_CONTROLLER_URL` and a \
@@ -509,6 +532,7 @@ def build_codebase_review_prompt(
     focus: str,
     report_language: str = "",
     fix_min_severity: str = "",
+    branch: str = "",
 ) -> str:
     """Build the whole-codebase review prompt (not limited to a diff)."""
     langs = _words(languages)
@@ -523,6 +547,7 @@ def build_codebase_review_prompt(
         _context_block(context, focus),
         report_language_block(report_language),
         fix_severity_block(fix_min_severity),
+        _branch_prompt_block(branch),
         _PROJECT_CHECK,
         _CODEBASE_METHOD,
         checklists,

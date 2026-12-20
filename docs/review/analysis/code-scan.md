@@ -28,12 +28,12 @@ like `scan_code`, applied to the whole repository.
 export SECREVIEW_CONTROLLER_URL=https://secreview.example.com
 export SECREVIEW_CI_TOKEN=...   # ci token restricted to the project (or admin token)
 
-security-review-ci scan-code . --project portal                               # text summary, exit code 0/1/2
-security-review-ci scan-code . --project portal --format json -o scan.json    # for the codebase-review prompt
-security-review-ci scan-code . --project portal --format sarif -o code.sarif  # GitHub code scanning, Jenkins...
-security-review-ci scan-code . --project portal --format github             # annotations of a GitHub pull request
-security-review-ci scan-code . --project portal --format gitlab -o gl-code-quality-report.json  # GitLab Code Quality (merge request)
-security-review-ci scan-code . --project portal --save --commit "$CI_COMMIT_SHA"
+security-review-ci scan-code . --project portal --branch "$BRANCH"                               # text summary, exit code 0/1/2
+security-review-ci scan-code . --project portal --branch "$BRANCH" --format json -o scan.json    # for the codebase-review prompt
+security-review-ci scan-code . --project portal --branch "$BRANCH" --format sarif -o code.sarif  # GitHub code scanning, Jenkins...
+security-review-ci scan-code . --project portal --branch "$BRANCH" --format github             # annotations of a GitHub pull request
+security-review-ci scan-code . --project portal --branch "$BRANCH" --format gitlab -o gl-code-quality-report.json  # GitLab Code Quality (merge request)
+security-review-ci scan-code . --project portal --branch "$BRANCH" --save --commit "$CI_COMMIT_SHA"
 ```
 
 The pipeline needs neither the database nor the package: only Python and the
@@ -122,8 +122,9 @@ turned on (`SECREVIEW_SCANCODE_DELEGATED`, or the switch of the
 [**Activity**](../../usage/activity.md) page, which covers both tools), the agent scans the whole repository on the Controller server **without reading the
 files** and without the developer installing anything or creating a `ci` token:
 
-1. the agent calls `start_codebase_scan` with the project; the MCP server relays its token (an
-   OAuth access or a personal `mcp` token) to the Controller server, which issues a
+1. the agent calls `start_codebase_scan` with the project and the branch name for every scope;
+   the MCP server relays its token (an OAuth access or a personal `mcp` token) to
+   the Controller server, which issues a
    **single-use ticket** valid a few minutes (`SECREVIEW_SCAN_TICKET_TTL_SECONDS`, 600 seconds
    by default);
 2. the tool returns two commands (only one with `scope` `code` or `deps`), which the agent runs
@@ -132,12 +133,14 @@ files** and without the developer installing anything or creating a `ci` token:
     ```bash
     echo 'secreview_scan_…' | uvx --no-index --find-links https://secreview.example.com/api/ci-client/ \
         security-review-ci@X.Y.Z scan-code . --url https://secreview.example.com \
-        --project portal --save --token-stdin --format summary
+        --project portal --save --token-stdin --format summary --branch main
     ```
 
     `uvx` runs the [client served by the Controller server](../../advanced/architecture/ci.md#from-the-controller-server)
     without installing it (only `uv` is needed), at the version of the MCP server (`X.Y.Z`);
     the ticket goes on the standard input, never on the command line;
+    `branch` is required for every codebase scan scope (`all`, `code` or `deps`) and is added
+    to the returned commands.
 3. the Controller server scans the files and saves a `code-scan` report (and a
     `dependency-scan` report with the `scan-deps .` command, which finds the manifests, lockfiles
     and SBOMs itself); `--format summary` only prints the

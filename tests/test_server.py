@@ -339,9 +339,14 @@ async def test_save_report_with_a_review_type_and_filter_the_list():
     report = {"project": "typed", "summary": "Typed review", "findings": []}
     async with Client(mcp) as client:
         saved = await client.call_tool(
-            "save_security_report", {**report, "review_type": "codebase-review"}
+            "save_security_report",
+            {**report, "review_type": "codebase-review", "branch": "main"},
         )
         assert json.loads(text_of(saved))["review_type"] == "codebase-review"
+        missing_branch = await client.call_tool(
+            "save_security_report", {**report, "review_type": "codebase-review"}
+        )
+        assert missing_branch.is_error and "A branch is required" in text_of(missing_branch)
         await client.call_tool("save_security_report", report)
         listed = await client.call_tool(
             "list_security_reports", {"project": "typed", "review_type": "codebase-review"}
@@ -412,6 +417,23 @@ async def test_review_prompts_set_the_report_language(monkeypatch):
         overridden = await client.get_prompt("security-review", {"report_language": "es"})
     assert "in **German**" in configured.messages[0].content.text
     assert "in **es**" in overridden.messages[0].content.text
+
+
+async def test_repository_review_prompts_require_an_explicit_branch():
+    async with Client(mcp) as client:
+        for prompt in (
+            "security-review",
+            "api-security-review",
+            "configuration-review",
+            "dependency-review",
+            "codebase-review",
+        ):
+            missing = await client.get_prompt(prompt, {})
+            supplied = await client.get_prompt(prompt, {"branch": "feature/auth"})
+            missing_text = missing.messages[0].content.text
+            supplied_text = supplied.messages[0].content.text
+            assert "Ask the user for the repository branch" in missing_text
+            assert "Use branch `feature/auth`" in supplied_text
 
 
 async def test_report_language_set_in_the_web_interface_applies_without_the_variable(
@@ -649,14 +671,22 @@ async def test_start_codebase_scan_gives_commands_with_a_ticket_from_the_control
         app_settings.set_controller_url("https://sr.example", "admin")
         app_settings.set_mcp_scan_delegation(True, "admin")
         result = json.loads(
-            text_of(await client.call_tool("start_codebase_scan", {"project": "Shop_API"}))
+            text_of(
+                await client.call_tool(
+                    "start_codebase_scan", {"project": "Shop_API", "branch": "main"}
+                )
+            )
         )
         # A URL the shell would interpret never reaches a command
-        unsafe = await client.call_tool("start_codebase_scan", {"project": "shop-api"})
+        unsafe = await client.call_tool(
+            "start_codebase_scan", {"project": "shop-api", "branch": "main"}
+        )
+        missing_branch = await client.call_tool("start_codebase_scan", {"project": "shop-api"})
         deps = json.loads(
             text_of(
                 await client.call_tool(
-                    "start_codebase_scan", {"project": "shop-api", "scope": "deps"}
+                    "start_codebase_scan",
+                    {"project": "shop-api", "scope": "deps", "branch": "main"},
                 )
             )
         )
@@ -667,6 +697,7 @@ async def test_start_codebase_scan_gives_commands_with_a_ticket_from_the_control
     # The ticket of a dependency review opens the dependency scan only
     assert sent[2][3] == "deps"
     assert unsafe.is_error and "unsafe in a shell" in text_of(unsafe)
+    assert missing_branch.is_error and "Pass the branch name" in text_of(missing_branch)
     # The agent passes it to save_security_report: its review is linked to the scans
     assert result["review_group"] == "0123456789abcdef0123456789abcdef"
     assert "review_group" in result["note"]
@@ -677,8 +708,10 @@ async def test_start_codebase_scan_gives_commands_with_a_ticket_from_the_control
     pinned = f"security-review-ci@{server.__version__}"
     assert f"https://sr.example/api/ci-client/ {pinned} scan-code . " in command
     assert "--project shop-api --save --token-stdin" in command and "--format summary" in command
+    assert "--branch main" in command
     # The dependency scan finds the manifests itself: nothing for the agent to fill in
     assert f"{pinned} scan-deps . --url" in result["scan_deps_command"]
+    assert "--branch main" in result["scan_deps_command"]
     assert "scan_code_command" not in deps and "scan-deps . " in deps["scan_deps_command"]
 
 

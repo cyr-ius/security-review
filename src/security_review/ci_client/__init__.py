@@ -1067,7 +1067,7 @@ def _add_report_options(parser: argparse.ArgumentParser) -> None:
     )
     parser.add_argument("--save", action="store_true", help="store the result as a report")
     parser.add_argument("--repository", help="repository URL stored with the report")
-    parser.add_argument("--branch", help="branch stored with the report")
+    parser.add_argument("--branch", help="branch stored with the report (required for scan-code)")
     parser.add_argument("--commit", help="commit stored with the report")
     parser.add_argument(
         "--author",
@@ -1464,6 +1464,8 @@ def main(argv: list[str] | None = None, fetch: Fetch | None = None) -> int:
         parser.print_help()
         return EXIT_ERROR
     args = parser.parse_args(argv)
+    if args.command == "scan-code" and not (getattr(args, "branch", None) or "").strip():
+        return _fail("scan-code requires --branch")
     if args.command == "guard":
         return _guard(args)
     if args.command == "lsp":

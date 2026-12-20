@@ -424,6 +424,7 @@ def security_review(
     code: str = "",
     context: str = "",
     focus: str = "",
+    branch: str = "",
     report_language: str = "",
     fix_min_severity: str = "",
 ) -> str:
@@ -435,6 +436,7 @@ def security_review(
         code: Code or diff to review (leave empty to review the workspace files).
         context: Optional context (exposure, data sensitivity, authentication model...).
         focus: Optional areas to emphasize (for example "authentication, file upload").
+        branch: Repository branch to use for the review and report.
         report_language: Language of the reply and of the stored report, for example French
             (default: SECREVIEW_REPORT_LANGUAGE).
         fix_min_severity: Lowest severity of the findings to fix in the code after the review
@@ -447,6 +449,7 @@ def security_review(
         focus,
         _report_language(report_language),
         _fix_min_severity(fix_min_severity),
+        branch,
     )
 
 
@@ -460,6 +463,7 @@ def api_security_review(
     code: str = "",
     context: str = "",
     focus: str = "",
+    branch: str = "",
     report_language: str = "",
     fix_min_severity: str = "",
 ) -> str:
@@ -470,6 +474,7 @@ def api_security_review(
         code: Controllers, routes, DTOs or diff to review.
         context: Optional context (public API, internal, consumers...).
         focus: Optional areas to emphasize.
+        branch: Repository branch to use for the review and report.
         report_language: Language of the reply and of the stored report.
         fix_min_severity: Lowest severity of the findings to fix in the code after the review.
     """
@@ -480,6 +485,7 @@ def api_security_review(
         focus,
         _report_language(report_language),
         _fix_min_severity(fix_min_severity),
+        branch,
     )
 
 
@@ -493,6 +499,7 @@ def configuration_review(
     content: str = "",
     context: str = "",
     focus: str = "",
+    branch: str = "",
     report_language: str = "",
     fix_min_severity: str = "",
 ) -> str:
@@ -503,6 +510,7 @@ def configuration_review(
         content: Configuration content to review.
         context: Optional context (environment, exposure...).
         focus: Optional areas to emphasize.
+        branch: Repository branch to use for the review and report.
         report_language: Language of the reply and of the stored report.
         fix_min_severity: Lowest severity of the findings to fix in the code after the review.
     """
@@ -513,6 +521,7 @@ def configuration_review(
         focus,
         _report_language(report_language),
         _fix_min_severity(fix_min_severity),
+        branch,
     )
 
 
@@ -526,6 +535,7 @@ def codebase_review(
     scan_results: str = "",
     context: str = "",
     focus: str = "",
+    branch: str = "",
     report_language: str = "",
     fix_min_severity: str = "",
 ) -> str:
@@ -537,6 +547,7 @@ def codebase_review(
             `security-review-ci scan-code . --project <name> --format json`.
         context: Optional context (exposure, data sensitivity, authentication model...).
         focus: Optional areas to emphasize.
+        branch: Repository branch to use for the review and report.
         report_language: Language of the reply and of the stored report.
         fix_min_severity: Lowest severity of the findings to fix in the code after the review.
     """
@@ -550,7 +561,7 @@ def codebase_review(
             "Filter it, for example with --exclude or --fail-on, or use --save and triage-report.",
         )
     return prompts.build_codebase_review_prompt(
-        languages, scan_results, context, focus, language, fix_severity
+        languages, scan_results, context, focus, language, fix_severity, branch
     )
 
 
@@ -563,6 +574,7 @@ def dependency_review(
     ecosystem: str = "",
     files: str = "",
     context: str = "",
+    branch: str = "",
     report_language: str = "",
     fix_min_severity: str = "",
 ) -> str:
@@ -573,6 +585,7 @@ def dependency_review(
             (leave empty for all).
         files: Dependency files with their names (leave empty to read the workspace files).
         context: Optional context (exposure, runtime vs dev usage...).
+        branch: Repository branch to use for the review and report.
         report_language: Language of the reply and of the stored report.
         fix_min_severity: Lowest severity of the findings to fix in the code after the review.
     """
@@ -582,6 +595,7 @@ def dependency_review(
         context,
         _report_language(report_language),
         _fix_min_severity(fix_min_severity),
+        branch,
     )
 
 
@@ -924,6 +938,18 @@ def save_security_report(
     warnings about unknown ids, which are not stored. ``codebase_review`` tells when a review
     of the whole repository is still due after this report (as with request_project).
     """
+    if (
+        review_type
+        in {
+            "security-review",
+            "api-security-review",
+            "configuration-review",
+            "dependency-review",
+            "codebase-review",
+        }
+        and not (branch or "").strip()
+    ):
+        raise ValueError("A branch is required when saving a security review report")
     allowed = _caller_write_projects(ctx)
     if allowed is not None and project not in allowed:
         reachable = ", ".join(f"'{name}'" for name in sorted(allowed)) or "no project yet"
@@ -1440,7 +1466,14 @@ def request_project(ctx: Context, project: ProjectArg) -> dict:
 _SHELL_SAFE = re.compile(r"[A-Za-z0-9._:/%@+=,-]+")
 
 
-def _ci_command(controller_url: str, download: bool, project: str, ticket: str, scan: str) -> str:
+def _ci_command(
+    controller_url: str,
+    download: bool,
+    project: str,
+    ticket: str,
+    scan: str,
+    branch: str = "",
+) -> str:
     """Shell command that runs ``security-review-ci`` with uvx (nothing to install) and gives it
     the ticket on stdin (never as an argument: it would show in the process list).
 
@@ -1455,10 +1488,13 @@ def _ci_command(controller_url: str, download: bool, project: str, ticket: str, 
             )
     source = f"--no-index --find-links {controller_url}/api/ci-client/ " if download else ""
     version = __version__ if __version__ != "0.0.0" else "latest"
-    return (
+    command = (
         f"echo '{ticket}' | uvx {source}security-review-ci@{version} {scan} "
         f"--url {controller_url} --project {project} --save --token-stdin"
     )
+    if branch:
+        command += f" --branch {branch}"
+    return command
 
 
 @mcp.tool(annotations=WRITE)
@@ -1466,6 +1502,13 @@ def _ci_command(controller_url: str, download: bool, project: str, ticket: str, 
 def start_codebase_scan(
     ctx: Context,
     project: ProjectArg,
+    branch: Annotated[
+        str,
+        Field(
+            description="Branch name to store with codebase reports; "
+            "required for every codebase scan scope"
+        ),
+    ] = "",
     scope: Annotated[
         Literal["all", "code", "deps"],
         Field(
@@ -1502,6 +1545,12 @@ def start_codebase_scan(
             "The codebase scan needs the HTTP MCP server with the delegation of scan_code "
             "turned on: review the files with scan_code instead"
         )
+    branch = branch.strip()
+    if not branch:
+        raise ValueError("Pass the branch name (branch) for a codebase scan")
+    if branch:
+        if branch.startswith("-") or not _SHELL_SAFE.fullmatch(branch):
+            raise ValueError("The branch name holds characters unsafe in a shell command")
     try:
         ticket = remote_scan.request_ticket(
             controller_url, authorization, project, settings.mcp_scan_timeout_seconds, scope
@@ -1522,12 +1571,13 @@ def start_codebase_scan(
     if ticket["review_group"]:
         result["review_group"] = ticket["review_group"]
     if scope in ("all", "code"):
-        result["scan_code_command"] = _ci_command(*args, "scan-code . --format summary")
+        result["scan_code_command"] = _ci_command(*args, "scan-code . --format summary", branch)
     if scope in ("all", "deps"):
-        result["scan_deps_command"] = _ci_command(*args, "scan-deps .")
+        result["scan_deps_command"] = _ci_command(*args, "scan-deps .", branch)
     result["note"] = (
         "Run the commands at the root of the repository, unchanged except that you may add "
-        "--branch, --commit and --exclude GLOB (repeatable). The dependency scan finds the "
+        "--commit and --exclude GLOB (repeatable). --branch is supplied and required; add "
+        "--commit only when known. The dependency scan finds the "
         "manifests, lockfiles and SBOMs itself (it exits 2 when there is none). The ticket "
         "works once per command until expires_at; call start_codebase_scan again for a new "
         "one. Do not read the files to scan them: the output gives the leads to verify."

@@ -28,12 +28,12 @@ les fichiers du dépôt et envoie leur contenu au serveur Controller, qui les sc
 export SECREVIEW_CONTROLLER_URL=https://secreview.example.com
 export SECREVIEW_CI_TOKEN=...   # jeton ci limité au projet (ou jeton admin)
 
-security-review-ci scan-code . --project portal                               # résumé texte, code de sortie 0/1/2
-security-review-ci scan-code . --project portal --format json -o scan.json    # pour le prompt codebase-review
-security-review-ci scan-code . --project portal --format sarif -o code.sarif  # GitHub code scanning, Jenkins...
-security-review-ci scan-code . --project portal --format github             # annotations d'une pull request GitHub
-security-review-ci scan-code . --project portal --format gitlab -o gl-code-quality-report.json  # Code Quality GitLab (merge request)
-security-review-ci scan-code . --project portal --save --commit "$CI_COMMIT_SHA"
+security-review-ci scan-code . --project portal --branch "$BRANCH"                               # résumé texte, code de sortie 0/1/2
+security-review-ci scan-code . --project portal --branch "$BRANCH" --format json -o scan.json    # pour le prompt codebase-review
+security-review-ci scan-code . --project portal --branch "$BRANCH" --format sarif -o code.sarif  # GitHub code scanning, Jenkins...
+security-review-ci scan-code . --project portal --branch "$BRANCH" --format github             # annotations d'une pull request GitHub
+security-review-ci scan-code . --project portal --branch "$BRANCH" --format gitlab -o gl-code-quality-report.json  # Code Quality GitLab (merge request)
+security-review-ci scan-code . --project portal --branch "$BRANCH" --save --commit "$CI_COMMIT_SHA"
 ```
 
 Le pipeline n'a besoin ni de la base ni du paquet : seulement de Python et du
@@ -126,21 +126,24 @@ activée (`SECREVIEW_SCANCODE_DELEGATED`, ou l'interrupteur de la page
 [**Activité**](../../usage/activity.md), qui couvre les deux outils), l'agent fait scanner tout le dépôt par le serveur Controller **sans lire les fichiers**,
 sans que le développeur installe quoi que ce soit ni crée de jeton `ci` :
 
-1. l'agent appelle `start_codebase_scan` avec le projet ; le serveur MCP relaie son jeton (accès
-   OAuth ou jeton `mcp` personnel) au serveur Controller, qui émet un **ticket à usage unique**
-   valable quelques minutes (`SECREVIEW_SCAN_TICKET_TTL_SECONDS`, 600 secondes par défaut) ;
+1. l'agent appelle `start_codebase_scan` avec le projet et le nom de la branche pour tous les
+   scopes ; le serveur MCP relaie son jeton (accès OAuth ou jeton `mcp` personnel) au
+   serveur Controller, qui émet un **ticket à usage unique** valable quelques minutes
+   (`SECREVIEW_SCAN_TICKET_TTL_SECONDS`, 600 secondes par défaut) ;
 2. l'outil renvoie deux commandes (une seule avec `scope` `code` ou `deps`), que l'agent exécute
    à la racine du dépôt :
 
     ```bash
     echo 'secreview_scan_…' | uvx --no-index --find-links https://secreview.example.com/api/ci-client/ \
         security-review-ci@X.Y.Z scan-code . --url https://secreview.example.com \
-        --project portal --save --token-stdin --format summary
+        --project portal --save --token-stdin --format summary --branch main
     ```
 
     `uvx` exécute le [client servi par le serveur Controller](../../advanced/architecture/ci.md#depuis-le-serveur-controller)
     sans l'installer (seul `uv` est nécessaire), à la version du serveur MCP (`X.Y.Z`) ; le
-    ticket passe par l'entrée standard, jamais par la ligne de commande ;
+    ticket passe par l'entrée standard, jamais par la ligne de commande ; `branch` est obligatoire
+    pour tous les scopes du scan du dépôt (`all`, `code` ou `deps`) et est ajouté aux commandes
+    renvoyées.
 3. le serveur Controller scanne les fichiers et enregistre un rapport `code-scan` (et un
     rapport `dependency-scan` avec la commande `scan-deps .`, qui trouve elle-même les manifestes,
     lockfiles et SBOM) ; `--format summary` n'affiche que
