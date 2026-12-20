@@ -24,7 +24,7 @@ from security_review.deps import advisories
 from security_review.engines.opengrep import OpenGrepBusyError
 from security_review.http_server import Role
 from security_review.reports import policies, services
-from security_review.storage.models import FindingCreate, Severity
+from security_review.storage.models import FindingCreate, ReviewType, Severity
 from security_review.web_api import ci_routes
 
 URL = "http://127.0.0.1"
@@ -101,6 +101,34 @@ def test_gate_blocks_then_passes_with_a_higher_threshold(controller, ci_token, m
     assert json.loads(capsys.readouterr().out)["policy"]["name"] == "Tolerant"
     argv = ["gate", "--project", "shop-api", "--fail-on", "high"]
     assert run(controller, monkeypatch, argv, ci_token) == 1
+
+
+def test_gate_can_require_an_agent_review(controller, ci_token, monkeypatch, capsys):
+    # The findings of the fixture pass this policy: only the review decides
+    tolerant = policies.PolicyRules.model_validate({"code": {"max_open": {"high": 5}}})
+    policies.create_policy("Tolerant", tolerant, is_default=True)
+    head, base = "b" * 40, "a" * 40
+    argv = ["gate", "--project", "shop-api", "--require-review", "--review-branch", "feat/x"]
+    argv += ["--review-commits", f"{head}\n{base}\n"]  # output of git rev-list
+
+    assert run(controller, monkeypatch, argv, ci_token) == 1
+    captured = capsys.readouterr()
+    assert json.loads(captured.out)["review_report_id"] is None
+    assert "no agent security review" in captured.err
+
+    saved = services.save_report(
+        "shop-api",
+        "Review",
+        [],
+        branch="feat/x",
+        commit_sha=base,
+        review_type=ReviewType.SECURITY_REVIEW,
+    )
+    assert run(controller, monkeypatch, argv, ci_token) == 0
+    assert json.loads(capsys.readouterr().out)["review_report_id"] == saved["report_id"]
+
+    # Usage error: the branch and the commits go with --require-review
+    assert run(controller, monkeypatch, argv[:4], ci_token) == 2
 
 
 def test_sarif_is_written_to_a_file(controller, ci_token, monkeypatch, capsys, tmp_path):

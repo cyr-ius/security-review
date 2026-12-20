@@ -60,6 +60,21 @@ expiry date as soon as one of the findings is at or above
 `SECREVIEW_RISK_ACCEPTANCE_MIN_SEVERITY`. Each finding gets its own `finding.status_changed`
 event in the audit log.
 
+## Code findings and dependency vulnerabilities
+
+```bash
+curl -H "Authorization: Bearer $TOKEN" \
+  "https://secreview.example.com/api/v1/findings?project=shop-api&dimension=dependencies"
+# {"project": "shop-api", "total": 4, "dimension_totals": {"code": 12, "dependencies": 4}, "findings": […]}
+```
+
+`GET /api/v1/findings` takes `dimension=code` or `dimension=dependencies` (the findings of
+category `dependency`, case and spaces aside, or `dependencies`, `deps` or `sca` saved by a
+report older than their normalization, which the gate counts as dependencies too); without it,
+both are listed. `dimension_totals`
+counts the matching findings of each dimension with the other filters (status, severity,
+search...), whatever `dimension`: the counts of the tabs of the **Findings to review** page.
+
 ## Finding reported again
 
 The server recognizes an issue by its fingerprint: project, rule or CWE, file and title,

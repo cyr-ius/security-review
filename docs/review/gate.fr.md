@@ -10,7 +10,8 @@ serveur Controller (`security-review-controller`) n'a aucune commande de pipelin
 security-review-ci gate --project portal
 # code de sortie : 0 = passe, 1 = bloqué, 2 = erreur (projet/rapport introuvable, hors du jeton,
 # serveur Controller injoignable, jeton refusé)
-# options : --report-id N pour ne juger qu'un rapport, --fail-on SEV pour ajouter un seuil
+# options : --report-id N pour ne juger qu'un rapport, --fail-on SEV pour ajouter un seuil,
+# --require-review pour exiger aussi une revue de l'agent sur la modification (voir plus bas)
 ```
 
 La gate applique la [politique de sécurité](policies.md) du projet (la sienne, sinon la politique
@@ -23,7 +24,8 @@ une politique remplace ce seuil par défaut.
 ## Réponse de la gate
 
 La réponse (`GET /api/v1/ci/gate`, `GET /api/v1/ide/gate`, outil `check_project_gate`) contient
-`passed`, `fail_on` (null s'il n'est pas donné), `policy` (`{id, name}`, ou null sans politique)
+`passed`, `fail_on` (null s'il n'est pas donné), `policy` (`{id, name}`, ou null sans politique),
+`review_required` et `review_report_id` ([revue de l'agent](#exiger-une-revue-de-lagent))
 et `violations` : une entrée par règle enfreinte, avec `rule` (`fail_on`, `max_open`, `max_age`,
 `blocked_category`, `blocked_cwe` ou `blocked_rule`), `dimension` (`code`, `dependencies` ou
 null), `severity`, `limit`, `value`, `count` et un `message` lisible. La commande affiche :
@@ -53,3 +55,34 @@ décision est reprise sur le même problème signalé par un rapport ultérieur
 suivant ne bloque pas sur un risque accepté, pas plus que le code de sortie de `scan-code` et
 `scan-deps`, avec ou sans `--save`, jusqu'à l'expiration de la décision (voir le
 [pipeline type](../advanced/architecture/ci.md#pipeline-type)).
+
+## Exiger une revue de l'agent
+
+Les [instructions du serveur MCP](../advanced/architecture/mcp-server.md#prompts-outils-et-ressources)
+demandent à l'agent une revue de sécurité de toute modification, mais le développeur maîtrise
+l'agent. Pour rendre la revue obligatoire, le pipeline de la pull request ajoute
+`--require-review` : la gate échoue alors aussi (code `1`) quand aucune revue écrite par un agent
+n'est enregistrée pour la modification, quels que soient les findings.
+
+```bash
+BASE=$(git merge-base origin/main HEAD)
+security-review-ci gate --project portal --require-review \
+  --review-branch "$BRANCH" --review-commits "$(git rev-list "$BASE..HEAD") $BASE"
+```
+
+- La revue doit être un rapport du projet sur `--review-branch`, enregistré pour l'un des
+  `--review-commits` (100 au plus, identifiants complets ou abrégés, séparés par des espaces,
+  des virgules ou des retours à la ligne) : les commits de la pull request **et sa base**, car
+  un agent fait souvent la revue avant de commiter. La branche est la branche source de la pull
+  request (`$GITHUB_HEAD_REF`, `$CI_MERGE_REQUEST_SOURCE_BRANCH_NAME`...) : celle que l'agent
+  donne à `save_security_report`.
+- Le job a besoin de l'historique de la branche pour `git merge-base` (GitHub Actions :
+  `fetch-depth: 0` ; GitLab CI : `GIT_DEPTH: 0`).
+- Seuls les rapports d'un agent comptent : les prompts de revue et `security-review-ci report`
+  (`security-review`, `api-security-review`, `configuration-review`, `dependency-review`,
+  `codebase-review`). Les rapports `code-scan` et `dependency-scan` du pipeline jamais.
+- La réponse donne `review_required: true` et l'identifiant de la revue trouvée dans
+  `review_report_id` (null : aucune, et la commande le signale sur la sortie d'erreur).
+- Un commit poussé après la revue, sans nouvelle revue, passe encore quand un commit antérieur
+  de la pull request a été relu. Avec une règle de protection de branche, aucune modification
+  n'est fusionnée sans revue.

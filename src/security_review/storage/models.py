@@ -181,6 +181,21 @@ class UnreviewedLead(SQLModel):
     matches: int
 
 
+# Category of the findings of a dependency scan (software composition analysis): they form the
+# "dependencies" dimension of the findings, every other category the "code" dimension
+DEPENDENCY_CATEGORY = "dependency"
+# Categories a host may give a dependency finding, stored as DEPENDENCY_CATEGORY; the
+# findings stored with one of them before that normalization are dependency findings too
+DEPENDENCY_ALIASES = frozenset({DEPENDENCY_CATEGORY, "dependencies", "deps", "sca"})
+
+
+class FindingDimension(StrEnum):
+    """Side of a finding: the code of the project, or its dependencies (SCA)."""
+
+    CODE = "code"
+    DEPENDENCIES = "dependencies"
+
+
 class FindingBase(SQLModel):
     """Fields shared by every Finding variant."""
 
@@ -204,6 +219,14 @@ class FindingBase(SQLModel):
     description: str = Field(min_length=3, description="What is wrong and why it matters")
     evidence: str | None = Field(default=None, description="Relevant code excerpt (secrets masked)")
     recommendation: str | None = Field(default=None, description="How to fix it")
+
+    @field_validator("category")
+    @classmethod
+    def normalize_category(cls, value: str) -> str:
+        """Store the usual names of a dependency finding ('dependencies', 'SCA'...) as
+        'dependency', the category that puts it in the dependencies dimension."""
+        value = value.strip()
+        return DEPENDENCY_CATEGORY if value.lower() in DEPENDENCY_ALIASES else value
 
     @field_validator("cwe")
     @classmethod

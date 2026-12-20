@@ -27,7 +27,7 @@ from ..observability import audit
 from ..reports.sarif import SarifItem, fingerprint
 from ..reports.services import NotFoundError, _status_is
 from ..rules.scanner import redact_secrets
-from ..storage.database import session_scope
+from ..storage.database import STOP_WAIT_SECONDS, session_scope
 from ..storage.models import (
     SEVERITY_RANK,
     ConnectorTarget,
@@ -663,5 +663,8 @@ class ExportDispatcher:
         self._thread.start()
 
     def stop(self) -> None:
-        """Ask the thread to stop; a request in progress finishes or times out first."""
+        """Stop the thread, waiting for it a while: a request in progress finishes or times out
+        first."""
         self._stop.set()
+        if self._thread.ident is not None:  # started
+            self._thread.join(timeout=STOP_WAIT_SECONDS)

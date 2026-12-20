@@ -59,11 +59,13 @@ REQUEST_TIMEOUT_SECONDS = 30.0
 MAX_DIAGNOSTICS_PER_FILE = 500
 
 SOURCE_STORED = "secreview"
+SOURCE_DEPENDENCY = "secreview (dependency)"
 SOURCE_SCAN = "secreview (scan)"
 SOURCE_AI = "secreview (ai)"
 
 IDE_PREFIX = "ide/"
-# Findings read from the ide routes in pages, up to this many (the server caps each page)
+# Findings read from the ide routes in pages, up to this many (the server caps each page);
+# secreview/findings lists at most MAX_IDE_FINDINGS too, worst first, whatever the route
 IDE_PAGE_SIZE = 500
 MAX_IDE_FINDINGS = 5000
 SIGN_IN_REQUEST = "secreview-signin-open"
@@ -250,6 +252,46 @@ def _git_runner(root: Path) -> Git:
     return git
 
 
+_MARKDOWN_SPECIAL = re.compile(r"([\\`*_{}\[\]()#+\-.!|<>~])")
+
+
+def _md(text: str) -> str:
+    """Text shown as is in Markdown: special characters escaped, no HTML nor link."""
+    return _MARKDOWN_SPECIAL.sub(r"\\\1", text)
+
+
+def _code_block(text: str) -> str:
+    """Fenced code block whose fence is longer than any run of backticks of ``text``."""
+    longest = max((len(run) for run in re.findall(r"`+", text)), default=0)
+    fence = "`" * max(3, longest + 1)
+    return f"{fence}\n{text}\n{fence}"
+
+
+def _hover_card(found: dict | None, diagnostic: dict) -> str:
+    """Markdown card of one finding (``found``: its explanation, None when unknown)."""
+    if found is None:
+        return _md(str(diagnostic.get("message", "")))
+    head = [f"**{found['severity'].capitalize()}**"]
+    if found.get("ruleId"):
+        head.append(f"`{found['ruleId'].replace('`', '')}`")
+    cwe = found.get("cwe")
+    if cwe and re.fullmatch(r"CWE-\d{1,6}", cwe):
+        head.append(f"[{cwe}](https://cwe.mitre.org/data/definitions/{cwe[4:]}.html)")
+    if found.get("owasp"):
+        head.append(_md(found["owasp"]))
+    parts = [" · ".join(head), f"### {_md(found['title'])}"]
+    if found.get("description"):
+        parts.append(f"**Why it matters**: {_md(found['description'])}")
+    if found.get("evidence"):
+        parts.append("**Excerpt**\n\n" + _code_block(found["evidence"]))
+    if found.get("recommendation"):
+        parts.append(f"**How to fix**: {_md(found['recommendation'])}")
+    url = found.get("url")
+    if isinstance(url, str) and re.fullmatch(r"https?://[^\s()<>\[\]]+", url):
+        parts.append(f"[Open in Security Review]({url})")
+    return "\n\n".join(parts)
+
+
 class LspServer:
     """The language server: one reader loop (``serve``), background work for the network."""
 
@@ -296,12 +338,20 @@ class LspServer:
         self._refresh_timer: Cancelable | None = None
         # Diagnostics by source, keyed by the resolved path of the file
         self._stored: dict[Path, list[dict]] = {}
+        # Stored findings as read, by file: (diagnostic, commit, first line, last line), so that
+        # a save can tell again whether the file changed since the commit of the report
+        self._stored_findings: dict[Path, list[tuple[dict, str | None, int, int]]] = {}
         self._scanned: dict[Path, list[dict]] = {}
         self._hidden: dict[Path, list[dict]] = {}
         self._uris: dict[Path, str] = {}
         self._documents: dict[Path, str] = {}
         self._published: set[Path] = set()
         self._status: dict[str, Any] = {}
+        # Every open finding of the shown branch, files missing locally included
+        # (``secreview/findings``), and the branches it was read for
+        self._listing: dict[str, Any] = {"findings": []}
+        # Explanation of each listed finding by id, for the hover of its diagnostics
+        self._details: dict[int, dict[str, Any]] = {}
         # Scan on save: pending debounce timers, files in flight, suspension after a 429/503
         self._pending: dict[Path, Cancelable] = {}
         self._in_flight: set[Path] = set()
@@ -405,11 +455,17 @@ class LspServer:
             self._shutdown = True
             self._stop()
             self._send({"id": request_id, "result": None})
+        elif method == "textDocument/hover":
+            self._send({"id": request_id, "result": self._hover(params)})
         elif method == "textDocument/codeAction":
             self._send({"id": request_id, "result": self._code_actions(params)})
         elif method == "workspace/executeCommand":
             self._execute(params)
             self._send({"id": request_id, "result": None})
+        elif method == "secreview/findings":
+            with self._lock:
+                listing = dict(self._listing)
+            self._send({"id": request_id, "result": listing})
         else:
             self._reply_error(request_id, -32601, f"Method not found: {method}")
 
@@ -440,8 +496,11 @@ class LspServer:
                 self._on_close(document.get("uri"))
         elif method == "textDocument/didSave":
             document = params.get("textDocument")
-            if isinstance(document, dict) and self._scan_on_save:
-                self._schedule_scan(document.get("uri"))
+            if isinstance(document, dict):
+                uri = document.get("uri")
+                self._spawn(lambda: self._reevaluate(uri))
+                if self._scan_on_save:
+                    self._schedule_scan(uri)
         elif method == "workspace/didChangeWatchedFiles":
             changes = params.get("changes")
             if isinstance(changes, list) and any(
@@ -485,6 +544,7 @@ class LspServer:
             "capabilities": {
                 "textDocumentSync": {"openClose": True, "change": 1, "save": {}},
                 "codeActionProvider": {"codeActionKinds": ["quickfix"]},
+                "hoverProvider": True,
                 "executeCommandProvider": {"commands": list(COMMANDS)},
             },
             "serverInfo": {"name": "security-review-ci", "version": _version()},
@@ -642,11 +702,12 @@ class LspServer:
         return None if branch in (None, "HEAD") else branch
 
     def _default_branch(self) -> str | None:
-        """Branch shown when the current one has no report."""
-        if self._fallback_branch:
-            return self._fallback_branch
-        ref = self._git_text(["symbolic-ref", "--short", "refs/remotes/origin/HEAD"])
-        return ref.removeprefix("origin/") if ref else None
+        """Branch shown when the current one has no report: the ``fallbackBranch`` option only.
+
+        No fallback by default: the findings, the count and the gate of another branch were
+        read as those of the current branch, and their lines in the changed files were only
+        hints (absent from the problems panel)."""
+        return self._fallback_branch
 
     def _project_name(self) -> str:
         """Project of the findings: the option, else the name of the repository."""
@@ -689,6 +750,8 @@ class LspServer:
             "gate": None,
             "authenticated": ide or self._ci_tokens.bearer() is not None,
             "error": None,
+            "codebaseReview": None,
+            "summary": None,
         }
         try:
             if not project:
@@ -704,6 +767,7 @@ class LspServer:
                     f"No findings for branch {branch or 'HEAD'}: showing the findings of {fallback}"
                 )
             status["findings"] = self._load(log, status["shownBranch"])
+            status["summary"] = self._list(log, project, branch, status["shownBranch"])
         except RequestError as exc:
             status["error"] = str(exc)[:500]
             self._log(f"Refresh failed: {exc}", 2)
@@ -724,9 +788,28 @@ class LspServer:
                     }
             except RequestError as exc:
                 self._log(f"Gate not read: {exc}", 2)
+            if ide:
+                status["codebaseReview"] = self._codebase_review(project)
         with self._lock:
             self._status = status
         self._notify("secreview/status", status)
+
+    def _codebase_review(self, project: str) -> dict[str, Any] | None:
+        """Whether a review of the whole repository is asked on the project (``ide`` route
+        only), None when it cannot be read (a Controller server without the route included)."""
+        try:
+            state = self._api_json("ide/codebase-review", {"project": project})
+        except RequestError as exc:
+            self._log(f"Codebase review state not read: {exc}", 3)
+            return None
+        reasons = state.get("reasons")
+        reasons = [r for r in reasons if isinstance(r, str)] if isinstance(reasons, list) else []
+        last = state.get("last_review_at")
+        return {
+            "due": state.get("due") is True,
+            "reasons": reasons,
+            "lastReviewAt": last if isinstance(last, str) else None,
+        }
 
     def _use_ide(self) -> bool:
         """Whether the ``ide`` OAuth token is available (else the ``ci`` token is used)."""
@@ -772,6 +855,11 @@ class LspServer:
                 "recommendation": item.get("recommendation"),
                 "url": item.get("url"),
                 "commit": item.get("commit_sha"),
+                "category": item.get("category"),
+                "description": item.get("description"),
+                "evidence": item.get("evidence"),
+                "owasp": item.get("owasp"),
+                "reportId": item.get("report_id"),
             },
         }
         file_path = item.get("file_path")
@@ -816,8 +904,7 @@ class LspServer:
         root = self._root
         log_commit = self._commit_of(log)
         base = self._web_base() if self._controller_url else ""
-        stored: dict[Path, list[dict]] = {}
-        changed: dict[tuple[Path, str], bool] = {}
+        findings: dict[Path, list[tuple[dict, str | None, int, int]]] = {}
         count = 0
         for result in self._results(log):
             properties = result.get("properties")
@@ -830,23 +917,175 @@ class LspServer:
             path = self._local_file(root, location[0])
             if path is None:
                 continue
-            if commit and (path, commit) not in changed:
-                changed[(path, commit)] = self._changed_since(commit, path)
-            if commit and changed.get((path, commit)):
-                diagnostic["severity"] = HINT
-                diagnostic["message"] += f"\n(line at commit {commit[:7]}, the file has changed)"
-            lines = self._lines(path)
-            diagnostic["range"] = _line_range(location[1], location[2], lines)
-            bucket = stored.setdefault(path, [])
+            bucket = findings.setdefault(path, [])
             if len(bucket) < MAX_DIAGNOSTICS_PER_FILE:
-                bucket.append(diagnostic)
+                bucket.append((diagnostic, commit, location[1], location[2]))
                 count += 1
+        stored = {path: self._evaluate(path, entries) for path, entries in findings.items()}
         with self._lock:
             previous = set(self._stored)
+            self._stored_findings = findings
             self._stored = stored
             for path in previous | set(stored):
                 self._publish(path)
         return count
+
+    @staticmethod
+    def _severity(result: dict) -> str:
+        """Severity of a SARIF result: its ``severity`` property, else from its level."""
+        properties = result.get("properties")
+        severity = properties.get("severity") if isinstance(properties, dict) else None
+        if severity not in SEVERITIES:
+            severity = _LEVEL_SEVERITY.get(str(result.get("level")), "medium")
+        return severity
+
+    @staticmethod
+    def _group(result: dict) -> str:
+        """``dependency`` for a vulnerable dependency, ``code`` for every other category."""
+        properties = result.get("properties")
+        category = properties.get("category") if isinstance(properties, dict) else None
+        is_dependency = isinstance(category, str) and category.strip().lower() == "dependency"
+        return "dependency" if is_dependency else "code"
+
+    def _list(
+        self, log: dict, project: str, branch: str | None, shown: str | None
+    ) -> dict[str, dict[str, int]]:
+        """Keep every open finding of the log for ``secreview/findings`` (whatever
+        ``minSeverity``, files missing locally included) and return their count by group
+        (``code``, ``dependency``) and severity."""
+        root = self._root
+        base = self._web_base() if self._controller_url else ""
+        summary = {group: dict.fromkeys(SEVERITIES, 0) for group in ("code", "dependency")}
+        findings: list[dict[str, Any]] = []
+        for result in self._results(log):
+            severity, group = self._severity(result), self._group(result)
+            summary[group][severity] += 1
+            properties = result.get("properties")
+            properties = properties if isinstance(properties, dict) else {}
+            finding_id = properties.get("findingId")
+            if not isinstance(finding_id, int) or isinstance(finding_id, bool):
+                finding_id = None
+            message = result.get("message")
+            title = str(message.get("text", "")) if isinstance(message, dict) else ""
+            location = self._location(result)
+            path = self._local_file(root, location[0]) if location and root else None
+            link = properties.get("url")
+            link = link if isinstance(link, str) and link.startswith("/ui/") else None
+            if link is None and finding_id is not None:
+                link = f"/ui/findings/{finding_id}"
+            findings.append(
+                {
+                    "id": finding_id,
+                    "title": title.split("\n")[0][:300],
+                    "severity": severity,
+                    "category": group,
+                    "ruleId": str(result.get("ruleId") or ""),
+                    "file": location[0] if location else None,
+                    "line": location[1] + 1 if location else None,
+                    "uri": self._uri(path) if path else None,
+                    "url": f"{base}{link}" if base and link else None,
+                    **self._explanation(properties),
+                }
+            )
+        rank = {severity: index for index, severity in enumerate(SEVERITIES)}
+        findings.sort(key=lambda f: (-rank[f["severity"]], f["file"] or "", f["line"] or 0))
+        # The SARIF of the ci route is not paged: the summary counts every finding, the
+        # listing keeps the worst ones only
+        del findings[MAX_IDE_FINDINGS:]
+        details = {f["id"]: f for f in findings if f["id"] is not None}
+        with self._lock:
+            self._listing = {
+                "project": project,
+                "branch": branch,
+                "shownBranch": shown,
+                "findings": findings,
+            }
+            self._details = details
+        return summary
+
+    @staticmethod
+    def _explanation(properties: dict) -> dict[str, Any]:
+        """What a developer needs to understand a finding: why, the excerpt, how to fix it."""
+
+        def text(key: str, limit: int) -> str | None:
+            value = properties.get(key)
+            return value[:limit] if isinstance(value, str) and value.strip() else None
+
+        report = properties.get("reportId")
+        return {
+            "description": text("description", 4000),
+            "evidence": text("evidence", 2000),
+            "recommendation": text("recommendation", 2000),
+            "cwe": text("cwe", 20),
+            "owasp": text("owasp", 60),
+            "reportId": report
+            if isinstance(report, int) and not isinstance(report, bool)
+            else None,
+        }
+
+    def _hover(self, params: dict) -> dict | None:
+        """Explanation of the stored findings at the position: severity, rule, why it matters,
+        the excerpt, the recommended fix and the links (Markdown, text of the findings escaped)."""
+        document = params.get("textDocument")
+        position = params.get("position")
+        path = self._document_path(document.get("uri") if isinstance(document, dict) else None)
+        line = position.get("line") if isinstance(position, dict) else None
+        if path is None or not isinstance(line, int) or isinstance(line, bool):
+            return None
+        with self._lock:
+            diagnostics = list(self._stored.get(path, []))
+            details = dict(self._details)
+        cards = []
+        for diagnostic in diagnostics:
+            rng = diagnostic.get("range", {})
+            if (
+                not rng.get("start", {}).get("line", -1)
+                <= line
+                <= rng.get("end", {}).get("line", -1)
+            ):
+                continue
+            data = diagnostic.get("data")
+            finding_id = data.get("findingId") if isinstance(data, dict) else None
+            found = details.get(finding_id) if isinstance(finding_id, int) else None
+            cards.append(_hover_card(found, diagnostic))
+        if not cards:
+            return None
+        return {"contents": {"kind": "markdown", "value": "\n\n---\n\n".join(cards)}}
+
+    def _evaluate(self, path: Path, entries: list[tuple[dict, str | None, int, int]]) -> list[dict]:
+        """Diagnostics of the stored findings of a file, from its current text: a finding whose
+        file changed since the commit of its report is only a hint (its line may have moved)."""
+        changed: dict[str, bool] = {}
+        lines = self._lines(path)
+        diagnostics = []
+        for stored, commit, first, last in entries:
+            diagnostic = dict(stored)
+            if commit and commit not in changed:
+                changed[commit] = self._changed_since(commit, path)
+            if commit and changed[commit]:
+                diagnostic["severity"] = HINT
+                diagnostic["message"] += f"\n(line at commit {commit[:7]}, the file has changed)"
+            diagnostic["range"] = _line_range(first, last, lines)
+            diagnostics.append(diagnostic)
+        return diagnostics
+
+    def _reevaluate(self, uri: object) -> None:
+        """After a save, tell again which stored findings of the file are only hints, without
+        asking the Controller server: a fixed line leaves the problems panel at once (the
+        finding stays open on the server until it is triaged)."""
+        path = self._document_path(uri)
+        if path is None:
+            return
+        with self._lock:
+            entries = self._stored_findings.get(path)
+        if not entries:
+            return
+        diagnostics = self._evaluate(path, entries)
+        with self._lock:
+            # A refresh read the findings again meanwhile: its diagnostics are newer
+            if self._stored_findings.get(path) is entries:
+                self._stored[path] = diagnostics
+                self._publish(path)
 
     def _changed_since(self, commit: str, path: Path) -> bool:
         """Tell whether the file differs from its version at ``commit`` (false if unknown)."""
@@ -894,9 +1133,7 @@ class LspServer:
         """LSP diagnostic of a SARIF result, None when below ``minSeverity``."""
         properties = result.get("properties")
         properties = properties if isinstance(properties, dict) else {}
-        severity = properties.get("severity")
-        if severity not in SEVERITIES:
-            severity = _LEVEL_SEVERITY.get(str(result.get("level")), "medium")
+        severity = self._severity(result)
         if SEVERITIES.index(severity) < SEVERITIES.index(self._min_severity):
             return None
         message = result.get("message")
@@ -916,7 +1153,7 @@ class LspServer:
         diagnostic: dict[str, Any] = {
             "severity": _DIAGNOSTIC_SEVERITY[severity],
             "code": rule,
-            "source": SOURCE_STORED,
+            "source": SOURCE_DEPENDENCY if self._group(result) == "dependency" else SOURCE_STORED,
             "message": "\n".join(parts),
             "data": {"ruleId": rule, "findingId": finding_id},
         }
@@ -1279,6 +1516,7 @@ class LspServer:
         for diagnostic in diagnostics:
             if not isinstance(diagnostic, dict) or diagnostic.get("source") not in (
                 SOURCE_STORED,
+                SOURCE_DEPENDENCY,
                 SOURCE_SCAN,
             ):
                 continue

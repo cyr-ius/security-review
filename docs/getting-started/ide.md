@@ -10,12 +10,16 @@ the editor parts (settings, token vault, commands, status bar). Their source cod
 
 - **Findings of the current branch**: underlined in the file and listed in the problems panel,
   with the rule, the CWE and the recommendation. A branch with no report yet (a new feature
-  branch) shows the findings of the fallback branch, and the message says so.
+  branch) shows no finding, unless **Fallback branch** is set: the findings of that branch are
+  then shown, and the status bar names it.
 - **Scan on save** (off by default): the saved file is scanned with the rules of the Controller
   server; nothing is stored.
 - **Agent review of each commit**: after a commit, made in the editor or in a terminal, the
   extension hands its security review to your coding agent, which follows the `security-review`
   prompt of the [MCP server](host.md) and saves the report (see [Review of each commit](#review-of-each-commit)).
+- **Reviews on demand**: a security review of a file or a selection, a dependency review or a
+  review of the whole codebase, handed to your coding agent from the menus (see
+  [Reviews on demand](#reviews-on-demand)).
 - **Hidden text, offline**: the `AI-*` rules of the [Read guard](../review/analysis/read-guard.md)
   flag hidden characters and text addressed to an assistant as you type, without network.
 - **Quick actions**: insert a justified `secreview:ignore <ID>` comment, or open the finding in the
@@ -25,6 +29,9 @@ the editor parts (settings, token vault, commands, status bar). Their source cod
   runs the [MCP login](../advanced/mcp-oauth.md) itself.
 
 A line shown at a commit older than your file is downgraded to a hint ("line at commit ...").
+This is checked again each time you save the file, without asking the Controller server: a line
+you fixed leaves the problems panel at once. The finding stays open on the Controller server until
+a person [triages it](../usage/triage.md) (for example as `fixed`).
 
 ## Prerequisites
 
@@ -59,7 +66,7 @@ Plugin from Disk**). The settings are in **Settings > Tools > Security Review**,
 | `securityReview.scanOnSave` | Scan on save | Scan the file when it is saved | off |
 | `securityReview.minSeverity` | Minimum severity | Lowest severity displayed | `low` |
 | `securityReview.refreshMinutes` | Refresh every (minutes) | Refresh interval of the findings | `10` |
-| `securityReview.fallbackBranch` | Fallback branch | Branch shown when the current one has no report | default branch of the repository |
+| `securityReview.fallbackBranch` | Fallback branch | Branch shown when the current one has no report | none (no fallback) |
 | `securityReview.serverPath` | Server path | Path of `security-review-ci` | `PATH`, then `uvx` |
 | `securityReview.reviewOnCommit` | Review each commit | `off`, `ask` or `auto` (see [Review of each commit](#review-of-each-commit)) | `ask` |
 | `securityReview.reviewAgent` | (none) | Agent that reviews the commits: `copilot` (VS Code chat) or `claude-code` | `copilot` |
@@ -110,6 +117,28 @@ it must have the Security Review [MCP server](host.md) configured.
 - The request only holds the SHA of the commit and the project: never the commit message nor
   any text of the repository. Each review costs the tokens of your agent: `ask` lets you choose.
 
+## Reviews on demand
+
+The extension hands a review prompt of the MCP server to your coding agent, as for the review of
+each commit (same `reviewAgent`, same rules; in IntelliJ the request is copied to the clipboard).
+The agent does the review and saves the report.
+
+| Review | Prompt | VS Code | IntelliJ |
+|---|---|---|---|
+| Security review of the file | `security-review` | Right click in the editor (the selection only, if any) or on files of the explorer > **Security Review: Security review of the file (agent)** | Right click in the editor or the project view > **Security Review of the File (Agent)** |
+| Dependency review | `dependency-review` | Right click on a manifest or a lockfile (`package.json`, `pyproject.toml`, `uv.lock`, `pom.xml`, `go.mod`, `Cargo.toml`...) > **Dependency review (agent)**; from the command palette, the manifests of the workspace (20 at most) | Right click on a manifest or a lockfile, or **Tools > Security Review > Dependency Review (Agent)** |
+| Review of the whole codebase | `codebase-review` | Command palette > **Security Review: Review the whole codebase (agent)**, after a confirmation | **Tools > Security Review > Review the Whole Codebase (Agent)**, after a confirmation |
+
+In VS Code, a click on the status bar opens a menu with these reviews and **Refresh findings**.
+The request only holds the name of the prompt, the project, the paths of the files (refused if
+they hold a backtick, a quote, a newline or `..`) and the lines of the selection: never the
+content of a file, which the agent reads itself. A review of the whole codebase scans and reads
+every file: it takes time and the tokens of your agent.
+
+When a [full codebase review](../usage/projects.md#full-codebase-review) is due on the project
+(asked by a person or periodic), the status bar says `review due` and a notification offers the
+review once per session. It is read with the OAuth sign-in only.
+
 ## Authentication
 
 - **Sign in** (when the administrator turned on the OAuth login of the MCP clients, see
@@ -124,19 +153,41 @@ it must have the Security Review [MCP server](host.md) configured.
 ## What you see
 
 - **Status bar**: `secreview: 12 ✓` (open findings, gate passed) or `secreview: 12 ✗` (gate
-  blocked). Its tooltip gives the project, the branch, the branch whose findings are shown when it
-  differs (fallback branch), and the gate. A click refreshes. `secreview: !` means the last
+  blocked). Its tooltip gives the project, the branch and the gate. When the findings come from
+  the fallback branch, the text names it (`secreview: 3 ✓ (main)`) and the tooltip says so;
+  `review due` when a full codebase review is due. A click opens the menu of the reviews in VS Code,
+  refreshes in IntelliJ. `secreview: !` means the last
   refresh failed, `secreview: not started` that the language server could not start.
+  With `security-review-ci` 14.5.0 or later, the text separates the code findings from the
+  vulnerable dependencies (`secreview: 8 · deps 4 ✓`), counting every open finding of the branch
+  (also below **Minimum severity** and in files missing locally); the tooltip gives them by
+  severity.
+- **Security Review view** (VS Code: in the Explorer; IntelliJ: **Security Review** tool window):
+  the open findings of the branch in two groups, **Code** and **Dependencies**, then by severity.
+  A finding opens its file at its line, or its page in the web interface when the file is missing
+  locally. Buttons refresh and start a dependency review. It needs `security-review-ci` 14.5.0 or
+  later.
 - **Problems panel** (VS Code) or **Problems** tool window (IntelliJ), by source:
 
     | Source | What |
     |---|---|
     | `secreview` | Open findings stored on the Controller server; the link of the rule opens `/ui/findings/<id>` |
+    | `secreview (dependency)` | Open vulnerable dependencies stored on the Controller server, on the manifest or the lockfile |
     | `secreview (scan)` | Leads of the scan on save, not stored |
     | `secreview (ai)` | Hidden text found offline (`AI-*` rules) |
 
-- **Quick fixes** (light bulb) on a finding: **Ignore ... with a justification** and **Open in
-  Security Review**.
+- **Explanation of a finding**: hover its line for a card with its severity, its rule, its CWE
+  (link to MITRE) and OWASP category, why it matters, the code excerpt, how to fix it and the link
+  to its page. In the Security Review view, the tooltip of a finding gives the same card, and
+  **Show details** (VS Code) or the details panel (IntelliJ) shows it for a finding without a
+  local file, such as a dependency. It needs `security-review-ci` 14.5.0 or later.
+- **Quick fixes** (light bulb) on a finding: **Ignore ... with a justification**, **Open in
+  Security Review** and **Fix with the agent** (also on a finding of the view).
+- **Fix with the agent**: hands the finding to your coding agent (`reviewAgent`; IntelliJ: the
+  clipboard). The agent reads it with `get_security_report`, explains it and proposes a minimal fix
+  of the code, which you accept or not. The request only holds the ids of the finding and of its
+  report, its rule, its file and its line: never the text of the finding. The agent does not change
+  the status of the finding; at most it proposes `fixed` with `propose_finding_status`.
 - **Logs**: **View > Output > Security Review** in VS Code; in IntelliJ, the **Language Servers**
   tool window of LSP4IJ. They never contain a token.
 
@@ -147,7 +198,7 @@ it must have the Security Review [MCP server](host.md) configured.
 | `secreview: not started`, "cannot start the server" | `security-review-ci` not found, or a version without the `lsp` command | Install `uv` or `security-review-ci` 14.2.2 or later, or set **Server path** |
 | "security-review-ci ... is older than ..." | The language server is older than the extension expects | `uv tool upgrade security-review-ci`, or update the environment of **Server path** |
 | `secreview: !` | Controller server unreachable, URL refused (HTTP to a remote host) or token refused (401) | Read the logs; check **Controller server URL**; run **Set token** or **Sign in** again |
-| No finding, `secreview: 0` | Wrong project, no report on this branch nor on the fallback branch, or **Minimum severity** too high | Check **Project** and the tooltip (branch shown); open the project in the web interface |
+| No finding, `secreview: 0` | Wrong project, no report on this branch (no fallback branch by default), or **Minimum severity** too high | Check **Project** and the tooltip (branch shown); open the project in the web interface |
 | **Sign in** fails | The OAuth login of the MCP clients is off, or the Controller server is older than 14.2.2 | Use a personal `ci` token, or ask the administrator ([OAuth login, editors](../advanced/mcp-oauth.md#editors-ide-scope)) |
 | Nothing after a save | **Scan on save** is off, the file is outside the workspace, ignored by git, of an unsupported type or too large, or the Controller server is busy (scans paused for the time it asks) | Turn on **Scan on save**, or run **Security Review: Scan current file** |
 

@@ -30,7 +30,7 @@ from security_review.connectors import transport
 from security_review.deps import advisory_sync
 from security_review.http_server import Role
 from security_review.observability import audit
-from security_review.reports import services
+from security_review.reports import policies, services
 from security_review.rules import opengrep_proposals, registry, rule_store
 from security_review.storage.database import session_scope
 from security_review.storage.models import (
@@ -498,6 +498,58 @@ def test_findings_and_reports_show_and_filter_the_review_type(client):
     bad = {"project": "typed", "review_type": "bogus"}
     assert client.get("/api/v1/findings", params=bad).status_code == 422
     assert client.get("/api/v1/reports", params=bad).status_code == 422
+
+
+def test_findings_split_the_code_and_the_dependencies(client):
+    services.save_report(
+        "split",
+        "Mixed review",
+        [
+            FindingCreate(title="SQL injection", severity=Severity.HIGH, description="Concat"),
+            # The usual names of a dependency finding are stored as "dependency"
+            FindingCreate(
+                title="lodash 4.17.0: prototype pollution",
+                severity=Severity.CRITICAL,
+                category=" SCA ",
+                description="Known vulnerability",
+            ),
+            FindingCreate(
+                title="requests 2.0.0: leak",
+                severity=Severity.LOW,
+                category="dependency",
+                description="Known vulnerability",
+            ),
+        ],
+    )
+    # A finding saved before the normalization keeps its alias: still a dependency finding,
+    # in the list as in the gate
+    with session_scope() as session:
+        legacy = session.exec(select(Finding).where(Finding.title == "requests 2.0.0: leak")).one()
+        legacy.category = " Deps "
+        session.add(legacy)
+    assert policies.dimension_of(" Deps ") == "dependencies"
+    totals = {"code": 1, "dependencies": 2}
+    deps = client.get("/api/v1/findings", params={"project": "split", "dimension": "dependencies"})
+    assert deps.json()["total"] == 2
+    assert deps.json()["dimension_totals"] == totals
+    assert {f["category"] for f in deps.json()["findings"]} == {"dependency"}  # read normalized
+    code = client.get("/api/v1/findings", params={"project": "split", "dimension": "code"}).json()
+    assert ([f["title"] for f in code["findings"]], code["dimension_totals"]) == (
+        ["SQL injection"],
+        totals,
+    )
+    every = client.get("/api/v1/findings", params={"project": "split"}).json()
+    assert (every["total"], every["dimension_totals"]) == (3, totals)
+    # The totals follow the other filters
+    high = {"project": "split", "severity": "high", "dimension": "dependencies"}
+    assert client.get("/api/v1/findings", params=high).json() | {"findings": []} == {
+        "project": "split",
+        "total": 0,
+        "dimension_totals": {"code": 1, "dependencies": 0},
+        "findings": [],
+    }
+    bad = {"project": "split", "dimension": "sca"}
+    assert client.get("/api/v1/findings", params=bad).status_code == 422
 
 
 def test_findings_and_reports_filter_on_several_values(client, reports):
@@ -4003,12 +4055,26 @@ def test_ide_routes_read_the_open_findings_of_a_branch_and_scan_without_saving(
     page = listed.json()
     assert page["total"] == 1 and page["findings"][0]["branch"] == "main"
     assert page["findings"][0]["url"] == f"/ui/findings/{page['findings'][0]['id']}"
+    assert page["findings"][0]["category"] == "code"
+    assert page["findings"][0]["description"] and "evidence" in page["findings"][0]
     gate = secured.get(
         "/api/v1/ide/gate",
         params={"project": "shop-api", "branch": "feat/x"},
         headers=auth("reader"),
     )
     assert gate.json()["passed"] is True
+    review_url = "/api/v1/ide/codebase-review"
+    review = secured.get(review_url, params={"project": "shop-api"}, headers=auth("reader"))
+    assert review.status_code == 200, review.text
+    assert review.json()["due"] is False and review.json()["reasons"] == []
+    access_control.set_codebase_review("shop-api", True, None)
+    review = secured.get(review_url, params={"project": "shop-api"}, headers=auth("reader"))
+    assert review.json()["due"] is True and review.json()["reasons"] == ["requested"]
+    unknown = secured.get(review_url, params={"project": "nowhere"}, headers=auth("admin"))
+    assert unknown.status_code == 404
+    for role in ("mcp", "ci"):
+        refused = secured.get(review_url, params={"project": "shop-api"}, headers=auth(role))
+        assert refused.status_code == 403, role
 
     reports = len(services.list_reports(project="shop-api"))
     body = {

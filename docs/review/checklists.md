@@ -51,6 +51,8 @@ The `*` and `company` checklists are added to every prompt. The other domains, i
 named at the end of the checklists: the agent fetches with `get_review_checklist` those that
 apply to the code it reviews. Without a prompt, the agent calls `list_checklists` then
 `get_review_checklist` itself (see [How a review works](index.md#how-the-system-picks-the-checklists)).
+Hosts that read skills over MCP also find each checklist as an
+[Agent Skill](../reference/prompts-tools.md#agent-skills) (`skill://secreview/<domain>-checklist/SKILL.md`).
 
 The agent then declares the outcome of each item it walked through in `save_security_report`;
 an item of a domain it used but did not report is stored as `not_covered`

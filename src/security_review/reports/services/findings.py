@@ -13,11 +13,13 @@ from ...observability import audit
 from ...rules.scanner import redact_secrets
 from ...storage.database import session_scope
 from ...storage.models import (
+    DEPENDENCY_ALIASES,
     MAX_COMMENT_CHARS,
     SEVERITY_RANK,
     Finding,
     FindingComment,
     FindingCommentPublic,
+    FindingDimension,
     FindingPublic,
     FindingStatus,
     FindingStatusFilter,
@@ -216,6 +218,11 @@ def _search_word(word: str) -> ColumnElement[bool] | None:
     return _id_filter(word, Finding.rule_id)
 
 
+def _is_dependency() -> ColumnElement[bool]:
+    """True for a finding of the dependencies dimension (see policies.dimension_of)."""
+    return func.lower(func.trim(col(Finding.category))).in_(sorted(DEPENDENCY_ALIASES))
+
+
 def list_project_findings(
     project: str | None,
     status: FindingStatusFilter | Collection[FindingStatusFilter] | None = FindingStatusFilter.OPEN,
@@ -230,6 +237,7 @@ def list_project_findings(
     with_author: bool = False,
     branch: str | None = None,
     file_path: str | None = None,
+    dimension: FindingDimension | None = None,
 ) -> dict:
     """List the findings of a project (or of every project) across all reports, for a review.
 
@@ -257,6 +265,9 @@ def list_project_findings(
     ``report_id`` keeps the findings of that report; ``proposed`` keeps the findings carrying a
     status proposed by an agent; ``branch`` keeps the findings of the reports of that branch and
     ``file_path`` those of that file (exact path), for an editor.
+    ``dimension`` keeps the findings of the code or of the dependencies (category
+    ``dependency``); ``dimension_totals`` counts the matching findings of each dimension, the
+    ``dimension`` filter aside, for the tabs of a list.
     """
     settings = get_settings()
     limit = max(1, min(limit, settings.max_list_limit))
@@ -317,13 +328,26 @@ def list_project_findings(
         filters.append(or_(*(col(column).ilike(pattern, escape="\\") for column in searched)))
     rank = case(*((Finding.severity == s, r) for s, r in SEVERITY_RANK.items()), else_=0)
 
+    dependency = _is_dependency()
     with session_scope() as session:
-        total = session.exec(
-            select(func.count())
+        counted = session.exec(
+            select(dependency, func.count())
             .select_from(Finding)
             .join(SecurityReport, col(SecurityReport.id) == col(Finding.report_id))
             .where(*filters)
-        ).one()
+            .group_by(dependency)
+        ).all()
+        totals = {dim.value: 0 for dim in FindingDimension}
+        for is_dependency, number in counted:
+            dim = FindingDimension.DEPENDENCIES if is_dependency else FindingDimension.CODE
+            totals[dim.value] += number
+        if dimension is not None:
+            dimension = FindingDimension(dimension)
+            is_wanted = dependency if dimension == FindingDimension.DEPENDENCIES else ~dependency
+            filters.append(is_wanted)
+            total = totals[dimension.value]
+        else:
+            total = sum(totals.values())
         rows = session.exec(
             select(Finding, SecurityReport)
             .join(SecurityReport, col(SecurityReport.id) == col(Finding.report_id))
@@ -333,7 +357,12 @@ def list_project_findings(
             .limit(limit)
         ).all()
         findings = [_project_finding(finding, report) for finding, report in rows]
-    return {"project": project, "total": total, "findings": findings}
+    return {
+        "project": project,
+        "total": total,
+        "dimension_totals": totals,
+        "findings": findings,
+    }
 
 
 def _project_finding(finding: Finding, report: SecurityReport) -> dict:

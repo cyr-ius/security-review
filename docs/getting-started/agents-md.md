@@ -4,15 +4,19 @@ The agent reads `AGENTS.md`, at the root of the repository, at the start of ever
 is where you ask it to run the security reviews and to follow the standards of your
 organization.
 
-!!! danger "Without this file, no automatic review"
-    The agent does not start the prompts by itself. Without instructions, it does not always
-    think of the review, and the developer has to ask for it before each commit.
+!!! note "The server already asks for the review"
+    At connection, the [instructions of the MCP server](../advanced/architecture/mcp-server.md#prompts-tools-and-resources)
+    require a security review of every change of code, configuration or dependencies before the
+    agent says the task is done, in every repository. The host decides whether it shows them to
+    the model, and the model can still skip them: `AGENTS.md` repeats the rule and holds what is
+    specific to the repository. Only the [gate](../review/gate.md) of the pipeline makes the
+    review mandatory, since the developer controls the agent and this file.
 
 ## What it contains
 
 | Section | Why |
 |---|---|
-| **The project name** | Every report lands in the same place: the gate, the trends and the posture work on this name. Without it, each agent makes one up |
+| **The project name** | Every report lands in the same place: the gate, the trends and the posture work on this name. Without it, the agent uses the name of the repository, as the server instructions ask |
 | **Before writing code** | The agent gets the [development standards](../review/standards.md) from the server |
 | **Before finishing a task** | The agent runs the security review and saves the report |
 | **What is specific to the repository** | Test commands, structure, local exceptions |

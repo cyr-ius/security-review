@@ -1,6 +1,7 @@
 """End-to-end tests: a real MCP client talking to the server in memory."""
 
 import json
+import re
 import subprocess
 import sys
 from types import SimpleNamespace
@@ -258,6 +259,18 @@ async def test_findings_report_is_returned_as_markdown_for_the_developer():
     assert "### [HIGH] SQL injection" in full and "concatenation" in full
     assert invalid.is_error
     assert "SECURITY_REPORT.md" in server.INSTRUCTIONS
+
+
+async def test_instructions_require_a_review_with_tools_that_exist():
+    async with Client(mcp) as client:
+        instructions = client.instructions or ""
+        tools = {t.name for t in (await client.list_tools()).tools}
+    # First rule, sent at connection whatever the repository: the review needs no AGENTS.md
+    required = instructions.split("\n- ")[1]
+    assert required.startswith("Required, even when nobody asks")
+    # The tools of the required review are named and served
+    named = set(re.findall(r"`([a-z]+(?:_[a-z]+)+)`", required))
+    assert {"request_project", "scan_code", "save_security_report"} <= named <= tools
 
 
 async def test_save_report_checks_and_stores_the_review_coverage():
