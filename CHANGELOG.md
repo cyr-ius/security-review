@@ -1,5 +1,42 @@
 # Changelog
 
+## [14.5.0](https://github.com/cyr-ius/security-review/compare/v14.4.0...v14.5.0) (2026-12-20)
+
+
+### Features
+
+* Agent Skills over MCP, and a mandatory security review (instructions and gate) ([3325633](https://github.com/cyr-ius/security-review/commit/33256338e8fa5e1bd6ca5b54f9fd18991113a392))
+* **ci:** let the gate require an agent review of the change ([6d75423](https://github.com/cyr-ius/security-review/commit/6d75423ce1789a8d3cda191259f0bf172d12b129))
+* **ide:** tell the editors when a full codebase review is due ([8370639](https://github.com/cyr-ius/security-review/commit/837063983b7031c51ca7b1bc0ac6ffb28f72a68a))
+* **ide:** tell the editors when a full codebase review is due ([a12e285](https://github.com/cyr-ius/security-review/commit/a12e2855fe99149b0430a6f5f7dd8fe206975519))
+* **lsp:** explain the findings in the editor ([b51e405](https://github.com/cyr-ius/security-review/commit/b51e4056366f9292aac4c469a2d15caf651a9442))
+* **lsp:** explain the findings in the editor ([d0122f7](https://github.com/cyr-ius/security-review/commit/d0122f70bd608443d00494c00115419f4940af44))
+* **lsp:** no fallback branch unless fallbackBranch is set ([dd845fc](https://github.com/cyr-ius/security-review/commit/dd845fcf0a361e1c75cca1a55cda0d2f0c29188e))
+* **lsp:** no fallback branch unless fallbackBranch is set ([8c2421d](https://github.com/cyr-ius/security-review/commit/8c2421d9e7c6a41ce97ffbe332e144101aa09a42))
+* **lsp:** summary of the findings by group and secreview/findings ([760f74a](https://github.com/cyr-ius/security-review/commit/760f74abf3ac669c210bc050dbad2aa10e099a1d))
+* **lsp:** summary of the findings by group and secreview/findings ([d9ad52c](https://github.com/cyr-ius/security-review/commit/d9ad52c4bdd31776fcf2d962d6ffea50d953c09f))
+* **lsp:** tell again on save which stored findings are hints ([3cb583c](https://github.com/cyr-ius/security-review/commit/3cb583c05b5d104955b0e10ed601d94a73300248))
+* **lsp:** tell again on save which stored findings are hints ([b996c4e](https://github.com/cyr-ius/security-review/commit/b996c4eb44016ba7c2a6c8329f8a39d1dd4cfb72))
+* require a security review in the MCP server instructions ([06ed6bd](https://github.com/cyr-ius/security-review/commit/06ed6bd9008e01c73fc236ea692f218201510bfa))
+* serve the standards and checklists as Agent Skills over MCP ([6f50241](https://github.com/cyr-ius/security-review/commit/6f50241f0bb21d8c49f9ea5bfc419dc0ea709c2c))
+* **web:** open the documentation in the interface language from the About page ([e40dd93](https://github.com/cyr-ius/security-review/commit/e40dd9361a570cede916253f68ad370daca70982))
+* **web:** open the documentation in the interface language from the About page ([d25c017](https://github.com/cyr-ius/security-review/commit/d25c017408d3fea31890d66cd7c888f9b9643908))
+* **web:** separate code findings from dependency vulnerabilities (SCA) ([f25bed5](https://github.com/cyr-ius/security-review/commit/f25bed5b688e9c875a9be6af72e66bab28b2e8b7))
+* **web:** separate code findings from dependency vulnerabilities (SCA) ([4f3766b](https://github.com/cyr-ius/security-review/commit/4f3766be8ae0cf13d89eb8dae34256aaae2687e7))
+
+
+### Bug Fixes
+
+* **controller:** wait for the background threads to end on stop ([77d8d6c](https://github.com/cyr-ius/security-review/commit/77d8d6cdc35e5d87fc6901555daf0f02c8a93760))
+* dependency category aliases in the SCA tab and gate; wait for controller threads on stop ([5b4a157](https://github.com/cyr-ius/security-review/commit/5b4a157e16c9558d293a51be69ce9bb1478bf0ab))
+* **deps:** bump the MCP Python SDK to 2.4.0 ([8ccd8bd](https://github.com/cyr-ius/security-review/commit/8ccd8bd7bd7a9223d8e546cdac4161d1eba4900a))
+* **deps:** bump the MCP Python SDK to 2.4.0 ([bc43af0](https://github.com/cyr-ius/security-review/commit/bc43af01d5f9113754a3424aa3235c01cf7d4c3f))
+* **deps:** require the MCP SDK 2.4 that provides the Skills extension ([980be62](https://github.com/cyr-ius/security-review/commit/980be6221fc607006e29a3abd55fe9eda2500fab))
+* **deps:** require the MCP SDK 2.4 that provides the Skills extension ([3543f87](https://github.com/cyr-ius/security-review/commit/3543f8797bed27a17c871f11c6ab8495344bce9a))
+* **lsp:** cap secreview/findings at 5000 findings with the ci token ([8838651](https://github.com/cyr-ius/security-review/commit/88386519d5d18990e1b51a3c0102f817346b6339))
+* **lsp:** cap secreview/findings at 5000 findings with the ci token ([01079ee](https://github.com/cyr-ius/security-review/commit/01079eed69a192c1977a7bb4b963d726feecd2d9))
+* **web:** count the findings saved with a dependency alias as dependencies ([b6e9b31](https://github.com/cyr-ius/security-review/commit/b6e9b31f7005dc76d11c85b6776a90427847fb95))
+
 ## [14.4.0](https://github.com/cyr-ius/security-review/compare/v14.3.0...v14.4.0) (2026-12-19)
 
 
