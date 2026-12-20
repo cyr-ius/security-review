@@ -10,7 +10,8 @@ coffre du jeton, commandes, barre d'état). Leur code source est dans le dépôt
 
 - **Findings de la branche courante** : soulignés dans le fichier et listés dans le panneau des
   problèmes, avec la règle, la CWE et la recommandation. Une branche sans rapport (nouvelle
-  branche de fonctionnalité) affiche les findings de la branche de repli, et le message le dit.
+  branche de fonctionnalité) n'affiche aucun finding, sauf si **Fallback branch** est renseigné :
+  les findings de cette branche sont alors affichés, et la barre d'état la nomme.
 - **Scan à l'enregistrement** (désactivé par défaut) : le fichier enregistré est scanné avec les
   règles du serveur Controller ; rien n'est stocké.
 - **Revue de chaque commit par l'agent** : après un commit, fait dans l'éditeur ou dans un
@@ -65,7 +66,7 @@ actions dans **Tools > Security Review**.
 | `securityReview.scanOnSave` | Scan on save | Scanner le fichier à l'enregistrement | désactivé |
 | `securityReview.minSeverity` | Minimum severity | Sévérité minimale affichée | `low` |
 | `securityReview.refreshMinutes` | Refresh every (minutes) | Intervalle d'actualisation des findings | `10` |
-| `securityReview.fallbackBranch` | Fallback branch | Branche affichée si la branche courante n'a pas de rapport | branche par défaut du dépôt |
+| `securityReview.fallbackBranch` | Fallback branch | Branche affichée si la branche courante n'a pas de rapport | aucune (pas de repli) |
 | `securityReview.serverPath` | Server path | Chemin de `security-review-ci` | `PATH`, puis `uvx` |
 | `securityReview.reviewOnCommit` | Review each commit | `off`, `ask` ou `auto` (voir [Revue de chaque commit](#revue-de-chaque-commit)) | `ask` |
 | `securityReview.reviewAgent` | (aucun) | Agent qui relit les commits : `copilot` (chat de VS Code) ou `claude-code` | `copilot` |
@@ -131,8 +132,8 @@ fait la revue : le [serveur MCP](host.md) Security Review doit y être configur�
 ## Ce que vous voyez
 
 - **Barre d'état** : `secreview: 12 ✓` (findings ouverts, gate passé) ou `secreview: 12 ✗` (gate
-  bloqué). Son infobulle donne le projet, la branche, la branche dont les findings sont affichés
-  quand elle diffère (branche de repli), et le gate. Un clic rafraîchit. `secreview: !` indique
+  bloqué). Son infobulle donne le projet, la branche et le gate. Quand les findings viennent de la
+  branche de repli, le texte la nomme (`secreview: 3 ✓ (main)`) et l'infobulle le dit. Un clic rafraîchit. `secreview: !` indique
   que le dernier rafraîchissement a échoué, `secreview: not started` que le serveur de langage n'a
   pas pu démarrer.
 - **Panneau Problems** (VS Code) ou fenêtre **Problems** (IntelliJ), par source :
@@ -155,7 +156,7 @@ fait la revue : le [serveur MCP](host.md) Security Review doit y être configur�
 | `secreview: not started`, « cannot start the server » | `security-review-ci` introuvable, ou une version sans la commande `lsp` | Installez `uv` ou `security-review-ci` 14.2.2 ou plus récent, ou réglez **Server path** |
 | « security-review-ci ... is older than ... » | Le serveur de langage est plus ancien que ce qu'attend l'extension | `uv tool upgrade security-review-ci`, ou mettez à jour l'environnement de **Server path** |
 | `secreview: !` | Serveur Controller injoignable, URL refusée (HTTP vers un hôte distant) ou jeton refusé (401) | Lisez les journaux ; vérifiez **Controller server URL** ; relancez **Set token** ou **Sign in** |
-| Aucun finding, `secreview: 0` | Mauvais projet, aucun rapport sur cette branche ni sur la branche de repli, ou **Minimum severity** trop haute | Vérifiez **Project** et l'infobulle (branche affichée) ; ouvrez le projet dans l'interface web |
+| Aucun finding, `secreview: 0` | Mauvais projet, aucun rapport sur cette branche (pas de branche de repli par défaut), ou **Minimum severity** trop haute | Vérifiez **Project** et l'infobulle (branche affichée) ; ouvrez le projet dans l'interface web |
 | **Sign in** échoue | La connexion OAuth des clients MCP est désactivée, ou le serveur Controller est antérieur à la 14.2.2 | Utilisez un jeton `ci` personnel, ou demandez à l'administrateur ([connexion OAuth, éditeurs](../advanced/mcp-oauth.md#editeurs-portee-ide)) |
 | Rien après un enregistrement | **Scan on save** est désactivé, le fichier est hors de l'espace de travail, ignoré par git, d'un type non pris en charge ou trop gros, ou le serveur Controller est occupé (scans suspendus le temps demandé) | Activez **Scan on save**, ou lancez **Security Review: Scan current file** |
 

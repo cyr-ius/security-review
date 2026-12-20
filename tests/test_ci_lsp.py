@@ -161,8 +161,8 @@ def test_lsp_command_accepts_stdio_flag(monkeypatch, argv):
     assert ci_client.main(argv) == 0
 
 
-def test_refresh_falls_back_to_default_branch_and_sends_status(tmp_path):
-    """No report on the current branch: the fallback branch is shown and says so."""
+def test_refresh_falls_back_to_fallback_branch_and_sends_status(tmp_path):
+    """No report on the current branch: the fallbackBranch option is shown and says so."""
     (tmp_path / "app.py").write_text("import os\nos.system(cmd)\n")
 
     def answers(route, query):
@@ -174,10 +174,9 @@ def test_refresh_falls_back_to_default_branch_and_sends_status(tmp_path):
 
     git = {
         ("rev-parse", "--abbrev-ref", "HEAD"): (0, "feat\n"),
-        ("symbolic-ref", "--short", "refs/remotes/origin/HEAD"): (0, "origin/dev\n"),
         ("diff", "--quiet", "abcdef1234", "--", "app.py"): (1, ""),
     }
-    session = Session(tmp_path, answers, git)
+    session = Session(tmp_path, answers, git, options={"fallbackBranch": "dev"})
     session.start()
     status = session.sent("secreview/status")[-1]
     assert status == {
@@ -200,6 +199,30 @@ def test_refresh_falls_back_to_default_branch_and_sends_status(tmp_path):
     assert session.timers[0].delay == 600
     session.answers = lambda route, query: ok(GATE if route == "gate" else sarif([]))
     session.timers[0].function()
+    assert session.diagnostics(tmp_path / "app.py") == []
+
+
+def test_refresh_has_no_fallback_branch_by_default(tmp_path):
+    """Without the fallbackBranch option, the default branch of the repository is not shown."""
+    (tmp_path / "app.py").write_text("import os\nos.system(cmd)\n")
+
+    def answers(route, query):
+        if route == "gate":
+            return ok(GATE)
+        if "branch=feat" in query:
+            return ok(sarif([]))
+        return ok(sarif([result("app.py", 2)], "abcdef1234"))
+
+    git = {
+        ("rev-parse", "--abbrev-ref", "HEAD"): (0, "feat\n"),
+        ("symbolic-ref", "--short", "refs/remotes/origin/HEAD"): (0, "origin/main\n"),
+    }
+    session = Session(tmp_path, answers, git)
+    session.start()
+    status = session.sent("secreview/status")[-1]
+    assert status["branch"] == "feat" and status["shownBranch"] == "feat"
+    assert status["findings"] == 0
+    assert not any("branch=main" in url for _, url, _ in session.requests)
     assert session.diagnostics(tmp_path / "app.py") == []
 
 

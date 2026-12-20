@@ -648,11 +648,12 @@ class LspServer:
         return None if branch in (None, "HEAD") else branch
 
     def _default_branch(self) -> str | None:
-        """Branch shown when the current one has no report."""
-        if self._fallback_branch:
-            return self._fallback_branch
-        ref = self._git_text(["symbolic-ref", "--short", "refs/remotes/origin/HEAD"])
-        return ref.removeprefix("origin/") if ref else None
+        """Branch shown when the current one has no report: the ``fallbackBranch`` option only.
+
+        No fallback by default: the findings, the count and the gate of another branch were
+        read as those of the current branch, and their lines in the changed files were only
+        hints (absent from the problems panel)."""
+        return self._fallback_branch
 
     def _project_name(self) -> str:
         """Project of the findings: the option, else the name of the repository."""
