@@ -252,6 +252,21 @@ def test_import_zip_and_idempotence(tmp_path):
     assert advisories.advisory_status()["advisories"] == 3  # replaced, not duplicated
 
 
+def test_an_advisory_withdrawn_after_its_import_is_deleted(tmp_path):
+    """A withdrawn advisory (GHSA-fc5q-39xc-vjpf on picomatch) stops being reported at the next
+    import instead of staying in the database."""
+    query = [Query("npm", "picomatch", "4.0.7")]
+    advisories.import_advisories(write_dir(tmp_path, osv("GHSA-w", "picomatch", "npm", fixed=None)))
+    assert advisories.find_vulnerabilities(query)
+
+    record = osv("GHSA-w", "picomatch", "npm", fixed=None, withdrawn="2026-11-18T15:38:56Z")
+    stats = advisories.import_advisories(write_dir(tmp_path, record))
+
+    assert (stats["skipped"], stats["withdrawn"]) == (1, 1)
+    assert advisories.find_vulnerabilities(query) == []
+    assert advisories.import_advisories(write_dir(tmp_path, record))["withdrawn"] == 0
+
+
 def test_import_reports_bad_files_and_unknown_ecosystems(tmp_path):
     (tmp_path / "bad.json").write_text("{not json")
     stats = advisories.import_advisories(tmp_path)

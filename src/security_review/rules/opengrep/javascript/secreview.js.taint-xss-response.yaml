@@ -16,6 +16,7 @@ rules:
       license: Apache-2.0
     mode: taint
     options:
+      taint_interfile: true
       # users[req.params.id] is a stored value, not the request data
       taint_assume_safe_indexes: true
     pattern-sources:

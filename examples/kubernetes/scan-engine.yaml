@@ -4,17 +4,16 @@
 #
 #   kubectl -n secreview create secret generic secreview-scan-engine \
 #       --from-literal=SECREVIEW_SCAN_ENGINE_TOKEN="$(openssl rand -hex 32)"
-#   kubectl -n secreview set image deploy/secreview-controller \
-#       controller=ghcr.io/cyr-ius/security-review:latest-opengrep
+#   kubectl -n secreview set env deploy/secreview-controller SECREVIEW_OPENGREP_ENABLED=true
 #   kubectl -n secreview rollout status deploy/secreview-controller
 #   kubectl -n secreview apply -f examples/kubernetes/scan-engine.yaml
 #
 # The controller of security-review.yaml reads the secreview-scan-engine Secret when it exists (an
 # optional secretRef): the restart of the second command turns the engines on. The engines get
 # the OpenGrep rules from the database of the controller (the default ones are installed at its
-# start, whatever its image); the controller moves to the -opengrep image, the same version as the
-# engines, to validate the OpenGrep rules created or edited in the web interface. No address to
-# give the controller: each
+# start); the controller enables the OpenGrep of its image, for the scans it runs when no engine
+# answers (it validates the rules created or edited in the web interface with it, enabled or
+# not). No address to give the controller: each
 # replica enrolls with the controller at its start (SECREVIEW_CONTROLLER_URL, with the same
 # secret) with the IP address of its pod, where the controller sends it the scans, then gets its
 # own OAuth access token, sends a heartbeat with its free OpenGrep slots, and reads the rules
@@ -50,8 +49,7 @@ spec:
       automountServiceAccountToken: false
       containers:
         - name: scan-engine
-          # The -opengrep image ships OpenGrep and enables it (SECREVIEW_OPENGREP_ENABLED)
-          image: ghcr.io/cyr-ius/security-review:latest-opengrep
+          image: ghcr.io/cyr-ius/security-review:latest
           args: ["scan-engine"]
           envFrom:
             - secretRef:
@@ -60,6 +58,9 @@ spec:
             # Internal address of the controller, where the engines enroll and read the rules
             - name: SECREVIEW_CONTROLLER_URL
               value: "http://secreview-controller"
+            # OpenGrep, shipped in the image and disabled by default
+            - name: SECREVIEW_OPENGREP_ENABLED
+              value: "true"
             # Where the controller sends the scans to this replica: the IP address of its pod
             - name: POD_IP
               valueFrom:

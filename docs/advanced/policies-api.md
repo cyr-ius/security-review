@@ -46,6 +46,12 @@ curl -X POST https://secreview.example.com/api/v1/policies \
 }'
 ```
 
+A policy returned by the API also holds `unblocked`, the critical or high findings it lets stay
+open without failing its gate (see [Policy of a project](../review/policies.md#policy-of-a-project)),
+for example `[{"dimension": "dependencies", "severity": "high"}]`; `[]` when it lets none
+through, as the policy above, whose findings to fix are `high`. The database holds one default policy at most: a concurrent change
+that would make a second one is refused (`422`), and can be sent again.
+
 ## Policy of a project
 
 | Call | Does |
@@ -58,12 +64,15 @@ curl -X POST https://secreview.example.com/api/v1/policies \
 
 The override and its removal need `policies.manage` and a web session, like the assignment. The
 gate then answers `"policy": {"id", "name", "overridden": true}`. An override is ignored while no
-policy applies to the project (no default policy and none assigned).
+policy applies to the project (no default policy and none assigned). An override is also dropped
+when the policy it was written for stops judging the project: that policy is deleted, or, for a
+project that follows the default policy, another policy becomes the default one (the audit event
+of the policy lists these projects in `overrides_dropped`).
 
 `GET /api/v1/projects` gives each project `gate_passed`, `gate_blocking_findings`,
-`gate_policy` (name of the policy, `null` without one) and `gate_fail_on` (threshold of a project
-without a policy: the findings to fix of the projects without a policy, else `high`; `null` with a
-policy), without the violations.
+`gate_policy` (name of the policy, `null` without one) and `gate_fail_on` (severity threshold of the
+gate: the findings to fix of its policy, `null` when they are empty; without a policy, those of
+the projects without a policy, else `high`), without the violations.
 
 ## Audit and database
 
@@ -71,4 +80,5 @@ policy), without the violations.
 `project.policy_changed` and `project.policy_overridden` (with the rules before and after) are
 recorded in the [audit log](audit-log.md). The policies are stored in the table `securitypolicy`
 and the column `project.policy_id`, created by the Alembic revision `0060`, and the overrides in
-the column `project.policy_rules`, created by the revision `0061` ([database](database.md)).
+the column `project.policy_rules`, created by the revision `0061`; the revision `0062` adds the unique index
+`ix_securitypolicy_default`, which keeps a single default policy ([database](database.md)).

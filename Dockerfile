@@ -2,8 +2,7 @@
 #
 # Image of security-review: one image, two processes sharing the database.
 #
-#   docker build -t security-review .   # SQLite and PostgreSQL (driver included)
-#   docker build --target opengrep -t security-review:opengrep .   # plus the OpenGrep engine
+#   docker build -t security-review .   # SQLite and PostgreSQL (driver included), OpenGrep
 #
 # The first argument chooses the process (scripts/docker-entrypoint.sh): `mcp` (default),
 # `controller` or `scan-engine` (optional scan engine of the controller), followed by their own
@@ -78,27 +77,18 @@ RUN --mount=type=cache,target=/root/.cache/uv \
 # https://api.github.com/repos/opengrep/opengrep/releases).
 # ---------------------------------------------------------------------------
 FROM scratch AS opengrep-amd64
-ADD --checksum=sha256:dbbe3c2058dbe600c449a8ba22ea79a1643a6660658400090d0323a8d0d31147 --chmod=0755 \
-    https://github.com/opengrep/opengrep/releases/download/v1.31.0/opengrep_manylinux_x86 /opengrep
+ADD --checksum=sha256:c5c4eaa125fb86348107e90faedee4fb8dfcd69b02eede3d035a7dd798e73a74 --chmod=0755 \
+    https://github.com/opengrep/opengrep/releases/download/v2.2.0/opengrep_linux_x86 /opengrep
 
 FROM scratch AS opengrep-arm64
-ADD --checksum=sha256:2b713a29a00237f85408b83002fc111db5b94c7fa8d263f0a93184a960655d9d --chmod=0755 \
-    https://github.com/opengrep/opengrep/releases/download/v1.31.0/opengrep_manylinux_aarch64 /opengrep
+ADD --checksum=sha256:135a399a546e555f386dec49fd66ccd4a569245d0e304b0109974c98d97470ca --chmod=0755 \
+    https://github.com/opengrep/opengrep/releases/download/v2.2.0/opengrep_linux_aarch64 /opengrep
 
-# Only the stage of the target architecture is built. The release binary is a self-extracting
-# launcher (~46 MB) that unpacks its bundle (~250 MB) in $XDG_CACHE_HOME at its first run:
-# extracted once here, read-only, so that a scan neither extracts it again nor can alter it.
-# Only the bundle goes into the image, its opengrep.bin runs without the launcher. A separate
+# Only the stage of the target architecture is built. Since OpenGrep 2, the release binary is a
+# single statically linked executable (no Python, nothing extracted at its first run). A separate
 # stage: the layer copied from it into the image does not change with the application,
 # registries reuse it from one version to the next.
 FROM opengrep-${TARGETARCH} AS opengrep-binary
-
-FROM python:3.14-slim AS opengrep-bundle
-COPY --from=opengrep-binary /opengrep /tmp/opengrep
-RUN XDG_CACHE_HOME=/tmp/cache HOME=/tmp /tmp/opengrep --version \
-    && mv /tmp/cache/opengrep/v* /opt/opengrep \
-    && chmod -R a-w,a+rX /opt/opengrep \
-    && /opt/opengrep/opengrep.bin --version
 
 # ---------------------------------------------------------------------------
 # Runtime stage: no build tools, no sources, non-root user
@@ -113,6 +103,11 @@ RUN groupadd --system --gid 10001 secreview \
        --shell /usr/sbin/nologin secreview \
     && mkdir -p /var/lib/secreview \
     && chown secreview:secreview /var/lib/secreview
+
+# OpenGrep engine of the controller and of the scan engines, disabled by default
+# (SECREVIEW_OPENGREP_ENABLED): executable owned by root, read-only for the service user. Copied
+# before the application, its layer is reused from one version to the next.
+COPY --from=opengrep-binary --chown=root:root --chmod=0555 /opengrep /usr/local/bin/opengrep
 
 # Same path as in the build stage: the venv scripts reference it
 COPY --from=builder /app/.venv /app/.venv
@@ -155,18 +150,15 @@ ENTRYPOINT ["docker-entrypoint"]
 CMD ["mcp"]
 
 # ---------------------------------------------------------------------------
-# Image with the OpenGrep engine of the controller (target "opengrep", "-opengrep" tags):
-# extracted bundle owned by root, read-only, linked as /usr/local/bin/opengrep
+# Deprecated "-opengrep" tags (target "opengrep"), until the next major version: the same image
+# with OpenGrep enabled, as the former variant that alone shipped it. Same layers, nothing more
+# to store or pull.
 # ---------------------------------------------------------------------------
 FROM runtime AS opengrep
 
-COPY --from=opengrep-bundle /opt/opengrep /opt/opengrep
-USER root
-RUN ln -s /opt/opengrep/opengrep.bin /usr/local/bin/opengrep
-USER secreview
 ENV SECREVIEW_OPENGREP_ENABLED=true
 
 # ---------------------------------------------------------------------------
-# Default image (last stage): without OpenGrep
+# Default image (last stage): OpenGrep shipped, disabled
 # ---------------------------------------------------------------------------
 FROM runtime

@@ -4086,6 +4086,11 @@ def test_ide_routes_read_the_open_findings_of_a_branch_and_scan_without_saving(
     assert scan.status_code == 200, scan.text
     assert scan.json()["matches_count"] >= 1 and scan.json()["saved_report"] is None
     assert len(services.list_reports(project="shop-api")) == reports
+    # Without fail_on, the threshold of the gate: here the findings to fix of the projects
+    # without a policy
+    app_settings.set_fix_min_severity("medium", "admin")
+    scan = secured.post("/api/v1/ide/scan", json=body, headers=auth("admin"))
+    assert scan.json()["fail_on"] == "medium"
     # Never an mcp nor a ci token
     for role in ("mcp", "ci", "metrics"):
         refused = secured.post("/api/v1/ide/scan", json=body, headers=auth(role))

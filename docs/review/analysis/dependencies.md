@@ -72,6 +72,11 @@ security-review-controller advisories import Maven.zip --ecosystem Maven   # opt
 security-review-controller advisories status
 ```
 
+An advisory withdrawn by its publisher (`withdrawn` field of the OSV record, for example an issue
+that turned out not to be a vulnerability) is not imported, and an import deletes it from the
+database when a previous one stored it: the counter `withdrawn` of the result gives how many were
+deleted. The automatic update below does the same.
+
 ### Automatic update by the Controller server
 
 Once turned on, `security-review-controller serve` downloads the `all.zip` export of every

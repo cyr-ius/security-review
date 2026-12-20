@@ -574,9 +574,9 @@ class Settings(BaseSettings):
     max_scan_files: int = Field(default=10_000, ge=1)
     max_scan_file_chars: int = Field(default=1_048_576, ge=1)
 
-    # Controller only: OpenGrep engine for whole-codebase scans, disabled by default (a PyPI
-    # installation has no OpenGrep executable) and enabled by the "-opengrep" Docker image that
-    # ships it; skipped while no rule is installed. Rules are managed separately from the
+    # Controller only: OpenGrep engine for whole-codebase scans, disabled by default to keep the
+    # memory low (a PyPI installation has no OpenGrep executable; the Docker image ships it,
+    # disabled); skipped while no rule is installed. Rules are managed separately from the
     # built-in TOML rules and are never downloaded implicitly.
     opengrep_enabled: bool = False
     opengrep_binary: str = "/usr/local/bin/opengrep"
@@ -601,6 +601,16 @@ class Settings(BaseSettings):
     # fewer false positives when a helper returns a constant, more findings when it passes the
     # request value on. Disable it for an older OpenGrep executable that lacks the option.
     opengrep_taint_intrafile: bool = True
+    # Follow taint from one file to another in a codebase scan (--enable-interfile of OpenGrep),
+    # never in a scan_code fragment (one file): only for the taint rules whose options set
+    # taint_interfile (every default taint rule). Disabled by default: on a codebase, a scan
+    # takes about 2 to 4 times longer and twice the memory. Depth of the chains of calls
+    # followed (--interfile-depth, which also bounds the depth a rule asks for) and time of the
+    # interfile analysis of one rule (--interfile-timeout), within
+    # SECREVIEW_OPENGREP_TIMEOUT_SECONDS
+    opengrep_interfile: bool = False
+    opengrep_interfile_depth: int = Field(default=3, ge=1, le=10)
+    opengrep_interfile_timeout_seconds: int = Field(default=300, ge=1, le=7200)
     # MCP server: OpenGrep rules proposed by agents (propose_opengrep_rule) and waiting for a
     # person at the same time; a new proposal is refused beyond
     opengrep_max_pending_proposals: int = Field(default=100, ge=1, le=10_000)

@@ -66,7 +66,7 @@ vulnérabilité.
     security-review-scan-engine --host 0.0.0.0 --port 8000
     ```
 
-    Avec l'image : `docker run ... ghcr.io/cyr-ius/security-review:latest-opengrep scan-engine` ;
+    Avec l'image : `docker run -e SECREVIEW_OPENGREP_ENABLED=true ... ghcr.io/cyr-ius/security-review:latest scan-engine` ;
     avec Compose : le fichier [`examples/docker/docker-compose.scan-engines.yml`](https://github.com/cyr-ius/security-review/blob/{{ release_tag }}/examples/docker/docker-compose.scan-engines.yml), le déploiement
     complet avec deux moteurs (voir [Docker](../deployment/docker.md#moteurs-de-scan)) ;
     sur Kubernetes : [`examples/kubernetes/scan-engine.yaml`](https://github.com/cyr-ius/security-review/blob/{{ release_tag }}/examples/kubernetes/scan-engine.yaml) (deux réplicas, Deployment et
@@ -74,9 +74,10 @@ vulnérabilité.
     [Kubernetes](../deployment/kubernetes.md#moteurs-de-scan)).
 
 4. Les moteurs prennent les règles OpenGrep dans la base du serveur Controller : les règles par
-   défaut y sont installées à son démarrage, quelle que soit son image. Lancez-le avec l'**image
-   `-opengrep`**, de la même version que les moteurs, pour créer ou modifier des règles OpenGrep
-   dans l'interface web (elles sont d'abord validées avec OpenGrep).
+   défaut y sont installées à son démarrage. Lancez-le avec la même version que les moteurs ; son
+   image valide les règles OpenGrep créées ou modifiées dans l'interface web, OpenGrep activé ou
+   non. Activez-y aussi OpenGrep (`SECREVIEW_OPENGREP_ENABLED=true`) pour les scans qu'il exécute
+   quand aucun moteur ne répond.
 
 Un moteur refuse de démarrer sans le secret ou sans `SECREVIEW_CONTROLLER_URL`. `SECREVIEW_PUBLIC_URL`, si elle est définie sur un moteur, l'emporte
 sur `SECREVIEW_CONTROLLER_URL`.

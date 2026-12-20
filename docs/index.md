@@ -72,12 +72,14 @@ The documentation follows the order of a set-up. **Getting started**, **Security
 | SARIF, trends, audit log, Prometheus | [SARIF export](advanced/reports/sarif.md), [Trend report](advanced/architecture/ci.md#trend-report), [Audit log](usage/audit-metrics.md), [Prometheus metrics](reference/metrics.md) |
 
 !!! warning "What the static analysis covers"
-    With the [OpenGrep engine](review/analysis/opengrep.md) (`-opengrep` image), Security Review
+    With the [OpenGrep engine](review/analysis/opengrep.md) (shipped in the Docker image, enabled by
+    `SECREVIEW_OPENGREP_ENABLED`), Security Review
     runs a **static analysis (SAST)** that follows the data flow within a file, across its
     functions: 264 rules, 164
     of them taint rules, on Java, Kotlin, Python, JavaScript/TypeScript, C#, Go, Rust, PHP and Ruby,
     [measured on the OWASP Benchmark](reference/detection-benchmark.md). Without it, the pattern
     scan only produces **leads**, with false positives. Neither follows a flow from one file to
-    another, nor sees business logic or a missing check: that remains the work of the AI review
+    another (unless the optional [cross-file analysis](review/analysis/opengrep.md#cross-file-analysis)
+    is enabled), nor sees business logic or a missing check: that remains the work of the AI review
     and of a human reviewer. It is not a full SCA analysis either. See
     [Security and limits](reference/security.md).

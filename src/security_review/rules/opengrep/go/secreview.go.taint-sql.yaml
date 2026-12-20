@@ -15,6 +15,8 @@ rules:
       source: Security Review
       license: Apache-2.0
     mode: taint
+    options:
+      taint_interfile: true
     pattern-sources:
       - pattern-either:
           - pattern: "($REQ : *http.Request).FormValue(...)"
@@ -80,13 +82,23 @@ rules:
               - pattern: $DB.ExecContext($CTX, $QUERY, ...)
               - pattern: $DB.PrepareContext($CTX, $QUERY)
               - pattern: $DB.Raw($QUERY, ...)
-              - pattern: $DB.Select($DEST, $QUERY, ...)
-              - pattern: $DB.Get($DEST, $QUERY, ...)
+              # sqlx reads into a destination pointer: Get(&dest, query); a cache or Redis
+              # Get(key, ...) and a generic ORM Get[T](ctx, cond) are not SQL text
+              - pattern: $DB.Select(&$DEST, $QUERY, ...)
+              - pattern: $DB.Get(&$DEST, $QUERY, ...)
           # c.Query("name") reads the request (a source), it does not run SQL
           - pattern-not: "($CTX : *gin.Context).$METHOD(...)"
           - pattern-not: "($CTX : *fiber.Ctx).$METHOD(...)"
           - pattern-not: "($CTX : fiber.Ctx).$METHOD(...)"
           - focus-metavariable: $QUERY
+          # The context of a wrapper such as Exec(ctx, "... ?", id) is not the query, and a
+          # condition built as a literal (builder.Eq{"id": id}) is sent as bound parameters
+          - metavariable-pattern:
+              metavariable: $QUERY
+              patterns:
+                - pattern-not: ctx
+                - pattern-not: "($CTX : context.Context)"
+                - pattern-not: $TYPE{...}
     pattern-sanitizers:
       - pattern-either:
           - pattern: strconv.Atoi(...)

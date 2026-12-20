@@ -26,9 +26,9 @@
 # existing deployment, with the same .env plus SECREVIEW_SCAN_ENGINE_TOKEN, and it keeps the
 # database (secreview-pg volume).
 #
-# Pull the images together: the controller and the engines use the -opengrep image, the MCP
-# server the other one, and all of them must be the same version (pin X.Y.Z and X.Y.Z-opengrep in
-# production).
+# Pull the image once: every service runs the same version (pin X.Y.Z in production). The
+# image ships OpenGrep, disabled by default: enabled here for the engines and for the controller,
+# which scans in their place when none answers.
 #
 # The OpenGrep rules are stored in the database: the engines download them from the controller
 # before each scan, and the controller validates with OpenGrep the rules created or edited on the
@@ -68,11 +68,13 @@ services:
       - no-new-privileges:true
 
   controller:
-    # The -opengrep image validates the OpenGrep rules created or edited in the web interface
-    image: ghcr.io/cyr-ius/security-review:latest-opengrep
+    image: ghcr.io/cyr-ius/security-review:latest
     restart: unless-stopped
     command: ["controller"]
     environment:
+      # OpenGrep of the image, for the scans it runs when no engine answers (the rules created or
+      # edited in the web interface are validated with it, enabled or not)
+      SECREVIEW_OPENGREP_ENABLED: "true"
       SECREVIEW_DATABASE_URL: postgresql+psycopg2://secreview:${POSTGRES_PASSWORD}@db:5432/secreview
       # Signs the web sessions: keep the same value, or every session ends at restart
       SECREVIEW_SECRET_KEY: ${SECREVIEW_SECRET_KEY:?set SECREVIEW_SECRET_KEY in .env}
@@ -139,13 +141,14 @@ services:
       - no-new-privileges:true
 
   scan-engine:
-    # The -opengrep image ships OpenGrep and enables it (SECREVIEW_OPENGREP_ENABLED)
-    image: ghcr.io/cyr-ius/security-review:latest-opengrep
+    image: ghcr.io/cyr-ius/security-review:latest
     command: ["scan-engine"]
     restart: unless-stopped
     deploy:
       replicas: 2
     environment:
+      # OpenGrep, shipped in the image and disabled by default
+      SECREVIEW_OPENGREP_ENABLED: "true"
       SECREVIEW_SCAN_ENGINE_TOKEN: ${SECREVIEW_SCAN_ENGINE_TOKEN:?set SECREVIEW_SCAN_ENGINE_TOKEN in .env}
       # Internal address of the controller, where the engine enrolls and reads the rules
       SECREVIEW_CONTROLLER_URL: http://controller:8000

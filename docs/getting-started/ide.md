@@ -181,8 +181,10 @@ review once per session. It is read with the OAuth sign-in only.
   to its page. In the Security Review view, the tooltip of a finding gives the same card, and
   **Show details** (VS Code) or the details panel (IntelliJ) shows it for a finding without a
   local file, such as a dependency. It needs `security-review-ci` 14.5.0 or later.
-- **Quick fixes** (light bulb) on a finding: **Ignore ... with a justification**, **Open in
-  Security Review** and **Fix with the agent** (also on a finding of the view).
+- **Quick fixes** (light bulb) on a finding: **Ignore <rule> with a justification**, **Open
+  <rule> in Security Review** and **Fix <rule> with the agent** (also on a finding of the view).
+  Each one names the rule of its finding, so the light bulb of a line with several findings tells
+  them apart.
 - **Fix with the agent**: hands the finding to your coding agent (`reviewAgent`; IntelliJ: the
   clipboard). The agent reads it with `get_security_report`, explains it and proposes a minimal fix
   of the code, which you accept or not. The request only holds the ids of the finding and of its

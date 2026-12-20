@@ -80,21 +80,23 @@ def test_scan_files_executes_with_private_workspace_and_parses_json(tmp_path, mo
         opengrep_fragment_max_memory_mb=256,
         opengrep_max_concurrent_fragment_scans=1,
         opengrep_taint_intrafile=True,
+        opengrep_interfile=False,
+        opengrep_interfile_depth=4,
+        opengrep_interfile_timeout_seconds=60,
         max_scan_file_chars=1000,
     )
     monkeypatch.setattr(opengrep, "get_settings", lambda: settings)
     monkeypatch.setattr(opengrep.shutil, "which", lambda _: str(binary))
-    monkeypatch.setenv("XDG_CACHE_HOME", "/opt/opengrep/cache")
+    monkeypatch.setenv("XDG_CACHE_HOME", "/home/secreview/.cache")
     monkeypatch.setenv("SECREVIEW_DATABASE_URL", "postgresql://user:secret@db/secreview")
 
     def fake_run(command, **kwargs):
         workspace = Path(kwargs["cwd"])
         assert (workspace / "app.py").is_file()
-        # Private HOME, the bundle cache of the image and a UTF-8 locale (a rule with an accent
-        # fails every scan under ASCII); nothing else of the controller
+        # Private HOME and a UTF-8 locale (a rule with an accent fails every scan under ASCII);
+        # nothing else of the controller
         env = kwargs["env"]
-        assert set(env) == {"PATH", "HOME", "NO_COLOR", "LANG", "LC_ALL", "XDG_CACHE_HOME"}
-        assert env["XDG_CACHE_HOME"] == "/opt/opengrep/cache"
+        assert set(env) == {"PATH", "HOME", "NO_COLOR", "LANG", "LC_ALL"}
         assert env["LC_ALL"] == env["LANG"] == "C.UTF-8"
         assert command[1:4] == ["scan", "--json", "--config"]
         # A scan_code fragment is one small file: one core and its own memory limit, so that
@@ -103,7 +105,13 @@ def test_scan_files_executes_with_private_workspace_and_parses_json(tmp_path, mo
         assert command[5:9] == ["--jobs", *limits]
         # Inter-procedural taint within a file, unless disabled (older executables lack it)
         intrafile = ["--taint-intrafile"] if settings.opengrep_taint_intrafile else []
-        assert command[9:] == [*intrafile, str(workspace)]
+        # Taint from one file to another in a codebase scan only, always with a bounded depth
+        interfile = (
+            ["--enable-interfile", "--interfile-depth", "4", "--interfile-timeout", "60"]
+            if settings.opengrep_interfile and not fragment
+            else []
+        )
+        assert command[9:] == [*intrafile, *interfile, str(workspace)]
         payload = {
             "results": [
                 {
@@ -131,6 +139,32 @@ def test_scan_files_executes_with_private_workspace_and_parses_json(tmp_path, mo
     assert result["app.py"][0]["severity"] == "medium"
     settings.opengrep_taint_intrafile = False
     assert opengrep.scan_files([("app.py", "run(command)\n")], rules_dir=rules)["app.py"]
+    settings.opengrep_interfile = True
+    assert opengrep.scan_files([("app.py", "run(command)\n")], rules_dir=rules)["app.py"]
+    fragment = True
+    assert opengrep.scan_files([("app.py", "run(command)\n")], fragment=True, rules_dir=rules)
+
+
+def test_interfile_warnings_report_files_left_out_of_the_graph_without_paths(caplog):
+    """A file outside the interfile graph loses its taint rules: warned, counted, no path."""
+    payload = {
+        "errors": [
+            {"message": "SemgrepWarning:\n rule a: the interfile search stopped at depth 3"},
+            {
+                "message": "SemgrepWarning:\n 406 TypeScript targets under /src/secret-app absent "
+                "from the interfile graph: /src/secret-app/a.ts and 396 more; their interfile "
+                "taint rules did not run on them"
+            },
+            {"message": "Syntax error at line /src/secret-app/b.ts:3"},
+        ]
+    }
+    with caplog.at_level("INFO", logger="security_review"):
+        opengrep._log_interfile_warnings(payload)
+    assert [(r.levelname, r.getMessage()[:60]) for r in caplog.records] == [
+        ("INFO", "OpenGrep interfile analysis was incomplete for 1 rule(s)"),
+        ("WARNING", "OpenGrep interfile taint rules did not run on 406 TypeScript"),
+    ]
+    assert "secret-app" not in caplog.text
 
 
 def test_scan_files_rejects_nonzero_exit_and_busy_engine(tmp_path, monkeypatch):
@@ -150,6 +184,7 @@ def test_scan_files_rejects_nonzero_exit_and_busy_engine(tmp_path, monkeypatch):
         opengrep_max_memory_mb=0,
         opengrep_fragment_max_memory_mb=0,
         opengrep_taint_intrafile=False,
+        opengrep_interfile=False,
     )
     monkeypatch.setattr(opengrep, "get_settings", lambda: settings)
     monkeypatch.setattr(opengrep.shutil, "which", lambda _: str(binary))
@@ -246,9 +281,14 @@ def test_scan_files_reports_the_rule_id_without_the_rules_directory(tmp_path, mo
         opengrep_rules_dir=str(rules),
         opengrep_timeout_seconds=120,
         opengrep_max_concurrent_scans=1,
+        opengrep_max_concurrent_fragment_scans=1,
+        opengrep_fragment_max_memory_mb=0,
         opengrep_jobs=1,
         opengrep_max_memory_mb=0,
         opengrep_taint_intrafile=True,
+        opengrep_interfile=False,
+        opengrep_interfile_depth=3,
+        opengrep_interfile_timeout_seconds=60,
     )
     monkeypatch.setattr(opengrep, "get_settings", lambda: settings)
     source = (
@@ -261,6 +301,27 @@ def test_scan_files_reports_the_rule_id_without_the_rules_directory(tmp_path, mo
         "OPENGREP:secreview.python.taint-sql"
     ]
     assert result["app.py"][0]["cwe"] == "CWE-89"
+    # The request value reaches the query in another file: found by a codebase scan with
+    # SECREVIEW_OPENGREP_INTERFILE only, never by a fragment (one file)
+    split = [
+        (
+            "views.py",
+            "from flask import request\nfrom db import find\n"
+            "def users():\n    return find(request.args['n'])\n",
+        ),
+        (
+            "db.py",
+            "def find(name):\n"
+            '    get_cursor().execute("SELECT * FROM users WHERE name = \'" + name + "\'")\n',
+        ),
+    ]
+    assert opengrep.scan_files(split, rules_dir=rules) == {}
+    settings.opengrep_interfile = True
+    assert opengrep.scan_files(split, fragment=True, rules_dir=rules) == {}
+    found = opengrep.scan_files(split, rules_dir=rules)
+    assert [(f["rule_id"], f["line"]) for f in found["db.py"]] == [
+        ("OPENGREP:secreview.python.taint-sql", 2)
+    ]
 
 
 def test_the_controller_scans_with_a_copy_of_the_rules_of_the_database(

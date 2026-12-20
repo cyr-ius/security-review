@@ -441,8 +441,9 @@ def test_code_actions_insert_ignore_comment_and_open_finding(tmp_path, name, lin
     (edit,) = actions[0]["edit"]["changes"][uri]
     assert edit["newText"] == expected
     assert edit["range"]["start"] == {"line": 0, "character": len(line)}
+    assert actions[1]["title"] == "Open PY-012 in Security Review"
     assert actions[1]["command"] == {
-        "title": "Open in Security Review",
+        "title": "Open PY-012 in Security Review",
         "command": "secreview.openFinding",
         "arguments": [7],
     }

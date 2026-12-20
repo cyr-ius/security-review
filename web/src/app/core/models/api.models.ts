@@ -841,7 +841,8 @@ export interface ProjectSummary {
   gate_blocking_findings: number;
   /** Name of the policy that judges the gate (null: the threshold gate_fail_on). */
   gate_policy: string | null;
-  /** Threshold of a project without a policy: the findings to fix of those projects, else high. */
+  /** Severity threshold of the gate: the findings to fix of its policy, else of the projects
+   * without a policy (else high); null: the rules of the policy alone. */
   gate_fail_on: Severity | null;
 }
 
@@ -1638,12 +1639,20 @@ export interface FallbackFixSeverity {
 }
 
 /** GET /api/v1/policies: the risk a project may carry before its gate fails. */
+/** A severity of a dimension that never fails the gate of a policy (a warning). */
+export interface UnblockedSeverity {
+  dimension: 'code' | 'dependencies';
+  severity: 'critical' | 'high';
+}
+
 export interface SecurityPolicy {
   id: number;
   name: string;
   description: string;
   is_default: boolean;
   rules: PolicyRules;
+  /** Critical or high findings this policy lets stay open without failing its gate. */
+  unblocked: UnblockedSeverity[];
   projects: string[];
   created_at: string;
   created_by: string | null;

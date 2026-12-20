@@ -45,8 +45,13 @@ repository is due), follow their `next_steps`."""
 _REPORT_REQUIRED = """\
 Saving the report is **required**: the review is not done until `save_security_report` has \
 returned a report id. Save it even when nothing was found, and before you end your turn or \
-tell the user that the review or the task is complete. Pass `branch` and `commit_sha` when \
-you know them (for example from git). If the call fails, fix the arguments and call it again; \
+tell the user that the review or the task is complete. For a repository review, determine the \
+Git context before saving: run `git branch --show-current` (or `git symbolic-ref --short HEAD`) \
+and `git rev-parse HEAD`. Pass the branch to `branch` unless HEAD is detached, and pass the \
+full commit id to `commit_sha`; do not guess or reuse metadata from another repository or \
+checkout. \
+If Git metadata cannot be obtained, say so explicitly and omit only the unavailable field. \
+If the call fails, fix the arguments and call it again; \
 if it still fails, tell the user clearly that the report was NOT saved. Give the user the \
 report id."""
 
@@ -399,9 +404,14 @@ contain the exact resolved versions, including transitive dependencies.
 `deps`, and run the command it gives at the root of the repository: it finds the dependency \
 files, sends them to the Controller server exactly as they are (without you reading them nor \
 the size limit of a tool call) and saves the scan; keep the `review_group` it returns for the \
-report. If that tool is not available or fails, \
+report. Determine `branch` with `git branch --show-current` (or `git symbolic-ref --short HEAD`) \
+and `commit_sha` with `git rev-parse HEAD` before running the command, then add \
+`--branch <branch>` and `--commit <commit_sha>` to the `security-review-ci` command when \
+available (do not guess detached or unavailable metadata). Pass the same values to \
+`save_security_report`. If that tool is not available or fails, \
 and `security-review-ci` is set up (`SECREVIEW_CONTROLLER_URL` and a personal ci token in \
-`SECREVIEW_CI_TOKEN`), run `security-review-ci scan-deps . --project <name> --format json`. \
+`SECREVIEW_CI_TOKEN`), run `security-review-ci scan-deps . --project <name> --format json` with \
+the determined `--branch` and `--commit` options when available. \
 Otherwise call the `scan_dependencies` tool for each file with its content and its file name.
 3. Read `vulnerability_check` first. If it is not `performed`, say clearly that vulnerable \
 versions could NOT be checked: never report "no vulnerability" in that case.
@@ -420,7 +430,8 @@ that exist on public registries (dependency confusion), abandoned or typosquatte
 ## Deliverable
 Reply with a short summary and the findings, then call `save_security_report` once with \
 `review_type` `dependency-review`, and the `review_group` of `start_codebase_scan` if you \
-called it. {_AUTHOR_RULE} Pass in `checklist_results` every \
+called it. Pass the Git `branch` and `commit_sha` determined above (when available). \
+{_AUTHOR_RULE} Pass in `checklist_results` every \
 checklist item you walked through with its outcome (`ok`, `issue`, `not_applicable`, \
 `not_verifiable`). Use category `dependency`, the `advisory_id` returned by the tool (not \
 an alias) or the hygiene `rule_id` as `rule_id`, `CWE-1395` for vulnerable components and the \
@@ -447,10 +458,15 @@ vendored dependencies and build output). Identify the languages, frameworks, ent
 shell commands, call `start_codebase_scan` with the project and run the commands it gives at \
 the root of the repository: the Controller server scans every file as it is, without you \
 reading them, and the summary lists the files and rules to verify first; keep the \
-`review_group` it returns for the report. If that tool is not \
+`review_group` it returns for the report. Before running the commands, determine `branch` with \
+`git branch --show-current` (or `git symbolic-ref --short HEAD`) and `commit_sha` with \
+`git rev-parse HEAD`. Add `--branch <branch>` and `--commit <commit_sha>` to both \
+`security-review-ci` commands when available; do not guess detached or unavailable metadata. \
+Pass the same values to `save_security_report`. If that tool is not \
 available or fails, and `security-review-ci` is set up (`SECREVIEW_CONTROLLER_URL` and a \
 personal ci token in `SECREVIEW_CI_TOKEN`), run \
-`security-review-ci scan-code . --project <name> --format summary` yourself, or ask the user \
+`security-review-ci scan-code . --project <name> --format summary` yourself with the determined \
+`--branch` and `--commit` options when available, or ask the user \
 to run it and paste the output. As a last resort, call `scan_code` file by file on the files \
 you read. A match is a lead, not a finding: confirm each one by reading the surrounding code.
 3. **Prioritize.** Read first what an attacker can reach: entry points, authentication and \
@@ -479,6 +495,7 @@ files and areas reviewed, and those NOT reviewed.
 `review_group` of `start_codebase_scan` if you called it (it links your report to the reports \
 of the scans), and in `files_reviewed` the path of every file you actually read, relative to \
 the root of the repository: the server then lists the files with scan leads you did not read. \
+Pass the Git `branch` and `commit_sha` determined above (when available). \
 {_AUTHOR_RULE} {_COVERAGE_RULE} Put the coverage in `scope` (for example \
 "Full codebase: src/api, src/auth reviewed; src/legacy not reviewed"). {_REPORT_REQUIRED}
 3. {_RULE_PROPOSAL}

@@ -16,6 +16,7 @@ public class ReportsController : ControllerBase
 {
     private readonly AppDbContext _db;
     private readonly HttpClient _http;
+    private readonly HttpClient _backend;
     private readonly SqlConnection _connection;
 
     [HttpGet("reports")]
@@ -80,6 +81,12 @@ public class ReportsController : ControllerBase
         var body = await _http.GetStringAsync(url);
         // ok: secreview.csharp.taint-ssrf
         var status = await _http.GetStringAsync("https://api.example.com/status?q=" + Uri.EscapeDataString(url));
+        // ruleid: secreview.csharp.taint-ssrf
+        await _clientFactory.CreateClient("api").DeleteAsync(url);
+        // ruleid: secreview.csharp.taint-ssrf
+        await _backend.PostAsync(url, null);
+        // ok: secreview.csharp.taint-ssrf
+        await _basketRepository.DeleteAsync(url);
         return Ok(body + status);
     }
 

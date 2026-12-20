@@ -58,18 +58,20 @@ deprecated: still read with a warning, it takes precedence.
 
 ## Docker image
 
-The [`-opengrep` image](../../advanced/deployment/docker.md#published-images) (`latest-opengrep`,
-`X.Y.Z-opengrep`) ships a pinned OpenGrep release in `/usr/local/bin/opengrep`, checked against its
-SHA-256 digest at build time (`opengrep` target of the `Dockerfile`) and unpacked there, read-only,
-so that a scan never extracts it: use it for the Controller server. The
-[default rules](#default-rules) are installed and kept up to date at each start. The `-opengrep` image sets `SECREVIEW_OPENGREP_ENABLED=true`; the default image does not contain OpenGrep. With an installation from
-the PyPI package, install OpenGrep yourself, set `SECREVIEW_OPENGREP_ENABLED=true` and set `SECREVIEW_OPENGREP_BINARY` if it is not in
+The [Docker image](../../advanced/deployment/docker.md#published-images) ships a pinned OpenGrep
+release (2.2.0) in `/usr/local/bin/opengrep`, checked against its SHA-256 digest at build time: a
+single static executable, read-only for the service user. It is **disabled by default**, to keep
+the memory of the Controller server low: set `SECREVIEW_OPENGREP_ENABLED=true` on the Controller
+server (and on the [scan engines](../../advanced/architecture/scan-engine.md)) to run it. The
+[default rules](#default-rules) are installed and kept up to date at each start, enabled or not.
+The deprecated `-opengrep` tags are the same image with OpenGrep enabled, until the next major
+version. With an installation from the PyPI package, install OpenGrep yourself, set
+`SECREVIEW_OPENGREP_ENABLED=true` and set `SECREVIEW_OPENGREP_BINARY` if it is not in
 `/usr/local/bin`.
 
 ## Configuration
 
-The engine is disabled by default and enabled in the `-opengrep` image; set
-`SECREVIEW_OPENGREP_ENABLED=true` to turn it on elsewhere. Once enabled, it only runs once at least one YAML rule is installed:
+The engine is disabled by default; set `SECREVIEW_OPENGREP_ENABLED=true` to turn it on. Once enabled, it only runs once at least one YAML rule is installed:
 without any rule, `scan-code` runs the built-in scanner only. Environment variables of the Controller server:
 
 | Variable | Default | Description |
@@ -84,6 +86,9 @@ without any rule, `scan-code` runs the built-in scanner only. Environment variab
 | `SECREVIEW_OPENGREP_MAX_MEMORY_MB` | `2048` | Memory in MiB of one OpenGrep scan (`--max-memory`, `0`: no limit) |
 | `SECREVIEW_OPENGREP_FRAGMENT_MAX_MEMORY_MB` | `512` | Memory in MiB of one [`scan_code`](#fragment-scans-scan_code) fragment, scanned on a single core (`--max-memory`, `0`: no limit) |
 | `SECREVIEW_OPENGREP_TAINT_INTRAFILE` | `true` | Follow the data flow through the functions of a same file (`--taint-intrafile`, about 10 to 30 % longer); `false` for an older OpenGrep executable that lacks the option |
+| `SECREVIEW_OPENGREP_INTERFILE` | `false` | Follow the data flow from one file to another in a codebase scan (`--enable-interfile`, OpenGrep 2.0 or later), see [cross-file analysis](#cross-file-analysis) |
+| `SECREVIEW_OPENGREP_INTERFILE_DEPTH` | `3` | Longest chain of calls followed from one file to another (`--interfile-depth`, 1 to 10); it also bounds the `taint_interfile_depth` of every rule |
+| `SECREVIEW_OPENGREP_INTERFILE_TIMEOUT_SECONDS` | `300` | Maximum duration of the cross-file analysis of one rule (`--interfile-timeout`), within `SECREVIEW_OPENGREP_TIMEOUT_SECONDS` |
 
 The [default rules](#default-rules) are installed in the database at start-up, or by
 `security-review-controller opengrep install`; add your own rules on the
@@ -107,6 +112,40 @@ OpenGrep match takes the severity of the rule it replaces when it is higher, so 
 blocks as before. The
 OpenGrep matches of a file are kept first, so that the built-in rules never push them out of
 the 200 matches kept per file.
+
+### Cross-file analysis
+
+With `SECREVIEW_OPENGREP_INTERFILE=true`, a codebase scan (`start_codebase_scan`, `scan-code`)
+follows a value from one file to another: a request parameter read in a route, passed to a
+service, then used in a query of the data access layer. The match is reported on the dangerous
+call, in the file where it is. A [`scan_code` fragment](#fragment-scans-scan_code) and the scan of
+a file saved in the IDE hold one file: they never use it. A scan of the changed files only does
+not see the files they call: the cross-file analysis pays off on the whole repository.
+
+Only the taint rules whose options set `taint_interfile: true` are concerned: every default taint
+rule does. Add the option to your own rules to include them:
+
+```yaml
+    mode: taint
+    options:
+      taint_interfile: true
+```
+
+The cross-file analysis is disabled by default because it is costly: measured on the code of
+Security Review (450 files), a scan took 55 s and 620 MiB instead of 14 s and 290 MiB. Raise
+`SECREVIEW_OPENGREP_MAX_MEMORY_MB` and `SECREVIEW_OPENGREP_TIMEOUT_SECONDS` with it if needed.
+When the analysis of a rule stops at its depth or time limit, its matches are kept, a longer flow
+may be missed, and the Controller server logs the number of rules concerned.
+
+A file that OpenGrep leaves out of its interfile graph (a TypeScript project of its own, for
+example) is not scanned by the taint rules at all: findings that a scan without the cross-file
+analysis reports may then be missing. The Controller server logs a warning with the number of
+files concerned, per language; disable the option if it appears.
+
+Measured on open-source projects, the cross-file analysis finds few additional flows and adds
+false positives on real applications: see the
+[detection benchmark](../../reference/detection-benchmark.md#cross-file-analysis) before enabling
+it.
 
 ## Default rules
 
@@ -134,8 +173,9 @@ what a line-by-line pattern cannot see:
   acts on what its own user asks crosses no trust boundary. Nor is a value read back from the
   database, a file or a cache: a value stored by a request and used by a later one (second-order
   injection) is not followed, and is left to the review. The value is followed within a
-  file, across its functions (`SECREVIEW_OPENGREP_TAINT_INTRAFILE`), but not from one file to
-  another ([detection benchmark](../../reference/detection-benchmark.md));
+  file, across its functions (`SECREVIEW_OPENGREP_TAINT_INTRAFILE`), and from one file to
+  another only with the [cross-file analysis](#cross-file-analysis)
+  ([detection benchmark](../../reference/detection-benchmark.md));
 - **structure**: an option that is missing (an XML factory without
   `disallow-doctype-decl`, an archive extracted without a filter, an HTTP server without timeouts,
   a Dockerfile without `USER`) or a combination of arguments (CORS with any origin *and*
@@ -214,7 +254,7 @@ The Controller server manages these rules in the **OpenGrep rules** tab of the *
 database; users with `rules.manage` can create, edit, validate and delete them. Each rule holds
 exactly one OpenGrep rule, whose YAML id must match the rule identifier. Writes are validated
 with `opengrep validate` first, so creating or editing a rule needs the OpenGrep executable on
-the Controller server (`-opengrep` image); the default rules do not.
+the Controller server (shipped in the Docker image, enabled or not); the default rules do not.
 The Controller server does not download rule packs or follow remote rule sources on behalf of
 the administrator.
 

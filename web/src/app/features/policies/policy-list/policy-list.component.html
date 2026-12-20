@@ -57,6 +57,12 @@
                   @if (policy.description) {
                     <div class="small text-body-secondary">{{ policy.description }}</div>
                   }
+                  @if (policy.unblocked.length) {
+                    <div class="small text-warning-emphasis">
+                      <i class="bi bi-exclamation-triangle me-1" aria-hidden="true"></i>
+                      {{ 'policies.unblocked' | t: { items: unblocked(policy) } }}
+                    </div>
+                  }
                 </td>
                 <td class="small">{{ summary(policy.rules.code) }}</td>
                 <td class="small">{{ summary(policy.rules.dependencies) }}</td>

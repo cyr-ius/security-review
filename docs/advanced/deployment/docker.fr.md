@@ -12,13 +12,14 @@ docker pull ghcr.io/cyr-ius/security-review:latest   # or docker.io/cyrius44/sec
 | Tag | Contenu |
 |---|---|
 | `X.Y.Z`, `X.Y`, `X`, `latest` | Version `X.Y.Z` (la dernière version stable pour `latest`) |
-| `X.Y.Z-opengrep`, `X.Y-opengrep`, `X-opengrep`, `latest-opengrep` | Même version avec le [moteur OpenGrep](../../review/analysis/opengrep.md) (environ 250 Mo de plus) et ses [règles par défaut](../../review/analysis/opengrep.md#regles-par-defaut), installées au démarrage |
+| `X.Y.Z-opengrep`, `X.Y-opengrep`, `X-opengrep`, `latest-opengrep` | Déprécié : la même image avec le [moteur OpenGrep](../../review/analysis/opengrep.md) activé (`SECREVIEW_OPENGREP_ENABLED=true`), conservée jusqu'à la prochaine version majeure (ancienne variante OpenGrep) |
 | `X.Y.Z-pg`, `X.Y-pg`, `X-pg`, `latest-pg` | Dépréciés : alias de la même image, conservés jusqu'à la prochaine version majeure (ancienne variante PostgreSQL) |
 | `X.Y.ZrcN` (`a`, `b`, `rc`) | Préversion : ce tag seulement, jamais `latest` |
 
-Utilisez l'image `-opengrep` pour le serveur Controller seulement si vous exécutez des règles
-OpenGrep : le serveur MCP n'exécute jamais OpenGrep et garde l'image par défaut. Pour les construire
-localement : `docker build .` ou `docker build --target opengrep .`.
+L'image contient le [moteur OpenGrep](../../review/analysis/opengrep.md), désactivé par défaut
+pour limiter la mémoire du serveur Controller : définissez `SECREVIEW_OPENGREP_ENABLED=true` sur le
+serveur Controller (et sur les moteurs de scan) pour l'exécuter. Le serveur MCP ne l'exécute
+jamais. Pour construire l'image localement : `docker build .`.
 
 Les images portent un SBOM et une attestation de provenance (`docker buildx imagetools inspect --format '{{ json .Provenance }}' IMAGE`).
 
@@ -32,7 +33,7 @@ Le premier argument donné à l'image choisit le processus qu'elle lance :
 | `mcp ARGS…` | `security-review-mcp ARGS…` (par exemple `mcp enroll`) |
 | `controller` | Serveur Controller (`security-review-controller serve`) : API REST, interface web |
 | `controller ARGS…` | une commande du serveur Controller (par exemple `controller token list`) |
-| `scan-engine` | [moteur de scan](../architecture/scan-engine.md) facultatif (`security-review-scan-engine`), avec l'image `-opengrep` pour exécuter OpenGrep |
+| `scan-engine` | [moteur de scan](../architecture/scan-engine.md) facultatif (`security-review-scan-engine`), avec `SECREVIEW_OPENGREP_ENABLED=true` pour exécuter OpenGrep |
 
 ```bash
 docker run -d -p 127.0.0.1:8080:8000 ghcr.io/cyr-ius/security-review controller   # Controller server
@@ -154,10 +155,10 @@ est le déploiement complet, à lui seul : PostgreSQL, le serveur Controller, le
 tous les scans de code à la place du serveur Controller : ceux de `security-review-ci scan-code`
 et, comme `scan_code` est [délégué au serveur Controller](../../review/analysis/opengrep.md#scans-de-fragments-scan_code)
 par le réseau interne, ceux des agents. Ils utilisent les règles OpenGrep de sa base (les règles
-par défaut y sont installées à son démarrage). Le serveur Controller tourne sur l'image
-`-opengrep`, pour valider les règles OpenGrep créées ou modifiées dans l'interface web.
-Téléchargez-le dans un dossier vide, créez `.env` avec ses trois secrets, puis téléchargez les
-images ensemble (les services doivent avoir la même version) et démarrez :
+par défaut y sont installées à son démarrage). OpenGrep est activé sur les moteurs et sur le
+serveur Controller, qui scanne à leur place quand aucun ne répond. Téléchargez-le dans un dossier
+vide, créez `.env` avec ses trois secrets, puis téléchargez l'image (tous les services ont la même
+version) et démarrez :
 
 ```bash
 curl -fsSLO https://raw.githubusercontent.com/cyr-ius/security-review/{{ release_tag }}/examples/docker/docker-compose.scan-engines.yml

@@ -191,6 +191,9 @@ async def test_whole_repository_prompts_send_the_files_with_the_pipeline_client(
         f"security-review-ci {command}" in text
         and "personal ci token in `SECREVIEW_CI_TOKEN`" in text
     )
+    assert "`git branch --show-current`" in text
+    assert "`git rev-parse HEAD`" in text
+    assert "--branch <branch>" in text and "--commit" in text
 
 
 async def test_the_author_of_a_report_is_stored_but_never_read_back():

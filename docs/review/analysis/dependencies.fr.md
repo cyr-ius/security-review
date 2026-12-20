@@ -73,6 +73,11 @@ security-review-controller advisories import Maven.zip --ecosystem Maven   # fil
 security-review-controller advisories status
 ```
 
+Un avis retiré par son éditeur (champ `withdrawn` de l'enregistrement OSV, par exemple un problème
+qui ne s'est pas révélé être une vulnérabilité) n'est pas importé, et un import le supprime de la
+base quand un import précédent l'avait enregistré : le compteur `withdrawn` du résultat indique
+combien ont été supprimés. La mise à jour automatique ci-dessous fait de même.
+
 ### Mise à jour automatique par le serveur Controller
 
 Une fois activé, `security-review-controller serve` télécharge les exports `all.zip` de chaque

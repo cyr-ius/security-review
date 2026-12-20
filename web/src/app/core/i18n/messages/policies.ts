@@ -37,7 +37,7 @@ export const policies = defineMessages({
     'policies.unitDays': 'days',
     'policies.fixTitle': 'Findings to fix',
     'policies.fixHelp':
-      'After a review of a project of this policy, the agent fixes in the code the confirmed findings of this severity or above. Replaces the setting of the projects without a policy.',
+      'After a review of a project of this policy, the agent fixes in the code the confirmed findings of this severity or above. Any open finding of this severity or above also fails the security gate of its projects. Replaces the setting of the projects without a policy.',
     'policies.fixColumn': 'Findings to fix',
     'policies.fallbackTitle': 'Findings to fix without a policy',
     'policies.fallbackHelp':
@@ -45,6 +45,10 @@ export const policies = defineMessages({
     'policies.fallbackUnused':
       'The default policy “{policy}” applies to every project: this setting is not used. Set the findings to fix in the policy.',
     'policies.noLimit': 'No limit',
+    'policies.unblockedItem': '{dimension}: {severities}',
+    'policies.unblocked': 'Never fails the gate: {items}',
+    'policies.unblockedHelp':
+      'These open findings never fail the security gate of this policy: {items}. A policy replaces the default threshold of the gate: limit them, or set the findings to fix to this severity.',
     'policies.blocked': 'Blocked findings',
     'policies.blockedHelp':
       'An open finding that matches one of these values always fails the gate. One value per line (100 at most).',
@@ -122,7 +126,7 @@ export const policies = defineMessages({
     'policies.unitDays': 'jours',
     'policies.fixTitle': 'Findings à corriger',
     'policies.fixHelp':
-      'Après la revue d’un projet de cette politique, l’agent corrige dans le code les findings confirmés de cette sévérité ou plus. Remplace le réglage des projets sans politique.',
+      'Après la revue d’un projet de cette politique, l’agent corrige dans le code les findings confirmés de cette sévérité ou plus. Tout finding ouvert de cette sévérité ou plus fait aussi échouer la gate de sécurité de ses projets. Remplace le réglage des projets sans politique.',
     'policies.fixColumn': 'Findings à corriger',
     'policies.fallbackTitle': 'Findings à corriger sans politique',
     'policies.fallbackHelp':
@@ -130,6 +134,10 @@ export const policies = defineMessages({
     'policies.fallbackUnused':
       'La politique par défaut « {policy} » s’applique à tous les projets : ce réglage n’est pas utilisé. Réglez les findings à corriger dans la politique.',
     'policies.noLimit': 'Sans limite',
+    'policies.unblockedItem': '{dimension} : {severities}',
+    'policies.unblocked': 'Ne fait jamais échouer la gate : {items}',
+    'policies.unblockedHelp':
+      'Ces findings ouverts ne font jamais échouer la gate de sécurité de cette politique : {items}. Une politique remplace le seuil par défaut de la gate : limitez-les, ou réglez les findings à corriger sur cette sévérité.',
     'policies.blocked': 'Findings bloquants',
     'policies.blockedHelp':
       'Un finding ouvert qui correspond à l’une de ces valeurs fait toujours échouer la gate. Une valeur par ligne (100 au plus).',
@@ -209,7 +217,7 @@ export const policies = defineMessages({
     'policies.unitDays': 'días',
     'policies.fixTitle': 'Hallazgos que corregir',
     'policies.fixHelp':
-      'Tras la revisión de un proyecto de esta política, el agente corrige en el código los hallazgos confirmados de esta severidad o superior. Sustituye el ajuste de los proyectos sin política.',
+      'Tras la revisión de un proyecto de esta política, el agente corrige en el código los hallazgos confirmados de esta severidad o superior. Cualquier hallazgo abierto de esta severidad o superior también hace fallar la gate de seguridad de sus proyectos. Sustituye el ajuste de los proyectos sin política.',
     'policies.fixColumn': 'Hallazgos que corregir',
     'policies.fallbackTitle': 'Hallazgos que corregir sin política',
     'policies.fallbackHelp':
@@ -217,6 +225,10 @@ export const policies = defineMessages({
     'policies.fallbackUnused':
       'La política predeterminada «{policy}» se aplica a todos los proyectos: este ajuste no se usa. Configure los hallazgos que corregir en la política.',
     'policies.noLimit': 'Sin límite',
+    'policies.unblockedItem': '{dimension}: {severities}',
+    'policies.unblocked': 'Nunca hace fallar la gate: {items}',
+    'policies.unblockedHelp':
+      'Estos hallazgos abiertos nunca hacen fallar la gate de seguridad de esta política: {items}. Una política sustituye el umbral por defecto de la gate: límitelos o ajuste los hallazgos que corregir a esta severidad.',
     'policies.blocked': 'Hallazgos bloqueantes',
     'policies.blockedHelp':
       'Un hallazgo abierto que coincide con uno de estos valores siempre hace fallar la gate. Un valor por línea (100 como máximo).',

@@ -119,10 +119,11 @@ Pour aller plus loin : [mise en service du serveur](https://cyr-ius.github.io/se
 
 ## Limites
 
-Avec OpenGrep (image Docker `-opengrep`), le scan suit le flux de données dans un fichier
-([résultats sur l'OWASP Benchmark](https://cyr-ius.github.io/security-review/fr/reference/detection-benchmark/)) ;
-sans lui, le scan par motifs ne donne que des pistes. Aucun des deux ne
-suit un flux d'un fichier à l'autre : la revue par l'IA couvre le
+Avec OpenGrep (fourni dans l'image Docker, activé par `SECREVIEW_OPENGREP_ENABLED`), le scan
+suit le flux de données dans un fichier
+([résultats sur l'OWASP Benchmark](https://cyr-ius.github.io/security-review/fr/reference/detection-benchmark/)),
+et en option d'un fichier à l'autre ; sans lui, le scan par motifs ne donne que des pistes. La
+revue par l'IA couvre le
 reste. Voir
 [sécurité et limites](https://cyr-ius.github.io/security-review/fr/reference/security/).
 

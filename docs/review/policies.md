@@ -56,7 +56,10 @@ high findings.
 
 A policy also sets the [findings to fix](../reference/prompts-tools.md#findings-to-fix): after a
 review of one of its projects, the agent fixes in the code the confirmed findings of that
-severity or above (`fix_min_severity` in the rules; empty: no instruction). It replaces, for its
+severity or above (`fix_min_severity` in the rules; empty: no instruction). An open finding of
+that severity or above also fails the [gate](gate.md) of its projects, whatever the limits of the
+policy: a policy that limits neither `critical` nor `high` still blocks them when its findings
+to fix are `high`. It replaces, for its
 projects, the setting of the projects without a policy, chosen in the **Findings to fix without
 a policy** card of the **Security policies** page (or `SECREVIEW_FIX_MIN_SEVERITY`). That
 setting is also the threshold of the [gate](gate.md) of the projects without a policy: an open
@@ -68,8 +71,10 @@ default policy; `request_project` gives that of the policy of the project.
 ## Policy of a project
 
 The gate of a project applies its own policy, else the **default** policy. Without any policy,
-the gate keeps its threshold `high`: a policy **replaces** that default threshold. Deleting a
-policy sends its projects back to the default policy. A project may also have its policy
+the gate keeps its threshold `high`: a policy **replaces** that default threshold. The
+**Security policies** page and its editor therefore warn about a policy that lets critical or
+high findings stay open: limited neither by `max_open` nor by `max_age_days`, nor covered by its
+findings to fix. Deleting a policy sends its projects back to the default policy. A project may also have its policy
 [overridden for itself alone](../usage/projects.md#security-policy): those rules then judge its
 gate and set its findings to fix.
 

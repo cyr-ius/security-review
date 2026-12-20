@@ -383,7 +383,8 @@
 
 - The pattern scan produces leads and false positives. With the
   [OpenGrep engine](../review/analysis/opengrep.md), the scan is a static analysis (SAST) that
-  follows the data flow within a file, across its functions, but not from one file to another
+  follows the data flow within a file, across its functions, and from one file to another only
+  with the optional [cross-file analysis](../review/analysis/opengrep.md#cross-file-analysis)
   ([measured on the OWASP Benchmark](detection-benchmark.md)). Neither replaces a
   full SCA analysis (no transitive resolution of the manifests, database to keep up to date) nor
   a human review.

@@ -3,7 +3,7 @@
 La capacité du scan à détecter des vulnérabilités, mesurée sur
 l'[OWASP Benchmark](https://owasp.org/www-project-benchmark/), et ce que cette mesure ne dit pas.
 Elle porte sur un scan du code complet par le serveur Controller avec le
-[moteur OpenGrep](../review/analysis/opengrep.md) activé (image `-opengrep`), où les deux moteurs
+[moteur OpenGrep](../review/analysis/opengrep.md) activé (`SECREVIEW_OPENGREP_ENABLED=true`), où les deux moteurs
 tournent : les règles par motifs intégrées et les règles OpenGrep par défaut.
 
 ## Ce qu'est le scan
@@ -11,12 +11,14 @@ tournent : les règles par motifs intégrées et les règles OpenGrep par défau
 | Moteur | Analyse | Rôle |
 |---|---|---|
 | [Règles intégrées](../review/rules.md) (toujours actives) | Motifs ligne par ligne (expressions régulières) | Pistes : algorithmes faibles, appels risqués, secrets, configuration. Larges, avec des faux positifs |
-| [Règles OpenGrep](../review/analysis/opengrep.md#regles-par-defaut) (image `-opengrep`) | Arbre syntaxique, et flux de données pour les 77 règles de propagation (taint) | Analyse statique (SAST) : une valeur lue dans la requête est suivie jusqu'à un appel dangereux, un assainissement en chemin l'arrête |
+| [Règles OpenGrep](../review/analysis/opengrep.md#regles-par-defaut) (`SECREVIEW_OPENGREP_ENABLED=true`) | Arbre syntaxique, et flux de données pour les 77 règles de propagation (taint) | Analyse statique (SAST) : une valeur lue dans la requête est suivie jusqu'à un appel dangereux, un assainissement en chemin l'arrête |
 
 L'analyse de propagation suit une valeur **dans un fichier** : à travers les variables, la
 construction de chaînes, les listes et les dictionnaires, et à travers les fonctions du fichier
 (`--taint-intrafile`, `SECREVIEW_OPENGREP_TAINT_INTRAFILE`). Elle ne suit pas une valeur d'un
-fichier à l'autre (contrôleur, puis service, puis couche d'accès aux données). La revue par l'IA, guidée par les
+fichier à l'autre (contrôleur, puis service, puis couche d'accès aux données), sauf avec
+l'[analyse entre fichiers](../review/analysis/opengrep.md#analyse-entre-fichiers), mesurée
+[à part](#analyse-entre-fichiers). La revue par l'IA, guidée par les
 [checklists](../review/checklists.md), et une relecture humaine couvrent ces flux, la logique
 métier et les contrôles absents (autorisation, par exemple).
 
@@ -167,6 +169,37 @@ un chemin, redirections vers une URL construite par l'application (`$page->getUr
 `redirect_to @post`, `user_path(params[:id])`, chemin relatif), `or()` d'Active Record et
 enregistrements trouvés par `find_by`. Un flux qui traverse plusieurs fichiers reste manqué : DVWA
 construit son XSS dans un fichier et l'affiche depuis un autre.
+
+### Analyse entre fichiers
+
+Chaque projet du corpus a été scanné deux fois avec les règles OpenGrep par défaut, sans puis avec
+l'[analyse entre fichiers](../review/analysis/opengrep.md#analyse-entre-fichiers)
+(`--enable-interfile --interfile-depth 3`, `--taint-intrafile` dans les deux passes, 2 jobs) :
+
+| Projet | Alertes ajoutées | Dont réelles | Durée | Mémoire maximale |
+|---|---|---|---|---|
+| RailsGoat | 2 | 2 (commande et chemin dans un modèle appelé par un contrôleur) | 3 → 10 s | 259 → 319 Mio |
+| WebGoat | 4 | 1 ou 2 (un nom d'utilisateur concaténé dans du SQL, validé en entrée) | 25 → 134 s | 528 → 986 Mio |
+| OWASP Juice Shop | 7 | Injections de journal mineures | 15 → 67 s | 525 → 767 Mio |
+| DVWA, PyGoat, Spring PetClinic, Flask | 0 | | × 2 à 3 | + 10 à 25 % |
+| eShopOnWeb | 2 | Injections de journal mineures | × 2 | + 20 % |
+| Lobsters | 1 | 0 | × 3,5 | + 55 % |
+| BookStack | 24 | 0 dans l'échantillon | 14 → 48 s | 286 → 897 Mio |
+| Django | 7 | 0 | 27 → 96 s | 311 → 855 Mio |
+| Gitea | 5 à 37 | Pistes (identifiant de session utilisé dans un chemin de fichier) | 43 → 96 à 158 s | 300 Mio → 1,9 à 2,6 Gio |
+
+Mesuré le 2026-12-20 avec OpenGrep 2.2.0, après les corrections ci-dessous. Pour Gitea, les valeurs basses viennent des fichiers
+qu'envoie `scan-code` (fichiers source uniquement : sans `go.mod`, les appels entre paquets Go ne
+sont pas résolus), les hautes du dépôt complet. Juice Shop est mesuré sur les fichiers qu'envoie
+`scan-code` : sur le dépôt complet, son `tsconfig.json` laisse 406 fichiers hors du graphe entre
+fichiers, et 9 injections SQL et NoSQL réelles trouvées sans l'analyse entre fichiers sont perdues.
+
+Peu de flux traversent les fichiers par de simples appels de fonction : DVWA construit son XSS dans
+un fichier qu'un autre inclut, ce que l'analyse ne suit pas. Deux faux positifs révélés sur ce
+corpus sont corrigés et couverts par un test : une méthode de dépôt nommée comme un appel HTTP
+(`DeleteAsync`, `taint-ssrf` en C#), et les `Get` et `Exec` génériques d'un ORM Go avec un
+contexte et une condition construite comme un littéral (`taint-sql` en Go). L'option reste
+désactivée par défaut.
 
 ## Méthode
 

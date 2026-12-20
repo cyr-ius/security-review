@@ -18,7 +18,8 @@ The gate applies the [security policy](policies.md) of the project (its own, els
 policy). `--fail-on` is optional: when given, it applies **on top of** the policy and can only make
 the gate stricter, never looser. Without a policy and without `--fail-on`, the threshold is the severity of the
 [findings to fix of the projects without a policy](policies.md#findings-to-fix), else `high`; a
-policy replaces that default threshold.
+policy replaces that default threshold with its own [findings to fix](policies.md#findings-to-fix)
+(none when they are empty), and `--fail-on` then applies only if it is stricter.
 
 ## Answer of the gate
 

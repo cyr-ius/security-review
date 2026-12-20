@@ -14,8 +14,9 @@ The gate (services.evaluate_gate) and the verdict of a CI scan (services.scan_ve
 the policy of the project, or its rules overridden for that project alone
 (``Project.policy_rules``, ignored while no policy applies to it). A ``fail_on`` threshold
 given by the caller (a pipeline, an agent) is applied on top of it: it can only make the gate
-stricter, never looser. Without a policy, the gate keeps a single threshold: the findings to
-fix of the projects without a policy, else high (see fallback_fail_on).
+stricter, never looser. The findings to fix of a policy (``fix_min_severity``) also fail
+its gate from that severity. Without a policy, the gate keeps a single threshold: the findings
+to fix of the projects without a policy, else high (see gate_fail_on).
 
 This module imports nothing from the controller: the MCP server uses it.
 """
@@ -23,13 +24,16 @@ This module imports nothing from the controller: the MCP server uses it.
 import json
 import logging
 from collections import Counter
-from collections.abc import Iterable, Sequence
+from collections.abc import Iterable, Iterator, Sequence
+from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import Annotated, Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_validator
+from sqlalchemy.exc import IntegrityError
 from sqlmodel import Session, col, select, update
+from sqlmodel.sql.expression import SelectOfScalar
 
 from ..observability import audit
 from ..storage.database import session_scope
@@ -264,6 +268,26 @@ def lowest_limited_severity(rules: PolicyRules) -> Severity | None:
     return min(limited, key=lambda severity: SEVERITY_RANK[severity]) if limited else None
 
 
+def unblocked_severities(rules: PolicyRules) -> list[dict[str, str]]:
+    """Dimensions where a policy lets critical or high findings stay open without failing the
+    gate: neither ``max_open`` nor ``max_age_days`` limits the severity, and the findings to fix
+    stop below it. A policy replaces the default threshold of the gate, so these are a warning
+    to show to whoever writes the policy, not an error."""
+    fix_rank = SEVERITY_RANK[rules.fix_min_severity] if rules.fix_min_severity else None
+    found = []
+    for dimension in ("code", "dependencies"):
+        limits: DimensionRules = getattr(rules, dimension)
+        for severity in (Severity.CRITICAL, Severity.HIGH):
+            if fix_rank is not None and SEVERITY_RANK[severity] >= fix_rank:
+                continue
+            if (
+                getattr(limits.max_open, severity.value) is None
+                and getattr(limits.max_age_days, severity.value) is None
+            ):
+                found.append({"dimension": dimension, "severity": severity.value})
+    return found
+
+
 # ── Storage ──────────────────────────────────────────────────────────────────
 
 
@@ -285,12 +309,14 @@ def _rules_of(row: SecurityPolicy, fail_closed: bool = False) -> PolicyRules:
 
 def _public(row: SecurityPolicy, projects: Iterable[str] = ()) -> dict[str, Any]:
     """A policy as the REST API returns it, with the projects given it."""
+    rules = _rules_of(row)
     return {
         "id": row.id,
         "name": row.name,
         "description": row.description,
         "is_default": row.is_default,
-        "rules": _rules_of(row).model_dump(mode="json"),
+        "rules": rules.model_dump(mode="json"),
+        "unblocked": unblocked_severities(rules),
         "projects": sorted(projects),
         "created_at": as_utc(row.created_at).isoformat(),
         "created_by": row.created_by,
@@ -358,12 +384,52 @@ def _check_unique(session: Session, name: str, policy_id: int | None = None) -> 
 
 
 def _unset_default(session: Session, keep: int | None) -> None:
-    """Make every policy but ``keep`` a non-default one."""
+    """Make every policy but ``keep`` (None: every policy) a non-default one. Called before the
+    new default policy is written: the unique index ``ix_securitypolicy_default`` refuses a
+    second one, even within the transaction."""
     session.exec(
         update(SecurityPolicy)
         .where(col(SecurityPolicy.is_default).is_(True), col(SecurityPolicy.id) != keep)
         .values(is_default=False)
     )
+
+
+@contextmanager
+def _writing() -> Iterator[Session]:
+    """Transaction that writes a policy. A concurrent change that breaks a unique index (two
+    default policies, or the same name) fails it with a ValueError rather than a server error.
+    """
+    try:
+        with session_scope() as session:
+            yield session
+    except IntegrityError:
+        raise ValueError("The policies were changed at the same time: try again") from None
+
+
+def _default_query() -> SelectOfScalar[SecurityPolicy]:
+    """Query of the default policy. The unique index allows one at most; the order still makes
+    the choice deterministic on a database migrated before it existed."""
+    return (
+        select(SecurityPolicy)
+        .where(col(SecurityPolicy.is_default).is_(True))
+        .order_by(col(SecurityPolicy.updated_at).desc(), col(SecurityPolicy.id).desc())
+    )
+
+
+def _drop_overrides(session: Session, policy_id: int | None) -> list[str]:
+    """Drop the rules overridden for the projects given ``policy_id`` (None: the projects that
+    follow the default policy): they were written for a policy that no longer judges them.
+    Returns the names of these projects."""
+    where = col(Project.policy_rules).is_not(None)
+    where &= (
+        col(Project.policy_id).is_(None)
+        if policy_id is None
+        else col(Project.policy_id) == policy_id
+    )
+    names = sorted(session.exec(select(Project.name).where(where)).all())
+    if names:
+        session.exec(update(Project).where(where).values(policy_rules=None))
+    return names
 
 
 def list_policies() -> list[dict[str, Any]]:
@@ -400,10 +466,12 @@ def create_policy(
         ValueError: Invalid or taken name, too long description, MAX_POLICIES reached.
     """
     name, description = _clean_name(name), _clean_description(description)
-    with session_scope() as session:
+    with _writing() as session:
         if len(session.exec(select(SecurityPolicy.id)).all()) >= MAX_POLICIES:
             raise ValueError(f"At most {MAX_POLICIES} policies may exist")
         _check_unique(session, name)
+        if is_default:
+            _unset_default(session, None)
         row = SecurityPolicy(
             name=name,
             description=description,
@@ -414,15 +482,19 @@ def create_policy(
         )
         session.add(row)
         session.flush()
-        if is_default:
-            _unset_default(session, row.id)
+        dropped = _drop_overrides(session, None) if is_default else []
         audit.record(
             session,
             audit.AuditAction.POLICY_CREATED,
             actor,
             "policy",
             row.id,
-            details={"name": name, "is_default": is_default, "rules": rules.model_dump_json()},
+            details={
+                "name": name,
+                "is_default": is_default,
+                "rules": rules.model_dump_json(),
+                "overrides_dropped": dropped,
+            },
         )
         return _public(row)
 
@@ -443,17 +515,19 @@ def update_policy(
         ValueError: Invalid or taken name, too long description.
     """
     name, description = _clean_name(name), _clean_description(description)
-    with session_scope() as session:
+    with _writing() as session:
         row = _row(session, policy_id)
         _check_unique(session, name, policy_id)
         before = {"name": row.name, "is_default": row.is_default, "rules": row.rules}
+        becomes_default = is_default and not row.is_default
+        if is_default:
+            _unset_default(session, policy_id)
         row.name, row.description = name, description
         row.rules = rules.model_dump_json()
         row.is_default = is_default
         row.updated_at, row.updated_by = utcnow(), actor
         session.add(row)
-        if is_default:
-            _unset_default(session, policy_id)
+        dropped = _drop_overrides(session, None) if becomes_default else []
         audit.record(
             session,
             audit.AuditAction.POLICY_UPDATED,
@@ -465,6 +539,7 @@ def update_policy(
                 "name": name,
                 "is_default": is_default,
                 "rules": row.rules,
+                "overrides_dropped": dropped,
             },
         )
         return _public(row, _projects_of(session, [policy_id]).get(policy_id, []))
@@ -472,7 +547,8 @@ def update_policy(
 
 def delete_policy(policy_id: int, actor: str | None = None) -> None:
     """Delete a policy: its projects fall back to the default policy (or to the severity
-    threshold of the gate without one). The deletion is audited.
+    threshold of the gate without one) and lose the rules overridden for it (as do the projects
+    that follow it when it is the default one). The deletion is audited.
 
     Raises:
         NotFoundError: Unknown policy.
@@ -480,6 +556,9 @@ def delete_policy(policy_id: int, actor: str | None = None) -> None:
     with session_scope() as session:
         row = _row(session, policy_id)
         projects = _projects_of(session, [policy_id]).get(policy_id, [])
+        dropped = _drop_overrides(session, policy_id)
+        if row.is_default:
+            dropped += _drop_overrides(session, None)
         session.exec(
             update(Project).where(col(Project.policy_id) == policy_id).values(policy_id=None)
         )
@@ -490,7 +569,7 @@ def delete_policy(policy_id: int, actor: str | None = None) -> None:
             actor,
             "policy",
             policy_id,
-            details={"name": row.name, "projects": projects},
+            details={"name": row.name, "projects": projects, "overrides_dropped": dropped},
         )
 
 
@@ -501,8 +580,7 @@ def _policy_of(session: Session, project: str) -> SecurityPolicy | None:
         policy = session.get(SecurityPolicy, row.policy_id)
         if policy is not None:
             return policy
-    default = select(SecurityPolicy).where(col(SecurityPolicy.is_default).is_(True))
-    return session.exec(default).first()
+    return session.exec(_default_query()).first()
 
 
 def _override_of(row: Project | None, fail_closed: bool = False) -> PolicyRules | None:
@@ -568,8 +646,7 @@ def fix_min_severity(project: str | None = None) -> str | None:
                 return None
             rules = judging[1]
         else:
-            default = select(SecurityPolicy).where(col(SecurityPolicy.is_default).is_(True))
-            policy = session.exec(default).first()
+            policy = session.exec(_default_query()).first()
             if policy is None:
                 return None
             rules = _rules_of(policy)
@@ -596,19 +673,28 @@ def fallback_fail_on() -> Severity:
     return Severity(app_settings.fix_min_severity() or Severity.HIGH.value)
 
 
-def gate_fail_on(rules: PolicyRules | None, fail_on: Severity | None) -> Severity | None:
-    """Threshold the gate applies on top of ``rules``: the ``fail_on`` of the caller, else,
-    without a policy, fallback_fail_on() (None: the policy alone)."""
-    if fail_on is not None or rules is not None:
-        return fail_on
-    return fallback_fail_on()
+def gate_fail_on(
+    rules: PolicyRules | None, fail_on: Severity | None, fallback: Severity | None = None
+) -> Severity | None:
+    """Severity threshold the gate applies on top of ``rules`` (None: the rules alone).
+
+    With a policy, its findings to fix also fail the gate: a ``fail_on`` of the caller can only
+    make it stricter, the lower of the two applies. Without a policy, the ``fail_on`` of the
+    caller, else ``fallback`` or fallback_fail_on().
+    """
+    if rules is None:
+        return fail_on or fallback or fallback_fail_on()
+    implicit = rules.fix_min_severity
+    if fail_on is None or implicit is None:
+        return fail_on or implicit
+    return min(fail_on, implicit, key=lambda severity: SEVERITY_RANK[severity])
 
 
 def default_policy_name() -> str | None:
     """Name of the default policy, if any."""
     with session_scope() as session:
-        default = select(SecurityPolicy.name).where(col(SecurityPolicy.is_default).is_(True))
-        return session.exec(default).first()
+        policy = session.exec(_default_query()).first()
+        return policy.name if policy is not None else None
 
 
 def applied_policy(session: Session, project: str) -> tuple[dict[str, Any], PolicyRules] | None:
@@ -636,7 +722,7 @@ def applied_policies(
         )
     ).all()
     by_id = {row.id: row for row in rows}
-    default = next((row for row in rows if row.is_default), None)
+    default = session.exec(_default_query()).first()
     found = {}
     for project in projects:
         policy = by_id.get(assigned.get(project)) or default
