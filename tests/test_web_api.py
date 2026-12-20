@@ -4003,6 +4003,7 @@ def test_ide_routes_read_the_open_findings_of_a_branch_and_scan_without_saving(
     page = listed.json()
     assert page["total"] == 1 and page["findings"][0]["branch"] == "main"
     assert page["findings"][0]["url"] == f"/ui/findings/{page['findings'][0]['id']}"
+    assert page["findings"][0]["category"] == "code"
     gate = secured.get(
         "/api/v1/ide/gate",
         params={"project": "shop-api", "branch": "feat/x"},

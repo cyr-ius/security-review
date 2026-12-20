@@ -114,7 +114,9 @@ def sarif(branch_results: list[dict], commit: str | None = None) -> bytes:
     return json.dumps({"runs": [run]}).encode()
 
 
-def result(path: str, line: int, finding_id: int = 7, severity: str = "high") -> dict:
+def result(
+    path: str, line: int, finding_id: int = 7, severity: str = "high", category: str = "code"
+) -> dict:
     return {
         "ruleId": "PY-012",
         "level": "error",
@@ -132,6 +134,7 @@ def result(path: str, line: int, finding_id: int = 7, severity: str = "high") ->
             "findingId": finding_id,
             "reportId": 3,
             "cwe": "CWE-78",
+            "category": category,
         },
     }
 
@@ -188,6 +191,11 @@ def test_refresh_falls_back_to_fallback_branch_and_sends_status(tmp_path):
         "authenticated": True,
         "error": None,
         "codebaseReview": None,  # read with the OAuth token only
+        # Every open finding counts, gone.py (missing locally) included
+        "summary": {
+            "code": {"info": 0, "low": 0, "medium": 0, "high": 2, "critical": 0},
+            "dependency": {"info": 0, "low": 0, "medium": 0, "high": 0, "critical": 0},
+        },
     }
     assert "branch=dev" in session.requests[1][1]
     (diagnostic,) = session.diagnostics(tmp_path / "app.py")
@@ -257,6 +265,55 @@ def test_save_tells_again_whether_the_file_changed_since_the_report(tmp_path):
     (diagnostic,) = session.diagnostics(tmp_path / "app.py")
     assert diagnostic["severity"] == lsp.ERROR and "has changed" not in diagnostic["message"]
     assert len(session.requests) == requests  # nothing asked to the Controller server
+
+
+def test_summary_and_listing_separate_dependencies(tmp_path):
+    """The status counts every open finding by group and severity (below minSeverity and
+    missing locally included); secreview/findings lists them, worst first; a vulnerable
+    dependency is published under its own source."""
+    (tmp_path / "app.py").write_text("import os\nos.system(cmd)\n")
+    (tmp_path / "uv.lock").write_text("version = 1\n")
+    results = [
+        result("app.py", 2, 1, "medium"),
+        result("app.py", 1, 2, "info"),
+        result("uv.lock", 1, 3, "critical", "Dependency"),
+        result("web/package-lock.json", 4, 4, "low", "dependency"),
+    ]
+
+    def answers(route, query):
+        return ok(GATE if route == "gate" else sarif(results, "abcdef1234"))
+
+    git = {
+        ("rev-parse", "--abbrev-ref", "HEAD"): (0, "feat\n"),
+        ("diff", "--quiet", "abcdef1234", "--", "app.py"): (0, ""),
+        ("diff", "--quiet", "abcdef1234", "--", "uv.lock"): (0, ""),
+    }
+    session = Session(tmp_path, answers, git, options={"scanOnSave": False})
+    session.start()
+    status = session.sent("secreview/status")[-1]
+    assert status["findings"] == 2  # shown: app.py (medium) and uv.lock (critical)
+    assert status["summary"]["code"] == {"info": 1, "low": 0, "medium": 1, "high": 0, "critical": 0}
+    assert status["summary"]["dependency"]["critical"] == 1
+    assert status["summary"]["dependency"]["low"] == 1
+    (dependency,) = session.diagnostics(tmp_path / "uv.lock")
+    assert dependency["source"] == lsp.SOURCE_DEPENDENCY
+    assert session.diagnostics(tmp_path / "app.py")[0]["source"] == lsp.SOURCE_STORED
+
+    session.send("secreview/findings", {}, 9)
+    (reply,) = [m for m in parse(session.out.getvalue()) if m.get("id") == 9]
+    listing = reply["result"]
+    assert (listing["project"], listing["branch"], listing["shownBranch"]) == (
+        "shop",
+        "feat",
+        "feat",
+    )
+    findings = listing["findings"]
+    assert [f["id"] for f in findings] == [3, 1, 4, 2]  # worst first
+    first, missing = findings[0], findings[2]
+    assert first["category"] == "dependency" and first["uri"] == (tmp_path / "uv.lock").as_uri()
+    assert first["line"] == 1 and first["url"] == f"{URL}/ui/findings/3"
+    assert missing["uri"] is None and missing["file"] == "web/package-lock.json"
+    assert findings[1]["title"] == "Command injection" and findings[1]["category"] == "code"
 
 
 def test_save_scans_one_file_without_saving(tmp_path):

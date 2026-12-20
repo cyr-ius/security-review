@@ -162,12 +162,21 @@ notification propose la revue une fois par session. Elle n'est lue qu'avec la co
   `review due` quand une revue complète du code est due. Un clic ouvre le menu des revues dans
   VS Code, rafraîchit dans IntelliJ. `secreview: !` indique
   que le dernier rafraîchissement a échoué, `secreview: not started` que le serveur de langage n'a
-  pas pu démarrer.
+  pas pu démarrer. Avec `security-review-ci` 14.5.0 ou plus récent, le texte sépare les findings du
+  code des dépendances vulnérables (`secreview: 8 · deps 4 ✓`), en comptant tous les findings
+  ouverts de la branche (y compris sous **Minimum severity** et dans des fichiers absents en
+  local) ; l'infobulle les donne par sévérité.
+- **Vue Security Review** (VS Code : dans l'Explorateur ; IntelliJ : fenêtre d'outil
+  **Security Review**) : les findings ouverts de la branche en deux groupes, **Code** et
+  **Dependencies**, puis par sévérité. Un finding ouvre son fichier à sa ligne, ou sa page dans
+  l'interface web quand le fichier manque en local. Des boutons rafraîchissent et lancent une revue
+  des dépendances. Elle demande `security-review-ci` 14.5.0 ou plus récent.
 - **Panneau Problems** (VS Code) ou fenêtre **Problems** (IntelliJ), par source :
 
     | Source | Contenu |
     |---|---|
     | `secreview` | Findings ouverts enregistrés sur le serveur Controller ; le lien de la règle ouvre `/ui/findings/<id>` |
+    | `secreview (dependency)` | Dépendances vulnérables ouvertes enregistrées sur le serveur Controller, sur le manifeste ou le lockfile |
     | `secreview (scan)` | Pistes du scan à l'enregistrement, non enregistrées |
     | `secreview (ai)` | Texte caché trouvé hors ligne (règles `AI-*`) |
 

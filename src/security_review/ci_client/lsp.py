@@ -59,6 +59,7 @@ REQUEST_TIMEOUT_SECONDS = 30.0
 MAX_DIAGNOSTICS_PER_FILE = 500
 
 SOURCE_STORED = "secreview"
+SOURCE_DEPENDENCY = "secreview (dependency)"
 SOURCE_SCAN = "secreview (scan)"
 SOURCE_AI = "secreview (ai)"
 
@@ -305,6 +306,9 @@ class LspServer:
         self._documents: dict[Path, str] = {}
         self._published: set[Path] = set()
         self._status: dict[str, Any] = {}
+        # Every open finding of the shown branch, files missing locally included
+        # (``secreview/findings``), and the branches it was read for
+        self._listing: dict[str, Any] = {"findings": []}
         # Scan on save: pending debounce timers, files in flight, suspension after a 429/503
         self._pending: dict[Path, Cancelable] = {}
         self._in_flight: set[Path] = set()
@@ -413,6 +417,10 @@ class LspServer:
         elif method == "workspace/executeCommand":
             self._execute(params)
             self._send({"id": request_id, "result": None})
+        elif method == "secreview/findings":
+            with self._lock:
+                listing = dict(self._listing)
+            self._send({"id": request_id, "result": listing})
         else:
             self._reply_error(request_id, -32601, f"Method not found: {method}")
 
@@ -697,6 +705,7 @@ class LspServer:
             "authenticated": ide or self._ci_tokens.bearer() is not None,
             "error": None,
             "codebaseReview": None,
+            "summary": None,
         }
         try:
             if not project:
@@ -712,6 +721,7 @@ class LspServer:
                     f"No findings for branch {branch or 'HEAD'}: showing the findings of {fallback}"
                 )
             status["findings"] = self._load(log, status["shownBranch"])
+            status["summary"] = self._list(log, project, branch, status["shownBranch"])
         except RequestError as exc:
             status["error"] = str(exc)[:500]
             self._log(f"Refresh failed: {exc}", 2)
@@ -799,6 +809,7 @@ class LspServer:
                 "recommendation": item.get("recommendation"),
                 "url": item.get("url"),
                 "commit": item.get("commit_sha"),
+                "category": item.get("category"),
             },
         }
         file_path = item.get("file_path")
@@ -868,6 +879,73 @@ class LspServer:
             for path in previous | set(stored):
                 self._publish(path)
         return count
+
+    @staticmethod
+    def _severity(result: dict) -> str:
+        """Severity of a SARIF result: its ``severity`` property, else from its level."""
+        properties = result.get("properties")
+        severity = properties.get("severity") if isinstance(properties, dict) else None
+        if severity not in SEVERITIES:
+            severity = _LEVEL_SEVERITY.get(str(result.get("level")), "medium")
+        return severity
+
+    @staticmethod
+    def _group(result: dict) -> str:
+        """``dependency`` for a vulnerable dependency, ``code`` for every other category."""
+        properties = result.get("properties")
+        category = properties.get("category") if isinstance(properties, dict) else None
+        is_dependency = isinstance(category, str) and category.strip().lower() == "dependency"
+        return "dependency" if is_dependency else "code"
+
+    def _list(
+        self, log: dict, project: str, branch: str | None, shown: str | None
+    ) -> dict[str, dict[str, int]]:
+        """Keep every open finding of the log for ``secreview/findings`` (whatever
+        ``minSeverity``, files missing locally included) and return their count by group
+        (``code``, ``dependency``) and severity."""
+        root = self._root
+        base = self._web_base() if self._controller_url else ""
+        summary = {group: dict.fromkeys(SEVERITIES, 0) for group in ("code", "dependency")}
+        findings: list[dict[str, Any]] = []
+        for result in self._results(log):
+            severity, group = self._severity(result), self._group(result)
+            summary[group][severity] += 1
+            properties = result.get("properties")
+            properties = properties if isinstance(properties, dict) else {}
+            finding_id = properties.get("findingId")
+            if not isinstance(finding_id, int) or isinstance(finding_id, bool):
+                finding_id = None
+            message = result.get("message")
+            title = str(message.get("text", "")) if isinstance(message, dict) else ""
+            location = self._location(result)
+            path = self._local_file(root, location[0]) if location and root else None
+            link = properties.get("url")
+            link = link if isinstance(link, str) and link.startswith("/ui/") else None
+            if link is None and finding_id is not None:
+                link = f"/ui/findings/{finding_id}"
+            findings.append(
+                {
+                    "id": finding_id,
+                    "title": title.split("\n")[0][:300],
+                    "severity": severity,
+                    "category": group,
+                    "ruleId": str(result.get("ruleId") or ""),
+                    "file": location[0] if location else None,
+                    "line": location[1] + 1 if location else None,
+                    "uri": self._uri(path) if path else None,
+                    "url": f"{base}{link}" if base and link else None,
+                }
+            )
+        rank = {severity: index for index, severity in enumerate(SEVERITIES)}
+        findings.sort(key=lambda f: (-rank[f["severity"]], f["file"] or "", f["line"] or 0))
+        with self._lock:
+            self._listing = {
+                "project": project,
+                "branch": branch,
+                "shownBranch": shown,
+                "findings": findings,
+            }
+        return summary
 
     def _evaluate(self, path: Path, entries: list[tuple[dict, str | None, int, int]]) -> list[dict]:
         """Diagnostics of the stored findings of a file, from its current text: a finding whose
@@ -950,9 +1028,7 @@ class LspServer:
         """LSP diagnostic of a SARIF result, None when below ``minSeverity``."""
         properties = result.get("properties")
         properties = properties if isinstance(properties, dict) else {}
-        severity = properties.get("severity")
-        if severity not in SEVERITIES:
-            severity = _LEVEL_SEVERITY.get(str(result.get("level")), "medium")
+        severity = self._severity(result)
         if SEVERITIES.index(severity) < SEVERITIES.index(self._min_severity):
             return None
         message = result.get("message")
@@ -972,7 +1048,7 @@ class LspServer:
         diagnostic: dict[str, Any] = {
             "severity": _DIAGNOSTIC_SEVERITY[severity],
             "code": rule,
-            "source": SOURCE_STORED,
+            "source": SOURCE_DEPENDENCY if self._group(result) == "dependency" else SOURCE_STORED,
             "message": "\n".join(parts),
             "data": {"ruleId": rule, "findingId": finding_id},
         }
@@ -1335,6 +1411,7 @@ class LspServer:
         for diagnostic in diagnostics:
             if not isinstance(diagnostic, dict) or diagnostic.get("source") not in (
                 SOURCE_STORED,
+                SOURCE_DEPENDENCY,
                 SOURCE_SCAN,
             ):
                 continue

@@ -16,6 +16,8 @@ class IdeFinding(BaseModel):
     rule_id: str | None
     title: str
     severity: Severity
+    # code, configuration, dependency, secret, api... (dependency: a vulnerable dependency)
+    category: str
     status: FindingStatus
     cwe: str | None
     file_path: str | None
