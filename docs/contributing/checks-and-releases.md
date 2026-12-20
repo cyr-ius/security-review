@@ -41,8 +41,15 @@ because the protection of `master` requires it, but builds the documentation (`m
 Do not filter it with `paths` in the trigger: a required check that never runs blocks the
 pull request.
 
-`codeql.yml` runs the CodeQL analysis (GitHub Actions, JavaScript / TypeScript, Python) on every
-push and pull request, and weekly. Its configuration, `.github/codeql/codeql-config.yml`,
+`lint.yml` and `tests.yml` run on pull requests only, not on a push to `dev`: the pull request
+already checked the merge result, the `dev` → `master` pull request checks it again (the
+protection of `master` requires an up-to-date branch), and `publish.yml` runs both before a
+release.
+
+`codeql.yml` runs the CodeQL analysis (GitHub Actions, JavaScript / TypeScript, Python) on
+pushes to `dev` and `master` (the baselines pull requests are compared with), on pull requests
+into `dev`, and weekly; it is not a required check, so changes to `docs/`, `mkdocs.yml` or
+Markdown files alone skip it. Its configuration, `.github/codeql/codeql-config.yml`,
 excludes `tests/opengrep_rules/`: the test cases of the default OpenGrep rules are
 deliberately vulnerable. This workflow replaces the *default setup* of CodeQL, which must stay
 disabled in the repository settings (**Settings → Code security**).
@@ -113,7 +120,11 @@ The tag publishes two PyPI distributions at the same version: `security-review` 
 The `.github/workflows/docker.yml` workflow builds the image (`linux/amd64`, `linux/arm64`,
 with the PostgreSQL driver) and its `-opengrep` variant with the OpenGrep engine (target
 `opengrep`), and checks that both entry points start. On every pull request
-(the protection of `master` requires these checks), it only builds; on a version tag, it pushes the
+(the protection of `dev` and `master` requires the **image** check), it only builds, and only
+when the pull request changes an input of the image (`src/`, `web/`, `pyproject.toml`,
+`uv.lock`, `README.md`, `scripts/docker-entrypoint.sh`, `Dockerfile`, `.dockerignore` or the
+workflow); otherwise, and for the Release Please pull request, the check passes at once. A new
+push to a pull request cancels its previous build. On a version tag, it pushes the
 images to `ghcr.io/cyr-ius/security-review` and `docker.io/cyrius44/security-review`
 (see [published images](../advanced/deployment/docker.md#published-images)). A manual run (**Actions →
 Docker image → Run workflow**, `push` checked) publishes a branch image (`dev`). Every

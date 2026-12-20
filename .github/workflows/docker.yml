@@ -3,9 +3,10 @@ name: Docker image
 # Builds the image (amd64 and arm64), which holds the PostgreSQL driver: one image for SQLite and
 # PostgreSQL, and its "-opengrep" variant with the OpenGrep engine (target "opengrep", about
 # 250 MB more). The "-pg" tags of the former PostgreSQL variant are kept as deprecated aliases of
-# the image without OpenGrep, until the next major version. Every pull request builds and smoke-tests it,
-# whatever files it touches: the image holds the whole package, and the protection of master
-# requires the "image" checks. A release (called by publish.yml on a vX.Y.Z tag) or a manual run
+# the image without OpenGrep, until the next major version. Every pull request runs the "image"
+# job, required by the protection of dev and master, but it only builds and smoke-tests the image
+# when the pull request changes one of its inputs (not for documentation or a Release Please
+# pull request, whose image publish.yml builds and smoke-tests again before pushing it). A release (called by publish.yml on a vX.Y.Z tag) or a manual run
 # with "push" publishes it to GitHub Container Registry and Docker Hub.
 #
 # Docker Hub needs the repository secret DOCKERHUB_TOKEN (access token with read/write scope
@@ -30,6 +31,11 @@ on:
 permissions:
   contents: read
 
+# A new push to a pull request cancels its previous build; a release is never cancelled
+concurrency:
+  group: docker-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 env:
   DOCKERHUB_NAMESPACE: cyrius44
   # Annotations on the multi-platform index too, so that registries show the description
@@ -42,11 +48,34 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          # the merge commit of a pull request and its first parent, the target branch
+          fetch-depth: 2
+
+      # Inputs of the image (Dockerfile, .dockerignore): a pull request that changes none of
+      # them, or a Release Please pull request, passes without building
+      - id: changes
+        name: Detect image changes
+        env:
+          HEAD_REF: ${{ github.head_ref }}
+        run: |
+          if [ "$GITHUB_EVENT_NAME" != "pull_request" ]; then
+            echo "image=true" >> "$GITHUB_OUTPUT"
+          elif [[ "$HEAD_REF" == release-please--* ]]; then
+            echo "Release Please pull request: build skipped (publish.yml builds the image)"
+            echo "image=false" >> "$GITHUB_OUTPUT"
+          elif git diff --name-only HEAD^1 HEAD | grep -qE '^(src/|web/|scripts/docker-entrypoint\.sh$|pyproject\.toml$|uv\.lock$|README\.md$|Dockerfile$|\.dockerignore$|\.github/workflows/docker\.yml$)'; then
+            echo "image=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "No image change: build skipped"
+            echo "image=false" >> "$GITHUB_OUTPUT"
+          fi
 
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+        if: steps.changes.outputs.image == 'true'
 
       # Native platform first, loaded into the local daemon to check that both entry points start
       - name: Build for the smoke test
+        if: steps.changes.outputs.image == 'true'
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: .
@@ -58,6 +87,7 @@ jobs:
 
       # The OpenGrep stages have their own cache: the default build does not go through them
       - name: Build the OpenGrep variant for the smoke test
+        if: steps.changes.outputs.image == 'true'
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: .
@@ -71,6 +101,7 @@ jobs:
           cache-to: type=gha,mode=max,scope=image-opengrep
 
       - name: Smoke test
+        if: steps.changes.outputs.image == 'true'
         run: |
           for image in security-review:smoke-test security-review:smoke-test-opengrep; do
             # The first argument chooses the process: mcp (default) or controller

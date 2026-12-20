@@ -1,8 +1,8 @@
 name: Lint
 
+# No push trigger: the pull request already checked the merge result, and dev -> master
+# pull requests check it again before a release (publish.yml calls this workflow too)
 on:
-  push:
-    branches: [dev]
   pull_request:
   workflow_dispatch:
   workflow_call:

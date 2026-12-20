@@ -1,9 +1,21 @@
 name: CodeQL
 
+# Pushes to dev and master keep the baselines that pull requests are compared with. Pull
+# requests into dev only: a dev -> master pull request would analyse the same code again.
+# Not a required check, so documentation-only changes skip it.
 on:
   push:
     branches: [dev, master]
+    paths-ignore:
+      - "docs/**"
+      - "**/*.md"
+      - "mkdocs.yml"
   pull_request:
+    branches: [dev]
+    paths-ignore:
+      - "docs/**"
+      - "**/*.md"
+      - "mkdocs.yml"
   schedule:
     - cron: "27 4 * * 1"
   workflow_dispatch:
