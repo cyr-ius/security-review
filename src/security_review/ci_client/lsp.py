@@ -696,6 +696,7 @@ class LspServer:
             "gate": None,
             "authenticated": ide or self._ci_tokens.bearer() is not None,
             "error": None,
+            "codebaseReview": None,
         }
         try:
             if not project:
@@ -731,9 +732,28 @@ class LspServer:
                     }
             except RequestError as exc:
                 self._log(f"Gate not read: {exc}", 2)
+            if ide:
+                status["codebaseReview"] = self._codebase_review(project)
         with self._lock:
             self._status = status
         self._notify("secreview/status", status)
+
+    def _codebase_review(self, project: str) -> dict[str, Any] | None:
+        """Whether a review of the whole repository is asked on the project (``ide`` route
+        only), None when it cannot be read (a Controller server without the route included)."""
+        try:
+            state = self._api_json("ide/codebase-review", {"project": project})
+        except RequestError as exc:
+            self._log(f"Codebase review state not read: {exc}", 3)
+            return None
+        reasons = state.get("reasons")
+        reasons = [r for r in reasons if isinstance(r, str)] if isinstance(reasons, list) else []
+        last = state.get("last_review_at")
+        return {
+            "due": state.get("due") is True,
+            "reasons": reasons,
+            "lastReviewAt": last if isinstance(last, str) else None,
+        }
 
     def _use_ide(self) -> bool:
         """Whether the ``ide`` OAuth token is available (else the ``ci`` token is used)."""

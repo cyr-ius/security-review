@@ -4009,6 +4009,18 @@ def test_ide_routes_read_the_open_findings_of_a_branch_and_scan_without_saving(
         headers=auth("reader"),
     )
     assert gate.json()["passed"] is True
+    review_url = "/api/v1/ide/codebase-review"
+    review = secured.get(review_url, params={"project": "shop-api"}, headers=auth("reader"))
+    assert review.status_code == 200, review.text
+    assert review.json()["due"] is False and review.json()["reasons"] == []
+    access_control.set_codebase_review("shop-api", True, None)
+    review = secured.get(review_url, params={"project": "shop-api"}, headers=auth("reader"))
+    assert review.json()["due"] is True and review.json()["reasons"] == ["requested"]
+    unknown = secured.get(review_url, params={"project": "nowhere"}, headers=auth("admin"))
+    assert unknown.status_code == 404
+    for role in ("mcp", "ci"):
+        refused = secured.get(review_url, params={"project": "shop-api"}, headers=auth(role))
+        assert refused.status_code == 403, role
 
     reports = len(services.list_reports(project="shop-api"))
     body = {

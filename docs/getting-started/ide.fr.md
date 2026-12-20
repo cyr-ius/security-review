@@ -18,6 +18,9 @@ coffre du jeton, commandes, barre d'état). Leur code source est dans le dépôt
   terminal, l'extension confie sa revue de sécurité à votre agent de code, qui suit le prompt
   `security-review` du [serveur MCP](host.md) et enregistre le rapport (voir
   [Revue de chaque commit](#revue-de-chaque-commit)).
+- **Revues à la demande** : revue de sécurité d'un fichier ou d'une sélection, revue des
+  dépendances ou revue de tout le code, confiées à votre agent de code depuis les menus (voir
+  [Revues à la demande](#revues-a-la-demande)).
 - **Texte caché, hors ligne** : les règles `AI-*` de la [garde de lecture](../review/analysis/read-guard.md)
   signalent les caractères cachés et les textes adressés à un assistant pendant la frappe, sans réseau.
 - **Actions rapides** : insérer un commentaire `secreview:ignore <ID>` justifié, ou ouvrir le
@@ -118,6 +121,28 @@ fait la revue : le [serveur MCP](host.md) Security Review doit y être configur�
 - La demande ne contient que le SHA du commit et le projet : jamais le message du commit ni un
   texte du dépôt. Chaque revue consomme les jetons de votre agent : `ask` vous laisse choisir.
 
+## Revues à la demande
+
+L'extension confie un prompt de revue du serveur MCP à votre agent de code, comme pour la revue
+de chaque commit (même `reviewAgent`, mêmes règles ; dans IntelliJ, la demande est copiée dans le
+presse-papiers). L'agent fait la revue et enregistre le rapport.
+
+| Revue | Prompt | VS Code | IntelliJ |
+|---|---|---|---|
+| Revue de sécurité du fichier | `security-review` | Clic droit dans l'éditeur (la sélection seule, s'il y en a une) ou sur des fichiers de l'explorateur > **Security Review: Security review of the file (agent)** | Clic droit dans l'éditeur ou la vue projet > **Security Review of the File (Agent)** |
+| Revue des dépendances | `dependency-review` | Clic droit sur un manifeste ou un lockfile (`package.json`, `pyproject.toml`, `uv.lock`, `pom.xml`, `go.mod`, `Cargo.toml`...) > **Dependency review (agent)** ; depuis la palette de commandes, les manifestes de l'espace de travail (20 au plus) | Clic droit sur un manifeste ou un lockfile, ou **Tools > Security Review > Dependency Review (Agent)** |
+| Revue de tout le code | `codebase-review` | Palette de commandes > **Security Review: Review the whole codebase (agent)**, après confirmation | **Tools > Security Review > Review the Whole Codebase (Agent)**, après confirmation |
+
+Dans VS Code, un clic sur la barre d'état ouvre un menu avec ces revues et **Refresh findings**.
+La demande ne contient que le nom du prompt, le projet, les chemins des fichiers (refusés s'ils
+contiennent un accent grave, un guillemet, un saut de ligne ou `..`) et les lignes de la
+sélection : jamais le contenu d'un fichier, que l'agent lit lui-même. Une revue de tout le code
+scanne et lit chaque fichier : elle prend du temps et consomme les jetons de votre agent.
+
+Quand une [revue complète du code](../usage/projects.md#revue-complete-du-code) est due sur le
+projet (demandée par une personne ou périodique), la barre d'état affiche `review due` et une
+notification propose la revue une fois par session. Elle n'est lue qu'avec la connexion OAuth.
+
 ## Authentification
 
 - **Connexion** (quand l'administrateur a activé la connexion OAuth des clients MCP, voir
@@ -133,7 +158,9 @@ fait la revue : le [serveur MCP](host.md) Security Review doit y être configur�
 
 - **Barre d'état** : `secreview: 12 ✓` (findings ouverts, gate passé) ou `secreview: 12 ✗` (gate
   bloqué). Son infobulle donne le projet, la branche et le gate. Quand les findings viennent de la
-  branche de repli, le texte la nomme (`secreview: 3 ✓ (main)`) et l'infobulle le dit. Un clic rafraîchit. `secreview: !` indique
+  branche de repli, le texte la nomme (`secreview: 3 ✓ (main)`) et l'infobulle le dit ;
+  `review due` quand une revue complète du code est due. Un clic ouvre le menu des revues dans
+  VS Code, rafraîchit dans IntelliJ. `secreview: !` indique
   que le dernier rafraîchissement a échoué, `secreview: not started` que le serveur de langage n'a
   pas pu démarrer.
 - **Panneau Problems** (VS Code) ou fenêtre **Problems** (IntelliJ), par source :

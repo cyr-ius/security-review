@@ -21,8 +21,9 @@ from ..storage import server_instances
 from ..storage.models import MAX_BRANCH_CHARS, FindingStatusFilter, Severity, effective_status
 from .ci_routes import _code_scan
 from .deps import IdeIdentity, ide_identity, scoped_project, unprocessable
-from .report_routes import ProjectQuery
+from .report_routes import ProjectQuery, _codebase_review_state
 from .schemas import (
+    CodebaseReviewState,
     CodeScanRequest,
     CodeScanResult,
     GateResult,
@@ -112,6 +113,18 @@ async def ide_gate(
         return await run_in_threadpool(services.evaluate_gate, project, fail_on, None, branch)
     except ValueError as exc:
         raise unprocessable(exc) from exc
+
+
+@router.get("/codebase-review")
+async def ide_codebase_review(project: ProjectQuery, identity: IdeIdentity) -> CodebaseReviewState:
+    """Whether a review of the whole repository is asked of the agent on a project the caller
+    reads, as GET /api/v1/projects/{project}/codebase-review (read only; unknown project: 404)."""
+    project = scoped_project(identity, project)
+    try:
+        state = await run_in_threadpool(_codebase_review_state, project)
+    except services.NotFoundError as exc:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Not found") from exc
+    return CodebaseReviewState.model_validate(state)
 
 
 @router.post("/scan")

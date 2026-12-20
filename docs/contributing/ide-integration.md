@@ -230,12 +230,16 @@ The wrapper compares this version with its minimum version.
   "findings": 12,
   "gate": {"passed": false, "failOn": "high", "blocking": 2},
   "authenticated": true,
-  "error": null
+  "error": null,
+  "codebaseReview": {"due": true, "reasons": ["requested"], "lastReviewAt": "2026-11-02T10:00:00+00:00"}
 }
 ```
 
 `gate` is `null` when it could not be read; `error` is a short message, without a token or a
-URL with credentials. The wrapper shows it in the status bar.
+URL with credentials. The wrapper shows it in the status bar. `codebaseReview` tells whether a
+[review of the whole repository](../usage/projects.md#full-codebase-review) is due (`reasons`:
+`requested` and/or `interval`); it is read with the OAuth token only, and is `null` otherwise or
+when it could not be read. The wrappers show it in the status bar and offer the review.
 
 **Server request `secreview/storeSecret`** (M4): `{"name": "refreshToken", "value": "..."}`,
 or `"value": null` to erase it. The wrapper keeps it in its vault and passes it again in
@@ -312,6 +316,7 @@ See [OAuth login, editors](../advanced/mcp-oauth.md#editors-ide-scope).
 |---|---|---|
 | `GET /api/v1/ide/findings?project=&branch=&file=&limit=&offset=` | `ide`, web roles | Open findings, paginated, bounded by `SECREVIEW_MAX_LIST_LIMIT`, with the URL of the finding (`url`: `/ui/findings/<id>`, relative) |
 | `GET /api/v1/ide/gate?project=&branch=&fail_on=` | `ide`, web roles | Gate, as `/api/v1/ci/gate`, restricted to the reports of the branch when given |
+| `GET /api/v1/ide/codebase-review?project=` | `ide`, web roles | Whether a review of the whole repository is due, as `GET /api/v1/projects/{project}/codebase-review` (read only) |
 | `POST /api/v1/ide/scan` | `ide`, web roles | Scan of a single file `{project, path, content, fail_on?}`, never saved, bounded size; answer of `/api/v1/ci/scan/code` |
 
 Each declares its response model in `web_api/schemas/ide.py` (the scan and gate reuse
@@ -342,7 +347,7 @@ Choices made while implementing the LSP side (`ci_client/oauth.py`):
   `GET /callback`; a wrong `state` ends the sign-in. If the editor refuses `window/showDocument`,
   the URL is shown with `window/showMessage`.
 - **Routes**: with a valid OAuth token the server reads `ide/findings` (pages of 500, at most
-  5000), `ide/gate` (of the shown branch) and `ide/scan`; otherwise the `ci` routes. A 401 renews
+  5000), `ide/gate` (of the shown branch), `ide/codebase-review` and `ide/scan`; otherwise the `ci` routes. A 401 renews
   the access token once. Each finding carries its own commit for the shifted-line downgrade.
 
 ## The wrappers

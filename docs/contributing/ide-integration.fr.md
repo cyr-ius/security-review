@@ -231,12 +231,16 @@ L'enveloppe compare cette version à sa version minimale.
   "findings": 12,
   "gate": {"passed": false, "failOn": "high", "blocking": 2},
   "authenticated": true,
-  "error": null
+  "error": null,
+  "codebaseReview": {"due": true, "reasons": ["requested"], "lastReviewAt": "2026-11-02T10:00:00+00:00"}
 }
 ```
 
 `gate` vaut `null` quand il n'a pas pu être lu ; `error` est un message court, sans jeton ni
-URL avec identifiants. L'enveloppe l'affiche dans la barre d'état.
+URL avec identifiants. L'enveloppe l'affiche dans la barre d'état. `codebaseReview` indique si
+une [revue de tout le dépôt](../usage/projects.md#revue-complete-du-code) est due (`reasons` :
+`requested` et/ou `interval`) ; il n'est lu qu'avec le jeton OAuth, et vaut `null` sinon ou s'il
+n'a pas pu être lu. Les enveloppes l'affichent dans la barre d'état et proposent la revue.
 
 **Requête du serveur `secreview/storeSecret`** (M4) : `{"name": "refreshToken", "value": "..."}`,
 ou `"value": null` pour l'effacer. L'enveloppe le garde dans son coffre et le repasse dans
@@ -312,6 +316,7 @@ paramètre distinct). Voir [Connexion OAuth, éditeurs](../advanced/mcp-oauth.md
 |---|---|---|
 | `GET /api/v1/ide/findings?project=&branch=&file=&limit=&offset=` | `ide`, rôles web | Findings ouverts, paginés, bornés par `SECREVIEW_MAX_LIST_LIMIT`, avec l'URL du finding (`url` : `/ui/findings/<id>`, relative) |
 | `GET /api/v1/ide/gate?project=&branch=&fail_on=` | `ide`, rôles web | Gate, comme `/api/v1/ci/gate`, limité aux rapports de la branche quand elle est donnée |
+| `GET /api/v1/ide/codebase-review?project=` | `ide`, rôles web | Si une revue de tout le dépôt est due, comme `GET /api/v1/projects/{project}/codebase-review` (lecture seule) |
 | `POST /api/v1/ide/scan` | `ide`, rôles web | Scan d'un fichier `{project, path, content, fail_on?}`, jamais enregistré, taille bornée ; réponse de `/api/v1/ci/scan/code` |
 
 Chacune déclare son modèle de réponse dans `web_api/schemas/ide.py` (le scan et le gate
@@ -343,7 +348,7 @@ Choix faits à l'implémentation côté LSP (`ci_client/oauth.py`) :
   premier `GET /callback` ; un `state` incorrect met fin à la connexion. Si l'éditeur refuse
   `window/showDocument`, l'adresse est affichée avec `window/showMessage`.
 - **Routes** : avec un jeton OAuth valide, le serveur lit `ide/findings` (pages de 500, 5000 au
-  plus), `ide/gate` (de la branche affichée) et `ide/scan` ; sinon les routes `ci`. Un 401
+  plus), `ide/gate` (de la branche affichée), `ide/codebase-review` et `ide/scan` ; sinon les routes `ci`. Un 401
   renouvelle une fois le jeton d'accès. Chaque finding porte son propre commit pour la rétrogradation
   des lignes décalées.
 
