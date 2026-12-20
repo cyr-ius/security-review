@@ -1,5 +1,6 @@
 """Tests for the security gate (service and MCP tool) and the shipped example pack."""
 
+import json
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
@@ -122,11 +123,11 @@ async def test_new_tools_over_mcp():
             "scan_code",
             {"content": "x = foo_bar  # secreview:ignore", "language": "python"},
         )
-        assert '"suppressed_count": 1' in scan.content[0].text
+        assert json.loads(scan.content[0].text)["suppressed_count"] == 1
 
         services.save_report("demo", "summary", [finding(Severity.HIGH)])
         gate = await client.call_tool("check_project_gate", {"project": "demo"})
-        assert '"passed": false' in gate.content[0].text
+        assert json.loads(gate.content[0].text)["passed"] is False
 
 
 def test_gate_blocks_again_when_a_dismissal_expires(triage):
