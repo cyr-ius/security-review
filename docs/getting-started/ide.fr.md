@@ -186,8 +186,10 @@ notification propose la revue une fois par session. Elle n'est lue qu'avec la co
   donne la même fiche, et **Show details** (VS Code) ou le panneau de détails (IntelliJ) l'affiche
   pour un finding sans fichier local, comme une dépendance. Elle demande `security-review-ci`
   14.5.0 ou plus récent.
-- **Corrections rapides** (ampoule) sur un finding : **Ignore ... with a justification**, **Open
-  in Security Review** et **Fix with the agent** (aussi sur un finding de la vue).
+- **Corrections rapides** (ampoule) sur un finding : **Ignore <règle> with a justification**,
+  **Open <règle> in Security Review** et **Fix <règle> with the agent** (aussi sur un finding de la
+  vue). Chacune nomme la règle de son finding : sur une ligne qui en a plusieurs, l'ampoule les
+  distingue.
 - **Fix with the agent** : confie le finding à votre agent de code (`reviewAgent` ; IntelliJ : le
   presse-papiers). L'agent le lit avec `get_security_report`, l'explique et propose une correction
   minimale du code, que vous acceptez ou non. La demande ne contient que les identifiants du

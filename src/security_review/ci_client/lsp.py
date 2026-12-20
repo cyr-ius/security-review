@@ -1527,13 +1527,17 @@ class LspServer:
                 actions.append(edit)
             finding_id = data.get("findingId")
             if isinstance(finding_id, int) and not isinstance(finding_id, bool):
+                # the rule tells which finding of the line each action opens
+                rule = diagnostic.get("code")
+                named = isinstance(rule, str) and _RULE_ID.fullmatch(rule)
+                title = f"Open {rule} in Security Review" if named else "Open in Security Review"
                 actions.append(
                     {
-                        "title": "Open in Security Review",
+                        "title": title,
                         "kind": "quickfix",
                         "diagnostics": [diagnostic],
                         "command": {
-                            "title": "Open in Security Review",
+                            "title": title,
                             "command": "secreview.openFinding",
                             "arguments": [finding_id],
                         },
