@@ -1210,6 +1210,8 @@ class LspServer:
         path = self._uri_path(uri)
         if path is None or not isinstance(uri, str):
             return None
+        if path.is_symlink():
+            return None
         try:
             path = path.resolve()
         except OSError, ValueError:

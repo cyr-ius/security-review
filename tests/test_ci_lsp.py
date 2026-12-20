@@ -29,6 +29,20 @@ def parse(data: bytes) -> list[dict]:
     return out
 
 
+def test_document_path_refuses_internal_symlink(tmp_path):
+    """A symlink is refused before path resolution, including when it stays in the workspace."""
+    target = tmp_path / "target.py"
+    target.write_text("print('ok')\n")
+    link = tmp_path / "link.py"
+    link.symlink_to(target)
+
+    server = lsp.LspServer(io.BytesIO(), io.BytesIO())
+    with server._lock:
+        server._root = tmp_path
+
+    assert server._document_path(link.as_uri()) is None
+
+
 class FakeTimer(lsp.Cancelable):
     """A scheduled call that the test runs by hand."""
 

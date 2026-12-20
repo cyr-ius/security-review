@@ -17,7 +17,7 @@ import {
   DimensionRules,
   PolicyRules,
   ProjectPolicy,
-  SecurityPolicy,
+  ProjectPolicySecurityPolicy,
 } from '../../../core/models/api.models';
 import { ApiService } from '../../../core/services/api.service';
 import { AuthService } from '../../../core/services/auth.service';
@@ -106,7 +106,7 @@ export class ProjectPolicyComponent {
   }
 
   /** Open the policy dialog on the rules that judge the project, to change them for it alone. */
-  openOverride(policy: SecurityPolicy, rules: PolicyRules): void {
+  openOverride(policy: ProjectPolicySecurityPolicy, rules: PolicyRules): void {
     this.error.set(null);
     this.message.set(null);
     this.editor().override(this.project(), policy, rules);

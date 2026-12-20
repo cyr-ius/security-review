@@ -1697,10 +1697,18 @@ export interface GateResult {
 }
 
 /** GET /api/v1/projects/{project}/policy (assigned false: the default policy, or none). */
+export interface ProjectPolicySecurityPolicy {
+  id: number;
+  name: string;
+  description: string;
+  is_default: boolean;
+  rules: PolicyRules;
+}
+
 export interface ProjectPolicy {
   project: string;
   assigned: boolean;
-  policy: SecurityPolicy | null;
+  policy: ProjectPolicySecurityPolicy | null;
   /** Rules of the policy overridden for this project alone (null: those of the policy). */
   override: PolicyRules | null;
 }
