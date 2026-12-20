@@ -180,8 +180,20 @@ notification propose la revue une fois par session. Elle n'est lue qu'avec la co
     | `secreview (scan)` | Pistes du scan à l'enregistrement, non enregistrées |
     | `secreview (ai)` | Texte caché trouvé hors ligne (règles `AI-*`) |
 
-- **Corrections rapides** (ampoule) sur un finding : **Ignore ... with a justification** et
-  **Open in Security Review**.
+- **Explication d'un finding** : survolez sa ligne pour une fiche avec sa sévérité, sa règle, sa
+  CWE (lien vers MITRE) et sa catégorie OWASP, pourquoi c'est un problème, l'extrait de code,
+  comment corriger et le lien vers sa page. Dans la vue Security Review, l'infobulle d'un finding
+  donne la même fiche, et **Show details** (VS Code) ou le panneau de détails (IntelliJ) l'affiche
+  pour un finding sans fichier local, comme une dépendance. Elle demande `security-review-ci`
+  14.5.0 ou plus récent.
+- **Corrections rapides** (ampoule) sur un finding : **Ignore ... with a justification**, **Open
+  in Security Review** et **Fix with the agent** (aussi sur un finding de la vue).
+- **Fix with the agent** : confie le finding à votre agent de code (`reviewAgent` ; IntelliJ : le
+  presse-papiers). L'agent le lit avec `get_security_report`, l'explique et propose une correction
+  minimale du code, que vous acceptez ou non. La demande ne contient que les identifiants du
+  finding et de son rapport, sa règle, son fichier et sa ligne : jamais le texte du finding.
+  L'agent ne change pas le statut du finding ; au plus, il propose `fixed` avec
+  `propose_finding_status`.
 - **Journaux** : **View > Output > Security Review** dans VS Code ; dans IntelliJ, la fenêtre
   **Language Servers** de LSP4IJ. Ils ne contiennent jamais de jeton.
 

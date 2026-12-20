@@ -270,7 +270,14 @@ rafraîchissement, pour une vue de l'enveloppe. Du plus grave au moins grave, 50
 
 `uri` vaut `null` quand le fichier manque en local ; `url` est la page du finding, `null` sans
 URL du Controller ou sans identifiant de finding. Avant le premier rafraîchissement, `findings`
-est vide.
+est vide. Chaque finding porte aussi son explication, `null` quand elle est inconnue :
+`description` (pourquoi c'est un problème), `evidence` (l'extrait, secrets masqués),
+`recommendation`, `cwe`, `owasp` et `reportId` (pour `get_security_report`).
+
+**Survol** (`textDocument/hover`, `hoverProvider`) : sur la ligne d'un finding enregistré, une
+fiche Markdown : sévérité, règle, CWE (lien vers MITRE), OWASP, titre, pourquoi c'est un problème,
+l'extrait dans un bloc de code, comment corriger et le lien vers sa page. Le texte du finding est
+échappé : aucun lien, image ni HTML venant de lui.
 
 **Requête du serveur `secreview/storeSecret`** (M4) : `{"name": "refreshToken", "value": "..."}`,
 ou `"value": null` pour l'effacer. L'enveloppe le garde dans son coffre et le repasse dans
@@ -344,7 +351,7 @@ paramètre distinct). Voir [Connexion OAuth, éditeurs](../advanced/mcp-oauth.md
 
 | Route | Rôles | Effet |
 |---|---|---|
-| `GET /api/v1/ide/findings?project=&branch=&file=&limit=&offset=` | `ide`, rôles web | Findings ouverts, paginés, bornés par `SECREVIEW_MAX_LIST_LIMIT`, avec l'URL du finding (`url` : `/ui/findings/<id>`, relative) |
+| `GET /api/v1/ide/findings?project=&branch=&file=&limit=&offset=` | `ide`, rôles web | Findings ouverts, paginés, bornés par `SECREVIEW_MAX_LIST_LIMIT`, avec l'URL du finding (`url` : `/ui/findings/<id>`, relative), sa catégorie, sa description, son extrait, sa CWE, son OWASP et sa recommandation |
 | `GET /api/v1/ide/gate?project=&branch=&fail_on=` | `ide`, rôles web | Gate, comme `/api/v1/ci/gate`, limité aux rapports de la branche quand elle est donnée |
 | `GET /api/v1/ide/codebase-review?project=` | `ide`, rôles web | Si une revue de tout le dépôt est due, comme `GET /api/v1/projects/{project}/codebase-review` (lecture seule) |
 | `POST /api/v1/ide/scan` | `ide`, rôles web | Scan d'un fichier `{project, path, content, fail_on?}`, jamais enregistré, taille bornée ; réponse de `/api/v1/ci/scan/code` |
