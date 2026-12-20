@@ -188,7 +188,7 @@ Read by `security-review-controller` only.
 
 ### OpenGrep engine
 
-Engine of the Controller server for `scan-code`, disabled by default and skipped while no rule is installed (binary shipped in the `-opengrep` Docker image, which enables it), see [OpenGrep](../review/analysis/opengrep.md).
+Engine of the Controller server for `scan-code`, disabled by default and skipped while no rule is installed (binary shipped in the Docker image), see [OpenGrep](../review/analysis/opengrep.md).
 
 | Variable | Default | Role |
 |---|---|---|

@@ -3,7 +3,7 @@
 How well the scan detects vulnerabilities, measured on the
 [OWASP Benchmark](https://owasp.org/www-project-benchmark/), and what this measure does not tell.
 It covers a whole-codebase scan on the Controller server with the
-[OpenGrep engine](../review/analysis/opengrep.md) enabled (`-opengrep` image), where both engines
+[OpenGrep engine](../review/analysis/opengrep.md) enabled (`SECREVIEW_OPENGREP_ENABLED=true`), where both engines
 run: the built-in pattern rules and the default OpenGrep rules.
 
 ## What the scan is
@@ -11,7 +11,7 @@ run: the built-in pattern rules and the default OpenGrep rules.
 | Engine | Analysis | Role |
 |---|---|---|
 | [Built-in rules](../review/rules.md) (always enabled) | Line-by-line patterns (regular expressions) | Leads: weak algorithms, risky calls, secrets, configuration. Broad, with false positives |
-| [OpenGrep rules](../review/analysis/opengrep.md#default-rules) (`-opengrep` image) | Syntax tree, and data flow for the 77 taint rules | Static analysis (SAST): a value read from the request is followed to a dangerous call, a sanitizer on the way stops it |
+| [OpenGrep rules](../review/analysis/opengrep.md#default-rules) (`SECREVIEW_OPENGREP_ENABLED=true`) | Syntax tree, and data flow for the 77 taint rules | Static analysis (SAST): a value read from the request is followed to a dangerous call, a sanitizer on the way stops it |
 
 The taint analysis follows a value **within a file**: through variables, string building, lists
 and dictionaries, and through the functions of the file (`--taint-intrafile`,

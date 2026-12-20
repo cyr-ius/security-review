@@ -189,7 +189,7 @@ Lues par `security-review-controller` uniquement.
 
 ### Moteur OpenGrep
 
-Moteur du serveur Controller pour `scan-code`, désactivé par défaut et ignoré tant qu'aucune règle n'est installée (binaire fourni dans l'image Docker `-opengrep`, qui l'active), voir [OpenGrep](../review/analysis/opengrep.md).
+Moteur du serveur Controller pour `scan-code`, désactivé par défaut et ignoré tant qu'aucune règle n'est installée (binaire fourni dans l'image Docker), voir [OpenGrep](../review/analysis/opengrep.md).
 
 | Variable | Défaut | Rôle |
 |---|---|---|

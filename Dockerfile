@@ -2,8 +2,7 @@
 #
 # Image of security-review: one image, two processes sharing the database.
 #
-#   docker build -t security-review .   # SQLite and PostgreSQL (driver included)
-#   docker build --target opengrep -t security-review:opengrep .   # plus the OpenGrep engine
+#   docker build -t security-review .   # SQLite and PostgreSQL (driver included), OpenGrep
 #
 # The first argument chooses the process (scripts/docker-entrypoint.sh): `mcp` (default),
 # `controller` or `scan-engine` (optional scan engine of the controller), followed by their own
@@ -105,6 +104,11 @@ RUN groupadd --system --gid 10001 secreview \
     && mkdir -p /var/lib/secreview \
     && chown secreview:secreview /var/lib/secreview
 
+# OpenGrep engine of the controller and of the scan engines, disabled by default
+# (SECREVIEW_OPENGREP_ENABLED): executable owned by root, read-only for the service user. Copied
+# before the application, its layer is reused from one version to the next.
+COPY --from=opengrep-binary --chown=root:root --chmod=0555 /opengrep /usr/local/bin/opengrep
+
 # Same path as in the build stage: the venv scripts reference it
 COPY --from=builder /app/.venv /app/.venv
 
@@ -146,15 +150,15 @@ ENTRYPOINT ["docker-entrypoint"]
 CMD ["mcp"]
 
 # ---------------------------------------------------------------------------
-# Image with the OpenGrep engine of the controller (target "opengrep", "-opengrep" tags):
-# executable owned by root, read-only for the service user, as /usr/local/bin/opengrep
+# Deprecated "-opengrep" tags (target "opengrep"), until the next major version: the same image
+# with OpenGrep enabled, as the former variant that alone shipped it. Same layers, nothing more
+# to store or pull.
 # ---------------------------------------------------------------------------
 FROM runtime AS opengrep
 
-COPY --from=opengrep-binary --chown=root:root --chmod=0555 /opengrep /usr/local/bin/opengrep
 ENV SECREVIEW_OPENGREP_ENABLED=true
 
 # ---------------------------------------------------------------------------
-# Default image (last stage): without OpenGrep
+# Default image (last stage): OpenGrep shipped, disabled
 # ---------------------------------------------------------------------------
 FROM runtime

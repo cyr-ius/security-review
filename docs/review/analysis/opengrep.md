@@ -58,18 +58,20 @@ deprecated: still read with a warning, it takes precedence.
 
 ## Docker image
 
-The [`-opengrep` image](../../advanced/deployment/docker.md#published-images) (`latest-opengrep`,
-`X.Y.Z-opengrep`) ships a pinned OpenGrep release (2.2.0) in `/usr/local/bin/opengrep`, checked against its
-SHA-256 digest at build time (`opengrep` target of the `Dockerfile`): a single static executable,
-read-only for the service user. Use it for the Controller server. The
-[default rules](#default-rules) are installed and kept up to date at each start. The `-opengrep` image sets `SECREVIEW_OPENGREP_ENABLED=true`; the default image does not contain OpenGrep. With an installation from
-the PyPI package, install OpenGrep yourself, set `SECREVIEW_OPENGREP_ENABLED=true` and set `SECREVIEW_OPENGREP_BINARY` if it is not in
+The [Docker image](../../advanced/deployment/docker.md#published-images) ships a pinned OpenGrep
+release (2.2.0) in `/usr/local/bin/opengrep`, checked against its SHA-256 digest at build time: a
+single static executable, read-only for the service user. It is **disabled by default**, to keep
+the memory of the Controller server low: set `SECREVIEW_OPENGREP_ENABLED=true` on the Controller
+server (and on the [scan engines](../../advanced/architecture/scan-engine.md)) to run it. The
+[default rules](#default-rules) are installed and kept up to date at each start, enabled or not.
+The deprecated `-opengrep` tags are the same image with OpenGrep enabled, until the next major
+version. With an installation from the PyPI package, install OpenGrep yourself, set
+`SECREVIEW_OPENGREP_ENABLED=true` and set `SECREVIEW_OPENGREP_BINARY` if it is not in
 `/usr/local/bin`.
 
 ## Configuration
 
-The engine is disabled by default and enabled in the `-opengrep` image; set
-`SECREVIEW_OPENGREP_ENABLED=true` to turn it on elsewhere. Once enabled, it only runs once at least one YAML rule is installed:
+The engine is disabled by default; set `SECREVIEW_OPENGREP_ENABLED=true` to turn it on. Once enabled, it only runs once at least one YAML rule is installed:
 without any rule, `scan-code` runs the built-in scanner only. Environment variables of the Controller server:
 
 | Variable | Default | Description |
@@ -242,7 +244,7 @@ The Controller server manages these rules in the **OpenGrep rules** tab of the *
 database; users with `rules.manage` can create, edit, validate and delete them. Each rule holds
 exactly one OpenGrep rule, whose YAML id must match the rule identifier. Writes are validated
 with `opengrep validate` first, so creating or editing a rule needs the OpenGrep executable on
-the Controller server (`-opengrep` image); the default rules do not.
+the Controller server (shipped in the Docker image, enabled or not); the default rules do not.
 The Controller server does not download rule packs or follow remote rule sources on behalf of
 the administrator.
 

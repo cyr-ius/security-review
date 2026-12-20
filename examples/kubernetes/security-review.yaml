@@ -150,7 +150,7 @@ spec:
           volumeMounts:
             - name: tmp
               mountPath: /tmp
-            # Copy of the OpenGrep rules of the database, written for OpenGrep (image -opengrep):
+            # Copy of the OpenGrep rules of the database, written for OpenGrep when it is enabled:
             # a cache of this pod, never shared between replicas (the rules are in the database)
             - name: opengrep-rules
               mountPath: /var/lib/secreview/rules/opengrep

@@ -117,10 +117,11 @@ Next steps: [deploying the server](https://cyr-ius.github.io/security-review/get
 
 ## Limits
 
-With OpenGrep (`-opengrep` Docker image), the scan follows the data flow within a file
-([OWASP Benchmark results](https://cyr-ius.github.io/security-review/reference/detection-benchmark/));
-without it, the pattern scan only gives leads. Neither follows a flow from
-one file to another: the AI review covers the rest. See [security and limits](https://cyr-ius.github.io/security-review/reference/security/).
+With OpenGrep (shipped in the Docker image, enabled by `SECREVIEW_OPENGREP_ENABLED`), the scan
+follows the data flow within a file
+([OWASP Benchmark results](https://cyr-ius.github.io/security-review/reference/detection-benchmark/)),
+and from one file to another as an option; without it, the pattern scan only gives leads. The AI
+review covers the rest. See [security and limits](https://cyr-ius.github.io/security-review/reference/security/).
 
 ## Contributing
 

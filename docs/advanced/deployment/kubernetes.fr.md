@@ -182,14 +182,12 @@ déploie deux [moteurs de scan](../architecture/scan-engine.md), sans Service : 
 s'enrôle avec son adresse IP, et une NetworkPolicy ne laisse que le serveur Controller les
 joindre. Le serveur Controller de `security-review.yaml` lit leur Secret s'il existe. Les
 moteurs prennent les règles OpenGrep dans sa base (les règles par défaut y sont installées à son
-démarrage, quelle que soit son image) ; il passe sur l'image `-opengrep` de la même version pour
-valider les règles OpenGrep créées ou modifiées dans l'interface web :
+démarrage) ; il active aussi OpenGrep, pour les scans qu'il exécute quand aucun moteur ne répond :
 
 ```bash
 kubectl -n secreview create secret generic secreview-scan-engine \
     --from-literal=SECREVIEW_SCAN_ENGINE_TOKEN="$(openssl rand -hex 32)"
-kubectl -n secreview set image deploy/secreview-controller \
-    controller=ghcr.io/cyr-ius/security-review:latest-opengrep
+kubectl -n secreview set env deploy/secreview-controller SECREVIEW_OPENGREP_ENABLED=true
 kubectl -n secreview rollout status deploy/secreview-controller
 kubectl -n secreview apply -f https://raw.githubusercontent.com/cyr-ius/security-review/{{ release_tag }}/examples/kubernetes/scan-engine.yaml
 ```

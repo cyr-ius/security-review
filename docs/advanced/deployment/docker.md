@@ -12,13 +12,14 @@ docker pull ghcr.io/cyr-ius/security-review:latest   # or docker.io/cyrius44/sec
 | Tag | Content |
 |---|---|
 | `X.Y.Z`, `X.Y`, `X`, `latest` | Version `X.Y.Z` (the latest stable version for `latest`) |
-| `X.Y.Z-opengrep`, `X.Y-opengrep`, `X-opengrep`, `latest-opengrep` | Same version with the [OpenGrep engine](../../review/analysis/opengrep.md) (about 160 MB more) and its [default rules](../../review/analysis/opengrep.md#default-rules), installed at start-up |
+| `X.Y.Z-opengrep`, `X.Y-opengrep`, `X-opengrep`, `latest-opengrep` | Deprecated: the same image with the [OpenGrep engine](../../review/analysis/opengrep.md) enabled (`SECREVIEW_OPENGREP_ENABLED=true`), kept until the next major version (former OpenGrep variant) |
 | `X.Y.Z-pg`, `X.Y-pg`, `X-pg`, `latest-pg` | Deprecated: aliases of the same image, kept until the next major version (former PostgreSQL variant) |
 | `X.Y.ZrcN` (`a`, `b`, `rc`) | Pre-release: applies only to this specific tag; never used for `latest` |
 
-Use the `-opengrep` image for the Controller server only if you run OpenGrep rules: the MCP server
-never runs OpenGrep and keeps the default image. To build them locally: `docker build .` or
-`docker build --target opengrep .`.
+The image ships the [OpenGrep engine](../../review/analysis/opengrep.md), disabled by default to
+keep the memory of the Controller server low: set `SECREVIEW_OPENGREP_ENABLED=true` on the
+Controller server (and on the scan engines) to run it. The MCP server never runs it. To build the
+image locally: `docker build .`.
 
 The images include an SBOM and a provenance attestation (accessible via `docker buildx imagetools inspect --format '{{ json .Provenance }}' IMAGE`).
 
@@ -32,7 +33,7 @@ The first argument given to the image chooses the process it starts:
 | `mcp ARGS…` | `security-review-mcp ARGS…` (for example `mcp enroll`) |
 | `controller` | Controller server (`security-review-controller serve`): REST API, web interface |
 | `controller ARGS…` | a command of the Controller server (for example `controller token list`) |
-| `scan-engine` | optional [scan engine](../architecture/scan-engine.md) (`security-review-scan-engine`), with the `-opengrep` image to run OpenGrep |
+| `scan-engine` | optional [scan engine](../architecture/scan-engine.md) (`security-review-scan-engine`), with `SECREVIEW_OPENGREP_ENABLED=true` to run OpenGrep |
 
 ```bash
 docker run -d -p 127.0.0.1:8080:8000 ghcr.io/cyr-ius/security-review controller   # Controller server
@@ -150,10 +151,10 @@ is the complete deployment, on its own: PostgreSQL, the Controller server, the M
 code scan in place of the Controller server: those of `security-review-ci scan-code` and, since
 `scan_code` is [delegated to the Controller server](../../review/analysis/opengrep.md#fragment-scans-scan_code)
 over the internal network, those of the agents. They use the OpenGrep rules of its database (the
-default rules are installed at its start). The Controller server runs the `-opengrep` image, to
-validate the OpenGrep rules created or edited in the web interface. Download it in an empty
-folder, create `.env` with its three secrets, then pull the images together (the services must
-run the same version) and start:
+default rules are installed at its start). OpenGrep is enabled on the engines and on the
+Controller server, which scans in their place when none answers. Download it in an empty folder,
+create `.env` with its three secrets, then pull the image (every service runs the same version)
+and start:
 
 ```bash
 curl -fsSLO https://raw.githubusercontent.com/cyr-ius/security-review/{{ release_tag }}/examples/docker/docker-compose.scan-engines.yml

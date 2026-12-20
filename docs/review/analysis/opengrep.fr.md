@@ -61,18 +61,21 @@ variable du serveur MCP, est obsolète : encore lue avec un avertissement, elle 
 
 ## Image Docker
 
-L'[image `-opengrep`](../../advanced/deployment/docker.md#images-publiees) (`latest-opengrep`,
-`X.Y.Z-opengrep`) contient une version épinglée d'OpenGrep (2.2.0) dans `/usr/local/bin/opengrep`, vérifiée par son
-empreinte SHA-256 à la construction (cible `opengrep` du `Dockerfile`) : un exécutable statique
-unique, en lecture seule pour l'utilisateur du service. Utilisez-la pour le serveur Controller. Les
-[règles par défaut](#regles-par-defaut) sont installées et tenues à jour à chaque démarrage. L'image `-opengrep` définit `SECREVIEW_OPENGREP_ENABLED=true` ; l'image par défaut ne contient pas OpenGrep. Avec une installation du paquet
-PyPI, installez OpenGrep vous-même, définissez `SECREVIEW_OPENGREP_ENABLED=true` et `SECREVIEW_OPENGREP_BINARY` s'il n'est pas dans
-`/usr/local/bin`.
+L'[image Docker](../../advanced/deployment/docker.md#images-publiees) contient une version
+épinglée d'OpenGrep (2.2.0) dans `/usr/local/bin/opengrep`, vérifiée par son empreinte SHA-256 à la
+construction : un exécutable statique unique, en lecture seule pour l'utilisateur du service. Il
+est **désactivé par défaut**, pour limiter la mémoire du serveur Controller : définissez
+`SECREVIEW_OPENGREP_ENABLED=true` sur le serveur Controller (et sur les
+[moteurs de scan](../../advanced/architecture/scan-engine.md)) pour l'exécuter. Les
+[règles par défaut](#regles-par-defaut) sont installées et tenues à jour à chaque démarrage,
+qu'il soit activé ou non. Les tags `-opengrep`, dépréciés, sont la même image avec OpenGrep
+activé, jusqu'à la prochaine version majeure. Avec une installation du paquet PyPI, installez
+OpenGrep vous-même, définissez `SECREVIEW_OPENGREP_ENABLED=true` et `SECREVIEW_OPENGREP_BINARY`
+s'il n'est pas dans `/usr/local/bin`.
 
 ## Configuration
 
-Le moteur est désactivé par défaut et activé dans l'image `-opengrep` ; définissez
-`SECREVIEW_OPENGREP_ENABLED=true` pour l'activer ailleurs. Une fois activé, il ne s'exécute qu'une fois au moins une règle YAML installée : sans
+Le moteur est désactivé par défaut ; définissez `SECREVIEW_OPENGREP_ENABLED=true` pour l'activer. Une fois activé, il ne s'exécute qu'une fois au moins une règle YAML installée : sans
 règle, `scan-code` n'exécute que le scanner intégré. Variables d'environnement du serveur Controller :
 
 | Variable | Valeur par défaut | Description |
@@ -253,7 +256,7 @@ consulter les règles YAML stockées en base. Ceux disposant de `rules.manage` p
 modifier, valider et supprimer. Chaque règle contient exactement une règle OpenGrep, dont
 l'identifiant YAML doit correspondre à celui de la règle. Toute écriture est d'abord validée avec
 `opengrep validate` : créer ou modifier une règle demande donc l'exécutable OpenGrep sur le
-serveur Controller (image `-opengrep`) ; les règles par défaut, non. Le
+serveur Controller (fourni dans l'image Docker, activé ou non) ; les règles par défaut, non. Le
 serveur Controller ne télécharge aucun pack de règles et ne suit aucune source distante à la
 place de l’administrateur.
 

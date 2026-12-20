@@ -118,8 +118,9 @@ Le tag publie deux distributions PyPI à la même version : `security-review` et
 Le job **ci-client** de `tests.yml` le construit et lance le wheel seul, sans le serveur.
 
 Le workflow `.github/workflows/docker.yml` construit l'image (`linux/amd64`, `linux/arm64`,
-avec le pilote PostgreSQL) et sa variante `-opengrep` avec le moteur OpenGrep (cible `opengrep`), et
-vérifie que les deux points d'entrée démarrent. Sur chaque pull
+avec le pilote PostgreSQL et le moteur OpenGrep, désactivé) et ses tags `-opengrep` dépréciés
+(cible `opengrep` : les mêmes couches, OpenGrep activé), et vérifie que les deux points d'entrée
+démarrent et qu'OpenGrep scanne. Sur chaque pull
 request (la protection de `dev` et `master` exige le check **image**), il construit seulement, et
 uniquement si la pull request modifie une entrée de l'image (`src/`, `web/`, `pyproject.toml`,
 `uv.lock`, `README.md`, `scripts/docker-entrypoint.sh`, `Dockerfile`, `.dockerignore` ou le

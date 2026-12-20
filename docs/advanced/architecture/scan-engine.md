@@ -66,7 +66,7 @@ database.
     security-review-scan-engine --host 0.0.0.0 --port 8000
     ```
 
-    With the image: `docker run ... ghcr.io/cyr-ius/security-review:latest-opengrep scan-engine`;
+    With the image: `docker run -e SECREVIEW_OPENGREP_ENABLED=true ... ghcr.io/cyr-ius/security-review:latest scan-engine`;
     with Compose: the file [`examples/docker/docker-compose.scan-engines.yml`](https://github.com/cyr-ius/security-review/blob/{{ release_tag }}/examples/docker/docker-compose.scan-engines.yml), the complete
     deployment with two engines (see [Docker](../deployment/docker.md#scan-engines)); on
     Kubernetes: [`examples/kubernetes/scan-engine.yaml`](https://github.com/cyr-ius/security-review/blob/{{ release_tag }}/examples/kubernetes/scan-engine.yaml) (two replicas, Deployment and
@@ -74,9 +74,10 @@ database.
     [Kubernetes](../deployment/kubernetes.md#scan-engines)).
 
 4. The engines get the OpenGrep rules from the database of the Controller server: the default
-   rules are installed there at its start, whatever its image. Run it with the **`-opengrep`
-   image**, of the same version as the engines, to create or edit OpenGrep rules in the web
-   interface (they are validated with OpenGrep first).
+   rules are installed there at its start. Run it with the same version as the engines; its
+   image validates the OpenGrep rules created or edited in the web interface, OpenGrep enabled or
+   not. Enable OpenGrep on it too (`SECREVIEW_OPENGREP_ENABLED=true`) for the scans it runs when
+   no engine answers.
 
 An engine refuses to start without the secret or without `SECREVIEW_CONTROLLER_URL`. `SECREVIEW_PUBLIC_URL`, when set on an engine, takes precedence over
 `SECREVIEW_CONTROLLER_URL`.

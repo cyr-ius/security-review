@@ -118,8 +118,9 @@ The tag publishes two PyPI distributions at the same version: `security-review` 
 **ci-client** job of `tests.yml` builds it and runs the wheel alone, without the server.
 
 The `.github/workflows/docker.yml` workflow builds the image (`linux/amd64`, `linux/arm64`,
-with the PostgreSQL driver) and its `-opengrep` variant with the OpenGrep engine (target
-`opengrep`), and checks that both entry points start. On every pull request
+with the PostgreSQL driver and the OpenGrep engine, disabled) and its deprecated `-opengrep` tags
+(target `opengrep`: the same layers, OpenGrep enabled), and checks that both entry points start
+and that OpenGrep scans. On every pull request
 (the protection of `dev` and `master` requires the **image** check), it only builds, and only
 when the pull request changes an input of the image (`src/`, `web/`, `pyproject.toml`,
 `uv.lock`, `README.md`, `scripts/docker-entrypoint.sh`, `Dockerfile`, `.dockerignore` or the

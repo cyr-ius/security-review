@@ -408,8 +408,9 @@
 
 - Le scan par motifs produit des pistes et des faux positifs. Avec le
   [moteur OpenGrep](../review/analysis/opengrep.md), le scan est une analyse statique (SAST) qui
-  suit le flux de données dans un fichier, d'une fonction à l'autre, mais pas d'un fichier à
-  l'autre ([mesurée sur l'OWASP Benchmark](detection-benchmark.md)). Aucun
+  suit le flux de données dans un fichier, d'une fonction à l'autre, et d'un fichier à l'autre
+  seulement avec l'[analyse entre fichiers](../review/analysis/opengrep.md#analyse-entre-fichiers),
+  facultative ([mesurée sur l'OWASP Benchmark](detection-benchmark.md)). Aucun
   des deux ne remplace une analyse SCA complète (pas de résolution transitive des manifestes,
   base à tenir à jour) ni une relecture humaine.
 - Les règles sont des motifs ligne par ligne : elles ne voient ni le flux de données ni les

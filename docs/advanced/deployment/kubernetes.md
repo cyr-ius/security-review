@@ -175,15 +175,13 @@ REST API (`/api/docs`) stays disabled unless you uncomment `SECREVIEW_SWAGGER_EN
 deploys two [scan engines](../architecture/scan-engine.md), without Service: each pod enrolls
 with its IP address, and a NetworkPolicy lets only the Controller server reach them. The
 Controller server of `security-review.yaml` reads their Secret when it exists. The engines get
-the OpenGrep rules from its database (the default rules are installed at its start, whatever its
-image); it moves to the `-opengrep` image of the same version to validate the OpenGrep rules
-created or edited in the web interface:
+the OpenGrep rules from its database (the default rules are installed at its start); it enables
+OpenGrep too, for the scans it runs when no engine answers:
 
 ```bash
 kubectl -n secreview create secret generic secreview-scan-engine \
     --from-literal=SECREVIEW_SCAN_ENGINE_TOKEN="$(openssl rand -hex 32)"
-kubectl -n secreview set image deploy/secreview-controller \
-    controller=ghcr.io/cyr-ius/security-review:latest-opengrep
+kubectl -n secreview set env deploy/secreview-controller SECREVIEW_OPENGREP_ENABLED=true
 kubectl -n secreview rollout status deploy/secreview-controller
 kubectl -n secreview apply -f https://raw.githubusercontent.com/cyr-ius/security-review/{{ release_tag }}/examples/kubernetes/scan-engine.yaml
 ```

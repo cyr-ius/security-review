@@ -90,8 +90,8 @@ services:
   # after adding SECREVIEW_SCAN_ENGINE_TOKEN (openssl rand -hex 32) to .env, which turns the
   # engines on for the controller too (no address to give it). It reads no database: it enrolls
   # with the controller (same secret) with the IP address of its container, then reads the rules
-  # through the REST API before each scan; scale it with --scale scan-engine=N. OpenGrep needs
-  # the -opengrep image (target: opengrep).
+  # through the REST API before each scan; scale it with --scale scan-engine=N. OpenGrep, shipped
+  # in the image, runs once SECREVIEW_OPENGREP_ENABLED=true is set in .env (controller and engine).
   scan-engine:
     <<: *secreview
     profiles: ["scan-engine"]
@@ -105,6 +105,8 @@ services:
       SECREVIEW_SCAN_ENGINE_TOKEN: ${SECREVIEW_SCAN_ENGINE_TOKEN:?set SECREVIEW_SCAN_ENGINE_TOKEN in .env}
       # Internal address of the controller, where the engine enrolls and reads the rules
       SECREVIEW_CONTROLLER_URL: http://controller:8000
+      # OpenGrep, disabled by default: same value as the controller (.env)
+      SECREVIEW_OPENGREP_ENABLED: ${SECREVIEW_OPENGREP_ENABLED:-false}
 
 volumes:
   secreview-pg:

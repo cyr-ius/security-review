@@ -1,9 +1,10 @@
 name: Docker image
 
-# Builds the image (amd64 and arm64), which holds the PostgreSQL driver: one image for SQLite and
-# PostgreSQL, and its "-opengrep" variant with the OpenGrep engine (target "opengrep", about
-# 160 MB more). The "-pg" tags of the former PostgreSQL variant are kept as deprecated aliases of
-# the image without OpenGrep, until the next major version. Every pull request runs the "image"
+# Builds the image (amd64 and arm64), which holds the PostgreSQL driver and the OpenGrep engine
+# (disabled by default): one image for SQLite and PostgreSQL, with or without OpenGrep. Until the
+# next major version, the "-pg" tags of the former PostgreSQL variant stay deprecated aliases of
+# the image, and the "-opengrep" tags of the former OpenGrep variant the same image with OpenGrep
+# enabled (target "opengrep", same layers). Every pull request runs the "image"
 # job, required by the protection of dev and master, but it only builds and smoke-tests the image
 # when the pull request changes one of its inputs (not for documentation or a Release Please
 # pull request, whose image publish.yml builds and smoke-tests again before pushing it). A release (called by publish.yml on a vX.Y.Z tag) or a manual run
@@ -85,8 +86,8 @@ jobs:
           cache-from: type=gha,scope=image
           cache-to: type=gha,mode=max,scope=image
 
-      # The OpenGrep stages have their own cache: the default build does not go through them
-      - name: Build the OpenGrep variant for the smoke test
+      # Deprecated "-opengrep" tags: the same layers, with OpenGrep enabled
+      - name: Build the OpenGrep target for the smoke test
         if: steps.changes.outputs.image == 'true'
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
@@ -95,10 +96,7 @@ jobs:
           platforms: linux/amd64
           load: true
           tags: security-review:smoke-test-opengrep
-          cache-from: |
-            type=gha,scope=image
-            type=gha,scope=image-opengrep
-          cache-to: type=gha,mode=max,scope=image-opengrep
+          cache-from: type=gha,scope=image
 
       - name: Smoke test
         if: steps.changes.outputs.image == 'true'
@@ -113,15 +111,18 @@ jobs:
             # Runs as the non-root user of the Dockerfile
             test "$(docker run --rm --entrypoint id "$image" -u)" = "10001"
           done
-          # OpenGrep in the "-opengrep" variant only
-          docker run --rm -e HOME=/tmp --entrypoint opengrep security-review:smoke-test-opengrep --version
-          # A real scan by the static executable of OpenGrep 2
-          docker run --rm -e HOME=/tmp -w /tmp --entrypoint sh security-review:smoke-test-opengrep -c '
+          # OpenGrep is shipped, read-only for the service user: a real scan by its static executable
+          docker run --rm -e HOME=/tmp --entrypoint opengrep security-review:smoke-test --version
+          docker run --rm -e HOME=/tmp -w /tmp --entrypoint sh security-review:smoke-test -c '
+            test ! -w /usr/local/bin/opengrep
             printf "import os\nos.system(input())\n" > app.py
             printf "rules:\n- id: smoke\n  pattern: os.system(...)\n  message: m\n  languages: [python]\n  severity: ERROR\n" > rule.yml
             opengrep scan --config rule.yml --json app.py' | grep -q '"check_id":"smoke"'
-          test "$(docker run --rm --entrypoint sh security-review:smoke-test \
-            -c 'command -v opengrep || echo absent')" = "absent"
+          # Disabled by default, enabled by the deprecated "-opengrep" tags
+          docker run --rm --entrypoint sh security-review:smoke-test \
+            -c 'test "$SECREVIEW_OPENGREP_ENABLED" = false'
+          docker run --rm --entrypoint sh security-review:smoke-test-opengrep \
+            -c 'test "$SECREVIEW_OPENGREP_ENABLED" = true'
 
   push:
     needs: image
@@ -166,7 +167,8 @@ jobs:
             org.opencontainers.image.title=security-review
             org.opencontainers.image.description=Security code review: MCP server and controller (REST API, web interface, CI/CD gate)
 
-      # Same tags with "-opengrep" (X.Y.Z-opengrep... latest-opengrep): the image with OpenGrep
+      # Deprecated tags with "-opengrep" (X.Y.Z-opengrep... latest-opengrep): the image with
+      # OpenGrep enabled, until the next major version
       - uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
         id: meta-opengrep
         with:
@@ -182,10 +184,10 @@ jobs:
             suffix=-opengrep,onlatest=true
           labels: |
             org.opencontainers.image.title=security-review
-            org.opencontainers.image.description=Security code review: MCP server and controller (REST API, web interface, CI/CD gate), with OpenGrep
+            org.opencontainers.image.description=Security code review: MCP server and controller (REST API, web interface, CI/CD gate), OpenGrep enabled (deprecated tags)
           annotations: |
             org.opencontainers.image.title=security-review
-            org.opencontainers.image.description=Security code review: MCP server and controller (REST API, web interface, CI/CD gate), with OpenGrep
+            org.opencontainers.image.description=Security code review: MCP server and controller (REST API, web interface, CI/CD gate), OpenGrep enabled (deprecated tags)
 
       # Deprecated aliases (X.Y.Z-pg... latest-pg) of the former PostgreSQL variant
       - uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
@@ -244,7 +246,7 @@ jobs:
           cache-from: type=gha,scope=image
           cache-to: type=gha,mode=max,scope=image
 
-      - name: Build and push the OpenGrep variant
+      - name: Build and push the OpenGrep target (deprecated tags)
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: .
@@ -256,7 +258,4 @@ jobs:
           annotations: ${{ steps.meta-opengrep.outputs.annotations }}
           provenance: mode=max
           sbom: true
-          cache-from: |
-            type=gha,scope=image
-            type=gha,scope=image-opengrep
-          cache-to: type=gha,mode=max,scope=image-opengrep
+          cache-from: type=gha,scope=image
