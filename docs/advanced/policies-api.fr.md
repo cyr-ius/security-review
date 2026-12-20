@@ -60,12 +60,15 @@ curl -X POST https://secreview.example.com/api/v1/policies \
 La surcharge et sa suppression demandent `policies.manage` et une session web, comme
 l'affectation. La gate répond alors `"policy": {"id", "name", "overridden": true}`. Une surcharge
 est ignorée tant qu'aucune politique ne s'applique au projet (ni politique par défaut, ni politique
-affectée).
+affectée). Une surcharge est aussi supprimée quand la politique pour laquelle elle a été écrite cesse
+de juger le projet : cette politique est supprimée ou, pour un projet qui suit la politique par
+défaut, une autre politique devient la politique par défaut (l'événement d'audit de la politique
+liste ces projets dans `overrides_dropped`).
 
 `GET /api/v1/projects` donne à chaque projet `gate_passed`, `gate_blocking_findings`,
-`gate_policy` (nom de la politique, `null` sans politique) et `gate_fail_on` (seuil d'un projet
-sans politique : les findings à corriger des projets sans politique, sinon `high` ; `null` avec
-une politique), sans les règles enfreintes.
+`gate_policy` (nom de la politique, `null` sans politique) et `gate_fail_on` (seuil de sévérité de la
+gate : les findings à corriger de sa politique, `null` s'ils sont vides ; sans politique, ceux des
+projets sans politique, sinon `high`), sans les règles enfreintes.
 
 ## Audit et base de données
 

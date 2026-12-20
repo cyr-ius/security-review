@@ -14,8 +14,9 @@ The gate (services.evaluate_gate) and the verdict of a CI scan (services.scan_ve
 the policy of the project, or its rules overridden for that project alone
 (``Project.policy_rules``, ignored while no policy applies to it). A ``fail_on`` threshold
 given by the caller (a pipeline, an agent) is applied on top of it: it can only make the gate
-stricter, never looser. Without a policy, the gate keeps a single threshold: the findings to
-fix of the projects without a policy, else high (see fallback_fail_on).
+stricter, never looser. The findings to fix of a policy (``fix_min_severity``) also fail
+its gate from that severity. Without a policy, the gate keeps a single threshold: the findings
+to fix of the projects without a policy, else high (see gate_fail_on).
 
 This module imports nothing from the controller: the MCP server uses it.
 """
@@ -366,6 +367,22 @@ def _unset_default(session: Session, keep: int | None) -> None:
     )
 
 
+def _drop_overrides(session: Session, policy_id: int | None) -> list[str]:
+    """Drop the rules overridden for the projects given ``policy_id`` (None: the projects that
+    follow the default policy): they were written for a policy that no longer judges them.
+    Returns the names of these projects."""
+    where = col(Project.policy_rules).is_not(None)
+    where &= (
+        col(Project.policy_id).is_(None)
+        if policy_id is None
+        else col(Project.policy_id) == policy_id
+    )
+    names = sorted(session.exec(select(Project.name).where(where)).all())
+    if names:
+        session.exec(update(Project).where(where).values(policy_rules=None))
+    return names
+
+
 def list_policies() -> list[dict[str, Any]]:
     """Every policy, the default one first, then by name, with the projects given it."""
     with session_scope() as session:
@@ -414,15 +431,22 @@ def create_policy(
         )
         session.add(row)
         session.flush()
+        dropped: list[str] = []
         if is_default:
             _unset_default(session, row.id)
+            dropped = _drop_overrides(session, None)
         audit.record(
             session,
             audit.AuditAction.POLICY_CREATED,
             actor,
             "policy",
             row.id,
-            details={"name": name, "is_default": is_default, "rules": rules.model_dump_json()},
+            details={
+                "name": name,
+                "is_default": is_default,
+                "rules": rules.model_dump_json(),
+                "overrides_dropped": dropped,
+            },
         )
         return _public(row)
 
@@ -447,6 +471,7 @@ def update_policy(
         row = _row(session, policy_id)
         _check_unique(session, name, policy_id)
         before = {"name": row.name, "is_default": row.is_default, "rules": row.rules}
+        becomes_default = is_default and not row.is_default
         row.name, row.description = name, description
         row.rules = rules.model_dump_json()
         row.is_default = is_default
@@ -454,6 +479,7 @@ def update_policy(
         session.add(row)
         if is_default:
             _unset_default(session, policy_id)
+        dropped = _drop_overrides(session, None) if becomes_default else []
         audit.record(
             session,
             audit.AuditAction.POLICY_UPDATED,
@@ -465,6 +491,7 @@ def update_policy(
                 "name": name,
                 "is_default": is_default,
                 "rules": row.rules,
+                "overrides_dropped": dropped,
             },
         )
         return _public(row, _projects_of(session, [policy_id]).get(policy_id, []))
@@ -472,7 +499,8 @@ def update_policy(
 
 def delete_policy(policy_id: int, actor: str | None = None) -> None:
     """Delete a policy: its projects fall back to the default policy (or to the severity
-    threshold of the gate without one). The deletion is audited.
+    threshold of the gate without one) and lose the rules overridden for it (as do the projects
+    that follow it when it is the default one). The deletion is audited.
 
     Raises:
         NotFoundError: Unknown policy.
@@ -480,6 +508,9 @@ def delete_policy(policy_id: int, actor: str | None = None) -> None:
     with session_scope() as session:
         row = _row(session, policy_id)
         projects = _projects_of(session, [policy_id]).get(policy_id, [])
+        dropped = _drop_overrides(session, policy_id)
+        if row.is_default:
+            dropped += _drop_overrides(session, None)
         session.exec(
             update(Project).where(col(Project.policy_id) == policy_id).values(policy_id=None)
         )
@@ -490,7 +521,7 @@ def delete_policy(policy_id: int, actor: str | None = None) -> None:
             actor,
             "policy",
             policy_id,
-            details={"name": row.name, "projects": projects},
+            details={"name": row.name, "projects": projects, "overrides_dropped": dropped},
         )
 
 
@@ -596,12 +627,21 @@ def fallback_fail_on() -> Severity:
     return Severity(app_settings.fix_min_severity() or Severity.HIGH.value)
 
 
-def gate_fail_on(rules: PolicyRules | None, fail_on: Severity | None) -> Severity | None:
-    """Threshold the gate applies on top of ``rules``: the ``fail_on`` of the caller, else,
-    without a policy, fallback_fail_on() (None: the policy alone)."""
-    if fail_on is not None or rules is not None:
-        return fail_on
-    return fallback_fail_on()
+def gate_fail_on(
+    rules: PolicyRules | None, fail_on: Severity | None, fallback: Severity | None = None
+) -> Severity | None:
+    """Severity threshold the gate applies on top of ``rules`` (None: the rules alone).
+
+    With a policy, its findings to fix also fail the gate: a ``fail_on`` of the caller can only
+    make it stricter, the lower of the two applies. Without a policy, the ``fail_on`` of the
+    caller, else ``fallback`` or fallback_fail_on().
+    """
+    if rules is None:
+        return fail_on or fallback or fallback_fail_on()
+    implicit = rules.fix_min_severity
+    if fail_on is None or implicit is None:
+        return fail_on or implicit
+    return min(fail_on, implicit, key=lambda severity: SEVERITY_RANK[severity])
 
 
 def default_policy_name() -> str | None:

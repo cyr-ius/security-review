@@ -269,7 +269,7 @@ _GATE_BATCH = 200
 def gate_states(projects: Sequence[str]) -> dict[str, dict]:
     """Gate of several known projects (normalized) at once, as evaluate_gate judges it without
     ``fail_on``: ``passed``, ``blocking_findings``, the name of the ``policy`` and the
-    ``fail_on`` threshold that applies without one (see policies.fallback_fail_on). For the list
+    ``fail_on`` severity threshold it applies (see policies.gate_fail_on). For the list
     of the projects: no violation details."""
     now = utcnow()
     states: dict[str, dict] = {}
@@ -288,7 +288,7 @@ def gate_states(projects: Sequence[str]) -> dict[str, dict]:
                 items[project].append(_policy_item(fields))
             for name in batch:
                 reference, rules = applied.get(name, (None, None))
-                fail_on = fallback if rules is None else None
+                fail_on = policies.gate_fail_on(rules, None, fallback)
                 _, blocking = policies.evaluate(rules, items[name], fail_on, now)
                 states[name] = {
                     "passed": not blocking,
@@ -401,14 +401,15 @@ def evaluate_gate(
 
     The gate applies the security policy of the project (see reports.policies): its own, else
     the default one. ``fail_on`` adds a severity threshold: at least one open finding at or
-    above it fails the gate. It can only make the policy stricter; without a policy nor
-    ``fail_on``, the threshold is the findings to fix of the projects without a policy, else
-    ``high`` (see policies.fallback_fail_on). ``violations`` names each rule the open findings
-    break. A triager unblocks the gate by marking findings ``fixed``, ``accepted`` or
-    ``false_positive``; an expired acceptance or false positive blocks again. For the whole
-    project, an issue reported again by a later report counts once (its latest occurrence).
-    ``expiring_soon`` counts the decisions that may block (see _gate_threshold) and expire
-    within DISMISSAL_EXPIRY_WARNING: the findings that will block again unless decided anew.
+    above it fails the gate. It can only make the policy stricter, whose findings to fix also
+    block; without a policy nor ``fail_on``, the threshold is the findings to fix of the
+    projects without a policy, else ``high`` (see policies.gate_fail_on). ``violations`` names
+    each rule the open findings break. A triager unblocks the gate by marking findings
+    ``fixed``, ``accepted`` or ``false_positive``; an expired acceptance or false positive
+    blocks again. For the whole project, an issue reported again by a later report counts once
+    (its latest occurrence). ``expiring_soon`` counts the decisions that may block (see
+    _gate_threshold) and expire within DISMISSAL_EXPIRY_WARNING: the findings that will block
+    again unless decided anew.
 
     Args:
         project: Project name.

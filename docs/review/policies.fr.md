@@ -59,7 +59,10 @@ revue, l'agent corrige les findings critiques et hauts.
 
 Une politique fixe aussi les [findings à corriger](../reference/prompts-tools.md#findings-a-corriger) :
 après la revue d'un de ses projets, l'agent corrige dans le code les findings confirmés de cette
-sévérité ou plus (`fix_min_severity` dans les règles ; vide : aucune consigne). Elle remplace,
+sévérité ou plus (`fix_min_severity` dans les règles ; vide : aucune consigne). Un finding ouvert
+de cette sévérité ou plus fait aussi échouer la [gate](gate.md) de ses projets, quelles que soient
+les limites de la politique : une politique qui ne limite ni `critical` ni `high` les bloque
+quand même si ses findings à corriger sont `high`. Elle remplace,
 pour ses projets, le réglage des projets sans politique, choisi dans la carte **Findings à
 corriger sans politique** de la page **Politiques de sécurité** (ou
 `SECREVIEW_FIX_MIN_SEVERITY`). Ce réglage est aussi le seuil de la [gate](gate.md) des projets

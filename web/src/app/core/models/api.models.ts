@@ -841,7 +841,8 @@ export interface ProjectSummary {
   gate_blocking_findings: number;
   /** Name of the policy that judges the gate (null: the threshold gate_fail_on). */
   gate_policy: string | null;
-  /** Threshold of a project without a policy: the findings to fix of those projects, else high. */
+  /** Severity threshold of the gate: the findings to fix of its policy, else of the projects
+   * without a policy (else high); null: the rules of the policy alone. */
   gate_fail_on: Severity | null;
 }
 

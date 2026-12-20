@@ -37,7 +37,7 @@ export const policies = defineMessages({
     'policies.unitDays': 'days',
     'policies.fixTitle': 'Findings to fix',
     'policies.fixHelp':
-      'After a review of a project of this policy, the agent fixes in the code the confirmed findings of this severity or above. Replaces the setting of the projects without a policy.',
+      'After a review of a project of this policy, the agent fixes in the code the confirmed findings of this severity or above. Any open finding of this severity or above also fails the security gate of its projects. Replaces the setting of the projects without a policy.',
     'policies.fixColumn': 'Findings to fix',
     'policies.fallbackTitle': 'Findings to fix without a policy',
     'policies.fallbackHelp':
@@ -122,7 +122,7 @@ export const policies = defineMessages({
     'policies.unitDays': 'jours',
     'policies.fixTitle': 'Findings à corriger',
     'policies.fixHelp':
-      'Après la revue d’un projet de cette politique, l’agent corrige dans le code les findings confirmés de cette sévérité ou plus. Remplace le réglage des projets sans politique.',
+      'Après la revue d’un projet de cette politique, l’agent corrige dans le code les findings confirmés de cette sévérité ou plus. Tout finding ouvert de cette sévérité ou plus fait aussi échouer la gate de sécurité de ses projets. Remplace le réglage des projets sans politique.',
     'policies.fixColumn': 'Findings à corriger',
     'policies.fallbackTitle': 'Findings à corriger sans politique',
     'policies.fallbackHelp':
@@ -209,7 +209,7 @@ export const policies = defineMessages({
     'policies.unitDays': 'días',
     'policies.fixTitle': 'Hallazgos que corregir',
     'policies.fixHelp':
-      'Tras la revisión de un proyecto de esta política, el agente corrige en el código los hallazgos confirmados de esta severidad o superior. Sustituye el ajuste de los proyectos sin política.',
+      'Tras la revisión de un proyecto de esta política, el agente corrige en el código los hallazgos confirmados de esta severidad o superior. Cualquier hallazgo abierto de esta severidad o superior también hace fallar la gate de seguridad de sus proyectos. Sustituye el ajuste de los proyectos sin política.',
     'policies.fixColumn': 'Hallazgos que corregir',
     'policies.fallbackTitle': 'Hallazgos que corregir sin política',
     'policies.fallbackHelp':

@@ -167,6 +167,25 @@ def test_without_a_policy_the_gate_blocks_from_the_findings_to_fix():
     assert services.evaluate_gate("shop", fail_on=Severity.HIGH)["passed"] is True
 
 
+def test_the_findings_to_fix_of_a_policy_also_fail_its_gate():
+    """A policy that limits neither critical nor high still blocks them from its findings to
+    fix; a fail_on of the caller can make it stricter, never looser."""
+    services.save_report("shop", "review", [finding(Severity.HIGH)])
+    loose = policies.create_policy("Loose", rules(code={"max_open": {"medium": 10}}))
+    policies.set_project_policy("shop", loose["id"])
+    assert services.evaluate_gate("shop")["passed"] is True  # no findings to fix: rules alone
+
+    policies.update_policy(
+        loose["id"], "Loose", rules(code={"max_open": {"medium": 10}}, fix_min_severity="high")
+    )
+    gate = services.evaluate_gate("shop")
+    assert (gate["passed"], gate["fail_on"]) == (False, "high")
+    assert services.evaluate_gate("shop", fail_on=Severity.CRITICAL)["fail_on"] == "high"
+    assert services.evaluate_gate("shop", fail_on=Severity.MEDIUM)["fail_on"] == "medium"
+    assert services.gate_states(["shop"])["shop"]["fail_on"] == Severity.HIGH
+    assert services.scan_verdict("shop", [finding(Severity.HIGH)], None)["blocked"] is True
+
+
 def test_a_project_overrides_the_rules_of_its_policy_for_itself_alone():
     """The override judges the gate and sets the findings to fix of its project only; giving
     the project another policy drops it, and no override exists without a policy."""
@@ -190,3 +209,14 @@ def test_a_project_overrides_the_rules_of_its_policy_for_itself_alone():
     assert policies.set_project_policy("shop", other["id"])["override"] is None
     policies.set_project_policy("shop", None)
     assert services.evaluate_gate("shop")["passed"] is False
+
+    # An override never outlives the policy it was written for.
+    loose = rules(code={"max_open": {"high": 5}})
+    policies.set_project_policy("shop", other["id"])
+    policies.set_project_override("shop", loose)
+    policies.delete_policy(other["id"])
+    assert policies.project_policy("shop")["override"] is None
+    assert services.evaluate_gate("shop")["passed"] is False
+    policies.set_project_override("shop", loose)
+    policies.create_policy("Stricter", rules(code={"max_open": {"high": 0}}), is_default=True)
+    assert policies.project_policy("shop")["override"] is None

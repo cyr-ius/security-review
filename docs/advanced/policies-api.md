@@ -58,12 +58,15 @@ curl -X POST https://secreview.example.com/api/v1/policies \
 
 The override and its removal need `policies.manage` and a web session, like the assignment. The
 gate then answers `"policy": {"id", "name", "overridden": true}`. An override is ignored while no
-policy applies to the project (no default policy and none assigned).
+policy applies to the project (no default policy and none assigned). An override is also dropped
+when the policy it was written for stops judging the project: that policy is deleted, or, for a
+project that follows the default policy, another policy becomes the default one (the audit event
+of the policy lists these projects in `overrides_dropped`).
 
 `GET /api/v1/projects` gives each project `gate_passed`, `gate_blocking_findings`,
-`gate_policy` (name of the policy, `null` without one) and `gate_fail_on` (threshold of a project
-without a policy: the findings to fix of the projects without a policy, else `high`; `null` with a
-policy), without the violations.
+`gate_policy` (name of the policy, `null` without one) and `gate_fail_on` (severity threshold of the
+gate: the findings to fix of its policy, `null` when they are empty; without a policy, those of
+the projects without a policy, else `high`), without the violations.
 
 ## Audit and database
 

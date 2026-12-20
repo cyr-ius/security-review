@@ -41,8 +41,9 @@ class ProjectSummary(BaseModel):
     autojoin_blocked: bool = False
     # A codebase review is due: asked by a person or periodic (see reports.codebase_review)
     codebase_review_due: bool = False
-    # Gate of the project without fail_on (see services.gate_states): its security policy, else
-    # the threshold of the projects without a policy (gate_fail_on)
+    # Gate of the project without fail_on (see services.gate_states): its security policy and
+    # the severity threshold it applies (gate_fail_on: the findings to fix of the policy, else
+    # of the projects without a policy)
     gate_passed: bool = True
     gate_blocking_findings: int = 0
     gate_policy: str | None = None

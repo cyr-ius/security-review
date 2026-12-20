@@ -19,7 +19,9 @@ par défaut). `--fail-on` est facultatif : s'il est donné, il s'applique **en p
 et ne peut que rendre la gate plus stricte, jamais plus souple. Sans politique et sans
 `--fail-on`, le seuil est la sévérité des
 [findings à corriger des projets sans politique](policies.md#findings-a-corriger), sinon `high` ;
-une politique remplace ce seuil par défaut.
+une politique remplace ce seuil par défaut par ses propres
+[findings à corriger](policies.md#findings-a-corriger) (aucun s'ils sont vides), et `--fail-on` ne
+s'applique alors que s'il est plus strict.
 
 ## Réponse de la gate
 
