@@ -62,16 +62,16 @@
             <dt>{{ 'report.repository' | t }}</dt>
             <dd class="text-break">{{ data.repository }}</dd>
           }
-          @if (data.branch) {
-            <dt>{{ 'reportTable.branch' | t }}</dt>
-            <dd>{{ data.branch }}</dd>
-          }
-          @if (data.commit_sha) {
-            <dt>{{ 'report.commit' | t }}</dt>
-            <dd>
+          <dt>{{ 'reportTable.branch' | t }}</dt>
+          <dd>{{ data.branch || '—' }}</dd>
+          <dt>{{ 'report.commit' | t }}</dt>
+          <dd>
+            @if (data.commit_sha) {
               <code>{{ data.commit_sha }}</code>
-            </dd>
-          }
+            } @else {
+              —
+            }
+          </dd>
           @if (data.review_type; as reviewType) {
             <dt>{{ 'report.reviewType' | t }}</dt>
             <dd>

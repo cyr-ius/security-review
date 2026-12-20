@@ -172,6 +172,9 @@ async def test_codebase_review_prompt():
     assert "Coverage" in text and "save_security_report" in text
     # The files read are declared, so that the unread scan leads can be listed
     assert "`files_reviewed`" in text and "`review_group`" in text
+    assert "`git branch --show-current`" in text
+    assert "`git rev-parse HEAD`" in text
+    assert "--branch <branch>" in text and "--commit <commit_sha>" in text
 
 
 @pytest.mark.anyio

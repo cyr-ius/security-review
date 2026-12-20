@@ -19,8 +19,10 @@ If `code` is empty, the prompt asks the agent to read the files of its workspace
 prompt starts by calling `request_project` (the agent stops when the project is only
 requested) and ends with the instruction to call `save_security_report` once. Saving the
 report is **required**: the review is not done until the tool has returned a report id, even
-when nothing was found, and the agent passes `branch` and `commit_sha` when it knows them, so
-your `AGENTS.md` does not need to repeat it. `development-standards` saves nothing.
+when nothing was found. For a repository review, the agent determines the current branch and
+commit from Git, passes them to the report, and adds `--branch` and `--commit` to
+`security-review-ci` commands from `start_codebase_scan`; it does not guess or reuse metadata
+from another checkout. `development-standards` saves nothing.
 
 Each review prompt embeds the checklists of its domain (by language for `security-review` and
 `codebase-review`, aliases such as `py` or `ts` accepted), the `*` (every language) and `company`
