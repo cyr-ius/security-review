@@ -354,7 +354,7 @@ paramètre distinct). Voir [Connexion OAuth, éditeurs](../advanced/mcp-oauth.md
 | `GET /api/v1/ide/findings?project=&branch=&file=&limit=&offset=` | `ide`, rôles web | Findings ouverts, paginés, bornés par `SECREVIEW_MAX_LIST_LIMIT`, avec l'URL du finding (`url` : `/ui/findings/<id>`, relative), sa catégorie, sa description, son extrait, sa CWE, son OWASP et sa recommandation |
 | `GET /api/v1/ide/gate?project=&branch=&fail_on=` | `ide`, rôles web | Gate, comme `/api/v1/ci/gate`, limité aux rapports de la branche quand elle est donnée |
 | `GET /api/v1/ide/codebase-review?project=` | `ide`, rôles web | Si une revue de tout le dépôt est due, comme `GET /api/v1/projects/{project}/codebase-review` (lecture seule) |
-| `POST /api/v1/ide/scan` | `ide`, rôles web | Scan d'un fichier `{project, path, content, fail_on?}`, jamais enregistré, taille bornée ; réponse de `/api/v1/ci/scan/code` |
+| `POST /api/v1/ide/scan` | `ide`, rôles web | Scan d'un fichier `{project, path, content, fail_on?}`, jamais enregistré, taille bornée ; réponse de `/api/v1/ci/scan/code` (sans `fail_on`, son verdict suit le seuil de la [gate](../review/gate.md)) |
 
 Chacune déclare son modèle de réponse dans `web_api/schemas/ide.py` (le scan et le gate
 reprennent `CodeScanResult` et `GateResult`). Le filtre par branche et par fichier évite de

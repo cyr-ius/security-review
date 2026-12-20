@@ -353,7 +353,7 @@ See [OAuth login, editors](../advanced/mcp-oauth.md#editors-ide-scope).
 | `GET /api/v1/ide/findings?project=&branch=&file=&limit=&offset=` | `ide`, web roles | Open findings, paginated, bounded by `SECREVIEW_MAX_LIST_LIMIT`, with the URL of the finding (`url`: `/ui/findings/<id>`, relative), its category, description, excerpt, CWE, OWASP and recommendation |
 | `GET /api/v1/ide/gate?project=&branch=&fail_on=` | `ide`, web roles | Gate, as `/api/v1/ci/gate`, restricted to the reports of the branch when given |
 | `GET /api/v1/ide/codebase-review?project=` | `ide`, web roles | Whether a review of the whole repository is due, as `GET /api/v1/projects/{project}/codebase-review` (read only) |
-| `POST /api/v1/ide/scan` | `ide`, web roles | Scan of a single file `{project, path, content, fail_on?}`, never saved, bounded size; answer of `/api/v1/ci/scan/code` |
+| `POST /api/v1/ide/scan` | `ide`, web roles | Scan of a single file `{project, path, content, fail_on?}`, never saved, bounded size; answer of `/api/v1/ci/scan/code` (without `fail_on`, its verdict uses the threshold of the [gate](../review/gate.md)) |
 
 Each declares its response model in `web_api/schemas/ide.py` (the scan and gate reuse
 `CodeScanResult` and `GateResult`). The filter by branch and by file avoids downloading the

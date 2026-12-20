@@ -55,4 +55,6 @@ class IdeScanRequest(BaseModel):
     project: ProjectName
     path: str = Field(min_length=1, max_length=MAX_SCAN_PATH_CHARS)
     content: str
-    fail_on: Severity = Severity.HIGH
+    # Threshold on top of the security policy of the project, as for the gate (None: the
+    # findings to fix of its policy, else of the projects without a policy, else high)
+    fail_on: Severity | None = None
