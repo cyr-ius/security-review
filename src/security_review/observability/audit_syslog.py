@@ -39,7 +39,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlmodel import col, func, select
 
 from ..config import Settings
-from ..storage.database import session_scope
+from ..storage.database import STOP_WAIT_SECONDS, session_scope
 from ..storage.models import AppSetting, AuditEvent, utcnow
 from .audit import public_event
 
@@ -376,6 +376,8 @@ class AuditForwarder:
             self._handler = None
 
     def stop(self) -> None:
-        """Ask the thread to stop and close the connection."""
+        """Stop the thread, waiting for a batch in progress, and close the connection."""
         self._stop.set()
+        if self._thread.ident is not None:  # started
+            self._thread.join(timeout=STOP_WAIT_SECONDS)
         self.close()

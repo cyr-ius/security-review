@@ -22,6 +22,10 @@ MIGRATIONS_DIR = Path(__file__).parent / "migrations"
 LEGACY_DATABASE = Path("security_reports.db")
 # Key of the PostgreSQL advisory lock held by upgrade_db: any constant, shared by every instance
 MIGRATION_LOCK_KEY = 0x5EC_2E71E3
+# Longest wait for a background thread of the controller to end on stop: a round reading the
+# database ends before the database goes away (a download or a request still running is left
+# to its own timeout)
+STOP_WAIT_SECONDS = 10.0
 
 _engine: Engine | None = None
 

@@ -2,6 +2,7 @@
 
 import io
 import json
+import threading
 import urllib.error
 import urllib.request
 import zipfile
@@ -313,6 +314,27 @@ def test_updater_follows_the_download_turned_on_in_the_web_interface(monkeypatch
     app_settings.set_osv_download(True, None, "admin", settings)
     assert updater.step() == advisory_sync.RETRY_SECONDS
     assert len(calls) == 1 and calls[0].osv_auto_update
+
+
+def test_updater_stop_waits_for_the_round_in_progress():
+    # Left running, the thread would read the database after it is gone (a crash of the
+    # controller tests): stop returns once the round has ended
+    entered, release = threading.Event(), threading.Event()
+    settings = make_settings()
+
+    def current():
+        if threading.current_thread().name == "osv-updater":  # not the read of start
+            entered.set()
+            release.wait(5)
+        return settings
+
+    updater = advisory_sync.AdvisoryUpdater(settings, current=current)
+    updater.start()
+    assert entered.wait(5)
+    release.set()
+    updater.stop()
+
+    assert not updater._thread.is_alive()
 
 
 def test_updater_does_nothing_once_stopped(monkeypatch):
