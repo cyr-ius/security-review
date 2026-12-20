@@ -78,6 +78,7 @@ l'assistant de garder le comportement sûr et de signaler le conflit le cas éch
 | Outil `get_development_standards` | Normes à appliquer pour une liste de `technologies` et/ou de `files` (Markdown par défaut, ou JSON). Indique aussi les technologies qu'aucune norme ne couvre |
 | Ressource `standards://catalog` | Catalogue, en Markdown |
 | Ressource `standard://{slug}` | Une norme, en Markdown |
+| [Agent Skill](../reference/prompts-tools.md#agent-skills) `skill://secreview/<slug>-standard/SKILL.md` | Une norme, pour les hôtes qui lisent les skills par MCP |
 
 Exemple de demande à l'assistant : « Applique les normes de développement (prompt
 `development-standards`) puis ajoute l'endpoint de recherche. »

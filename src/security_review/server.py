@@ -38,7 +38,14 @@ from .deps import advisories, depscan
 from .observability import audit
 from .reports import codebase_review as codebase_reviews
 from .reports import policies, sarif, services, trends
-from .rules import opengrep_proposals, opengrep_rule_store, registry, remote_scan, scanner
+from .rules import (
+    agent_skills,
+    opengrep_proposals,
+    opengrep_rule_store,
+    registry,
+    remote_scan,
+    scanner,
+)
 from .storage import server_instances
 from .storage.database import SchemaError, check_db, init_db, session_scope
 from .storage.models import (
@@ -137,6 +144,8 @@ mcp = MCPServer(
     title="Security Review",
     instructions=INSTRUCTIONS,
     version=__version__,
+    # The standards and checklists as Agent Skills, for the hosts that read skills (SEP-2640)
+    extensions=[agent_skills.extension()],
 )
 
 # Served by the HTTP transport to the clients that send no token (see http_server)

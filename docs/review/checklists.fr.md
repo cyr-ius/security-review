@@ -53,6 +53,8 @@ Les checklists `*` et `company` sont ajoutées à chaque prompt. Les autres doma
 nommés à la fin des checklists : l'agent récupère avec `get_review_checklist` ceux qui
 s'appliquent au code qu'il relit. Sans prompt, l'agent appelle lui-même `list_checklists` puis
 `get_review_checklist` (voir [Fonctionnement d'une revue](index.md#comment-le-systeme-choisit-les-checklists)).
+Les hôtes qui lisent les skills par MCP trouvent aussi chaque checklist sous forme
+d'[Agent Skill](../reference/prompts-tools.md#agent-skills) (`skill://secreview/<domain>-checklist/SKILL.md`).
 
 L'agent déclare ensuite le résultat de chaque point parcouru dans `save_security_report` ; un
 item d'un domaine utilisé mais non déclaré est enregistré comme `not_covered`

@@ -143,6 +143,24 @@ Voir [l'enrôlement](../advanced/architecture/mcp-server.md#enrolement-jeton-per
 - `standards://catalog` : le catalogue des [normes de développement](../review/standards.md) ;
 - `standard://{slug}` : une norme de développement.
 
+## Agent Skills
+
+Le serveur MCP sert aussi les normes de développement actives et les checklists comme
+[Agent Skills](https://agentskills.io/), avec l'extension Skills de MCP (SEP-2640,
+`io.modelcontextprotocol/skills`). Un hôte qui la prend en charge les liste (`skills/list`) et
+n'en charge une que lorsque la tâche en a besoin :
+
+- `skill://secreview/<slug>-standard/SKILL.md` : une norme de développement ;
+- `skill://secreview/<domain>-checklist/SKILL.md` : la checklist d'un domaine
+  (`all-languages-checklist` pour `*`).
+
+Chaque skill est un seul `SKILL.md`, construit depuis la base à chaque requête : son empreinte
+SHA-256 change quand un administrateur modifie la norme ou la checklist, et l'hôte peut demander
+à l'utilisateur d'approuver le nouveau contenu. Un slug ou un domaine qui ne donne pas de nom de
+skill valide (64 caractères au plus), ou le même nom qu'un autre, est ignoré. Le serveur
+d'enrôlement ne sert aucun skill. L'extension est en Bêta et son API dans le SDK est provisoire :
+les hôtes qui ne la prennent pas en charge gardent les prompts, outils et ressources ci-dessus.
+
 ## Rapport enregistré
 
 `save_security_report` reçoit :
