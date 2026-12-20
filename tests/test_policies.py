@@ -3,6 +3,7 @@
 from datetime import timedelta
 
 import pytest
+from sqlalchemy.exc import IntegrityError
 from sqlmodel import select
 
 from security_review.reports import policies, services
@@ -111,6 +112,21 @@ def test_policy_rules_and_names_are_validated():
     policies.create_policy("Base", rules())
     with pytest.raises(ValueError, match="already exists"):
         policies.create_policy("base", rules())
+
+
+def test_a_single_policy_is_the_default_one():
+    """Making a policy the default unsets the previous one, and the database refuses a second
+    default policy written by a concurrent change."""
+    first = policies.create_policy("First", rules(), is_default=True)
+    second = policies.create_policy("Second", rules(), is_default=True)
+    policies.update_policy(first["id"], "First", rules(), is_default=True)
+    with session_scope() as session:
+        defaults = session.exec(select(SecurityPolicy.id).where(SecurityPolicy.is_default)).all()
+    assert defaults == [first["id"]]
+    assert policies.get_policy(second["id"])["is_default"] is False
+
+    with pytest.raises(IntegrityError), session_scope() as session:
+        session.add(SecurityPolicy(name="Concurrent", is_default=True))
 
 
 def test_a_policy_whose_rules_cannot_be_read_blocks_the_gate():

@@ -24,13 +24,16 @@ This module imports nothing from the controller: the MCP server uses it.
 import json
 import logging
 from collections import Counter
-from collections.abc import Iterable, Sequence
+from collections.abc import Iterable, Iterator, Sequence
+from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import Annotated, Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_validator
+from sqlalchemy.exc import IntegrityError
 from sqlmodel import Session, col, select, update
+from sqlmodel.sql.expression import SelectOfScalar
 
 from ..observability import audit
 from ..storage.database import session_scope
@@ -359,11 +362,35 @@ def _check_unique(session: Session, name: str, policy_id: int | None = None) -> 
 
 
 def _unset_default(session: Session, keep: int | None) -> None:
-    """Make every policy but ``keep`` a non-default one."""
+    """Make every policy but ``keep`` (None: every policy) a non-default one. Called before the
+    new default policy is written: the unique index ``ix_securitypolicy_default`` refuses a
+    second one, even within the transaction."""
     session.exec(
         update(SecurityPolicy)
         .where(col(SecurityPolicy.is_default).is_(True), col(SecurityPolicy.id) != keep)
         .values(is_default=False)
+    )
+
+
+@contextmanager
+def _writing() -> Iterator[Session]:
+    """Transaction that writes a policy. A concurrent change that breaks a unique index (two
+    default policies, or the same name) fails it with a ValueError rather than a server error.
+    """
+    try:
+        with session_scope() as session:
+            yield session
+    except IntegrityError:
+        raise ValueError("The policies were changed at the same time: try again") from None
+
+
+def _default_query() -> SelectOfScalar[SecurityPolicy]:
+    """Query of the default policy. The unique index allows one at most; the order still makes
+    the choice deterministic on a database migrated before it existed."""
+    return (
+        select(SecurityPolicy)
+        .where(col(SecurityPolicy.is_default).is_(True))
+        .order_by(col(SecurityPolicy.updated_at).desc(), col(SecurityPolicy.id).desc())
     )
 
 
@@ -417,10 +444,12 @@ def create_policy(
         ValueError: Invalid or taken name, too long description, MAX_POLICIES reached.
     """
     name, description = _clean_name(name), _clean_description(description)
-    with session_scope() as session:
+    with _writing() as session:
         if len(session.exec(select(SecurityPolicy.id)).all()) >= MAX_POLICIES:
             raise ValueError(f"At most {MAX_POLICIES} policies may exist")
         _check_unique(session, name)
+        if is_default:
+            _unset_default(session, None)
         row = SecurityPolicy(
             name=name,
             description=description,
@@ -431,10 +460,7 @@ def create_policy(
         )
         session.add(row)
         session.flush()
-        dropped: list[str] = []
-        if is_default:
-            _unset_default(session, row.id)
-            dropped = _drop_overrides(session, None)
+        dropped = _drop_overrides(session, None) if is_default else []
         audit.record(
             session,
             audit.AuditAction.POLICY_CREATED,
@@ -467,18 +493,18 @@ def update_policy(
         ValueError: Invalid or taken name, too long description.
     """
     name, description = _clean_name(name), _clean_description(description)
-    with session_scope() as session:
+    with _writing() as session:
         row = _row(session, policy_id)
         _check_unique(session, name, policy_id)
         before = {"name": row.name, "is_default": row.is_default, "rules": row.rules}
         becomes_default = is_default and not row.is_default
+        if is_default:
+            _unset_default(session, policy_id)
         row.name, row.description = name, description
         row.rules = rules.model_dump_json()
         row.is_default = is_default
         row.updated_at, row.updated_by = utcnow(), actor
         session.add(row)
-        if is_default:
-            _unset_default(session, policy_id)
         dropped = _drop_overrides(session, None) if becomes_default else []
         audit.record(
             session,
@@ -532,8 +558,7 @@ def _policy_of(session: Session, project: str) -> SecurityPolicy | None:
         policy = session.get(SecurityPolicy, row.policy_id)
         if policy is not None:
             return policy
-    default = select(SecurityPolicy).where(col(SecurityPolicy.is_default).is_(True))
-    return session.exec(default).first()
+    return session.exec(_default_query()).first()
 
 
 def _override_of(row: Project | None, fail_closed: bool = False) -> PolicyRules | None:
@@ -599,8 +624,7 @@ def fix_min_severity(project: str | None = None) -> str | None:
                 return None
             rules = judging[1]
         else:
-            default = select(SecurityPolicy).where(col(SecurityPolicy.is_default).is_(True))
-            policy = session.exec(default).first()
+            policy = session.exec(_default_query()).first()
             if policy is None:
                 return None
             rules = _rules_of(policy)
@@ -647,8 +671,8 @@ def gate_fail_on(
 def default_policy_name() -> str | None:
     """Name of the default policy, if any."""
     with session_scope() as session:
-        default = select(SecurityPolicy.name).where(col(SecurityPolicy.is_default).is_(True))
-        return session.exec(default).first()
+        policy = session.exec(_default_query()).first()
+        return policy.name if policy is not None else None
 
 
 def applied_policy(session: Session, project: str) -> tuple[dict[str, Any], PolicyRules] | None:
@@ -676,7 +700,7 @@ def applied_policies(
         )
     ).all()
     by_id = {row.id: row for row in rows}
-    default = next((row for row in rows if row.is_default), None)
+    default = session.exec(_default_query()).first()
     found = {}
     for project in projects:
         policy = by_id.get(assigned.get(project)) or default

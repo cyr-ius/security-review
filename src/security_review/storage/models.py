@@ -5,7 +5,7 @@ from datetime import UTC, datetime
 from enum import StrEnum
 
 from pydantic import field_validator, model_validator
-from sqlalchemy import BigInteger, Index, String, UniqueConstraint
+from sqlalchemy import BigInteger, Index, String, UniqueConstraint, text
 from sqlmodel import Field, Relationship, SQLModel
 
 
@@ -809,6 +809,17 @@ class SecurityPolicy(SQLModel, table=True):
     judges the projects that were given none; without one, the gate keeps its single severity
     threshold.
     """
+
+    # One default policy at most, even under concurrent changes (partial unique index)
+    __table_args__ = (
+        Index(
+            "ix_securitypolicy_default",
+            "is_default",
+            unique=True,
+            sqlite_where=text("is_default"),
+            postgresql_where=text("is_default"),
+        ),
+    )
 
     id: int | None = Field(default=None, primary_key=True)
     name: str = Field(unique=True, index=True, max_length=100)
