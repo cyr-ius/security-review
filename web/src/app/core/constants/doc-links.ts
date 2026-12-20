@@ -1,6 +1,25 @@
 /** Published documentation of the project (English at the root, French under `fr/`). */
 export const DOCS_URL = 'https://cyr-ius.github.io/security-review/';
 
+/** Interface languages the documentation is translated into (English is served at the root). */
+const DOCS_LANGUAGES = new Set(['fr']);
+
+/**
+ * ``url`` of a documentation page in the interface ``language`` when the documentation exists
+ * in it: an address of the published site gets its language prefix (``fr/``), any other
+ * address (a different documentation site) or language (English, Spanish) is kept as is.
+ */
+export function localizedDocsUrl(url: string, language: string): string {
+  if (!DOCS_LANGUAGES.has(language) || !url.startsWith(DOCS_URL)) {
+    return url;
+  }
+  const page = url.slice(DOCS_URL.length);
+  if ([...DOCS_LANGUAGES].some((lang) => page === lang || page.startsWith(lang + '/'))) {
+    return url;
+  }
+  return DOCS_URL + language + '/' + page;
+}
+
 /**
  * Page of the documentation explaining a screen or a section, with the anchor of its heading
  * in each language (anchors follow the titles, so they differ between languages).
