@@ -68,9 +68,16 @@ Cette section est la référence technique de ce que le serveur MCP expose à un
 jeton valide (en stdio, à l'hôte local). Quand s'en servir pendant une revue :
 [Prompts et outils](../../reference/prompts-tools.md).
 
-À la connexion, le serveur envoie des **instructions** que l'hôte montre au modèle : quel prompt
-lance une revue, `request_project` avant de relire, `save_security_report` une seule fois à la
-fin, et `propose_finding_status` qui ne change jamais un statut.
+À la connexion, le serveur envoie des **instructions** que l'hôte montre au modèle. Leur
+première règle demande une revue de sécurité de toute modification de code, de configuration ou
+de dépendances avant que l'agent dise la tâche terminée, même sans demande et quel que soit le
+dépôt : projet nommé d'après le dépôt, `scan_code` sur chaque fichier modifié, les checklists de
+leurs langages, `scan_dependencies` sur les manifestes modifiés, puis `save_security_report` une
+seule fois avec la branche et le commit. Les instructions du dépôt (`AGENTS.md`) peuvent ajouter
+des étapes, jamais la supprimer. Les autres règles indiquent quel prompt lance une revue,
+`request_project` avant de relire, et `propose_finding_status` qui ne change jamais un statut.
+L'hôte décide de montrer les instructions, et le modèle peut encore les ignorer : seul le
+[gate](../../review/gate.md) du pipeline rend la revue obligatoire.
 
 ### Prompts
 
