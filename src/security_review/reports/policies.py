@@ -34,7 +34,7 @@ from sqlmodel import Session, col, select, update
 from ..observability import audit
 from ..storage.database import session_scope
 from ..storage.models import (
-    DEPENDENCY_CATEGORY,
+    DEPENDENCY_ALIASES,
     SEVERITY_RANK,
     Project,
     SecurityPolicy,
@@ -152,8 +152,9 @@ class PolicyItem:
 
 
 def dimension_of(category: str | None) -> Dimension:
-    """Dimension of a finding: the dependencies for the ``dependency`` category, else the code."""
-    return "dependencies" if (category or "").strip().lower() == DEPENDENCY_CATEGORY else "code"
+    """Dimension of a finding: the dependencies for the ``dependency`` category (or one of its
+    aliases, stored by a report saved before they were normalized), else the code."""
+    return "dependencies" if (category or "").strip().lower() in DEPENDENCY_ALIASES else "code"
 
 
 def _violation(

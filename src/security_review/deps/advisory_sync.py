@@ -30,7 +30,7 @@ from sqlmodel import col, select
 from .. import __version__, app_settings
 from ..config import Settings, get_settings
 from ..proxy import check_proxy_url, proxy_handler
-from ..storage.database import session_scope
+from ..storage.database import STOP_WAIT_SECONDS, session_scope
 from ..storage.models import AdvisoryUpdate, utcnow
 from . import advisories
 
@@ -430,5 +430,8 @@ class AdvisoryUpdater:
         self._thread.start()
 
     def stop(self) -> None:
-        """Ask the thread to stop; a download in progress finishes or times out first."""
+        """Stop the thread, waiting for it a while: a download in progress finishes or times out
+        first."""
         self._stop.set()
+        if self._thread.ident is not None:  # started
+            self._thread.join(timeout=STOP_WAIT_SECONDS)

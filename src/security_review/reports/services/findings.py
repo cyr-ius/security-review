@@ -13,7 +13,7 @@ from ...observability import audit
 from ...rules.scanner import redact_secrets
 from ...storage.database import session_scope
 from ...storage.models import (
-    DEPENDENCY_CATEGORY,
+    DEPENDENCY_ALIASES,
     MAX_COMMENT_CHARS,
     SEVERITY_RANK,
     Finding,
@@ -220,7 +220,7 @@ def _search_word(word: str) -> ColumnElement[bool] | None:
 
 def _is_dependency() -> ColumnElement[bool]:
     """True for a finding of the dependencies dimension (see policies.dimension_of)."""
-    return func.lower(func.trim(col(Finding.category))) == DEPENDENCY_CATEGORY
+    return func.lower(func.trim(col(Finding.category))).in_(sorted(DEPENDENCY_ALIASES))
 
 
 def list_project_findings(

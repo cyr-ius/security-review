@@ -6,6 +6,7 @@ import threading
 
 from ..observability import audit
 from ..reports import services
+from .database import STOP_WAIT_SECONDS
 
 logger = logging.getLogger("security_review.retention")
 
@@ -66,5 +67,7 @@ class ReportPruner:
         self._thread.start()
 
     def stop(self) -> None:
-        """Ask the thread to stop."""
+        """Stop the thread, waiting for a purge in progress to end."""
         self._stop.set()
+        if self._thread.ident is not None:  # started
+            self._thread.join(timeout=STOP_WAIT_SECONDS)

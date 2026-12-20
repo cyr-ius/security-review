@@ -69,7 +69,9 @@ curl -H "Authorization: Bearer $TOKEN" \
 ```
 
 `GET /api/v1/findings` takes `dimension=code` or `dimension=dependencies` (the findings of
-category `dependency`, case and spaces aside); without it, both are listed. `dimension_totals`
+category `dependency`, case and spaces aside, or `dependencies`, `deps` or `sca` saved by a
+report older than their normalization, which the gate counts as dependencies too); without it,
+both are listed. `dimension_totals`
 counts the matching findings of each dimension with the other filters (status, severity,
 search...), whatever `dimension`: the counts of the tabs of the **Findings to review** page.
 
