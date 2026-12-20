@@ -16,5 +16,8 @@ app.post('/login', (req, res) => {
   console.log('failed login for', JSON.stringify(req.body.user));
   // ok: secreview.js.taint-log-injection
   console.log('login attempt');
+  const entry = challenges[req.body.key];
+  // ok: secreview.js.taint-log-injection
+  console.log('solved ' + entry.name);
   res.sendStatus(401);
 });

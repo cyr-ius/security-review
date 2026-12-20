@@ -70,14 +70,16 @@ moteurs sont désactivés :
   OpenGrep occupés sur son total (**créneaux**, `SECREVIEW_OPENGREP_MAX_CONCURRENT_SCANS` plus
   `SECREVIEW_OPENGREP_MAX_CONCURRENT_FRAGMENT_SCANS`) et les fichiers qu'il scanne en ce moment ;
   sans OpenGrep, ses scans n'ont pas de limite de créneaux et il ne donne que ses fichiers
-  (**fichiers en cours**) ;
+  (**fichiers en cours**). Les processus du serveur Controller et les moteurs avec OpenGrep
+  activé portent un repère **OpenGrep** dans le diagramme ;
 - à droite, un cercle par moteur, intitulé **Moteur de scan** avec son nom dessous (ou **Sans
   battement de cœur** quand il est arrêté), en colonnes de 4 reliées par la gauche au serveur
   Controller le plus proche, avec ses créneaux OpenGrep occupés sur son total
   (**créneaux**), les fichiers qu'il scanne en ce moment et, avec un signe d'alerte, ses scans en
   échec depuis son démarrage. Son anneau est partagé sur sa capacité : bleu pour les scans du
   dépôt, orange pour les fragments de `scan_code`, gris pour les créneaux libres ; un anneau
-  plein signale un moteur occupé, qui refuse les scans suivants.
+  plein signale un moteur occupé, qui refuse les scans suivants. Il porte le repère **OpenGrep**
+  lorsque OpenGrep est activé.
 
 Des traits fins portent un point en mouvement pendant les scans : chaque famille de requêtes en
 cours d'un agent a son point, qui va jusqu'à son serveur MCP ; un scan de code continue jusqu'au

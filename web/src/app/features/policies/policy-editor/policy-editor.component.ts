@@ -8,6 +8,7 @@ import {
   DimensionRules,
   PolicyRules,
   ProjectPolicy,
+  ProjectPolicySecurityPolicy,
   SecurityPolicy,
   SecurityPolicyWrite,
   SEVERITIES,
@@ -163,7 +164,7 @@ export class PolicyEditorComponent {
   }
 
   /** Open the dialog on the rules of the policy of ``project``, to change them for it alone. */
-  override(project: string, policy: SecurityPolicy, rules: PolicyRules): void {
+  override(project: string, policy: ProjectPolicySecurityPolicy, rules: PolicyRules): void {
     this.reset();
     this.overriding.set({ project, policy: policy.name });
     this.formModel.set(toModel(rules));

@@ -334,7 +334,7 @@ class LspServer:
         self._scan_on_save = False
         self._min_severity = "low"
         self._refresh_seconds = DEFAULT_REFRESH_MINUTES * 60.0
-        self._fallback_branch: str | None = None
+        self._fallback_branches: list[str] = []
         self._refresh_timer: Cancelable | None = None
         # Diagnostics by source, keyed by the resolved path of the file
         self._stored: dict[Path, list[dict]] = {}
@@ -533,8 +533,10 @@ class LspServer:
         if isinstance(minutes, (int, float)) and not isinstance(minutes, bool) and minutes > 0:
             self._refresh_seconds = min(float(minutes), MAX_REFRESH_MINUTES) * 60.0
         fallback = options.get("fallbackBranch")
-        self._fallback_branch = (
-            fallback.strip() if isinstance(fallback, str) and fallback.strip() else None
+        self._fallback_branches = (
+            [candidate.strip() for candidate in fallback.split(",") if candidate.strip()]
+            if isinstance(fallback, str)
+            else []
         )
         project = options.get("project")
         self._project = project.strip() if isinstance(project, str) and project.strip() else ""
@@ -701,13 +703,9 @@ class LspServer:
         branch = self._git_text(["rev-parse", "--abbrev-ref", "HEAD"])
         return None if branch in (None, "HEAD") else branch
 
-    def _default_branch(self) -> str | None:
-        """Branch shown when the current one has no report: the ``fallbackBranch`` option only.
-
-        No fallback by default: the findings, the count and the gate of another branch were
-        read as those of the current branch, and their lines in the changed files were only
-        hints (absent from the problems panel)."""
-        return self._fallback_branch
+    def _fallback_candidates(self, branch: str | None) -> list[str]:
+        """Ordered fallback branches from ``fallbackBranch``, excluding the current branch."""
+        return [candidate for candidate in self._fallback_branches if candidate != branch]
 
     def _project_name(self) -> str:
         """Project of the findings: the option, else the name of the repository."""
@@ -757,15 +755,17 @@ class LspServer:
             if not project:
                 raise RequestError("No project: set the project option")
             log = self._findings(project, branch, ide)
-            if not self._results(log) and (fallback := self._default_branch()) not in (
-                None,
-                branch,
-            ):
-                log = self._findings(project, fallback, ide)
-                status["shownBranch"] = fallback
-                self._log(
-                    f"No findings for branch {branch or 'HEAD'}: showing the findings of {fallback}"
-                )
+            if not self._results(log):
+                for fallback in self._fallback_candidates(branch):
+                    fallback_log = self._findings(project, fallback, ide)
+                    if self._results(fallback_log):
+                        log = fallback_log
+                        status["shownBranch"] = fallback
+                        self._log(
+                            f"No findings for branch {branch or 'HEAD'}: "
+                            f"showing the findings of {fallback}"
+                        )
+                        break
             status["findings"] = self._load(log, status["shownBranch"])
             status["summary"] = self._list(log, project, branch, status["shownBranch"])
         except RequestError as exc:
@@ -1209,6 +1209,8 @@ class LspServer:
         """Resolved path of a ``file:`` document."""
         path = self._uri_path(uri)
         if path is None or not isinstance(uri, str):
+            return None
+        if path.is_symlink():
             return None
         try:
             path = path.resolve()

@@ -69,7 +69,7 @@ actions dans **Tools > Security Review**.
 | `securityReview.scanOnSave` | Scan on save | Scanner le fichier à l'enregistrement | désactivé |
 | `securityReview.minSeverity` | Minimum severity | Sévérité minimale affichée | `low` |
 | `securityReview.refreshMinutes` | Refresh every (minutes) | Intervalle d'actualisation des findings | `10` |
-| `securityReview.fallbackBranch` | Fallback branch | Branche affichée si la branche courante n'a pas de rapport | aucune (pas de repli) |
+| `securityReview.fallbackBranch` | Fallback branch | Branches de repli séparées par des virgules ; le serveur utilise le premier candidat disponible dans l'ordre de la liste | aucune (pas de repli) |
 | `securityReview.serverPath` | Server path | Chemin de `security-review-ci` | `PATH`, puis `uvx` |
 | `securityReview.reviewOnCommit` | Review each commit | `off`, `ask` ou `auto` (voir [Revue de chaque commit](#revue-de-chaque-commit)) | `ask` |
 | `securityReview.reviewAgent` | (aucun) | Agent qui relit les commits : `copilot` (chat de VS Code) ou `claude-code` | `copilot` |

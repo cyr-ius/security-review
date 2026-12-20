@@ -63,14 +63,15 @@ Controller server only, which says **Scans itself (engines off)** when the engin
   itself: its occupied OpenGrep slots out of its total (**slots**,
   `SECREVIEW_OPENGREP_MAX_CONCURRENT_SCANS` plus `SECREVIEW_OPENGREP_MAX_CONCURRENT_FRAGMENT_SCANS`)
   and the files it scans now; without OpenGrep, its scans have no slot limit and it gives its
-  files only (**files in progress**);
+  files only (**files in progress**). Controller server processes and engines with OpenGrep
+  enabled carry an **OpenGrep** badge in the activity diagram;
 - on the right, one circle per engine, labelled **Scan engine** with its name below (or **No
   heartbeat** when it is down), in columns of 4 linked from the left to the closest Controller
   server, with its occupied OpenGrep slots out of its total
   (**slots**), the files it scans now and, with a warning sign, its failed scans since it
   started. Its ring is shared out of its capacity: blue for the codebase scans, orange for the
   `scan_code` fragments, grey for the free slots; a full ring means a busy engine, which refuses
-  the next scans.
+  the next scans. It carries the **OpenGrep** badge when OpenGrep is enabled.
 
 Thin links carry a moving dot while scans run: each family of requests of an agent running has
 its dot, which goes to its MCP server; a code scan goes on to the Controller server when the

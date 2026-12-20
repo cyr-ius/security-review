@@ -61,6 +61,8 @@ rules:
           - focus-metavariable: $HTML
     pattern-sanitizers:
       - pattern-either:
+          # The markup of an element already in the document is read back, not request data
+          - pattern: $EL.outerHTML
           - pattern: DOMPurify.sanitize(...)
           - pattern: fetch(...)
           - pattern: encodeURIComponent(...)

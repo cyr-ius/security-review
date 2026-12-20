@@ -184,7 +184,7 @@ exécute le [pipeline type](#pipeline-type).
     En production, épinglez chaque action sur le SHA d'un commit.
 
     L'envoi d'un journal SARIF exige GitHub Advanced Security sur un dépôt privé. Sans lui,
-    `security-review-ci scan-code . --project "$PROJECT" --format github` affiche des
+    `security-review-ci scan-code . --project "$PROJECT" --branch "$GITHUB_REF_NAME" --format github` affiche des
     annotations que GitHub montre sur les lignes de la pull request (écrites sur la sortie
     standard de l'étape, lancée depuis la racine du dépôt).
 

@@ -145,26 +145,57 @@ def test_scan_files_executes_with_private_workspace_and_parses_json(tmp_path, mo
     assert opengrep.scan_files([("app.py", "run(command)\n")], fragment=True, rules_dir=rules)
 
 
-def test_interfile_warnings_report_files_left_out_of_the_graph_without_paths(caplog):
-    """A file outside the interfile graph loses its taint rules: warned, counted, no path."""
-    payload = {
-        "errors": [
-            {"message": "SemgrepWarning:\n rule a: the interfile search stopped at depth 3"},
-            {
-                "message": "SemgrepWarning:\n 406 TypeScript targets under /src/secret-app absent "
-                "from the interfile graph: /src/secret-app/a.ts and 396 more; their interfile "
-                "taint rules did not run on them"
-            },
-            {"message": "Syntax error at line /src/secret-app/b.ts:3"},
-        ]
+def test_interfile_scan_never_loses_a_finding_of_the_scan_without_it(tmp_path, monkeypatch, caplog):
+    """Files left out of the interfile graph get a pass without it; a failure falls back."""
+    binary = tmp_path / "opengrep"
+    binary.touch()
+    rules = tmp_path / "rules"
+    rules.mkdir()
+    (rules / "rules.yaml").write_text("rules: []\n", encoding="utf-8")
+    settings = Settings(opengrep_enabled=True, opengrep_binary=str(binary), opengrep_interfile=True)
+    monkeypatch.setattr(opengrep, "get_settings", lambda: settings)
+    monkeypatch.setattr(opengrep.shutil, "which", lambda _: str(binary))
+
+    def result(path):
+        return {
+            "check_id": "demo",
+            "path": path,
+            "start": {"line": 1},
+            "end": {"line": 1},
+            "extra": {"message": "m", "severity": "ERROR", "lines": "x"},
+        }
+
+    absent = {
+        "message": "SemgrepWarning:\n 1 TypeScript targets under /src/secret-app absent from "
+        "the interfile graph: /src/secret-app/b.ts; their interfile taint rules did not run"
     }
+    interfile_status = 0
+    commands = []
+
+    def fake_run(command, **kwargs):
+        commands.append("--enable-interfile" in command)
+        if "--enable-interfile" in command:
+            payload = {"results": [result("a.py")], "errors": [absent]}
+            return SimpleNamespace(
+                returncode=interfile_status, stdout=json.dumps(payload), stderr=""
+            )
+        payload = {"results": [result("a.py"), result("b.ts")], "errors": []}
+        return SimpleNamespace(returncode=0, stdout=json.dumps(payload), stderr="")
+
+    monkeypatch.setattr(opengrep, "_run", fake_run)
+    files = [("a.py", "x\n"), ("b.ts", "x\n")]
     with caplog.at_level("INFO", logger="security_review"):
-        opengrep._log_interfile_warnings(payload)
-    assert [(r.levelname, r.getMessage()[:60]) for r in caplog.records] == [
-        ("INFO", "OpenGrep interfile analysis was incomplete for 1 rule(s)"),
-        ("WARNING", "OpenGrep interfile taint rules did not run on 406 TypeScript"),
-    ]
+        found = opengrep.scan_files(files, rules_dir=rules)
+    assert commands == [True, False]
+    assert {path: len(items) for path, items in found.items()} == {"a.py": 1, "b.ts": 1}
+    assert "1 TypeScript file(s) out of the interfile graph" in caplog.text
     assert "secret-app" not in caplog.text
+
+    commands.clear()
+    interfile_status = 2
+    found = opengrep.scan_files(files, rules_dir=rules)
+    assert commands == [True, False]
+    assert set(found) == {"a.py", "b.ts"}
 
 
 def test_scan_files_rejects_nonzero_exit_and_busy_engine(tmp_path, monkeypatch):

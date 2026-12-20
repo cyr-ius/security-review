@@ -47,6 +47,9 @@ def search(items):
     escaped = re.compile(re.escape(term))
     # ok: secreview.python.taint-regex-injection
     fixed = re.search(r"^[a-z]+$", term)
+    for known in (re.compile("a"),):
+        # ok: secreview.python.taint-regex-injection
+        known.match(term)
     return [item for item in items if matcher.search(item) or escaped.search(item) or fixed]
 
 

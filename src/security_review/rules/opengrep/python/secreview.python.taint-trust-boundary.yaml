@@ -241,6 +241,8 @@ rules:
           - pattern: $MODEL.objects.get(...)
           - pattern: django.shortcuts.get_object_or_404(...)
           - pattern: int(...)
+          # Computed by the framework from the stored password hash, not read from the request
+          - pattern: $USER.get_session_auth_hash()
       # Django META keys other than HTTP_* are set by the server, not by the client
       - patterns:
           - pattern: $REQ.META[$KEY]

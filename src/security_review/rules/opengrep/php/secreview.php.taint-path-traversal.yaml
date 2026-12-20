@@ -43,6 +43,10 @@ rules:
               - metavariable-regex:
                   metavariable: $BAG
                   regex: ^(query|request|cookies|headers|files|attributes)$
+              # The request object, not any object with a property of that name ($this->files->...)
+              - metavariable-regex:
+                  metavariable: $REQ
+                  regex: ^(\$(request|req)|\$this->request|\$\w+->getRequest\(\))$
     pattern-sanitizers:
       - pattern-either:
           - pattern: intval(...)
@@ -50,6 +54,9 @@ rules:
           - pattern: (int) $X
           - pattern: (float) $X
           - pattern: basename(...)
+          # The temporary path PHP chose for an uploaded file, not the client file name
+          - pattern: $FILE->getRealPath()
+          - pattern: $FILE->getPathname()
     pattern-propagators:
       # A value added to an array taints it (implode...)
       - pattern: array_push($TO, $FROM)

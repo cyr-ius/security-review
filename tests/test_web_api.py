@@ -4136,6 +4136,8 @@ def test_security_policies_are_managed_by_web_users_and_judge_the_ci_scans(
     assert (changed.status_code, changed.json()["assigned"]) == (200, True)
     seen = accounts.get(url, headers=reader).json()
     assert seen["policy"]["name"] == "No secrets"
+    assert "created_by" not in seen["policy"]
+    assert "updated_by" not in seen["policy"]
     listed = accounts.get("/api/v1/policies", headers=headers).json()
     assert listed[0]["projects"] == ["shop-api"]
     actions = [event["action"] for event in audit.list_events(limit=50)["events"]]

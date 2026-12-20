@@ -209,7 +209,7 @@ def _interfile_options(settings: Any) -> list[str]:
 _ABSENT_FROM_GRAPH = re.compile(r"(\d+) (\w+) targets under .* absent from the interfile graph")
 
 
-def _log_interfile_warnings(payload: dict[str, Any]) -> None:
+def _log_interfile_warnings(payload: dict[str, Any]) -> bool:
     """Log what the interfile analysis could not cover, as counts only.
 
     OpenGrep reports two kinds of warnings. A search stopped at its depth or time limit keeps
@@ -218,10 +218,13 @@ def _log_interfile_warnings(payload: dict[str, Any]) -> None:
     run on it at all, so findings of a scan without the interfile analysis may be missing.
     Only counts and languages are logged, not the messages, which carry paths of the scanned
     code.
+
+    Returns:
+        Whether files were left out of the interfile graph.
     """
     errors = payload.get("errors")
     if not isinstance(errors, list):
-        return
+        return False
     incomplete = 0
     absent: dict[str, int] = {}
     for error in errors:
@@ -236,12 +239,67 @@ def _log_interfile_warnings(payload: dict[str, Any]) -> None:
     if incomplete:
         logger.info("OpenGrep interfile analysis was incomplete for %s rule(s)", incomplete)
     for language, count in sorted(absent.items()):
-        logger.warning(
-            "OpenGrep interfile taint rules did not run on %s %s file(s) left out of the "
-            "interfile graph; disable SECREVIEW_OPENGREP_INTERFILE if findings are missing",
+        logger.info(
+            "OpenGrep left %s %s file(s) out of the interfile graph; scanning again without "
+            "the interfile analysis",
             count,
             language,
         )
+    return bool(absent)
+
+
+def _run_pass(
+    binary: str,
+    rules_dir: Path,
+    workspace: Path,
+    temporary: str,
+    fragment: bool,
+    interfile: bool,
+) -> dict[str, Any]:
+    """Run one OpenGrep scan of the workspace and return its parsed JSON output.
+
+    Raises:
+        OpenGrepError: If the scan times out, fails or returns an unexpected output.
+    """
+    settings = get_settings()
+    command = [
+        binary,
+        "scan",
+        "--json",
+        "--config",
+        str(rules_dir),
+        "--jobs",
+        "1" if fragment else str(settings.opengrep_jobs),
+        "--max-memory",
+        str(
+            settings.opengrep_fragment_max_memory_mb
+            if fragment
+            else settings.opengrep_max_memory_mb
+        ),
+        *(["--taint-intrafile"] if settings.opengrep_taint_intrafile else []),
+        *(_interfile_options(settings) if interfile else []),
+        str(workspace),
+    ]
+    try:
+        process = _run(
+            command,
+            cwd=workspace,
+            timeout=settings.opengrep_timeout_seconds,
+            env=subprocess_env(temporary),
+        )
+    except subprocess.TimeoutExpired as exc:
+        raise OpenGrepError("OpenGrep scan exceeded its configured time limit") from exc
+    if process.returncode not in (0, 1):
+        logger.warning("OpenGrep exited with status %s", process.returncode)
+        raise OpenGrepError("OpenGrep scan failed; see controller logs")
+    try:
+        payload = json.loads(process.stdout)
+    except json.JSONDecodeError as exc:
+        raise OpenGrepError("OpenGrep returned invalid JSON") from exc
+    results = payload.get("results") if isinstance(payload, dict) else None
+    if not isinstance(results, list):
+        raise OpenGrepError("OpenGrep JSON output has no results list")
+    return payload
 
 
 def scan_files(
@@ -293,46 +351,23 @@ def scan_files(
                 destination = workspace.joinpath(*relative.parts)
                 destination.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
                 destination.write_text(content, encoding="utf-8", errors="replace")
-            command = [
-                binary,
-                "scan",
-                "--json",
-                "--config",
-                str(rules_dir),
-                "--jobs",
-                "1" if fragment else str(settings.opengrep_jobs),
-                "--max-memory",
-                str(
-                    settings.opengrep_fragment_max_memory_mb
-                    if fragment
-                    else settings.opengrep_max_memory_mb
-                ),
-                *(["--taint-intrafile"] if settings.opengrep_taint_intrafile else []),
-                *(_interfile_options(settings) if not fragment else []),
-                str(workspace),
-            ]
-            try:
-                process = _run(
-                    command,
-                    cwd=workspace,
-                    timeout=settings.opengrep_timeout_seconds,
-                    env=subprocess_env(temporary),
-                )
-            except subprocess.TimeoutExpired as exc:
-                raise OpenGrepError("OpenGrep scan exceeded its configured time limit") from exc
-            if process.returncode not in (0, 1):
-                logger.warning("OpenGrep exited with status %s", process.returncode)
-                raise OpenGrepError("OpenGrep scan failed; see controller logs")
-            try:
-                payload = json.loads(process.stdout)
-            except json.JSONDecodeError as exc:
-                raise OpenGrepError("OpenGrep returned invalid JSON") from exc
-            results = payload.get("results") if isinstance(payload, dict) else None
-            if not isinstance(results, list):
-                raise OpenGrepError("OpenGrep JSON output has no results list")
-            _log_interfile_warnings(payload)
+            interfile = settings.opengrep_interfile and not fragment
+            payloads: list[dict[str, Any]] = []
+            if interfile:
+                try:
+                    payloads.append(
+                        _run_pass(binary, rules_dir, workspace, temporary, fragment, True)
+                    )
+                except OpenGrepError as exc:
+                    # The interfile analysis must never cost the scan: same scan without it
+                    logger.warning("%s with the interfile analysis; scanning without it", exc)
+            # A file left out of the interfile graph got no taint rule: the scan without the
+            # interfile analysis covers it, so that enabling the option never loses a finding
+            if not payloads or _log_interfile_warnings(payloads[0]):
+                payloads.append(_run_pass(binary, rules_dir, workspace, temporary, fragment, False))
             rule_prefix = _check_id_prefix(rules_dir)
-            for item in results:
+            seen: set[tuple[str, str, Any, Any]] = set()
+            for item in (item for payload in payloads for item in payload["results"]):
                 if not isinstance(item, dict):
                     continue
                 normalized = _normalize_result(item, rule_prefix)
@@ -351,6 +386,10 @@ def scan_files(
                             continue
                 except OSError, ValueError:
                     continue
+                key = (relative_path, finding["rule_id"], finding["line"], finding["line_end"])
+                if key in seen:
+                    continue
+                seen.add(key)
                 matches.setdefault(relative_path, []).append(finding)
     except (OSError, ValueError) as exc:
         raise OpenGrepError("Could not prepare the OpenGrep scan workspace") from exc

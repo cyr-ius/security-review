@@ -53,12 +53,24 @@ rules:
           - pattern-either:
               - pattern: $MODEL::create($DATA, ...)
               - pattern: $MODEL::forceCreate($DATA, ...)
-              - pattern: $MODEL::make($DATA)
               - pattern: $MODEL::updateOrCreate($KEYS, $DATA)
               - pattern: $MODEL::firstOrCreate($KEYS, $DATA)
               - pattern: $MODEL::query()->create($DATA, ...)
               - pattern: $RECORD->fill($DATA)
               - pattern: $RECORD->forceFill($DATA)
-              - pattern: $RECORD->update($DATA, ...)
+              # update(array $attributes, array $options): not a repository's update($entity, $input)
+              - pattern: $RECORD->update($DATA)
+              - pattern: $RECORD->update($DATA, [...])
               - pattern: $RECORD->$RELATION()->create($DATA, ...)
+          # An array written out key by key is a choice of fields, not the whole request body
+          - pattern-not: $X->$M([$K => $V, ...], ...)
+          - pattern-not: $X::$M([$K => $V, ...], ...)
+          - focus-metavariable: $DATA
+      # Model::make($data); Hash::make, Str::make... are facades, not models
+      - patterns:
+          - pattern: $MODEL::make($DATA)
+          - metavariable-regex:
+              metavariable: $MODEL
+              regex: ^(?!(Hash|Str|Arr|Crypt|Cache|Validator|Collection|Number|Carbon|Uri|Http|Redirect|Response|View|Storage|Mail|Event|Gate|Bus|Queue|Log|Session|Cookie|URL)$)
+          - pattern-not: $MODEL::make([$K => $V, ...])
           - focus-metavariable: $DATA

@@ -228,6 +228,36 @@ rules:
       - pattern-either:
           - pattern: markupsafe.escape(...)
           - pattern: html.escape(...)
+          - pattern: django.utils.html.conditional_escape(...)
+          - pattern: conditional_escape(...)
+          - patterns:
+              - pattern: map($ESC, ...)
+              - metavariable-regex:
+                  metavariable: $ESC
+                  regex: ^((django\.utils\.html\.)?(conditional_)?escape|markupsafe\.escape)$
           - pattern: django.utils.html.escape(...)
           - pattern: bleach.clean(...)
           - pattern: nh3.clean(...)
+          # Django META keys set by the server or checked by Django (the CSRF secret has a fixed
+          # alphabet); HTTP_*, QUERY_STRING, PATH_INFO and CONTENT_TYPE come from the request
+          - patterns:
+              - pattern: $REQ.META[$KEY]
+              - metavariable-regex:
+                  metavariable: $KEY
+                  regex: ^["'](CSRF_COOKIE|REMOTE_ADDR|REQUEST_METHOD|SERVER_PORT|SERVER_PROTOCOL)["']$
+          # An empty value has no markup to inject
+          - patterns:
+              - pattern: $X
+              - pattern-inside: |
+                  if $X is None or $X == "": ...
+          # Neither has a number
+          - patterns:
+              - pattern: $X
+              - pattern-either:
+                  - pattern-inside: |
+                      if isinstance($X, $T) and ...: ...
+                  - pattern-inside: |
+                      if isinstance($X, $T): ...
+              - metavariable-regex:
+                  metavariable: $T
+                  regex: ^\(?(int|float|bool|Decimal|decimal\.Decimal)(, *(int|float|bool|Decimal|decimal\.Decimal))*\)?$

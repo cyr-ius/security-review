@@ -108,6 +108,16 @@ rules:
               regex: ^(log|info|warn|error|debug|trace|fatal)$
     pattern-sanitizers:
       - pattern-either:
+          # A lookup in a table with a variable key (challenges[key]) returns the entry of the
+          # table, not the key; a request object indexed by a literal key stays tainted
+          - patterns:
+              - pattern: $TABLE[$KEY]
+              - metavariable-regex:
+                  metavariable: $TABLE
+                  regex: ^(?!(req|request|ctx|event|body|query|params|headers|data|input|payload)\b)
+              - metavariable-regex:
+                  metavariable: $KEY
+                  regex: ^[A-Za-z_$][\w$.]*$
           - pattern: JSON.stringify(...)
           - pattern: encodeURIComponent(...)
           - pattern: parseInt(...)

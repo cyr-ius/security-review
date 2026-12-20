@@ -50,6 +50,10 @@ rules:
               - pattern: $ENTITY.set($DATA)
               - pattern: Object.assign($ENTITY, ..., $DATA, ...)
           - pattern-not: Object.assign({}, ...)
+          # Hash and HMAC updates (crypto.createHash(...).update(data))
+          - pattern-not: $H.createHash(...).update(...)
+          - pattern-not: $H.createHmac(...).update(...)
+          - pattern-not: $X.update(...).digest(...)
           - metavariable-regex:
               metavariable: $DATA
               regex: ^[^{]

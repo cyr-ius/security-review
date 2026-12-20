@@ -15,6 +15,9 @@ app.post('/users', async (req, res) => {
   await User.create({ name, email });
   // ok: secreview.js.taint-mass-assignment
   await User.create(_.pick(req.body, ['name', 'email']));
+  const { password } = req.body;
+  // ok: secreview.js.taint-mass-assignment
+  const digest = crypto.createHash('sha256').update(password).digest('hex');
   res.json(user);
 });
 

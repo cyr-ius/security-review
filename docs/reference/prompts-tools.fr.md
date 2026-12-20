@@ -7,11 +7,11 @@ le fichier `AGENTS.md` d'un projet, voir [Fonctionnement d'une revue](../review/
 
 | Prompt | Usage | Arguments |
 |---|---|---|
-| `security-review` | Revue générale de code Python, Java, Go, C#, Rust, PHP, Ruby, Kotlin, TypeScript/Node.js ou Angular (`language` : un ou plusieurs langages, par exemple `python, angular`) | `language`, `code`, `context`, `focus`, `report_language`, `fix_min_severity` |
-| `api-security-review` | API REST (OWASP API Top 10) | `framework`, `code`, `context`, `focus`, `report_language`, `fix_min_severity` |
-| `configuration-review` | Dockerfile, CI/CD, Spring, YAML, properties | `config_type`, `content`, `context`, `focus`, `report_language`, `fix_min_severity` |
-| `codebase-review` | Revue du **dépôt complet** (pas seulement un diff) ; [fonctionnement et coût](../review/analysis/code-scan.md#ce-que-fait-codebase-review) | `languages`, `scan_results`, `context`, `focus`, `report_language`, `fix_min_severity` |
-| `dependency-review` | Manifestes et lockfiles (supply chain) | `ecosystem`, `files`, `context`, `report_language`, `fix_min_severity` |
+| `security-review` | Revue générale de code Python, Java, Go, C#, Rust, PHP, Ruby, Kotlin, TypeScript/Node.js ou Angular (`language` : un ou plusieurs langages, par exemple `python, angular`) | `language`, `code`, `context`, `focus`, `branch`, `report_language`, `fix_min_severity` |
+| `api-security-review` | API REST (OWASP API Top 10) | `framework`, `code`, `context`, `focus`, `branch`, `report_language`, `fix_min_severity` |
+| `configuration-review` | Dockerfile, CI/CD, Spring, YAML, properties | `config_type`, `content`, `context`, `focus`, `branch`, `report_language`, `fix_min_severity` |
+| `codebase-review` | Revue du **dépôt complet** (pas seulement un diff) ; [fonctionnement et coût](../review/analysis/code-scan.md#ce-que-fait-codebase-review) | `languages`, `scan_results`, `context`, `focus`, `branch`, `report_language`, `fix_min_severity` |
+| `dependency-review` | Manifestes et lockfiles (supply chain) | `ecosystem`, `files`, `context`, `branch`, `report_language`, `fix_min_severity` |
 | `triage-report` | Re-qualifier les findings d'un rapport stocké | `report_id`, `context`, `report_language` |
 | `development-standards` | Donne à l'assistant les [normes de développement](../review/standards.md) de sa pile **avant d'écrire du code** | `technologies`, `files`, `task`, `context` |
 
@@ -19,11 +19,13 @@ Si `code` est vide, le prompt demande à l'agent de relire les fichiers de son e
 Chaque prompt de revue commence par appeler `request_project` (l'agent s'arrête quand le projet
 est seulement demandé) et se termine par l'instruction d'appeler `save_security_report` une
 seule fois. Le dépôt du rapport est **obligatoire** : la revue n'est pas terminée tant que
-l'outil n'a pas renvoyé l'identifiant du rapport, même sans finding. Pour une revue de dépôt,
-l'agent détermine la branche et le commit courants depuis Git, les passe au rapport et ajoute
-`--branch` et `--commit` aux commandes `security-review-ci` retournées par
-`start_codebase_scan` ; il ne devine aucune métadonnée et ne réutilise pas celles d'un autre
-checkout. Votre `AGENTS.md` n'a donc pas à le rappeler.
+l'outil n'a pas renvoyé l'identifiant du rapport, même sans finding. Pour chaque prompt de
+revue de dépôt (`security-review`, `api-security-review`, `configuration-review`,
+`dependency-review` et `codebase-review`), passez `branch` ; si cet argument est omis, le prompt
+demande la branche à l'utilisateur et ne doit pas enregistrer le rapport avant qu'elle soit
+disponible. La branche fournie est utilisée pour le rapport et, pour un scan de dépendances,
+pour `start_codebase_scan`. L'agent ne devine aucune métadonnée et ne réutilise pas celles d'un
+autre checkout. Votre `AGENTS.md` n'a donc pas à le rappeler.
 `development-standards` n'enregistre rien.
 
 Chaque prompt de revue intègre les checklists de son domaine (selon les langages pour
@@ -95,7 +97,7 @@ sans son accord.
 |---|---|
 | `list_checklists` / `get_review_checklist` | Checklists par domaine : `python`, `java`, `angular`, `node`, `go`, `csharp`, `rust`, `php`, `ruby`, `kotlin`, `terraform`, `api`, `config`, `cicd`, `dependencies` et domaines internes |
 | `scan_code` | Scan rapide par motifs ligne par ligne (pistes à vérifier, **pas** un SAST complet ; les flux de données sont suivis par OpenGrep lors d'un scan du dépôt, ou par `scan_code` quand il est [délégué au serveur Controller](../review/analysis/opengrep.md#scans-de-fragments-scan_code)). Extraits masqués, caractères invisibles affichés en `<U+XXXX>` |
-| `start_codebase_scan` | Donne à l'agent les commandes qui font scanner **tout le dépôt** par le serveur Controller (`security-review-ci` lancé avec `uvx`, ticket à usage unique), sans que l'agent lise les fichiers ni que le développeur crée de jeton `ci` ; `scope` `deps` ne donne que le scan des dépendances (prompt `dependency-review`) ; son `review_group` lie les rapports des scans et de la revue ; serveur MCP HTTP avec la délégation de `scan_code` uniquement ([scan lancé par l'agent](../review/analysis/code-scan.md#scan-lance-par-lagent-start_codebase_scan)) |
+| `start_codebase_scan` | Donne à l'agent les commandes qui font scanner **tout le dépôt** par le serveur Controller (`security-review-ci` lancé avec `uvx`, ticket à usage unique), sans que l'agent lise les fichiers ni que le développeur crée de jeton `ci` ; `branch` est obligatoire pour tous les scopes et est ajouté aux commandes renvoyées ; `scope` `deps` ne donne que le scan des dépendances (prompt `dependency-review`) ; son `review_group` lie les rapports des scans et de la revue ; serveur MCP HTTP avec la délégation de `scan_code` uniquement ([scan lancé par l'agent](../review/analysis/code-scan.md#scan-lance-par-lagent-start_codebase_scan)) |
 | `save_security_report` | **Enregistre le rapport et ses findings en base** ; renvoie aussi `codebase_review`, comme `request_project`, tant qu'une [revue complète du code](../usage/projects.md#revue-complete-du-code) reste due |
 | `get_security_report` | Relit un rapport (Markdown par défaut, ou JSON) |
 | `list_security_reports` | Liste filtrable par projet / niveau de risque / type de revue, avec pagination |

@@ -43,6 +43,10 @@ rules:
               - metavariable-regex:
                   metavariable: $BAG
                   regex: ^(query|request|cookies|headers|files|attributes)$
+              # The request object, not any object with a property of that name ($this->files->...)
+              - metavariable-regex:
+                  metavariable: $REQ
+                  regex: ^(\$(request|req)|\$this->request|\$\w+->getRequest\(\))$
     pattern-sanitizers:
       - pattern-either:
           - pattern: intval(...)

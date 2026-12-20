@@ -15,12 +15,12 @@ run: the built-in pattern rules and the default OpenGrep rules.
 
 The taint analysis follows a value **within a file**: through variables, string building, lists
 and dictionaries, and through the functions of the file (`--taint-intrafile`,
-`SECREVIEW_OPENGREP_TAINT_INTRAFILE`). It does not follow a value from one file to another
-(controller, then service, then data access layer) unless the
-[cross-file analysis](../review/analysis/opengrep.md#cross-file-analysis) is enabled, measured
-[separately](#cross-file-analysis). The AI review, guided by the
-[checklists](../review/checklists.md), and a human reviewer cover these flows, the business logic
-and the missing checks (authorization, for example).
+`SECREVIEW_OPENGREP_TAINT_INTRAFILE`). The
+[cross-file analysis](../review/analysis/opengrep.md#cross-file-analysis), enabled by default,
+also follows it from one file to another (controller, then service, then data access layer): it is
+measured [separately](#cross-file-analysis), the scores below are measured without it. The AI
+review, guided by the [checklists](../review/checklists.md), and a human reviewer cover the flows
+the scan misses, the business logic and the missing checks (authorization, for example).
 
 ## Results
 
@@ -167,31 +167,43 @@ is still missed: DVWA builds its XSS in one file and prints it from another.
 
 Each project of the corpus was scanned with the default OpenGrep rules twice, without and with
 the [cross-file analysis](../review/analysis/opengrep.md#cross-file-analysis)
-(`--enable-interfile --interfile-depth 3`, `--taint-intrafile` in both runs, 2 jobs):
+(`--enable-interfile --interfile-depth 3`, `--taint-intrafile` in both runs, 2 jobs). The first
+run found mostly false positives on the real applications; the rules were then corrected, each
+correction covered by a test:
 
-| Project | Added alerts | Of which real | Duration | Peak memory |
-|---|---|---|---|---|
-| RailsGoat | 2 | 2 (command and path in a model called by a controller) | 3 → 10 s | 259 → 319 MiB |
-| WebGoat | 4 | 1 or 2 (a user name concatenated into SQL, validated on input) | 25 → 134 s | 528 → 986 MiB |
-| OWASP Juice Shop | 7 | Minor log injections | 15 → 67 s | 525 → 767 MiB |
-| DVWA, PyGoat, Spring PetClinic, Flask | 0 | | × 2 to 3 | + 10 to 25 % |
-| eShopOnWeb | 2 | Minor log injections | × 2 | + 20 % |
-| Lobsters | 1 | 0 | × 3.5 | + 55 % |
-| BookStack | 24 | 0 in the sample | 14 → 48 s | 286 → 897 MiB |
-| Django | 7 | 0 | 27 → 96 s | 311 → 855 MiB |
-| Gitea | 5 to 37 | Leads (session id used in a file path) | 43 → 96 to 158 s | 300 MiB → 1.9 to 2.6 GiB |
+| Project | Added alerts, first run | Added alerts, corrected rules | Of which real | Duration | Peak memory |
+|---|---|---|---|---|---|
+| RailsGoat | 2 | 2 | 2 (command and path in a model called by a controller) | 3 → 10 s | 259 → 319 MiB |
+| WebGoat | 4 | 4 | 1 or 2 (a user name concatenated into SQL, validated on input) | 25 → 134 s | 528 → 986 MiB |
+| OWASP Juice Shop | 7 | 1 | 0 (a prototype pollution unreachable in practice) | 15 → 67 s | 525 → 767 MiB |
+| DVWA, PyGoat, Spring PetClinic, Flask | 0 | 0 | | × 2 to 3 | + 10 to 25 % |
+| eShopOnWeb | 3 | 0 | | × 2 | + 20 % |
+| Lobsters | 1 | 0 | | × 3.5 | + 55 % |
+| BookStack | 24 | 5 | 0 | 14 → 48 s | 286 → 897 MiB |
+| Django | 7 | 0 | | 27 → 96 s | 311 → 855 MiB |
+| Gitea | 5 | 1 | A lead (open redirect) | 43 → 96 s | 300 MiB → 1.9 GiB |
 
-Measured on 2026-12-20 with OpenGrep 2.2.0, after the corrections below. For Gitea, the lower values come from the files that
-`scan-code` sends (source files only: without `go.mod`, the calls between Go packages are not
-resolved), the higher ones from the whole clone. Juice Shop is measured on the files that
-`scan-code` sends: on the whole clone, its `tsconfig.json` leaves 406 files out of the interfile
-graph, and 9 real SQL and NoSQL injections found without the cross-file analysis are lost.
+Measured on 2026-12-20 with OpenGrep 2.2.0, on the files that `scan-code` sends for Juice Shop and
+Gitea (source files only). The corrected rules lose no finding of the scan without the cross-file
+analysis on the deliberately vulnerable applications, and the cross-file analysis also removes
+false positives: six open redirects on Django (URLs built by its admin), four DOM XSS on Gitea
+(HTML returned by its own server), a `send_file` on Lobsters.
 
-Few flows cross files only through function calls: DVWA builds its XSS in a file that another one
-includes, which the analysis does not follow. Two false positives revealed on this corpus are
-corrected and covered by a test: a repository method named like an HTTP call (`DeleteAsync`,
-`taint-ssrf` in C#), and the generic `Get` and `Exec` of a Go ORM with a context and a condition
-built as a literal (`taint-sql` in Go). The option stays disabled by default.
+The corrections make the default taint rules more precise, with or without the cross-file
+analysis:
+
+- sinks matched by name only now require the right object: an HTTP client (`taint-ssrf` in C#),
+  a SQL connection or a raw query fragment rather than a query builder or a storage disk
+  (`taint-sql` in PHP and Go), a Go template rather than `url.Parse`;
+- values of the application are no longer request data: an entity found in the database, a value
+  looked up in a constant or an allow-list, a value compared with literals, a value rejected by a
+  validator before use, the temporary path of an uploaded file, a CSRF secret;
+- a source matched by a property name (`$this->files->...`) must be the request object.
+
+The 5 alerts left on BookStack need what the engine does not track: the keys of an array, the
+`$fillable` of a model declared in another file. Few flows cross files only through function
+calls: DVWA builds its XSS in a file that another one includes, which the analysis does not
+follow. The cross-file analysis is enabled by default.
 
 ## Method
 

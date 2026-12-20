@@ -63,6 +63,16 @@ class SecurityPolicy(BaseModel):
     updated_by: str | None
 
 
+class PublicSecurityPolicy(BaseModel):
+    """Fields of a policy exposed on the public project-policy route."""
+
+    id: int
+    name: str
+    description: str
+    is_default: bool
+    rules: PolicyRules
+
+
 class SecurityPolicyWrite(BaseModel):
     """Creation or replacement of a security policy."""
 
@@ -91,6 +101,15 @@ class ProjectPolicy(BaseModel):
     project: str
     assigned: bool
     policy: SecurityPolicy | None
+    override: PolicyRules | None = None
+
+
+class PublicProjectPolicy(BaseModel):
+    """Project-policy response exposed to callers that can read the project."""
+
+    project: str
+    assigned: bool
+    policy: PublicSecurityPolicy | None
     override: PolicyRules | None = None
 
 

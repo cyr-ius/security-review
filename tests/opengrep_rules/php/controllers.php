@@ -106,3 +106,29 @@ function next_page($request) {
     // ruleid: secreview.php.taint-open-redirect
     return redirect($request->input('next'));
 }
+
+function queryBuilderBindings(Request $request, $storage, $connection) {
+    $order = $request->input('order');
+    // ok: secreview.php.taint-sql
+    Attachment::query()->where('id', 1)->update(['order' => $order]);
+    // ok: secreview.php.taint-sql
+    DB::table('items')->insert(['name' => $order]);
+    // ok: secreview.php.taint-sql
+    $storage->delete($request->input('path'));
+    // ruleid: secreview.php.taint-sql
+    $connection->update("UPDATE items SET position = " . $order);
+    // ruleid: secreview.php.taint-sql
+    DB::table('items')->whereRaw("position = " . $order);
+}
+
+class Importer {
+    private $files;
+    public function run(Request $request) {
+        // ok: secreview.php.taint-path-traversal
+        $data = file_get_contents($request->file('upload')->getRealPath());
+        // ruleid: secreview.php.taint-path-traversal
+        $other = file_get_contents($request->file('upload')->getClientOriginalName());
+        // ok: secreview.php.taint-path-traversal
+        $this->files->extractEach(function ($path) { return file_get_contents($path); });
+    }
+}

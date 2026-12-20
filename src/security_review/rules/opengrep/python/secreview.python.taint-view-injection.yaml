@@ -245,9 +245,22 @@ rules:
                   - metavariable-regex:
                       metavariable: $REQ
                       regex: ^request$
+          # TemplateResponse(request, name): the request is not the template name
+          - metavariable-regex:
+              metavariable: $NAME
+              regex: ^(?!(self\.)?(request|req)$)
           - focus-metavariable: $NAME
     pattern-sanitizers:
       - pattern-either:
+          # template_name read from an object (model field, view attribute, setting): chosen by
+          # whoever configures the application, not by the request
+          - patterns:
+              - pattern-either:
+                  - pattern: $OBJ.template_name
+                  - pattern: $OBJ.template_names
+              - metavariable-regex:
+                  metavariable: $OBJ
+                  regex: ^(?!(request|req|data|body|payload|item|form|json|params|args|query|values|input)\b)
           - pattern: int(...)
           - pattern: float(...)
           - pattern: uuid.UUID(...)

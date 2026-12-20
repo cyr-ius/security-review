@@ -115,6 +115,13 @@ rules:
       - pattern-either:
           - pattern: int.Parse(...)
           - pattern: Guid.Parse(...)
+          # An entity found in the database by a request value (a basket found by the id of its
+          # cookie) is not request data
+          - patterns:
+              - pattern: $REPOSITORY.$FIND(...)
+              - metavariable-regex:
+                  metavariable: $FIND
+                  regex: ^(Find|FindAsync|First|FirstOrDefault|FirstOrDefaultAsync|Single|SingleOrDefault|SingleOrDefaultAsync|GetByIdAsync)$
           - patterns:
               - pattern-either:
                   - pattern: $VALUE.Replace($CHARS, ...)

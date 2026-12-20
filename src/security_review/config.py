@@ -603,12 +603,15 @@ class Settings(BaseSettings):
     opengrep_taint_intrafile: bool = True
     # Follow taint from one file to another in a codebase scan (--enable-interfile of OpenGrep),
     # never in a scan_code fragment (one file): only for the taint rules whose options set
-    # taint_interfile (every default taint rule). Disabled by default: on a codebase, a scan
-    # takes about 2 to 4 times longer and twice the memory. Depth of the chains of calls
-    # followed (--interfile-depth, which also bounds the depth a rule asks for) and time of the
-    # interfile analysis of one rule (--interfile-timeout), within
+    # taint_interfile (every default taint rule). A scan takes about 2 to 4 times longer and
+    # twice the memory. It never loses a finding of the scan without it: when OpenGrep leaves
+    # files out of its interfile graph, a second pass without the option covers them, and when
+    # the interfile scan fails (time limit, error), the scan runs again without it (a scan may
+    # then take up to twice SECREVIEW_OPENGREP_TIMEOUT_SECONDS). Depth of the
+    # chains of calls followed (--interfile-depth, which also bounds the depth a rule asks for)
+    # and time of the interfile analysis of one rule (--interfile-timeout), within
     # SECREVIEW_OPENGREP_TIMEOUT_SECONDS
-    opengrep_interfile: bool = False
+    opengrep_interfile: bool = True
     opengrep_interfile_depth: int = Field(default=3, ge=1, le=10)
     opengrep_interfile_timeout_seconds: int = Field(default=300, ge=1, le=7200)
     # MCP server: OpenGrep rules proposed by agents (propose_opengrep_rule) and waiting for a

@@ -23,6 +23,7 @@ from .schemas import (
     ProjectPolicy,
     ProjectPolicyOverride,
     ProjectPolicyUpdate,
+    PublicProjectPolicy,
     SecurityPolicy,
     SecurityPolicyWrite,
 )
@@ -145,7 +146,7 @@ async def delete_policy(request: Request, policy_id: PolicyId, identity: Policie
 @router.get("/projects/{project}/policy")
 async def project_policy(
     project: Annotated[ProjectName, Path()], identity: CurrentIdentity
-) -> ProjectPolicy:
+) -> PublicProjectPolicy:
     """Security policy that judges the gate of a project the caller reads: its own, else the
     default one, else none. A project outside the scope of the caller is not found (404)."""
     cleaned = scoped_project(identity, project)

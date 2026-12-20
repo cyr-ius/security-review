@@ -13,6 +13,8 @@ import httpx
 import jwt
 import requests
 import yaml
+from django.utils.safestring import mark_safe
+from django.utils.html import conditional_escape
 from fastapi import FastAPI, Query
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, RedirectResponse
@@ -177,6 +179,26 @@ def banner():
     text = request.args.get("text", "")
     # ruleid: secreview.python.taint-xss-markup
     return Markup("<b>" + text + "</b>")
+
+
+def format_number(request, number):
+    # ok: secreview.python.taint-xss-markup
+    token = mark_safe(request.META["CSRF_COOKIE"])
+    # ruleid: secreview.python.taint-xss-markup
+    query = mark_safe(request.META["QUERY_STRING"])
+    number = request.POST["n"]
+    if isinstance(number, int) and number > 0:
+        # ok: secreview.python.taint-xss-markup
+        return mark_safe(number)
+    if number is None or number == "":
+        # ok: secreview.python.taint-xss-markup
+        return mark_safe(number)
+    if number == "x":
+        # ruleid: secreview.python.taint-xss-markup
+        return mark_safe(number + token)
+    safe = map(conditional_escape, [number])
+    # ok: secreview.python.taint-xss-markup
+    return mark_safe("".join(safe))
 
 
 @app.get("/banner-safe")

@@ -255,6 +255,19 @@ svg {
   font-size: 11px;
 }
 
+.opengrep-marker rect {
+  fill: var(--bs-success);
+  stroke: var(--bs-body-bg);
+  stroke-width: 2;
+}
+
+.opengrep-marker text {
+  fill: var(--bs-white);
+  font-size: 10px;
+  font-weight: 700;
+  text-anchor: middle;
+}
+
 /* Tooltip of the node under the pointer, out of the scrolling box so that it is never cut */
 :host {
   display: block;

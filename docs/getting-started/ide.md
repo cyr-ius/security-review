@@ -66,7 +66,7 @@ Plugin from Disk**). The settings are in **Settings > Tools > Security Review**,
 | `securityReview.scanOnSave` | Scan on save | Scan the file when it is saved | off |
 | `securityReview.minSeverity` | Minimum severity | Lowest severity displayed | `low` |
 | `securityReview.refreshMinutes` | Refresh every (minutes) | Refresh interval of the findings | `10` |
-| `securityReview.fallbackBranch` | Fallback branch | Branch shown when the current one has no report | none (no fallback) |
+| `securityReview.fallbackBranch` | Fallback branch | Comma-separated fallback branches; the server uses the first available candidate in list order | none (no fallback) |
 | `securityReview.serverPath` | Server path | Path of `security-review-ci` | `PATH`, then `uvx` |
 | `securityReview.reviewOnCommit` | Review each commit | `off`, `ask` or `auto` (see [Review of each commit](#review-of-each-commit)) | `ask` |
 | `securityReview.reviewAgent` | (none) | Agent that reviews the commits: `copilot` (VS Code chat) or `claude-code` | `copilot` |

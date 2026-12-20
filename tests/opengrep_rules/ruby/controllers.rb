@@ -50,6 +50,8 @@ class UsersController < ApplicationController
     klass = params[:type].constantize
     # ok: secreview.ruby.taint-code-eval
     current_user.public_send(:display_name)
+    # ok: secreview.ruby.taint-code-eval
+    current_user.public_send(ALLOWED_ACTIONS[params[:action_name]])
   end
 
   def download

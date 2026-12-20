@@ -176,7 +176,7 @@ Each example stores the token as a secret of the platform, never in the file, an
     Pin each action on the SHA of a commit in production.
 
     The upload of a SARIF log needs GitHub Advanced Security on a private repository. Without
-    it, `security-review-ci scan-code . --project "$PROJECT" --format github` prints
+    it,     `security-review-ci scan-code . --project "$PROJECT" --branch "$GITHUB_REF_NAME" --format github` prints
     annotations that GitHub shows on the lines of the pull request (written on the standard
     output of the step, run from the root of the repository).
 
