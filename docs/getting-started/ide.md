@@ -17,6 +17,9 @@ the editor parts (settings, token vault, commands, status bar). Their source cod
 - **Agent review of each commit**: after a commit, made in the editor or in a terminal, the
   extension hands its security review to your coding agent, which follows the `security-review`
   prompt of the [MCP server](host.md) and saves the report (see [Review of each commit](#review-of-each-commit)).
+- **Reviews on demand**: a security review of a file or a selection, a dependency review or a
+  review of the whole codebase, handed to your coding agent from the menus (see
+  [Reviews on demand](#reviews-on-demand)).
 - **Hidden text, offline**: the `AI-*` rules of the [Read guard](../review/analysis/read-guard.md)
   flag hidden characters and text addressed to an assistant as you type, without network.
 - **Quick actions**: insert a justified `secreview:ignore <ID>` comment, or open the finding in the
@@ -114,6 +117,28 @@ it must have the Security Review [MCP server](host.md) configured.
 - The request only holds the SHA of the commit and the project: never the commit message nor
   any text of the repository. Each review costs the tokens of your agent: `ask` lets you choose.
 
+## Reviews on demand
+
+The extension hands a review prompt of the MCP server to your coding agent, as for the review of
+each commit (same `reviewAgent`, same rules; in IntelliJ the request is copied to the clipboard).
+The agent does the review and saves the report.
+
+| Review | Prompt | VS Code | IntelliJ |
+|---|---|---|---|
+| Security review of the file | `security-review` | Right click in the editor (the selection only, if any) or on files of the explorer > **Security Review: Security review of the file (agent)** | Right click in the editor or the project view > **Security Review of the File (Agent)** |
+| Dependency review | `dependency-review` | Right click on a manifest or a lockfile (`package.json`, `pyproject.toml`, `uv.lock`, `pom.xml`, `go.mod`, `Cargo.toml`...) > **Dependency review (agent)**; from the command palette, the manifests of the workspace (20 at most) | Right click on a manifest or a lockfile, or **Tools > Security Review > Dependency Review (Agent)** |
+| Review of the whole codebase | `codebase-review` | Command palette > **Security Review: Review the whole codebase (agent)**, after a confirmation | **Tools > Security Review > Review the Whole Codebase (Agent)**, after a confirmation |
+
+In VS Code, a click on the status bar opens a menu with these reviews and **Refresh findings**.
+The request only holds the name of the prompt, the project, the paths of the files (refused if
+they hold a backtick, a quote, a newline or `..`) and the lines of the selection: never the
+content of a file, which the agent reads itself. A review of the whole codebase scans and reads
+every file: it takes time and the tokens of your agent.
+
+When a [full codebase review](../usage/projects.md#full-codebase-review) is due on the project
+(asked by a person or periodic), the status bar says `review due` and a notification offers the
+review once per session. It is read with the OAuth sign-in only.
+
 ## Authentication
 
 - **Sign in** (when the administrator turned on the OAuth login of the MCP clients, see
@@ -129,7 +154,9 @@ it must have the Security Review [MCP server](host.md) configured.
 
 - **Status bar**: `secreview: 12 ✓` (open findings, gate passed) or `secreview: 12 ✗` (gate
   blocked). Its tooltip gives the project, the branch and the gate. When the findings come from
-  the fallback branch, the text names it (`secreview: 3 ✓ (main)`) and the tooltip says so. A click refreshes. `secreview: !` means the last
+  the fallback branch, the text names it (`secreview: 3 ✓ (main)`) and the tooltip says so;
+  `review due` when a full codebase review is due. A click opens the menu of the reviews in VS Code,
+  refreshes in IntelliJ. `secreview: !` means the last
   refresh failed, `secreview: not started` that the language server could not start.
 - **Problems panel** (VS Code) or **Problems** tool window (IntelliJ), by source:
 

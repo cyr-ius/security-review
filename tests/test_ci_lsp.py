@@ -187,6 +187,7 @@ def test_refresh_falls_back_to_fallback_branch_and_sends_status(tmp_path):
         "gate": {"passed": False, "failOn": "high", "blocking": 2},
         "authenticated": True,
         "error": None,
+        "codebaseReview": None,  # read with the OAuth token only
     }
     assert "branch=dev" in session.requests[1][1]
     (diagnostic,) = session.diagnostics(tmp_path / "app.py")
@@ -478,6 +479,9 @@ def oauth_controller(calls: list):
             return ok(json.dumps({"total": 2, "findings": page}).encode())
         if route == "ide/gate":
             return ok(GATE)
+        if route == "ide/codebase-review":
+            review = {"due": True, "reasons": ["interval"], "last_review_at": None, "x": 1}
+            return ok(json.dumps(review).encode())
         return 404, "application/json", b"{}", None
 
     return answers
@@ -522,11 +526,23 @@ def test_sign_in_uses_ide_routes_and_keeps_secret(tmp_path):
     status = session.sent("secreview/status")[-1]
     assert status["authenticated"] and status["findings"] == 2 and status["error"] is None
     assert status["gate"]["blocking"] == 2
+    assert status["codebaseReview"] == {"due": True, "reasons": ["interval"], "lastReviewAt": None}
     # The 401 renewed the grant once: the secret rotated, the retry used the new access token
     assert secrets_sent(session)[-1]["value"] == json.dumps(
         {"client_id": "cid", "refresh_token": REFRESH_2}, separators=(",", ":")
     )
     assert session.auth[-1] == "Bearer sr_a2"
+    # A Controller server without the route: no codebase review state, no error
+    answers = session.answers
+    session.answers = lambda route, query: (
+        (404, "application/json", b"{}", None)
+        if route == "ide/codebase-review"
+        else answers(route, query)
+    )
+    session.send("workspace/executeCommand", {"command": "secreview.refresh"}, 4)
+    status = session.sent("secreview/status")[-1]
+    assert status["codebaseReview"] is None and status["error"] is None
+    session.answers = answers
     shifted = session.diagnostics(tmp_path / "a.py")[0]
     kept = session.diagnostics(tmp_path / "b.py")[0]
     assert shifted["severity"] == lsp.HINT and "abcdef1" in shifted["message"]
