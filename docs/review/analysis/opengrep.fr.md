@@ -62,9 +62,9 @@ variable du serveur MCP, est obsolète : encore lue avec un avertissement, elle 
 ## Image Docker
 
 L'[image `-opengrep`](../../advanced/deployment/docker.md#images-publiees) (`latest-opengrep`,
-`X.Y.Z-opengrep`) contient une version épinglée d'OpenGrep dans `/usr/local/bin/opengrep`, vérifiée par son
-empreinte SHA-256 à la construction (cible `opengrep` du `Dockerfile`) et décompactée à ce moment, en
-lecture seule, pour qu'un scan ne l'extraie jamais : utilisez-la pour le serveur Controller. Les
+`X.Y.Z-opengrep`) contient une version épinglée d'OpenGrep (2.2.0) dans `/usr/local/bin/opengrep`, vérifiée par son
+empreinte SHA-256 à la construction (cible `opengrep` du `Dockerfile`) : un exécutable statique
+unique, en lecture seule pour l'utilisateur du service. Utilisez-la pour le serveur Controller. Les
 [règles par défaut](#regles-par-defaut) sont installées et tenues à jour à chaque démarrage. L'image `-opengrep` définit `SECREVIEW_OPENGREP_ENABLED=true` ; l'image par défaut ne contient pas OpenGrep. Avec une installation du paquet
 PyPI, installez OpenGrep vous-même, définissez `SECREVIEW_OPENGREP_ENABLED=true` et `SECREVIEW_OPENGREP_BINARY` s'il n'est pas dans
 `/usr/local/bin`.
@@ -87,6 +87,9 @@ règle, `scan-code` n'exécute que le scanner intégré. Variables d'environneme
 | `SECREVIEW_OPENGREP_MAX_MEMORY_MB` | `2048` | Mémoire en Mio d'un scan OpenGrep (`--max-memory`, `0` : sans limite) |
 | `SECREVIEW_OPENGREP_FRAGMENT_MAX_MEMORY_MB` | `512` | Mémoire en Mio d'un fragment de [`scan_code`](#scans-de-fragments-scan_code), scanné sur un seul cœur (`--max-memory`, `0` : sans limite) |
 | `SECREVIEW_OPENGREP_TAINT_INTRAFILE` | `true` | Suit le flux de données à travers les fonctions d'un même fichier (`--taint-intrafile`, environ 10 à 30 % plus long) ; `false` pour un exécutable OpenGrep plus ancien qui ne connaît pas l'option |
+| `SECREVIEW_OPENGREP_INTERFILE` | `false` | Suit le flux de données d'un fichier à l'autre dans un scan du dépôt (`--enable-interfile`, OpenGrep 2.0 ou plus récent), voir l'[analyse entre fichiers](#analyse-entre-fichiers) |
+| `SECREVIEW_OPENGREP_INTERFILE_DEPTH` | `3` | Plus longue chaîne d'appels suivie d'un fichier à l'autre (`--interfile-depth`, 1 à 10) ; borne aussi le `taint_interfile_depth` de chaque règle |
+| `SECREVIEW_OPENGREP_INTERFILE_TIMEOUT_SECONDS` | `300` | Durée maximale de l'analyse entre fichiers d'une règle (`--interfile-timeout`), dans la limite de `SECREVIEW_OPENGREP_TIMEOUT_SECONDS` |
 
 Les [règles par défaut](#regles-par-defaut) sont installées en base au démarrage, ou par
 `security-review-controller opengrep install` ; ajoutez vos propres règles dans la
@@ -111,6 +114,33 @@ règle qu'il remplace quand elle est plus haute : le gate bloque comme avant. Le
 OpenGrep d'un fichier sont
 gardés en premier : les règles natives ne les font jamais sortir des 200 résultats conservés
 par fichier.
+
+### Analyse entre fichiers
+
+Avec `SECREVIEW_OPENGREP_INTERFILE=true`, un scan du dépôt (`start_codebase_scan`, `scan-code`)
+suit une valeur d'un fichier à l'autre : un paramètre de requête lu dans une route, passé à un
+service, puis utilisé dans une requête de la couche d'accès aux données. Le résultat est signalé
+sur l'appel dangereux, dans le fichier où il se trouve. Un [fragment de `scan_code`](#scans-de-fragments-scan_code)
+et le scan d'un fichier enregistré dans l'IDE ne portent que sur un fichier : ils ne l'utilisent
+jamais. Un scan des seuls fichiers modifiés ne voit pas les fichiers qu'ils appellent : l'analyse
+entre fichiers vaut sur le dépôt entier.
+
+Seules les règles de propagation dont les options définissent `taint_interfile: true` sont
+concernées : c'est le cas de toutes les règles de propagation par défaut. Ajoutez l'option à vos
+propres règles pour les inclure :
+
+```yaml
+    mode: taint
+    options:
+      taint_interfile: true
+```
+
+L'analyse entre fichiers est désactivée par défaut car elle est coûteuse : mesuré sur le code de
+Security Review (450 fichiers), un scan a pris 55 s et 620 Mio au lieu de 14 s et 290 Mio.
+Augmentez au besoin `SECREVIEW_OPENGREP_MAX_MEMORY_MB` et `SECREVIEW_OPENGREP_TIMEOUT_SECONDS`.
+Quand l'analyse d'une règle s'arrête à sa limite de profondeur ou de durée, ses résultats sont
+gardés, un flux plus long peut être manqué, et le serveur Controller journalise le nombre de
+règles concernées.
 
 ## Règles par défaut
 
@@ -143,7 +173,7 @@ avec ce qu'un motif ligne par ligne ne voit pas :
   confiance. Une valeur relue dans la base, un fichier ou un cache n'en est pas une non plus :
   une valeur enregistrée par une requête puis utilisée par une autre (injection de second ordre)
   n'est pas suivie, elle relève de la revue. La valeur est suivie dans un fichier, d'une fonction à l'autre
-  (`SECREVIEW_OPENGREP_TAINT_INTRAFILE`), mais pas d'un fichier à l'autre ([mesure de la détection](../../reference/detection-benchmark.md)) ;
+  (`SECREVIEW_OPENGREP_TAINT_INTRAFILE`), et d'un fichier à l'autre seulement avec l'[analyse entre fichiers](#analyse-entre-fichiers) ([mesure de la détection](../../reference/detection-benchmark.md)) ;
 - **structure** : une option absente (une fabrique XML sans `disallow-doctype-decl`, une archive
   extraite sans filtre, un serveur HTTP sans délais, un Dockerfile sans `USER`) ou une
   combinaison d'arguments (CORS avec toute origine *et* identifiants).

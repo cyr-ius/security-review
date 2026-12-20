@@ -16,7 +16,9 @@ run: the built-in pattern rules and the default OpenGrep rules.
 The taint analysis follows a value **within a file**: through variables, string building, lists
 and dictionaries, and through the functions of the file (`--taint-intrafile`,
 `SECREVIEW_OPENGREP_TAINT_INTRAFILE`). It does not follow a value from one file to another
-(controller, then service, then data access layer). The AI review, guided by the
+(controller, then service, then data access layer) unless the
+[cross-file analysis](../review/analysis/opengrep.md#cross-file-analysis) is enabled, which this
+benchmark does not measure. The AI review, guided by the
 [checklists](../review/checklists.md), and a human reviewer cover these flows, the business logic
 and the missing checks (authorization, for example).
 

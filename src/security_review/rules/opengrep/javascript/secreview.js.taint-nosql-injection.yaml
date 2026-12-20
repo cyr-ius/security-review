@@ -16,6 +16,8 @@ rules:
       source: Security Review
       license: Apache-2.0
     mode: taint
+    options:
+      taint_interfile: true
     pattern-sources:
       - label: ANY
         pattern-either:

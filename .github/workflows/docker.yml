@@ -2,7 +2,7 @@ name: Docker image
 
 # Builds the image (amd64 and arm64), which holds the PostgreSQL driver: one image for SQLite and
 # PostgreSQL, and its "-opengrep" variant with the OpenGrep engine (target "opengrep", about
-# 250 MB more). The "-pg" tags of the former PostgreSQL variant are kept as deprecated aliases of
+# 160 MB more). The "-pg" tags of the former PostgreSQL variant are kept as deprecated aliases of
 # the image without OpenGrep, until the next major version. Every pull request runs the "image"
 # job, required by the protection of dev and master, but it only builds and smoke-tests the image
 # when the pull request changes one of its inputs (not for documentation or a Release Please
@@ -115,7 +115,7 @@ jobs:
           done
           # OpenGrep in the "-opengrep" variant only
           docker run --rm -e HOME=/tmp --entrypoint opengrep security-review:smoke-test-opengrep --version
-          # A real scan by the bundle extracted at build time (no self-extracting launcher)
+          # A real scan by the static executable of OpenGrep 2
           docker run --rm -e HOME=/tmp -w /tmp --entrypoint sh security-review:smoke-test-opengrep -c '
             printf "import os\nos.system(input())\n" > app.py
             printf "rules:\n- id: smoke\n  pattern: os.system(...)\n  message: m\n  languages: [python]\n  severity: ERROR\n" > rule.yml

@@ -48,22 +48,16 @@ class OpenGrepBusyError(OpenGrepError):
 def subprocess_env(home: str) -> dict[str, str]:
     """Minimal environment of an OpenGrep process, with a private ``HOME``.
 
-    ``XDG_CACHE_HOME`` is kept: the self-extracting release binary unpacks its bundle there,
-    once, instead of at every run in ``HOME`` (the Docker image runs the bundle extracted at
-    build time, without the launcher). The locale is UTF-8: without it, OpenGrep reads the rule
-    files as ASCII and a single non-ASCII character in one rule fails every scan (exit 2);
-    PYTHONUTF8 would not do, the frozen executable ignores it.
+    The locale is UTF-8: without it, OpenGrep 1.x reads the rule files as ASCII and a single
+    non-ASCII character in one rule fails every scan (exit 2).
     """
-    env = {
+    return {
         "PATH": os.environ.get("PATH", "/usr/local/bin:/usr/bin:/bin"),
         "HOME": home,
         "NO_COLOR": "1",
         "LANG": "C.UTF-8",
         "LC_ALL": "C.UTF-8",
     }
-    if cache := os.environ.get("XDG_CACHE_HOME"):
-        env["XDG_CACHE_HOME"] = cache
-    return env
 
 
 def free_slots() -> tuple[int, int]:
@@ -195,6 +189,42 @@ def _normalize_result(
     }
 
 
+def _interfile_options(settings: Any) -> list[str]:
+    """Options of a codebase scan that follows taint from one file to another, if enabled.
+
+    The depth is always given: it overrides the taint_interfile_depth of every rule, so that a
+    rule cannot ask for an unbounded search (-1).
+    """
+    if not settings.opengrep_interfile:
+        return []
+    return [
+        "--enable-interfile",
+        "--interfile-depth",
+        str(settings.opengrep_interfile_depth),
+        "--interfile-timeout",
+        str(settings.opengrep_interfile_timeout_seconds),
+    ]
+
+
+def _log_interfile_warnings(payload: dict[str, Any]) -> None:
+    """Log how many rules the interfile analysis could not follow to the end.
+
+    OpenGrep reports them as warnings (search stopped at its depth limit or time limit, file
+    scanned alone instead): the matches are kept, but a longer flow may have been missed.
+    Only the count is logged, not the messages, which carry paths of the scanned code.
+    """
+    errors = payload.get("errors")
+    if not isinstance(errors, list):
+        return
+    count = sum(
+        1
+        for error in errors
+        if isinstance(error, dict) and "interfile" in str(error.get("message", "")).lower()
+    )
+    if count:
+        logger.info("OpenGrep interfile analysis was incomplete for %s rule(s)", count)
+
+
 def scan_files(
     files: list[tuple[str, str]], fragment: bool = False, rules_dir: Path | None = None
 ) -> dict[str, list[dict[str, Any]]]:
@@ -259,6 +289,7 @@ def scan_files(
                     else settings.opengrep_max_memory_mb
                 ),
                 *(["--taint-intrafile"] if settings.opengrep_taint_intrafile else []),
+                *(_interfile_options(settings) if not fragment else []),
                 str(workspace),
             ]
             try:
@@ -280,6 +311,7 @@ def scan_files(
             results = payload.get("results") if isinstance(payload, dict) else None
             if not isinstance(results, list):
                 raise OpenGrepError("OpenGrep JSON output has no results list")
+            _log_interfile_warnings(payload)
             rule_prefix = _check_id_prefix(rules_dir)
             for item in results:
                 if not isinstance(item, dict):
