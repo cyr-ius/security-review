@@ -140,6 +140,24 @@ See [enrollment](../advanced/architecture/mcp-server.md#enrollment-personal-toke
 - `standards://catalog`: the catalog of the [development standards](../review/standards.md);
 - `standard://{slug}`: a development standard.
 
+## Agent Skills
+
+The MCP server also serves the enabled development standards and the checklists as
+[Agent Skills](https://agentskills.io/), with the Skills extension of MCP (SEP-2640,
+`io.modelcontextprotocol/skills`). A host that supports it lists them (`skills/list`) and loads
+one only when the task needs it:
+
+- `skill://secreview/<slug>-standard/SKILL.md`: a development standard;
+- `skill://secreview/<domain>-checklist/SKILL.md`: the checklist of a domain
+  (`all-languages-checklist` for `*`).
+
+Each skill is one `SKILL.md`, built from the database at each request: its SHA-256 digest
+changes when an administrator edits the standard or the checklist, and the host can ask the user
+to approve the new content. A slug or a domain that gives no valid skill name (64 characters at
+most), or the same name as another, is left out. The enrollment server serves no skill. The
+extension is in Beta and its SDK API is provisional: hosts that do not support it keep the
+prompts, tools and resources above.
+
 ## Stored report
 
 `save_security_report` receives:

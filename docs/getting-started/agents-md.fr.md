@@ -3,15 +3,19 @@
 L'agent lit `AGENTS.md`, à la racine du dépôt, au début de chaque session. C'est là que vous lui
 demandez de faire les revues de sécurité et de suivre les normes de votre organisation.
 
-!!! danger "Sans ce fichier, pas de revue automatique"
-    L'agent ne lance pas les prompts de lui-même. Sans consigne, il ne pense pas toujours à la
-    revue, et le développeur doit la demander avant chaque commit.
+!!! note "Le serveur demande déjà la revue"
+    À la connexion, les [instructions du serveur MCP](../advanced/architecture/mcp-server.md#prompts-outils-et-ressources)
+    exigent une revue de sécurité de toute modification de code, de configuration ou de
+    dépendances avant que l'agent dise la tâche terminée, dans tous les dépôts. L'hôte décide de
+    les montrer au modèle, et le modèle peut encore les ignorer : `AGENTS.md` répète la règle et
+    contient ce qui est propre au dépôt. Seul le [gate](../review/gate.md) du pipeline rend la
+    revue obligatoire, puisque le développeur maîtrise l'agent et ce fichier.
 
 ## Ce qu'il contient
 
 | Section | Pourquoi |
 |---|---|
-| **Le nom du projet** | Tous les rapports arrivent au même endroit : le gate, les tendances et la posture fonctionnent sur ce nom. Sans lui, chaque agent en invente un |
+| **Le nom du projet** | Tous les rapports arrivent au même endroit : le gate, les tendances et la posture fonctionnent sur ce nom. Sans lui, l'agent prend le nom du dépôt, comme le demandent les instructions du serveur |
 | **Avant d'écrire du code** | L'agent récupère les [normes de développement](../review/standards.md) auprès du serveur |
 | **Avant de terminer une tâche** | L'agent fait la revue de sécurité et enregistre le rapport |
 | **Ce qui est propre au dépôt** | Commandes de test, structure, exceptions locales |

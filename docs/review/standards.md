@@ -78,6 +78,7 @@ behavior and to report the conflict if any.
 | `get_development_standards` tool | Standards to apply for a list of `technologies` and/or `files` (Markdown by default, or JSON). Also gives the technologies that no standard covers |
 | `standards://catalog` resource | Catalog, in Markdown |
 | `standard://{slug}` resource | One standard, in Markdown |
+| [Agent Skill](../reference/prompts-tools.md#agent-skills) `skill://secreview/<slug>-standard/SKILL.md` | One standard, for the hosts that read skills over MCP |
 
 Example request to the assistant: "Apply the development standards (`development-standards`
 prompt) then add the search endpoint."

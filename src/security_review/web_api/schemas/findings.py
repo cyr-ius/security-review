@@ -345,6 +345,10 @@ class GateResult(BaseModel):
     policy: PolicyRef | None
     passed: bool
     blocking_findings: int
+    # The gate asked for a review written by an agent for the change (require_review)
+    review_required: bool
+    # That review (None: not asked, or not found, which fails the gate)
+    review_report_id: int | None
     violations: list[PolicyViolation]
     open_findings_by_severity: dict[str, int]
     # Decisions at or above fail_on that expire within expiry_warning_days: they block again then

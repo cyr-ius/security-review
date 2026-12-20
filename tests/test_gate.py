@@ -10,7 +10,7 @@ from mcp.client import Client
 from security_review.reports import services
 from security_review.rules import registry, rule_store
 from security_review.server import mcp
-from security_review.storage.models import FindingCreate, FindingStatus, Severity
+from security_review.storage.models import FindingCreate, FindingStatus, ReviewType, Severity
 
 
 def finding(severity: Severity) -> FindingCreate:
@@ -86,6 +86,42 @@ def test_gate_rejects_unknown_or_foreign_report():
 
 def test_gate_on_unknown_project_passes():
     assert services.evaluate_gate("ghost")["passed"] is True
+
+
+BASE, HEAD = "a" * 40, "b" * 40
+
+
+def test_gate_requires_an_agent_review_of_the_change():
+    review = ("feat/x", [HEAD, BASE])
+    # A scan of the pipeline, or a review of another branch, is not a review of the change
+    services.save_report(
+        "demo", "Review", [], branch="feat/x", commit_sha=HEAD, review_type=ReviewType.CODE_SCAN
+    )
+    services.save_report(
+        "demo", "Review", [], branch="main", commit_sha=BASE, review_type=ReviewType.SECURITY_REVIEW
+    )
+    blocked = services.evaluate_gate("demo", review=review)
+    assert (blocked["passed"], blocked["review_required"], blocked["review_report_id"]) == (
+        False,
+        True,
+        None,
+    )
+
+    # The agent reviewed before committing: its report holds the base, abbreviated
+    report = services.save_report(
+        "demo",
+        "Review",
+        [],
+        branch="feat/x",
+        commit_sha=BASE[:7],
+        review_type=ReviewType.SECURITY_REVIEW,
+    )
+    passed = services.evaluate_gate("demo", review=review)
+    assert (passed["passed"], passed["review_report_id"]) == (True, report["report_id"])
+    assert services.evaluate_gate("demo")["review_required"] is False
+
+    with pytest.raises(ValueError, match="hexadecimal"):
+        services.evaluate_gate("demo", review=("feat/x", ["HEAD"]))
 
 
 def test_shipped_example_pack_is_valid(import_pack):

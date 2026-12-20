@@ -54,6 +54,9 @@ from .schemas import (
 
 logger = logging.getLogger("security_review.web")
 
+# Bound of the commits of a change given to the gate: MAX_REVIEW_COMMITS full SHA-256 ids
+MAX_REVIEW_COMMITS_CHARS = services.MAX_REVIEW_COMMITS * 65
+
 router = APIRouter(prefix="/api/v1/ci", tags=["ci"], dependencies=[Depends(pipeline_identity)])
 
 
@@ -63,18 +66,29 @@ async def ci_gate(
     identity: PipelineIdentity,
     fail_on: Severity | None = None,
     report_id: Annotated[int | None, Query(ge=1)] = None,
+    review_branch: Annotated[str | None, Query(max_length=MAX_BRANCH_CHARS)] = None,
+    review_commits: Annotated[str | None, Query(max_length=MAX_REVIEW_COMMITS_CHARS)] = None,
 ) -> GateResult:
     """Security gate of a project: ``passed`` is false while its open findings break its
     security policy or reach ``fail_on``, which can only make the policy stricter (without a
     policy nor ``fail_on``: high).
 
-    ``report_id`` judges one report of the project only.
+    ``report_id`` judges one report of the project only. ``review_branch`` and
+    ``review_commits`` (comma separated: the commits of the pull request and its base) also
+    require a review written by an agent for that change: without one, ``passed`` is false.
     """
     project = scoped_project(identity, project)
     if report_id is not None:
         await check_report_scope(identity, report_id)
+    if (review_branch is None) != (review_commits is None):
+        raise unprocessable(ValueError("Give both review_branch and review_commits"))
+    review = None
+    if review_branch is not None and review_commits is not None:
+        review = (review_branch, [c for c in review_commits.split(",") if c.strip()])
     try:
-        return await run_in_threadpool(services.evaluate_gate, project, fail_on, report_id)
+        return await run_in_threadpool(
+            services.evaluate_gate, project, fail_on, report_id, None, review
+        )
     except ValueError as exc:
         raise unprocessable(exc) from exc
 

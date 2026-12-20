@@ -67,9 +67,16 @@ This section is the technical reference of what the MCP server exposes to a clie
 token (in stdio, to the local host). When to use them in a review:
 [Prompts and tools](../../reference/prompts-tools.md).
 
-At connection, the server sends **instructions** that the host shows the model: which prompt
-starts a review, `request_project` before reviewing, `save_security_report` once at the end,
-and `propose_finding_status` that never changes a status.
+At connection, the server sends **instructions** that the host shows the model. Their first
+rule asks for a security review of every change of code, configuration or dependencies before
+the agent says the task is done, even when nobody asks and whatever the repository: project named
+after the repository, `scan_code` on each changed file, the checklists of their languages,
+`scan_dependencies` on the changed manifests, then `save_security_report` once with the branch and
+the commit. The instructions of the repository (`AGENTS.md`) can add steps, never skip it. The
+other rules give which prompt starts a review, `request_project` before reviewing, and
+`propose_finding_status` that never changes a status. The host decides whether it shows the
+instructions, and the model can still skip them: only the [gate](../../review/gate.md) of the
+pipeline makes the review mandatory.
 
 ### Prompts
 
