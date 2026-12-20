@@ -145,6 +145,28 @@ def test_scan_files_executes_with_private_workspace_and_parses_json(tmp_path, mo
     assert opengrep.scan_files([("app.py", "run(command)\n")], fragment=True, rules_dir=rules)
 
 
+def test_interfile_warnings_report_files_left_out_of_the_graph_without_paths(caplog):
+    """A file outside the interfile graph loses its taint rules: warned, counted, no path."""
+    payload = {
+        "errors": [
+            {"message": "SemgrepWarning:\n rule a: the interfile search stopped at depth 3"},
+            {
+                "message": "SemgrepWarning:\n 406 TypeScript targets under /src/secret-app absent "
+                "from the interfile graph: /src/secret-app/a.ts and 396 more; their interfile "
+                "taint rules did not run on them"
+            },
+            {"message": "Syntax error at line /src/secret-app/b.ts:3"},
+        ]
+    }
+    with caplog.at_level("INFO", logger="security_review"):
+        opengrep._log_interfile_warnings(payload)
+    assert [(r.levelname, r.getMessage()[:60]) for r in caplog.records] == [
+        ("INFO", "OpenGrep interfile analysis was incomplete for 1 rule(s)"),
+        ("WARNING", "OpenGrep interfile taint rules did not run on 406 TypeScript"),
+    ]
+    assert "secret-app" not in caplog.text
+
+
 def test_scan_files_rejects_nonzero_exit_and_busy_engine(tmp_path, monkeypatch):
     binary = tmp_path / "opengrep"
     binary.touch()

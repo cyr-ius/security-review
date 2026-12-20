@@ -145,6 +145,17 @@ Quand l'analyse d'une règle s'arrête à sa limite de profondeur ou de durée, 
 gardés, un flux plus long peut être manqué, et le serveur Controller journalise le nombre de
 règles concernées.
 
+Un fichier qu'OpenGrep laisse hors de son graphe entre fichiers (un projet TypeScript distinct,
+par exemple) n'est plus du tout analysé par les règles de propagation : des résultats qu'un scan
+sans analyse entre fichiers signale peuvent alors manquer. Le serveur Controller journalise un
+avertissement avec le nombre de fichiers concernés, par langage ; désactivez l'option s'il
+apparaît.
+
+Mesurée sur des projets open source, l'analyse entre fichiers trouve peu de flux supplémentaires
+et ajoute des faux positifs sur les applications réelles : consultez la
+[mesure de détection](../../reference/detection-benchmark.md#analyse-entre-fichiers) avant de
+l'activer.
+
 ## Règles par défaut
 
 Security Review fournit 264 règles OpenGrep écrites pour le projet (licence Apache-2.0, comme le

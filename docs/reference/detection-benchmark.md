@@ -17,8 +17,8 @@ The taint analysis follows a value **within a file**: through variables, string 
 and dictionaries, and through the functions of the file (`--taint-intrafile`,
 `SECREVIEW_OPENGREP_TAINT_INTRAFILE`). It does not follow a value from one file to another
 (controller, then service, then data access layer) unless the
-[cross-file analysis](../review/analysis/opengrep.md#cross-file-analysis) is enabled, which this
-benchmark does not measure. The AI review, guided by the
+[cross-file analysis](../review/analysis/opengrep.md#cross-file-analysis) is enabled, measured
+[separately](#cross-file-analysis). The AI review, guided by the
 [checklists](../review/checklists.md), and a human reviewer cover these flows, the business logic
 and the missing checks (authorization, for example).
 
@@ -162,6 +162,36 @@ Laravel `$request->query()` read as a database query, `php://input` read as a pa
 URL built by the application (`$page->getUrl()`, `redirect_to @post`, `user_path(params[:id])`,
 a relative path), Active Record `or()` and records found with `find_by`. A flow that crosses files
 is still missed: DVWA builds its XSS in one file and prints it from another.
+
+### Cross-file analysis
+
+Each project of the corpus was scanned with the default OpenGrep rules twice, without and with
+the [cross-file analysis](../review/analysis/opengrep.md#cross-file-analysis)
+(`--enable-interfile --interfile-depth 3`, `--taint-intrafile` in both runs, 2 jobs):
+
+| Project | Added alerts | Of which real | Duration | Peak memory |
+|---|---|---|---|---|
+| RailsGoat | 2 | 2 (command and path in a model called by a controller) | 3 → 10 s | 259 → 319 MiB |
+| WebGoat | 4 | 1 or 2 (a user name concatenated into SQL, validated on input) | 25 → 134 s | 528 → 986 MiB |
+| OWASP Juice Shop | 7 | Minor log injections | 15 → 67 s | 525 → 767 MiB |
+| DVWA, PyGoat, Spring PetClinic, Flask | 0 | | × 2 to 3 | + 10 to 25 % |
+| eShopOnWeb | 2 | Minor log injections | × 2 | + 20 % |
+| Lobsters | 1 | 0 | × 3.5 | + 55 % |
+| BookStack | 24 | 0 in the sample | 14 → 48 s | 286 → 897 MiB |
+| Django | 7 | 0 | 27 → 96 s | 311 → 855 MiB |
+| Gitea | 5 to 37 | Leads (session id used in a file path) | 43 → 96 to 158 s | 300 MiB → 1.9 to 2.6 GiB |
+
+Measured on 2026-12-20 with OpenGrep 2.2.0, after the corrections below. For Gitea, the lower values come from the files that
+`scan-code` sends (source files only: without `go.mod`, the calls between Go packages are not
+resolved), the higher ones from the whole clone. Juice Shop is measured on the files that
+`scan-code` sends: on the whole clone, its `tsconfig.json` leaves 406 files out of the interfile
+graph, and 9 real SQL and NoSQL injections found without the cross-file analysis are lost.
+
+Few flows cross files only through function calls: DVWA builds its XSS in a file that another one
+includes, which the analysis does not follow. Two false positives revealed on this corpus are
+corrected and covered by a test: a repository method named like an HTTP call (`DeleteAsync`,
+`taint-ssrf` in C#), and the generic `Get` and `Exec` of a Go ORM with a context and a condition
+built as a literal (`taint-sql` in Go). The option stays disabled by default.
 
 ## Method
 

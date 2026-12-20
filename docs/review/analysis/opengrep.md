@@ -137,6 +137,16 @@ Security Review (450 files), a scan took 55 s and 620 MiB instead of 14 s and 29
 When the analysis of a rule stops at its depth or time limit, its matches are kept, a longer flow
 may be missed, and the Controller server logs the number of rules concerned.
 
+A file that OpenGrep leaves out of its interfile graph (a TypeScript project of its own, for
+example) is not scanned by the taint rules at all: findings that a scan without the cross-file
+analysis reports may then be missing. The Controller server logs a warning with the number of
+files concerned, per language; disable the option if it appears.
+
+Measured on open-source projects, the cross-file analysis finds few additional flows and adds
+false positives on real applications: see the
+[detection benchmark](../../reference/detection-benchmark.md#cross-file-analysis) before enabling
+it.
+
 ## Default rules
 
 Security Review ships 264 OpenGrep rules written for the project (Apache-2.0 license, like the

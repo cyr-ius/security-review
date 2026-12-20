@@ -3,6 +3,7 @@ package main
 
 import (
 	"archive/zip"
+	"context"
 	"crypto/md5"
 	"crypto/sha1"
 	"crypto/sha256"
@@ -32,6 +33,16 @@ func users(w http.ResponseWriter, r *http.Request) {
 	id, _ := strconv.Atoi(r.FormValue("id"))
 	// ok: secreview.go.taint-sql
 	db.QueryRow(fmt.Sprintf("SELECT * FROM users WHERE id = %d", id))
+	var user User
+	// ruleid: secreview.go.taint-sql
+	sqlxDB.Get(&user, "SELECT * FROM users WHERE name = '"+name+"'")
+	// ok: secreview.go.taint-sql
+	cache.Get("users", name)
+	// ok: secreview.go.taint-sql
+	orm.Get(r.Context(), builder.Eq{"name": name})
+	ctx := context.WithValue(r.Context(), userKey, name)
+	// ok: secreview.go.taint-sql
+	orm.Exec(ctx, "UPDATE users SET seen = 1 WHERE name = ?", name)
 	defer rows.Close()
 }
 

@@ -206,23 +206,42 @@ def _interfile_options(settings: Any) -> list[str]:
     ]
 
 
-def _log_interfile_warnings(payload: dict[str, Any]) -> None:
-    """Log how many rules the interfile analysis could not follow to the end.
+_ABSENT_FROM_GRAPH = re.compile(r"(\d+) (\w+) targets under .* absent from the interfile graph")
 
-    OpenGrep reports them as warnings (search stopped at its depth limit or time limit, file
-    scanned alone instead): the matches are kept, but a longer flow may have been missed.
-    Only the count is logged, not the messages, which carry paths of the scanned code.
+
+def _log_interfile_warnings(payload: dict[str, Any]) -> None:
+    """Log what the interfile analysis could not cover, as counts only.
+
+    OpenGrep reports two kinds of warnings. A search stopped at its depth or time limit keeps
+    its matches, but a longer flow may have been missed. A file left out of the interfile graph
+    (a TypeScript project of its own, for example) is worse: the interfile taint rules do not
+    run on it at all, so findings of a scan without the interfile analysis may be missing.
+    Only counts and languages are logged, not the messages, which carry paths of the scanned
+    code.
     """
     errors = payload.get("errors")
     if not isinstance(errors, list):
         return
-    count = sum(
-        1
-        for error in errors
-        if isinstance(error, dict) and "interfile" in str(error.get("message", "")).lower()
-    )
-    if count:
-        logger.info("OpenGrep interfile analysis was incomplete for %s rule(s)", count)
+    incomplete = 0
+    absent: dict[str, int] = {}
+    for error in errors:
+        if not isinstance(error, dict):
+            continue
+        message = str(error.get("message", ""))
+        if match := _ABSENT_FROM_GRAPH.search(message):
+            language = match.group(2)
+            absent[language] = absent.get(language, 0) + int(match.group(1))
+        elif "interfile" in message.lower():
+            incomplete += 1
+    if incomplete:
+        logger.info("OpenGrep interfile analysis was incomplete for %s rule(s)", incomplete)
+    for language, count in sorted(absent.items()):
+        logger.warning(
+            "OpenGrep interfile taint rules did not run on %s %s file(s) left out of the "
+            "interfile graph; disable SECREVIEW_OPENGREP_INTERFILE if findings are missing",
+            count,
+            language,
+        )
 
 
 def scan_files(

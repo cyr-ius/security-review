@@ -109,7 +109,14 @@ rules:
       - patterns:
           - pattern-either:
               - patterns:
-                  - pattern: $CLIENT.$METHOD($URL, ...)
+                  # An HttpClient, by its type or its name: a repository also has DeleteAsync
+                  - pattern-either:
+                      - pattern: (HttpClient $CLIENT).$METHOD($URL, ...)
+                      - patterns:
+                          - pattern: $CLIENT.$METHOD($URL, ...)
+                          - metavariable-regex:
+                              metavariable: $CLIENT
+                              regex: (?i).*(http|client)
                   - metavariable-regex:
                       metavariable: $METHOD
                       regex: ^(GetAsync|GetStringAsync|GetStreamAsync|GetByteArrayAsync|PostAsync|PutAsync|DeleteAsync|PatchAsync|GetFromJsonAsync|PostAsJsonAsync)$
