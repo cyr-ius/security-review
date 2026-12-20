@@ -251,6 +251,46 @@ def _git_runner(root: Path) -> Git:
     return git
 
 
+_MARKDOWN_SPECIAL = re.compile(r"([\\`*_{}\[\]()#+\-.!|<>~])")
+
+
+def _md(text: str) -> str:
+    """Text shown as is in Markdown: special characters escaped, no HTML nor link."""
+    return _MARKDOWN_SPECIAL.sub(r"\\\1", text)
+
+
+def _code_block(text: str) -> str:
+    """Fenced code block whose fence is longer than any run of backticks of ``text``."""
+    longest = max((len(run) for run in re.findall(r"`+", text)), default=0)
+    fence = "`" * max(3, longest + 1)
+    return f"{fence}\n{text}\n{fence}"
+
+
+def _hover_card(found: dict | None, diagnostic: dict) -> str:
+    """Markdown card of one finding (``found``: its explanation, None when unknown)."""
+    if found is None:
+        return _md(str(diagnostic.get("message", "")))
+    head = [f"**{found['severity'].capitalize()}**"]
+    if found.get("ruleId"):
+        head.append(f"`{found['ruleId'].replace('`', '')}`")
+    cwe = found.get("cwe")
+    if cwe and re.fullmatch(r"CWE-\d{1,6}", cwe):
+        head.append(f"[{cwe}](https://cwe.mitre.org/data/definitions/{cwe[4:]}.html)")
+    if found.get("owasp"):
+        head.append(_md(found["owasp"]))
+    parts = [" · ".join(head), f"### {_md(found['title'])}"]
+    if found.get("description"):
+        parts.append(f"**Why it matters**: {_md(found['description'])}")
+    if found.get("evidence"):
+        parts.append("**Excerpt**\n\n" + _code_block(found["evidence"]))
+    if found.get("recommendation"):
+        parts.append(f"**How to fix**: {_md(found['recommendation'])}")
+    url = found.get("url")
+    if isinstance(url, str) and re.fullmatch(r"https?://[^\s()<>\[\]]+", url):
+        parts.append(f"[Open in Security Review]({url})")
+    return "\n\n".join(parts)
+
+
 class LspServer:
     """The language server: one reader loop (``serve``), background work for the network."""
 
@@ -309,6 +349,8 @@ class LspServer:
         # Every open finding of the shown branch, files missing locally included
         # (``secreview/findings``), and the branches it was read for
         self._listing: dict[str, Any] = {"findings": []}
+        # Explanation of each listed finding by id, for the hover of its diagnostics
+        self._details: dict[int, dict[str, Any]] = {}
         # Scan on save: pending debounce timers, files in flight, suspension after a 429/503
         self._pending: dict[Path, Cancelable] = {}
         self._in_flight: set[Path] = set()
@@ -412,6 +454,8 @@ class LspServer:
             self._shutdown = True
             self._stop()
             self._send({"id": request_id, "result": None})
+        elif method == "textDocument/hover":
+            self._send({"id": request_id, "result": self._hover(params)})
         elif method == "textDocument/codeAction":
             self._send({"id": request_id, "result": self._code_actions(params)})
         elif method == "workspace/executeCommand":
@@ -499,6 +543,7 @@ class LspServer:
             "capabilities": {
                 "textDocumentSync": {"openClose": True, "change": 1, "save": {}},
                 "codeActionProvider": {"codeActionKinds": ["quickfix"]},
+                "hoverProvider": True,
                 "executeCommandProvider": {"commands": list(COMMANDS)},
             },
             "serverInfo": {"name": "security-review-ci", "version": _version()},
@@ -810,6 +855,10 @@ class LspServer:
                 "url": item.get("url"),
                 "commit": item.get("commit_sha"),
                 "category": item.get("category"),
+                "description": item.get("description"),
+                "evidence": item.get("evidence"),
+                "owasp": item.get("owasp"),
+                "reportId": item.get("report_id"),
             },
         }
         file_path = item.get("file_path")
@@ -907,6 +956,7 @@ class LspServer:
         base = self._web_base() if self._controller_url else ""
         summary = {group: dict.fromkeys(SEVERITIES, 0) for group in ("code", "dependency")}
         findings: list[dict[str, Any]] = []
+        details: dict[int, dict[str, Any]] = {}
         for result in self._results(log):
             severity, group = self._severity(result), self._group(result)
             summary[group][severity] += 1
@@ -934,8 +984,11 @@ class LspServer:
                     "line": location[1] + 1 if location else None,
                     "uri": self._uri(path) if path else None,
                     "url": f"{base}{link}" if base and link else None,
+                    **self._explanation(properties),
                 }
             )
+            if finding_id is not None:
+                details[finding_id] = findings[-1]
         rank = {severity: index for index, severity in enumerate(SEVERITIES)}
         findings.sort(key=lambda f: (-rank[f["severity"]], f["file"] or "", f["line"] or 0))
         with self._lock:
@@ -945,7 +998,57 @@ class LspServer:
                 "shownBranch": shown,
                 "findings": findings,
             }
+            self._details = details
         return summary
+
+    @staticmethod
+    def _explanation(properties: dict) -> dict[str, Any]:
+        """What a developer needs to understand a finding: why, the excerpt, how to fix it."""
+
+        def text(key: str, limit: int) -> str | None:
+            value = properties.get(key)
+            return value[:limit] if isinstance(value, str) and value.strip() else None
+
+        report = properties.get("reportId")
+        return {
+            "description": text("description", 4000),
+            "evidence": text("evidence", 2000),
+            "recommendation": text("recommendation", 2000),
+            "cwe": text("cwe", 20),
+            "owasp": text("owasp", 60),
+            "reportId": report
+            if isinstance(report, int) and not isinstance(report, bool)
+            else None,
+        }
+
+    def _hover(self, params: dict) -> dict | None:
+        """Explanation of the stored findings at the position: severity, rule, why it matters,
+        the excerpt, the recommended fix and the links (Markdown, text of the findings escaped)."""
+        document = params.get("textDocument")
+        position = params.get("position")
+        path = self._document_path(document.get("uri") if isinstance(document, dict) else None)
+        line = position.get("line") if isinstance(position, dict) else None
+        if path is None or not isinstance(line, int) or isinstance(line, bool):
+            return None
+        with self._lock:
+            diagnostics = list(self._stored.get(path, []))
+            details = dict(self._details)
+        cards = []
+        for diagnostic in diagnostics:
+            rng = diagnostic.get("range", {})
+            if (
+                not rng.get("start", {}).get("line", -1)
+                <= line
+                <= rng.get("end", {}).get("line", -1)
+            ):
+                continue
+            data = diagnostic.get("data")
+            finding_id = data.get("findingId") if isinstance(data, dict) else None
+            found = details.get(finding_id) if isinstance(finding_id, int) else None
+            cards.append(_hover_card(found, diagnostic))
+        if not cards:
+            return None
+        return {"contents": {"kind": "markdown", "value": "\n\n---\n\n".join(cards)}}
 
     def _evaluate(self, path: Path, entries: list[tuple[dict, str | None, int, int]]) -> list[dict]:
         """Diagnostics of the stored findings of a file, from its current text: a finding whose

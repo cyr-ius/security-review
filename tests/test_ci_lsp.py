@@ -155,6 +155,7 @@ def test_initialize_announces_capabilities(tmp_path):
     assert reply["capabilities"]["textDocumentSync"]["change"] == 1  # full
     assert reply["capabilities"]["executeCommandProvider"]["commands"] == list(lsp.COMMANDS)
     assert "codeActionProvider" in reply["capabilities"]
+    assert reply["capabilities"]["hoverProvider"] is True
 
 
 @pytest.mark.parametrize("argv", [["lsp"], ["lsp", "--stdio"]])
@@ -314,6 +315,49 @@ def test_summary_and_listing_separate_dependencies(tmp_path):
     assert first["line"] == 1 and first["url"] == f"{URL}/ui/findings/3"
     assert missing["uri"] is None and missing["file"] == "web/package-lock.json"
     assert findings[1]["title"] == "Command injection" and findings[1]["category"] == "code"
+
+
+def test_hover_explains_the_finding_with_escaped_text(tmp_path):
+    """Hovering the line of a stored finding gives why it matters, the excerpt, the fix and the
+    links; the text of the finding is escaped (no link nor HTML), the CWE links to MITRE."""
+    (tmp_path / "app.py").write_text("import os\nos.system(cmd)\n")
+    found = result("app.py", 2, 7, "high")
+    found["properties"] |= {
+        "description": "User input reaches a shell [click](https://evil.example) <b>now</b>",
+        "evidence": "os.system(cmd)  # ``` fence",
+        "recommendation": "Use subprocess.run with a list.",
+        "owasp": "A03:2021",
+        "reportId": 3,
+    }
+
+    def answers(route, query):
+        return ok(GATE if route == "gate" else sarif([found], "abcdef1234"))
+
+    git = {
+        ("rev-parse", "--abbrev-ref", "HEAD"): (0, "feat\n"),
+        ("diff", "--quiet", "abcdef1234", "--", "app.py"): (0, ""),
+    }
+    session = Session(tmp_path, answers, git, options={"scanOnSave": False})
+    session.start()
+    uri = (tmp_path / "app.py").as_uri()
+    session.send("textDocument/hover", {"textDocument": {"uri": uri}, "position": {"line": 1}}, 5)
+    session.send("textDocument/hover", {"textDocument": {"uri": uri}, "position": {"line": 0}}, 6)
+    replies = {m["id"]: m["result"] for m in parse(session.out.getvalue()) if m.get("id") in (5, 6)}
+    assert replies[6] is None  # no finding on the first line
+    card = replies[5]["contents"]["value"]
+    assert replies[5]["contents"]["kind"] == "markdown"
+    assert "**High** · `PY-012`" in card
+    assert "[CWE-78](https://cwe.mitre.org/data/definitions/78.html)" in card
+    assert "\\[click\\]\\(https://evil\\.example\\)" in card and "<b>" not in card
+    assert "````\nos.system(cmd)  # ``` fence\n````" in card
+    assert "**How to fix**: Use subprocess\\.run with a list\\." in card
+    assert f"[Open in Security Review]({URL}/ui/findings/7)" in card
+    # The view gets the same explanation
+    session.send("secreview/findings", {}, 7)
+    (reply,) = [m for m in parse(session.out.getvalue()) if m.get("id") == 7]
+    (listed,) = reply["result"]["findings"]
+    assert listed["recommendation"] == "Use subprocess.run with a list."
+    assert listed["reportId"] == 3 and listed["owasp"] == "A03:2021" and listed["cwe"] == "CWE-78"
 
 
 def test_save_scans_one_file_without_saving(tmp_path):

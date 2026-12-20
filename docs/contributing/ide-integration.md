@@ -267,7 +267,15 @@ refresh, for a view of the wrapper. Worst first, at most 5000:
 ```
 
 `uri` is `null` when the file is missing locally; `url` is the page of the finding, `null`
-without a Controller URL or a finding id. Before the first refresh, `findings` is empty.
+without a Controller URL or a finding id. Before the first refresh, `findings` is empty. Each
+finding also carries its explanation, `null` when unknown: `description` (why it matters),
+`evidence` (the excerpt, secrets masked), `recommendation`, `cwe`, `owasp` and `reportId` (for
+`get_security_report`).
+
+**Hover** (`textDocument/hover`, `hoverProvider`): on the line of a stored finding, a Markdown
+card: severity, rule, CWE (link to MITRE), OWASP, title, why it matters, the excerpt in a code
+block, how to fix it and the link to its page. The text of the finding is escaped: no link, image
+nor HTML of its own.
 
 **Server request `secreview/storeSecret`** (M4): `{"name": "refreshToken", "value": "..."}`,
 or `"value": null` to erase it. The wrapper keeps it in its vault and passes it again in
@@ -342,7 +350,7 @@ See [OAuth login, editors](../advanced/mcp-oauth.md#editors-ide-scope).
 
 | Route | Roles | Effect |
 |---|---|---|
-| `GET /api/v1/ide/findings?project=&branch=&file=&limit=&offset=` | `ide`, web roles | Open findings, paginated, bounded by `SECREVIEW_MAX_LIST_LIMIT`, with the URL of the finding (`url`: `/ui/findings/<id>`, relative) |
+| `GET /api/v1/ide/findings?project=&branch=&file=&limit=&offset=` | `ide`, web roles | Open findings, paginated, bounded by `SECREVIEW_MAX_LIST_LIMIT`, with the URL of the finding (`url`: `/ui/findings/<id>`, relative), its category, description, excerpt, CWE, OWASP and recommendation |
 | `GET /api/v1/ide/gate?project=&branch=&fail_on=` | `ide`, web roles | Gate, as `/api/v1/ci/gate`, restricted to the reports of the branch when given |
 | `GET /api/v1/ide/codebase-review?project=` | `ide`, web roles | Whether a review of the whole repository is due, as `GET /api/v1/projects/{project}/codebase-review` (read only) |
 | `POST /api/v1/ide/scan` | `ide`, web roles | Scan of a single file `{project, path, content, fail_on?}`, never saved, bounded size; answer of `/api/v1/ci/scan/code` |
