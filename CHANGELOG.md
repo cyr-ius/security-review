@@ -1,5 +1,20 @@
 # Changelog
 
+## [14.7.0](https://github.com/cyr-ius/security-review/compare/v14.6.0...v14.7.0) (2026-12-20)
+
+
+### Features
+
+* **lsp:** support ordered fallback branch lists ([81ef393](https://github.com/cyr-ius/security-review/commit/81ef3936d9a12212caff90103f08f64c0b7192df))
+* **opengrep:** enable the cross-file analysis by default, more precise taint rules ([c6bd793](https://github.com/cyr-ius/security-review/commit/c6bd793ce4dbdd36c627f0589ab96bc5ed183e96))
+* **ui:** show OpenGrep activity status ([a5ab96a](https://github.com/cyr-ius/security-review/commit/a5ab96a17ebadd10f9101c6c9de004c43df12d15))
+
+
+### Bug Fixes
+
+* **devcontainer:** corriger le montage du volume Claude dans compose.yaml ([8f046c9](https://github.com/cyr-ius/security-review/commit/8f046c9ebd9a084e92e972968e4d2f59d50f09a2))
+* require branches for security reviews ([1b578df](https://github.com/cyr-ius/security-review/commit/1b578df52edba37b7f987094923021b305d0b904))
+
 ## [14.6.0](https://github.com/cyr-ius/security-review/compare/v14.5.0...v14.6.0) (2026-12-20)
 
 
