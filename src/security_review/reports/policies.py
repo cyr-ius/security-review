@@ -34,6 +34,7 @@ from sqlmodel import Session, col, select, update
 from ..observability import audit
 from ..storage.database import session_scope
 from ..storage.models import (
+    DEPENDENCY_CATEGORY,
     SEVERITY_RANK,
     Project,
     SecurityPolicy,
@@ -56,7 +57,6 @@ MAX_BLOCKED_VALUE_CHARS = 60
 MAX_OPEN_LIMIT = 1_000_000
 MAX_AGE_DAYS = 3650
 
-DEPENDENCY_CATEGORY = "dependency"
 Dimension = Literal["code", "dependencies"]
 
 _Count = Annotated[int, Field(ge=0, le=MAX_OPEN_LIMIT)]
@@ -153,7 +153,7 @@ class PolicyItem:
 
 def dimension_of(category: str | None) -> Dimension:
     """Dimension of a finding: the dependencies for the ``dependency`` category, else the code."""
-    return "dependencies" if (category or "").lower() == DEPENDENCY_CATEGORY else "code"
+    return "dependencies" if (category or "").strip().lower() == DEPENDENCY_CATEGORY else "code"
 
 
 def _violation(

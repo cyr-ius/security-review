@@ -59,6 +59,16 @@ accept a risk when one of the findings needs them, an optional **Reason** for a 
 The decision is saved for all the findings or for none: when one finding is refused, nothing
 changes and the message names it. Each finding gets its own entry in the audit log.
 
+## Code and dependencies
+
+The **Findings to review** page has three tabs: **All**, **Code** and **Dependencies (SCA)**,
+each with the number of findings that match the other filters. **Dependencies (SCA)** lists the
+findings of category `dependency` (the [dependency analysis](../review/analysis/dependencies.md)
+and the dependency reviews), fixed by upgrading a package; **Code** lists every other finding,
+fixed in the code. The gate follows the same split for the
+[rules of a policy](../review/gate.md). A link can open a tab with `?dimension=code` or
+`?dimension=dependencies`.
+
 ## Finding reported again
 
 When a later report raises the same issue again (same project, rule, file and title, whatever

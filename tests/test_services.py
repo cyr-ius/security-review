@@ -346,6 +346,7 @@ def test_list_project_findings_across_reports(monkeypatch, triage):
     assert services.list_project_findings("unknown") == {
         "project": "unknown",
         "total": 0,
+        "dimension_totals": {"code": 0, "dependencies": 0},
         "findings": [],
     }
 

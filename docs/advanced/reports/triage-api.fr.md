@@ -60,6 +60,20 @@ exige un motif et une date d'expiration dès que l'un des findings atteint
 `SECREVIEW_RISK_ACCEPTANCE_MIN_SEVERITY`. Chaque finding a son propre événement
 `finding.status_changed` au journal d'audit.
 
+## Findings du code et vulnérabilités des dépendances
+
+```bash
+curl -H "Authorization: Bearer $TOKEN" \
+  "https://secreview.example.com/api/v1/findings?project=shop-api&dimension=dependencies"
+# {"project": "shop-api", "total": 4, "dimension_totals": {"code": 12, "dependencies": 4}, "findings": […]}
+```
+
+`GET /api/v1/findings` accepte `dimension=code` ou `dimension=dependencies` (les findings de
+catégorie `dependency`, sans tenir compte de la casse ni des espaces) ; sans lui, les deux sont
+listés. `dimension_totals` compte les findings de chaque dimension qui répondent aux autres
+filtres (statut, sévérité, recherche...), quelle que soit `dimension` : ce sont les nombres
+affichés sur les onglets de la page **Findings à revoir**.
+
 ## Finding signalé de nouveau
 
 Le serveur reconnaît un problème à son empreinte : projet, règle ou CWE, fichier et titre, sans

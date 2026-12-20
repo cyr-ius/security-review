@@ -500,6 +500,51 @@ def test_findings_and_reports_show_and_filter_the_review_type(client):
     assert client.get("/api/v1/reports", params=bad).status_code == 422
 
 
+def test_findings_split_the_code_and_the_dependencies(client):
+    services.save_report(
+        "split",
+        "Mixed review",
+        [
+            FindingCreate(title="SQL injection", severity=Severity.HIGH, description="Concat"),
+            # The usual names of a dependency finding are stored as "dependency"
+            FindingCreate(
+                title="lodash 4.17.0: prototype pollution",
+                severity=Severity.CRITICAL,
+                category=" SCA ",
+                description="Known vulnerability",
+            ),
+            FindingCreate(
+                title="requests 2.0.0: leak",
+                severity=Severity.LOW,
+                category="dependency",
+                description="Known vulnerability",
+            ),
+        ],
+    )
+    totals = {"code": 1, "dependencies": 2}
+    deps = client.get("/api/v1/findings", params={"project": "split", "dimension": "dependencies"})
+    assert deps.json()["total"] == 2
+    assert deps.json()["dimension_totals"] == totals
+    assert {f["category"] for f in deps.json()["findings"]} == {"dependency"}
+    code = client.get("/api/v1/findings", params={"project": "split", "dimension": "code"}).json()
+    assert ([f["title"] for f in code["findings"]], code["dimension_totals"]) == (
+        ["SQL injection"],
+        totals,
+    )
+    every = client.get("/api/v1/findings", params={"project": "split"}).json()
+    assert (every["total"], every["dimension_totals"]) == (3, totals)
+    # The totals follow the other filters
+    high = {"project": "split", "severity": "high", "dimension": "dependencies"}
+    assert client.get("/api/v1/findings", params=high).json() | {"findings": []} == {
+        "project": "split",
+        "total": 0,
+        "dimension_totals": {"code": 1, "dependencies": 0},
+        "findings": [],
+    }
+    bad = {"project": "split", "dimension": "sca"}
+    assert client.get("/api/v1/findings", params=bad).status_code == 422
+
+
 def test_findings_and_reports_filter_on_several_values(client, reports):
     first = client.get("/api/v1/findings", params={"project": "shop-api"}).json()["findings"][0]
     services.update_finding_status(first["id"], FindingStatus.FALSE_POSITIVE, "alice")

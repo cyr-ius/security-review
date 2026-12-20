@@ -146,7 +146,10 @@ See [enrollment](../advanced/architecture/mcp-server.md#enrollment-personal-toke
 
 - `project` (normalized, see [project name](#project-name)), `summary`;
 - a list of `findings`: `title`, `severity`, `description`, and optionally `cwe`, `owasp`,
-  `file_path`, `line_start`, `line_end`, `evidence`, `recommendation`, `category`;
+  `file_path`, `line_start`, `line_end`, `evidence`, `recommendation`, `category` (`code` by
+  default; `dependency` for a vulnerable or badly declared dependency, which the server also
+  stores for `dependencies`, `deps` or `sca`, and which puts the finding under
+  [**Dependencies (SCA)**](../usage/triage.md#code-and-dependencies));
 - `repository`, `branch`, `commit_sha`, `reviewer`, `scope`;
 - `review_type`: the kind of review, given by each review prompt (see below);
 - `author`: not needed, the server takes the user of a personal token (see

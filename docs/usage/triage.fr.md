@@ -65,6 +65,16 @@ contient un finding `info`, et de marquer **Lu** une sélection qui contient un 
 findings ou pour aucun : si un finding est refusé, rien ne change et le message le désigne.
 Chaque finding a sa propre entrée au journal d'audit.
 
+## Code et dépendances
+
+La page **Findings à revoir** a trois onglets : **Tous**, **Code** et **Dépendances (SCA)**,
+chacun avec le nombre de findings qui répondent aux autres filtres. **Dépendances (SCA)** liste
+les findings de catégorie `dependency` (l'[analyse des dépendances](../review/analysis/dependencies.md)
+et les revues de dépendances), corrigés en mettant un paquet à jour ; **Code** liste tous les
+autres findings, corrigés dans le code. Le gate suit la même séparation pour les
+[règles d'une politique](../review/gate.md). Un lien peut ouvrir un onglet avec
+`?dimension=code` ou `?dimension=dependencies`.
+
 ## Finding signalé de nouveau
 
 Quand un rapport ultérieur signale de nouveau le même problème (même projet, règle, fichier et
