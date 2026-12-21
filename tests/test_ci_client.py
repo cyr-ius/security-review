@@ -203,7 +203,6 @@ def test_diff_aware_gate_classifies_changed_taint_path(controller, ci_token):
     assert result["passed"] is False
 
 
-
 @pytest.mark.skipif(shutil.which("opengrep") is None, reason="OpenGrep is not installed")
 def test_diff_aware_gate_uses_real_three_module_opengrep_evidence(
     controller, ci_token, tmp_path, monkeypatch
@@ -269,9 +268,15 @@ def test_diff_aware_gate_uses_real_three_module_opengrep_evidence(
         )
         assert "c.py" in findings
         trace = findings["c.py"][0]["analysis_evidence"]["trace"]
-        assert any(node["path"] == "a.py" and node["role"] == "source" for node in trace)
-        assert any(node["path"] == "b.py" and node["role"] == "intermediate" for node in trace)
-        assert any(node["path"] == "c.py" and node["role"] == "sink" for node in trace)
+        assert any(
+            node["path"] == "a.py" and node["role"] == "source" for node in trace
+        )
+        assert any(
+            node["path"] == "b.py" and node["role"] == "intermediate" for node in trace
+        )
+        assert any(
+            node["path"] == "c.py" and node["role"] == "sink" for node in trace
+        )
         return findings["c.py"][0]
 
     base_commit, head_commit = "a" * 40, "b" * 40
