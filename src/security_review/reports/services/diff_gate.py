@@ -169,7 +169,9 @@ def evaluate_diff_aware_gate(
             for row, result in classified
             if result.classification == new_code.FindingClassification.INDETERMINATE
         }
-        new_code_passed = not blocking and indeterminate == 0 and base_complete and head_complete
+        new_code_passed = (
+            not blocking and indeterminate == 0 and base_complete and head_complete
+        )
         passed = new_code_passed and (overall_passed if include_overall else True)
         counts = {
             kind.value: sum(result.classification == kind for _, result in classified)
@@ -207,7 +209,9 @@ def evaluate_diff_aware_gate(
         "overall_passed": overall_passed if include_overall else None,
         "overall_blocking_findings": len(overall_blocking) if include_overall else None,
         "overall_violations": overall_violations if include_overall else [],
-        "blocking_findings": len(blocking | indeterminate_ids | (overall_blocking if include_overall else set())),
+        "blocking_findings": len(
+            blocking | indeterminate_ids | (overall_blocking if include_overall else set())
+        ),
         "new_findings": counts["new"],
         "existing_findings": counts["existing"],
         "indeterminate_findings": counts["indeterminate"],
