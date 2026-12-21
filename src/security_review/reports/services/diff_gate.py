@@ -35,9 +35,7 @@ def evaluate_diff_aware_gate(
     ranges = [new_code.ChangedRange(**item) for item in changed_ranges]
     with session_scope() as session:
 
-        def snapshot(
-            commit: str, ref: str
-        ) -> tuple[int | None, Any, list[Finding], bool]:
+        def snapshot(commit: str, ref: str) -> tuple[int | None, Any, list[Finding], bool]:
             report = session.exec(
                 select(SecurityReport)
                 .where(
@@ -61,7 +59,7 @@ def evaluate_diff_aware_gate(
                     and summary["files"] > 0
                     and summary.get("skipped", 0) == 0
                 )
-            except (TypeError, ValueError):
+            except TypeError, ValueError:
                 complete = False
             findings = list(
                 session.exec(select(Finding).where(Finding.report_id == report_id)).all()
