@@ -134,6 +134,31 @@ Install the client at the version of the Controller server (`X.Y.Z` below). The 
 [normalized](../../reference/prompts-tools.md#project-name): the name of the repository given by the
 platform works as it is.
 
+### Branch of the report
+
+Without `--branch`, `scan-code`, `scan-deps` and `report` (the latter only if the JSON review has
+no `branch`) read the branch from the CI/CD variables, the first one found winning, and print
+`note: --branch not given, branch <b> read from <VAR>` on stderr:
+
+| Order | Variable | Platform |
+|---|---|---|
+| 1 | `GITHUB_HEAD_REF` | GitHub, pull request |
+| 2 | `CI_MERGE_REQUEST_SOURCE_BRANCH_NAME` | GitLab, merge request |
+| 3 | `CHANGE_BRANCH` | Jenkins, pull request |
+| 4 | `SYSTEM_PULLREQUEST_SOURCEBRANCH` | Azure, pull request |
+| 5 | `BITBUCKET_BRANCH` | Bitbucket |
+| 6 | `CI_COMMIT_BRANCH` | GitLab |
+| 7 | `GITHUB_REF` | GitHub (`refs/heads/<branch>`) |
+| 8 | `BUILD_SOURCEBRANCH` | Azure (`refs/heads/<branch>`) |
+| 9 | `BRANCH_NAME` | Jenkins multibranch |
+| 10 | `CIRCLE_BRANCH` | CircleCI |
+
+A value starting with `refs/` counts only under `refs/heads/`: a tag or a pull request ref names
+no branch. `scan-code` fails without a branch (option or variable). **Deprecated**: `scan-deps
+--save` without any branch prints a warning and fails from version 15.0.0; a report without a
+branch is shown in the [editors](../ide.md#which-findings-are-shown) next to every branch. An
+explicit `--branch`, as in the examples below, stays valid.
+
 ## Examples by platform
 
 Each example stores the token as a secret of the platform, never in the file, and runs the

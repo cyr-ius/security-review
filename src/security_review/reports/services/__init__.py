@@ -24,10 +24,13 @@ from .exports import (  # noqa: F401
     render_report_markdown,
 )
 from .findings import (  # noqa: F401
+    MAX_PROJECT_BRANCHES,
     add_finding_comment,
     findings_to_fix,
+    fixed_on_branch,
     get_project_finding,
     list_finding_comments,
+    list_project_branches,
     list_project_findings,
     list_projects,
     list_risk_acceptances,

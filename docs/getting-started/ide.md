@@ -9,9 +9,10 @@ the editor parts (settings, token vault, commands, status bar). Their source cod
 ## What you get
 
 - **Findings of the current branch**: underlined in the file and listed in the problems panel,
-  with the rule, the CWE and the recommendation. A branch with no report yet (a new feature
-  branch) shows no finding, unless **Fallback branch** is set: the findings of that branch are
-  then shown, and the status bar names it.
+  with the rule, the CWE and the recommendation, plus those of the reports saved without a branch.
+  A branch of your own (a new feature branch) also shows the findings it **inherits** from the
+  branch it was created from, found in the git history, and the status bar names it
+  (`feat/x ← dev`, [details](../advanced/ide.md#which-findings-are-shown)).
 - **Scan on save** (off by default): the saved file is scanned with the rules of the Controller
   server; nothing is stored.
 - **Agent review of each commit**: after a commit, made in the editor or in a terminal, the
@@ -68,7 +69,7 @@ Plugin from Disk**). The settings are in **Settings > Tools > Security Review**,
 | `securityReview.scanOnSave` | Scan on save | Scan the file when it is saved | off |
 | `securityReview.minSeverity` | Minimum severity | Lowest severity displayed | `low` |
 | `securityReview.refreshMinutes` | Refresh every (minutes) | Refresh interval of the findings | `10` |
-| `securityReview.fallbackBranch` | Fallback branch | Comma-separated fallback branches; the server uses the first available candidate in list order | none (no fallback) |
+| `securityReview.fallbackBranch` | Base branches | Base branches to inherit findings from, comma separated, in order of preference; empty: detected from the git history | none (detected from the git history) |
 | `securityReview.serverPath` | Server path | Path of `security-review-ci` | `PATH`, then `uvx` |
 | `securityReview.reviewOnCommit` | Review each commit | `off`, `ask` or `auto` (see [Review of each commit](#review-of-each-commit)) | `ask` |
 | `securityReview.reviewAgent` | (none) | Agent that reviews the commits: `copilot` (VS Code chat) or `claude-code` | `copilot` |
@@ -156,8 +157,10 @@ review once per session. It is read with the OAuth sign-in only.
 ## What you see
 
 - **Status bar**: `secreview: 12 ✓` (open findings, gate passed) or `secreview: 12 ✗` (gate
-  blocked). Its tooltip gives the project, the branch and the gate. When the findings come from
-  the fallback branch, the text names it (`secreview: 3 ✓ (main)`) and the tooltip says so;
+  blocked). Its tooltip gives the project, the branch and the gate. When the branch inherits the
+  findings of its base branch, the text names both (`secreview: 3 ✓ feat/x ← dev`) and the tooltip
+  gives the number of inherited findings, those probably fixed on the branch and those of other
+  branches not shown;
   `review due` when a full codebase review is due. A click opens the menu of the reviews in VS Code,
   refreshes in IntelliJ. `secreview: !` means the last
   refresh failed, `secreview: not started` that the language server could not start.
@@ -206,7 +209,7 @@ document:
 |---|---|
 | Button of the Security Review view, menu of the status bar or command palette > **Security Review: Report of the findings**; opens in a Markdown preview | Button of the **Security Review** tool window, or **Tools > Security Review > Report of the Findings**; opens in an editor tab (rendered when the Markdown plugin is installed) |
 
-The report gives the project, the branch shown (the fallback branch when it is used), the date
+The report gives the project, the branch shown (with its base branch: `feat/x ← dev`), the date
 (UTC) and the number of open findings, then a summary table by group (**Code**, **Dependencies**)
 and severity, then the explanation of each finding, worst first: the same card as on hover
 (severity, rule, CWE, OWASP, why it matters, excerpt, how to fix, link to its page).
@@ -225,7 +228,7 @@ and severity, then the explanation of each finding, worst first: the same card a
 | `secreview: not started`, "cannot start the server" | `security-review-ci` not found, or a version without the `lsp` command | Install `uv` or `security-review-ci` 14.2.2 or later, or set **Server path** |
 | "security-review-ci ... is older than ..." | The language server is older than the extension expects | `uv tool upgrade security-review-ci`, or update the environment of **Server path** |
 | `secreview: !` | Controller server unreachable, URL refused (HTTP to a remote host) or token refused (401) | Read the logs; check **Controller server URL**; run **Set token** or **Sign in** again |
-| No finding, `secreview: 0` | Wrong project, no report on this branch (no fallback branch by default), or **Minimum severity** too high | Check **Project** and the tooltip (branch shown); open the project in the web interface |
+| No finding, `secreview: 0` | Wrong project, no report on this branch nor on a base branch found in the git history (shallow clone: set **Base branches**), or **Minimum severity** too high | Check **Project** and the tooltip (branch shown); open the project in the web interface |
 | **Sign in** fails | The OAuth login of the MCP clients is off, or the Controller server is older than 14.2.2 | Use a personal `ci` token, or ask the administrator ([OAuth login, editors](../advanced/mcp-oauth.md#editors-ide-scope)) |
 | Nothing after a save | **Scan on save** is off, the file is outside the workspace, ignored by git, of an unsupported type or too large, or the Controller server is busy (scans paused for the time it asks) | Turn on **Scan on save**, or run **Security Review: Scan current file** |
 

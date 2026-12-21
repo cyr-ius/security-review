@@ -450,7 +450,9 @@ export class ScanEngineFlowComponent {
       return 0;
     }
     const stagger = this.columns() > 1 ? ENGINE.rowGap / 2 : 0;
-    return (rows - 1) * ENGINE.rowGap + stagger + ENGINE.r * 2 + 84;
+    // The detail line of the last engine sits 40 below its circle, the last centre at the middle
+    // of the span: 2 * 40 + 12 leaves room for its descenders
+    return (rows - 1) * ENGINE.rowGap + stagger + ENGINE.r * 2 + 92;
   });
 
   private readonly mcpServers = computed(() => this.data().mcp_servers ?? []);
@@ -504,7 +506,9 @@ export class ScanEngineFlowComponent {
     const lastAgent = this.agentYs().at(-1);
     const height = Math.max(
       HEIGHT,
-      CONTROLLER.r * 2 + 88 + span,
+      // The detail line of the last process sits 42 below its circle: 2 * 42 + 12 leaves room
+      // for its descenders
+      CONTROLLER.r * 2 + 96 + span,
       lastMcp === undefined ? 0 : lastMcp + MCP.r + 56,
       lastAgent === undefined ? 0 : lastAgent + AGENT.r + 40,
       this.engineSpan(),

@@ -68,6 +68,13 @@ IDE_PREFIX = "ide/"
 # secreview/findings lists at most MAX_IDE_FINDINGS too, worst first, whatever the route
 IDE_PAGE_SIZE = 500
 MAX_IDE_FINDINGS = 5000
+# Base branch: branches of the reports compared with the git history (the latest reported
+# first), and the farthest a base may be (commits of HEAD it lacks: unrelated history beyond)
+MAX_BASE_CANDIDATES = 20
+MAX_BASE_DISTANCE = 5000
+_COMMIT = re.compile(r"[0-9a-fA-F]{7,64}")
+# A branch name passed to git under refs/ (never an option: no leading dash, no "..")
+_BRANCH_NAME = re.compile(r"[\w][\w./+@-]*")
 SIGN_IN_REQUEST = "secreview-signin-open"
 SECRET_NAME = "refreshToken"
 IDE_SECRET_VARIABLE = "SECREVIEW_IDE_REFRESH_TOKEN"
@@ -335,6 +342,11 @@ class LspServer:
         self._min_severity = "low"
         self._refresh_seconds = DEFAULT_REFRESH_MINUTES * 60.0
         self._fallback_branches: list[str] = []
+        # Base branch found for (HEAD, candidates): the git history is read again only when
+        # one of them changes
+        self._base_cache: tuple[tuple, str | None] | None = None
+        # Findings of the branches read to choose the base branch, during one refresh
+        self._probed: dict[str, dict] = {}
         self._refresh_timer: Cancelable | None = None
         # Diagnostics by source, keyed by the resolved path of the file
         self._stored: dict[Path, list[dict]] = {}
@@ -707,6 +719,59 @@ class LspServer:
         """Ordered fallback branches from ``fallbackBranch``, excluding the current branch."""
         return [candidate for candidate in self._fallback_branches if candidate != branch]
 
+    def _default_branch(self) -> str | None:
+        """Default branch of the repository (``origin/HEAD``), None when unknown."""
+        ref = self._git_text(["symbolic-ref", "--short", "refs/remotes/origin/HEAD"])
+        name = ref.removeprefix("origin/") if ref else None
+        return name if name and _BRANCH_NAME.fullmatch(name) and ".." not in name else None
+
+    def _branch_commit(self, branch: str, commit: str | None) -> str | None:
+        """Commit of a branch known locally: the commit of its latest report when the clone has
+        it, else the tip of ``origin/<branch>`` or of the local branch."""
+        refs = [f"{commit}^{{commit}}"] if commit and _COMMIT.fullmatch(commit) else []
+        if _BRANCH_NAME.fullmatch(branch) and ".." not in branch:
+            refs += [f"refs/remotes/origin/{branch}^{{commit}}", f"refs/heads/{branch}^{{commit}}"]
+        for ref in refs:
+            found = self._git_text(["rev-parse", "--verify", "--quiet", ref])
+            if found and _COMMIT.fullmatch(found):
+                return found
+        return None
+
+    def _distance(self, commit: str) -> tuple[int, int] | None:
+        """Commits of HEAD missing from ``commit`` and commits of ``commit`` missing from HEAD,
+        None when git cannot tell."""
+        counts = self._git_text(["rev-list", "--left-right", "--count", f"{commit}...HEAD"])
+        parts = counts.split() if counts else []
+        if len(parts) != 2 or not all(part.isdigit() for part in parts):
+            return None
+        behind, ahead = int(parts[0]), int(parts[1])
+        return ahead, behind
+
+    def _nearest_branch(self, known: list[tuple[str, str | None]]) -> str | None:
+        """Branch of the reports the current branch was most likely created from: the one whose
+        commit lacks the fewest commits of HEAD, then the one closest to HEAD, then the latest
+        reported (``known``: branch and commit of its latest report, the latest first)."""
+        head = self._git_text(["rev-parse", "HEAD"])
+        if not head:
+            return None
+        key = (head, tuple(known))
+        with self._lock:
+            if self._base_cache is not None and self._base_cache[0] == key:
+                return self._base_cache[1]
+        best: tuple[tuple[int, int, int], str] | None = None
+        for index, (branch, commit) in enumerate(known[:MAX_BASE_CANDIDATES]):
+            local = self._branch_commit(branch, commit)
+            distance = self._distance(local) if local else None
+            if distance is None or distance[0] > MAX_BASE_DISTANCE:
+                continue
+            score = (*distance, index)
+            if best is None or score < best[0]:
+                best = (score, branch)
+        nearest = best[1] if best else None
+        with self._lock:
+            self._base_cache = (key, nearest)
+        return nearest
+
     def _project_name(self) -> str:
         """Project of the findings: the option, else the name of the repository."""
         if self._project:
@@ -744,7 +809,12 @@ class LspServer:
             "project": project,
             "branch": branch,
             "shownBranch": branch,
+            "baseBranch": None,
+            "baseSource": None,
             "findings": 0,
+            "inheritedFindings": None,
+            "fixedOnBranch": None,
+            "hiddenFindings": None,
             "gate": None,
             "authenticated": ide or self._ci_tokens.bearer() is not None,
             "error": None,
@@ -754,20 +824,22 @@ class LspServer:
         try:
             if not project:
                 raise RequestError("No project: set the project option")
-            log = self._findings(project, branch, ide)
-            if not self._results(log):
-                for fallback in self._fallback_candidates(branch):
-                    fallback_log = self._findings(project, fallback, ide)
-                    if self._results(fallback_log):
-                        log = fallback_log
-                        status["shownBranch"] = fallback
-                        self._log(
-                            f"No findings for branch {branch or 'HEAD'}: "
-                            f"showing the findings of {fallback}"
-                        )
-                        break
-            status["findings"] = self._load(log, status["shownBranch"])
-            status["summary"] = self._list(log, project, branch, status["shownBranch"])
+            base, source = self._base_branch(project, branch, ide)
+            if base:
+                self._log(
+                    f"Branch {branch or 'HEAD'} inherits the findings of {base} "
+                    f"({'fallbackBranch setting' if source == 'setting' else 'git history'})"
+                )
+            log = self._view_findings(project, branch, base, ide)
+            shown = branch or base
+            status.update(shownBranch=shown, baseBranch=base, baseSource=source)
+            hidden = log.get("otherBranches")
+            status["hiddenFindings"] = hidden if isinstance(hidden, int) else None
+            counts = self._load(log, shown, branch)
+            status["findings"] = counts["findings"]
+            status["inheritedFindings"] = counts["inherited"]
+            status["fixedOnBranch"] = counts["fixed"]
+            status["summary"] = self._list(log, project, branch, shown, base)
         except RequestError as exc:
             status["error"] = str(exc)[:500]
             self._log(f"Refresh failed: {exc}", 2)
@@ -775,8 +847,12 @@ class LspServer:
             try:
                 if ide:
                     gate_params = {"project": project}
-                    if status["shownBranch"]:
-                        gate_params["branch"] = status["shownBranch"]
+                    if branch:
+                        gate_params["branch"] = branch
+                    if status["baseBranch"]:
+                        gate_params["base"] = status["baseBranch"]
+                    if not branch and not status["baseBranch"]:
+                        gate_params["unbranched"] = "only"
                     gate = self._api_json("ide/gate", gate_params)
                 else:
                     gate = self._api_json("gate", {"project": project})
@@ -815,18 +891,153 @@ class LspServer:
         """Whether the ``ide`` OAuth token is available (else the ``ci`` token is used)."""
         return self._oauth is not None and self._oauth.bearer() is not None
 
-    def _findings(self, project: str, branch: str | None, ide: bool) -> dict:
-        """Open findings of a branch as a SARIF-shaped log: ``ide/findings`` pages with the
-        OAuth token (each result carries its own commit), the SARIF of the ``ci`` route else."""
+    def _base_branch(
+        self, project: str, branch: str | None, ide: bool
+    ) -> tuple[str | None, str | None]:
+        """Branch whose findings the current branch inherits, and how it was chosen (``setting``
+        or ``auto``), (None, None) when there is none.
+
+        The first ``fallbackBranch`` candidate with reports of its own wins. Without one, the
+        branch of the reports the current branch was created from, found in the git history
+        among the branches of ``ide/branches``; with the ``ci`` token (or a Controller server
+        without that route), the default branch of the repository when it has reports.
+        """
+        self._probed = {}
+        known = self._known_branches(project) if ide else None
+        names = {name for name, _commit in known} if known is not None else None
+        for candidate in self._fallback_candidates(branch):
+            if names is not None:
+                if candidate in names:
+                    return candidate, "setting"
+            elif self._probe(project, candidate, ide):
+                return candidate, "setting"
+        if known is not None:
+            others = [(name, commit) for name, commit in known if name != branch]
+            nearest = self._nearest_branch(others)
+            return (nearest, "auto") if nearest else (None, None)
+        default = self._default_branch()
+        if default and default != branch and self._probe(project, default, ide):
+            return default, "auto"
+        return None, None
+
+    def _probe(self, project: str, candidate: str, ide: bool) -> bool:
+        """Whether a branch has findings of reports of its own; its findings are kept for the
+        merge that follows (see _view_findings)."""
+        log = self._findings(project, candidate, ide)
+        self._probed[candidate] = log
+        return self._own_results(log, candidate)
+
+    def _branch_log(self, project: str, branch: str | None, ide: bool) -> dict:
+        """Findings of a branch (see _findings), read once per refresh."""
+        log = self._probed.pop(branch, None) if branch else None
+        return log if log is not None else self._findings(project, branch, ide)
+
+    def _known_branches(self, project: str) -> list[tuple[str, str | None]] | None:
+        """Branches of the reports of the project and the commit of their latest report, the
+        latest first; None when the Controller server cannot list them (an older one)."""
+        try:
+            answer = self._api_json("ide/branches", {"project": project})
+        except RequestError as exc:
+            self._log(f"Branches of the reports not read: {exc}", 3)
+            return None
+        items = answer.get("branches")
+        if not isinstance(items, list):
+            return None
+        known = []
+        for item in items:
+            name = item.get("branch") if isinstance(item, dict) else None
+            if isinstance(name, str) and name:
+                commit = item.get("commit_sha")
+                known.append((name, commit if isinstance(commit, str) and commit else None))
+        return known
+
+    def _view_findings(self, project: str, branch: str | None, base: str | None, ide: bool) -> dict:
+        """Open findings to show: those of the current branch and of the reports without a
+        branch, with those inherited from ``base``, as one SARIF-shaped log.
+
+        The ``ide`` route merges them itself, issue by issue (``base``); a Controller server
+        that does not know ``base`` (an older one), or the ``ci`` token, gives each branch
+        apart: the two lists are merged here, each finding once.
+        """
+        if branch is None and base is None:
+            return self._tagged(self._findings(project, None, ide), None)
+        if ide and branch is not None:
+            log = self._findings(project, branch, ide, base)
+            if base is None or log.get("base") == base:
+                return log
+        else:
+            log = self._tagged(self._branch_log(project, branch or base, ide), branch or base)
+            if branch is None or base is None:
+                return log
+        log = self._tagged(log, branch)
+        inherited = self._tagged(self._branch_log(project, base, ide), base)
+        seen = set()
+        merged = []
+        for result in self._results(log) + self._results(inherited):
+            properties = result.get("properties")
+            finding_id = properties.get("findingId") if isinstance(properties, dict) else None
+            if finding_id is not None:
+                if finding_id in seen:
+                    continue
+                seen.add(finding_id)
+            merged.append(result)
+        combined: dict[str, Any] = {"runs": [{"results": merged}]}
+        if isinstance(log.get("otherBranches"), int):
+            # Those of the base branch were counted as left out of the current branch
+            combined["otherBranches"] = max(
+                0, log["otherBranches"] - len(merged) + len(self._results(log))
+            )
+        return combined
+
+    def _tagged(self, log: dict, branch: str | None) -> dict:
+        """Give each result of a log the commit of the log (SARIF provenance) and, from an older
+        Controller server that does not say it, the branch it was read for, so that two logs can
+        be merged."""
+        commit = self._commit_of(log)
+        for result in self._results(log):
+            properties = result.setdefault("properties", {})
+            if not isinstance(properties, dict):
+                continue
+            if commit and not properties.get("commit"):
+                properties["commit"] = commit
+            properties.setdefault("branch", branch)
+        return log
+
+    def _own_results(self, log: dict, branch: str) -> bool:
+        """Whether the log holds a finding of a report of ``branch`` itself (a result without
+        the ``branch`` property, from an older Controller server, is counted as one)."""
+        for result in self._results(log):
+            properties = result.get("properties")
+            if not isinstance(properties, dict) or "branch" not in properties:
+                return True
+            if properties["branch"] == branch:
+                return True
+        return False
+
+    def _findings(
+        self, project: str, branch: str | None, ide: bool, base: str | None = None
+    ) -> dict:
+        """Open findings of a branch, with the reports without a branch (``branch`` None: those
+        alone), as a SARIF-shaped log: ``ide/findings`` pages with the OAuth token (each result
+        carries its own commit and branch; ``otherBranches`` counts the findings left out;
+        ``base`` adds the issues of that branch and ``base`` says whether the server did), the
+        SARIF of the ``ci`` route else."""
+        scope = {"branch": branch} if branch else {"unbranched": "only"}
         if not ide:
-            return self._sarif(project, branch)
+            return self._sarif(project, scope)
+        if base:
+            scope["base"] = base
         results: list[dict] = []
+        other_branches = None
+        answered_base = None
         offset = 0
         while len(results) < MAX_IDE_FINDINGS:
             params = {"project": project, "limit": str(IDE_PAGE_SIZE), "offset": str(offset)}
-            if branch:
-                params["branch"] = branch
-            page = self._api_json("ide/findings", params)
+            page = self._api_json("ide/findings", params | scope)
+            if other_branches is None and isinstance(page.get("other_branches"), int):
+                other_branches = page["other_branches"]
+            if answered_base is None and isinstance(page.get("base"), str):
+                answered_base = page["base"]
             items = page.get("findings")
             items = [i for i in items if isinstance(i, dict)] if isinstance(items, list) else []
             results.extend(self._ide_result(item) for item in items)
@@ -834,7 +1045,12 @@ class LspServer:
             total = page.get("total")
             if not items or not isinstance(total, int) or offset >= total:
                 break
-        return {"runs": [{"results": results}]}
+        log: dict[str, Any] = {"runs": [{"results": results}]}
+        if other_branches is not None:
+            log["otherBranches"] = other_branches
+        if answered_base is not None:
+            log["base"] = answered_base
+        return log
 
     @staticmethod
     def _ide_result(item: dict) -> dict:
@@ -860,8 +1076,11 @@ class LspServer:
                 "evidence": item.get("evidence"),
                 "owasp": item.get("owasp"),
                 "reportId": item.get("report_id"),
+                "fixedOnBranchAt": item.get("fixed_on_branch_at"),
             },
         }
+        if "branch" in item:
+            result["properties"]["branch"] = item["branch"] or None
         file_path = item.get("file_path")
         if isinstance(file_path, str) and file_path:
             result["locations"] = [
@@ -874,12 +1093,12 @@ class LspServer:
             ]
         return result
 
-    def _sarif(self, project: str, branch: str | None) -> dict:
-        """Download the SARIF log of the open findings of a branch."""
-        params = {"project": project}
-        if branch:
-            params["branch"] = branch
-        return self._api_json("sarif", params)
+    def _sarif(self, project: str, scope: dict[str, str]) -> dict:
+        """Download the SARIF log of the open findings of a branch with the reports without a
+        branch (``scope``: ``branch``, else ``unbranched=only`` for those alone)."""
+        if "branch" in scope:
+            scope = scope | {"unbranched": "include"}
+        return self._api_json("sarif", {"project": project} | scope)
 
     @staticmethod
     def _results(log: dict) -> list[dict]:
@@ -899,18 +1118,20 @@ class LspServer:
             return revision if isinstance(revision, str) and revision else None
         return None
 
-    def _load(self, log: dict, shown: str | None) -> int:
-        """Turn the SARIF results into diagnostics of the existing files; return their count."""
+    def _load(self, log: dict, shown: str | None, branch: str | None = None) -> dict[str, int]:
+        """Turn the SARIF results into diagnostics of the existing files; return their count,
+        how many come from the reports of another branch than ``branch`` (inherited) and how
+        many of those a later scan of ``branch`` no longer found."""
         root = self._root
         log_commit = self._commit_of(log)
         base = self._web_base() if self._controller_url else ""
         findings: dict[Path, list[tuple[dict, str | None, int, int]]] = {}
-        count = 0
+        count = inherited = fixed = 0
         for result in self._results(log):
             properties = result.get("properties")
             own = properties.get("commit") if isinstance(properties, dict) else None
             commit = own if isinstance(own, str) and own else log_commit
-            diagnostic = self._diagnostic(result, base, shown, commit)
+            diagnostic = self._diagnostic(result, base, shown, commit, branch)
             location = self._location(result)
             if diagnostic is None or location is None or root is None:
                 continue
@@ -921,6 +1142,9 @@ class LspServer:
             if len(bucket) < MAX_DIAGNOSTICS_PER_FILE:
                 bucket.append((diagnostic, commit, location[1], location[2]))
                 count += 1
+                marks = diagnostic["data"]
+                inherited += marks.get("inherited") is True
+                fixed += bool(marks.get("fixedOnBranchAt"))
         stored = {path: self._evaluate(path, entries) for path, entries in findings.items()}
         with self._lock:
             previous = set(self._stored)
@@ -928,7 +1152,7 @@ class LspServer:
             self._stored = stored
             for path in previous | set(stored):
                 self._publish(path)
-        return count
+        return {"findings": count, "inherited": inherited, "fixed": fixed}
 
     @staticmethod
     def _severity(result: dict) -> str:
@@ -948,7 +1172,12 @@ class LspServer:
         return "dependency" if is_dependency else "code"
 
     def _list(
-        self, log: dict, project: str, branch: str | None, shown: str | None
+        self,
+        log: dict,
+        project: str,
+        branch: str | None,
+        shown: str | None,
+        base_branch: str | None = None,
     ) -> dict[str, dict[str, int]]:
         """Keep every open finding of the log for ``secreview/findings`` (whatever
         ``minSeverity``, files missing locally included) and return their count by group
@@ -973,6 +1202,7 @@ class LspServer:
             link = link if isinstance(link, str) and link.startswith("/ui/") else None
             if link is None and finding_id is not None:
                 link = f"/ui/findings/{finding_id}"
+            report_branch = self._report_branch(properties, shown)
             findings.append(
                 {
                     "id": finding_id,
@@ -980,6 +1210,9 @@ class LspServer:
                     "severity": severity,
                     "category": group,
                     "ruleId": str(result.get("ruleId") or ""),
+                    "branch": report_branch,
+                    "inherited": self._inherited(report_branch, branch, shown),
+                    "fixedOnBranchAt": self._fixed_at(properties),
                     "file": location[0] if location else None,
                     "line": location[1] + 1 if location else None,
                     "uri": self._uri(path) if path else None,
@@ -998,6 +1231,7 @@ class LspServer:
                 "project": project,
                 "branch": branch,
                 "shownBranch": shown,
+                "baseBranch": base_branch,
                 "findings": findings,
             }
             self._details = details
@@ -1127,8 +1361,42 @@ class LspServer:
             return None
         return path if path.is_relative_to(root) and path.is_file() else None
 
+    @staticmethod
+    def _report_branch(properties: dict, shown: str | None) -> str | None:
+        """Branch of the report of a finding: its ``branch`` property (None: a report without a
+        branch), else the shown branch (an older Controller server)."""
+        if "branch" not in properties:
+            return shown
+        branch = properties["branch"]
+        return branch if isinstance(branch, str) and branch else None
+
+    @staticmethod
+    def _inherited(report_branch: str | None, branch: str | None, shown: str | None) -> bool:
+        """Whether a finding comes from the report of another branch than the current one (a
+        report without a branch describes the whole project: not inherited)."""
+        return report_branch is not None and report_branch != (branch or shown)
+
+    @staticmethod
+    def _fixed_at(properties: dict) -> str | None:
+        """Date of the scan of the current branch that no longer found an inherited finding."""
+        value = properties.get("fixedOnBranchAt")
+        return value[:40] if isinstance(value, str) and value else None
+
+    def _origin(self, properties: dict, shown: str | None, branch: str | None = None) -> str:
+        """Where a finding comes from, for its diagnostic: its branch or a report without one."""
+        report_branch = self._report_branch(properties, shown)
+        if not report_branch:
+            return "Report without branch"
+        inherited = " (inherited)" if self._inherited(report_branch, branch, shown) else ""
+        return f"Report of branch {report_branch}{inherited}"
+
     def _diagnostic(
-        self, result: dict, base: str, shown: str | None, commit: str | None
+        self,
+        result: dict,
+        base: str,
+        shown: str | None,
+        commit: str | None,
+        branch: str | None = None,
     ) -> dict | None:
         """LSP diagnostic of a SARIF result, None when below ``minSeverity``."""
         properties = result.get("properties")
@@ -1143,8 +1411,16 @@ class LspServer:
             parts.append(f"CWE: {properties['cwe']}")
         if properties.get("recommendation"):
             parts.append(f"Recommendation: {properties['recommendation']}"[:1000])
-        origin = f"branch {shown}" if shown else "no branch"
-        parts.append(f"Report of {origin}" + (f", commit {commit[:7]}" if commit else ""))
+        origin = self._origin(properties, shown, branch)
+        parts.append(origin + (f", commit {commit[:7]}" if commit else ""))
+        fixed_at = self._fixed_at(properties)
+        report_branch = self._report_branch(properties, shown)
+        inherited = self._inherited(report_branch, branch, shown)
+        if fixed_at and inherited:
+            parts.append(
+                f"Not found again by the scan of {branch or shown} of {fixed_at[:10]}: "
+                "probably fixed on this branch (propose it as fixed)"
+            )
         rule = str(result.get("ruleId") or "")
         finding_id = properties.get("findingId")
         finding_id = (
@@ -1155,8 +1431,15 @@ class LspServer:
             "code": rule,
             "source": SOURCE_DEPENDENCY if self._group(result) == "dependency" else SOURCE_STORED,
             "message": "\n".join(parts),
-            "data": {"ruleId": rule, "findingId": finding_id},
+            "data": {
+                "ruleId": rule,
+                "findingId": finding_id,
+                "inherited": inherited,
+                "fixedOnBranchAt": fixed_at if inherited else None,
+            },
         }
+        if fixed_at and inherited:
+            diagnostic["severity"] = HINT
         if finding_id is not None and base:
             link = properties.get("url")
             link = link if isinstance(link, str) and link.startswith("/ui/") else None

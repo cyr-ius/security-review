@@ -117,7 +117,7 @@ The wrapper passes the following to the server, in `initializationOptions`:
 | `scanOnSave` | Scan the file on save | `false` until the project is confirmed |
 | `minSeverity` | Minimum severity displayed | `low` |
 | `refreshMinutes` | Refresh interval of the findings | `10` |
-| `fallbackBranch` | Branch shown when the current branch has no report | default branch of the repository (`git symbolic-ref refs/remotes/origin/HEAD`) |
+| `fallbackBranch` | Comma-separated base branches whose findings the current branch inherits (the first one with reports) | found in the git history among the branches of the reports (`ci` token: default branch of the repository, `git symbolic-ref refs/remotes/origin/HEAD`) |
 
 The token is **never** an LSP option or a command argument: the wrapper passes it in the
 `SECREVIEW_CI_TOKEN` environment variable when it starts the process (see
@@ -136,16 +136,34 @@ reads the open findings **of the current branch** and publishes diagnostics
 | `code` | rule identifier (`PY-012`, `OPENGREP:...`) |
 | `codeDescription.href` | `<controllerUrl>/ui/findings/<id>` (see [Address of a finding](#address-of-a-finding)) |
 | `source` | `secreview` |
-| `message` | title, CWE, recommendation, branch and commit of the report |
+| `message` | title, CWE, recommendation, then `Report of branch <name>` (with `(inherited)` for another branch than the current one) or `Report without branch`, plus `, commit abc1234` when known |
 
 **Current branch**:
 
 - the branch is read with `git rev-parse --abbrev-ref HEAD`, and read again when `.git/HEAD`
   changes (`workspace/didChangeWatchedFiles`);
-- only the findings of the reports of this branch are shown;
-- a branch with no report (new feature branch) or a detached HEAD shows the findings of
-  `fallbackBranch`, and the message says so ("findings of `dev`");
-- reports saved without a branch are not shown.
+- the findings of the reports of this branch are shown, with those of the reports saved
+  without a branch (`scan-deps` or `report` without `--branch`, older reports): `unbranched=include`;
+- the findings inherited from the **base branch** (the branch the current one was created from)
+  are always added, whether the current branch has reports of its own or not: `base=<branch>` of
+  `ide/findings` and `ide/gate`, which keeps the issues known on either branch (by fingerprint)
+  whatever the branch of their latest occurrence. A Controller server that does not answer `base`
+  (older), or the SARIF of the `ci` token, gives each branch apart: the server merges the two lists,
+  each finding once;
+- the base branch is the first `fallbackBranch` candidate listed by `GET /api/v1/ide/branches`;
+  without that option, the branch of that list (at most 20, the latest reported first) whose commit
+  lacks the fewest commits of `HEAD` (`git rev-list --left-right --count <commit>...HEAD`), then
+  the closest, then the latest reported. The commit is the one of its latest report when the clone
+  has it, else `origin/<branch>` or the local branch. The result is kept until `HEAD` or the list
+  changes. With the `ci` token (no list), the first `fallbackBranch` candidate with reports of its
+  own, else the default branch of the repository when it has some;
+- an inherited finding of a scan report (`code-scan`, `dependency-scan`) whose file a later report
+  of the same kind on the current branch scanned carries `fixed_on_branch_at`: had the scan found
+  it again, its occurrence would have replaced it. Its diagnostic is a hint
+  (`Not found again by the scan of <branch> of <date>`); it stays open and in the gate;
+- a detached HEAD (rebase in progress, tag checkout) shows the base branch, else the reports without
+  a branch alone (`unbranched=only`), never every branch mixed. The gate uses the same scope;
+- each diagnostic names the branch of its own report (or "without branch").
 
 **v0 source**: `GET /api/v1/ci/sarif?project=...&branch=...`. This route already returns the
 open findings (expired decisions included), with their location, their severity and
@@ -226,8 +244,13 @@ The wrapper compares this version with its minimum version.
 {
   "project": "security-review",
   "branch": "feat/ide-integration",
-  "shownBranch": "dev",
+  "shownBranch": "feat/ide-integration",
+  "baseBranch": "dev",
+  "baseSource": "auto",
   "findings": 12,
+  "inheritedFindings": 9,
+  "fixedOnBranch": 1,
+  "hiddenFindings": 3,
   "gate": {"passed": false, "failOn": "high", "blocking": 2},
   "authenticated": true,
   "error": null,
@@ -239,7 +262,11 @@ The wrapper compares this version with its minimum version.
 }
 ```
 
-`gate` is `null` when it could not be read; `error` is a short message, without a token or a
+`baseBranch` is the base branch whose findings are inherited (`null`: none) and `baseSource` how
+it was chosen (`auto`: git history or default branch, `setting`: `fallbackBranch`).
+`inheritedFindings` counts the diagnostics of the reports of another branch than the current one
+(not those without a branch), `fixedOnBranch` those of them carrying `fixed_on_branch_at`.
+`hiddenFindings` counts the open findings of other branches left out by the branch filter (`other_branches` of `ide/findings`); it is `null` with the `ci` token (SARIF route) or an older Controller server. `gate` is `null` when it could not be read; `error` is a short message, without a token or a
 URL with credentials. The wrapper shows it in the status bar. `codebaseReview` tells whether a
 [review of the whole repository](../usage/projects.md#full-codebase-review) is due (`reasons`:
 `requested` and/or `interval`); it is read with the OAuth token only, and is `null` otherwise or
@@ -258,15 +285,19 @@ refresh, for a view of the wrapper. Worst first, at most 5000 whatever the token
   "project": "security-review",
   "branch": "feat/x",
   "shownBranch": "feat/x",
+  "baseBranch": "dev",
   "findings": [
     {"id": 42, "title": "Vulnerable lodash 4.17.20", "severity": "critical", "category": "dependency",
-     "ruleId": "GHSA-xxxx", "file": "web/package-lock.json", "line": 1,
+     "ruleId": "GHSA-xxxx", "file": "web/package-lock.json", "line": 1, "branch": "dev",
+     "inherited": true, "fixedOnBranchAt": null,
      "uri": "file:///work/web/package-lock.json", "url": "https://sr.example.com/ui/findings/42"}
   ]
 }
 ```
 
-`uri` is `null` when the file is missing locally; `url` is the page of the finding, `null`
+`branch` is the branch of the report of the finding, `null` for a report without a branch;
+`inherited` tells that it is another branch than the current one, and `fixedOnBranchAt` gives the
+date of the scan of the current branch that no longer found it. `uri` is `null` when the file is missing locally; `url` is the page of the finding, `null`
 without a Controller URL or a finding id. Before the first refresh, `findings` is empty. Each
 finding also carries its explanation, `null` when unknown: `description` (why it matters),
 `evidence` (the excerpt, secrets masked), `recommendation`, `cwe`, `owasp` and `reportId` (for
@@ -292,6 +323,11 @@ Two changes, compatible with the existing behavior, are needed from M1.
 this branch are returned, with the same rules as today: open ones by default, an expired
 decision counted as open, replaced occurrences excluded. Without it, nothing changes. The
 filter is applied in `reports/services/` (`collect_sarif_items`), not in the route.
+
+The `unbranched` parameter (`include`, `exclude` or `only`) says what a branch filter does with
+the reports without a branch: `include` adds them, `exclude` leaves them out, `only` returns them
+alone (`branch` ignored). It is `exclude` by default on `ci/sarif`, so pipelines are unchanged.
+Each SARIF result carries the `branch` of its report in `properties` (`null` without a branch).
 
 ### Address of a finding
 
@@ -350,8 +386,8 @@ See [OAuth login, editors](../advanced/mcp-oauth.md#editors-ide-scope).
 
 | Route | Roles | Effect |
 |---|---|---|
-| `GET /api/v1/ide/findings?project=&branch=&file=&limit=&offset=` | `ide`, web roles | Open findings, paginated, bounded by `SECREVIEW_MAX_LIST_LIMIT`, with the URL of the finding (`url`: `/ui/findings/<id>`, relative), its category, description, excerpt, CWE, OWASP and recommendation |
-| `GET /api/v1/ide/gate?project=&branch=&fail_on=` | `ide`, web roles | Gate, as `/api/v1/ci/gate`, restricted to the reports of the branch when given |
+| `GET /api/v1/ide/findings?project=&branch=&unbranched=&file=&limit=&offset=` | `ide`, web roles | Open findings, paginated, bounded by `SECREVIEW_MAX_LIST_LIMIT`, with the URL of the finding (`url`: `/ui/findings/<id>`, relative), its category, description, excerpt, CWE, OWASP and recommendation; `unbranched` (`include` by default) is echoed, and `other_branches` counts the open findings of the project (and of `file`) that the branch filter left out (0 without a filter) |
+| `GET /api/v1/ide/gate?project=&branch=&unbranched=&fail_on=` | `ide`, web roles | Gate, as `/api/v1/ci/gate`, restricted to the reports of the branch when given and, by default (`unbranched=include`), to those without a branch |
 | `GET /api/v1/ide/codebase-review?project=` | `ide`, web roles | Whether a review of the whole repository is due, as `GET /api/v1/projects/{project}/codebase-review` (read only) |
 | `POST /api/v1/ide/scan` | `ide`, web roles | Scan of a single file `{project, path, content, fail_on?}`, never saved, bounded size; answer of `/api/v1/ci/scan/code` (without `fail_on`, its verdict uses the threshold of the [gate](../review/gate.md)) |
 
@@ -470,7 +506,7 @@ server; M2 and M3 none.
 | Question | Decision |
 |---|---|
 | One file or a package for the client | A small package, with relative imports (see [Client structure](#client-structure-a-small-package)) |
-| Findings shown | Those of the current branch, with a fallback to `fallbackBranch` |
+| Findings shown | Those of the current branch, with those inherited from its base branch (git history or `fallbackBranch`) |
 | Address of a finding | Yes: `/ui/findings/<id>` (see [Address of a finding](#address-of-a-finding)) |
 | IntelliJ LSP client | LSP4IJ, which works with the Community and Ultimate editions |
 | Project gate | In the `secreview/status` notification, from M1 (formerly M5) |

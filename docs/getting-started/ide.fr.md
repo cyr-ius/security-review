@@ -9,9 +9,10 @@ coffre du jeton, commandes, barre d'état). Leur code source est dans le dépôt
 ## Ce que vous obtenez
 
 - **Findings de la branche courante** : soulignés dans le fichier et listés dans le panneau des
-  problèmes, avec la règle, la CWE et la recommandation. Une branche sans rapport (nouvelle
-  branche de fonctionnalité) n'affiche aucun finding, sauf si **Fallback branch** est renseigné :
-  les findings de cette branche sont alors affichés, et la barre d'état la nomme.
+  problèmes, avec la règle, la CWE et la recommandation, plus ceux des rapports enregistrés sans
+  branche. Une branche à vous (nouvelle branche de fonctionnalité) affiche aussi les findings
+  qu'elle **hérite** de la branche dont elle est partie, trouvée dans l'historique git, et la barre
+  d'état la nomme (`feat/x ← dev`, [détails](../advanced/ide.md#findings-affiches)).
 - **Scan à l'enregistrement** (désactivé par défaut) : le fichier enregistré est scanné avec les
   règles du serveur Controller ; rien n'est stocké.
 - **Revue de chaque commit par l'agent** : après un commit, fait dans l'éditeur ou dans un
@@ -71,7 +72,7 @@ actions dans **Tools > Security Review**.
 | `securityReview.scanOnSave` | Scan on save | Scanner le fichier à l'enregistrement | désactivé |
 | `securityReview.minSeverity` | Minimum severity | Sévérité minimale affichée | `low` |
 | `securityReview.refreshMinutes` | Refresh every (minutes) | Intervalle d'actualisation des findings | `10` |
-| `securityReview.fallbackBranch` | Fallback branch | Branches de repli séparées par des virgules ; le serveur utilise le premier candidat disponible dans l'ordre de la liste | aucune (pas de repli) |
+| `securityReview.fallbackBranch` | Base branches | Branches de base dont hériter les findings, séparées par des virgules, par ordre de préférence ; vide : trouvée dans l'historique git | aucune (trouvée dans l'historique git) |
 | `securityReview.serverPath` | Server path | Chemin de `security-review-ci` | `PATH`, puis `uvx` |
 | `securityReview.reviewOnCommit` | Review each commit | `off`, `ask` ou `auto` (voir [Revue de chaque commit](#revue-de-chaque-commit)) | `ask` |
 | `securityReview.reviewAgent` | (aucun) | Agent qui relit les commits : `copilot` (chat de VS Code) ou `claude-code` | `copilot` |
@@ -160,8 +161,10 @@ notification propose la revue une fois par session. Elle n'est lue qu'avec la co
 ## Ce que vous voyez
 
 - **Barre d'état** : `secreview: 12 ✓` (findings ouverts, gate passé) ou `secreview: 12 ✗` (gate
-  bloqué). Son infobulle donne le projet, la branche et le gate. Quand les findings viennent de la
-  branche de repli, le texte la nomme (`secreview: 3 ✓ (main)`) et l'infobulle le dit ;
+  bloqué). Son infobulle donne le projet, la branche et le gate. Quand la branche hérite des
+  findings de sa branche de base, le texte nomme les deux (`secreview: 3 ✓ feat/x ← dev`) et
+  l'infobulle donne le nombre de findings hérités, de ceux probablement corrigés sur la branche et
+  de ceux des autres branches non affichés ;
   `review due` quand une revue complète du code est due. Un clic ouvre le menu des revues dans
   VS Code, rafraîchit dans IntelliJ. `secreview: !` indique
   que le dernier rafraîchissement a échoué, `secreview: not started` que le serveur de langage n'a
@@ -213,7 +216,7 @@ document Markdown :
 |---|---|
 | Bouton de la vue Security Review, menu de la barre d'état ou palette de commandes > **Security Review: Report of the findings** ; s'ouvre dans un aperçu Markdown | Bouton de la fenêtre d'outil **Security Review**, ou **Tools > Security Review > Report of the Findings** ; s'ouvre dans un onglet d'éditeur (rendu si le plugin Markdown est installé) |
 
-Le rapport donne le projet, la branche affichée (la branche de repli quand elle est utilisée), la
+Le rapport donne le projet, la branche affichée (avec sa branche de base : `feat/x ← dev`), la
 date (UTC) et le nombre de findings ouverts, puis un tableau de synthèse par groupe (**Code**,
 **Dependencies**) et par sévérité, puis l'explication de chaque finding, du plus grave au moins
 grave : la même fiche qu'au survol (sévérité, règle, CWE, OWASP, pourquoi c'est un problème,
@@ -233,7 +236,7 @@ extrait, comment corriger, lien vers sa page).
 | `secreview: not started`, « cannot start the server » | `security-review-ci` introuvable, ou une version sans la commande `lsp` | Installez `uv` ou `security-review-ci` 14.2.2 ou plus récent, ou réglez **Server path** |
 | « security-review-ci ... is older than ... » | Le serveur de langage est plus ancien que ce qu'attend l'extension | `uv tool upgrade security-review-ci`, ou mettez à jour l'environnement de **Server path** |
 | `secreview: !` | Serveur Controller injoignable, URL refusée (HTTP vers un hôte distant) ou jeton refusé (401) | Lisez les journaux ; vérifiez **Controller server URL** ; relancez **Set token** ou **Sign in** |
-| Aucun finding, `secreview: 0` | Mauvais projet, aucun rapport sur cette branche (pas de branche de repli par défaut), ou **Minimum severity** trop haute | Vérifiez **Project** et l'infobulle (branche affichée) ; ouvrez le projet dans l'interface web |
+| Aucun finding, `secreview: 0` | Mauvais projet, aucun rapport sur cette branche ni sur une branche de base trouvée dans l'historique git (clone superficiel : renseignez **Base branches**), ou **Minimum severity** trop haute | Vérifiez **Project** et l'infobulle (branche affichée) ; ouvrez le projet dans l'interface web |
 | **Sign in** échoue | La connexion OAuth des clients MCP est désactivée, ou le serveur Controller est antérieur à la 14.2.2 | Utilisez un jeton `ci` personnel, ou demandez à l'administrateur ([connexion OAuth, éditeurs](../advanced/mcp-oauth.md#editeurs-portee-ide)) |
 | Rien après un enregistrement | **Scan on save** est désactivé, le fichier est hors de l'espace de travail, ignoré par git, d'un type non pris en charge ou trop gros, ou le serveur Controller est occupé (scans suspendus le temps demandé) | Activez **Scan on save**, ou lancez **Security Review: Scan current file** |
 

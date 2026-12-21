@@ -179,16 +179,19 @@ def test_lsp_command_accepts_stdio_flag(monkeypatch, argv):
     assert ci_client.main(argv) == 0
 
 
-def test_refresh_falls_back_to_fallback_branch_and_sends_status(tmp_path):
-    """No report on the current branch: the fallbackBranch option is shown and says so."""
+def test_refresh_merges_fallback_branch_and_sends_status(tmp_path):
+    """The findings of the fallbackBranch option are inherited: shown with those of the current
+    branch and of the reports without a branch, each once, and the status says so."""
     (tmp_path / "app.py").write_text("import os\nos.system(cmd)\n")
+    unbranched = result("requirements.txt", 1, finding_id=9)
+    unbranched["properties"]["branch"] = None
 
     def answers(route, query):
         if route == "gate":
             return ok(GATE)
         if "branch=feat" in query:
-            return ok(sarif([]))
-        return ok(sarif([result("app.py", 2), result("gone.py", 1)], "abcdef1234"))
+            return ok(sarif([unbranched]))
+        return ok(sarif([result("app.py", 2), result("gone.py", 1, finding_id=8)], "abcdef1234"))
 
     git = {
         ("rev-parse", "--abbrev-ref", "HEAD"): (0, "feat\n"),
@@ -200,20 +203,30 @@ def test_refresh_falls_back_to_fallback_branch_and_sends_status(tmp_path):
     assert status == {
         "project": "shop",
         "branch": "feat",
-        "shownBranch": "dev",
+        "shownBranch": "feat",
+        "baseBranch": "dev",
+        "baseSource": "setting",
         "findings": 1,
+        "inheritedFindings": 1,
+        "fixedOnBranch": 0,
+        "hiddenFindings": None,  # counted by the ide route only
         "gate": {"passed": False, "failOn": "high", "blocking": 2},
         "authenticated": True,
         "error": None,
         "codebaseReview": None,  # read with the OAuth token only
-        # Every open finding counts, gone.py (missing locally) included
+        # Every open finding counts, gone.py (missing locally) and the unbranched one included
         "summary": {
-            "code": {"info": 0, "low": 0, "medium": 0, "high": 2, "critical": 0},
+            "code": {"info": 0, "low": 0, "medium": 0, "high": 3, "critical": 0},
             "dependency": {"info": 0, "low": 0, "medium": 0, "high": 0, "critical": 0},
         },
     }
-    assert "branch=dev" in session.requests[1][1]
+    # Each branch is read once, with the reports without a branch
+    findings_urls = [url for _, url, _ in session.requests if "/sarif" in url]
+    assert len(findings_urls) == 2 and "branch=dev" in findings_urls[0]
+    assert "branch=feat" in findings_urls[1] and "unbranched=include" in findings_urls[1]
     (diagnostic,) = session.diagnostics(tmp_path / "app.py")
+    # A result without the branch property (older Controller server): the branch it was read for
+    assert "Report of branch dev (inherited)" in diagnostic["message"]
     assert diagnostic["source"] == "secreview" and diagnostic["code"] == "PY-012"
     assert diagnostic["range"]["start"]["line"] == 1
     assert diagnostic["codeDescription"]["href"] == f"{URL}/ui/findings/7"
@@ -247,7 +260,7 @@ def test_refresh_fallback_list_uses_first_available_candidate(tmp_path):
     session.start()
 
     status = session.sent("secreview/status")[-1]
-    assert status["shownBranch"] == "main"
+    assert status["shownBranch"] == "feat" and status["baseBranch"] == "main"
     requested_branches = [url for _, url, _ in session.requests if "branch=" in url]
     assert any("branch=dev" in url for url in requested_branches)
     assert any("branch=main" in url for url in requested_branches)
@@ -256,8 +269,9 @@ def test_refresh_fallback_list_uses_first_available_candidate(tmp_path):
     assert dev_index < main_index
 
 
-def test_refresh_has_no_fallback_branch_by_default(tmp_path):
-    """Without the fallbackBranch option, the default branch of the repository is not shown."""
+def test_refresh_inherits_default_branch_by_default(tmp_path):
+    """A new branch without the fallbackBranch option, with the ci token: the findings of the
+    default branch of the repository are inherited (they were hidden)."""
     (tmp_path / "app.py").write_text("import os\nos.system(cmd)\n")
 
     def answers(route, query):
@@ -275,9 +289,32 @@ def test_refresh_has_no_fallback_branch_by_default(tmp_path):
     session.start()
     status = session.sent("secreview/status")[-1]
     assert status["branch"] == "feat" and status["shownBranch"] == "feat"
-    assert status["findings"] == 0
-    assert not any("branch=main" in url for _, url, _ in session.requests)
-    assert session.diagnostics(tmp_path / "app.py") == []
+    assert status["baseBranch"] == "main" and status["baseSource"] == "auto"
+    assert status["findings"] == 1 and status["inheritedFindings"] == 1
+    (diagnostic,) = session.diagnostics(tmp_path / "app.py")
+    assert "Report of branch main (inherited)" in diagnostic["message"]
+
+
+@pytest.mark.parametrize(
+    ("options", "expected"),
+    [({}, "unbranched=only"), ({"fallbackBranch": "main"}, "branch=main")],
+)
+def test_detached_head_shows_fallback_or_reports_without_branch(tmp_path, options, expected):
+    """A detached HEAD (rebase, tag) never mixes every branch: the fallbackBranch is shown,
+    else the reports without a branch alone."""
+    (tmp_path / "app.py").write_text("import os\nos.system(cmd)\n")
+
+    def answers(route, query):
+        return ok(GATE if route == "gate" else sarif([result("app.py", 2)]))
+
+    git = {("rev-parse", "--abbrev-ref", "HEAD"): (0, "HEAD\n")}
+    session = Session(tmp_path, answers, git, options=options)
+    session.start()
+    (findings_url,) = [url for _, url, _ in session.requests if "/sarif" in url]
+    assert expected in findings_url
+    status = session.sent("secreview/status")[-1]
+    assert status["branch"] is None
+    assert status["shownBranch"] == options.get("fallbackBranch")
 
 
 def test_save_tells_again_whether_the_file_changed_since_the_report(tmp_path):
@@ -594,7 +631,10 @@ def ide_finding(finding_id: int, path: str, line: int, commit: str) -> dict:
 def oauth_controller(calls: list):
     """The routes of the controller used by the OAuth tests: the first ide call is refused
     (401) to force a renewal, the pages of the findings are two items long."""
-    findings = [ide_finding(1, "a.py", 2, "abcdef1"), ide_finding(2, "b.py", 1, "1234567")]
+    findings = [
+        ide_finding(1, "a.py", 2, "abcdef1"),
+        ide_finding(2, "b.py", 1, "1234567") | {"branch": None},
+    ]
     state = {"refused": False, "tokens": 0}
 
     def answers(route, query):
@@ -624,7 +664,7 @@ def oauth_controller(calls: list):
                 return 401, "application/json", b'{"detail": "expired"}', None
             offset = int(parse_qs(query)["offset"][0])
             page = findings[offset : offset + 1]  # the server caps the page: one item
-            return ok(json.dumps({"total": 2, "findings": page}).encode())
+            return ok(json.dumps({"total": 2, "other_branches": 3, "findings": page}).encode())
         if route == "ide/gate":
             return ok(GATE)
         if route == "ide/codebase-review":
@@ -673,6 +713,7 @@ def test_sign_in_uses_ide_routes_and_keeps_secret(tmp_path):
     }
     status = session.sent("secreview/status")[-1]
     assert status["authenticated"] and status["findings"] == 2 and status["error"] is None
+    assert status["hiddenFindings"] == 3
     assert status["gate"]["blocking"] == 2
     assert status["codebaseReview"] == {"due": True, "reasons": ["interval"], "lastReviewAt": None}
     # The 401 renewed the grant once: the secret rotated, the retry used the new access token
@@ -696,6 +737,9 @@ def test_sign_in_uses_ide_routes_and_keeps_secret(tmp_path):
     assert shifted["severity"] == lsp.HINT and "abcdef1" in shifted["message"]
     assert kept["severity"] == lsp.ERROR
     assert kept["codeDescription"]["href"] == f"{URL}/ui/findings/2"
+    # Each diagnostic names the branch of its report, or a report without a branch
+    assert "Report of branch dev" in shifted["message"]
+    assert "Report without branch" in kept["message"]
     # No access token in the output; the refresh token only in storeSecret requests
     output = session.out.getvalue().decode()
     assert ACCESS not in output and "sr_a2" not in output and "authcode" not in output
@@ -729,3 +773,101 @@ def test_restart_refreshes_from_stored_secret_and_refuses_wrong_state(tmp_path):
         thread.join()
     assert not any(route == "token" for route, _ in other_calls)
     assert any("Sign-in failed" in m["message"] for m in session.sent("window/showMessage"))
+
+
+class RecordingGit(dict):
+    """Git answers that record the commands run."""
+
+    def __init__(self, answers: dict) -> None:
+        super().__init__(answers)
+        self.calls: list[tuple] = []
+
+    def get(self, key, default=None):
+        self.calls.append(key)
+        return super().get(key, default)
+
+
+def test_new_branch_inherits_nearest_branch_from_git_history(tmp_path):
+    """With the ide token and no fallbackBranch: the base branch is found in the git history
+    among the branches of the reports (the one missing the fewest commits of HEAD), the server
+    merges its issues (``base``), an inherited finding a later scan of the branch no longer
+    found is only a hint, and the history is read again only when HEAD changes."""
+    for name in ("a.py", "b.py", "c.py"):
+        (tmp_path / name).write_text("os.system(cmd)\n")
+    calls: list = []
+    branches = [
+        {"branch": "feat-y", "commit_sha": "c3c3c3c", "last_report_at": "2026-12-20T00:00:00Z"},
+        {"branch": "dev", "commit_sha": "c1c1c1c", "last_report_at": "2026-12-19T00:00:00Z"},
+        {"branch": "master", "commit_sha": None, "last_report_at": "2026-11-01T00:00:00Z"},
+    ]
+    findings = [
+        ide_finding(1, "a.py", 1, "c1c1c1c"),
+        ide_finding(2, "b.py", 1, "c1c1c1c") | {"fixed_on_branch_at": "2026-12-21T08:00:00Z"},
+        ide_finding(3, "c.py", 1, "f0f0f0f") | {"branch": "feat-x"},
+    ]
+
+    def answers(route, query):
+        calls.append((route, parse_qs(query)))
+        if route == "token":
+            body = {"access_token": ACCESS, "refresh_token": REFRESH, "expires_in": 3600}
+            return ok(json.dumps(body | {"scope": "ide"}).encode())
+        if route == "ide/branches":
+            return ok(json.dumps({"project": "shop", "branches": branches}).encode())
+        if route == "ide/findings":
+            page = {"total": 3, "other_branches": 4, "base": "dev", "findings": findings}
+            return ok(json.dumps(page).encode())
+        if route == "ide/gate":
+            return ok(GATE)
+        return 404, "application/json", b"{}", None
+
+    git = RecordingGit(
+        {
+            ("rev-parse", "--abbrev-ref", "HEAD"): (0, "feat-x\n"),
+            ("rev-parse", "HEAD"): (0, "aaaaaaa1\n"),
+            ("rev-parse", "--verify", "--quiet", "c3c3c3c^{commit}"): (0, "c3c3c3c\n"),
+            ("rev-parse", "--verify", "--quiet", "c1c1c1c^{commit}"): (0, "c1c1c1c\n"),
+            # master: no report commit, its remote branch is known
+            ("rev-parse", "--verify", "--quiet", "refs/remotes/origin/master^{commit}"): (
+                0,
+                "b2b2b2b\n",
+            ),
+            # behind, ahead: feat-y lacks 4 commits of HEAD, dev 2, master 9
+            ("rev-list", "--left-right", "--count", "c3c3c3c...HEAD"): (0, "1\t4\n"),
+            ("rev-list", "--left-right", "--count", "c1c1c1c...HEAD"): (0, "6\t2\n"),
+            ("rev-list", "--left-right", "--count", "b2b2b2b...HEAD"): (0, "40\t9\n"),
+            # The files did not change since the commits of their reports
+            ("diff", "--quiet", "c1c1c1c", "--", "a.py"): (0, ""),
+            ("diff", "--quiet", "c1c1c1c", "--", "b.py"): (0, ""),
+            ("diff", "--quiet", "f0f0f0f", "--", "c.py"): (0, ""),
+        }
+    )
+    secret = json.dumps({"client_id": "cid", "refresh_token": REFRESH})
+    session = Session(tmp_path, answers, git, token=None, env={lsp.IDE_SECRET_VARIABLE: secret})
+    session.start()
+    status = session.sent("secreview/status")[-1]
+    assert status["branch"] == "feat-x" and status["shownBranch"] == "feat-x"
+    assert status["baseBranch"] == "dev" and status["baseSource"] == "auto"
+    assert status["findings"] == 3 and status["inheritedFindings"] == 2
+    assert status["fixedOnBranch"] == 1 and status["hiddenFindings"] == 4
+    (findings_query,) = [q for route, q in calls if route == "ide/findings"]
+    assert findings_query["branch"] == ["feat-x"] and findings_query["base"] == ["dev"]
+    (gate_query,) = [q for route, q in calls if route == "ide/gate"]
+    assert gate_query["branch"] == ["feat-x"] and gate_query["base"] == ["dev"]
+    inherited = session.diagnostics(tmp_path / "a.py")[0]
+    assert inherited["severity"] == lsp.ERROR
+    assert "Report of branch dev (inherited)" in inherited["message"]
+    fixed = session.diagnostics(tmp_path / "b.py")[0]
+    assert fixed["severity"] == lsp.HINT and "probably fixed on this branch" in fixed["message"]
+    own = session.diagnostics(tmp_path / "c.py")[0]
+    assert "inherited" not in own["message"] and own["data"]["inherited"] is False
+    # The listing marks the inherited findings and names the base branch
+    session.send("secreview/findings", {}, 9)
+    (reply,) = [m for m in parse(session.out.getvalue()) if m.get("id") == 9]
+    listing = reply["result"]
+    assert listing["baseBranch"] == "dev"
+    marks = {f["id"]: (f["inherited"], f["fixedOnBranchAt"]) for f in listing["findings"]}
+    assert marks == {1: (True, None), 2: (True, "2026-12-21T08:00:00Z"), 3: (False, None)}
+    # Same HEAD and branches: the git history is not read again
+    counted = [c for c in git.calls if c[0] == "rev-list"]
+    session.send("workspace/executeCommand", {"command": "secreview.refresh"}, 10)
+    assert [c for c in git.calls if c[0] == "rev-list"] == counted

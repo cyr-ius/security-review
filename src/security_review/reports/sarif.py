@@ -130,6 +130,8 @@ def _result(item: SarifItem, rule_index: int) -> dict:
             "category": finding.category,
             "findingId": finding.id,
             "reportId": item.report_id,
+            # Branch of the report (None: a report without a branch), for an editor
+            "branch": item.branch or None,
             "security-severity": _SECURITY_SEVERITY[finding.severity],
         },
     }

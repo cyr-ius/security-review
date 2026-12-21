@@ -9,6 +9,7 @@ from alembic import command
 from sqlalchemy import Engine
 from sqlmodel import SQLModel, StaticPool, create_engine
 
+from security_review import ci_client
 from security_review.auth import access_control, web_users
 from security_review.auth.access_control import Permission
 from security_review.config import Settings, get_settings
@@ -23,6 +24,9 @@ from security_review.storage.models import DISMISSED_STATUSES, FindingPublic, Fi
 Settings.model_config["env_file"] = None
 for _name in [name for name in os.environ if name.upper().startswith("SECREVIEW_")]:
     del os.environ[_name]
+# Nor the branch of the pipeline running them (GITHUB_REF...), that security-review-ci reads
+for _name in ci_client.BRANCH_VARIABLES:
+    os.environ.pop(_name, None)
 get_settings.cache_clear()
 
 

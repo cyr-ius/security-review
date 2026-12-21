@@ -39,6 +39,7 @@ from security_review.storage.models import (
     FindingCreate,
     FindingStatus,
     ReviewType,
+    ScannedFile,
     Severity,
 )
 from security_review.web_api import report_routes
@@ -4095,6 +4096,115 @@ def test_ide_routes_read_the_open_findings_of_a_branch_and_scan_without_saving(
     for role in ("mcp", "ci", "metrics"):
         refused = secured.post("/api/v1/ide/scan", json=body, headers=auth(role))
         assert refused.status_code == 403, role
+
+
+def test_ide_routes_show_the_reports_without_a_branch_with_those_of_the_branch(
+    secured, web_sessions
+):
+    """A report without a branch (a dependency scan) is shown on every branch and counts in its
+    gate; ``other_branches`` counts the open findings the branch filter leaves out."""
+    services.save_report("shop-api", "Deps", [make_finding(title="Vulnerable library")])
+    services.save_report(
+        "shop-api", "Main", [make_finding(Severity.LOW, title="Weak hash")], branch="main"
+    )
+    services.save_report(
+        "shop-api", "Feat", [make_finding(Severity.LOW, title="Open redirect")], branch="feat/x"
+    )
+
+    def shown(**params) -> tuple[set[str], int]:
+        page = secured.get(
+            "/api/v1/ide/findings",
+            params={"project": "shop-api", **params},
+            headers=auth("reader"),
+        ).json()
+        return {item["title"] for item in page["findings"]}, page["other_branches"]
+
+    assert shown(branch="main") == ({"Vulnerable library", "Weak hash"}, 1)
+    assert shown(branch="main", unbranched="exclude") == ({"Weak hash"}, 2)
+    assert shown(branch="main", unbranched="only") == ({"Vulnerable library"}, 2)
+    assert shown() == ({"Vulnerable library", "Weak hash", "Open redirect"}, 0)
+
+    def gate(**params) -> bool:
+        return secured.get(
+            "/api/v1/ide/gate",
+            params={"project": "shop-api", "branch": "main", **params},
+            headers=auth("reader"),
+        ).json()["passed"]
+
+    # The high finding without a branch blocks the gate of the branch, as it blocks the CI
+    assert gate() is False
+    assert gate(unbranched="exclude") is True
+
+
+def test_ide_routes_merge_the_issues_of_the_base_branch(secured, web_sessions):
+    """An editor on a branch of its own (``base``) sees the issues of the branch it was created
+    from, even one reported again on a third branch; an inherited finding a later scan of the
+    branch covered without finding it again is marked but stays listed and blocks the gate."""
+    scanned = [ScannedFile(path="app/a.py"), ScannedFile(path="app/b.py")]
+    weak = make_finding(Severity.LOW, title="Weak hash", file_path="app/a.py", rule_id="PY-001")
+    sql = make_finding(file_path="app/b.py", rule_id="PY-002")
+    scan = ReviewType.CODE_SCAN
+    services.save_report(
+        "shop-api",
+        "Dev",
+        [weak, sql],
+        branch="dev",
+        commit_sha="c1c1c1c",
+        review_type=scan,
+        scanned_files=scanned,
+    )
+    # A colleague's branch reports the weak hash again: its latest occurrence is there
+    services.save_report("shop-api", "Feat Y", [weak], branch="feat-y", review_type=scan)
+    # The scan of feat-x covers b.py and no longer finds the injection
+    redirect = make_finding(Severity.LOW, title="Open redirect", file_path="app/c.py")
+    services.save_report(
+        "shop-api",
+        "Feat X",
+        [redirect],
+        branch="feat-x",
+        commit_sha="f0f0f0f",
+        review_type=scan,
+        scanned_files=[ScannedFile(path="app/b.py"), ScannedFile(path="app/c.py")],
+    )
+
+    def page(**params) -> dict:
+        answer = secured.get(
+            "/api/v1/ide/findings",
+            params={"project": "shop-api", "branch": "feat-x", **params},
+            headers=auth("reader"),
+        )
+        assert answer.status_code == 200, answer.text
+        return answer.json()
+
+    def gate(**params) -> bool:
+        return secured.get(
+            "/api/v1/ide/gate",
+            params={"project": "shop-api", "branch": "feat-x", **params},
+            headers=auth("reader"),
+        ).json()["passed"]
+
+    alone = page()
+    assert alone["base"] is None and {f["title"] for f in alone["findings"]} == {"Open redirect"}
+    assert alone["other_branches"] == 2 and gate() is True
+    merged = page(base="dev")
+    by_title = {f["title"]: f for f in merged["findings"]}
+    assert merged["base"] == "dev" and merged["other_branches"] == 0
+    assert set(by_title) == {"Open redirect", "Weak hash", "SQL injection"}
+    assert by_title["Weak hash"]["branch"] == "feat-y"
+    assert by_title["SQL injection"]["fixed_on_branch_at"] is not None
+    assert by_title["Weak hash"]["fixed_on_branch_at"] is None  # a.py not scanned on feat-x
+    assert gate(base="dev") is False  # the injection stays open until a person triages it
+
+    branches = secured.get(
+        "/api/v1/ide/branches", params={"project": "shop-api"}, headers=auth("reader")
+    )
+    assert branches.status_code == 200, branches.text
+    listed = [(b["branch"], b["commit_sha"]) for b in branches.json()["branches"]]
+    assert listed == [("feat-x", "f0f0f0f"), ("feat-y", None), ("dev", "c1c1c1c")]
+    refused = secured.get(
+        "/api/v1/ide/branches", params={"project": "shop-api"}, headers=auth("mcp")
+    )
+    assert refused.status_code == 403
 
 
 # ── Security policies ────────────────────────────────────────────────────────

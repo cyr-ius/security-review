@@ -189,6 +189,16 @@ DEPENDENCY_CATEGORY = "dependency"
 DEPENDENCY_ALIASES = frozenset({DEPENDENCY_CATEGORY, "dependencies", "deps", "sca"})
 
 
+class UnbranchedReports(StrEnum):
+    """What a branch filter does with the reports stored without a branch (a dependency scan
+    or an older report): left out, added to the reports of the branch, or kept alone."""
+
+    EXCLUDE = "exclude"
+    INCLUDE = "include"
+    # Only the reports without a branch (the branch, if any, is ignored)
+    ONLY = "only"
+
+
 class FindingDimension(StrEnum):
     """Side of a finding: the code of the project, or its dependencies (SCA)."""
 

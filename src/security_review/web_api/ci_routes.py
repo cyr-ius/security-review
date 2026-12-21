@@ -27,7 +27,7 @@ from ..engines.opengrep import OpenGrepBusyError, OpenGrepError
 from ..reports import services, trends
 from ..rules import codescan
 from ..storage import server_instances
-from ..storage.models import MAX_BRANCH_CHARS, Severity
+from ..storage.models import MAX_BRANCH_CHARS, Severity, UnbranchedReports
 from .deps import (
     PipelineIdentity,
     ScanIdentity,
@@ -99,11 +99,15 @@ async def ci_sarif(
     identity: PipelineIdentity,
     include_resolved: bool = False,
     branch: Annotated[str | None, Query(max_length=MAX_BRANCH_CHARS)] = None,
+    unbranched: UnbranchedReports = UnbranchedReports.EXCLUDE,
 ) -> Response:
     """Findings of a project as SARIF 2.1.0 (open ones only by default), optionally only those
-    of the reports of one branch."""
+    of the reports of one branch; ``unbranched`` adds the reports without a branch to them
+    (``include``) or keeps those alone (``only``), for the language server of an editor."""
     project = scoped_project(identity, project)
-    name, items = await run_in_threadpool(services.collect_sarif_items, None, project, branch)
+    name, items = await run_in_threadpool(
+        services.collect_sarif_items, None, project, branch, unbranched
+    )
     return sarif_response(name, items, include_resolved, "project.sarif")
 
 

@@ -142,6 +142,31 @@ Installez le client à la version du serveur Controller (`X.Y.Z` ci-dessous). Le
 [normalisé](../../reference/prompts-tools.md#nom-du-projet) : le nom du dépôt fourni par la plateforme
 convient tel quel.
 
+### Branche du rapport
+
+Sans `--branch`, `scan-code`, `scan-deps` et `report` (ce dernier seulement si la revue JSON n'a
+pas de `branch`) lisent la branche dans les variables CI/CD, la première trouvée l'emportant, et
+affichent `note: --branch not given, branch <b> read from <VAR>` sur stderr :
+
+| Ordre | Variable | Plateforme |
+|---|---|---|
+| 1 | `GITHUB_HEAD_REF` | GitHub, pull request |
+| 2 | `CI_MERGE_REQUEST_SOURCE_BRANCH_NAME` | GitLab, merge request |
+| 3 | `CHANGE_BRANCH` | Jenkins, pull request |
+| 4 | `SYSTEM_PULLREQUEST_SOURCEBRANCH` | Azure, pull request |
+| 5 | `BITBUCKET_BRANCH` | Bitbucket |
+| 6 | `CI_COMMIT_BRANCH` | GitLab |
+| 7 | `GITHUB_REF` | GitHub (`refs/heads/<branche>`) |
+| 8 | `BUILD_SOURCEBRANCH` | Azure (`refs/heads/<branche>`) |
+| 9 | `BRANCH_NAME` | Jenkins multibranche |
+| 10 | `CIRCLE_BRANCH` | CircleCI |
+
+Une valeur qui commence par `refs/` ne compte que sous `refs/heads/` : un tag ou une référence de
+pull request ne nomme aucune branche. `scan-code` échoue sans branche (option ou variable).
+**Déprécié** : `scan-deps --save` sans aucune branche affiche un avertissement et échouera à partir
+de la version 15.0.0 ; un rapport sans branche est affiché dans les [éditeurs](../ide.md#findings-affiches)
+avec chaque branche. Un `--branch` explicite, comme dans les exemples ci-dessous, reste valide.
+
 ## Exemples par plateforme
 
 Chaque exemple garde le jeton dans un secret de la plateforme, jamais dans le fichier, et

@@ -5,7 +5,7 @@ from collections.abc import Collection
 from datetime import datetime, timedelta
 
 from sqlalchemy import ColumnElement, and_, or_
-from sqlmodel import col
+from sqlmodel import col, select
 
 from ...storage.models import (
     DISMISSED_STATUSES,
@@ -13,7 +13,9 @@ from ...storage.models import (
     SEVERITY_RANK,
     Finding,
     FindingStatus,
+    SecurityReport,
     Severity,
+    UnbranchedReports,
     utcnow,
 )
 
@@ -105,6 +107,59 @@ def _check_author(author: str | None) -> str | None:
 def _current() -> ColumnElement[bool]:
     """SQL condition: a finding not replaced by a later occurrence of the same issue."""
     return col(Finding.superseded_by).is_(None)
+
+
+def _branch_filter(
+    branch: str | None, unbranched: UnbranchedReports = UnbranchedReports.EXCLUDE
+) -> ColumnElement[bool] | None:
+    """SQL condition on the branch of the reports, None when nothing is filtered.
+
+    ``branch`` keeps the reports of that branch; ``unbranched`` says what to do with the reports
+    stored without a branch (None or empty): left out (the default), added to those of
+    ``branch``, or kept alone (``only``, whatever ``branch``). No branch and no ``only``: no
+    filter.
+    """
+    without = or_(col(SecurityReport.branch).is_(None), SecurityReport.branch == "")
+    if unbranched == UnbranchedReports.ONLY:
+        return without
+    if branch is None:
+        return None
+    if unbranched == UnbranchedReports.INCLUDE:
+        return or_(SecurityReport.branch == branch, without)
+    return SecurityReport.branch == branch
+
+
+def _lineage_filter(
+    project: str,
+    branch: str | None,
+    base_branch: str,
+    unbranched: UnbranchedReports = UnbranchedReports.INCLUDE,
+) -> ColumnElement[bool]:
+    """SQL condition: the findings of the issues known on ``branch`` or on the branch it was
+    created from (``base_branch``), for an editor on a branch of its own.
+
+    The current occurrence of an issue is the latest one of the project, whatever its branch
+    (see persistence._match_occurrences): an issue of ``base_branch`` reported again on a third
+    branch would leave a branch filter. Here a finding is kept when its own report is of one of
+    the two branches, or when an occurrence of its issue (same fingerprint) is. ``unbranched``
+    adds (``include``), leaves out (``exclude``) or keeps alone (``only``) the reports without a
+    branch, as _branch_filter.
+    """
+    without = or_(col(SecurityReport.branch).is_(None), SecurityReport.branch == "")
+    if unbranched == UnbranchedReports.ONLY:
+        return without
+    branches = [b for b in (branch, base_branch) if b]
+    known = (
+        select(Finding.fingerprint)
+        .join(SecurityReport, col(SecurityReport.id) == col(Finding.report_id))
+        .where(
+            SecurityReport.project == project,
+            col(SecurityReport.branch).in_(branches),
+            col(Finding.fingerprint).is_not(None),
+        )
+    )
+    condition = or_(col(SecurityReport.branch).in_(branches), col(Finding.fingerprint).in_(known))
+    return or_(condition, without) if unbranched == UnbranchedReports.INCLUDE else condition
 
 
 def _check_current(finding: Finding) -> None:

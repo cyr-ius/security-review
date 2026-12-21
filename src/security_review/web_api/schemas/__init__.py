@@ -96,6 +96,8 @@ from .findings import (  # noqa: F401
     TrendSummary,
 )
 from .ide import (  # noqa: F401
+    IdeBranch,
+    IdeBranches,
     IdeFinding,
     IdeFindingsPage,
     IdeScanRequest,

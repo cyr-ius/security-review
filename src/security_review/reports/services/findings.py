@@ -1,5 +1,6 @@
 """Projects, their findings, risk acceptances and comments."""
 
+import json
 import logging
 import re
 from collections.abc import Collection, Iterable
@@ -26,6 +27,7 @@ from ...storage.models import (
     ReviewType,
     SecurityReport,
     Severity,
+    UnbranchedReports,
     as_utc,
     effective_status,
     utcnow,
@@ -34,8 +36,10 @@ from ...storage.project_names import normalize_project
 from .core import (
     DISMISSAL_EXPIRY_WARNING,
     NotFoundError,
+    _branch_filter,
     _check_current,
     _current,
+    _lineage_filter,
     _status_is,
     _values,
     compute_risk_level,
@@ -238,6 +242,8 @@ def list_project_findings(
     branch: str | None = None,
     file_path: str | None = None,
     dimension: FindingDimension | None = None,
+    unbranched: UnbranchedReports = UnbranchedReports.EXCLUDE,
+    base_branch: str | None = None,
 ) -> dict:
     """List the findings of a project (or of every project) across all reports, for a review.
 
@@ -264,7 +270,10 @@ def list_project_findings(
     the findings of the reports of that period (UTC).
     ``report_id`` keeps the findings of that report; ``proposed`` keeps the findings carrying a
     status proposed by an agent; ``branch`` keeps the findings of the reports of that branch and
-    ``file_path`` those of that file (exact path), for an editor.
+    ``file_path`` those of that file (exact path), for an editor; ``unbranched`` adds the reports
+    stored without a branch to those of ``branch``, or keeps them alone (see _branch_filter).
+    ``base_branch`` (project only) keeps instead the issues known on ``branch`` or on that
+    branch, whatever the branch of their latest occurrence (see _lineage_filter).
     ``dimension`` keeps the findings of the code or of the dependencies (category
     ``dependency``); ``dimension_totals`` counts the matching findings of each dimension, the
     ``dimension`` filter aside, for the tabs of a list.
@@ -291,8 +300,10 @@ def list_project_findings(
         filters.append(Finding.report_id == report_id)
     if proposed:
         filters.append(col(Finding.proposed_status).is_not(None))
-    if branch is not None:
-        filters.append(SecurityReport.branch == branch)
+    if base_branch and project is not None:
+        filters.append(_lineage_filter(normalize_project(project), branch, base_branch, unbranched))
+    elif (by_branch := _branch_filter(branch, unbranched)) is not None:
+        filters.append(by_branch)
     if file_path is not None:
         filters.append(Finding.file_path == file_path)
 
@@ -375,6 +386,112 @@ def _project_finding(finding: Finding, report: SecurityReport) -> dict:
         "review_type": report.review_type,
         "report_created_at": report.created_at,
     }
+
+
+# Branches listed for an editor (the latest first) and scans of a branch read to tell which
+# inherited findings it no longer reports
+MAX_PROJECT_BRANCHES = 100
+MAX_BRANCH_RESCANS = 50
+# Reports of the scanners: a later scan of the same kind that covered the file and did not
+# report the issue tells that the issue is gone from the branch (an agent review may skip it)
+_RESCAN_TYPES = (ReviewType.CODE_SCAN, ReviewType.DEPENDENCY_SCAN)
+
+
+def list_project_branches(project: str, limit: int = MAX_PROJECT_BRANCHES) -> list[dict]:
+    """Branches of the reports of a project, the latest report first (at most ``limit``): its
+    date and the commit of its latest report that has one, so that an editor finds in its git
+    history the branch its own branch was created from."""
+    project = normalize_project(project)
+    limit = max(1, min(limit, MAX_PROJECT_BRANCHES))
+    named = (
+        SecurityReport.project == project,
+        col(SecurityReport.branch).is_not(None),
+        SecurityReport.branch != "",
+    )
+    with session_scope() as session:
+        latest = session.exec(
+            select(SecurityReport.branch, func.max(SecurityReport.created_at))
+            .where(*named)
+            .group_by(SecurityReport.branch)
+            .order_by(func.max(SecurityReport.created_at).desc(), SecurityReport.branch)
+            .limit(limit)
+        ).all()
+        branches = []
+        for branch, last_report_at in latest:
+            commit = session.exec(
+                select(SecurityReport.commit_sha)
+                .where(*named, SecurityReport.branch == branch)
+                .where(col(SecurityReport.commit_sha).is_not(None))
+                .order_by(col(SecurityReport.created_at).desc(), col(SecurityReport.id).desc())
+                .limit(1)
+            ).first()
+            branches.append(
+                {"branch": branch, "commit_sha": commit or None, "last_report_at": last_report_at}
+            )
+    return branches
+
+
+def _scanned_paths(scanned_files: str) -> set[str]:
+    """Paths of the files a scan report scanned (not those it skipped)."""
+    try:
+        items = json.loads(scanned_files or "[]")
+    except ValueError:
+        return set()
+    if not isinstance(items, list):
+        return set()
+    return {
+        item["path"]
+        for item in items
+        if isinstance(item, dict) and isinstance(item.get("path"), str) and not item.get("reason")
+    }
+
+
+def fixed_on_branch(project: str, branch: str, findings: Iterable[dict]) -> dict[int, datetime]:
+    """Inherited findings that a later scan of ``branch`` no longer reports.
+
+    ``findings`` are open current findings as list_project_findings returns them. One of
+    another branch (or of a report without a branch) found by a scanner is likely fixed on
+    ``branch`` when a later report of ``branch`` of the same kind scanned its file: had it found
+    the issue again, its occurrence would have replaced this one (see
+    persistence._match_occurrences). Return the date of the latest such scan by finding id. The
+    findings stay open: only a person closes a finding.
+    """
+    candidates = [
+        item
+        for item in findings
+        if item.get("branch") != branch
+        and item.get("file_path")
+        and item.get("review_type") in _RESCAN_TYPES
+    ]
+    if not candidates or not branch:
+        return {}
+    oldest = min(item["report_created_at"] for item in candidates)
+    with session_scope() as session:
+        rescans = session.exec(
+            select(
+                SecurityReport.review_type, SecurityReport.created_at, SecurityReport.scanned_files
+            )
+            .where(
+                SecurityReport.project == normalize_project(project),
+                SecurityReport.branch == branch,
+                col(SecurityReport.review_type).in_(_RESCAN_TYPES),
+                SecurityReport.created_at > oldest,
+            )
+            .order_by(col(SecurityReport.created_at).desc(), col(SecurityReport.id).desc())
+            .limit(MAX_BRANCH_RESCANS)
+        ).all()
+    scans = [(kind, created_at, _scanned_paths(files)) for kind, created_at, files in rescans]
+    fixed: dict[int, datetime] = {}
+    for item in candidates:
+        for kind, created_at, paths in scans:
+            if (
+                kind == item["review_type"]
+                and created_at > item["report_created_at"]
+                and item["file_path"] in paths
+            ):
+                fixed[item["id"]] = created_at
+                break
+    return fixed
 
 
 def get_project_finding(finding_id: int, projects: Collection[str] | None = None) -> dict:

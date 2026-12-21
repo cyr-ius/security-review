@@ -488,6 +488,24 @@ def test_collect_sources_rejects_a_file(tmp_path):
 # ── scan-code ────────────────────────────────────────────────────────────────
 
 
+@pytest.mark.parametrize(
+    ("environ", "expected"),
+    [
+        # The source branch of a pull request, not its merge ref
+        (
+            {"GITHUB_HEAD_REF": "feat/x", "GITHUB_REF": "refs/pull/1/merge"},
+            ("feat/x", "GITHUB_HEAD_REF"),
+        ),
+        ({"GITHUB_HEAD_REF": "", "GITHUB_REF": "refs/heads/main"}, ("main", "GITHUB_REF")),
+        ({"CI_COMMIT_BRANCH": "dev"}, ("dev", "CI_COMMIT_BRANCH")),
+        # A tag names no branch
+        ({"GITHUB_REF": "refs/tags/v1.0.0"}, None),
+    ],
+)
+def test_detect_branch_reads_the_ci_variables(environ, expected):
+    assert ci_client.detect_branch(environ) == expected
+
+
 def test_scan_code_requires_branch(ci_token, monkeypatch, capsys, tmp_path):
     (tmp_path / "a.py").write_text("print('ok')\n", encoding="utf-8")
     monkeypatch.setenv(ci_client.TOKEN_VARIABLE, ci_token)
@@ -820,12 +838,23 @@ def test_scan_deps_saves_a_report(controller, ci_token, monkeypatch, capsys, tmp
     argv = ["scan-deps", str(manifest), "--project", "shop-api", "--save", "--format", "json"]
 
     assert run(controller, monkeypatch, [*argv, "--author", "alice"], ci_token) == 1
-    data = json.loads(capsys.readouterr().out)
+    captured = capsys.readouterr()
+    data = json.loads(captured.out)
     assert data["blocked"] is True and "components" not in data["files"][0]
     saved = data["saved_report"]
     assert saved["review_type"] == "dependency-scan"
     report = services.get_report(saved["report_id"])
     assert (report.author, report.submitted_by) == ("alice", "jenkins")
+    # A report without a branch is shown on every branch: deprecated
+    assert report.branch is None and "without --branch is deprecated" in captured.err
+
+    # The branch of the pipeline is read from its CI/CD variables
+    monkeypatch.setenv("GITHUB_REF", "refs/heads/feat/x")
+    assert run(controller, monkeypatch, argv, ci_token) == 1
+    captured = capsys.readouterr()
+    report = services.get_report(json.loads(captured.out)["saved_report"]["report_id"])
+    assert report.branch == "feat/x" and "read from GITHUB_REF" in captured.err
+    assert "deprecated" not in captured.err
 
     assert run(controller, monkeypatch, [*argv, "--author", "a" * 201], ci_token) == 2
     assert "(422)" in capsys.readouterr().err

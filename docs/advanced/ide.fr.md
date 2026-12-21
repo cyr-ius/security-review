@@ -22,15 +22,46 @@ La réponse porte `serverInfo` avec la version du client.
 
 ## Ce qu'il offre
 
-- `textDocument/publishDiagnostics` : les findings ouverts de la branche courante (source
-  `secreview`), le scan du fichier enregistré (`secreview (scan)`) et le texte caché
+- `textDocument/publishDiagnostics` : les findings ouverts de la branche courante, de sa branche de
+  base et des rapports sans branche (source `secreview` ; chaque message se termine par
+  `Report of branch <nom>`, suivi de `(inherited)` pour une autre branche, ou `Report without branch`), le scan du fichier enregistré (`secreview (scan)`) et le texte caché
   (`secreview (ai)`).
 - Commandes (`workspace/executeCommand`) : `secreview.refresh`, `secreview.scanFile`,
   `secreview.openFinding`, `secreview.signIn`, `secreview.signOut`.
-- Notification `secreview/status` : projet, branche, branche affichée, nombre de findings, gate,
+- Notification `secreview/status` : projet, branche, branche affichée, branche de base
+  (`baseBranch`) et la façon dont elle a été choisie (`baseSource` : `auto` ou `setting`), nombre de
+  findings, de findings hérités (`inheritedFindings`), de ceux probablement corrigés sur la branche
+  (`fixedOnBranch`) et de findings ouverts des autres branches écartés (`hiddenFindings`), gate,
   authentification et dernière erreur, pour la barre d'état.
 - Requête `secreview/storeSecret` : le serveur demande à l'éditeur de garder le jeton de
   rafraîchissement dans son coffre.
+
+## Findings affichés
+
+- La branche courante, avec les rapports enregistrés **sans branche** (par exemple
+  `scan-deps --save` sans `--branch`) : ils comptent aussi dans la gate, comme dans le pipeline.
+- **Plus les findings hérités de sa branche de base**, la branche dont elle est partie, que la
+  branche courante ait déjà des rapports qui lui soient propres ou non : un développeur qui
+  travaille sur sa propre branche continue de voir les problèmes du code dont il est parti. Ils sont
+  fusionnés problème par problème : un problème de la branche de base signalé de nouveau sur une
+  troisième branche reste affiché, une seule fois. Ils comptent dans la gate de l'éditeur, comme ils
+  compteront après la fusion.
+- La branche de base est le premier candidat de `fallbackBranch` qui a des rapports. Sans ce
+  réglage (par défaut), elle est trouvée dans l'historique git parmi les branches des rapports
+  (`GET /api/v1/ide/branches`) : celle dont le dernier rapport manque le moins de commits de `HEAD`,
+  puis la plus proche. Git compare le commit de ce rapport quand le clone l'a, sinon la pointe de
+  `origin/<branche>` ; un clone superficiel peut n'en trouver aucune : renseignez alors
+  `fallbackBranch`. Avec un jeton `ci`, la branche par défaut du dépôt (`origin/HEAD`) quand elle a
+  des rapports.
+- Un finding hérité trouvé par un scan (`scan-code`, `scan-deps`) dont un scan plus récent de la
+  branche courante a couvert le fichier sans le retrouver est **probablement corrigé** sur la
+  branche : il est affiché comme indice (`Not found again by the scan of <branche>`), et le serveur
+  le compte dans `fixedOnBranch`. Il reste ouvert, et dans la gate, jusqu'à ce qu'une personne le
+  trie : proposez-le comme `fixed`.
+- Sur un HEAD détaché (rebase en cours, tag extrait), les findings de la branche de base, sinon les
+  rapports sans branche seuls ; jamais toutes les branches mélangées.
+- Les findings des autres branches ne sont pas affichés : leur nombre est donné par
+  `hiddenFindings`, et l'éditeur peut l'afficher à côté de la branche.
 
 Le contrat complet est dans la [note de conception](../contributing/ide-integration.md).
 
