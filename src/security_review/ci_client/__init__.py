@@ -1772,11 +1772,18 @@ def main(argv: list[str] | None = None, fetch: Fetch | None = None) -> int:
                 if not args.new_only:
                     raise ValueError("--diff-aware needs --new-only")
                 if args.branch_mode:
-                    if branches.get("base_branch"):
-                        raise ValueError("--branch-mode is for standalone branches, not pull requests")
-                    branch = str(branches["branch"])
-                    base_commit, head_commit, changed_ranges = diff_aware_context("HEAD^")
-                    base_branch = branch
+                    if args.base_branch:
+                        base_branch = args.base_branch
+                        base_commit, head_commit, changed_ranges = diff_aware_context(base_branch)
+                    else:
+                        if branches.get("base_branch"):
+                            raise ValueError(
+                                "--branch-mode cannot infer a reference from pull-request variables; "
+                                "give --base-branch explicitly or run on a standalone branch"
+                            )
+                        branch = str(branches["branch"])
+                        base_commit, head_commit, changed_ranges = diff_aware_context("HEAD^")
+                        base_branch = branch
                 else:
                     if not branches.get("base_branch"):
                         raise ValueError(
