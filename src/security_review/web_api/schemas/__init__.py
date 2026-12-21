@@ -126,6 +126,11 @@ from .policies import (  # noqa: F401
     SecurityPolicy,
     SecurityPolicyWrite,
 )
+from .new_code import (  # noqa: F401
+    ChangedRangeInput,
+    DiffAwareGateRequest,
+    DiffAwareGateResult,
+)
 from .rules import (  # noqa: F401
     ChecklistCatalog,
     ChecklistItemWrite,
