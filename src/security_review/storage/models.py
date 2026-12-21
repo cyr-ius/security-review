@@ -500,6 +500,17 @@ class SecurityReportBase(SQLModel):
 class SecurityReport(SecurityReportBase, table=True):
     """Report table: one security review."""
 
+    __table_args__ = (
+        Index(
+            "ix_securityreport_snapshot_lookup",
+            "project",
+            "branch",
+            "commit_sha",
+            "review_type",
+            "created_at",
+        ),
+    )
+
     id: int | None = Field(default=None, primary_key=True)
     risk_level: Severity = Field(index=True)
     created_at: datetime = Field(default_factory=utcnow, index=True)
