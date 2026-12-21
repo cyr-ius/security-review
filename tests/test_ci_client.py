@@ -85,7 +85,6 @@ def run(client: TestClient, monkeypatch, argv: list[str], token: str | None) -> 
     return ci_client.main([*argv, "--url", URL], fetch=fetch_from(client))
 
 
-
 def test_branch_mode_uses_first_parent_and_requests_overall_gate(monkeypatch):
     """Standalone branch mode compares HEAD to HEAD^ and asks the Controller for both scopes."""
     import json
