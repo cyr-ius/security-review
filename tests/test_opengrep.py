@@ -423,9 +423,7 @@ def test_interfile_taint_evidence_classifies_a_changed_middle_file(tmp_path, mon
             ),
             (
                 "c.py",
-                "import os\n"
-                "def sink_it(command):\n"
-                "    os.system(command)\n",
+                "import os\ndef sink_it(command):\n    os.system(command)\n",
             ),
         ]
         result = opengrep.scan_files(files, rules_dir=rules)
@@ -450,6 +448,7 @@ def test_interfile_taint_evidence_classifies_a_changed_middle_file(tmp_path, mon
     )
     assert result.classification == FindingClassification.NEW
     assert result.method == "taint_path"
+
 
 def test_the_controller_scans_with_a_copy_of_the_rules_of_the_database(
     opengrep_rules_dir, monkeypatch
