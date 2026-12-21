@@ -808,6 +808,7 @@ def test_collect_sources_rejects_a_file(tmp_path):
             ("feat/x", "GITHUB_HEAD_REF"),
         ),
         ({"GITHUB_HEAD_REF": "", "GITHUB_REF": "refs/heads/main"}, ("main", "GITHUB_REF")),
+        ({"CI_MERGE_REQUEST_SOURCE_BRANCH_NAME": "feature/gitlab"}, ("feature/gitlab", "CI_MERGE_REQUEST_SOURCE_BRANCH_NAME")),
         ({"CI_COMMIT_BRANCH": "dev"}, ("dev", "CI_COMMIT_BRANCH")),
         # A tag names no branch
         ({"GITHUB_REF": "refs/tags/v1.0.0"}, None),
@@ -815,6 +816,22 @@ def test_collect_sources_rejects_a_file(tmp_path):
 )
 def test_detect_branch_reads_the_ci_variables(environ, expected):
     assert ci_client.detect_branch(environ) == expected
+
+
+@pytest.mark.parametrize(
+    ("environ", "expected"),
+    [
+        ({"GITHUB_BASE_REF": "main"}, ("main", "GITHUB_BASE_REF")),
+        (
+            {"CI_MERGE_REQUEST_TARGET_BRANCH_NAME": "develop"},
+            ("develop", "CI_MERGE_REQUEST_TARGET_BRANCH_NAME"),
+        ),
+        # A branch pipeline has no merge-request target.
+        ({"CI_COMMIT_BRANCH": "develop"}, None),
+    ],
+)
+def test_detect_base_branch_reads_the_ci_variables(environ, expected):
+    assert ci_client.detect_branch(environ, variables=ci_client.BASE_BRANCH_VARIABLES) == expected
 
 
 def git(root, *args: str) -> None:
