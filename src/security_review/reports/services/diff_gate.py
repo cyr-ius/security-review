@@ -16,7 +16,6 @@ from ...storage.models import (
     utcnow,
 )
 from .. import new_code, policies
-from .core import NotFoundError
 
 def evaluate_diff_aware_gate(
     project: str,
