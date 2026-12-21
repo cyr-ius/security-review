@@ -83,10 +83,32 @@ def evaluate_diff_aware_gate(
             for row in base_rows
             if row.fingerprint
         ]
+        open_rows = [
+            row
+            for row in head_rows
+            if effective_status(row.status, row.status_expires_at) == FindingStatus.OPEN
+        ]
+        rows_with_fingerprints = [row for row in open_rows if row.fingerprint]
+        head_items = [
+            new_code.FindingSnapshot(
+                fingerprint=row.fingerprint or "",
+                file_path=row.file_path,
+                line_start=row.line_start,
+                analysis_evidence=row.analysis_evidence,
+            )
+            for row in rows_with_fingerprints
+        ]
+        results = new_code.classify_findings(
+            head_items,
+            base_items,
+            ranges,
+            base_complete=base_complete,
+        )
+        result_by_id = {
+            row.id: result for row, result in zip(rows_with_fingerprints, results, strict=True)
+        }
         classified: list[tuple[Finding, new_code.ClassificationResult]] = []
-        for row in head_rows:
-            if effective_status(row.status, row.status_expires_at) != FindingStatus.OPEN:
-                continue
+        for row in open_rows:
             if not row.fingerprint:
                 result = new_code.ClassificationResult(
                     new_code.FindingClassification.INDETERMINATE,
@@ -94,23 +116,13 @@ def evaluate_diff_aware_gate(
                     "The finding has no stable fingerprint.",
                 )
             else:
-                result = new_code.classify_finding(
-                    new_code.FindingSnapshot(
-                        fingerprint=row.fingerprint,
-                        file_path=row.file_path,
-                        line_start=row.line_start,
-                        analysis_evidence=row.analysis_evidence,
-                    ),
-                    base_items,
-                    ranges,
-                    base_complete=base_complete,
+                result = result_by_id[row.id]
+            if not head_complete:
+                result = new_code.ClassificationResult(
+                    new_code.FindingClassification.INDETERMINATE,
+                    "incomplete_head",
+                    "The head codebase scan is missing or incomplete.",
                 )
-                if not head_complete:
-                    result = new_code.ClassificationResult(
-                        new_code.FindingClassification.INDETERMINATE,
-                        "incomplete_head",
-                        "The head codebase scan is missing or incomplete.",
-                    )
             classified.append((row, result))
 
         included = [
