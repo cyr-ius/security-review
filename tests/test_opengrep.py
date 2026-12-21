@@ -355,6 +355,97 @@ def test_scan_files_reports_the_rule_id_without_the_rules_directory(tmp_path, mo
     ]
 
 
+
+@pytest.mark.skipif(shutil.which("opengrep") is None, reason="OpenGrep is not installed")
+def test_interfile_taint_evidence_classifies_a_changed_middle_file(tmp_path, monkeypatch):
+    """A real three-module taint path becomes new when only its middle module changes."""
+    from security_review.reports.new_code import (
+        ChangedRange,
+        FindingClassification,
+        FindingSnapshot,
+        classify_finding,
+    )
+
+    rules = tmp_path / "rules"
+    rules.mkdir()
+    bundled = opengrep_rule_store.BUNDLED_DIR / "python" / "secreview.python.taint-sql.yaml"
+    (rules / bundled.name).write_text(bundled.read_text(encoding="utf-8"), encoding="utf-8")
+    settings = SimpleNamespace(
+        opengrep_enabled=True,
+        opengrep_binary="opengrep",
+        opengrep_rules_dir=str(rules),
+        opengrep_timeout_seconds=120,
+        opengrep_max_concurrent_scans=1,
+        opengrep_max_concurrent_fragment_scans=1,
+        opengrep_fragment_max_memory_mb=0,
+        opengrep_jobs=1,
+        opengrep_max_memory_mb=0,
+        opengrep_taint_intrafile=True,
+        opengrep_interfile=True,
+        opengrep_interfile_depth=4,
+        opengrep_interfile_timeout_seconds=60,
+    )
+    monkeypatch.setattr(opengrep, "get_settings", lambda: settings)
+
+    def scan(intermediate: str) -> dict:
+        files = [
+            (
+                "app/views.py",
+                "from flask import request\\n"
+                "from service import lookup\\n"
+                "def users():\\n"
+                "    return lookup(request.args['name'])\\n",
+            ),
+            (
+                "app/service.py",
+                "from db import execute\\n"
+                "def lookup(name):\\n"
+                f"    value = {intermediate}\\n"
+                "    return execute(value)\\n",
+            ),
+            (
+                "app/db.py",
+                "def execute(name):\\n"
+                '    get_cursor().execute("SELECT * FROM users WHERE name = \'" + name + "\'")\\n',
+            ),
+        ]
+        result = opengrep.scan_files(files, rules_dir=rules)
+        assert "app/db.py" in result, "OpenGrep did not follow the taint path across all modules"
+        assert len(result["app/db.py"]) == 1
+        evidence = result["app/db.py"][0].get("analysis_evidence")
+        assert evidence is not None, "OpenGrep did not return a persisted dataflow trace"
+        return {"finding": result["app/db.py"][0], "evidence": evidence}
+
+    base = scan("name")
+    head = scan("name.strip()")
+
+    trace = head["evidence"]["trace"]
+    assert any(node["path"] == "app/views.py" and node["role"] == "source" for node in trace)
+    assert any(
+        node["path"] == "app/service.py" and node["role"] == "intermediate" for node in trace
+    )
+    assert any(node["path"] == "app/db.py" and node["role"] == "sink" for node in trace)
+
+    result = classify_finding(
+        FindingSnapshot(
+            "same-finding",
+            "app/db.py",
+            head["finding"]["line"],
+            head["evidence"],
+        ),
+        [
+            FindingSnapshot(
+                "same-finding",
+                "app/db.py",
+                base["finding"]["line"],
+                base["evidence"],
+            )
+        ],
+        [ChangedRange("app/service.py", 3, 3)],
+    )
+    assert result.classification == FindingClassification.NEW
+    assert result.method == "taint_path"
+
 def test_the_controller_scans_with_a_copy_of_the_rules_of_the_database(
     opengrep_rules_dir, monkeypatch
 ):
