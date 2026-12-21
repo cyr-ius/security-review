@@ -1220,7 +1220,11 @@ export interface NewCodeEvaluation {
     reason: string;
     file_path: string | null;
     line_start: number | null;
-    analysis_evidence: { schema_version: number; engine: string; trace: NewCodeTraceLocation[] } | null;
+    analysis_evidence: {
+      schema_version: number;
+      engine: string;
+      trace: NewCodeTraceLocation[];
+    } | null;
   }[];
   created_at: string;
 }
