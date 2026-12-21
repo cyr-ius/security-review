@@ -55,7 +55,7 @@ curl -H "Authorization: Bearer $ADMIN_TOKEN" -o security-review-skill.zip \
 2. Set `SECREVIEW_CONTROLLER_URL` and a personal `ci` token in `SECREVIEW_CI_TOKEN` in the
    environment of the agent ([tokens](../usage/tokens.md#personal-mcp-and-ci-tokens)). Without
    them, the agent reviews without the scans and says so in its report.
-3. Ask the agent for a security review: it scans with `scripts/secreview-ci.sh scan-code` and
+3. Ask the agent for a security review: it scans with `scripts/secreview-ci.sh scan-codebase` and
    `scan-deps`, walks through the checklists, writes its report in `SECURITY_REPORT.md` and
    records it ([Recording the review](#recording-the-review)).
 

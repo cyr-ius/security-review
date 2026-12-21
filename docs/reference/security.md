@@ -120,7 +120,7 @@
   page), audited and stored in the database,
   `scan_code` sends its fragment to the Controller server with the token of the agent, to that URL
   only, without proxy nor redirect, answer bounded, token never logged (see
-  [fragment scans](../review/analysis/opengrep.md#fragment-scans-scan_code)); `start_codebase_scan`
+  [fragment scans](../review/analysis/opengrep.md#fragment-scans-scan_code)); `scan_codebase`
   asks the same way for a scan ticket (`POST /api/v1/scan/tickets`). An `mcp` token reaches
   these two routes only, and the scan route answers `404` while the delegation is off. The Controller server only downloads the OSV advisories if an administrator enables it
   (`SECREVIEW_OSV_AUTO_UPDATE`, the **OSV database** page, audited, or `advisories update`): only from `SECREVIEW_OSV_URL` over
@@ -202,7 +202,7 @@
   severity of the report (lowering a finding goes through a risk acceptance).
 - **Protected permissions**: `users.manage` (who holds which permission) and `settings.manage`
   (among others, the address of the Controller server to which the MCP servers send the tokens
-  of the agents and from which `start_codebase_scan` installs `security-review-ci`) are given
+  of the agents and from which `scan_codebase` installs `security-review-ci`) are given
   and taken away by an administrator only. A holder of `users.manage` who is not an
   administrator can neither change a role or an OIDC mapping that gives one of them, nor the
   OIDC settings, nor the account or the password of a holder of one: `403` and an
@@ -315,7 +315,7 @@
   memory only (a warning is logged): sessions end at restart.
 - **No disk access on the MCP side**: `scan_code` only works on the given content; the server
   reads no file from the disk, which avoids path traversals. For the whole repository scan,
-  the pipeline client (`security-review-ci scan-code`), run by the operator on a folder they
+  the pipeline client (`security-review-ci scan-codebase`), run by the operator on a folder they
   choose, reads the files without following symbolic links (nor a linked directory: a file
   outside that folder is never read) and sends their content to the
   Controller server, which scans it without reading its own disk.
@@ -330,7 +330,7 @@
   report`) stores a review with the checks of a scan that saves: a `ci` or `admin` token, never
   a web session nor a scan ticket, a personal token only on the projects of `reports.write` of
   its user (who is the author), and the bounds and secret masking of `save_security_report`.
-- **Scan tickets** (`start_codebase_scan`, needs the delegation of `scan_code`): the Controller
+- **Scan tickets** (`scan_codebase`, needs the delegation of `scan_code`): the Controller
   server issues a ticket only to an `mcp` or `admin` token that may save reports on the project
   (`reports.write`), at most 20 valid ones per token. Only its SHA-256 digest is stored; it
   reaches the code scan and the dependency scan of its project only, **once each** (only the scan
@@ -342,7 +342,7 @@
   `reports.write`, invalidates it). The ticket passes through the context of the model, which
   copies it into the command, and gives it to `security-review-ci` on stdin, never as an
   argument. Every issue is audited (`scan_ticket.issued`). See
-  [scan started by the agent](../review/analysis/code-scan.md#scan-started-by-the-agent-start_codebase_scan).
+  [scan started by the agent](../review/analysis/scan-codebase.md#scan-started-by-the-agent-scan_codebase).
 - **Request bodies of the Controller server**: every body is bounded before it is parsed, `413`
   beyond: 512 KiB for the JSON routes, public ones included (login, SSO), 8 MiB for the
   pack imports and `SECREVIEW_MAX_SCAN_REQUEST_MB` for the pipeline scans. The declared

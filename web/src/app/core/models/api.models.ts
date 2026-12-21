@@ -99,7 +99,7 @@ export type ReviewType =
   | 'configuration-review'
   | 'dependency-review'
   | 'codebase-review'
-  | 'code-scan'
+  | 'scan-codebase'
   | 'dependency-scan'
   | 'other';
 
@@ -109,7 +109,7 @@ export const REVIEW_TYPES: readonly ReviewType[] = [
   'configuration-review',
   'dependency-review',
   'codebase-review',
-  'code-scan',
+  'scan-codebase',
   'dependency-scan',
   'other',
 ];
@@ -1576,7 +1576,7 @@ export interface ControllerScans {
 
 /**
  * The most requests run at once since the previous heartbeat, by family: code scans
- * (scan_code, start_codebase_scan), dependency scans, reports and triage, reads (the other
+ * (scan_code, scan_codebase), dependency scans, reports and triage, reads (the other
  * tools, the prompts and the resources), and the scans sent by security-review-ci (Controller
  * server only).
  */

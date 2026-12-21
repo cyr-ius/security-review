@@ -84,7 +84,7 @@ sa politique [surchargée pour lui seul](../usage/projects.md#politique-de-secur
 jugent alors sa gate et fixent ses findings à corriger.
 
 La gate et le verdict des scans de pipeline appliquent la politique : `security-review-ci gate`,
-`scan-code` et `scan-deps`, l'outil MCP `check_project_gate` et les éditeurs
+`scan-codebase` et `scan-deps`, l'outil MCP `check_project_gate` et les éditeurs
 ([détail](gate.md#reponse-de-la-gate)). Le code de sortie reste `0` (passe), `1` (bloqué) ou `2`
 (erreur).
 

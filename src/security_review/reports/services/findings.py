@@ -394,7 +394,7 @@ MAX_PROJECT_BRANCHES = 100
 MAX_BRANCH_RESCANS = 50
 # Reports of the scanners: a later scan of the same kind that covered the file and did not
 # report the issue tells that the issue is gone from the branch (an agent review may skip it)
-_RESCAN_TYPES = (ReviewType.CODE_SCAN, ReviewType.DEPENDENCY_SCAN)
+_RESCAN_TYPES = (ReviewType.SCAN_CODEBASE, ReviewType.DEPENDENCY_SCAN)
 
 
 def list_project_branches(project: str, limit: int = MAX_PROJECT_BRANCHES) -> list[dict]:

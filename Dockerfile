@@ -149,16 +149,5 @@ COPY --chmod=0755 scripts/docker-entrypoint.sh /usr/local/bin/docker-entrypoint
 ENTRYPOINT ["docker-entrypoint"]
 CMD ["mcp"]
 
-# ---------------------------------------------------------------------------
-# DEPRECATED(remove-in=15.0.0): "-opengrep" tags (target "opengrep"), until the next major version: the same image
-# with OpenGrep enabled, as the former variant that alone shipped it. Same layers, nothing more
-# to store or pull.
-# ---------------------------------------------------------------------------
-FROM runtime AS opengrep
-
-ENV SECREVIEW_OPENGREP_ENABLED=true
-
-# ---------------------------------------------------------------------------
-# Default image (last stage): OpenGrep shipped, disabled
-# ---------------------------------------------------------------------------
+# Default image: OpenGrep shipped, disabled by default.
 FROM runtime

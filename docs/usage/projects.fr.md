@@ -150,7 +150,7 @@ infobulle l'explique.
 Au début de sa revue suivante, `request_project` prévient l'agent (`save_security_report` aussi, pour un agent qui n'a pas appelé `request_project`), qui propose au développeur le
 prompt `codebase-review` une fois sa tâche terminée. Seule une revue complète passée par le
 serveur Controller satisfait la demande : un rapport `codebase-review` lié (`review_group`) au
-scan de code de [`start_codebase_scan`](../review/analysis/code-scan.md), lancé après la demande (un rapport qui réutilise le `review_group` d'une revue plus ancienne ne compte pas). C'est un rappel : le
+scan de code de [`scan_codebase`](../review/analysis/scan-codebase.md), lancé après la demande (un rapport qui réutilise le `review_group` d'une revue plus ancienne ne compte pas). C'est un rappel : le
 [gate](../review/gate.md) n'en dépend pas.
 
 ## Points d'attention

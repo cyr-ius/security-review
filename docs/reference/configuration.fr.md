@@ -59,7 +59,6 @@ Lues par `security-review-mcp` uniquement.
 | `SECREVIEW_FIX_MIN_SEVERITY` | — | Sévérité minimale des [findings à corriger](prompts-tools.md#findings-a-corriger) dans le code après une revue (`critical`, `high`, `medium`, `low`, `info`), donnée par les prompts de revue, `get_review_checklist` et `scan_code` quand l'argument `fix_min_severity` est absent ; vide : aucune consigne. Ne s'applique qu'aux projets sans [politique de sécurité](../review/policies.md#findings-a-corriger) (avec une politique par défaut : jamais), pour lesquels elle est aussi la plus petite sévérité qui fait échouer la [gate](../review/gate.md) (`high` si vide). Définie (même vide), elle est prioritaire sur la sévérité choisie dans la page [**Politiques de sécurité**](../usage/index.md#pages) |
 | `SECREVIEW_MAX_CONTENT_CHARS` | `200000` | Taille maximale du contenu passé à `scan_code`, et de chaque texte d'un rapport (`summary`, `scope`, `description`, `evidence`, `recommendation`) |
 | `SECREVIEW_MAX_MCP_REQUEST_MB` | `16` | Taille maximale d'une requête d'un client MCP authentifié sur `/mcp` (`413` au-delà) ; un client sans jeton, dirigé vers le serveur d'enrôlement, est borné à 64 Kio |
-| `SECREVIEW_MCP_SCAN_CONTROLLER_URL` | — | Obsolète : définissez plutôt [`SECREVIEW_SCANCODE_DELEGATED`](#interface-web-et-sessions) sur le serveur Controller. Encore lue, avec un avertissement : URL racine du serveur Controller à qui `scan_code` délègue son scan ; prioritaire sur la délégation enregistrée par le serveur Controller. Le serveur Controller ne répond que si sa propre délégation est activée (`SECREVIEW_SCANCODE_DELEGATED` ou l'interface web) : sinon, `scan_code` revient aux règles du serveur MCP |
 | `SECREVIEW_MCP_SCAN_TIMEOUT_SECONDS` | `120` | Durée maximale d'un scan délégué, OpenGrep compris (1 à 7200) ; au-delà, `scan_code` scanne avec les règles du serveur MCP |
 | `SECREVIEW_MCP_SCAN_BUSY_RETRIES` | `2` | Nombre de nouveaux envois d'un scan délégué tant que tous les créneaux OpenGrep des fragments du serveur Controller sont pris (`503` avec `Retry-After`), de 0 à 10 ; `0` : `scan_code` scanne aussitôt avec les règles du serveur MCP |
 | `SECREVIEW_MCP_SCAN_BUSY_WAIT_SECONDS` | `3` | Attente en secondes avant chacun de ces envois (0 à 60), plus courte quand `Retry-After` demande moins |
@@ -76,7 +75,7 @@ Lues par `security-review-controller` uniquement.
 | `SECREVIEW_SECRET_KEY` | — | Secret de signature des sessions de l'interface web (comptes et OIDC), 32 caractères au moins, identique sur toutes les répliques ; non défini : un secret aléatoire à chaque démarrage (les sessions se terminent au redémarrage) |
 | `SECREVIEW_PUBLIC_URL` | — | URL publique racine du serveur Controller (`https://…`, sans `/ui`), souvent la même adresse que `SECREVIEW_CONTROLLER_URL` de [`security-review-ci`](#clients). Recopiée en base à chaque démarrage ; le serveur MCP l'y lit (il ignore sa propre variable) et donne l'adresse de l'interface web (`/ui`) aux clients sans jeton valide (instructions et prompts du serveur d'enrôlement, `401` de `/mcp`), pour que l'utilisateur sache où se connecter et créer un jeton MCP personnel ; les connecteurs l'utilisent pour leurs liens. Non définie, elle se règle dans la page [**Général**](../usage/index.md#pages) ; sans aucune des deux, aucun lien n'est donné. `SECREVIEW_CONTROLLER_URL`, son ancien nom, est encore lu par le serveur Controller quand elle n'est pas définie, avec un avertissement |
 | `SECREVIEW_SCANCODE_DELEGATED` | — | [Délégation de `scan_code`](../review/analysis/opengrep.md#scans-de-fragments-scan_code) du serveur MCP au serveur Controller, avec le jeton de l'agent, pour appliquer aussi ses règles et ses règles OpenGrep : `true` vers l'URL publique (`SECREVIEW_PUBLIC_URL`, obligatoire), une URL racine vers cette adresse vue du serveur MCP (`http://controller:8080` dans Compose), `false` désactivée. Recopiée en base à chaque démarrage, où le serveur MCP la lit (il n'a besoin d'aucune variable) ; définie, la page **Activité** ne peut pas la changer, et retirer une variable qui donnait une adresse désactive la délégation. Non définie : l'interrupteur de la page **Activité** décide (désactivée par défaut, aucune connexion sortante du serveur MCP) |
-| `SECREVIEW_SCAN_TICKET_TTL_SECONDS` | `600` | Durée de validité du ticket à usage unique que [`start_codebase_scan`](../review/analysis/code-scan.md#scan-lance-par-lagent-start_codebase_scan) donne à l'agent pour `security-review-ci` (60 à 3600) |
+| `SECREVIEW_SCAN_TICKET_TTL_SECONDS` | `600` | Durée de validité du ticket à usage unique que [`scan_codebase`](../review/analysis/scan-codebase.md#scan-lance-par-lagent-scan_codebase) donne à l'agent pour `security-review-ci` (60 à 3600) |
 | `SECREVIEW_SESSION_HOURS` | `8` | Durée d'une session de l'interface web (1 à 24 heures) |
 | `SECREVIEW_WEB_UI` | `true` | Sert l'[interface web](../usage/index.md) sur `/ui` ; à `false`, seulement l'API REST |
 | `SECREVIEW_WEB_UI_DIR` | — | Dossier d'une autre build de l'interface web |
@@ -183,17 +182,17 @@ Lues par `security-review-controller` uniquement.
 
 | Variable | Défaut | Rôle |
 |---|---|---|
-| `SECREVIEW_MAX_SCAN_REQUEST_MB` | `64` | Taille maximale d'une requête de [`security-review-ci scan-code` ou `scan-deps`](../review/analysis/code-scan.md#limites-du-serveur-controller) (`413` au-delà) |
+| `SECREVIEW_MAX_SCAN_REQUEST_MB` | `64` | Taille maximale d'une requête de [`security-review-ci scan-codebase` ou `scan-deps`](../review/analysis/scan-codebase.md#limites-du-serveur-controller) (`413` au-delà) |
 | `SECREVIEW_MAX_SCAN_FILES` | `10000` | Nombre maximal de fichiers d'une requête de scan (`422` au-delà) |
-| `SECREVIEW_MAX_SCAN_FILE_CHARS` | `1048576` | Taille au-delà de laquelle un fichier envoyé par `scan-code` n'est pas scanné (signalé comme ignoré) |
+| `SECREVIEW_MAX_SCAN_FILE_CHARS` | `1048576` | Taille au-delà de laquelle un fichier envoyé par `scan-codebase` n'est pas scanné (signalé comme ignoré) |
 
 ### Moteur OpenGrep
 
-Moteur du serveur Controller pour `scan-code`, désactivé par défaut et ignoré tant qu'aucune règle n'est installée (binaire fourni dans l'image Docker), voir [OpenGrep](../review/analysis/opengrep.md).
+Moteur du serveur Controller pour `scan-codebase`, désactivé par défaut et ignoré tant qu'aucune règle n'est installée (binaire fourni dans l'image Docker), voir [OpenGrep](../review/analysis/opengrep.md).
 
 | Variable | Défaut | Rôle |
 |---|---|---|
-| `SECREVIEW_OPENGREP_ENABLED` | `false` | Lance aussi OpenGrep sur les fichiers de `scan-code` |
+| `SECREVIEW_OPENGREP_ENABLED` | `false` | Lance aussi OpenGrep sur les fichiers de `scan-codebase` |
 | `SECREVIEW_OPENGREP_BINARY` | `/usr/local/bin/opengrep` | Exécutable OpenGrep |
 | `SECREVIEW_OPENGREP_RULES_DIR` | `/var/lib/secreview/rules/opengrep` | Répertoire de travail où le serveur Controller et les moteurs de scan copient pour OpenGrep les règles OpenGrep de la base (un cache : un `emptyDir` suffit, jamais partagé entre réplicas) ; les fichiers de règles laissés là par une version précédente sont importés une fois en base |
 | `SECREVIEW_OPENGREP_TIMEOUT_SECONDS` | `600` | Durée maximale d'un scan (1 à 7200) |
@@ -246,7 +245,7 @@ Lues par le client de pipeline `security-review-ci` (`SECREVIEW_CI_TOKEN` jamais
 
 | Variable | Défaut | Rôle |
 |---|---|---|
-| `SECREVIEW_CI_TOKEN` | — | Jeton Bearer envoyé par [`security-review-ci`](../advanced/architecture/ci.md) au serveur Controller (jeton `ci`, personnel ou non) ; jamais utilisé par les serveurs. `SECREVIEW_TOKEN`, son ancien nom, est encore lu s'il n'est pas défini, avec un avertissement |
+| `SECREVIEW_CI_TOKEN` | — | Jeton Bearer envoyé par [`security-review-ci`](../advanced/architecture/ci.md) au serveur Controller (jeton `ci`, personnel ou non) ; jamais utilisé par les serveurs |
 | `SECREVIEW_CONTROLLER_URL` | — | URL du serveur Controller utilisée par [`security-review-ci`](../advanced/architecture/ci.md) (valeur par défaut de `--url`) ; lue dans l'environnement uniquement, jamais dans `.env`. Le serveur Controller a sa propre variable pour [son URL publique](#interface-web-et-sessions), `SECREVIEW_PUBLIC_URL` |
 
 Les jetons Bearer ne se configurent pas par variable : ils sont stockés en base et gérés avec

@@ -8,9 +8,7 @@ To understand when the rules, the checklists and the standards apply, and how to
 | Prompt | Use | Arguments |
 |---|---|---|
 | `security-review` | General review of Python, Java, Go, C#, Rust, PHP, Ruby, Kotlin, TypeScript/Node.js or Angular code, REST APIs and configuration files (`language`: one or more languages, for example `python, angular`, or `docker`, `yaml`, `gitlab-ci`, `jenkins`, `config`) | `language`, `code`, `context`, `focus`, `branch`, `report_language`, `fix_min_severity` |
-| `api-security-review` | **Deprecated** (removed in the next major version): use `security-review` with the language of the API | `framework`, `code`, `context`, `focus`, `branch`, `report_language`, `fix_min_severity` |
-| `configuration-review` | **Deprecated** (removed in the next major version): use `security-review` with `language` `docker`, `yaml`, `gitlab-ci`, `jenkins` or `config` | `config_type`, `content`, `context`, `focus`, `branch`, `report_language`, `fix_min_severity` |
-| `codebase-review` | Review of the **whole repository** (not only a diff); [how it works and its cost](../review/analysis/code-scan.md#what-codebase-review-does) | `languages`, `scan_results`, `context`, `focus`, `branch`, `report_language`, `fix_min_severity` |
+| `codebase-review` | Review of the **whole repository** (not only a diff); [how it works and its cost](../review/analysis/scan-codebase.md#what-codebase-review-does) | `languages`, `scan_results`, `context`, `focus`, `branch`, `report_language`, `fix_min_severity` |
 | `dependency-review` | Manifests and lockfiles (supply chain) | `ecosystem`, `files`, `context`, `branch`, `report_language`, `fix_min_severity` |
 | `triage-report` | Re-qualify the findings of a stored report | `report_id`, `context`, `report_language` |
 | `development-standards` | Gives the assistant the [development standards](../review/standards.md) of its stack **before it writes code** | `technologies`, `files`, `task`, `context` |
@@ -20,10 +18,9 @@ prompt starts by calling `request_project` (the agent stops when the project is 
 requested) and ends with the instruction to call `save_security_report` once. Saving the
 report is **required**: the review is not done until the tool has returned a report id, even
 when nothing was found. For every repository security-review prompt (`security-review`,
-`api-security-review`, `configuration-review`, `dependency-review` and `codebase-review`), pass
 `branch`; if omitted, the prompt asks the user for the branch and must not save the report
 until it is available. The supplied branch is used for the report and, for a dependency scan,
-for `start_codebase_scan`. The agent does not guess or reuse metadata from another checkout.
+for `scan_codebase`. The agent does not guess or reuse metadata from another checkout.
 `development-standards` saves nothing.
 
 `security-review` also asks, for each HTTP endpoint the code exposes, who may call it, how
@@ -38,7 +35,6 @@ the other available checklists, internal domains included, for the agent to fetc
 `get_review_checklist` when they apply ([details](../review/checklists.md#checklists-in-review-prompts)).
 
 When the code, diff or workspace includes dependency files (manifests, lockfiles, SBOMs),
-`security-review`, `api-security-review` and `configuration-review` also have the agent call
 `scan_dependencies` on each complete file and walk through the `dependencies` checklist, embedded
 when the code names such a file. For a review of the dependencies alone, use `dependency-review`.
 
@@ -98,7 +94,7 @@ developer and offers to fix them once the current task is done, never without th
 |---|---|
 | `list_checklists` / `get_review_checklist` | Checklists by domain: `python`, `java`, `angular`, `node`, `go`, `csharp`, `rust`, `php`, `ruby`, `kotlin`, `terraform`, `api`, `config`, `cicd`, `dependencies` and internal domains |
 | `scan_code` | Quick line-by-line pattern scan (leads to check, **not** a full SAST; data flows are followed by OpenGrep during a scan of the codebase, or by `scan_code` when it is [delegated to the Controller server](../review/analysis/opengrep.md#fragment-scans-scan_code)). Masked excerpts, invisible characters shown as `<U+XXXX>` |
-| `start_codebase_scan` | Gives the agent the commands that have the Controller server scan the **whole repository** (`security-review-ci` run with `uvx`, single-use ticket), without the agent reading the files nor the developer creating a `ci` token; `branch` is required for every scope and is added to the returned commands; `scope` `deps` only gives the dependency scan (`dependency-review` prompt); its `review_group` links the reports of the scans and of the review; HTTP MCP server with the delegation of `scan_code` only ([scan started by the agent](../review/analysis/code-scan.md#scan-started-by-the-agent-start_codebase_scan)) |
+| `scan_codebase` | Gives the agent the commands that have the Controller server scan the **whole repository** (`security-review-ci` run with `uvx`, single-use ticket), without the agent reading the files nor the developer creating a `ci` token; `branch` is required for every scope and is added to the returned commands; `scope` `deps` only gives the dependency scan (`dependency-review` prompt); its `review_group` links the reports of the scans and of the review; HTTP MCP server with the delegation of `scan_code` only ([scan started by the agent](../review/analysis/scan-codebase.md#scan-started-by-the-agent-scan_codebase)) |
 | `save_security_report` | **Stores the report and its findings in the database**; also returns `codebase_review`, as `request_project` does, while a [full codebase review](../usage/projects.md#full-codebase-review) is still due |
 | `get_security_report` | Reads a report back (Markdown by default, or JSON) |
 | `list_security_reports` | List filtered by project / risk level / review type, with pagination |
@@ -133,7 +129,6 @@ revoked or expired gets a `401` instead, see
 
 | Item | Role |
 |---|---|
-| Prompts `security-review`, `api-security-review`, `configuration-review`, `codebase-review`, `dependency-review` | No argument; tell the user to sign in to the web interface (`SECREVIEW_PUBLIC_URL` + `/ui`), to create a personal MCP token and to add it to the host configuration, instead of running the review |
 
 The instructions it sends at connection, shown by the host, give the same steps and the
 address of the web interface, from the URL stored by the Controller server (its
@@ -183,10 +178,17 @@ prompts, tools and resources above.
   [author of a report](#author-of-a-report));
 - `checklist_results` and `scan_rules`: the coverage of the review (see
   [review coverage](#review-coverage));
-- `review_group`: the one returned by `start_codebase_scan`, which links the report to the
+- `review_group`: the one returned by `scan_codebase`, which links the report to the
   reports of its scans (see
-  [scan started by the agent](../review/analysis/code-scan.md#scan-started-by-the-agent-start_codebase_scan));
+  [scan started by the agent](../review/analysis/scan-codebase.md#scan-started-by-the-agent-scan_codebase));
 - `files_reviewed`: the files the agent read (see [review coverage](#review-coverage)).
+
+A finding that confirms a lead of `scan_code` keeps the `rule_id` and the `title` of the lead
+(the review prompts and the instructions of the server ask for it): a code finding is identified
+by its rule, file and title, so the report and the scans of the pipeline then name the same
+issue alike. A triage decision carries over to it, and the
+[gate of a pull request](../review/gate.md#judging-a-pull-request-new-findings-only) does not
+count it as new when the target branch already has it.
 
 Each field is bounded: `repository` (500 characters), `branch` (200), `commit_sha` (64),
 `reviewer` (200), and each text (`summary`, `scope`, and the `description`, `evidence` and
@@ -233,11 +235,9 @@ findings can be told apart and filtered in the [web interface](../usage/index.md
 | `review_type` | Set by |
 |---|---|
 | `security-review` | prompt `security-review` |
-| `api-security-review` | prompt `api-security-review` |
-| `configuration-review` | prompt `configuration-review` |
 | `dependency-review` | prompt `dependency-review` |
 | `codebase-review` | prompt `codebase-review` |
-| `code-scan` | `security-review-ci scan-code --save` |
+| `scan-codebase` | `security-review-ci scan-codebase --save` |
 | `dependency-scan` | `security-review-ci scan-deps --save`, `security-review-mcp scan-deps --save` |
 | `other` | any other review (manual, without a prompt) |
 

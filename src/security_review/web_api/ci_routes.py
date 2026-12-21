@@ -7,7 +7,7 @@ pipeline, scan it with the rules or the advisory database of the controller and,
 store the result as a report: they need a ``ci`` or ``admin`` token (see deps.scan_identity),
 a personal one saving only on the projects of ``reports.write`` of its user, and their body is
 bounded by http_server.BodyLimit (see body_limit) before it is parsed. A scan ticket of the MCP
-tool start_codebase_scan (see auth.scan_tickets) reaches them too, as a ``ci`` token of its
+tool scan_codebase (see auth.scan_tickets) reaches them too, as a ``ci`` token of its
 project, once each. ``/reports`` stores a whole review written by an agent without MCP (see
 clients.skill_bundle), with the checks of a scan that saves; a scan ticket never reaches it.
 """
@@ -151,7 +151,7 @@ async def ci_trend(
     return JSONResponse(Trend.model_validate(result).model_dump(mode="json"))
 
 
-# ── Scans (security-review-ci scan-code and scan-deps) ───────────────────────
+# ── Scans (security-review-ci scan-codebase and scan-deps) ───────────────────────
 
 
 @asynccontextmanager
@@ -181,7 +181,7 @@ def _verdict(findings: list, request: CodeScanRequest | DependencyScanRequest) -
 
 
 def _ticket_id(request: Request) -> str | None:
-    """Id of the scan ticket that authenticated the request (start_codebase_scan), if any: the
+    """Id of the scan ticket that authenticated the request (scan_codebase), if any: the
     review group of the report it saves."""
     return (request.scope.get("state") or {}).get("auth_ticket_id")
 
@@ -252,9 +252,9 @@ async def ci_code_scan(
     writable: WriteProjects,
     http_request: Request,
 ) -> CodeScanResult:
-    """Pattern-scan the files of a codebase sent by ``security-review-ci scan-code``.
+    """Pattern-scan the files of a codebase sent by ``security-review-ci scan-codebase``.
 
-    The matches are leads to verify. With ``save``, they are stored as a ``code-scan`` report of
+    The matches are leads to verify. With ``save``, they are stored as a ``scan-codebase`` report of
     the project (the most severe ones, up to SECREVIEW_MAX_FINDINGS_PER_REPORT); ``sarif`` also
     returns them as a SARIF 2.1.0 log. Files above SECREVIEW_MAX_SCAN_FILE_CHARS are skipped.
     """

@@ -101,7 +101,7 @@ METRICS_ROLES = frozenset({Role.METRICS, Role.ADMIN})
 # Scan of the scan_code tool, delegated by the MCP server with the token of its caller: the only
 # route of the controller an ``mcp`` token reaches (it reads and stores nothing)
 CONTENT_SCAN_PATH = "/api/v1/scan/content"
-# Ticket of a codebase scan, asked for by the MCP server (start_codebase_scan) with the token of
+# Ticket of a codebase scan, asked for by the MCP server (scan_codebase) with the token of
 # its caller: the other route of the controller an ``mcp`` token reaches
 SCAN_TICKET_PATH = "/api/v1/scan/tickets"
 # Routes of the controller an ``mcp`` token reaches
@@ -407,7 +407,7 @@ class BearerAuthMiddleware:
         A ``ci`` token only reaches the pipeline routes of the controller, a ``metrics`` token
         only its Prometheus endpoint, the access token of a scan engine only ENGINE_API_PREFIX,
         an ``mcp`` token only the scan delegated by scan_code and the tickets of
-        start_codebase_scan, the OAuth token of an editor (``ide``) only IDE_PREFIX.
+        scan_codebase, the OAuth token of an editor (``ide``) only IDE_PREFIX.
         """
         if not self.web:
             return role in MCP_ROLES

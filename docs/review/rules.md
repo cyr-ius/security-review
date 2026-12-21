@@ -1,6 +1,6 @@
 # Rules
 
-A scan rule is a pattern searched in the code by `scan_code` and `security-review-ci scan-code`:
+A scan rule is a pattern searched in the code by `scan_code` and `security-review-ci scan-codebase`:
 it gives leads that the agent confirms by reading the code. Every rule is stored in the
 **database**: every instance of the server sharing the database applies the same rules. Your
 security teams can add rules, edit the default rules and enable or disable any rule, **without
@@ -137,7 +137,7 @@ A full example is provided in `examples/rules/company.toml`.
   `default_rules.toml` file apply.
 - Patterns with nested quantifiers (`(a+)+`), too long (500 characters) or matching the empty
   string are refused. Lines longer than 2000 characters are truncated before analysis.
-- `security-review-ci scan-code` applies the rules of the database of the Controller server.
+- `security-review-ci scan-codebase` applies the rules of the database of the Controller server.
 
 !!! warning "Trusted content"
     Internal rules are **trusted** content: only the operators who have access to the database

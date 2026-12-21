@@ -183,7 +183,7 @@ correction covered by a test:
 | Django | 7 | 0 | | 27 → 96 s | 311 → 855 MiB |
 | Gitea | 5 | 1 | A lead (open redirect) | 43 → 96 s | 300 MiB → 1.9 GiB |
 
-Measured on 2026-12-20 with OpenGrep 2.2.0, on the files that `scan-code` sends for Juice Shop and
+Measured on 2026-12-20 with OpenGrep 2.2.0, on the files that `scan-codebase` sends for Juice Shop and
 Gitea (source files only). The corrected rules lose no finding of the scan without the cross-file
 analysis on the deliberately vulnerable applications, and the cross-file analysis also removes
 false positives: six open redirects on Django (URLs built by its admin), four DOM XSS on Gitea

@@ -1,6 +1,6 @@
 """Scan of source files with the active rules, then OpenGrep when it is enabled, in this process.
 
-The CPU work of a code scan (``security-review-ci scan-code``) and of a fragment of scan_code:
+The CPU work of a code scan (``security-review-ci scan-codebase``) and of a fragment of scan_code:
 the controller runs it itself, or sends it to the scan engines (see engines.backend), which run
 this same function. The caller has already detected the language and bounded the files.
 """

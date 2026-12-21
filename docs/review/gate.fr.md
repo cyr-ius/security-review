@@ -44,7 +44,7 @@ RESULT: BLOCKED (3 finding(s), policy Production)
   - …
 ```
 
-ou `RESULT: OK`. Le verdict de `scan-code` et de `scan-deps` suit la même politique.
+ou `RESULT: OK`. Le verdict de `scan-codebase` et de `scan-deps` suit la même politique.
 
 Le client, son installation, le jeton `ci` et des exemples de pipeline pour GitHub Actions,
 GitLab CI, Jenkins, Azure Pipelines, Bitbucket Pipelines et CircleCI : voir
@@ -60,7 +60,7 @@ gate prévient : `expiring_soon` compte les décisions au-dessus du seuil qui ex
 sortie d'erreur, sans changer son code de sortie. Une
 décision est reprise sur le même problème signalé par un rapport ultérieur
 ([finding signalé de nouveau](../usage/triage.md#finding-signale-de-nouveau)) : la gate du rapport
-suivant ne bloque pas sur un risque accepté, pas plus que le code de sortie de `scan-code` et
+suivant ne bloque pas sur un risque accepté, pas plus que le code de sortie de `scan-codebase` et
 `scan-deps`, avec ou sans `--save`, jusqu'à l'expiration de la décision (voir le
 [pipeline type](../advanced/architecture/ci.md#pipeline-type)).
 
@@ -71,12 +71,12 @@ request que sur les findings **qu'apporte la pull request** : un problème déj�
 branche cible ne la bloque pas, quel que soit son statut sur celle-ci.
 
 ```bash
-security-review-ci scan-code . --project portal --save
+security-review-ci scan-codebase . --project portal --save
 security-review-ci gate --project portal --new-only
 ```
 
 - La branche est `--branch`, sinon la branche source de la pull request lue dans les variables
-  de la CI/CD (comme pour `scan-code`), sinon la branche extraite par git.
+  de la CI/CD (comme pour `scan-codebase`), sinon la branche extraite par git.
 - La cible est `--base-branch`, sinon lue dans les variables de la pull request :
   `GITHUB_BASE_REF`, `CI_MERGE_REQUEST_TARGET_BRANCH_NAME`, `CHANGE_TARGET` (Jenkins),
   `SYSTEM_PULLREQUEST_TARGETBRANCH` (Azure Pipelines), `BITBUCKET_PR_DESTINATION_BRANCH`.
@@ -89,7 +89,7 @@ security-review-ci gate --project portal --new-only
 - Sans cible (un pipeline qui construit une branche, pas une pull request) ou sur la cible
   elle-même, la gate juge toute la branche, comme `--branch` : la même commande convient à tous
   les pipelines.
-- La branche cible doit avoir ses propres rapports (un `scan-code --save` dans son pipeline) :
+- La branche cible doit avoir ses propres rapports (un `scan-codebase --save` dans son pipeline) :
   sinon, tous les findings de la pull request comptent comme nouveaux.
 - `--base-branch` exige `--new-only`, et `--report-id` ne se combine ni avec `--branch` ni avec
   `--new-only` (code `2`).
@@ -117,8 +117,7 @@ security-review-ci gate --project portal --require-review \
 - Le job a besoin de l'historique de la branche pour `git merge-base` (GitHub Actions :
   `fetch-depth: 0` ; GitLab CI : `GIT_DEPTH: 0`).
 - Seuls les rapports d'un agent comptent : les prompts de revue et `security-review-ci report`
-  (`security-review`, `api-security-review`, `configuration-review`, `dependency-review`,
-  `codebase-review`). Les rapports `code-scan` et `dependency-scan` du pipeline jamais.
+  `codebase-review`). Les rapports `scan-codebase` et `dependency-scan` du pipeline jamais.
 - La réponse donne `review_required: true` et l'identifiant de la revue trouvée dans
   `review_report_id` (null : aucune, et la commande le signale sur la sortie d'erreur).
 - Un commit poussé après la revue, sans nouvelle revue, passe encore quand un commit antérieur

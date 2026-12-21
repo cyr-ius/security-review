@@ -182,7 +182,7 @@ nav:
       - Gate: review/gate.md
       - Security policies: review/policies.md
       - Analysis:
-          - Whole codebase analysis: review/analysis/code-scan.md
+          - Whole codebase analysis: review/analysis/scan-codebase.md
           - OpenGrep engine: review/analysis/opengrep.md
           - Dependency analysis: review/analysis/dependencies.md
           - Read guard for AI assistants: review/analysis/read-guard.md

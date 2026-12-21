@@ -152,7 +152,7 @@ Le fichier
 [`examples/docker/docker-compose.scan-engines.yml`](https://github.com/cyr-ius/security-review/blob/{{ release_tag }}/examples/docker/docker-compose.scan-engines.yml)
 est le déploiement complet, à lui seul : PostgreSQL, le serveur Controller, le serveur MCP et deux
 [moteurs de scan](../architecture/scan-engine.md). Les moteurs exécutent les règles et OpenGrep de
-tous les scans de code à la place du serveur Controller : ceux de `security-review-ci scan-code`
+tous les scans de code à la place du serveur Controller : ceux de `security-review-ci scan-codebase`
 et, comme `scan_code` est [délégué au serveur Controller](../../review/analysis/opengrep.md#scans-de-fragments-scan_code)
 par le réseau interne, ceux des agents. Ils utilisent les règles OpenGrep de sa base (les règles
 par défaut y sont installées à son démarrage). OpenGrep est activé sur les moteurs et sur le

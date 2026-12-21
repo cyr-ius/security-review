@@ -1,6 +1,6 @@
 # The complete deployment of security-review, ready to use: PostgreSQL, the Controller server, the
 # MCP server and two scan engines (docs/advanced/architecture/scan-engine.md), which run the rules
-# and OpenGrep of every code scan (security-review-ci scan-code, the scan_code tool of the
+# and OpenGrep of every code scan (security-review-ci scan-codebase, the scan_code tool of the
 # agents), so that the Controller server keeps its CPU and memory for the people and the API.
 # Download this file in an empty folder, create the .env file next to it, then start everything:
 #
@@ -79,7 +79,7 @@ services:
       # Signs the web sessions: keep the same value, or every session ends at restart
       SECREVIEW_SECRET_KEY: ${SECREVIEW_SECRET_KEY:?set SECREVIEW_SECRET_KEY in .env}
       # Public root URL of the controller, as the team reaches it: given to the agents without a
-      # token (web interface) and in the commands of start_codebase_scan (the workstation sends
+      # token (web interface) and in the commands of scan_codebase (the workstation sends
       # its files there)
       SECREVIEW_PUBLIC_URL: ${SECREVIEW_PUBLIC_URL:-http://127.0.0.1:8080}
       # Turns the engines on: they enroll with this secret, and the code scans go to them

@@ -53,7 +53,7 @@ La réponse porte `serverInfo` avec la version du client.
   `origin/<branche>` ; un clone superficiel peut n'en trouver aucune : renseignez alors
   `fallbackBranch`. Avec un jeton `ci`, la branche par défaut du dépôt (`origin/HEAD`) quand elle a
   des rapports.
-- Un finding hérité trouvé par un scan (`scan-code`, `scan-deps`) dont un scan plus récent de la
+- Un finding hérité trouvé par un scan (`scan-codebase`, `scan-deps`) dont un scan plus récent de la
   branche courante a couvert le fichier sans le retrouver est **probablement corrigé** sur la
   branche : il est affiché comme indice (`Not found again by the scan of <branche>`), et le serveur
   le compte dans `fixedOnBranch`. Il reste ouvert, et dans la gate, jusqu'à ce qu'une personne le

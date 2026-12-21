@@ -7,10 +7,10 @@ import re
 import sys
 from functools import lru_cache
 from pathlib import Path
-from typing import Literal, Self
+from typing import Literal
 from urllib.parse import urlsplit
 
-from pydantic import AliasChoices, Field, SecretStr, field_validator, model_validator
+from pydantic import AliasChoices, Field, SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 # Language name or code given to the agent (for example "French", "fr", "pt-BR"): letters,
@@ -328,10 +328,6 @@ class Settings(BaseSettings):
     # of the controller is known (it tells where to create the token); otherwise, and while the
     # OAuth login is on, a client without a token gets a 401.
     project_enrollment_ttl_days: int = Field(default=7, ge=1, le=365)
-    # DEPRECATED(remove-in=15.0.0): SECREVIEW_ENROLLMENT warning
-    # Removed: SECREVIEW_ENROLLMENT, read only to log a warning (the enrollment server now
-    # follows the public URL of the controller and project requests are always on)
-    enrollment: bool | None = None
     # Public root URL of the controller (SECREVIEW_PUBLIC_URL), e.g. https://secreview.example.com.
     # The MCP server gives the address of its web interface (/ui) to the clients without a valid
     # token (enrollment, 401), so that the user knows where to sign in and create a personal MCP
@@ -341,12 +337,6 @@ class Settings(BaseSettings):
     # Unset and not stored: no link. Settings(secreview_public_url=...) sets it (the alias only,
     # as for the proxy).
     controller_url: str | None = Field(default=None, validation_alias="secreview_public_url")
-    # Former name of SECREVIEW_PUBLIC_URL, read when that is not set (the controller logs a
-    # warning; see _legacy_controller_url). SECREVIEW_CONTROLLER_URL now only gives the
-    # controller to security-review-ci; None once SECREVIEW_PUBLIC_URL is set.
-    legacy_controller_url: str | None = Field(
-        default=None, validation_alias="secreview_controller_url"
-    )
     # Controller only: OAuth 2.1 login of the MCP clients (authorization code flow with PKCE,
     # dynamic client registration), served by the controller at the root of
     # SECREVIEW_PUBLIC_URL, its issuer. An MCP client without a token then gets a 401 that
@@ -588,8 +578,8 @@ class Settings(BaseSettings):
     opengrep_timeout_seconds: int = Field(default=600, ge=1, le=7200)
     # Scans run at the same time (503 beyond), cores and memory (MiB, 0: no limit) of one scan
     opengrep_max_concurrent_scans: int = Field(default=1, ge=1, le=64)
-    # Fragments of scan_code delegated by the MCP server (SECREVIEW_MCP_SCAN_CONTROLLER_URL) scanned
-    # with OpenGrep at the same time, in their own slots (503 beyond: the MCP server then scans
+    # Fragments of scan_code delegated by the MCP server scanned with OpenGrep at the same time,
+    # in their own slots (503 beyond: the MCP server then scans
     # with its rules); 0: the fragments are scanned with the rules only. A fragment is one small
     # file scanned in seconds: agents call scan_code on several files at once
     opengrep_max_concurrent_fragment_scans: int = Field(default=4, ge=0, le=64)
@@ -628,10 +618,6 @@ class Settings(BaseSettings):
     # controller cannot answer, scan_code scans with its own rules. Unset (default): an
     # administrator may turn it on in the web interface (General), to the public URL.
     scancode_delegated: str | None = None
-    # DEPRECATED(remove-in=15.0.0): SECREVIEW_MCP_SCAN_CONTROLLER_URL
-    # Deprecated (MCP server): former way to delegate scan_code, still read with a warning; it
-    # wins over the delegation stored by the controller. Use SECREVIEW_SCANCODE_DELEGATED.
-    mcp_scan_controller_url: str | None = None
     # Time limit of a delegated scan, OpenGrep included (seconds)
     mcp_scan_timeout_seconds: int = Field(default=120, ge=1, le=7200)
     # Delegated scan sent again while every OpenGrep fragment slot of the controller is taken
@@ -640,7 +626,7 @@ class Settings(BaseSettings):
     mcp_scan_busy_retries: int = Field(default=2, ge=0, le=10)
     mcp_scan_busy_wait_seconds: float = Field(default=3, ge=0, le=60)
     # Controller only: validity of the single-use ticket of a codebase scan (MCP tool
-    # start_codebase_scan, sent by the delegation of scan_code), with which security-review-ci
+    # scan_codebase, sent by the delegation of scan_code), with which security-review-ci
     # sends the files of the workstation to the code and dependency scans of one project
     scan_ticket_ttl_seconds: int = Field(default=600, ge=60, le=3600)
     # Controller only: networks where the enrolled scan engines may advertise their address
@@ -676,7 +662,6 @@ class Settings(BaseSettings):
         "audit_syslog_address",
         "audit_syslog_cafile",
         "controller_url",
-        "legacy_controller_url",
         "connectors_cafile",
         "mcp_url",
     )
@@ -716,27 +701,11 @@ class Settings(BaseSettings):
         Empty counts as unset (Compose passes ${SECREVIEW_PUBLIC_URL:-} when .env lacks it)."""
         return check_controller_url(value)
 
-    @model_validator(mode="after")
-    def _legacy_controller_url(self) -> Self:
-        """Read SECREVIEW_CONTROLLER_URL, the former name, when SECREVIEW_PUBLIC_URL is not set."""
-        if self.controller_url is not None:
-            self.legacy_controller_url = None
-        elif self.legacy_controller_url is not None:
-            self.legacy_controller_url = check_controller_url(self.legacy_controller_url)
-            self.controller_url = self.legacy_controller_url
-        return self
-
     @field_validator("mcp_url")
     @classmethod
     def _check_mcp_url(cls, value: str | None) -> str | None:
         """Accept an http(s) URL without credentials, query nor fragment."""
         return check_mcp_url(value)
-
-    @field_validator("mcp_scan_controller_url")
-    @classmethod
-    def _check_scan_controller_url(cls, value: str | None) -> str | None:
-        """Accept the root http(s) URL of the controller; empty counts as unset."""
-        return check_scan_controller_url(value, "SECREVIEW_MCP_SCAN_CONTROLLER_URL")
 
     @field_validator("scancode_delegated")
     @classmethod

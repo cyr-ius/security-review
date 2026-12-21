@@ -56,7 +56,7 @@ curl -H "Authorization: Bearer $ADMIN_TOKEN" -o security-review-skill.zip \
 2. Définissez `SECREVIEW_CONTROLLER_URL` et un jeton `ci` personnel dans `SECREVIEW_CI_TOKEN`
    dans l'environnement de l'agent ([jetons](../usage/tokens.md#jetons-mcp-et-ci-personnels)).
    Sans eux, l'agent fait la revue sans les scans et le signale dans son rapport.
-3. Demandez une revue de sécurité à l'agent : il scanne avec `scripts/secreview-ci.sh scan-code`
+3. Demandez une revue de sécurité à l'agent : il scanne avec `scripts/secreview-ci.sh scan-codebase`
    et `scan-deps`, parcourt les checklists, écrit son rapport dans `SECURITY_REPORT.md` et
    l'enregistre ([Enregistrer la revue](#enregistrer-la-revue)).
 

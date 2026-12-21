@@ -1,6 +1,6 @@
 """Single-use tickets of the codebase scans started by an MCP agent: ``scanticket``.
 
-The MCP tool start_codebase_scan asks the controller for a ticket that lets
+The MCP tool scan_codebase asks the controller for a ticket that lets
 ``security-review-ci`` send the files of the workstation to the scans of one project. Nothing is
 copied: the table starts empty.
 

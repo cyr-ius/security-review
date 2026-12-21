@@ -48,7 +48,7 @@ The answer carries `serverInfo` with the version of the client.
   then the closest one. Git compares the commit of that report when the clone has it, else the
   tip of `origin/<branch>`; a shallow clone may find none: set `fallbackBranch` then. With a
   `ci` token, the default branch of the repository (`origin/HEAD`) when it has reports.
-- An inherited finding found by a scan (`scan-code`, `scan-deps`) whose file a later scan of the
+- An inherited finding found by a scan (`scan-codebase`, `scan-deps`) whose file a later scan of the
   current branch covered without finding it again is **probably fixed** on the branch: it is
   shown as a hint (`Not found again by the scan of <branch>`), and the server counts it in
   `fixedOnBranch`. It stays open, and in the gate, until a person triages it: propose it as

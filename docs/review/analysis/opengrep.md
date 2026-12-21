@@ -1,7 +1,7 @@
 # OpenGrep engine
 
 The Controller server runs OpenGrep as a second static-analysis engine during a
-whole-codebase scan (`security-review-ci scan-code`). The built-in scanner remains enabled and
+whole-codebase scan (`security-review-ci scan-codebase`). The built-in scanner remains enabled and
 unchanged. On the MCP server, fragment scans (`scan_code`) only use OpenGrep when they are
 [delegated to the Controller server](#fragment-scans-scan_code).
 
@@ -30,11 +30,10 @@ public URL), the root URL of the Controller server as seen by the MCP server (fo
 **Activity** page, the **The MCP server delegates code analysis to the Controller server** switch (section **Delegation of code scans**) sends the fragments to the public address set
 on the **General** page, under **Controller server address** (the MCP server must reach it). The
 same switch gives
-[`start_codebase_scan`](code-scan.md#scan-started-by-the-agent-start_codebase_scan) its scan
+[`scan_codebase`](scan-codebase.md#scan-started-by-the-agent-scan_codebase) its scan
 ticket: while it is off, that tool is refused. It is off by default, needs a known address, applies at the next `scan_code` call, and is turned off when the address
 changes (turn it on again for the new address: the tokens never follow a changed address). Each
 change is recorded in the audit log (`mcp_scan_delegation.changed`). When the variable is set, the
-switch is locked. `SECREVIEW_MCP_SCAN_CONTROLLER_URL`, the former variable of the MCP server, is
 deprecated: still read with a warning, it takes precedence.
 
 - The token of the agent is relayed as is: an `mcp` or `admin` token reaches this route only, not the
@@ -72,7 +71,7 @@ version. With an installation from the PyPI package, install OpenGrep yourself, 
 ## Configuration
 
 The engine is disabled by default; set `SECREVIEW_OPENGREP_ENABLED=true` to turn it on. Once enabled, it only runs once at least one YAML rule is installed:
-without any rule, `scan-code` runs the built-in scanner only. Environment variables of the Controller server:
+without any rule, `scan-codebase` runs the built-in scanner only. Environment variables of the Controller server:
 
 | Variable | Default | Description |
 | --- | --- | --- |
@@ -115,7 +114,7 @@ the 200 matches kept per file.
 
 ### Cross-file analysis
 
-A codebase scan (`start_codebase_scan`, `scan-code`) follows a value from one file to another: a
+A codebase scan (`scan_codebase`, `scan-codebase`) follows a value from one file to another: a
 request parameter read in a route, passed to a service, then used in a query of the data access
 layer. The match is reported on the dangerous call, in the file where it is. A
 [`scan_code` fragment](#fragment-scans-scan_code) and the scan of a file saved in the IDE hold one
@@ -242,7 +241,7 @@ the command in the Controller server container
   number of concurrent scans and the cores and memory of a scan are enforced by the adapter (on
   timeout, OpenGrep and its workers are killed); they are not a substitute for container
   resource limits.
-- If OpenGrep is busy with other scans or unavailable, `scan-code` gets a `503` answer: retry
+- If OpenGrep is busy with other scans or unavailable, `scan-codebase` gets a `503` answer: retry
   later.
 - Do not mount application secrets or unrelated host paths into the scan workspace.
 - The controller does not execute scanned source files. It does write the received source payload

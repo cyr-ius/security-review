@@ -110,7 +110,7 @@ class ReviewType(StrEnum):
     CONFIGURATION_REVIEW = "configuration-review"
     DEPENDENCY_REVIEW = "dependency-review"
     CODEBASE_REVIEW = "codebase-review"
-    CODE_SCAN = "code-scan"
+    SCAN_CODEBASE = "scan-codebase"
     DEPENDENCY_SCAN = "dependency-scan"
     OTHER = "other"
 
@@ -449,7 +449,7 @@ class SecurityReportBase(SQLModel):
         description="Kind of review: the prompt used (security-review...) or the CLI scan",
     )
     summary: str = Field(min_length=3, description="Executive summary of the review")
-    # Reports of one codebase review: the id of the scan ticket of start_codebase_scan, stored
+    # Reports of one codebase review: the id of the scan ticket of scan_codebase, stored
     # with the scans saved with that ticket and with the review the agent saves after them
     review_group: str | None = Field(default=None, index=True, max_length=REVIEW_GROUP_CHARS)
 
@@ -656,7 +656,7 @@ class OAuthGrant(SQLModel, table=True):
 
 
 class ScanTicket(SQLModel, table=True):
-    """Single-use credential of a codebase scan, issued to the MCP agent (start_codebase_scan).
+    """Single-use credential of a codebase scan, issued to the MCP agent (scan_codebase).
 
     It lets ``security-review-ci`` send the files of the workstation to the code scan and the
     dependency scan of one project, once each, until ``expires_at`` (SHA-256 digest only, see

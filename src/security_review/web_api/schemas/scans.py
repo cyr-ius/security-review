@@ -24,7 +24,7 @@ from ...storage.project_names import ProjectName
 from .policies import PolicyRef, PolicyViolation
 from .settings import AdvisoryDatabase
 
-# ── Pipeline scans (security-review-ci scan-code and scan-deps) ─────────────
+# ── Pipeline scans (security-review-ci scan-codebase and scan-deps) ─────────────
 
 # Bound of a file path: the file_path of a finding
 MAX_SCAN_PATH_CHARS = 500
@@ -66,7 +66,7 @@ class ScanRequest(BaseModel):
 
 
 class CodeScanRequest(ScanRequest):
-    """Files of a codebase listed and read by ``security-review-ci scan-code``."""
+    """Files of a codebase listed and read by ``security-review-ci scan-codebase``."""
 
     # Scanned directory as given to the client, only shown in the scope of the report
     root: str = Field(default=".", min_length=1, max_length=MAX_SCAN_PATH_CHARS)
@@ -126,7 +126,7 @@ class ReviewReportRequest(BaseModel):
     reviewer: str | None = Field(default=None, max_length=MAX_REVIEWER_CHARS)
     scope: str | None = None
     risk_level: Severity | None = None
-    # The kinds of a review by an agent: code-scan and dependency-scan belong to the scans
+    # The kinds of a review by an agent: scan-codebase and dependency-scan belong to the scans
     review_type: Literal[
         "security-review",
         "api-security-review",
@@ -187,7 +187,7 @@ class ContentScanRequest(BaseModel):
 
 
 class ScanTicketRequest(BaseModel):
-    """Project of a codebase scan started by the MCP tool start_codebase_scan."""
+    """Project of a codebase scan started by the MCP tool scan_codebase."""
 
     project: str = Field(min_length=1, max_length=200)
     # Scans the ticket opens: both, or the code or dependency scan only

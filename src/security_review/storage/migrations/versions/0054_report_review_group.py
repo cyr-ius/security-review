@@ -1,6 +1,6 @@
 """Review group of a report: the reports of one codebase review.
 
-Adds ``securityreport.review_group``: the id of the scan ticket of start_codebase_scan, stored
+Adds ``securityreport.review_group``: the id of the scan ticket of scan_codebase, stored
 with the code and dependency scans saved with that ticket and with the review the agent saves
 after them, so that the Report page links them. Empty for the existing reports.
 

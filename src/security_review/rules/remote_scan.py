@@ -1,6 +1,5 @@
 """Scan of the scan_code tool delegated to the controller (the URL stored by the controller from
-SECREVIEW_SCANCODE_DELEGATED or the web interface, or the deprecated
-SECREVIEW_MCP_SCAN_CONTROLLER_URL).
+SECREVIEW_SCANCODE_DELEGATED or the web interface).
 
 The only outgoing connection of the MCP server, disabled by default: it sends the fragment given
 to scan_code to ``POST /api/v1/scan/content`` of the controller with the bearer token of the
@@ -11,7 +10,7 @@ reason, and scan_code then scans with its own rules. When every OpenGrep fragmen
 controller is taken (503 with Retry-After), the scan is retried a few times after a short wait
 before that.
 
-The tool start_codebase_scan goes the same way to ``POST /api/v1/scan/tickets`` to get the
+The tool scan_codebase goes the same way to ``POST /api/v1/scan/tickets`` to get the
 single-use ticket of a codebase scan (see auth.scan_tickets), which it gives to the agent.
 """
 

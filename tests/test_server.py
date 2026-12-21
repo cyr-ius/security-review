@@ -51,7 +51,7 @@ async def test_capabilities_are_exposed():
         tools = {t.name for t in (await client.list_tools()).tools}
         prompts = {p.name for p in (await client.list_prompts()).prompts}
     assert {"scan_code", "save_security_report", "get_security_report"} <= tools
-    assert {"security-review", "api-security-review", "configuration-review"} <= prompts
+    assert {"security-review", "codebase-review", "dependency-review"} <= prompts
 
 
 async def test_security_review_prompt_embeds_code_and_checklist():
@@ -97,7 +97,6 @@ async def test_security_review_prompt_embeds_code_and_checklist():
             set(),
         ),
         ("security-review", {"language": "python", "code": "x = 1"}, set(), {"SC-01"}),
-        ("api-security-review", {"code": "diff --git a/uv.lock b/uv.lock"}, {"SC-01"}, set()),
         # Configuration in security-review: config checklist, CI/CD one only for a pipeline
         (
             "security-review",
@@ -106,9 +105,8 @@ async def test_security_review_prompt_embeds_code_and_checklist():
             {"PY-01"},
         ),
         ("security-review", {"language": "docker", "code": "FROM x"}, {"CFG-01"}, {"CI-01"}),
-        # Merged prompts: security-review asks the endpoint questions, the old ones are deprecated
+        # Merged prompts: security-review asks the endpoint questions
         ("security-review", {"language": "python"}, {"how object ownership"}, {"## Deprecated"}),
-        ("configuration-review", {}, {"## Deprecated prompt", "CFG-01"}, set()),
     ],
 )
 async def test_review_prompts_select_checklists_by_language(prompt, args, included, excluded):
@@ -163,8 +161,6 @@ async def test_full_review_flow():
     ("prompt", "review_type"),
     [
         ("security-review", "security-review"),
-        ("api-security-review", "api-security-review"),
-        ("configuration-review", "configuration-review"),
         ("dependency-review", "dependency-review"),
         ("codebase-review", "codebase-review"),
     ],
@@ -187,11 +183,15 @@ async def test_review_prompts_leave_the_author_to_the_token():
             text = (await client.get_prompt(prompt, {})).messages[0].content.text
             assert "Do not pass `author`" in text and "git config" not in text, prompt
             assert "`checklist_results`" in text, prompt
+        # A confirmed lead keeps the identity of the scan: the gate of a PR knows the issue
+        for prompt in ("security-review", "codebase-review"):
+            text = (await client.get_prompt(prompt, {})).messages[0].content.text
+            assert "the `rule_id` and the `title` of that lead" in text, prompt
 
 
 @pytest.mark.parametrize(
     ("prompt", "command"),
-    [("dependency-review", "scan-deps"), ("codebase-review", "scan-code")],
+    [("dependency-review", "scan-deps"), ("codebase-review", "scan-codebase")],
 )
 async def test_whole_repository_prompts_send_the_files_with_the_pipeline_client(prompt, command):
     """The files leave the workstation as they are, not copied by the model into a tool call."""
@@ -399,8 +399,6 @@ async def test_prompts_treat_reviewed_content_as_untrusted():
     async with Client(mcp) as client:
         for name, args in (
             ("security-review", {"code": payload}),
-            ("api-security-review", {"code": payload}),
-            ("configuration-review", {"content": payload}),
             ("dependency-review", {"files": payload}),
             ("codebase-review", {"scan_results": payload}),
         ):
@@ -416,13 +414,12 @@ async def test_review_prompts_set_the_report_language(monkeypatch):
 
         for name in (
             "security-review",
-            "api-security-review",
-            "configuration-review",
             "codebase-review",
             "dependency-review",
         ):
             result = await client.get_prompt(name, {"report_language": "French"})
             assert "in **French**" in result.messages[0].content.text, name
+            assert "keep that lead title unchanged" in result.messages[0].content.text, name
 
         monkeypatch.setattr(get_settings(), "report_language", "German")
         configured = await client.get_prompt("security-review", {})
@@ -435,8 +432,6 @@ async def test_repository_review_prompts_require_an_explicit_branch():
     async with Client(mcp) as client:
         for prompt in (
             "security-review",
-            "api-security-review",
-            "configuration-review",
             "dependency-review",
             "codebase-review",
         ):
@@ -487,8 +482,6 @@ async def test_fix_severity_reaches_the_review_prompts_and_tools(monkeypatch):
         free_scan = await client.call_tool("scan_code", {"content": "x = 1", "language": "python"})
         for name in (
             "security-review",
-            "api-security-review",
-            "configuration-review",
             "codebase-review",
             "dependency-review",
         ):
@@ -545,11 +538,8 @@ async def test_scan_code_delegates_to_the_controller_with_the_token_of_its_calle
         app_settings.set_controller_url("https://sr.example", "admin")
         app_settings.set_mcp_scan_delegation(True, "admin")
         delegated = json.loads(text_of(await client.call_tool("scan_code", content)))
-        # SECREVIEW_MCP_SCAN_CONTROLLER_URL on the MCP server takes precedence
-        monkeypatch.setattr(get_settings(), "mcp_scan_controller_url", "http://controller:8080")
-        failed = json.loads(text_of(await client.call_tool("scan_code", content)))
 
-    assert [url for url, *_ in sent] == ["https://sr.example", "http://controller:8080"]
+    assert [url for url, *_ in sent] == ["https://sr.example"]
     assert sent[0][1:] == ("Bearer agent-token", "python", 1)
     # Shown on the Scan engines page: delegated, with the calls run since the last heartbeat,
     # and the agent by the name of its MCP client only (never a person nor a token)
@@ -562,9 +552,6 @@ async def test_scan_code_delegates_to_the_controller_with_the_token_of_its_calle
     assert (alone["engines"], alone["controller_error"]) == (["rules"], None)
     assert delegated["engines"] == ["rules", "opengrep"]
     assert delegated["matches"] == [opengrep_match]
-    # The Controller server failed: the rules of the MCP server still scan the content
-    assert failed["controller_error"].endswith("HTTP 503")
-    assert "PY-004" in {m["rule_id"] for m in failed["matches"]}
 
 
 async def test_agent_tracking_counts_every_request_by_family(monkeypatch):
@@ -656,7 +643,7 @@ async def test_request_project_tells_the_agent_about_open_findings_to_fix():
     assert "export_findings_report" in pending["next_steps"]
 
 
-async def test_start_codebase_scan_gives_commands_with_a_ticket_from_the_controller(monkeypatch):
+async def test_scan_codebase_gives_commands_with_a_ticket_from_the_controller(monkeypatch):
     sent = []
     # Counted like scan_code by the heartbeat: the Activity page shows the request
     heartbeat = server_instances.ServerHeartbeat(ServerKind.MCP, server._scan_code_delegated)
@@ -678,26 +665,22 @@ async def test_start_codebase_scan_gives_commands_with_a_ticket_from_the_control
     monkeypatch.setattr(server.remote_scan, "request_ticket", controller)
     async with Client(mcp) as client:
         # stdio: no token to relay, no outgoing connection
-        local = await client.call_tool("start_codebase_scan", {"project": "shop-api"})
+        local = await client.call_tool("scan_codebase", {"project": "shop-api"})
         monkeypatch.setattr(server, "_caller_authorization", lambda ctx: "Bearer agent-token")
         app_settings.set_controller_url("https://sr.example", "admin")
         app_settings.set_mcp_scan_delegation(True, "admin")
         result = json.loads(
             text_of(
-                await client.call_tool(
-                    "start_codebase_scan", {"project": "Shop_API", "branch": "main"}
-                )
+                await client.call_tool("scan_codebase", {"project": "Shop_API", "branch": "main"})
             )
         )
         # A URL the shell would interpret never reaches a command
-        unsafe = await client.call_tool(
-            "start_codebase_scan", {"project": "shop-api", "branch": "main"}
-        )
-        missing_branch = await client.call_tool("start_codebase_scan", {"project": "shop-api"})
+        unsafe = await client.call_tool("scan_codebase", {"project": "shop-api", "branch": "main"})
+        missing_branch = await client.call_tool("scan_codebase", {"project": "shop-api"})
         deps = json.loads(
             text_of(
                 await client.call_tool(
-                    "start_codebase_scan",
+                    "scan_codebase",
                     {"project": "shop-api", "scope": "deps", "branch": "main"},
                 )
             )
@@ -718,7 +701,7 @@ async def test_start_codebase_scan_gives_commands_with_a_ticket_from_the_control
     assert command.startswith("echo 'secreview_scan_abc' | uvx --no-index --find-links ")
     # The client is pinned to the version of the server, never latest
     pinned = f"security-review-ci@{server.__version__}"
-    assert f"https://sr.example/api/ci-client/ {pinned} scan-code . " in command
+    assert f"https://sr.example/api/ci-client/ {pinned} scan-codebase . " in command
     assert "--project shop-api --save --token-stdin" in command and "--format summary" in command
     assert "--branch main" in command
     # The dependency scan finds the manifests itself: nothing for the agent to fill in

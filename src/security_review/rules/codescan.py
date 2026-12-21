@@ -29,7 +29,7 @@ from . import scanner
 
 # Files not scanned listed in the scope of a stored report
 MAX_SKIPPED_IN_SCOPE = 50
-REVIEWER = "security-review-ci scan-code"
+REVIEWER = "security-review-ci scan-codebase"
 
 
 @dataclass(frozen=True)
@@ -287,7 +287,7 @@ def save(
         commit_sha=commit_sha,
         reviewer=REVIEWER,
         scope=scope,
-        review_type=ReviewType.CODE_SCAN,
+        review_type=ReviewType.SCAN_CODEBASE,
         author=author,
         submitted_by=submitted_by,
         from_scan=True,

@@ -143,7 +143,7 @@ a review is due and to change the settings. The **Projects** page shows a clock 
 At the start of its next review, `request_project` tells the agent (and so does `save_security_report`, for an agent that skipped `request_project`), which offers the developer
 the `codebase-review` prompt once its task is done. Only a full review that went through the
 Controller server meets the request: a `codebase-review` report linked (`review_group`) to the
-code scan of [`start_codebase_scan`](../review/analysis/code-scan.md), run after the request (a report that reuses the `review_group` of an older review does not count). It is a reminder: the
+code scan of [`scan_codebase`](../review/analysis/scan-codebase.md), run after the request (a report that reuses the `review_group` of an older review does not count). It is a reminder: the
 [gate](../review/gate.md) does not depend on it.
 
 ## Points to watch

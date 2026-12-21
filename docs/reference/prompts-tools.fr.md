@@ -8,9 +8,7 @@ le fichier `AGENTS.md` d'un projet, voir [Fonctionnement d'une revue](../review/
 | Prompt | Usage | Arguments |
 |---|---|---|
 | `security-review` | Revue générale de code Python, Java, Go, C#, Rust, PHP, Ruby, Kotlin, TypeScript/Node.js ou Angular, d'API REST et de fichiers de configuration (`language` : un ou plusieurs langages, par exemple `python, angular`, ou `docker`, `yaml`, `gitlab-ci`, `jenkins`, `config`) | `language`, `code`, `context`, `focus`, `branch`, `report_language`, `fix_min_severity` |
-| `api-security-review` | **Déprécié** (retiré à la prochaine version majeure) : utilisez `security-review` avec le langage de l'API | `framework`, `code`, `context`, `focus`, `branch`, `report_language`, `fix_min_severity` |
-| `configuration-review` | **Déprécié** (retiré à la prochaine version majeure) : utilisez `security-review` avec `language` `docker`, `yaml`, `gitlab-ci`, `jenkins` ou `config` | `config_type`, `content`, `context`, `focus`, `branch`, `report_language`, `fix_min_severity` |
-| `codebase-review` | Revue du **dépôt complet** (pas seulement un diff) ; [fonctionnement et coût](../review/analysis/code-scan.md#ce-que-fait-codebase-review) | `languages`, `scan_results`, `context`, `focus`, `branch`, `report_language`, `fix_min_severity` |
+| `codebase-review` | Revue du **dépôt complet** (pas seulement un diff) ; [fonctionnement et coût](../review/analysis/scan-codebase.md#ce-que-fait-codebase-review) | `languages`, `scan_results`, `context`, `focus`, `branch`, `report_language`, `fix_min_severity` |
 | `dependency-review` | Manifestes et lockfiles (supply chain) | `ecosystem`, `files`, `context`, `branch`, `report_language`, `fix_min_severity` |
 | `triage-report` | Re-qualifier les findings d'un rapport stocké | `report_id`, `context`, `report_language` |
 | `development-standards` | Donne à l'assistant les [normes de développement](../review/standards.md) de sa pile **avant d'écrire du code** | `technologies`, `files`, `task`, `context` |
@@ -20,11 +18,10 @@ Chaque prompt de revue commence par appeler `request_project` (l'agent s'arrête
 est seulement demandé) et se termine par l'instruction d'appeler `save_security_report` une
 seule fois. Le dépôt du rapport est **obligatoire** : la revue n'est pas terminée tant que
 l'outil n'a pas renvoyé l'identifiant du rapport, même sans finding. Pour chaque prompt de
-revue de dépôt (`security-review`, `api-security-review`, `configuration-review`,
 `dependency-review` et `codebase-review`), passez `branch` ; si cet argument est omis, le prompt
 demande la branche à l'utilisateur et ne doit pas enregistrer le rapport avant qu'elle soit
 disponible. La branche fournie est utilisée pour le rapport et, pour un scan de dépendances,
-pour `start_codebase_scan`. L'agent ne devine aucune métadonnée et ne réutilise pas celles d'un
+pour `scan_codebase`. L'agent ne devine aucune métadonnée et ne réutilise pas celles d'un
 autre checkout. Votre `AGENTS.md` n'a donc pas à le rappeler.
 `development-standards` n'enregistre rien.
 
@@ -41,7 +38,6 @@ récupère avec `get_review_checklist` quand elles s'appliquent
 ([détails](../review/checklists.md#checklists-des-prompts-de-revue)).
 
 Quand le code, le diff ou l'espace de travail contient des fichiers de dépendances (manifestes,
-lockfiles, SBOM), `security-review`, `api-security-review` et `configuration-review` font aussi
 appeler `scan_dependencies` par l'agent sur chaque fichier complet et parcourir la checklist
 `dependencies`, intégrée quand le code cite un tel fichier. Pour une revue des seules
 dépendances, utilisez `dependency-review`.
@@ -103,7 +99,7 @@ sans son accord.
 |---|---|
 | `list_checklists` / `get_review_checklist` | Checklists par domaine : `python`, `java`, `angular`, `node`, `go`, `csharp`, `rust`, `php`, `ruby`, `kotlin`, `terraform`, `api`, `config`, `cicd`, `dependencies` et domaines internes |
 | `scan_code` | Scan rapide par motifs ligne par ligne (pistes à vérifier, **pas** un SAST complet ; les flux de données sont suivis par OpenGrep lors d'un scan du dépôt, ou par `scan_code` quand il est [délégué au serveur Controller](../review/analysis/opengrep.md#scans-de-fragments-scan_code)). Extraits masqués, caractères invisibles affichés en `<U+XXXX>` |
-| `start_codebase_scan` | Donne à l'agent les commandes qui font scanner **tout le dépôt** par le serveur Controller (`security-review-ci` lancé avec `uvx`, ticket à usage unique), sans que l'agent lise les fichiers ni que le développeur crée de jeton `ci` ; `branch` est obligatoire pour tous les scopes et est ajouté aux commandes renvoyées ; `scope` `deps` ne donne que le scan des dépendances (prompt `dependency-review`) ; son `review_group` lie les rapports des scans et de la revue ; serveur MCP HTTP avec la délégation de `scan_code` uniquement ([scan lancé par l'agent](../review/analysis/code-scan.md#scan-lance-par-lagent-start_codebase_scan)) |
+| `scan_codebase` | Donne à l'agent les commandes qui font scanner **tout le dépôt** par le serveur Controller (`security-review-ci` lancé avec `uvx`, ticket à usage unique), sans que l'agent lise les fichiers ni que le développeur crée de jeton `ci` ; `branch` est obligatoire pour tous les scopes et est ajouté aux commandes renvoyées ; `scope` `deps` ne donne que le scan des dépendances (prompt `dependency-review`) ; son `review_group` lie les rapports des scans et de la revue ; serveur MCP HTTP avec la délégation de `scan_code` uniquement ([scan lancé par l'agent](../review/analysis/scan-codebase.md#scan-lance-par-lagent-scan_codebase)) |
 | `save_security_report` | **Enregistre le rapport et ses findings en base** ; renvoie aussi `codebase_review`, comme `request_project`, tant qu'une [revue complète du code](../usage/projects.md#revue-complete-du-code) reste due |
 | `get_security_report` | Relit un rapport (Markdown par défaut, ou JSON) |
 | `list_security_reports` | Liste filtrable par projet / niveau de risque / type de revue, avec pagination |
@@ -138,7 +134,6 @@ plutôt un `401`, voir [jeton refusé](../advanced/architecture/mcp-server.md#je
 
 | Élément | Rôle |
 |---|---|
-| Prompts `security-review`, `api-security-review`, `configuration-review`, `codebase-review`, `dependency-review` | Sans argument ; invitent l'utilisateur à se connecter à l'interface web (`SECREVIEW_PUBLIC_URL` + `/ui`), à créer un jeton MCP personnel et à l'ajouter à la configuration de l'hôte, au lieu de lancer la revue |
 
 Les instructions qu'il envoie à la connexion, affichées par l'hôte, donnent les mêmes étapes et
 l'adresse de l'interface web, tirée de l'URL enregistrée par le serveur Controller (sa
@@ -188,11 +183,18 @@ les hôtes qui ne la prennent pas en charge gardent les prompts, outils et resso
   [auteur d'un rapport](#auteur-dun-rapport)) ;
 - `checklist_results` et `scan_rules` : la couverture de la revue (voir
   [couverture de la revue](#couverture-de-la-revue)) ;
-- `review_group` : celui renvoyé par `start_codebase_scan`, qui lie le rapport aux rapports de
+- `review_group` : celui renvoyé par `scan_codebase`, qui lie le rapport aux rapports de
   ses scans (voir
-  [scan lancé par l'agent](../review/analysis/code-scan.md#scan-lance-par-lagent-start_codebase_scan)) ;
+  [scan lancé par l'agent](../review/analysis/scan-codebase.md#scan-lance-par-lagent-scan_codebase)) ;
 - `files_reviewed` : les fichiers lus par l'agent (voir
   [couverture de la revue](#couverture-de-la-revue)).
+
+Un finding qui confirme une piste de `scan_code` garde le `rule_id` et le `title` de la piste
+(les prompts de revue et les instructions du serveur le demandent) : un finding de code est
+identifié par sa règle, son fichier et son titre, si bien que le rapport et les scans du pipeline
+nomment alors le même problème de la même façon. Une décision de triage s'y reporte, et la
+[gate d'une pull request](../review/gate.md#juger-une-pull-request-nouveaux-findings-seulement)
+ne le compte pas comme nouveau quand la branche cible l'a déjà.
 
 Chaque champ est borné : `repository` (500 caractères), `branch` (200), `commit_sha` (64),
 `reviewer` (200), et chaque texte (`summary`, `scope`, et `description`, `evidence` et
@@ -239,11 +241,9 @@ findings se distinguent et se filtrent ainsi dans l'[interface web](../usage/ind
 | `review_type` | Fixé par |
 |---|---|
 | `security-review` | prompt `security-review` |
-| `api-security-review` | prompt `api-security-review` |
-| `configuration-review` | prompt `configuration-review` |
 | `dependency-review` | prompt `dependency-review` |
 | `codebase-review` | prompt `codebase-review` |
-| `code-scan` | `security-review-ci scan-code --save` |
+| `scan-codebase` | `security-review-ci scan-codebase --save` |
 | `dependency-scan` | `security-review-ci scan-deps --save`, `security-review-mcp scan-deps --save` |
 | `other` | toute autre revue (manuelle, sans prompt) |
 

@@ -23,7 +23,7 @@ flowchart LR
 
 !!! warning "Ce que le mode local ne fait pas"
     - Pas de recherche de vulnérabilités dans les dépendances : aucune base d’avis par défaut.
-    - Pas de revue complète du dépôt (`start_codebase_scan`).
+    - Pas de revue complète du dépôt (`scan_codebase`).
     - Pas d'analyse OpenGrep : seulement les règles par motifs.
 
 ### Mode partagé
@@ -117,7 +117,7 @@ Grâce à cette application, vous pourrez :
 
 Il fait aussi les **scans** :
 
-- **du code** : les fichiers envoyés par `security-review-ci` (pipelines, `start_codebase_scan`)
+- **du code** : les fichiers envoyés par `security-review-ci` (pipelines, `scan_codebase`)
   et les fragments de `scan_code` délégués par le serveur MCP. Il les analyse avec ses règles et
   [OpenGrep](review/analysis/opengrep.md), ou les confie aux moteurs de scan quand il y en a ;
 - **des dépendances** : il compare les manifestes et lockfiles reçus à sa base d'avis de
@@ -138,7 +138,7 @@ vos revues de sécurité ou analyses de dépendances directement depuis votre ID
 
 ### Moteur de scan — mode partagé, facultatif
 
-Avec de nombreux développeurs, les scans de code (pipelines, `start_codebase_scan` et `scan_code`
+Avec de nombreux développeurs, les scans de code (pipelines, `scan_codebase` et `scan_code`
 délégué) chargent le serveur Controller. Les moteurs de scan reprennent ce travail : le serveur
 Controller leur envoie les fichiers, ils exécutent les règles et OpenGrep, et renvoient les
 résultats. Ils n'ont accès à aucune base de données.

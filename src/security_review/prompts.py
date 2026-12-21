@@ -32,6 +32,16 @@ Pass in `checklist_results` every checklist item you walked through with its out
 `issue`, `not_applicable`, `not_verifiable`), and in `scan_rules` the rule id of every lead \
 returned by `scan_code`, confirmed or dismissed."""
 
+# The fingerprint of a code finding is its rule, file and title (sarif.issue_fingerprint): a
+# finding that confirms a lead with the wording of the scan is the same issue as the one the
+# pipeline scans report, so the gate of a pull request (gate --new-only) knows it
+_LEAD_IDENTITY = """\
+When a finding confirms a lead of `scan_code`, give it the `rule_id` and the `title` of that \
+lead, unchanged (explain in `description`): the report and the scans of the pipeline then \
+name the same issue alike, so that a decision taken on it carries over and the gate of a pull \
+request does not count it as new. This title exception to report localization is mandatory \
+even when `report_language` is set."""
+
 # A report is only saved for a project the token reaches: checked before the review starts
 _PROJECT_CHECK = """\
 ## Before you start
@@ -115,7 +125,7 @@ than reporting it.
 1. Reply with a short summary and the list of findings, most severe first.
 2. Then call the `save_security_report` tool exactly once with the project name, \
 `review_type` `{{review_type}}`, a summary and the structured findings, so that the review is \
-stored. {_AUTHOR_RULE} {_COVERAGE_RULE} Pass an empty findings list if \
+stored. {_AUTHOR_RULE} {_COVERAGE_RULE} {_LEAD_IDENTITY} Pass an empty findings list if \
 the review found nothing, and say what was covered. {_REPORT_REQUIRED}
 3. {_RULE_PROPOSAL}
 """
@@ -233,7 +243,10 @@ def report_language_block(language: str) -> str:
         return ""
     return (
         f"## Report language\nWrite your reply and every free-text field of the report (summary, "
-        f"scope, finding titles, descriptions, impact, recommendations) in **{language}**. Keep "
+        f"scope, finding titles, descriptions, impact, recommendations) in **{language}**, except "
+        "the title of a finding that confirms a lead returned by `scan_code`: keep that lead title "
+        "unchanged in every report language so it matches the pipeline scan and its fingerprint. "
+        "Keep "
         "code, evidence excerpts, identifiers, file paths, rule ids, CWE and OWASP references, "
         "and the fixed values expected by the tools (severity, category, status) unchanged."
     )
@@ -294,15 +307,6 @@ _API_ENDPOINTS_BLOCK = (
 _CONFIG_SCAN_HINT = "`scan_code` (use language `config`, `yaml` or `docker` for configuration)"
 
 
-def deprecated_prompt_block(name: str, replacement: str) -> str:
-    """Tell the agent that a prompt is deprecated, so that the user hears of its replacement."""
-    return (
-        f"## Deprecated prompt\nThe prompt `{name}` is deprecated and will be removed in the "
-        f"next major version. Do the review below, then tell the user to use {replacement} "
-        "instead next time."
-    )
-
-
 def build_security_review_prompt(
     language: str,
     code: str,
@@ -336,78 +340,6 @@ def build_security_review_prompt(
         _checklists([*domains, "api", *_dependency_domains(code)]),
         # Only a known language labels the fence: free text could break out of it
         _code_block(code, next(iter(_known_languages(language)), "")),
-    ]
-    return "\n\n".join(s for s in sections if s)
-
-
-def build_api_review_prompt(
-    framework: str,
-    code: str,
-    context: str,
-    focus: str,
-    report_language: str = "",
-    fix_min_severity: str = "",
-    branch: str = "",
-) -> str:
-    """Build the REST API security-review prompt (OWASP API Security Top 10)."""
-    # DEPRECATED(remove-in=15.0.0): prompt api-security-review, merged into security-review
-    fw = framework.strip() or "unspecified framework"
-    sections = [
-        deprecated_prompt_block(
-            "api-security-review", "the prompt `security-review` (with the language of the API)"
-        ),
-        f"You are a senior application security engineer reviewing a **REST API** "
-        f"({fw}). Use the OWASP API Security Top 10 as the reference. Pay particular "
-        "attention to authorization on every route and to how request data is bound and "
-        "returned.",
-        _context_block(context, focus),
-        report_language_block(report_language),
-        fix_severity_block(fix_min_severity),
-        _branch_prompt_block(branch),
-        _PROJECT_CHECK,
-        _API_ENDPOINTS_BLOCK,
-        _method("api-security-review"),
-        _checklists(["api", *_dependency_domains(code)]),
-        _code_block(code, "text"),
-    ]
-    return "\n\n".join(s for s in sections if s)
-
-
-def build_config_review_prompt(
-    config_type: str,
-    content: str,
-    context: str,
-    focus: str,
-    report_language: str = "",
-    fix_min_severity: str = "",
-    branch: str = "",
-) -> str:
-    """Build the configuration review prompt (Docker, CI/CD, Spring, YAML, properties...)."""
-    # DEPRECATED(remove-in=15.0.0): prompt configuration-review, merged into security-review
-    kind = config_type.strip() or "configuration"
-    sections = [
-        deprecated_prompt_block(
-            "configuration-review",
-            "the prompt `security-review` with language `docker`, `yaml`, `gitlab-ci`, `jenkins` "
-            "or `config`",
-        ),
-        f"You are a senior application security engineer reviewing **{kind}** files for "
-        "security misconfiguration: exposed secrets, excessive privileges, insecure defaults, "
-        "network exposure, weak TLS, unpinned dependencies and risky CI/CD steps.",
-        _context_block(context, focus),
-        report_language_block(report_language),
-        fix_severity_block(fix_min_severity),
-        _branch_prompt_block(branch),
-        _PROJECT_CHECK,
-        _method("configuration-review").replace("`scan_code`", _CONFIG_SCAN_HINT),
-        _checklists(
-            [
-                "config",
-                *(["cicd"] if _looks_like_pipeline(kind, content) else []),
-                *_dependency_domains(content),
-            ]
-        ),
-        _code_block(content, "yaml"),
     ]
     return "\n\n".join(s for s in sections if s)
 
@@ -456,7 +388,7 @@ def build_dependency_review_prompt(
 ## Method
 1. List the dependency files of the project (manifests and lockfiles). Prefer lockfiles: they \
 contain the exact resolved versions, including transitive dependencies.
-2. If you can run shell commands, call `start_codebase_scan` with the project, the supplied \
+2. If you can run shell commands, call `scan_codebase` with the project, the supplied \
 `branch`, and `scope` `deps`, and run the command it gives at the root of the repository: it \
 finds the dependency files, sends them to the Controller server exactly as they are (without you \
 reading them nor the size limit of a tool call) and saves the scan; keep the `review_group` it \
@@ -485,7 +417,7 @@ that exist on public registries (dependency confusion), abandoned or typosquatte
 
 ## Deliverable
 Reply with a short summary and the findings, then call `save_security_report` once with \
-`review_type` `dependency-review`, and the `review_group` of `start_codebase_scan` if you \
+`review_type` `dependency-review`, and the `review_group` of `scan_codebase` if you \
 called it. Pass the Git `branch` and `commit_sha` determined above (when available). \
 {_AUTHOR_RULE} Pass in `checklist_results` every \
 checklist item you walked through with its outcome (`ok`, `issue`, `not_applicable`, \
@@ -511,7 +443,7 @@ _CODEBASE_METHOD = f"""\
 vendored dependencies and build output). Identify the languages, frameworks, entry points \
 (HTTP routes, CLI, message consumers, scheduled jobs) and the configuration and CI/CD files.
 2. **Leads.** If scan results are given below, start from them. Otherwise, if you can run \
-shell commands, call `start_codebase_scan` with the project and run the commands it gives at \
+shell commands, call `scan_codebase` with the project and run the commands it gives at \
 the root of the repository: the Controller server scans every file as it is, without you \
 reading them, and the summary lists the files and rules to verify first; keep the \
 `review_group` it returns for the report. Before running the commands, use the supplied \
@@ -521,7 +453,8 @@ reading them, and the summary lists the files and rules to verify first; keep th
 Pass the same values to `save_security_report`. If that tool is not \
 available or fails, and `security-review-ci` is set up (`SECREVIEW_CONTROLLER_URL` and a \
 personal ci token in `SECREVIEW_CI_TOKEN`), run \
-`security-review-ci scan-code . --project <name> --format summary` yourself with the determined \
+`security-review-ci scan-codebase . --project <name> --format summary` yourself with the \
+determined \
 `--branch` and `--commit` options when available, or ask the user \
 to run it and paste the output. As a last resort, call `scan_code` file by file on the files \
 you read. A match is a lead, not a finding: confirm each one by reading the surrounding code.
@@ -548,11 +481,11 @@ reporting them, unless they ship to production.
 1. Reply with a short summary, the findings (most severe first) and a coverage section: \
 files and areas reviewed, and those NOT reviewed.
 2. Call `save_security_report` exactly once with `review_type` `codebase-review`, and the \
-`review_group` of `start_codebase_scan` if you called it (it links your report to the reports \
+`review_group` of `scan_codebase` if you called it (it links your report to the reports \
 of the scans), and in `files_reviewed` the path of every file you actually read, relative to \
 the root of the repository: the server then lists the files with scan leads you did not read. \
 Pass the Git `branch` and `commit_sha` determined above (when available). \
-{_AUTHOR_RULE} {_COVERAGE_RULE} Put the coverage in `scope` (for example \
+{_AUTHOR_RULE} {_COVERAGE_RULE} {_LEAD_IDENTITY} Put the coverage in `scope` (for example \
 "Full codebase: src/api, src/auth reviewed; src/legacy not reviewed"). {_REPORT_REQUIRED}
 3. {_RULE_PROPOSAL}
 """

@@ -163,7 +163,7 @@ gros) : prévoyez l'espace correspondant dans son dossier temporaire (`/tmp`).
 ## Scan lancé par l'agent
 
 Pendant une `dependency-review`, un agent qui peut lancer des commandes shell appelle
-[`start_codebase_scan`](code-scan.md#scan-lance-par-lagent-start_codebase_scan) avec `scope`
+[`scan_codebase`](scan-codebase.md#scan-lance-par-lagent-scan_codebase) avec `scope`
 `deps` et exécute la commande qu'il donne à la racine du dépôt. Le développeur n'installe rien
 (`uvx` exécute le client, seul `uv` est nécessaire) et n'a besoin d'aucun jeton `ci` (un ticket à
 usage unique sur l'entrée standard) :
@@ -203,7 +203,7 @@ security-review-ci scan-deps package-lock.json requirements.txt \
 - Avec `--save`, l'utilisateur d'un jeton `ci` personnel est l'auteur du rapport, sinon
   `--author` enregistre le nom d'utilisateur du développeur avec lui (voir
   [auteur d'un rapport](../../reference/prompts-tools.md#auteur-dun-rapport)), `--repository`,
-  `--branch` et `--commit` le contexte ; le libellé du jeton est enregistré comme appareil. Sans `--branch`, la branche est lue dans les variables CI/CD, sinon dans git ([branche du rapport](../../advanced/architecture/ci.md#branche-du-rapport)) ; `--save` sans aucune branche est **déprécié** et échouera à partir de la version 15.0.0. La
+  `--branch` et `--commit` le contexte ; le libellé du jeton est enregistré comme appareil. Sans `--branch`, la branche est lue dans les variables CI/CD, sinon dans git ([branche du rapport](../../advanced/architecture/ci.md#branche-du-rapport)) ; `--save` sans aucune branche échoue. La
   page **Rapport** liste les fichiers scannés dans une section dépliable **Fichiers scannés** :
   écosystème, nombre de composants et de findings de chaque fichier, et les fichiers dont la
   vérification des vulnérabilités n'a pas pu avoir lieu (cette liste n'est pas renvoyée par

@@ -85,7 +85,7 @@ def test_company_and_all_languages_checklists_are_added_to_review_prompts(import
     import_pack(VALID_PACK)
     text = prompts.build_security_review_prompt("python", "x = 1", "", "")
     assert "ACME-CL-01" in text and "ACME-ALL-01" in text
-    assert "ACME-ALL-01" in prompts.build_api_review_prompt("FastAPI", "", "", "")
+    assert "ACME-ALL-01" in prompts.build_security_review_prompt("python", "x = 1", "", "")
     # Other domains, such as an internal one, are named for get_review_checklist, not embedded
     assert "`payments`" in text and "ACME-PAY-01" not in text
     assert "`*`" not in text and "`company`" not in text

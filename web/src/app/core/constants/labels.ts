@@ -51,7 +51,7 @@ export const REVIEW_TYPE_META: Record<ReviewType, { label: MessageKey; icon: str
   'configuration-review': { label: 'reviewType.configuration-review', icon: 'bi-gear' },
   'dependency-review': { label: 'reviewType.dependency-review', icon: 'bi-box-seam' },
   'codebase-review': { label: 'reviewType.codebase-review', icon: 'bi-folder2-open' },
-  'code-scan': { label: 'reviewType.code-scan', icon: 'bi-terminal' },
+  'scan-codebase': { label: 'reviewType.scan-codebase', icon: 'bi-terminal' },
   'dependency-scan': { label: 'reviewType.dependency-scan', icon: 'bi-terminal' },
   other: { label: 'reviewType.other', icon: 'bi-question-circle' },
 };

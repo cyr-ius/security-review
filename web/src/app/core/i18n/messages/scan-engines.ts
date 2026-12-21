@@ -47,14 +47,13 @@ export const scanEngines = defineMessages({
     'scanEngines.delegationHelp':
       'The MCP server sends the given fragments or the files to the Controller server. The MCP server only holds the pattern rules.',
     'scanEngines.delegationLocked':
-      'Set by the variable {variable}: scan_code and start_codebase_scan go to {url}.',
+      'Set by the variable {variable}: scan_code and scan_codebase go to {url}.',
     'scanEngines.delegationLockedOff':
-      'Set by the variable {variable}: scan_code is scanned by the MCP server only and start_codebase_scan is unavailable.',
+      'Set by the variable {variable}: scan_code is scanned by the MCP server only and scan_codebase is unavailable.',
     'scanEngines.delegationNeedsUrl': 'Save the address of the Controller server first.',
-    'scanEngines.delegationOn':
-      'scan_code and start_codebase_scan delegated to the Controller server.',
+    'scanEngines.delegationOn': 'scan_code and scan_codebase delegated to the Controller server.',
     'scanEngines.delegationOff':
-      'scan_code scanned by the MCP server only, start_codebase_scan unavailable.',
+      'scan_code scanned by the MCP server only, scan_codebase unavailable.',
     'scanEngines.flowTitle': 'Activity diagram',
     'scanEngines.flowLabel':
       'Current activity: {codebase} pipeline scans and {fragments} agent fragments in progress, through {mcp} active MCP servers and {controllers} active Controller server processes, to {active} active engines out of {total}.',
@@ -153,13 +152,13 @@ export const scanEngines = defineMessages({
     'scanEngines.delegationHelp':
       'Le serveur MCP envoie les fragments donnés ou les fichiers au serveur Controller. Le serveur MCP contient uniquement les règles par motifs.',
     'scanEngines.delegationLocked':
-      'Défini par la variable {variable} : scan_code et start_codebase_scan passent par {url}.',
+      'Défini par la variable {variable} : scan_code et scan_codebase passent par {url}.',
     'scanEngines.delegationLockedOff':
-      'Défini par la variable {variable} : scan_code est analysé par le serveur MCP seul et start_codebase_scan est indisponible.',
+      'Défini par la variable {variable} : scan_code est analysé par le serveur MCP seul et scan_codebase est indisponible.',
     'scanEngines.delegationNeedsUrl': "Enregistrez d'abord l'adresse du serveur Controller.",
-    'scanEngines.delegationOn': 'scan_code et start_codebase_scan délégués au serveur Controller.',
+    'scanEngines.delegationOn': 'scan_code et scan_codebase délégués au serveur Controller.',
     'scanEngines.delegationOff':
-      'scan_code analysé par le serveur MCP seul, start_codebase_scan indisponible.',
+      'scan_code analysé par le serveur MCP seul, scan_codebase indisponible.',
     'scanEngines.flowTitle': 'Diagramme d’activité',
     'scanEngines.flowLabel':
       'Activité en cours : {codebase} scans de pipeline et {fragments} fragments d’agents, par {mcp} serveurs MCP actifs et {controllers} instances actives du serveur Controller, vers {active} moteurs actifs sur {total}.',
@@ -260,14 +259,13 @@ export const scanEngines = defineMessages({
     'scanEngines.delegationHelp':
       'El servidor MCP envía los fragmentos dados o los archivos al servidor Controller. El servidor MCP solo contiene las reglas de patrones.',
     'scanEngines.delegationLocked':
-      'Definido por la variable {variable}: scan_code y start_codebase_scan pasan por {url}.',
+      'Definido por la variable {variable}: scan_code y scan_codebase pasan por {url}.',
     'scanEngines.delegationLockedOff':
-      'Definido por la variable {variable}: scan_code lo analiza solo el servidor MCP y start_codebase_scan no está disponible.',
+      'Definido por la variable {variable}: scan_code lo analiza solo el servidor MCP y scan_codebase no está disponible.',
     'scanEngines.delegationNeedsUrl': 'Guarde primero la dirección del servidor Controller.',
-    'scanEngines.delegationOn':
-      'scan_code y start_codebase_scan delegados en el servidor Controller.',
+    'scanEngines.delegationOn': 'scan_code y scan_codebase delegados en el servidor Controller.',
     'scanEngines.delegationOff':
-      'scan_code analizado solo por el servidor MCP, start_codebase_scan no disponible.',
+      'scan_code analizado solo por el servidor MCP, scan_codebase no disponible.',
     'scanEngines.flowTitle': 'Diagrama de actividad',
     'scanEngines.flowLabel':
       'Actividad actual: {codebase} escaneos de pipelines y {fragments} fragmentos de agentes en curso, por {mcp} servidores MCP activos y {controllers} instancias activas del servidor Controller, hacia {active} motores activos de {total}.',

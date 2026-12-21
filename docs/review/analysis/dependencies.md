@@ -161,7 +161,7 @@ the matching space in its temporary folder (`/tmp`).
 ## Scan started by the agent
 
 During a `dependency-review`, an agent that can run shell commands calls
-[`start_codebase_scan`](code-scan.md#scan-started-by-the-agent-start_codebase_scan) with `scope`
+[`scan_codebase`](scan-codebase.md#scan-started-by-the-agent-scan_codebase) with `scope`
 `deps` and runs the command it gives at the root of the repository. The developer installs
 nothing (`uvx` runs the client, only `uv` is needed) and needs no `ci` token (a single-use ticket
 on the standard input):
@@ -201,7 +201,7 @@ security-review-ci scan-deps package-lock.json requirements.txt \
 - With `--save`, the user of a personal `ci` token is the author of the report, else
   `--author` stores the username of the developer with it (see
   [author of a report](../../reference/prompts-tools.md#author-of-a-report)), `--repository`,
-  `--branch` and `--commit` the context; the label of the token is stored as the device. Without `--branch`, the branch is read from the CI/CD variables, else from git ([branch of the report](../../advanced/architecture/ci.md#branch-of-the-report)); `--save` without any branch is **deprecated** and fails from version 15.0.0. The
+  `--branch` and `--commit` the context; the label of the token is stored as the device. Without `--branch`, the branch is read from the CI/CD variables, else from git ([branch of the report](../../advanced/architecture/ci.md#branch-of-the-report)); `--save` without any branch fails. The
   **Report** page lists the scanned files in a collapsible **Scanned files** section: ecosystem,
   number of components and of findings of each file, and the files whose vulnerability check
   could not run (this list is not returned by `get_security_report`).

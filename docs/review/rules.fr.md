@@ -1,7 +1,7 @@
 # Règles
 
 Une règle de scan est un motif recherché dans le code par `scan_code` et
-`security-review-ci scan-code` : elle donne des pistes que l'agent confirme en lisant le code.
+`security-review-ci scan-codebase` : elle donne des pistes que l'agent confirme en lisant le code.
 Toutes les règles sont stockées dans la **base de données** : toutes les instances du serveur qui
 partagent la base appliquent les mêmes règles. Vos équipes sécurité peuvent ajouter des règles,
 modifier les règles par défaut et activer ou désactiver n'importe quelle règle, **sans toucher
@@ -145,7 +145,7 @@ Un exemple complet est fourni dans `examples/rules/company.toml`.
 - Les motifs avec quantificateurs imbriqués (`(a+)+`), trop longs (500 caractères) ou qui
   matchent la chaîne vide sont refusés. Les lignes de plus de 2000 caractères sont tronquées
   avant analyse.
-- `security-review-ci scan-code` applique les règles de la base du serveur Controller.
+- `security-review-ci scan-codebase` applique les règles de la base du serveur Controller.
 
 !!! warning "Contenu de confiance"
     Les règles internes sont du contenu **de confiance** : seuls les opérateurs qui ont accès à

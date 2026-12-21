@@ -122,7 +122,7 @@ def test_gate_requires_an_agent_review_of_the_change():
     review = ("feat/x", [HEAD, BASE])
     # A scan of the pipeline, or a review of another branch, is not a review of the change
     services.save_report(
-        "demo", "Review", [], branch="feat/x", commit_sha=HEAD, review_type=ReviewType.CODE_SCAN
+        "demo", "Review", [], branch="feat/x", commit_sha=HEAD, review_type=ReviewType.SCAN_CODEBASE
     )
     services.save_report(
         "demo", "Review", [], branch="main", commit_sha=BASE, review_type=ReviewType.SECURITY_REVIEW

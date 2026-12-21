@@ -1,7 +1,7 @@
 # Moteur OpenGrep
 
 Le serveur Controller lance OpenGrep comme second moteur d'analyse statique lors d'un scan de code complet
-(`security-review-ci scan-code`). Le scanner intégré reste actif et inchangé. Les scans de fragments
+(`security-review-ci scan-codebase`). Le scanner intégré reste actif et inchangé. Les scans de fragments
 (`scan_code`) du serveur MCP n'utilisent OpenGrep que lorsqu'ils sont
 [délégués au serveur Controller](#scans-de-fragments-scan_code).
 
@@ -31,12 +31,11 @@ publique), l'URL racine du serveur Controller vue du serveur MCP (par exemple
 **Activité**, l'interrupteur **Le serveur MCP délègue l'analyse du code au serveur Controller** (section **Délégation des scans de code**) envoie les fragments à l'adresse publique
 définie dans la page **Général**, sous **Adresse du serveur Controller** (le serveur MCP doit la
 joindre). Le même interrupteur donne son ticket de scan à
-[`start_codebase_scan`](code-scan.md#scan-lance-par-lagent-start_codebase_scan) : tant qu'il est
+[`scan_codebase`](scan-codebase.md#scan-lance-par-lagent-scan_codebase) : tant qu'il est
 désactivé, cet outil est refusé.
 Il est désactivé par défaut, exige une adresse connue, s'applique au prochain appel de `scan_code`,
 et se désactive quand l'adresse change (réactivez-le pour la nouvelle adresse : les jetons ne
 suivent jamais une adresse modifiée). Chaque changement est enregistré dans le journal d'audit (`mcp_scan_delegation.changed`). Quand
-la variable est définie, l'interrupteur est verrouillé. `SECREVIEW_MCP_SCAN_CONTROLLER_URL`, ancienne
 variable du serveur MCP, est obsolète : encore lue avec un avertissement, elle est prioritaire.
 
 - Le jeton de l'agent est relayé tel quel : un jeton `mcp` ou `admin` n'atteint que cette route, pas
@@ -76,7 +75,7 @@ s'il n'est pas dans `/usr/local/bin`.
 ## Configuration
 
 Le moteur est désactivé par défaut ; définissez `SECREVIEW_OPENGREP_ENABLED=true` pour l'activer. Une fois activé, il ne s'exécute qu'une fois au moins une règle YAML installée : sans
-règle, `scan-code` n'exécute que le scanner intégré. Variables d'environnement du serveur Controller :
+règle, `scan-codebase` n'exécute que le scanner intégré. Variables d'environnement du serveur Controller :
 
 | Variable | Valeur par défaut | Description |
 | --- | --- | --- |
@@ -120,7 +119,7 @@ par fichier.
 
 ### Analyse entre fichiers
 
-Un scan du dépôt (`start_codebase_scan`, `scan-code`) suit une valeur d'un fichier à l'autre : un
+Un scan du dépôt (`scan_codebase`, `scan-codebase`) suit une valeur d'un fichier à l'autre : un
 paramètre de requête lu dans une route, passé à un service, puis utilisé dans une requête de la
 couche d'accès aux données. Le résultat est signalé sur l'appel dangereux, dans le fichier où il
 se trouve. Un [fragment de `scan_code`](#scans-de-fragments-scan_code) et le scan d'un fichier
@@ -254,7 +253,7 @@ Controller (`docker compose exec controller security-review-controller opengrep 
   simultanés, ainsi que les cœurs et la mémoire d'un scan sont appliqués par l'adaptateur (à l'expiration du
   délai, OpenGrep et ses processus de travail sont arrêtés), mais ne remplacent pas les limites de ressources
   du conteneur.
-- Si OpenGrep est occupé par d'autres scans ou indisponible, `scan-code` reçoit une réponse `503` :
+- Si OpenGrep est occupé par d'autres scans ou indisponible, `scan-codebase` reçoit une réponse `503` :
   relancez plus tard.
 - Ne montez aucun secret applicatif ni chemin hôte sans rapport avec le scan dans l'espace de travail.
 - Le Controller n'exécute pas les sources analysées. Il écrit toutefois les contenus reçus dans un répertoire

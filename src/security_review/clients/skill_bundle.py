@@ -187,7 +187,7 @@ def _skill_markdown(available: tuple[str, ...], has_standards: bool, generated: 
         "asks for the whole repository. Identify the languages, frameworks, entry points and "
         "the configuration and CI/CD files.\n"
         "2. **Leads.** At the root of the repository, run "
-        "`scripts/secreview-ci.sh scan-code . --project <project> --format summary` (the "
+        "`scripts/secreview-ci.sh scan-codebase . --project <project> --format summary` (the "
         "project is usually the repository name; add `--exclude <glob>` for tests and "
         "generated code). When a manifest, lockfile or SBOM is in scope, run "
         "`scripts/secreview-ci.sh scan-deps . --project <project>`. A match is a lead, not a "
@@ -258,7 +258,8 @@ def _rules_markdown() -> str:
     lines = [
         "# Scan rules",
         "",
-        "Rules run by `security-review-ci scan-code` on the Controller server. A lead names its "
+        "Rules run by `security-review-ci scan-codebase` on the Controller server. "
+        "A lead names its "
         "rule id: find it here.",
         "",
         "| Id | Severity | CWE | Languages | Title |",

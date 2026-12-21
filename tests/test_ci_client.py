@@ -205,11 +205,6 @@ def test_token_and_url_from_the_environment_or_stdin(controller, ci_token, monke
     assert ci_client.main(argv, fetch=fetch_from(controller)) == 0
     assert json.loads(capsys.readouterr().out)["passed"] is True
 
-    # SECREVIEW_TOKEN, the former name, is still read, with a warning
-    monkeypatch.setenv(ci_client.LEGACY_TOKEN_VARIABLE, ci_token)
-    assert ci_client.main(argv[:-1], fetch=fetch_from(controller)) == 0
-    assert "SECREVIEW_TOKEN is deprecated, set SECREVIEW_CI_TOKEN" in capsys.readouterr().err
-
 
 def test_project_outside_the_token_is_refused(controller, ci_token, monkeypatch, capsys):
     assert run(controller, monkeypatch, ["gate", "--project", "billing"], ci_token) == 2
@@ -250,7 +245,7 @@ def test_no_argument_prints_the_help(capsys):
     assert ci_client.main([]) == 2
     out = capsys.readouterr().out
     assert out.startswith("usage: security-review-ci")
-    for command in ("gate", "sarif", "trend", "scan-code", "scan-deps"):
+    for command in ("gate", "sarif", "trend", "scan-codebase", "scan-deps"):
         assert command in out
 
 
@@ -338,7 +333,7 @@ def test_client_runs_as_a_standalone_package_with_stdlib_imports_only(tmp_path):
         [sys.executable, "-I", "-c", RUN_PACKAGE, str(tmp_path), "gate", "--project", "shop-api"],
         capture_output=True,
         text=True,
-        env={"SECREVIEW_TOKEN": "x"},
+        env={"SECREVIEW_CI_TOKEN": "x"},
     )
     assert result.returncode == 2
     assert "No controller URL" in json.loads(result.stderr)["error"]
@@ -517,7 +512,7 @@ def test_collect_sources_rejects_a_file(tmp_path):
         ci_client.collect_sources(target)
 
 
-# ── scan-code ────────────────────────────────────────────────────────────────
+# ── scan-codebase ────────────────────────────────────────────────────────────────
 
 
 @pytest.mark.parametrize(
@@ -560,11 +555,11 @@ def test_scan_code_requires_branch(ci_token, monkeypatch, capsys, tmp_path):
     monkeypatch.setenv(ci_client.TOKEN_VARIABLE, ci_token)
     assert (
         ci_client.main(
-            ["scan-code", str(tmp_path), "--no-git", "--project", "shop-api", "--url", URL]
+            ["scan-codebase", str(tmp_path), "--no-git", "--project", "shop-api", "--url", URL]
         )
         == 2
     )
-    assert "scan-code requires --branch" in json.loads(capsys.readouterr().err)["error"]
+    assert "scan-codebase requires --branch" in json.loads(capsys.readouterr().err)["error"]
 
 
 def test_scan_code_blocks_and_prints_the_matches(
@@ -572,7 +567,7 @@ def test_scan_code_blocks_and_prints_the_matches(
 ):
     make_tree(tmp_path / "repo")
     argv = [
-        "scan-code",
+        "scan-codebase",
         str(tmp_path / "repo"),
         "--no-git",
         "--project",
@@ -594,7 +589,7 @@ def test_scan_code_summary_lists_files_and_rules_without_excerpts(
 ):
     make_tree(tmp_path / "repo")
     argv = [
-        "scan-code",
+        "scan-codebase",
         str(tmp_path / "repo"),
         "--no-git",
         "--project",
@@ -614,7 +609,7 @@ def test_scan_code_summary_lists_files_and_rules_without_excerpts(
 def test_scan_code_passes_below_the_threshold(controller, ci_token, monkeypatch, tmp_path):
     (tmp_path / "a.py").write_text("print('ok')\n", encoding="utf-8")
     argv = [
-        "scan-code",
+        "scan-codebase",
         str(tmp_path),
         "--no-git",
         "--project",
@@ -627,16 +622,20 @@ def test_scan_code_passes_below_the_threshold(controller, ci_token, monkeypatch,
 
 def test_scan_code_saves_a_report_of_the_token(controller, ci_token, monkeypatch, capsys, tmp_path):
     make_tree(tmp_path / "repo")
-    argv = ["scan-code", str(tmp_path / "repo"), "--no-git", "--project", "shop-api", "--save"]
+    argv = ["scan-codebase", str(tmp_path / "repo"), "--no-git", "--project", "shop-api", "--save"]
     argv += ["--format", "json", "--author", "alice", "--branch", "main", "--commit", "abc123"]
 
     assert run(controller, monkeypatch, argv, ci_token) == 1
     data = json.loads(capsys.readouterr().out)
     assert data["blocked"] is True and "sarif" not in data
     report = services.get_report(data["saved_report"]["report_id"])
-    assert (report.project, report.review_type, report.author) == ("shop-api", "code-scan", "alice")
+    assert (report.project, report.review_type, report.author) == (
+        "shop-api",
+        "scan-codebase",
+        "alice",
+    )
     assert (report.submitted_by, report.branch, report.commit_sha) == ("jenkins", "main", "abc123")
-    assert report.reviewer == "security-review-ci scan-code"
+    assert report.reviewer == "security-review-ci scan-codebase"
     assert {f.file_path for f in report.findings} >= {"app/views.py"}
 
 
@@ -644,7 +643,7 @@ def test_scan_code_writes_a_sarif_log(controller, ci_token, monkeypatch, capsys,
     make_tree(tmp_path / "repo")
     output = tmp_path / "out.sarif"
     argv = [
-        "scan-code",
+        "scan-codebase",
         str(tmp_path / "repo"),
         "--no-git",
         "--project",
@@ -668,7 +667,7 @@ def test_scan_code_writes_a_gitlab_code_quality_report(
     make_tree(tmp_path / "repo")
     output = tmp_path / "gl-code-quality-report.json"
     argv = [
-        "scan-code",
+        "scan-codebase",
         str(tmp_path / "repo"),
         "--no-git",
         "--project",
@@ -747,7 +746,7 @@ def test_scan_code_of_another_project_is_refused(
 ):
     (tmp_path / "a.py").write_text("eval(x)\n", encoding="utf-8")
     argv = [
-        "scan-code",
+        "scan-codebase",
         str(tmp_path),
         "--no-git",
         "--project",
@@ -768,7 +767,7 @@ def test_scan_code_too_large_request_is_explained(
     monkeypatch.setattr(get_settings(), "max_scan_request_mb", 1)
     (tmp_path / "a.py").write_text("x = 1\n" * 300_000, encoding="utf-8")
     argv = [
-        "scan-code",
+        "scan-codebase",
         str(tmp_path),
         "--no-git",
         "--project",
@@ -805,7 +804,7 @@ def test_scan_code_retries_a_busy_controller(controller, ci_token, monkeypatch, 
     waits = busy_controller(monkeypatch, busy_answers=2)
     (tmp_path / "a.py").write_text("x = 1\n", encoding="utf-8")
     argv = [
-        "scan-code",
+        "scan-codebase",
         str(tmp_path),
         "--no-git",
         "--project",
@@ -824,7 +823,7 @@ def test_scan_code_still_busy_is_explained(controller, ci_token, monkeypatch, ca
     waits = busy_controller(monkeypatch, busy_answers=10)
     (tmp_path / "a.py").write_text("x = 1\n", encoding="utf-8")
     argv = [
-        "scan-code",
+        "scan-codebase",
         str(tmp_path),
         "--no-git",
         "--project",
@@ -846,7 +845,7 @@ def test_scan_code_of_a_missing_directory_is_a_usage_error(
     controller, ci_token, monkeypatch, capsys, tmp_path
 ):
     argv = [
-        "scan-code",
+        "scan-codebase",
         str(tmp_path / "missing"),
         "--project",
         "shop-api",
@@ -884,7 +883,17 @@ def test_scan_deps_saves_a_report(controller, ci_token, monkeypatch, capsys, tmp
     import_advisory(tmp_path)
     manifest = tmp_path / "requirements.txt"
     manifest.write_text("requests==2.19.0\n", encoding="utf-8")
-    argv = ["scan-deps", str(manifest), "--project", "shop-api", "--save", "--format", "json"]
+    argv = [
+        "scan-deps",
+        str(manifest),
+        "--project",
+        "shop-api",
+        "--save",
+        "--format",
+        "json",
+        "--branch",
+        "main",
+    ]
 
     assert run(controller, monkeypatch, [*argv, "--author", "alice"], ci_token) == 1
     captured = capsys.readouterr()
@@ -894,21 +903,20 @@ def test_scan_deps_saves_a_report(controller, ci_token, monkeypatch, capsys, tmp
     assert saved["review_type"] == "dependency-scan"
     report = services.get_report(saved["report_id"])
     assert (report.author, report.submitted_by) == ("alice", "jenkins")
-    # A report without a branch is shown on every branch: deprecated
-    assert report.branch is None and "without --branch is deprecated" in captured.err
+    assert report.branch == "main"
 
     # The branch of the pipeline is read from its CI/CD variables
     monkeypatch.setenv("GITHUB_REF", "refs/heads/feat/x")
-    assert run(controller, monkeypatch, argv, ci_token) == 1
+    pipeline_argv = [arg for arg in argv if arg != "--branch" and arg != "main"]
+    assert run(controller, monkeypatch, pipeline_argv, ci_token) == 1
     captured = capsys.readouterr()
     report = services.get_report(json.loads(captured.out)["saved_report"]["report_id"])
     assert report.branch == "feat/x" and "read from GITHUB_REF" in captured.err
-    assert "deprecated" not in captured.err
 
     # Outside a pipeline, from the branch checked out in the repository of the scanned files
     monkeypatch.delenv("GITHUB_REF")
     git(tmp_path, "init", "--quiet", "--initial-branch", "fix/y")
-    assert run(controller, monkeypatch, argv, ci_token) == 1
+    assert run(controller, monkeypatch, pipeline_argv, ci_token) == 1
     captured = capsys.readouterr()
     report = services.get_report(json.loads(captured.out)["saved_report"]["report_id"])
     assert report.branch == "fix/y" and "read from git" in captured.err
@@ -924,7 +932,15 @@ def test_scan_deps_require_database(controller, ci_token, monkeypatch, capsys, t
 
     assert run(controller, monkeypatch, argv, ci_token) == 0
     assert "warning: vulnerability check did not run" in capsys.readouterr().err
-    assert run(controller, monkeypatch, [*argv, "--require-database", "--save"], ci_token) == 2
+    assert (
+        run(
+            controller,
+            monkeypatch,
+            [*argv, "--require-database", "--save", "--branch", "main"],
+            ci_token,
+        )
+        == 2
+    )
     assert "require_database" in capsys.readouterr().err
     assert len(services.list_reports(project="shop-api")) == 1
 
@@ -968,7 +984,15 @@ def test_scan_deps_finds_the_dependency_files_of_a_directory(
     (repo / "tests" / "requirements.txt").write_text("flask==0.1\n", encoding="utf-8")
     argv = ["scan-deps", str(repo), "--project", "shop-api", "--no-git", "--format", "json"]
 
-    assert run(controller, monkeypatch, [*argv, "--exclude", "tests/", "--save"], ci_token) == 1
+    assert (
+        run(
+            controller,
+            monkeypatch,
+            [*argv, "--exclude", "tests/", "--save", "--branch", "main"],
+            ci_token,
+        )
+        == 1
+    )
     data = json.loads(capsys.readouterr().out)
     # Sent with their path relative to the directory: two manifests of a monorepo stay distinct
     assert [f["file"] for f in data["files"]] == ["api/requirements.txt", "web/package.json"]

@@ -58,7 +58,6 @@ Read by `security-review-mcp` only.
 | `SECREVIEW_FIX_MIN_SEVERITY` | — | Lowest severity of the [findings to fix](prompts-tools.md#findings-to-fix) in the code after a review (`critical`, `high`, `medium`, `low`, `info`), given by the review prompts, `get_review_checklist` and `scan_code` when the `fix_min_severity` argument is missing; empty: no instruction. Applies only to the projects without a [security policy](../review/policies.md#findings-to-fix) (with a default policy: never), for which it is also the lowest severity that fails the [gate](../review/gate.md) (`high` when empty). When set (even empty), takes precedence over the severity chosen on the [**Security policies**](../usage/index.md#pages) page |
 | `SECREVIEW_MAX_CONTENT_CHARS` | `200000` | Maximum size of the content passed to `scan_code`, and of each text of a report (`summary`, `scope`, `description`, `evidence`, `recommendation`) |
 | `SECREVIEW_MAX_MCP_REQUEST_MB` | `16` | Maximum size of a request of an authenticated MCP client on `/mcp` (`413` beyond); a client without a token, sent to the enrollment server, is bounded to 64 KiB |
-| `SECREVIEW_MCP_SCAN_CONTROLLER_URL` | — | Deprecated: set [`SECREVIEW_SCANCODE_DELEGATED`](#web-interface-and-sessions) on the Controller server instead. Still read, with a warning: root URL of the Controller server to which `scan_code` delegates its scan; takes precedence over the delegation stored by the Controller server. The Controller server only answers while its own delegation is on (`SECREVIEW_SCANCODE_DELEGATED` or the web interface): without it, `scan_code` falls back to the rules of the MCP server |
 | `SECREVIEW_MCP_SCAN_TIMEOUT_SECONDS` | `120` | Maximum duration of a delegated scan, OpenGrep included (1 to 7200); beyond, `scan_code` scans with the rules of the MCP server |
 | `SECREVIEW_MCP_SCAN_BUSY_RETRIES` | `2` | Times a delegated scan is sent again while every OpenGrep fragment slot of the Controller server is taken (`503` with `Retry-After`), 0 to 10; `0`: `scan_code` scans with the rules of the MCP server at once |
 | `SECREVIEW_MCP_SCAN_BUSY_WAIT_SECONDS` | `3` | Wait in seconds before each of these tries (0 to 60), shorter when `Retry-After` asks for less |
@@ -75,7 +74,7 @@ Read by `security-review-controller` only.
 | `SECREVIEW_SECRET_KEY` | — | Signing secret of the web interface sessions (accounts and OIDC), at least 32 characters, identical on every replica; unset: a random secret at every start (sessions end at restart) |
 | `SECREVIEW_PUBLIC_URL` | — | Public root URL of the Controller server (`https://…`, without `/ui`), often the same address as `SECREVIEW_CONTROLLER_URL` of [`security-review-ci`](#clients). Copied to the database at each start; the MCP server reads it there (it ignores its own variable) and gives the address of the web interface (`/ui`) to the clients without a valid token (instructions and prompts of the enrollment server, `401` of `/mcp`), so that the user knows where to sign in and create a personal MCP token; the connectors use it for their links. Unset, it is set on the [**General**](../usage/index.md#pages) page; without any, no link is given. `SECREVIEW_CONTROLLER_URL`, its former name, is still read by the Controller server when it is not set, with a warning |
 | `SECREVIEW_SCANCODE_DELEGATED` | — | [Delegation of `scan_code`](../review/analysis/opengrep.md#fragment-scans-scan_code) of the MCP server to the Controller server, with the token of the agent, to apply its rules and OpenGrep rules too: `true` to the public URL (`SECREVIEW_PUBLIC_URL`, required), a root URL to that address as seen by the MCP server (`http://controller:8080` inside Compose), `false` off. Copied to the database at each start, where the MCP server reads it (it needs no variable); set, the **Activity** page cannot change it, and removing a variable that gave an address turns the delegation off. Unset: the switch of the **Activity** page decides (off by default, no outgoing connection of the MCP server) |
-| `SECREVIEW_SCAN_TICKET_TTL_SECONDS` | `600` | Validity of the single-use ticket that [`start_codebase_scan`](../review/analysis/code-scan.md#scan-started-by-the-agent-start_codebase_scan) gives the agent for `security-review-ci` (60 to 3600) |
+| `SECREVIEW_SCAN_TICKET_TTL_SECONDS` | `600` | Validity of the single-use ticket that [`scan_codebase`](../review/analysis/scan-codebase.md#scan-started-by-the-agent-scan_codebase) gives the agent for `security-review-ci` (60 to 3600) |
 | `SECREVIEW_SESSION_HOURS` | `8` | Lifetime of a web interface session (1 to 24 hours) |
 | `SECREVIEW_WEB_UI` | `true` | Serves the [web interface](../usage/index.md) on `/ui`; when `false`, only the REST API |
 | `SECREVIEW_WEB_UI_DIR` | — | Folder of another build of the web interface |
@@ -182,17 +181,17 @@ Read by `security-review-controller` only.
 
 | Variable | Default | Role |
 |---|---|---|
-| `SECREVIEW_MAX_SCAN_REQUEST_MB` | `64` | Maximum size of a request of [`security-review-ci scan-code` or `scan-deps`](../review/analysis/code-scan.md#limits-of-the-controller-server) (`413` beyond) |
+| `SECREVIEW_MAX_SCAN_REQUEST_MB` | `64` | Maximum size of a request of [`security-review-ci scan-codebase` or `scan-deps`](../review/analysis/scan-codebase.md#limits-of-the-controller-server) (`413` beyond) |
 | `SECREVIEW_MAX_SCAN_FILES` | `10000` | Maximum number of files of a scan request (`422` beyond) |
-| `SECREVIEW_MAX_SCAN_FILE_CHARS` | `1048576` | Size beyond which a file sent by `scan-code` is not scanned (listed as skipped) |
+| `SECREVIEW_MAX_SCAN_FILE_CHARS` | `1048576` | Size beyond which a file sent by `scan-codebase` is not scanned (listed as skipped) |
 
 ### OpenGrep engine
 
-Engine of the Controller server for `scan-code`, disabled by default and skipped while no rule is installed (binary shipped in the Docker image), see [OpenGrep](../review/analysis/opengrep.md).
+Engine of the Controller server for `scan-codebase`, disabled by default and skipped while no rule is installed (binary shipped in the Docker image), see [OpenGrep](../review/analysis/opengrep.md).
 
 | Variable | Default | Role |
 |---|---|---|
-| `SECREVIEW_OPENGREP_ENABLED` | `false` | Also run OpenGrep on the files of `scan-code` |
+| `SECREVIEW_OPENGREP_ENABLED` | `false` | Also run OpenGrep on the files of `scan-codebase` |
 | `SECREVIEW_OPENGREP_BINARY` | `/usr/local/bin/opengrep` | OpenGrep executable |
 | `SECREVIEW_OPENGREP_RULES_DIR` | `/var/lib/secreview/rules/opengrep` | Working directory where the Controller server and the scan engines copy the OpenGrep rules of the database for OpenGrep (a cache: an `emptyDir` is enough, never shared between replicas); the rule files left there by a previous version are imported once into the database |
 | `SECREVIEW_OPENGREP_TIMEOUT_SECONDS` | `600` | Maximum duration of one scan (1 to 7200) |
@@ -245,7 +244,7 @@ Read by the pipeline client `security-review-ci` (`SECREVIEW_CI_TOKEN` never by 
 
 | Variable | Default | Role |
 |---|---|---|
-| `SECREVIEW_CI_TOKEN` | — | Bearer token sent by [`security-review-ci`](../advanced/architecture/ci.md) to the Controller server (`ci` token, personal or not); never used by the servers. `SECREVIEW_TOKEN`, its former name, is still read when it is not set, with a warning |
+| `SECREVIEW_CI_TOKEN` | — | Bearer token sent by [`security-review-ci`](../advanced/architecture/ci.md) to the Controller server (`ci` token, personal or not); never used by the servers |
 | `SECREVIEW_CONTROLLER_URL` | — | URL of the Controller server used by [`security-review-ci`](../advanced/architecture/ci.md) (default of `--url`); read from the environment only, never from `.env`. The Controller server has its own variable for [its public URL](#web-interface-and-sessions), `SECREVIEW_PUBLIC_URL` |
 
 Bearer tokens are not configured by variable: they are stored in the database and managed with
