@@ -367,8 +367,23 @@ def test_interfile_taint_evidence_classifies_a_changed_middle_file(tmp_path, mon
 
     rules = tmp_path / "rules"
     rules.mkdir()
-    bundled = opengrep_rule_store.BUNDLED_DIR / "python" / "secreview.python.taint-sql.yaml"
-    (rules / bundled.name).write_text(bundled.read_text(encoding="utf-8"), encoding="utf-8")
+    (rules / "interfile-test.yaml").write_text(
+        "rules:\\n"
+        "  - id: interfile.sql-test\\n"
+        "    message: Request data reaches a SQL query\\n"
+        "    languages: [python]\\n"
+        "    severity: ERROR\\n"
+        "    mode: taint\\n"
+        "    options:\\n"
+        "      taint_interfile: true\\n"
+        "    pattern-sources:\\n"
+        "      - pattern: request.args.get(...)\\n"
+        "    pattern-sinks:\\n"
+        "      - patterns:\\n"
+        "          - pattern: cursor.execute($QUERY)\\n"
+        "          - focus-metavariable: $QUERY\\n",
+        encoding="utf-8",
+    )
     settings = SimpleNamespace(
         opengrep_enabled=True,
         opengrep_binary="opengrep",
@@ -391,21 +406,21 @@ def test_interfile_taint_evidence_classifies_a_changed_middle_file(tmp_path, mon
             (
                 "views.py",
                 "from flask import request\\n"
-                "from service import lookup\\n"
+                "from service import prepare\\n"
                 "def users():\\n"
-                "    return lookup(request.args['name'])\\n",
+                "    return prepare(request.args.get('name'))\\n",
             ),
             (
                 "service.py",
                 "from db import execute\\n"
-                "def lookup(name):\\n"
-                f"    value = {intermediate}\\n"
-                "    return execute(value)\\n",
+                "def prepare(value):\\n"
+                f"    intermediate = {intermediate}\\n"
+                "    return execute(intermediate)\\n",
             ),
             (
                 "db.py",
-                "def execute(name):\\n"
-                '    get_cursor().execute("SELECT * FROM users WHERE name = \'" + name + "\'")\\n',
+                "def execute(value):\\n"
+                '    cursor.execute("SELECT * FROM users WHERE name = \'" + value + "\'")\\n',
             ),
         ]
         result = opengrep.scan_files(files, rules_dir=rules)
@@ -415,8 +430,8 @@ def test_interfile_taint_evidence_classifies_a_changed_middle_file(tmp_path, mon
         assert evidence is not None, "OpenGrep did not return a persisted dataflow trace"
         return {"finding": result["db.py"][0], "evidence": evidence}
 
-    base = scan("name")
-    head = scan("name.strip()")
+    base = scan("value")
+    head = scan("value.strip()")
 
     trace = head["evidence"]["trace"]
     assert any(node["path"] == "views.py" and node["role"] == "source" for node in trace)
@@ -424,25 +439,12 @@ def test_interfile_taint_evidence_classifies_a_changed_middle_file(tmp_path, mon
     assert any(node["path"] == "db.py" and node["role"] == "sink" for node in trace)
 
     result = classify_finding(
-        FindingSnapshot(
-            "same-finding",
-            "db.py",
-            head["finding"]["line"],
-            head["evidence"],
-        ),
-        [
-            FindingSnapshot(
-                "same-finding",
-                "db.py",
-                base["finding"]["line"],
-                base["evidence"],
-            )
-        ],
+        FindingSnapshot("same-finding", "db.py", head["finding"]["line"], head["evidence"]),
+        [FindingSnapshot("same-finding", "db.py", base["finding"]["line"], base["evidence"])],
         [ChangedRange("service.py", 3, 3)],
     )
     assert result.classification == FindingClassification.NEW
     assert result.method == "taint_path"
-
 
 def test_the_controller_scans_with_a_copy_of_the_rules_of_the_database(
     opengrep_rules_dir, monkeypatch
