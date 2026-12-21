@@ -110,3 +110,36 @@ def test_changed_trace_location_is_new_even_if_fingerprint_matches():
         [ChangedRange("app/db.py", 23, 24)],
     )
     assert result.classification == FindingClassification.NEW
+
+
+def test_missing_base_taint_trace_is_indeterminate():
+    head_trace = {
+        "schema_version": 1,
+        "engine": "opengrep",
+        "trace": [{"path": "app/db.py", "line": 24, "role": "sink"}],
+    }
+    result = classify_finding(
+        FindingSnapshot("same", "app/db.py", 24, head_trace),
+        [FindingSnapshot("same", "app/db.py", 24)],
+        [],
+    )
+    assert result.classification == FindingClassification.INDETERMINATE
+
+
+def test_line_shift_without_changed_path_location_is_existing():
+    base_trace = {
+        "schema_version": 1,
+        "engine": "opengrep",
+        "trace": [{"path": "app/db.py", "line": 24, "role": "sink"}],
+    }
+    head_trace = {
+        "schema_version": 1,
+        "engine": "opengrep",
+        "trace": [{"path": "app/db.py", "line": 25, "role": "sink"}],
+    }
+    result = classify_finding(
+        FindingSnapshot("same", "app/db.py", 25, head_trace),
+        [FindingSnapshot("same", "app/db.py", 24, base_trace)],
+        [ChangedRange("app/db.py", 1, 1)],
+    )
+    assert result.classification == FindingClassification.EXISTING
