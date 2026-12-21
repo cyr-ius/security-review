@@ -257,6 +257,7 @@ class FindingBase(SQLModel):
                 not normalized_path
                 or len(normalized_path) > 500
                 or normalized_path.startswith("/")
+                or normalized_path.split("/", maxsplit=1)[0].endswith(":")
                 or any(part in ("", ".", "..") for part in normalized_path.split("/"))
                 or not isinstance(line, int)
                 or isinstance(line, bool)
