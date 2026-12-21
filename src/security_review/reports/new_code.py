@@ -147,26 +147,18 @@ def classify_finding(
             "The finding fingerprint and recorded taint path are unchanged.",
         )
 
-    # Without comparable path evidence, a changed finding location cannot be safely
-    # attributed to an unrelated edit in the same file.
-    if head.file_path and head.line_start:
-        if any(
-            (
-                _path(head.file_path) == _path(change.path)
-                or (change.previous_path and _path(head.file_path) == _path(change.previous_path))
-            )
-            and change.start_line <= head.line_start <= change.end_line
-            for change in ranges
-        ):
-            return ClassificationResult(
-                FindingClassification.INDETERMINATE,
-                "fingerprint_fallback",
-                "The finding location changed but comparable taint-path evidence is unavailable.",
-            )
+    # A fingerprint alone cannot prove that a change in another file is unrelated to a
+    # source-to-sink path. Without path evidence, any non-empty diff is indeterminate.
+    if ranges:
+        return ClassificationResult(
+            FindingClassification.INDETERMINATE,
+            "fingerprint_fallback",
+            "The finding fingerprint exists in the base snapshot, but changed code cannot be "
+            "excluded from its exploit path without taint-path evidence.",
+        )
 
     return ClassificationResult(
         FindingClassification.EXISTING,
         "fingerprint_fallback",
-        "The finding fingerprint exists in the base snapshot; no changed finding location "
-        "could be established.",
+        "The finding fingerprint exists in the base snapshot and no source changes were supplied.",
     )
