@@ -117,8 +117,15 @@ export class ReportDetailComponent {
     return this.newCodeClassifications().get(findingId);
   }
 
-  classificationLabel(classification: NewCodeClassification): string {
-    return `report.newCode.${classification}`;
+  classificationLabel(classification: NewCodeClassification): Message {
+    return {
+      key:
+        classification === 'new'
+          ? 'report.newCode.new'
+          : classification === 'existing'
+            ? 'report.newCode.existing'
+            : 'report.newCode.indeterminate',
+    };
   }
 
   newCodeBadgeClass(classification: NewCodeClassification): string {
