@@ -390,58 +390,58 @@ def test_interfile_taint_evidence_classifies_a_changed_middle_file(tmp_path, mon
     def scan(intermediate: str) -> dict:
         files = [
             (
-                "app/views.py",
+                "views.py",
                 "from flask import request\\n"
                 "from service import lookup\\n"
                 "def users():\\n"
                 "    return lookup(request.args['name'])\\n",
             ),
             (
-                "app/service.py",
+                "service.py",
                 "from db import execute\\n"
                 "def lookup(name):\\n"
                 f"    value = {intermediate}\\n"
                 "    return execute(value)\\n",
             ),
             (
-                "app/db.py",
+                "db.py",
                 "def execute(name):\\n"
                 '    get_cursor().execute("SELECT * FROM users WHERE name = \'" + name + "\'")\\n',
             ),
         ]
         result = opengrep.scan_files(files, rules_dir=rules)
-        assert "app/db.py" in result, "OpenGrep did not follow the taint path across all modules"
-        assert len(result["app/db.py"]) == 1
-        evidence = result["app/db.py"][0].get("analysis_evidence")
+        assert "db.py" in result, "OpenGrep did not follow the taint path across all modules"
+        assert len(result["db.py"]) == 1
+        evidence = result["db.py"][0].get("analysis_evidence")
         assert evidence is not None, "OpenGrep did not return a persisted dataflow trace"
-        return {"finding": result["app/db.py"][0], "evidence": evidence}
+        return {"finding": result["db.py"][0], "evidence": evidence}
 
     base = scan("name")
     head = scan("name.strip()")
 
     trace = head["evidence"]["trace"]
-    assert any(node["path"] == "app/views.py" and node["role"] == "source" for node in trace)
+    assert any(node["path"] == "views.py" and node["role"] == "source" for node in trace)
     assert any(
-        node["path"] == "app/service.py" and node["role"] == "intermediate" for node in trace
+        node["path"] == "service.py" and node["role"] == "intermediate" for node in trace
     )
-    assert any(node["path"] == "app/db.py" and node["role"] == "sink" for node in trace)
+    assert any(node["path"] == "db.py" and node["role"] == "sink" for node in trace)
 
     result = classify_finding(
         FindingSnapshot(
             "same-finding",
-            "app/db.py",
+            "db.py",
             head["finding"]["line"],
             head["evidence"],
         ),
         [
             FindingSnapshot(
                 "same-finding",
-                "app/db.py",
+                "db.py",
                 base["finding"]["line"],
                 base["evidence"],
             )
         ],
-        [ChangedRange("app/service.py", 3, 3)],
+        [ChangedRange("service.py", 3, 3)],
     )
     assert result.classification == FindingClassification.NEW
     assert result.method == "taint_path"
@@ -476,7 +476,7 @@ def test_normalize_result_preserves_only_taint_path_locations():
     path, finding = opengrep._normalize_result(
         {
             "check_id": "python.security.sql",
-            "path": "app/db.py",
+            "path": "db.py",
             "start": {"line": 24},
             "end": {"line": 24},
             "extra": {
@@ -491,25 +491,25 @@ def test_normalize_result_preserves_only_taint_path_locations():
                     "intermediate_vars": [
                         {
                             "content": "secret intermediate excerpt",
-                            "location": {"path": "app/service.py", "start": {"line": 18}},
+                            "location": {"path": "service.py", "start": {"line": 18}},
                         }
                     ],
                     "taint_sink": {
                         "content": "secret sink excerpt",
-                        "location": {"path": "app/db.py", "start": {"line": 24}},
+                        "location": {"path": "db.py", "start": {"line": 24}},
                     },
                 },
             },
         }
     )
-    assert path == "app/db.py"
+    assert path == "db.py"
     assert finding["analysis_evidence"] == {
         "schema_version": 1,
         "engine": "opengrep",
         "trace": [
             {"path": "app/web.py", "line": 10, "role": "source"},
-            {"path": "app/service.py", "line": 18, "role": "intermediate"},
-            {"path": "app/db.py", "line": 24, "role": "sink"},
+            {"path": "service.py", "line": 18, "role": "intermediate"},
+            {"path": "db.py", "line": 24, "role": "sink"},
         ],
     }
     assert "secret" not in repr(finding["analysis_evidence"])
