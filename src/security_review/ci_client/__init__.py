@@ -1233,8 +1233,8 @@ def _parser() -> argparse.ArgumentParser:
     )
     gate.add_argument(
         "--base-branch",
-        help="target branch of the pull request, with --new-only "
-        "(default: read from the CI/CD pull request variables)",
+        help="target branch of a pull request, or explicit reference branch with --branch-mode "
+        "(default: read from CI/CD pull-request variables for pull requests)",
     )
     gate.add_argument(
         "--diff-aware",
