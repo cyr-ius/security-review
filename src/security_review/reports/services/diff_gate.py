@@ -34,7 +34,9 @@ def evaluate_diff_aware_gate(
     """
     ranges = [new_code.ChangedRange(**item) for item in changed_ranges]
     with session_scope() as session:
-        def snapshot(commit: str, ref: str) -> tuple[SecurityReport | None, list[Finding], bool]:
+        def snapshot(
+            commit: str, ref: str
+        ) -> tuple[int | None, Any, list[Finding], bool]:
             report = session.exec(
                 select(SecurityReport)
                 .where(
@@ -47,7 +49,9 @@ def evaluate_diff_aware_gate(
                 .limit(1)
             ).first()
             if report is None:
-                return None, [], False
+                return None, None, [], False
+            report_id = report.id
+            report_created_at = report.created_at
             try:
                 summary = json.loads(report.scan_summary or "{}")
                 complete = (
@@ -58,13 +62,13 @@ def evaluate_diff_aware_gate(
                 )
             except (TypeError, ValueError):
                 complete = False
-            findings = list(session.exec(
-                select(Finding).where(Finding.report_id == report.id)
-            ).all())
-            return report, findings, complete
+            findings = list(
+                session.exec(select(Finding).where(Finding.report_id == report_id)).all()
+            )
+            return report_id, report_created_at, findings, complete
 
-        base_report, base_rows, base_complete = snapshot(base_commit, base_branch)
-        head_report, head_rows, head_complete = snapshot(head_commit, branch)
+        base_report_id, _, base_rows, base_complete = snapshot(base_commit, base_branch)
+        head_report_id, head_created_at, head_rows, head_complete = snapshot(head_commit, branch)
         applied = policies.applied_policy(session, project)
         reference, rules = applied if applied is not None else (None, None)
         threshold = policies.gate_fail_on(rules, fail_on)
@@ -110,15 +114,22 @@ def evaluate_diff_aware_gate(
             classified.append((row, result))
 
         included = [
-            row for row, result in classified
+            row
+            for row, result in classified
             if result.classification != new_code.FindingClassification.EXISTING
         ]
         items = []
         for row in included:
-            items.append(policies.PolicyItem(
-                row.id or 0, row.severity, row.category, row.cwe, row.rule_id,
-                row.first_seen_at or (head_report.created_at if head_report else utcnow()),
-            ))
+            items.append(
+                policies.PolicyItem(
+                    row.id or 0,
+                    row.severity,
+                    row.category,
+                    row.cwe,
+                    row.rule_id,
+                    row.first_seen_at or head_created_at or utcnow(),
+                )
+            )
         violations, blocking = policies.evaluate(rules, items, threshold)
         indeterminate = sum(
             result.classification == new_code.FindingClassification.INDETERMINATE
@@ -126,7 +137,8 @@ def evaluate_diff_aware_gate(
         )
         # Indeterminate evidence is a fail-closed condition, independent of severity policy.
         indeterminate_ids = {
-            row.id for row, result in classified
+            row.id
+            for row, result in classified
             if result.classification == new_code.FindingClassification.INDETERMINATE
         }
         passed = not blocking and indeterminate == 0 and base_complete and head_complete
@@ -151,8 +163,8 @@ def evaluate_diff_aware_gate(
         "base_branch": base_branch,
         "base_commit": base_commit,
         "head_commit": head_commit,
-        "base_report_id": base_report.id if base_report else None,
-        "head_report_id": head_report.id if head_report else None,
+        "base_report_id": base_report_id,
+        "head_report_id": head_report_id,
         "base_complete": base_complete,
         "head_complete": head_complete,
         "fail_on": threshold.value if threshold else None,
