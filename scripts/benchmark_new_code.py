@@ -156,7 +156,6 @@ def benchmark_snapshot_lookup(report_count: int, iterations: int) -> dict[str, A
     }
 
 
-
 def benchmark_postgres_snapshot_lookup(
     dsn: str, report_count: int, iterations: int
 ) -> dict[str, Any]:
@@ -264,9 +263,7 @@ def main() -> None:
             args.base_findings, args.head_findings, args.iterations
         ),
         "snapshot_lookup_sqlite": benchmark_snapshot_lookup(args.reports, args.iterations),
-        "configuration": {
-            key: value for key, value in vars(args).items() if key != "postgres_url"
-        },
+        "configuration": {key: value for key, value in vars(args).items() if key != "postgres_url"},
         "notes": [
             "Synthetic microbenchmark; timings depend on hardware and interpreter.",
             "The SQLite section is an in-memory query-shape benchmark.",
