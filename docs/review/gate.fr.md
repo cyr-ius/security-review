@@ -126,6 +126,24 @@ security-review-ci gate --project portal --new-only --diff-aware
 Voir aussi [Analyse du code complet](analysis/scan-codebase.md) et
 [la documentation du client CI/CD](../advanced/architecture/ci.md).
 
+
+### Quality Gate d'une branche autonome : New Code et Overall Code
+
+Pour une branche autonome (hors pull request), utilisez
+`gate --new-only --diff-aware --branch-mode`. Le commit précédent (`HEAD^`) sert de référence
+New Code et doit disposer d'un snapshot `scan-codebase` complet enregistré sur la même branche.
+La tête actuelle doit également disposer d'un snapshot complet. La gate évalue deux périmètres
+indépendants et combine leurs verdicts :
+
+- **New Code** : les findings introduits depuis le commit précédent, avec la même classification
+  prudente que pour les pull requests.
+- **Overall Code** : tous les findings ouverts du snapshot courant, y compris les findings existants.
+
+La gate de branche ne passe que si les deux périmètres passent. Cette première version utilise
+volontairement le premier parent (`HEAD^`) comme référence déterministe ; elle ne propose pas
+encore de branche de référence configurable ni de période New Code en jours. L'absence du snapshot
+de référence bloque la gate.
+
 ## Exiger une revue de l'agent
 
 Les [instructions du serveur MCP](../advanced/architecture/mcp-server.md#prompts-outils-et-ressources)
