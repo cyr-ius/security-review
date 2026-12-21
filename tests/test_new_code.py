@@ -307,9 +307,7 @@ def test_new_code_evaluation_lookup_does_not_cross_branch_or_commit():
     assert get_latest_diff_aware_evaluation("shop-api", "feature/login", "c" * 40) is None
     assert get_latest_diff_aware_evaluation("other-project", "feature/login", "b" * 40) is None
 
-
-
-def test_batch_classification_matches_single_classification_with_duplicate_fingerprints():
+def test_batch_classification/_matches_single_classification_with_duplicate_fingerprints():
     trace = {
         "schema_version": 1,
         "engine": "opengrep",
@@ -329,7 +327,4 @@ def test_batch_classification_matches_single_classification_with_duplicate_finge
 
     batch = classify_findings(heads, base, ranges)
 
-    assert batch == [
-        classify_finding(head, base, ranges)
-        for head in heads
-    ]
+    assert batch == [classify_finding(head, base, ranges) for head in heads]
