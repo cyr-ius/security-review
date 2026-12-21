@@ -1,0 +1,157 @@
+"""Diff-aware gate over exact whole-codebase scan snapshots."""
+
+import json
+from datetime import datetime
+from typing import Any
+
+from sqlmodel import col, select
+
+from ...storage.database import session_scope
+from ...storage.models import Finding, FindingStatus, ReviewType, SecurityReport, Severity, utcnow
+from .. import new_code, policies
+from .core import NotFoundError
+from .exports import _policy_item
+
+def evaluate_diff_aware_gate(
+    project: str,
+    branch: str,
+    base_branch: str,
+    base_commit: str,
+    head_commit: str,
+    changed_ranges: list[dict[str, Any]],
+    fail_on: Severity | None = None,
+) -> dict[str, Any]:
+    """Classify head findings against exact scan snapshots and gate on new/unknown risks.
+
+    Missing or incomplete snapshots never pass: the result is indeterminate and blocks until
+    both commits have complete codebase scans.
+    """
+    ranges = [new_code.ChangedRange(**item) for item in changed_ranges]
+    with session_scope() as session:
+        def snapshot(commit: str, ref: str) -> tuple[SecurityReport | None, list[Finding], bool]:
+            report = session.exec(
+                select(SecurityReport)
+                .where(
+                    SecurityReport.project == project,
+                    SecurityReport.branch == ref,
+                    SecurityReport.commit_sha == commit,
+                    SecurityReport.review_type == ReviewType.SCAN_CODEBASE,
+                )
+                .order_by(col(SecurityReport.created_at).desc(), col(SecurityReport.id).desc())
+                .limit(1)
+            ).first()
+            if report is None:
+                return None, [], False
+            try:
+                summary = json.loads(report.scan_summary or "{}")
+                complete = (
+                    isinstance(summary, dict)
+                    and isinstance(summary.get("files"), int)
+                    and summary["files"] > 0
+                    and summary.get("skipped", 0) == 0
+                )
+            except (TypeError, ValueError):
+                complete = False
+            findings = list(session.exec(
+                select(Finding).where(Finding.report_id == report.id)
+            ).all())
+            return report, findings, complete
+
+        base_report, base_rows, base_complete = snapshot(base_commit, base_branch)
+        head_report, head_rows, head_complete = snapshot(head_commit, branch)
+        applied = policies.applied_policy(session, project)
+        reference, rules = applied if applied is not None else (None, None)
+        threshold = policies.gate_fail_on(rules, fail_on)
+
+        base_items = [
+            new_code.FindingSnapshot(
+                fingerprint=row.fingerprint or "",
+                file_path=row.file_path,
+                line_start=row.line_start,
+                analysis_evidence=row.analysis_evidence,
+            )
+            for row in base_rows
+            if row.fingerprint
+        ]
+        classified: list[tuple[Finding, new_code.ClassificationResult]] = []
+        for row in head_rows:
+            if row.status != FindingStatus.OPEN:
+                continue
+            if not row.fingerprint:
+                result = new_code.ClassificationResult(
+                    new_code.FindingClassification.INDETERMINATE,
+                    "missing_fingerprint",
+                    "The finding has no stable fingerprint.",
+                )
+            else:
+                result = new_code.classify_finding(
+                    new_code.FindingSnapshot(
+                        fingerprint=row.fingerprint,
+                        file_path=row.file_path,
+                        line_start=row.line_start,
+                        analysis_evidence=row.analysis_evidence,
+                    ),
+                    base_items,
+                    ranges,
+                    base_complete=base_complete,
+                )
+                if not head_complete:
+                    result = new_code.ClassificationResult(
+                        new_code.FindingClassification.INDETERMINATE,
+                        "incomplete_head",
+                        "The head codebase scan is missing or incomplete.",
+                    )
+            classified.append((row, result))
+
+        included = [
+            row for row, result in classified
+            if result.classification != new_code.FindingClassification.EXISTING
+        ]
+        items = []
+        for row in included:
+            items.append(policies.PolicyItem(
+                row.id or 0, row.severity, row.category, row.cwe, row.rule_id,
+                row.first_seen_at or (head_report.created_at if head_report else utcnow()),
+            ))
+        violations, blocking = policies.evaluate(rules, items, threshold)
+        indeterminate = sum(
+            result.classification == new_code.FindingClassification.INDETERMINATE
+            for _, result in classified
+        )
+        # Indeterminate evidence is a fail-closed condition, independent of severity policy.
+        passed = not blocking and indeterminate == 0 and base_complete and head_complete
+        counts = {
+            kind.value: sum(result.classification == kind for _, result in classified)
+            for kind in new_code.FindingClassification
+        }
+        details = [
+            {
+                "finding_id": row.id,
+                "fingerprint": row.fingerprint,
+                "classification": result.classification.value,
+                "method": result.method,
+                "reason": result.reason,
+            }
+            for row, result in classified
+        ]
+
+    return {
+        "project": project,
+        "branch": branch,
+        "base_branch": base_branch,
+        "base_commit": base_commit,
+        "head_commit": head_commit,
+        "base_report_id": base_report.id if base_report else None,
+        "head_report_id": head_report.id if head_report else None,
+        "base_complete": base_complete,
+        "head_complete": head_complete,
+        "fail_on": threshold.value if threshold else None,
+        "policy": reference,
+        "passed": passed,
+        "blocking_findings": len(blocking) + indeterminate,
+        "new_findings": counts["new"],
+        "existing_findings": counts["existing"],
+        "indeterminate_findings": counts["indeterminate"],
+        "violations": violations,
+        "classifications": details,
+    }
