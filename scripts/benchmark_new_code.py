@@ -223,7 +223,9 @@ def benchmark_postgres_snapshot_lookup(
             version = cursor.fetchone()[0]
 
     if without_index_result != with_index_result:
-        raise RuntimeError("PostgreSQL snapshot lookup returned different rows with and without index")
+        raise RuntimeError(
+            "PostgreSQL snapshot lookup returned different rows with and without index"
+        )
     return {
         "rows": report_count,
         "lookup": {
@@ -262,12 +264,16 @@ def main() -> None:
             args.base_findings, args.head_findings, args.iterations
         ),
         "snapshot_lookup_sqlite": benchmark_snapshot_lookup(args.reports, args.iterations),
-        "configuration": {key: value for key, value in vars(args).items() if key != "postgres_url"},
+        "configuration": {
+            key: value for key, value in vars(args).items() if key != "postgres_url"
+        },
         "notes": [
             "Synthetic microbenchmark; timings depend on hardware and interpreter.",
             "The SQLite section is an in-memory query-shape benchmark.",
-            "The PostgreSQL section uses a temporary table and is not a production workload benchmark.",
-            "Run on representative data and compare repeated runs before making production latency claims.",
+            "The PostgreSQL section uses a temporary table and is not a production workload "
+            "benchmark.",
+            "Run on representative data and compare repeated runs before making production "
+            "latency claims.",
         ],
     }
     if args.postgres_url:
