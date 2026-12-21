@@ -575,7 +575,13 @@ class NewCodeEvaluation(SQLModel, table=True):
 
     __tablename__ = "new_code_evaluation"
     __table_args__ = (
-        Index("ix_new_code_evaluation_lookup", "project", "branch", "head_commit", "created_at"),
+        Index(
+            "ix_new_code_evaluation_lookup",
+            "project",
+            "branch",
+            "head_commit",
+            "created_at",
+        ),
     )
 
     id: int | None = Field(default=None, primary_key=True)
