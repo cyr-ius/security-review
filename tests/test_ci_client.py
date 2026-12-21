@@ -268,7 +268,10 @@ def test_diff_aware_gate_uses_real_three_module_opengrep_evidence(
             rules_dir=rules,
         )
         assert "c.py" in findings
-        assert findings["c.py"][0]["analysis_evidence"]["trace"]
+        trace = findings["c.py"][0]["analysis_evidence"]["trace"]
+        assert any(node["path"] == "a.py" and node["role"] == "source" for node in trace)
+        assert any(node["path"] == "b.py" and node["role"] == "intermediate" for node in trace)
+        assert any(node["path"] == "c.py" and node["role"] == "sink" for node in trace)
         return findings["c.py"][0]
 
     base_commit, head_commit = "a" * 40, "b" * 40
@@ -327,6 +330,7 @@ def test_diff_aware_gate_uses_real_three_module_opengrep_evidence(
     assert (result["new_findings"], result["existing_findings"]) == (1, 0)
     assert result["indeterminate_findings"] == 0
     assert result["passed"] is False
+
 
 def test_diff_aware_context_uses_remote_tracking_base_branch(tmp_path, monkeypatch):
     """The CLI resolves the target from origin when checkout has no local target branch."""
