@@ -133,7 +133,14 @@ def classify_finding(
             )
         changed_trace = _touches(head_trace, ranges)
         head_nodes = {(path, role) for path, _line, role in head_trace}
-        base_nodes = {(path, role) for path, _line, role in base_trace}
+        renamed_paths = {
+            _path(change.previous_path): _path(change.path)
+            for change in ranges
+            if change.previous_path
+        }
+        base_nodes = {
+            (renamed_paths.get(path, path), role) for path, _line, role in base_trace
+        }
         changed_nodes = head_nodes - base_nodes
         if changed_trace or changed_nodes:
             return ClassificationResult(
