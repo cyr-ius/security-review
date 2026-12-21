@@ -1236,6 +1236,12 @@ def _parser() -> argparse.ArgumentParser:
         help="target branch of the pull request, with --new-only "
         "(default: read from the CI/CD pull request variables)",
     )
+    gate.add_argument(
+        "--diff-aware",
+        action="store_true",
+        help="classify findings against exact whole-codebase snapshots and changed taint paths "
+        "(requires --new-only and complete base/head scan-codebase reports)",
+    )
     exporter = commands.add_parser(
         "sarif", parents=[common], help="download the findings as a SARIF 2.1.0 log"
     )
@@ -1405,6 +1411,76 @@ def _default_branch(args: argparse.Namespace) -> None:
             file=sys.stderr,
         )
 
+
+
+_HUNK_RE = re.compile(r"^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@")
+
+
+def diff_aware_context(base_branch: str) -> tuple[str, str, list[dict]]:
+    """Resolve the merge base and parse changed line ranges from a unified Git diff."""
+    def git(*args: str) -> str:
+        try:
+            result = subprocess.run(
+                ["git", *args], check=True, capture_output=True, text=True,
+                encoding="utf-8", errors="strict", timeout=30,
+            )
+        except (OSError, subprocess.SubprocessError, UnicodeError) as exc:
+            raise ValueError(f"Cannot calculate the pull request diff with git: {exc}") from exc
+        return result.stdout.strip()
+
+    base_commit = git("merge-base", "HEAD", base_branch)
+    head_commit = git("rev-parse", "--verify", "HEAD")
+    patch = git(
+        "-c", "core.quotePath=false", "diff", "--unified=0", "--find-renames",
+        "--no-color", "--no-ext-diff", base_commit, head_commit,
+    )
+    ranges: list[dict] = []
+    old_path: str | None = None
+    new_path: str | None = None
+    file_ranges: list[dict] = []
+
+    def flush() -> None:
+        if old_path is None and new_path is None:
+            return
+        path = new_path or old_path
+        if path is None:
+            return
+        if not file_ranges:
+            file_ranges.append({
+                "path": path,
+                "previous_path": old_path if old_path != new_path else None,
+            })
+        ranges.extend(file_ranges)
+
+    for line in patch.splitlines():
+        if line.startswith("diff --git "):
+            flush()
+            old_path = new_path = None
+            file_ranges = []
+        elif line.startswith("--- a/"):
+            old_path = line[6:]
+        elif line.startswith("+++ b/"):
+            new_path = line[6:]
+        elif line.startswith("@@ "):
+            match = _HUNK_RE.match(line)
+            if match is None or new_path is None:
+                raise ValueError("Git returned an unsupported unified diff hunk")
+            old_start, old_count, new_start, new_count = match.groups()
+            old_size = int(old_count or "1")
+            new_size = int(new_count or "1")
+            item = {
+                "path": new_path,
+                "previous_path": old_path if old_path != new_path else None,
+            }
+            if new_size:
+                item["start_line"] = int(new_start)
+                item["end_line"] = int(new_start) + new_size - 1
+            if old_size:
+                item["old_start_line"] = int(old_start)
+                item["old_end_line"] = int(old_start) + old_size - 1
+            file_ranges.append(item)
+    flush()
+    return base_commit, head_commit, ranges
 
 def _gate_branches(args: argparse.Namespace) -> dict[str, str | bool]:
     """Branch parameters of the gate: ``--branch`` alone, or with --new-only the branch and the
@@ -1633,14 +1709,33 @@ def main(argv: list[str] | None = None, fetch: Fetch | None = None) -> int:
             return _scan_deps(args, send)
         if args.command == "report":
             return _report(args, send)
+        gate_payload = None
         if args.command == "gate":
-            params: dict[str, str | int | bool | None] = {
-                "project": args.project,
-                "fail_on": args.fail_on,
-                "report_id": args.report_id,
-                **_review_params(args),
-                **_gate_branches(args),
-            }
+            branches = _gate_branches(args)
+            if args.diff_aware:
+                if not args.new_only or not branches.get("base_branch"):
+                    raise ValueError("--diff-aware needs --new-only and a detected --base-branch")
+                base_commit, head_commit, changed_ranges = diff_aware_context(
+                    str(branches["base_branch"])
+                )
+                gate_payload = {
+                    "project": args.project,
+                    "branch": branches["branch"],
+                    "base_branch": branches["base_branch"],
+                    "base_commit": base_commit,
+                    "head_commit": head_commit,
+                    "changed_ranges": changed_ranges,
+                    "fail_on": args.fail_on,
+                }
+                params = {}
+            else:
+                params = {
+                    "project": args.project,
+                    "fail_on": args.fail_on,
+                    "report_id": args.report_id,
+                    **_review_params(args),
+                    **branches,
+                }
         elif args.command == "sarif":
             params = {
                 "project": args.project,
@@ -1654,7 +1749,10 @@ def main(argv: list[str] | None = None, fetch: Fetch | None = None) -> int:
                 "granularity": args.granularity,
                 "format": args.format,
             }
-        _, body = call(args.url, args.command, params, token, fetch, args.allow_http)
+        route = "gate/new-code" if gate_payload is not None else args.command
+        _, body = call(
+            args.url, route, params, token, fetch, args.allow_http, payload=gate_payload
+        )
         if args.command == "gate":
             result = _json(body, "gate")
             if not isinstance(result.get("passed"), bool):
