@@ -127,6 +127,7 @@ def test_branch_mode_uses_first_parent_and_requests_overall_gate(monkeypatch):
     assert observed["payload"]["head_commit"] == "b" * 40
     assert observed["payload"]["overall"] is True
 
+
 def test_diff_aware_context_parses_changed_lines_and_renames(tmp_path, monkeypatch):
     """The CLI sends changed line intervals, including a rename's old and new paths."""
 
