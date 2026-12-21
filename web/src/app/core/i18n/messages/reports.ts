@@ -28,7 +28,7 @@ export const reports = defineMessages({
     'report.newCode.incomplete':
       'One or both codebase snapshots are incomplete. The gate blocks conservatively.',
     'report.newCode.violations': 'Quality Gate violations',
-    'report.newCode.changedRanges': 'Changed ranges ({count})',
+    'report.newCode.changedRanges': 'Changed ranges',
     'report.newCode.taintPath': 'Source-to-sink path',
     'report.context': 'Context',
     'report.repository': 'Repository',
@@ -165,7 +165,7 @@ export const reports = defineMessages({
     'report.newCode.incomplete':
       'Un ou plusieurs snapshots du code sont incomplets. Le gate bloque par précaution.',
     'report.newCode.violations': 'Violations de la Quality Gate',
-    'report.newCode.changedRanges': 'Plages modifiées ({count})',
+    'report.newCode.changedRanges': 'Plages modifiées',
     'report.newCode.taintPath': 'Chemin source-vers-sink',
     'report.context': 'Contexte',
     'report.repository': 'Dépôt',
@@ -303,7 +303,7 @@ export const reports = defineMessages({
     'report.newCode.incomplete':
       'Uno o ambos snapshots del código están incompletos. El gate bloquea de forma preventiva.',
     'report.newCode.violations': 'Violaciones de Quality Gate',
-    'report.newCode.changedRanges': 'Rangos modificados ({count})',
+    'report.newCode.changedRanges': 'Rangos modificados',
     'report.newCode.taintPath': 'Ruta de origen a destino',
     'report.context': 'Contexto',
     'report.repository': 'Repositorio',
