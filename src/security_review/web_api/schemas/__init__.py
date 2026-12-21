@@ -114,6 +114,11 @@ from .identity import (  # noqa: F401
     Theme,
     UpdateStatus,
 )
+from .new_code import (  # noqa: F401
+    ChangedRangeInput,
+    DiffAwareGateRequest,
+    DiffAwareGateResult,
+)
 from .policies import (  # noqa: F401
     FallbackFixSeverity,
     PolicyRef,
@@ -125,11 +130,6 @@ from .policies import (  # noqa: F401
     PublicSecurityPolicy,
     SecurityPolicy,
     SecurityPolicyWrite,
-)
-from .new_code import (  # noqa: F401
-    ChangedRangeInput,
-    DiffAwareGateRequest,
-    DiffAwareGateResult,
 )
 from .rules import (  # noqa: F401
     ChecklistCatalog,
