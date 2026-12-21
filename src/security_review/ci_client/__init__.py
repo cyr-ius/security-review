@@ -1717,6 +1717,8 @@ def main(argv: list[str] | None = None, fetch: Fetch | None = None) -> int:
         if args.command == "gate":
             branches = _gate_branches(args)
             if args.diff_aware:
+                if args.require_review or args.review_branch or args.review_commits:
+                    raise ValueError("--diff-aware cannot be combined with --require-review")
                 if not args.new_only or not branches.get("base_branch"):
                     raise ValueError("--diff-aware needs --new-only and a detected --base-branch")
                 base_commit, head_commit, changed_ranges = diff_aware_context(
