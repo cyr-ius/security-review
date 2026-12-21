@@ -203,6 +203,35 @@ def test_diff_aware_gate_classifies_changed_taint_path(controller, ci_token):
     assert result["passed"] is False
 
 
+def test_diff_aware_context_uses_remote_tracking_base_branch(tmp_path, monkeypatch):
+    """The CLI resolves the target from origin when checkout has no local target branch."""
+    def git(*args: str) -> None:
+        subprocess.run(["git", *args], cwd=tmp_path, check=True, capture_output=True)
+
+    git("init", "-b", "main")
+    git("config", "user.name", "Test")
+    git("config", "user.email", "test@example.invalid")
+    source = tmp_path / "app.py"
+    source.write_text("first\n", encoding="utf-8")
+    git("add", ".")
+    git("commit", "-m", "base")
+    base_commit = subprocess.run(
+        ["git", "rev-parse", "HEAD"], cwd=tmp_path, check=True, capture_output=True, text=True
+    ).stdout.strip()
+    git("update-ref", "refs/remotes/origin/main", base_commit)
+    git("switch", "-c", "feature")
+    source.write_text("changed\n", encoding="utf-8")
+    git("commit", "-am", "change")
+    git("branch", "-D", "main")
+    monkeypatch.chdir(tmp_path)
+
+    base, head, ranges = ci_client.diff_aware_context("main")
+
+    assert base == base_commit
+    assert len(head) == 40
+    assert ranges[0]["path"] == "app.py"
+
+
 def test_diff_aware_context_rejects_missing_base_branch(tmp_path, monkeypatch):
     """An unavailable target branch must not silently fall back to a fingerprint gate."""
     subprocess.run(["git", "init"], cwd=tmp_path, check=True, capture_output=True)
