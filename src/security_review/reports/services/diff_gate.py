@@ -17,6 +17,7 @@ from ...storage.models import (
 )
 from .. import new_code, policies
 
+
 def evaluate_diff_aware_gate(
     project: str,
     branch: str,
