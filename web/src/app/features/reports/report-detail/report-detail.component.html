@@ -425,15 +425,14 @@
         }
         @if (evaluation.changed_ranges.length) {
           <details>
-            <summary>
-              {{ 'report.newCode.changedRanges' | t: { count: evaluation.changed_ranges.length } }}
-            </summary>
+            <summary>{{ 'report.newCode.changedRanges' | t }} ({{ evaluation.changed_ranges.length }})</summary>
             <ul class="small mt-2 mb-0">
               @for (change of evaluation.changed_ranges; track $index) {
                 <li>
-                  <code>
-                    {{ change.previous_path ? change.previous_path + ' → ' : '' }}{{ change.path }}
-                  </code>
+                  @if (change.previous_path) {
+                    <code>{{ change.previous_path }} → </code>
+                  }
+                  <code>{{ change.path }}</code>
                   @if (change.start_line !== null && change.end_line !== null) {
                     <span>:{{ change.start_line }}–{{ change.end_line }}</span>
                   }
