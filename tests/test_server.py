@@ -419,6 +419,7 @@ async def test_review_prompts_set_the_report_language(monkeypatch):
         ):
             result = await client.get_prompt(name, {"report_language": "French"})
             assert "in **French**" in result.messages[0].content.text, name
+            assert "keep that lead title unchanged" in result.messages[0].content.text, name
 
         monkeypatch.setattr(get_settings(), "report_language", "German")
         configured = await client.get_prompt("security-review", {})

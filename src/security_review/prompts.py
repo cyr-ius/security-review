@@ -39,7 +39,8 @@ _LEAD_IDENTITY = """\
 When a finding confirms a lead of `scan_code`, give it the `rule_id` and the `title` of that \
 lead, unchanged (explain in `description`): the report and the scans of the pipeline then \
 name the same issue alike, so that a decision taken on it carries over and the gate of a pull \
-request does not count it as new."""
+request does not count it as new. This title exception to report localization is mandatory \
+even when `report_language` is set."""
 
 # A report is only saved for a project the token reaches: checked before the review starts
 _PROJECT_CHECK = """\
@@ -242,7 +243,10 @@ def report_language_block(language: str) -> str:
         return ""
     return (
         f"## Report language\nWrite your reply and every free-text field of the report (summary, "
-        f"scope, finding titles, descriptions, impact, recommendations) in **{language}**. Keep "
+        f"scope, finding titles, descriptions, impact, recommendations) in **{language}**, except "
+        "the title of a finding that confirms a lead returned by `scan_code`: keep that lead title "
+        "unchanged in every report language so it matches the pipeline scan and its fingerprint. "
+        "Keep "
         "code, evidence excerpts, identifiers, file paths, rule ids, CWE and OWASP references, "
         "and the fixed values expected by the tools (severity, category, status) unchanged."
     )
