@@ -25,7 +25,7 @@ class ChangedRangeInput(BaseModel):
         """Reject absolute paths and traversal outside the checked-out repository."""
         if value is None:
             return None
-        normalized = value.replace("\\\\", "/")
+        normalized = value.replace(chr(92), "/")
         if (
             normalized.startswith("/")
             or normalized.split("/", maxsplit=1)[0].endswith(":")
