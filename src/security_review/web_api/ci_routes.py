@@ -68,6 +68,9 @@ async def ci_gate(
     report_id: Annotated[int | None, Query(ge=1)] = None,
     review_branch: Annotated[str | None, Query(max_length=MAX_BRANCH_CHARS)] = None,
     review_commits: Annotated[str | None, Query(max_length=MAX_REVIEW_COMMITS_CHARS)] = None,
+    branch: Annotated[str | None, Query(max_length=MAX_BRANCH_CHARS)] = None,
+    base_branch: Annotated[str | None, Query(max_length=MAX_BRANCH_CHARS)] = None,
+    new_only: bool = False,
 ) -> GateResult:
     """Security gate of a project: ``passed`` is false while its open findings break its
     security policy or reach ``fail_on``, which can only make the policy stricter (without a
@@ -76,18 +79,34 @@ async def ci_gate(
     ``report_id`` judges one report of the project only. ``review_branch`` and
     ``review_commits`` (comma separated: the commits of the pull request and its base) also
     require a review written by an agent for that change: without one, ``passed`` is false.
+
+    ``branch`` judges the reports of that branch and those without a branch. With
+    ``new_only``, only the findings ``branch`` brings against ``base_branch`` (the target of the
+    pull request) count: an issue already reported on ``base_branch`` does not block.
     """
     project = scoped_project(identity, project)
     if report_id is not None:
         await check_report_scope(identity, report_id)
     if (review_branch is None) != (review_commits is None):
         raise unprocessable(ValueError("Give both review_branch and review_commits"))
+    if (new_only or base_branch is not None) and not (new_only and branch and base_branch):
+        raise unprocessable(ValueError("new_only needs both branch and base_branch"))
+    if branch is not None and report_id is not None:
+        raise unprocessable(ValueError("Give either branch or report_id"))
     review = None
     if review_branch is not None and review_commits is not None:
         review = (review_branch, [c for c in review_commits.split(",") if c.strip()])
     try:
         return await run_in_threadpool(
-            services.evaluate_gate, project, fail_on, report_id, None, review
+            services.evaluate_gate,
+            project,
+            fail_on,
+            report_id,
+            branch or None,
+            review,
+            UnbranchedReports.INCLUDE,
+            None,
+            base_branch if new_only else None,
         )
     except ValueError as exc:
         raise unprocessable(exc) from exc

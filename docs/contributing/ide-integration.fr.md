@@ -397,7 +397,10 @@ paramètre distinct). Voir [Connexion OAuth, éditeurs](../advanced/mcp-oauth.md
 
 Chacune déclare son modèle de réponse dans `web_api/schemas/ide.py` (le scan et le gate
 reprennent `CodeScanResult` et `GateResult`). Le filtre par branche et par fichier évite de
-télécharger tout le SARIF d'un gros projet.
+télécharger tout le SARIF d'un gros projet. `ide/findings`, `ide/gate` et `ide/branches`
+répondent 404 pour un projet qui n'existe pas, comme pour un projet que l'appelant ne lit pas :
+le serveur de langage signale alors le nom de projet utilisé (`error` de `secreview/status`) au
+lieu d'afficher aucun finding et une gate passée.
 
 Choix faits pendant la réalisation de M4 :
 

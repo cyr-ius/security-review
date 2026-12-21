@@ -128,12 +128,13 @@ security-review-ci gate --project portal --fail-on high
    ([Scan de tout le dépôt](../../review/analysis/code-scan.md), [Analyse des dépendances](../../review/analysis/dependencies.md#scan-dans-un-pipeline-security-review-ci-scan-deps)).
 2. `sarif` télécharge les findings ouverts du projet, pour le code scanning de la plateforme
    ([Export SARIF](../reports/sarif.md)).
-3. `gate` décide : elle échoue (code `1`) tant que des findings ouverts enfreignent la [politique de sécurité](../../review/policies.md) du projet ou atteignent `--fail-on`, facultatif et ajouté à la politique (sans politique : les findings à corriger des projets sans politique, sinon `high`). Sur une pull request, `--require-review` la fait aussi échouer sans [revue de l'agent](../../review/gate.md#exiger-une-revue-de-lagent) sur la modification.
+3. `gate` décide : elle échoue (code `1`) tant que des findings ouverts enfreignent la [politique de sécurité](../../review/policies.md) du projet ou atteignent `--fail-on`, facultatif et ajouté à la politique (sans politique : les findings à corriger des projets sans politique, sinon `high`). Sur une pull request, `--new-only` ne la fait échouer que sur les findings qu'apporte la pull request ([nouveaux findings seulement](../../review/gate.md#juger-une-pull-request-nouveaux-findings-seulement)), et `--require-review` la fait aussi échouer sans [revue de l'agent](../../review/gate.md#exiger-une-revue-de-lagent) sur la modification.
 
 Le code de sortie d'un scan compte les correspondances au-dessus de son propre `--fail-on`, sauf
 celles d'un problème qu'une personne a accepté ou marqué comme faux positif dans le projet,
 jusqu'à l'expiration de cette décision (avec ou sans `--save`) ; la gate décide sur tous les
-findings ouverts du projet. `|| [ $? -eq 1 ]` laisse un scan qui
+findings ouverts du projet (de la branche, ou seulement les nouveaux, avec `--branch` ou
+`--new-only`). `|| [ $? -eq 1 ]` laisse un scan qui
 a trouvé quelque chose (code `1`) continuer jusqu'à la gate, mais arrête toujours le job sur une
 erreur (code `2` : serveur Controller injoignable, jeton refusé...). Sans lui, les scans bloquent
 d'eux-mêmes, ce qui suffit pour un premier essai.
@@ -162,7 +163,10 @@ affichent `note: --branch not given, branch <b> read from <VAR>` sur stderr :
 | 10 | `CIRCLE_BRANCH` | CircleCI |
 
 Une valeur qui commence par `refs/` ne compte que sous `refs/heads/` : un tag ou une référence de
-pull request ne nomme aucune branche. `scan-code` échoue sans branche (option ou variable).
+pull request ne nomme aucune branche. Sans aucune de ces variables (sur un poste, hors pipeline),
+ils lisent la branche extraite dans le dépôt git du répertoire analysé (du répertoire courant pour
+`report`) et affichent `read from git` ; `--no-git` désactive cette lecture, et un HEAD détaché ne
+nomme aucune branche. `scan-code` échoue sans branche (option, variable ou git).
 **Déprécié** : `scan-deps --save` sans aucune branche affiche un avertissement et échouera à partir
 de la version 15.0.0 ; un rapport sans branche est affiché dans les [éditeurs](../ide.md#findings-affiches)
 avec chaque branche. Un `--branch` explicite, comme dans les exemples ci-dessous, reste valide.

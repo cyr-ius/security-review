@@ -1,4 +1,8 @@
 @let total = totals();
+<!-- Legend: the blue icon of a node running OpenGrep -->
+<div class="flow-legend small" aria-hidden="true">
+  <span class="dot"></span>{{ 'scanEngines.opengrepEnabled' | t }}
+</div>
 <div class="flow">
   <svg
     (pointermove)="onPointerMove($event)"
@@ -365,7 +369,19 @@
           [attr.height]="controllerRadius * 2"
         >
           <div class="content">
-            <i class="bi bi-hdd-network" aria-hidden="true"></i>
+            <i
+              class="bi bi-hdd-network"
+              [class.opengrep]="node.scans.codebase_slots + node.scans.fragment_slots"
+              [attr.title]="
+                node.scans.codebase_slots + node.scans.fragment_slots
+                  ? ('scanEngines.opengrepEnabled' | t)
+                  : null
+              "
+              aria-hidden="true"
+            ></i>
+            @if (node.scans.codebase_slots + node.scans.fragment_slots) {
+              <span class="visually-hidden">{{ 'scanEngines.opengrepEnabled' | t }}</span>
+            }
             @if (data().engines.length) {
               <span class="value">{{ total.active }}/{{ data().engines.length }}</span>
               <span class="detail">{{ 'scanEngines.flowActive' | t }}</span>
@@ -389,18 +405,6 @@
             }
           </div>
         </foreignObject>
-        <!-- OpenGrep runs here: a chip on the bottom edge, drawn over the circle -->
-        @if (node.scans.codebase_slots + node.scans.fragment_slots) {
-          <g
-            class="opengrep-marker"
-            [attr.transform]="'translate(' + node.x + ' ' + (node.y + node.r) + ')'"
-            [attr.aria-label]="'scanEngines.opengrepEnabled' | t"
-          >
-            <title>{{ 'scanEngines.opengrepEnabled' | t }}</title>
-            <rect x="-32" y="-8" width="64" height="16" rx="8" />
-            <text y="3.5">OpenGrep</text>
-          </g>
-        }
         <text class="label" [attr.x]="node.x" [attr.y]="node.labelY">
           {{ 'scanEngines.flowControllerInstance' | t: { number: node.number } }}
         </text>
@@ -464,7 +468,15 @@
           [attr.height]="engineRadius * 2"
         >
           <div class="content">
-            <i class="bi bi-cpu" aria-hidden="true"></i>
+            <i
+              class="bi bi-cpu"
+              [class.opengrep]="node.capacity"
+              [attr.title]="node.capacity ? ('scanEngines.opengrepEnabled' | t) : null"
+              aria-hidden="true"
+            ></i>
+            @if (node.capacity) {
+              <span class="visually-hidden">{{ 'scanEngines.opengrepEnabled' | t }}</span>
+            }
             <span class="value">{{ node.used }}/{{ node.capacity }}</span>
             <span class="detail">{{ 'scanEngines.flowSlotsShort' | t }}</span>
             <!-- Files being scanned, and the failures since it started: one line in the circle -->
@@ -490,18 +502,6 @@
             }
           </div>
         </foreignObject>
-        <!-- OpenGrep runs here: a chip on the bottom edge, drawn over the circle -->
-        @if (node.capacity) {
-          <g
-            class="opengrep-marker"
-            [attr.transform]="'translate(' + node.x + ' ' + (node.y + engineRadius) + ')'"
-            [attr.aria-label]="'scanEngines.opengrepEnabled' | t"
-          >
-            <title>{{ 'scanEngines.opengrepEnabled' | t }}</title>
-            <rect x="-32" y="-8" width="64" height="16" rx="8" />
-            <text y="3.5">OpenGrep</text>
-          </g>
-        }
         <text class="label" [attr.x]="node.x" [attr.y]="node.labelY">
           {{ 'scanEngines.flowEngineLabel' | t }}
         </text>

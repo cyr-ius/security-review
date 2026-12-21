@@ -88,6 +88,33 @@ def test_gate_on_unknown_project_passes():
     assert services.evaluate_gate("ghost")["passed"] is True
 
 
+def test_gate_of_a_pull_request_blocks_only_on_the_findings_it_brings(triage):
+    """With ``new_since``, an issue already known on the target branch (open there, or reported
+    again by the pull request) or in a report without a branch does not block; one the branch
+    brings does, until it is triaged."""
+    old = FindingCreate(title="Old issue", severity=Severity.HIGH, description="Known on main")
+    shared = FindingCreate(title="Shared", severity=Severity.HIGH, description="No branch")
+    new = FindingCreate(title="New issue", severity=Severity.HIGH, description="Brought by PR")
+    services.save_report("shop", "Main", [old], branch="main")
+    services.save_report("shop", "Pipeline", [shared])
+    services.save_report("shop", "Pull request", [old, shared], branch="feat/x")
+    passed = services.evaluate_gate("shop", branch="feat/x", new_since="main")
+    assert (passed["passed"], passed["new_since"]) == (True, "main")
+    assert services.evaluate_gate("shop", branch="feat/x")["passed"] is False  # whole branch
+
+    saved = services.save_report("shop", "Pull request", [old, new], branch="feat/x")
+    blocked = services.evaluate_gate("shop", branch="feat/x", new_since="main")
+    assert (blocked["passed"], blocked["blocking_findings"]) == (False, 1)
+    brought = next(
+        f for f in services.get_report(saved["report_id"]).findings if f.title == new.title
+    )
+    triage(brought.id, FindingStatus.FALSE_POSITIVE)
+    assert services.evaluate_gate("shop", branch="feat/x", new_since="main")["passed"] is True
+
+    with pytest.raises(ValueError, match="needs a branch"):
+        services.evaluate_gate("shop", new_since="main")
+
+
 BASE, HEAD = "a" * 40, "b" * 40
 
 

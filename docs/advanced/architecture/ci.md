@@ -122,11 +122,11 @@ security-review-ci gate --project portal --fail-on high
    ([Whole codebase analysis](../../review/analysis/code-scan.md), [Dependency analysis](../../review/analysis/dependencies.md#scan-in-a-pipeline-security-review-ci-scan-deps)).
 2. `sarif` downloads the open findings of the project, for the code scanning of the platform
    ([SARIF export](../reports/sarif.md)).
-3. `gate` decides: it fails (code `1`) while open findings break the [security policy](../../review/policies.md) of the project or reach `--fail-on`, optional and added to the policy (without a policy: the findings to fix of the projects without a policy, else `high`). On a pull request, `--require-review` also makes it fail without an [agent review](../../review/gate.md#requiring-an-agent-review) of the change.
+3. `gate` decides: it fails (code `1`) while open findings break the [security policy](../../review/policies.md) of the project or reach `--fail-on`, optional and added to the policy (without a policy: the findings to fix of the projects without a policy, else `high`). On a pull request, `--new-only` makes it fail only on the findings the pull request brings ([new findings only](../../review/gate.md#judging-a-pull-request-new-findings-only)), and `--require-review` also makes it fail without an [agent review](../../review/gate.md#requiring-an-agent-review) of the change.
 
 The exit code of a scan counts the matches above its own `--fail-on`, except those of an issue
 that a person accepted or marked as a false positive in the project, until that decision
-expires (with or without `--save`); the gate decides on all the open findings of the project. `|| [ $? -eq 1 ]` lets a scan that found something (code `1`) go on to the gate,
+expires (with or without `--save`); the gate decides on all the open findings of the project (of the branch, or only the new ones, with `--branch` or `--new-only`). `|| [ $? -eq 1 ]` lets a scan that found something (code `1`) go on to the gate,
 but still stops the job on an error (code `2`: Controller server unreachable, token refused...).
 Without it, the scans block by themselves, which is enough for a first test.
 
@@ -154,7 +154,10 @@ no `branch`) read the branch from the CI/CD variables, the first one found winni
 | 10 | `CIRCLE_BRANCH` | CircleCI |
 
 A value starting with `refs/` counts only under `refs/heads/`: a tag or a pull request ref names
-no branch. `scan-code` fails without a branch (option or variable). **Deprecated**: `scan-deps
+no branch. Without any of these variables (on a workstation, outside a pipeline), they read the
+branch checked out in the git repository of the scanned directory (of the current directory for
+`report`) and print `read from git`; `--no-git` turns this off, and a detached HEAD names no
+branch. `scan-code` fails without a branch (option, variable or git). **Deprecated**: `scan-deps
 --save` without any branch prints a warning and fails from version 15.0.0; a report without a
 branch is shown in the [editors](../ide.md#which-findings-are-shown) next to every branch. An
 explicit `--branch`, as in the examples below, stays valid.

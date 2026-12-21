@@ -871,3 +871,22 @@ def test_new_branch_inherits_nearest_branch_from_git_history(tmp_path):
     counted = [c for c in git.calls if c[0] == "rev-list"]
     session.send("workspace/executeCommand", {"command": "secreview.refresh"}, 10)
     assert [c for c in git.calls if c[0] == "rev-list"] == counted
+
+
+def test_unknown_project_is_reported_with_the_name_used(tmp_path):
+    """A project the Controller server does not know (the repository name differs from the
+    project of the reports) is an error naming the project, not zero findings and a passed
+    gate."""
+
+    def answers(route, query):
+        if route == "token":
+            body = {"access_token": ACCESS, "refresh_token": REFRESH, "expires_in": 3600}
+            return ok(json.dumps(body | {"scope": "ide"}).encode())
+        return 404, "application/json", b'{"detail": "Project not found"}', None
+
+    secret = json.dumps({"client_id": "cid", "refresh_token": REFRESH})
+    session = Session(tmp_path, answers, token=None, env={lsp.IDE_SECRET_VARIABLE: secret})
+    session.start()
+    status = session.sent("secreview/status")[-1]
+    assert "Project 'shop' not found" in status["error"]
+    assert "project option" in status["error"] and status["gate"] is None
