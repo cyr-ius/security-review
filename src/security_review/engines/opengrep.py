@@ -164,6 +164,32 @@ def _dataflow_evidence(extra: dict[str, Any]) -> dict[str, Any] | None:
             return
         if not isinstance(value, dict):
             return
+
+        # OpenGrep 2.x JSON traces are ordered steps with kind, location and nested children.
+        # Keep the older Semgrep-compatible object shape as a migration fallback.
+        kind = value.get("kind")
+        if isinstance(kind, str):
+            step_role = {
+                "source": "source",
+                "source_in_call": "source",
+                "sink": "sink",
+                "sink_in_call": "sink",
+            }.get(kind, role)
+            location = value.get("location")
+            if isinstance(location, dict):
+                path = location.get("path")
+                start = location.get("start")
+                line = start.get("line") if isinstance(start, dict) else None
+                if (
+                    isinstance(path, str)
+                    and isinstance(line, int)
+                    and not isinstance(line, bool)
+                    and line > 0
+                ):
+                    locations.append({"path": path, "line": line, "role": step_role})
+            visit(value.get("children", []), "intermediate")
+            return
+
         location = value.get("location")
         if isinstance(location, dict):
             path = location.get("path")
