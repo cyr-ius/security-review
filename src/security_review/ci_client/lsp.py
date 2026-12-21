@@ -841,6 +841,14 @@ class LspServer:
             status["fixedOnBranch"] = counts["fixed"]
             status["summary"] = self._list(log, project, branch, shown, base)
         except RequestError as exc:
+            if ide and exc.status == 404:
+                # No such project, or one the account does not read: say which name was used,
+                # since it often comes from the repository name and differs from the reports'
+                exc = RequestError(
+                    f"Project '{project}' not found on the Controller server (or not readable "
+                    "with this account): set the project option to the project of the reports",
+                    404,
+                )
             status["error"] = str(exc)[:500]
             self._log(f"Refresh failed: {exc}", 2)
         else:

@@ -18,6 +18,7 @@ from ..config import get_settings
 from ..engines.opengrep import OpenGrepBusyError, OpenGrepError
 from ..reports import services
 from ..storage import server_instances
+from ..storage.database import session_scope
 from ..storage.models import (
     MAX_BRANCH_CHARS,
     FindingStatusFilter,
@@ -25,6 +26,7 @@ from ..storage.models import (
     UnbranchedReports,
     effective_status,
 )
+from ..storage.projects import project_exists
 from .ci_routes import _code_scan
 from .deps import IdeIdentity, ide_identity, scoped_project, unprocessable
 from .report_routes import ProjectQuery, _codebase_review_state
@@ -37,6 +39,7 @@ from .schemas import (
     IdeBranches,
     IdeFinding,
     IdeFindingsPage,
+    Identity,
     IdeScanRequest,
     ScanFile,
 )
@@ -54,6 +57,18 @@ BranchQuery = Annotated[str | None, Query(max_length=MAX_BRANCH_CHARS)]
 UnbranchedQuery = Annotated[UnbranchedReports, Query()]
 # The branch the editor's branch was created from: the issues known on either one are shown
 BaseQuery = Annotated[str | None, Query(max_length=MAX_BRANCH_CHARS)]
+
+
+def _known_project(identity: Identity, requested: str) -> str:
+    """Normalized project of a route that reads it, refused (404) when the caller does not read
+    it or when no such project exists: an editor whose project setting (or repository name)
+    names no project would otherwise show no finding and a passed gate."""
+    project = scoped_project(identity, requested)
+    with session_scope() as session:
+        known = project_exists(session, project)
+    if not known:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Not found")
+    return project
 
 
 def _open_findings(
@@ -121,7 +136,7 @@ async def ide_findings(
     listed, whatever the branch of their latest occurrence, and an inherited finding that a
     later scan of ``branch`` covered without finding it again carries ``fixed_on_branch_at``
     (it stays open); ``other_branches`` counts the open findings the filter leaves out."""
-    project = scoped_project(identity, project)
+    project = await run_in_threadpool(_known_project, identity, project)
     limit = min(limit, get_settings().max_list_limit)
     base = base or None
     listed = await run_in_threadpool(
@@ -153,7 +168,7 @@ async def ide_gate(
     """Security gate of a project, as /api/v1/ci/gate, optionally on the reports of ``branch``
     (with the reports without a branch and the issues of ``base``, as ide/findings: see
     ``unbranched`` and ``base``)."""
-    project = scoped_project(identity, project)
+    project = await run_in_threadpool(_known_project, identity, project)
     try:
         return await run_in_threadpool(
             services.evaluate_gate, project, fail_on, None, branch, None, unbranched, base or None
@@ -167,7 +182,7 @@ async def ide_branches(project: ProjectQuery, identity: IdeIdentity) -> IdeBranc
     """Branches of the reports of a project, the latest report first (at most
     services.MAX_PROJECT_BRANCHES), each with the commit of its latest report: the editor finds
     in its git history the branch its own branch was created from."""
-    project = scoped_project(identity, project)
+    project = await run_in_threadpool(_known_project, identity, project)
     branches = await run_in_threadpool(services.list_project_branches, project)
     return IdeBranches(
         project=project, branches=[IdeBranch.model_validate(item) for item in branches]

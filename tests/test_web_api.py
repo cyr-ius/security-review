@@ -4073,6 +4073,13 @@ def test_ide_routes_read_the_open_findings_of_a_branch_and_scan_without_saving(
     assert review.json()["due"] is True and review.json()["reasons"] == ["requested"]
     unknown = secured.get(review_url, params={"project": "nowhere"}, headers=auth("admin"))
     assert unknown.status_code == 404
+    # An unknown project (a repository name that is not the project of the reports) is not
+    # read as a project without findings and with a passed gate
+    for route in ("findings", "gate", "branches"):
+        answer = secured.get(
+            f"/api/v1/ide/{route}", params={"project": "nowhere"}, headers=auth("admin")
+        )
+        assert answer.status_code == 404, route
     for role in ("mcp", "ci"):
         refused = secured.get(review_url, params={"project": "shop-api"}, headers=auth(role))
         assert refused.status_code == 403, role

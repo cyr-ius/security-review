@@ -393,7 +393,10 @@ See [OAuth login, editors](../advanced/mcp-oauth.md#editors-ide-scope).
 
 Each declares its response model in `web_api/schemas/ide.py` (the scan and gate reuse
 `CodeScanResult` and `GateResult`). The filter by branch and by file avoids downloading the
-whole SARIF of a large project.
+whole SARIF of a large project. `ide/findings`, `ide/gate` and `ide/branches` answer 404 for a
+project that does not exist, as for one the caller does not read: the language server then
+reports the project name it used (`error` of `secreview/status`) instead of showing no finding
+and a passed gate.
 
 Choices made while implementing M4:
 
