@@ -1,5 +1,22 @@
 # Changelog
 
+## [14.8.0](https://github.com/cyr-ius/security-review/compare/v14.7.0...v14.8.0) (2026-12-21)
+
+
+### Features
+
+* merge api-security-review and configuration-review into security-review ([008d55f](https://github.com/cyr-ius/security-review/commit/008d55f4a22383389e876c49caf25c7546aaf70d))
+
+
+### Bug Fixes
+
+* **ui:** place the OpenGrep marker on the edge of the activity nodes ([4689d9d](https://github.com/cyr-ius/security-review/commit/4689d9d039611a0a44fe7985a87eed90d44c00c8))
+
+
+### Documentation
+
+* **ide:** findings report of the VS Code extension and IntelliJ plugin ([1c7f107](https://github.com/cyr-ius/security-review/commit/1c7f1073193bcae847917e05dda4ec32c62bbc2d))
+
 ## [14.7.0](https://github.com/cyr-ius/security-review/compare/v14.6.0...v14.7.0) (2026-12-20)
 
 
