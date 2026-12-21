@@ -81,7 +81,7 @@ class AgentActivityPublic(BaseModel):
     client: str
     client_version: str
     last_seen: str
-    # The most code scans (scan_code, start_codebase_scan) it ran at once since the previous
+    # The most code scans (scan_code, scan_codebase) it ran at once since the previous
     # heartbeat, and all its requests by family
     processing_fragments: int
     processing: ProcessingPublic = ProcessingPublic()

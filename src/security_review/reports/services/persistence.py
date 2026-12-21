@@ -266,7 +266,7 @@ def _known_group(session: Session, project: str, group: str, warnings: list[str]
     )
     if not known:
         warnings.append(
-            "review_group is not the one given by start_codebase_scan for this project: "
+            "review_group is not the one given by scan_codebase for this project: "
             "the report is saved without it"
         )
         return None
@@ -287,7 +287,7 @@ def _unreviewed_leads(
         .where(
             SecurityReport.review_group == group,
             SecurityReport.project == project,
-            SecurityReport.review_type == ReviewType.CODE_SCAN,
+            SecurityReport.review_type == ReviewType.SCAN_CODEBASE,
         )
         .order_by(col(SecurityReport.id).desc())
     ).first()
@@ -342,7 +342,7 @@ def save_report(
             declared by the client and does not tell them apart.
         scanned_files: Files of a code or dependency scan of the controller (bounded by
             SECREVIEW_MAX_SCAN_FILES); their paths are masked and cut like those of findings.
-        review_group: Id of the scan ticket of a codebase review (start_codebase_scan): set by
+        review_group: Id of the scan ticket of a codebase review (scan_codebase): set by
             the controller for the scans saved with the ticket, declared by the agent for its
             review. A declared group is kept only when a ticket or a report of the project has
             it; otherwise it is dropped with a warning (the report is still saved).

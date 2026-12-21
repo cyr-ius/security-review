@@ -191,7 +191,7 @@ ensuite été corrigées, chaque correction couverte par un test :
 | Django | 7 | 0 | | 27 → 96 s | 311 → 855 Mio |
 | Gitea | 5 | 1 | Une piste (redirection ouverte) | 43 → 96 s | 300 Mio → 1,9 Gio |
 
-Mesuré le 2026-12-20 avec OpenGrep 2.2.0, sur les fichiers qu'envoie `scan-code` pour Juice Shop
+Mesuré le 2026-12-20 avec OpenGrep 2.2.0, sur les fichiers qu'envoie `scan-codebase` pour Juice Shop
 et Gitea (fichiers source uniquement). Les règles corrigées ne perdent aucun résultat du scan sans
 analyse entre fichiers sur les applications volontairement vulnérables, et l'analyse entre fichiers
 retire aussi des faux positifs : six redirections ouvertes sur Django (URL construites par son

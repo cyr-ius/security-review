@@ -4,22 +4,22 @@ The review prompts work on what the agent gives them, often the diff of a merge 
 `scan_code` is limited to `SECREVIEW_MAX_CONTENT_CHARS` per call. To cover the **whole**
 repository, there are two modes, independent and complementary:
 
-| | [Automatic scan](#mode-1-automatic-scan-security-review-ci-scan-code) | [Agent review](#mode-2-agent-review-codebase-review-prompt) |
+| | [Automatic scan](#mode-1-automatic-scan-security-review-ci-scan-codebase) | [Agent review](#mode-2-agent-review-codebase-review-prompt) |
 |---|---|---|
-| Started by | the `security-review-ci scan-code` command (CI/CD pipeline or workstation) | the user, with the `codebase-review` prompt in their host (Claude, Copilot, Codex…) |
+| Started by | the `security-review-ci scan-codebase` command (CI/CD pipeline or workstation) | the user, with the `codebase-review` prompt in their host (Claude, Copilot, Codex…) |
 | Who analyzes | the Controller server, without AI | the AI agent, which reads the code |
 | What is applied | the [rules](../rules.md) of the database, only | the rules (through the scan), the [checklists](../checklists.md) and the reasoning of the agent (flows between files, business logic) |
 | Files | every eligible file of the repository | those the agent chooses to read (leads of the scan, sensitive areas) |
-| Result | **leads** (pattern matches), `code-scan` report with `--save` | **confirmed findings**, `codebase-review` report |
+| Result | **leads** (pattern matches), `scan-codebase` report with `--save` | **confirmed findings**, `codebase-review` report |
 | Cost | fast, deterministic, no token | slow, consumes many tokens |
 | Typical use | at each commit or merge request, with a [gate](../gate.md) | first review of a repository, periodic audit |
 
 The two combine: the JSON output of the automatic scan is the starting point of the agent
 review (`scan_results` argument), which confirms or dismisses each lead.
 
-## Mode 1: automatic scan (`security-review-ci scan-code`)
+## Mode 1: automatic scan (`security-review-ci scan-codebase`)
 
-The [pipeline client](../../advanced/architecture/ci.md) `security-review-ci scan-code` reads
+The [pipeline client](../../advanced/architecture/ci.md) `security-review-ci scan-codebase` reads
 the files of the repository and sends their content to the Controller server, which scans them
 with the [rules](../rules.md) of its database. No AI agent is involved: it is a pattern scan,
 like `scan_code`, applied to the whole repository.
@@ -28,12 +28,12 @@ like `scan_code`, applied to the whole repository.
 export SECREVIEW_CONTROLLER_URL=https://secreview.example.com
 export SECREVIEW_CI_TOKEN=...   # ci token restricted to the project (or admin token)
 
-security-review-ci scan-code . --project portal --branch "$BRANCH"                               # text summary, exit code 0/1/2
-security-review-ci scan-code . --project portal --branch "$BRANCH" --format json -o scan.json    # for the codebase-review prompt
-security-review-ci scan-code . --project portal --branch "$BRANCH" --format sarif -o code.sarif  # GitHub code scanning, Jenkins...
-security-review-ci scan-code . --project portal --branch "$BRANCH" --format github             # annotations of a GitHub pull request
-security-review-ci scan-code . --project portal --branch "$BRANCH" --format gitlab -o gl-code-quality-report.json  # GitLab Code Quality (merge request)
-security-review-ci scan-code . --project portal --branch "$BRANCH" --save --commit "$CI_COMMIT_SHA"
+security-review-ci scan-codebase . --project portal --branch "$BRANCH"                               # text summary, exit code 0/1/2
+security-review-ci scan-codebase . --project portal --branch "$BRANCH" --format json -o scan.json    # for the codebase-review prompt
+security-review-ci scan-codebase . --project portal --branch "$BRANCH" --format sarif -o code.sarif  # GitHub code scanning, Jenkins...
+security-review-ci scan-codebase . --project portal --branch "$BRANCH" --format github             # annotations of a GitHub pull request
+security-review-ci scan-codebase . --project portal --branch "$BRANCH" --format gitlab -o gl-code-quality-report.json  # GitLab Code Quality (merge request)
+security-review-ci scan-codebase . --project portal --branch "$BRANCH" --save --commit "$CI_COMMIT_SHA"
 ```
 
 The pipeline needs neither the database nor the package: only Python and the
@@ -74,7 +74,7 @@ The client chooses the files; the Controller server never reads its own disk.
 
 - `--fail-on` adds a blocking threshold on top of the [security policy](../policies.md) of the project (default: the policy alone; without a policy, the findings to fix of the projects without a policy, else `high`); the [rules](../rules.md) of the
   database and the `secreview:ignore` markers apply as for `scan_code`.
-- `--save` stores the matches as a `code-scan` report (at most
+- `--save` stores the matches as a `scan-codebase` report (at most
   `SECREVIEW_MAX_FINDINGS_PER_REPORT` findings, the most severe first), with the list of files
   not analyzed in `scope` and the label of the token as the device that saved it; the user of a
   personal `ci` token is the author, else `--author` adds the username of the developer (see
@@ -101,28 +101,28 @@ when it is available.
 In the host, start the `codebase-review` prompt, either:
 
 - **with the results of the automatic scan** in `scan_results` (the JSON of
-  `security-review-ci scan-code . --project portal --format json`, possibly filtered): the
+  `security-review-ci scan-codebase . --project portal --format json`, possibly filtered): the
   agent starts from these leads;
 - **without `scan_results`**: an agent that can run commands calls
-  [`start_codebase_scan`](#scan-started-by-the-agent-start_codebase_scan) and runs the commands
+  [`scan_codebase`](#scan-started-by-the-agent-scan_codebase) and runs the commands
   it gives, without any token nor installation on the workstation. Otherwise, it launches
-  `security-review-ci scan-code` itself (with a personal `ci` token), or asks the user to run it
+  `security-review-ci scan-codebase` itself (with a personal `ci` token), or asks the user to run it
   and paste the output. The files thus reach the Controller server as they are, instead of being
   copied by the model into `scan_code` calls.
 
 `languages` selects the checklists, `focus` and `context` steer the review (see
 [prompts and tools](../../reference/prompts-tools.md#prompts)). The `dependency-review` prompt does the same
-for the dependencies: `start_codebase_scan` with `scope` `deps`, else `security-review-ci scan-deps`
+for the dependencies: `scan_codebase` with `scope` `deps`, else `security-review-ci scan-deps`
 ([dependency analysis](dependencies.md#scan-started-by-the-agent)).
 
-### Scan started by the agent (`start_codebase_scan`)
+### Scan started by the agent (`scan_codebase`)
 
 With the HTTP MCP server and the [delegation of `scan_code`](opengrep.md#fragment-scans-scan_code)
 turned on (`SECREVIEW_SCANCODE_DELEGATED`, or the switch of the
 [**Activity**](../../usage/activity.md) page, which covers both tools), the agent scans the whole repository on the Controller server **without reading the
 files** and without the developer installing anything or creating a `ci` token:
 
-1. the agent calls `start_codebase_scan` with the project and the branch name for every scope;
+1. the agent calls `scan_codebase` with the project and the branch name for every scope;
    the MCP server relays its token (an OAuth access or a personal `mcp` token) to
    the Controller server, which issues a
    **single-use ticket** valid a few minutes (`SECREVIEW_SCAN_TICKET_TTL_SECONDS`, 600 seconds
@@ -132,7 +132,7 @@ files** and without the developer installing anything or creating a `ci` token:
 
     ```bash
     echo 'secreview_scan_…' | uvx --no-index --find-links https://secreview.example.com/api/ci-client/ \
-        security-review-ci@X.Y.Z scan-code . --url https://secreview.example.com \
+        security-review-ci@X.Y.Z scan-codebase . --url https://secreview.example.com \
         --project portal --save --token-stdin --format summary --branch main
     ```
 
@@ -141,7 +141,7 @@ files** and without the developer installing anything or creating a `ci` token:
     the ticket goes on the standard input, never on the command line;
     `branch` is required for every codebase scan scope (`all`, `code` or `deps`) and is added
     to the returned commands.
-3. the Controller server scans the files and saves a `code-scan` report (and a
+3. the Controller server scans the files and saves a `scan-codebase` report (and a
     `dependency-scan` report with the `scan-deps .` command, which finds the manifests, lockfiles
     and SBOMs itself); `--format summary` only prints the
     counts and the files and rules with the most matches, so the agent knows what to read first
@@ -156,7 +156,7 @@ model, which copies it into the command: it is worth nothing once used or expire
 The tool also returns a `review_group`: the id of the ticket, which is not a credential. The
 reports of the scans saved with the ticket carry it, and the agent passes it to
 `save_security_report` for its own review: the **Report** page of each of them then shows the
-others under **Related reports** (for example the `code-scan`, the `dependency-scan` and the
+others under **Related reports** (for example the `scan-codebase`, the `dependency-scan` and the
 `codebase-review` of one review). The server keeps a `review_group` declared by the agent only
 when a ticket or a report of the same project has it; otherwise it saves the report without it,
 with a warning.
@@ -170,8 +170,8 @@ in its workspace.
    generated code, vendored dependencies nor build output. It spots the languages, the entry
    points (HTTP routes, CLI, message consumers, scheduled jobs) and the configuration and CI/CD
    files.
-2. **Leads.** It starts from the scan results (`scan_results`, `start_codebase_scan` or
-   `security-review-ci scan-code` run by itself), else, as a last resort, calls `scan_code` on
+2. **Leads.** It starts from the scan results (`scan_results`, `scan_codebase` or
+   `security-review-ci scan-codebase` run by itself), else, as a last resort, calls `scan_code` on
    each file it reads.
 3. **Prioritization.** It reads first what an attacker can reach: entry points,
    authentication, input validation, database, files and processes, deserialization, outgoing
@@ -191,7 +191,7 @@ instead of pretending it was covered.
 
 **Does it use the rules and the checklists?**
 
-- **Rules**: yes, through the scan. `security-review-ci scan-code` applies every active rule of
+- **Rules**: yes, through the scan. `security-review-ci scan-codebase` applies every active rule of
   the database (built-in and internal); `scan_code` does the same file by file. Their matches
   are leads that the agent confirms or dismisses by reading the code.
 - **Checklists**: yes, embedded in the prompt: those of the languages given in `languages`, then
@@ -202,8 +202,8 @@ instead of pretending it was covered.
 **Can it consume many tokens?** Yes, it is the most expensive prompt: the agent reads a large
 part of the repository, and every file read counts in its context. To keep it under control:
 
-- give `scan_results`, or let the agent run `start_codebase_scan` (or
-  `security-review-ci scan-code`): the files reach the
+- give `scan_results`, or let the agent run `scan_codebase` (or
+  `security-review-ci scan-codebase`): the files reach the
   Controller server without going through the model, which then only reads the leads and the
   sensitive areas. Without it, the agent copies each file into a `scan_code` call, which
   costs the most;

@@ -11,7 +11,7 @@ reason, and scan_code then scans with its own rules. When every OpenGrep fragmen
 controller is taken (503 with Retry-After), the scan is retried a few times after a short wait
 before that.
 
-The tool start_codebase_scan goes the same way to ``POST /api/v1/scan/tickets`` to get the
+The tool scan_codebase goes the same way to ``POST /api/v1/scan/tickets`` to get the
 single-use ticket of a codebase scan (see auth.scan_tickets), which it gives to the agent.
 """
 

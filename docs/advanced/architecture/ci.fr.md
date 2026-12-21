@@ -56,7 +56,7 @@ uvx --no-index --find-links https://secreview.example.com/api/ci-client/ \
 | `gate` | [Gate](../../review/gate.md) du projet |
 | `sarif` | Journal SARIF 2.1.0 du projet, éventuellement d'une seule branche avec `--branch` (paramètre `branch` de `GET /api/v1/ci/sarif`, [Export SARIF](../reports/sarif.md)) |
 | `trend` | Rapport de tendance du projet ([Rapport de tendance](#rapport-de-tendance)) |
-| `scan-code` | Envoie les fichiers du dépôt au serveur Controller, qui les scanne avec ses règles ([Analyse du code complet](../../review/analysis/code-scan.md)) |
+| `scan-codebase` | Envoie les fichiers du dépôt au serveur Controller, qui les scanne avec ses règles ([Analyse du code complet](../../review/analysis/scan-codebase.md)) |
 | `scan-deps` | Envoie manifestes et lockfiles au serveur Controller, qui les compare à ses avis ([Dépendances](../../review/analysis/dependencies.md#scan-dans-un-pipeline-security-review-ci-scan-deps)) |
 | `report` | Enregistre une revue complète écrite en JSON par un agent sans MCP, comme l'[Agent Skill](../agent-skill.md#enregistrer-la-revue) |
 | `lsp` | Serveur de langage des [éditeurs](../ide.md) (stdio, jeton dans `SECREVIEW_CI_TOKEN`) |
@@ -71,7 +71,7 @@ serveur Controller), `--allow-http`, `--timeout` (secondes, 60 par défaut), `--
 
 Quand tous les créneaux OpenGrep ou tous les moteurs de scan sont pris, le serveur Controller
 refuse un scan avec `503` et `Retry-After` : le client le renvoie jusqu'à `--busy-retries` fois,
-après le délai demandé (60 secondes au plus), et un ticket de scan de `start_codebase_scan` reste
+après le délai demandé (60 secondes au plus), et un ticket de scan de `scan_codebase` reste
 valable pour ces tentatives. Un `503` sans `Retry-After` n'est pas renvoyé : le serveur Controller
 est arrêté, injoignable derrière le reverse proxy, ou sans authentification configurée.
 
@@ -116,16 +116,16 @@ Un job du pipeline enchaîne quatre commandes, avec le jeton `ci` du projet dans
 `SECREVIEW_CI_TOKEN` et l'URL du serveur Controller dans `SECREVIEW_CONTROLLER_URL` :
 
 ```bash
-security-review-ci scan-code . --project portal --save --branch "$BRANCH" --commit "$COMMIT" || [ $? -eq 1 ]
+security-review-ci scan-codebase . --project portal --save --branch "$BRANCH" --commit "$COMMIT" || [ $? -eq 1 ]
 security-review-ci scan-deps uv.lock package-lock.json --project portal --save --require-database \
     --branch "$BRANCH" --commit "$COMMIT" || [ $? -eq 1 ]
 security-review-ci sarif --project portal -o security.sarif
 security-review-ci gate --project portal --fail-on high
 ```
 
-1. `scan-code` et `scan-deps` envoient les fichiers au serveur Controller, qui les scanne et, avec
-   `--save`, enregistre un rapport `code-scan` et un rapport `dependency-scan` du projet
-   ([Scan de tout le dépôt](../../review/analysis/code-scan.md), [Analyse des dépendances](../../review/analysis/dependencies.md#scan-dans-un-pipeline-security-review-ci-scan-deps)).
+1. `scan-codebase` et `scan-deps` envoient les fichiers au serveur Controller, qui les scanne et, avec
+   `--save`, enregistre un rapport `scan-codebase` et un rapport `dependency-scan` du projet
+   ([Scan de tout le dépôt](../../review/analysis/scan-codebase.md), [Analyse des dépendances](../../review/analysis/dependencies.md#scan-dans-un-pipeline-security-review-ci-scan-deps)).
 2. `sarif` télécharge les findings ouverts du projet, pour le code scanning de la plateforme
    ([Export SARIF](../reports/sarif.md)).
 3. `gate` décide : elle échoue (code `1`) tant que des findings ouverts enfreignent la [politique de sécurité](../../review/policies.md) du projet ou atteignent `--fail-on`, facultatif et ajouté à la politique (sans politique : les findings à corriger des projets sans politique, sinon `high`). Sur une pull request, `--new-only` ne la fait échouer que sur les findings qu'apporte la pull request ([nouveaux findings seulement](../../review/gate.md#juger-une-pull-request-nouveaux-findings-seulement)), et `--require-review` la fait aussi échouer sans [revue de l'agent](../../review/gate.md#exiger-une-revue-de-lagent) sur la modification.
@@ -145,7 +145,7 @@ convient tel quel.
 
 ### Branche du rapport
 
-Sans `--branch`, `scan-code`, `scan-deps` et `report` (ce dernier seulement si la revue JSON n'a
+Sans `--branch`, `scan-codebase`, `scan-deps` et `report` (ce dernier seulement si la revue JSON n'a
 pas de `branch`) lisent la branche dans les variables CI/CD, la première trouvée l'emportant, et
 affichent `note: --branch not given, branch <b> read from <VAR>` sur stderr :
 
@@ -166,7 +166,7 @@ Une valeur qui commence par `refs/` ne compte que sous `refs/heads/` : un tag ou
 pull request ne nomme aucune branche. Sans aucune de ces variables (sur un poste, hors pipeline),
 ils lisent la branche extraite dans le dépôt git du répertoire analysé (du répertoire courant pour
 `report`) et affichent `read from git` ; `--no-git` désactive cette lecture, et un HEAD détaché ne
-nomme aucune branche. `scan-code` échoue sans branche (option, variable ou git).
+nomme aucune branche. `scan-codebase` échoue sans branche (option, variable ou git).
 **Déprécié** : `scan-deps --save` sans aucune branche affiche un avertissement et échouera à partir
 de la version 15.0.0 ; un rapport sans branche est affiché dans les [éditeurs](../ide.md#findings-affiches)
 avec chaque branche. Un `--branch` explicite, comme dans les exemples ci-dessous, reste valide.
@@ -199,7 +199,7 @@ exécute le [pipeline type](#pipeline-type).
               python-version: "3.14"
           - run: pip install security-review-ci==X.Y.Z
           - run: |
-              security-review-ci scan-code . --project "$PROJECT" --save \
+              security-review-ci scan-codebase . --project "$PROJECT" --save \
                 --branch "$GITHUB_REF_NAME" --commit "$GITHUB_SHA" || [ $? -eq 1 ]
               security-review-ci scan-deps uv.lock --project "$PROJECT" --save --require-database \
                 --branch "$GITHUB_REF_NAME" --commit "$GITHUB_SHA" || [ $? -eq 1 ]
@@ -213,7 +213,7 @@ exécute le [pipeline type](#pipeline-type).
     En production, épinglez chaque action sur le SHA d'un commit.
 
     L'envoi d'un journal SARIF exige GitHub Advanced Security sur un dépôt privé. Sans lui,
-    `security-review-ci scan-code . --project "$PROJECT" --branch "$GITHUB_REF_NAME" --format github` affiche des
+    `security-review-ci scan-codebase . --project "$PROJECT" --branch "$GITHUB_REF_NAME" --format github` affiche des
     annotations que GitHub montre sur les lignes de la pull request (écrites sur la sortie
     standard de l'étape, lancée depuis la racine du dépôt).
 
@@ -229,7 +229,7 @@ exécute le [pipeline type](#pipeline-type).
         # SECREVIEW_CI_TOKEN : variable CI/CD masquée et protégée (jeton ci)
       script:
         - pip install security-review-ci==X.Y.Z
-        - security-review-ci scan-code . --project "$CI_PROJECT_NAME" --save
+        - security-review-ci scan-codebase . --project "$CI_PROJECT_NAME" --save
             --branch "$CI_COMMIT_REF_NAME" --commit "$CI_COMMIT_SHA"
             --format gitlab -o gl-code-quality-report.json || [ $? -eq 1 ]
         - security-review-ci scan-deps uv.lock --project "$CI_PROJECT_NAME" --save --require-database
@@ -244,7 +244,7 @@ exécute le [pipeline type](#pipeline-type).
     ```
 
     GitLab ne lit pas le SARIF nativement : le journal est conservé comme artefact. Le rapport
-    Code Quality de `--format gitlab` affiche les correspondances de `scan-code` dans la merge
+    Code Quality de `--format gitlab` affiche les correspondances de `scan-codebase` dans la merge
     request.
 
 === "Jenkins"
@@ -263,7 +263,7 @@ exécute le [pipeline type](#pipeline-type).
           steps {
             withCredentials([string(credentialsId: 'secreview-ci', variable: 'SECREVIEW_CI_TOKEN')]) {
               sh '''
-                security-review-ci scan-code . --project "$PROJECT" --save \
+                security-review-ci scan-codebase . --project "$PROJECT" --save \
                   --branch "$BRANCH_NAME" --commit "$GIT_COMMIT" || [ $? -eq 1 ]
                 security-review-ci scan-deps uv.lock --project "$PROJECT" --save --require-database \
                   --branch "$BRANCH_NAME" --commit "$GIT_COMMIT" || [ $? -eq 1 ]
@@ -298,7 +298,7 @@ exécute le [pipeline type](#pipeline-type).
           versionSpec: "3.14"
       - script: pip install security-review-ci==X.Y.Z
       - script: |
-          security-review-ci scan-code . --project "$(Build.Repository.Name)" --save \
+          security-review-ci scan-codebase . --project "$(Build.Repository.Name)" --save \
             --branch "$(Build.SourceBranchName)" --commit "$(Build.SourceVersion)" || [ $? -eq 1 ]
           security-review-ci scan-deps uv.lock --project "$(Build.Repository.Name)" --save --require-database \
             --branch "$(Build.SourceBranchName)" --commit "$(Build.SourceVersion)" || [ $? -eq 1 ]
@@ -325,7 +325,7 @@ exécute le [pipeline type](#pipeline-type).
             script:
               - export SECREVIEW_CONTROLLER_URL=https://secreview.example.com
               - pip install security-review-ci==X.Y.Z
-              - security-review-ci scan-code . --project "$BITBUCKET_REPO_SLUG" --save
+              - security-review-ci scan-codebase . --project "$BITBUCKET_REPO_SLUG" --save
                   --branch "$BITBUCKET_BRANCH" --commit "$BITBUCKET_COMMIT" || [ $? -eq 1 ]
               - security-review-ci scan-deps uv.lock --project "$BITBUCKET_REPO_SLUG" --save --require-database
                   --branch "$BITBUCKET_BRANCH" --commit "$BITBUCKET_COMMIT" || [ $? -eq 1 ]
@@ -350,7 +350,7 @@ exécute le [pipeline type](#pipeline-type).
           - checkout
           - run: pip install security-review-ci==X.Y.Z
           - run: |
-              security-review-ci scan-code . --project "$CIRCLE_PROJECT_REPONAME" --save \
+              security-review-ci scan-codebase . --project "$CIRCLE_PROJECT_REPONAME" --save \
                 --branch "$CIRCLE_BRANCH" --commit "$CIRCLE_SHA1" || [ $? -eq 1 ]
               security-review-ci scan-deps uv.lock --project "$CIRCLE_PROJECT_REPONAME" --save --require-database \
                 --branch "$CIRCLE_BRANCH" --commit "$CIRCLE_SHA1" || [ $? -eq 1 ]

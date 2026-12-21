@@ -82,8 +82,8 @@ Le choix est **automatique**. Il dépend du langage du code scanné.
 - Une ligne marquée `secreview:ignore` n'est pas cachée. Elle revient dans `suppressed`, et
   l'agent juge si l'exception est justifiée.
 
-En CI, `security-review-ci scan-code` déduit le langage de chaque fichier à partir de son
-nom (`.py`, `Dockerfile`, `Jenkinsfile`...). Voir [Analyse du code complet](analysis/code-scan.md).
+En CI, `security-review-ci scan-codebase` déduit le langage de chaque fichier à partir de son
+nom (`.py`, `Dockerfile`, `Jenkinsfile`...). Voir [Analyse du code complet](analysis/scan-codebase.md).
 
 ## Comment le système choisit les checklists
 
@@ -144,6 +144,6 @@ Son contenu et un exemple complet : [Le fichier AGENTS.md](../getting-started/ag
 | Revue d'un changement | Règles (`scan_code`) + checklists du langage + `*` et `company` | Le développeur (prompt) ou l'agent (outils) |
 | Revue d'une API ou d'une configuration | Règles + checklist `api`, ou `config` et `cicd` | Le développeur (prompt) |
 | Revue des dépendances | Base de vulnérabilités OSV (`scan_dependencies`) + checklist `dependencies` | Le développeur (prompt) ou l'agent (outil) |
-| Revue du dépôt complet | Résultats de `security-review-ci scan-code` + toutes les checklists utiles | Le développeur (prompt) |
-| Pipeline CI | Règles sur tout le dépôt (`scan-code`), dépendances (`scan-deps`), [gate](gate.md) | Le pipeline, sans agent |
+| Revue du dépôt complet | Résultats de `security-review-ci scan-codebase` + toutes les checklists utiles | Le développeur (prompt) |
+| Pipeline CI | Règles sur tout le dépôt (`scan-codebase`), dépendances (`scan-deps`), [gate](gate.md) | Le pipeline, sans agent |
 | Après la revue | Triage, acceptation d'un risque | Une personne, dans l'interface web |

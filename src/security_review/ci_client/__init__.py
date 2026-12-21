@@ -6,7 +6,7 @@ REST API (``/api/v1/ci/``), with a ``ci`` token restricted to the projects the p
 It is the only command line for these pipeline commands (the controller CLI does not run them)
 and opens no database: no database driver, no SQLModel, no database URL in the pipeline.
 
-``scan-code`` lists the files of a directory (``git ls-files`` or a walk of the tree) and
+``scan-codebase`` lists the files of a directory (``git ls-files`` or a walk of the tree) and
 ``scan-deps`` reads the dependency files given by the operator, or finds them in a directory
 the same way; both send the content to the
 controller, which scans it with its rules or its advisory database and stores the report with
@@ -69,7 +69,7 @@ MAX_BUSY_WAIT_SECONDS = 60.0
 # Plain HTTP is only accepted to these hosts (the token travels in the request)
 LOOPBACK_HOSTS = ("127.0.0.1", "localhost", "::1")
 SEVERITIES = ["info", "low", "medium", "high", "critical"]
-# Files and rules listed by the summary of scan-code (--format summary)
+# Files and rules listed by the summary of scan-codebase (--format summary)
 SUMMARY_TOP = 20
 
 URL_VARIABLE = "SECREVIEW_CONTROLLER_URL"
@@ -292,7 +292,7 @@ def _json(body: bytes, route: str) -> dict:
     return answer
 
 
-# ── File listing (scan-code, scan-deps) ──────────────────────────────────────
+# ── File listing (scan-codebase, scan-deps) ──────────────────────────────────────
 
 DEFAULT_MAX_FILE_BYTES = 1024 * 1024
 _BINARY_SNIFF_BYTES = 8192
@@ -636,7 +636,7 @@ def find_dependency_files(
     root: str | Path, excludes: list[str] | None = None, use_git: bool = True
 ) -> list[str]:
     """List the dependency files under ``root`` (relative paths with forward slashes), as
-    ``scan-code`` lists the sources: ``git ls-files`` when possible, else a walk of the tree.
+    ``scan-codebase`` lists the sources: ``git ls-files`` when possible, else a walk of the tree.
     Files in dependency, build and VCS directories (node_modules, .venv...) are skipped, even
     when they are committed, and so are symbolic links and the files reached through a linked
     directory (their content would come from outside root).
@@ -1196,7 +1196,11 @@ def _parser() -> argparse.ArgumentParser:
         "API, with a ci token restricted to its projects. No database access.",
     )
     parser.add_argument("--version", action="version", version=f"%(prog)s {_version()}")
-    commands = parser.add_subparsers(dest="command", required=True)
+    commands = parser.add_subparsers(
+        dest="command",
+        required=True,
+        metavar="{gate,sarif,trend,scan-codebase,scan-deps,report,guard,lsp}",
+    )
     gate = commands.add_parser(
         "gate", parents=[common], help="fail when open findings reach a severity threshold"
     )
@@ -1248,7 +1252,7 @@ def _parser() -> argparse.ArgumentParser:
     trend.add_argument("--format", choices=["markdown", "json"], default="markdown")
 
     code = commands.add_parser(
-        "scan-code",
+        "scan-codebase",
         parents=[common],
         help="pattern-scan a whole codebase with the rules of the controller",
     )
@@ -1279,6 +1283,34 @@ def _parser() -> argparse.ArgumentParser:
     )
     code.add_argument("--output", "-o", help="file to write (default: standard output)")
     _add_report_options(code)
+
+    legacy_code = commands.add_parser(
+        "scan-code",
+        parents=[common],
+        help="",
+    )
+    legacy_code.add_argument("path", nargs="?", default=".", help=argparse.SUPPRESS)
+    legacy_code.add_argument(
+        "--exclude", action="append", default=[], metavar="GLOB", help=argparse.SUPPRESS
+    )
+    legacy_code.add_argument(
+        "--max-file-bytes",
+        type=int,
+        default=DEFAULT_MAX_FILE_BYTES,
+        help=argparse.SUPPRESS,
+    )
+    legacy_code.add_argument("--no-git", action="store_true", help=argparse.SUPPRESS)
+    legacy_code.add_argument(
+        "--format",
+        choices=["text", "json", "sarif", "summary", "github", "gitlab"],
+        default="text",
+        help=argparse.SUPPRESS,
+    )
+    legacy_code.add_argument("--output", "-o", help=argparse.SUPPRESS)
+    _add_report_options(legacy_code)
+    commands._choices_actions[:] = [
+        action for action in commands._choices_actions if action.dest != "scan-code"
+    ]
 
     deps = commands.add_parser(
         "scan-deps",
@@ -1450,7 +1482,7 @@ def _gate_branches(args: argparse.Namespace) -> dict[str, str | bool]:
 
 
 def _report_fields(args: argparse.Namespace) -> dict:
-    """Fields of a scan request shared by scan-code and scan-deps."""
+    """Fields of a scan request shared by scan-codebase and scan-deps."""
     # Without --fail-on, the threshold is left out: the policy of the project decides (and
     # an older controller keeps its default threshold)
     threshold = {"fail_on": args.fail_on} if args.fail_on else {}
@@ -1472,7 +1504,7 @@ def print_saved_line(result: dict, project: str) -> None:
 
 
 def _scan_code(args: argparse.Namespace, send: Callable[[str, dict], bytes]) -> int:
-    """Run ``scan-code``: read the files, scan them on the controller, print the result."""
+    """Run ``scan-codebase``: read the files, scan them on the controller, print the result."""
     sources = collect_sources(args.path, args.exclude, args.max_file_bytes, not args.no_git)
     payload = _report_fields(args) | {
         "root": args.path,
@@ -1603,12 +1635,20 @@ def main(argv: list[str] | None = None, fetch: Fetch | None = None) -> int:
         parser.print_help()
         return EXIT_ERROR
     args = parser.parse_args(argv)
-    if args.command in ("scan-code", "scan-deps"):
+    if args.command in ("scan-codebase", "scan-code", "scan-deps"):
         _default_branch(args)
-    if args.command == "scan-code" and not (args.branch or "").strip():
-        return _fail("scan-code requires --branch (or a CI/CD branch variable, or a git branch)")
+    if args.command == "scan-code":
+        print(
+            "DEPRECATED(remove-in=15.0.0): scan-code is hidden and will be removed in 15.0.0; "
+            "use scan-codebase",
+            file=sys.stderr,
+        )
+    if args.command in ("scan-codebase", "scan-code") and not (args.branch or "").strip():
+        return _fail(
+            f"{args.command} requires --branch (or a CI/CD branch variable, or a git branch)"
+        )
     if args.command == "scan-deps" and args.save and not (args.branch or "").strip():
-        # DEPRECATED(remove-in=15.0.0): scan-deps --save without a branch; fail as scan-code does
+        # DEPRECATED(remove-in=15.0.0): scan-deps --save without a branch
         print(
             "warning: scan-deps --save without --branch is deprecated and will fail in 15.0.0: "
             "a report without a branch is shown on every branch of the project",
@@ -1635,7 +1675,7 @@ def main(argv: list[str] | None = None, fetch: Fetch | None = None) -> int:
                 args.url, route, {}, token, fetch, args.allow_http, payload, args.busy_retries
             )[1]
 
-        if args.command == "scan-code":
+        if args.command in ("scan-codebase", "scan-code"):
             return _scan_code(args, send)
         if args.command == "scan-deps":
             return _scan_deps(args, send)

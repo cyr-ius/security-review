@@ -48,7 +48,7 @@ def test_only_a_codebase_review_linked_to_a_code_scan_meets_a_request():
     _save("shop-api", ReviewType.CODEBASE_REVIEW, GROUP)
     assert _state("shop-api")["due"] is True
 
-    _save("shop-api", ReviewType.CODE_SCAN, GROUP, from_scan=True)
+    _save("shop-api", ReviewType.SCAN_CODEBASE, GROUP, from_scan=True)
     _save("shop-api", ReviewType.CODEBASE_REVIEW, GROUP)
     state = _state("shop-api")
     assert state["due"] is False and state["requested"] is False
@@ -68,7 +68,7 @@ def test_the_periodic_review_falls_due_after_the_interval():
     access_control.set_codebase_review("billing", False, 30, "user:alice")
     assert _state("billing")["reasons"] == ["interval"]
 
-    _save("billing", ReviewType.CODE_SCAN, GROUP, from_scan=True)
+    _save("billing", ReviewType.SCAN_CODEBASE, GROUP, from_scan=True)
     _save("billing", ReviewType.CODEBASE_REVIEW, GROUP)
     state = _state("billing")
     assert state["due"] is False

@@ -1,6 +1,6 @@
 """SARIF 2.1.0 export of stored findings.
 
-SARIF is the interchange format read by code-scanning dashboards (GitHub code scanning, the
+SARIF is the interchange format read by scan-codebasening dashboards (GitHub code scanning, the
 VS Code SARIF viewer, DefectDojo...). Results without a ``file_path`` only carry a logical
 location (the project): some consumers ignore or reject those.
 """

@@ -157,7 +157,7 @@ reads the open findings **of the current branch** and publishes diagnostics
   has it, else `origin/<branch>` or the local branch. The result is kept until `HEAD` or the list
   changes. With the `ci` token (no list), the first `fallbackBranch` candidate with reports of its
   own, else the default branch of the repository when it has some;
-- an inherited finding of a scan report (`code-scan`, `dependency-scan`) whose file a later report
+- an inherited finding of a scan report (`scan-codebase`, `dependency-scan`) whose file a later report
   of the same kind on the current branch scanned carries `fixed_on_branch_at`: had the scan found
   it again, its occurrence would have replaced it. Its diagnostic is a hint
   (`Not found again by the scan of <branch> of <date>`); it stays open and in the gate;

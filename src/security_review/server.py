@@ -93,7 +93,7 @@ give a severity to fix (`fix_min_severity`), fix in the code the confirmed findi
 severity or above once the report is saved, then propose them as `fixed`. The tools give the \
 configured default: the "Findings to fix" section of a review prompt takes precedence. A \
 finding that confirms a lead of `scan_code` keeps the `rule_id` and the `title` of the lead.
-- To scan a whole repository when you can run shell commands, call `start_codebase_scan` and \
+- To scan a whole repository when you can run shell commands, call `scan_codebase` and \
 run the commands it gives: the files reach the Controller server without you reading them, and \
 its summary tells you which files to read first. For the dependencies only, call it with \
 `scope` `deps` rather than `scan_dependencies` file by file.
@@ -320,7 +320,7 @@ _heartbeat: server_instances.ServerHeartbeat | None = None
 # resource read counts as a read
 _TOOL_FAMILIES = {
     "scan_code": "code",
-    "start_codebase_scan": "code",
+    "scan_codebase": "code",
     "scan_dependencies": "deps",
     "save_security_report": "reports",
     "propose_finding_status": "reports",
@@ -550,7 +550,7 @@ def codebase_review(
     Args:
         languages: Main languages, for example "python, angular" (selects the checklists).
         scan_results: Optional output of
-            `security-review-ci scan-code . --project <name> --format json`.
+            `security-review-ci scan-codebase . --project <name> --format json`.
         context: Optional context (exposure, data sensitivity, authentication model...).
         focus: Optional areas to emphasize.
         branch: Repository branch to use for the review and report.
@@ -917,7 +917,7 @@ def save_security_report(
         str | None,
         Field(
             max_length=REVIEW_GROUP_CHARS,
-            description="The review_group returned by start_codebase_scan, when you ran its "
+            description="The review_group returned by scan_codebase, when you ran its "
             "scans for this review: it links this report to theirs. Omit it otherwise",
         ),
     ] = None,
@@ -1368,7 +1368,7 @@ ProjectArg = Annotated[
 # which would reach the agent as instructions
 _CODEBASE_REVIEW_DUE = (
     "A review of the whole repository of this project is due ({reasons}). Tell the developer, "
-    "and offer to run the prompt `codebase-review` (start_codebase_scan, then "
+    "and offer to run the prompt `codebase-review` (scan_codebase, then "
     "save_security_report with its review_group) once the current task is done, unless this "
     "review already is one. Do not start it without the developer's agreement."
 )
@@ -1506,7 +1506,7 @@ def _ci_command(
 
 @mcp.tool(annotations=WRITE)
 @_tool_errors
-def start_codebase_scan(
+def scan_codebase(
     ctx: Context,
     project: ProjectArg,
     branch: Annotated[
@@ -1578,7 +1578,7 @@ def start_codebase_scan(
     if ticket["review_group"]:
         result["review_group"] = ticket["review_group"]
     if scope in ("all", "code"):
-        result["scan_code_command"] = _ci_command(*args, "scan-code . --format summary", branch)
+        result["scan_code_command"] = _ci_command(*args, "scan-codebase . --format summary", branch)
     if scope in ("all", "deps"):
         result["scan_deps_command"] = _ci_command(*args, "scan-deps .", branch)
     result["note"] = (
@@ -1586,7 +1586,7 @@ def start_codebase_scan(
         "--commit and --exclude GLOB (repeatable). --branch is supplied and required; add "
         "--commit only when known. The dependency scan finds the "
         "manifests, lockfiles and SBOMs itself (it exits 2 when there is none). The ticket "
-        "works once per command until expires_at; call start_codebase_scan again for a new "
+        "works once per command until expires_at; call scan_codebase again for a new "
         "one. Do not read the files to scan them: the output gives the leads to verify."
     )
     if ticket["review_group"]:

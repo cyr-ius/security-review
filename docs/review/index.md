@@ -79,8 +79,8 @@ The choice is **automatic**. It depends on the language of the scanned code.
 - A line marked `secreview:ignore` is not hidden. It comes back in `suppressed`, and the agent
   judges whether the exception is justified.
 
-In CI, `security-review-ci scan-code` infers the language of each file from its name (`.py`,
-`Dockerfile`, `Jenkinsfile`...). See [Whole codebase analysis](analysis/code-scan.md).
+In CI, `security-review-ci scan-codebase` infers the language of each file from its name (`.py`,
+`Dockerfile`, `Jenkinsfile`...). See [Whole codebase analysis](analysis/scan-codebase.md).
 
 ## How the system picks the checklists
 
@@ -141,6 +141,6 @@ Its content and a full example: [The AGENTS.md file](../getting-started/agents-m
 | Review of a change | Rules (`scan_code`) + checklists of the language + `*` and `company` | The developer (prompt) or the agent (tools) |
 | Review of an API or a configuration | Rules + `api` checklist, or `config` and `cicd` | The developer (prompt) |
 | Review of the dependencies | OSV vulnerability database (`scan_dependencies`) + `dependencies` checklist | The developer (prompt) or the agent (tool) |
-| Review of the whole repository | Results of `security-review-ci scan-code` + every useful checklist | The developer (prompt) |
-| CI pipeline | Rules on the whole repository (`scan-code`), dependencies (`scan-deps`), [gate](gate.md) | The pipeline, without an agent |
+| Review of the whole repository | Results of `security-review-ci scan-codebase` + every useful checklist | The developer (prompt) |
+| CI pipeline | Rules on the whole repository (`scan-codebase`), dependencies (`scan-deps`), [gate](gate.md) | The pipeline, without an agent |
 | After the review | Triage, risk acceptance | A person, in the web interface |

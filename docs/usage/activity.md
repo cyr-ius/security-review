@@ -16,7 +16,7 @@ an alert, the ring of the Controller server node and its fallback label turn red
 the **Activity** entry of the menu shows a warning badge, on every page:
 
 - **red**, fallback `refuse` (default): the code scans of the pipelines, of the agents
-  (`start_codebase_scan`) and the delegated `scan_code` are refused (503); the agents fall back to
+  (`scan_codebase`) and the delegated `scan_code` are refused (503); the agents fall back to
   the rules of the MCP server, without OpenGrep. Start a scan engine, or turn on the fallback
   (switch of the [Scan engines](#scan-engines) section, marked by a yellow triangle that blinks
   for 5 seconds);
@@ -91,7 +91,7 @@ other colors of the diagram are:
 | Color | Means |
 |---|---|
 | Blue | Scans sent by the pipelines (`security-review-ci`, codebase reviews) |
-| Orange | Fragments sent by `scan_code`, and the code scans of the agents (`scan_code`, `start_codebase_scan`) |
+| Orange | Fragments sent by `scan_code`, and the code scans of the agents (`scan_code`, `scan_codebase`) |
 | Aqua | Dependency scans (`scan_dependencies`, a codebase dependency scan) |
 | Violet | Reports and triage (`save_security_report`, `propose_finding_status`, `propose_opengrep_rule`, `request_project`) |
 | Grey | Reads (the other tools, the prompts and the resources) |
@@ -108,8 +108,8 @@ Moving dots are scans running now; rings show the occupied slots.
 The switch **The MCP server delegates code analysis to the Controller server** sends the
 fragments given to `scan_code` by the MCP servers to the Controller server address of the
 **General** page ([fragment scans](../review/analysis/opengrep.md#fragment-scans-scan_code)), and
-lets `start_codebase_scan` ask it for a
-[scan ticket](../review/analysis/code-scan.md#scan-started-by-the-agent-start_codebase_scan).
+lets `scan_codebase` ask it for a
+[scan ticket](../review/analysis/scan-codebase.md#scan-started-by-the-agent-scan_codebase).
 It is locked while `SECREVIEW_SCANCODE_DELEGATED` is set, and needs a known Controller server
 address.
 

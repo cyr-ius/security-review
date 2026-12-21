@@ -79,7 +79,7 @@ findings to fix. Deleting a policy sends its projects back to the default policy
 gate and set its findings to fix.
 
 The gate and the verdict of the pipeline scans apply the policy: `security-review-ci gate`,
-`scan-code` and `scan-deps`, the MCP tool `check_project_gate` and the editors
+`scan-codebase` and `scan-deps`, the MCP tool `check_project_gate` and the editors
 ([details](gate.md#answer-of-the-gate)). The exit code stays `0` (passes), `1` (blocked) or `2`
 (error).
 

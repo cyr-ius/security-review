@@ -161,7 +161,7 @@ the matching space in its temporary folder (`/tmp`).
 ## Scan started by the agent
 
 During a `dependency-review`, an agent that can run shell commands calls
-[`start_codebase_scan`](code-scan.md#scan-started-by-the-agent-start_codebase_scan) with `scope`
+[`scan_codebase`](scan-codebase.md#scan-started-by-the-agent-scan_codebase) with `scope`
 `deps` and runs the command it gives at the root of the repository. The developer installs
 nothing (`uvx` runs the client, only `uv` is needed) and needs no `ci` token (a single-use ticket
 on the standard input):

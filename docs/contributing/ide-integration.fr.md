@@ -158,7 +158,7 @@ diagnostics (`textDocument/publishDiagnostics`) :
   `origin/<branche>` ou la branche locale. Le résultat est gardé tant que `HEAD` et la liste ne
   changent pas. Avec le jeton `ci` (pas de liste), le premier candidat de `fallbackBranch` qui a
   des rapports qui lui sont propres, sinon la branche par défaut du dépôt quand elle en a ;
-- un finding hérité d'un rapport de scan (`code-scan`, `dependency-scan`) dont un rapport plus
+- un finding hérité d'un rapport de scan (`scan-codebase`, `dependency-scan`) dont un rapport plus
   récent du même type sur la branche courante a scanné le fichier porte `fixed_on_branch_at` :
   si le scan l'avait retrouvé, son occurrence l'aurait remplacé. Son diagnostic est un indice
   (`Not found again by the scan of <branche> of <date>`) ; il reste ouvert et dans la gate ;

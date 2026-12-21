@@ -23,7 +23,7 @@ flowchart LR
 
 !!! warning "What the local mode does not do"
     - No vulnerability search in the dependencies: no advisory database by default.
-    - No full review of the repository (`start_codebase_scan`).
+    - No full review of the repository (`scan_codebase`).
     - No OpenGrep analysis: only the pattern rules.
 
 ### Shared mode
@@ -116,7 +116,7 @@ With this application, you can:
 
 It also runs the **scans**:
 
-- **the code**: the files sent by `security-review-ci` (pipelines, `start_codebase_scan`) and the
+- **the code**: the files sent by `security-review-ci` (pipelines, `scan_codebase`) and the
   `scan_code` fragments delegated by the MCP server. It analyzes them with its rules and
   [OpenGrep](review/analysis/opengrep.md), or hands them to the scan engines when there are some;
 - **the dependencies**: it compares the manifests and lockfiles it receives with its database of
@@ -137,7 +137,7 @@ or dependency analysis directly from your IDE. See [Pre-commit hooks](advanced/c
 
 ### Scan engine — shared mode, optional
 
-With many developers, the code scans (pipelines, `start_codebase_scan` and delegated
+With many developers, the code scans (pipelines, `scan_codebase` and delegated
 `scan_code`) load the Controller server. The scan engines take over this work: the Controller
 server sends them the files, they run the rules and OpenGrep, and send back the results. They
 have no access to any database.

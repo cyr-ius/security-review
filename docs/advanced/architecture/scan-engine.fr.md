@@ -1,7 +1,7 @@
 # Moteurs de scan
 
-Avec de nombreux développeurs, les scans de code des pipelines (`security-review-ci scan-code`,
-et [`start_codebase_scan`](../../review/analysis/code-scan.md#scan-lance-par-lagent-start_codebase_scan)
+Avec de nombreux développeurs, les scans de code des pipelines (`security-review-ci scan-codebase`,
+et [`scan_codebase`](../../review/analysis/scan-codebase.md#scan-lance-par-lagent-scan_codebase)
 des agents) et les [fragments de `scan_code` délégués par le serveur MCP](../../review/analysis/opengrep.md#scans-de-fragments-scan_code)
 prennent le processeur et la mémoire du serveur Controller : les règles internes tournent dans son
 processus, OpenGrep dans ses sous-processus. Les **moteurs de scan** (`security-review-scan-engine`)

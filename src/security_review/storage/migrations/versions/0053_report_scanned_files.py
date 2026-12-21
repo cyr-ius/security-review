@@ -1,7 +1,7 @@
 """Files of a code scan report.
 
 Adds ``securityreport.scanned_files``: JSON list of the files of a ``security-review-ci
-scan-code`` scan, scanned (language, lines, matches) or not (reason). An empty list for the
+scan-codebase`` scan, scanned (language, lines, matches) or not (reason). An empty list for the
 existing reports and for the reviews of an agent.
 
 Revision ID: 0053

@@ -37,7 +37,7 @@ In HTTP, `security-review-mcp serve`:
 4. keeps a **heartbeat** in the database: every 5 seconds, and at once (at most once a second)
    when a request of an agent starts or ends, with its host name, its version, whether
    `scan_code` is delegated to the Controller server, the most requests it ran at once since the
-   previous heartbeat by family (code scans: `scan_code`, `start_codebase_scan`; dependency
+   previous heartbeat by family (code scans: `scan_code`, `scan_codebase`; dependency
    scans: `scan_dependencies`; reports and triage: `save_security_report`,
    `propose_finding_status`, `propose_opengrep_rule`, `request_project`; reads: the other tools,
    the prompts and the resources), and the agents that sent it a request in the last 5 minutes (at most
@@ -88,7 +88,7 @@ review, which the agent then follows. Every argument is an optional string.
 | `security-review` | `language` (one or more, comma separated: `python, angular`; aliases `py`, `ts` accepted), `code`, `context`, `focus`, `report_language`, `fix_min_severity` | Review of the code, REST APIs and configuration files with the checklists of the languages |
 | `api-security-review` | `framework` (`FastAPI`, `Spring Boot`, `Express`…), `code`, `context`, `focus`, `report_language`, `fix_min_severity` | Deprecated: use `security-review` |
 | `configuration-review` | `config_type` (`Dockerfile`, `GitLab CI`, `Jenkinsfile`…), `content`, `context`, `focus`, `report_language`, `fix_min_severity` | Deprecated: use `security-review` (`language` `docker`, `yaml`, `gitlab-ci`, `jenkins` or `config`) |
-| `codebase-review` | `languages`, `scan_results` (JSON output of `security-review-ci scan-code . --project <name> --format json`), `context`, `focus`, `report_language`, `fix_min_severity` | Review of the whole repository, from the scan results ([files read, rules, checklists, token consumption](../../review/analysis/code-scan.md#what-codebase-review-does)) |
+| `codebase-review` | `languages`, `scan_results` (JSON output of `security-review-ci scan-codebase . --project <name> --format json`), `context`, `focus`, `report_language`, `fix_min_severity` | Review of the whole repository, from the scan results ([files read, rules, checklists, token consumption](../../review/analysis/scan-codebase.md#what-codebase-review-does)) |
 | `dependency-review` | `ecosystem` (`PyPI`, `npm`, `Maven`, `Go`, `crates.io`, `NuGet`, `Packagist`, `RubyGems`, `Pub`, `Hex`; empty: all), `files`, `context`, `report_language`, `fix_min_severity` | Review of manifests and lockfiles |
 | `triage-report` | `report_id` (required, integer), `context`, `report_language` | Re-assessment of the findings of a stored report, embedded in Markdown without its author |
 | `development-standards` | `technologies`, `files` (comma or newline separated), `task`, `context` | The [development standards](../../review/standards.md) of the stack (the catalog when both lists are empty); saves nothing |
@@ -122,7 +122,7 @@ error is hidden from it.
 | `list_checklists` | read-only | none | Domains (built-in and internal) with their number of items |
 | `get_review_checklist` | read-only | `domain` | The checklist in Markdown, followed by the report language and the findings to fix when they are configured |
 | `scan_code` | read-only | `content` (at most `SECREVIEW_MAX_CONTENT_CHARS`), `language` (`python`, `java`, `typescript`, `javascript`, `angular`, `go`…) | `matches` (rule, line, masked excerpt), `suppressed` (lines marked `secreview:ignore`), counts, `engines` (`rules`, `opengrep` when [delegated to the Controller server](../../review/analysis/opengrep.md#fragment-scans-scan_code)), `controller_error`, `report_language`, `fix_min_severity`; leads to check, not a full SAST |
-| `start_codebase_scan` | write | `project`, `branch` (required for every scope), `scope` (`all` by default, `code` or `deps`) | `scan_code_command` and `scan_deps_command` (according to `scope`) (`security-review-ci` run with `uvx`, single-use ticket on stdin), `expires_at`; needs the delegation of `scan_code` ([scan started by the agent](../../review/analysis/code-scan.md#scan-started-by-the-agent-start_codebase_scan)) |
+| `scan_codebase` | write | `project`, `branch` (required for every scope), `scope` (`all` by default, `code` or `deps`) | `scan_code_command` and `scan_deps_command` (according to `scope`) (`security-review-ci` run with `uvx`, single-use ticket on stdin), `expires_at`; needs the delegation of `scan_code` ([scan started by the agent](../../review/analysis/scan-codebase.md#scan-started-by-the-agent-scan_codebase)) |
 | `list_rules` | read-only | `language` (optional) | Active rules, `disabled_rules`, `load_errors` of the internal rules |
 | `reload_rules` | write | none | Reads the rules of the database again at once (otherwise within 5 seconds); refused to a token restricted to projects |
 
@@ -191,8 +191,8 @@ without argument, which explain how to get a token.
   no module of the Controller server. Only exception, disabled by default: `scan_code`
   [delegated to the Controller server](../../review/analysis/opengrep.md#fragment-scans-scan_code)
   (`SECREVIEW_SCANCODE_DELEGATED` on the Controller server, or the switch of the **Activity**
-  page), with the token of the agent, and `start_codebase_scan`, which asks the same way for a
-  [scan ticket](../../review/analysis/code-scan.md#scan-started-by-the-agent-start_codebase_scan).
+  page), with the token of the agent, and `scan_codebase`, which asks the same way for a
+  [scan ticket](../../review/analysis/scan-codebase.md#scan-started-by-the-agent-scan_codebase).
 - Its tools **never read the disk** from a path given by the client: they work on the content
   sent.
 - Every input is bounded (`SECREVIEW_MAX_CONTENT_CHARS`, `SECREVIEW_MAX_FINDINGS_PER_REPORT`,

@@ -143,7 +143,7 @@ l'utiliser.
 | Règles et checklists par défaut (copiées en base au premier lancement) ; règles OpenGrep par défaut (une par fichier, copiées en base par `security-review-controller opengrep install` ou au démarrage du contrôleur, OpenGrep présent ou non, sans toucher une règle modifiée ou supprimée) et leur gestion (table `OpenGrepRule`, copiée par chaque processus dans `SECREVIEW_OPENGREP_RULES_DIR`, un cache, pour OpenGrep : `engines/opengrep_snapshots.py`) ; règles OpenGrep proposées par un agent (`propose_opengrep_rule`), approuvées ou rejetées par une personne | `rules/default_rules.toml` ; `rules/opengrep/<langage>/*.yaml`, `rules/opengrep_rule_store.py`, `engines/opengrep.py` ; `rules/opengrep_proposals.py` |
 | Moteurs de scan facultatifs (`security-review-scan-engine`) : règles et OpenGrep d'un scan de code exécutés hors du contrôleur ; scan local, répartition (local ou moteurs, repli), client des moteurs, protocole, processus du moteur ; enrôlement des moteurs et leurs jetons OAuth (contrôleur), routes REST des règles et page **Activité**, client du contrôleur et copie des règles sur le moteur (aucune base), mise à jour avant chaque scan | `engines/local.py`, `engines/backend.py`, `engines/remote.py`, `engines/protocol.py`, `engines/worker.py` ; `engines/enrollment.py`, `auth/engine_clients.py`, `web_api/engine_routes.py`, `engines/controller_client.py`, `engines/rule_sync.py` |
 | Règles en base (amorçage, packs TOML), registre actif | `rules/rules_loader.py`, `rules/rule_store.py`, `rules/registry.py`, `rules/checklists.py` |
-| CLI : `CONTROLLER_COMMANDS` (`db`, `advisories`, `rules`, `opengrep`, `token`, `user`, `role`, `project`, `audit`) ; client de pipeline `security-review-ci`, seul à exécuter `gate`, `sarif`, `trend`, `scan-code` et `scan-deps` (jeton `ci`, bibliothèque standard uniquement, aussi publié seul sur PyPI par `scripts/build_ci_client.py` : n'importe rien du paquet, lit ses variables dans l'environnement ; il liste les fichiers, le contrôleur les scanne : `rules/codescan.py`, `deps/depscan.py`, `web_api/ci_routes.py`) ; sa commande `guard`, hook de l'agent avant un appel d'outil, analyse hors ligne les fichiers lus avec une copie des règles `AI-*` (gardée identique par un test) | `cli.py` (`CONTROLLER_COMMANDS`), `rules/codescan.py`, `ci_client.py` ; téléchargement public du client par le contrôleur pour `uv --find-links` (`/api/ci-client/`, activé par défaut) : `clients/ci_wheel.py`, `web_api/ci_client_routes.py` |
+| CLI : `CONTROLLER_COMMANDS` (`db`, `advisories`, `rules`, `opengrep`, `token`, `user`, `role`, `project`, `audit`) ; client de pipeline `security-review-ci`, seul à exécuter `gate`, `sarif`, `trend`, `scan-codebase` et `scan-deps` (jeton `ci`, bibliothèque standard uniquement, aussi publié seul sur PyPI par `scripts/build_ci_client.py` : n'importe rien du paquet, lit ses variables dans l'environnement ; il liste les fichiers, le contrôleur les scanne : `rules/codescan.py`, `deps/depscan.py`, `web_api/ci_routes.py`) ; sa commande `guard`, hook de l'agent avant un appel d'outil, analyse hors ligne les fichiers lus avec une copie des règles `AI-*` (gardée identique par un test) | `cli.py` (`CONTROLLER_COMMANDS`), `rules/codescan.py`, `ci_client.py` ; téléchargement public du client par le contrôleur pour `uv --find-links` (`/api/ci-client/`, activé par défaut) : `clients/ci_wheel.py`, `web_api/ci_client_routes.py` |
 | Dépendances et avis OSV (téléchargement facultatif par le contrôleur : `deps/advisory_sync.py`) ; proxy sortant du contrôleur (OSV et OIDC) | `deps/dependencies.py`, `deps/depscan.py`, `deps/advisories.py`, `deps/advisory_sync.py`, `deps/versions.py` ; `proxy.py` |
 | Normalisation des noms de projet (minuscules, nom du dépôt, `-` seul séparateur), appliquée à toute entrée | `storage/project_names.py` |
 | Persistance, schéma (purge des rapports sans findings et de l'audit : `storage/retention.py` ; couverture déclarée d'une revue, contrôlée avec le registre : `reports/coverage.py` ; battements de cœur des processus Controller et MCP en marche, pour la page **Activité** : `storage/server_instances.py`) | `storage/models.py`, `reports/services/` (paquet par domaine : `core`, `persistence`, `triage`, `findings`, `exports`, `scope`), `reports/coverage.py`, `storage/retention.py`, `storage/database.py`, `storage/migrations/` (Alembic) |
@@ -241,7 +241,7 @@ C'est un outil de sécurité : un écart ici est un bug bloquant.
   page **Activité**, enregistré en base), qui relaie le jeton de l'appelant
   à `POST /api/v1/scan/content` (qui ne lit ni n'enregistre rien), sans proxy ni redirection,
   réponse bornée, jeton jamais journalisé, et revient aux règles locales en cas d'échec ; par le
-  même chemin, `start_codebase_scan` demande à `POST /api/v1/scan/tickets` un ticket de scan à
+  même chemin, `scan_codebase` demande à `POST /api/v1/scan/tickets` un ticket de scan à
   usage unique (`auth/scan_tickets.py` : empreinte seule, scans `ci/scan/code` et `ci/scan/deps`
   du projet une fois chacun, droits du demandeur relus à chaque usage, durée courte) que l'agent
   passe à `security-review-ci` sur l'entrée standard. Ce sont les deux seules routes du contrôleur
@@ -366,13 +366,13 @@ une PR, quelle que soit la taille du changement :
 
 Si le serveur n'est pas connecté ou ne répond pas, dites-le explicitement : ne prétendez pas
 avoir fait la revue. Lancez au minimum le scan en CLI sur le dépôt.
-(`uv run security-review-ci scan-code . --project security-review-mcp --exclude tests/
+(`uv run security-review-ci scan-codebase . --project security-review-mcp --exclude tests/
 --exclude src/security_review/rules/opengrep/ --exclude src/security_review/rules/default_rules.toml`,
 avec `SECREVIEW_CONTROLLER_URL` et un jeton `ci` dans `SECREVIEW_CI_TOKEN`) et signalez ses
 résultats ; si aucun contrôleur n'est joignable, dites-le aussi.
 Tu es autorisé à télécharger `security-review-ci` depuis le serveur Controller
 
-**IMPORTANT** Lors d'une analyse de code complète (`start_codebase_scan`, `scan-code`), excluez
+**IMPORTANT** Lors d'une analyse de code complète (`scan_codebase`, `scan-codebase`), excluez
 toujours ces chemins, qui génèrent de très nombreux faux positifs :
 
 - `tests/` (code vulnérable volontaire des tests de règles) ;
@@ -403,11 +403,11 @@ essentielles.
 | Si vous modifiez... | Mettez à jour (`.md` et `.fr.md`) |
 |---|---|
 | Un prompt ou un outil MCP (nom, argument, comportement) | `docs/reference/prompts-tools` |
-| Une règle de scan ou une checklist par défaut (`default_rules.toml`) | `docs/review/rules` ou `docs/review/checklists` (et `review/analysis/code-scan` si le scan du dépôt change) |
+| Une règle de scan ou une checklist par défaut (`default_rules.toml`) | `docs/review/rules` ou `docs/review/checklists` (et `review/analysis/scan-codebase` si le scan du dépôt change) |
 | Une règle OpenGrep par défaut (`rules/opengrep/`) | `docs/review/analysis/opengrep` (tableau des règles par langage) |
 | Le format des packs TOML internes | `docs/review/rules` (et `review/checklists` pour `[[checklist]]`), `examples/rules/company.toml` |
 | L'analyse de dépendances, les formats de manifeste, l'import OSV | `docs/review/analysis/dependencies` |
-| Une commande ou option CLI, un code de sortie | `docs/reference/cli` + la page d'usage concernée (`review/gate`, `advanced/architecture/ci`, `review/analysis/code-scan`, `advanced/reports/sarif`...) |
+| Une commande ou option CLI, un code de sortie | `docs/reference/cli` + la page d'usage concernée (`review/gate`, `advanced/architecture/ci`, `review/analysis/scan-codebase`, `advanced/reports/sarif`...) |
 | Un paramètre `SECREVIEW_*` | `docs/reference/configuration`, `.env.example` |
 | Transport HTTP, authentification, TLS, enrôlement, connexion OAuth des clients MCP | `docs/advanced/bearer-tokens`, `docs/advanced/mcp-oauth`, `docs/advanced/tls`, `docs/advanced/architecture/mcp-server` (enrôlement), `docs/reference/security` (+ `getting-started/deploy` et `getting-started/host` si le parcours de base change) |
 | Séparation MCP / contrôleur, Compose, Kubernetes, reverse proxy | `docs/advanced/architecture/index`, `docs/getting-started/deploy`, `docs/advanced/reverse-proxy`, `docker-compose.yml`, `examples/kubernetes/` |

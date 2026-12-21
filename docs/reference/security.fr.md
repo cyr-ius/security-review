@@ -127,7 +127,7 @@
   administrateur dans la page **Activité**), auditée et enregistrée en base, `scan_code` envoie son fragment au serveur Controller avec le
   jeton de l'agent, à cette URL uniquement, sans proxy ni redirection, réponse bornée, jeton jamais
   journalisé (voir [scans de fragments](../review/analysis/opengrep.md#scans-de-fragments-scan_code)) ;
-  `start_codebase_scan` demande de la même façon un ticket de scan (`POST /api/v1/scan/tickets`).
+  `scan_codebase` demande de la même façon un ticket de scan (`POST /api/v1/scan/tickets`).
   Un jeton `mcp` n'atteint que ces deux routes, et celle du scan répond `404` tant que la délégation
   est désactivée. Le serveur Controller ne télécharge les avis OSV que si un administrateur l'active
   (`SECREVIEW_OSV_AUTO_UPDATE`, la page **Base OSV**, auditée, ou `advisories update`) : uniquement depuis `SECREVIEW_OSV_URL`
@@ -214,7 +214,7 @@
   une acceptation de risque).
 - **Permissions protégées** : `users.manage` (qui détient quelle permission) et `settings.manage`
   (entre autres, l'adresse du serveur Controller à laquelle les serveurs MCP envoient les jetons
-  des agents et depuis laquelle `start_codebase_scan` installe `security-review-ci`) ne sont
+  des agents et depuis laquelle `scan_codebase` installe `security-review-ci`) ne sont
   données et retirées que par un administrateur. Un détenteur de `users.manage` qui n'est pas
   administrateur ne peut modifier ni un rôle ou une correspondance OIDC qui en donne une, ni les
   réglages OIDC, ni le compte ou le mot de passe d'un détenteur de l'une d'elles : `403` et un
@@ -336,7 +336,7 @@
   seulement (un avertissement est journalisé) : les sessions se terminent au redémarrage.
 - **Pas d'accès disque côté MCP** : `scan_code` travaille uniquement sur le contenu fourni ; le
   serveur ne lit aucun fichier du disque, ce qui évite les traversées de chemin. Pour le scan du
-  dépôt complet, le client de pipeline (`security-review-ci scan-code`), lancé par l'opérateur
+  dépôt complet, le client de pipeline (`security-review-ci scan-codebase`), lancé par l'opérateur
   sur un dossier qu'il choisit, lit les fichiers sans suivre les liens symboliques (ni un dossier lié : un fichier hors
   de ce dossier n'est jamais lu) et envoie
   leur contenu au serveur Controller, qui le scanne sans lire son propre disque.
@@ -352,7 +352,7 @@
   jamais une session web ni un ticket de scan, un jeton personnel seulement sur les projets de
   `reports.write` de son utilisateur (qui en est l'auteur), et les bornes et le masquage des
   secrets de `save_security_report`.
-- **Tickets de scan** (`start_codebase_scan`, demande la délégation de `scan_code`) : le serveur
+- **Tickets de scan** (`scan_codebase`, demande la délégation de `scan_code`) : le serveur
   Controller n'émet un ticket qu'à un jeton `mcp` ou `admin` qui peut enregistrer des rapports
   sur le projet (`reports.write`), au plus 20 valides par jeton. Seule son empreinte SHA-256 est
   conservée ; il n'atteint que le scan du code et le scan des dépendances de son projet, **une
@@ -364,7 +364,7 @@
   `reports.write`, l'invalide). Le ticket passe par le contexte du
   modèle, qui le recopie dans la commande, et le donne à `security-review-ci` sur l'entrée
   standard, jamais en argument. Chaque émission est auditée (`scan_ticket.issued`). Voir
-  [scan lancé par l'agent](../review/analysis/code-scan.md#scan-lance-par-lagent-start_codebase_scan).
+  [scan lancé par l'agent](../review/analysis/scan-codebase.md#scan-lance-par-lagent-scan_codebase).
 - **Corps des requêtes du serveur Controller** : chaque corps est borné avant d'être analysé, `413`
   au-delà : 512 Kio pour les routes JSON, publiques comprises (connexion, SSO), 8 Mio pour les
   imports de packs et `SECREVIEW_MAX_SCAN_REQUEST_MB` pour les scans de pipeline. Le

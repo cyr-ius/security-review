@@ -69,7 +69,7 @@ def test_a_review_joins_only_a_review_group_of_its_project():
         "shop-api",
         "Code scan",
         [],
-        review_type=ReviewType.CODE_SCAN,
+        review_type=ReviewType.SCAN_CODEBASE,
         review_group=group,
         from_scan=True,
         scanned_files=files,
@@ -77,7 +77,7 @@ def test_a_review_joins_only_a_review_group_of_its_project():
     # Another project, a made-up group: the report is saved without it, with a warning
     for project, declared in (("billing", group), ("shop-api", "f" * 32), ("shop-api", "../x")):
         saved = services.save_report(project, "Codebase review", [], review_group=declared)
-        assert "review_group" not in saved and "start_codebase_scan" in saved["warnings"][0]
+        assert "review_group" not in saved and "scan_codebase" in saved["warnings"][0]
         assert services.get_report(saved["report_id"]).review_group is None
     # The agent read app/auth.py and cited app/db.py in a finding: app/views.py was not read
     review = services.save_report(
@@ -533,7 +533,9 @@ def test_review_type_is_stored_listed_and_filtered():
     page = services.list_project_findings("shop", review_type=ReviewType.CODEBASE_REVIEW)
     assert page["total"] == 1
     assert page["findings"][0]["review_type"] == "codebase-review"
-    assert services.list_project_findings("shop", review_type=ReviewType.CODE_SCAN)["total"] == 0
+    assert (
+        services.list_project_findings("shop", review_type=ReviewType.SCAN_CODEBASE)["total"] == 0
+    )
     assert services.list_project_findings("shop")["total"] == 3
 
     markdown = services.render_report_markdown(services.get_report(api["report_id"]))

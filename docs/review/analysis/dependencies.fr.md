@@ -163,7 +163,7 @@ gros) : prévoyez l'espace correspondant dans son dossier temporaire (`/tmp`).
 ## Scan lancé par l'agent
 
 Pendant une `dependency-review`, un agent qui peut lancer des commandes shell appelle
-[`start_codebase_scan`](code-scan.md#scan-lance-par-lagent-start_codebase_scan) avec `scope`
+[`scan_codebase`](scan-codebase.md#scan-lance-par-lagent-scan_codebase) avec `scope`
 `deps` et exécute la commande qu'il donne à la racine du dépôt. Le développeur n'installe rien
 (`uvx` exécute le client, seul `uv` est nécessaire) et n'a besoin d'aucun jeton `ci` (un ticket à
 usage unique sur l'entrée standard) :

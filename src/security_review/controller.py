@@ -47,7 +47,7 @@ commands:
 
 Run `security-review-controller COMMAND --help` for the options of a command, `--version` for
 the version.
-Pipeline commands (gate, sarif, trend, scan-code, scan-deps) are run by security-review-ci.
+Pipeline commands (gate, sarif, trend, scan-codebase, scan-deps) are run by security-review-ci.
 """
 
 

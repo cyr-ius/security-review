@@ -32,7 +32,7 @@ def last_reviews(session: Session, projects: list[str] | None = None) -> dict[st
     scanned = (
         select(SecurityReport.review_group, SecurityReport.project, SecurityReport.created_at)
         .where(
-            SecurityReport.review_type == ReviewType.CODE_SCAN,
+            SecurityReport.review_type == ReviewType.SCAN_CODEBASE,
             col(SecurityReport.review_group).is_not(None),
         )
         .subquery()

@@ -1,9 +1,9 @@
 """Single-use tickets of the codebase scans started by an MCP agent (``ScanTicket``).
 
-The MCP tool start_codebase_scan asks the controller for a ticket (``POST /api/v1/scan/tickets``,
+The MCP tool scan_codebase asks the controller for a ticket (``POST /api/v1/scan/tickets``,
 see web_api.scan_routes), with the token of its caller relayed by the MCP server: an OAuth
 access token, a personal or role ``mcp`` token or an ``admin`` token. The agent then runs
-``security-review-ci scan-code`` (and ``scan-deps``) with the ticket on stdin: the files of the
+``security-review-ci scan-codebase`` (and ``scan-deps``) with the ticket on stdin: the files of the
 workstation reach the controller without going through the model, and the developer needs no
 ``ci`` token.
 

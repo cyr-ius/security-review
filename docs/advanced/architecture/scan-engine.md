@@ -1,7 +1,7 @@
 # Scan engines
 
-With many developers, the code scans of the pipelines (`security-review-ci scan-code`, and
-[`start_codebase_scan`](../../review/analysis/code-scan.md#scan-started-by-the-agent-start_codebase_scan)
+With many developers, the code scans of the pipelines (`security-review-ci scan-codebase`, and
+[`scan_codebase`](../../review/analysis/scan-codebase.md#scan-started-by-the-agent-scan_codebase)
 of the agents) and the [`scan_code` fragments delegated by the MCP server](../../review/analysis/opengrep.md#fragment-scans-scan_code)
 take the CPU and memory of the Controller server: the internal rules run in its process,
 OpenGrep in its sub-processes. The **scan engines** (`security-review-scan-engine`) take this

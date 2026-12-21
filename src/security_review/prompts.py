@@ -465,7 +465,7 @@ def build_dependency_review_prompt(
 ## Method
 1. List the dependency files of the project (manifests and lockfiles). Prefer lockfiles: they \
 contain the exact resolved versions, including transitive dependencies.
-2. If you can run shell commands, call `start_codebase_scan` with the project, the supplied \
+2. If you can run shell commands, call `scan_codebase` with the project, the supplied \
 `branch`, and `scope` `deps`, and run the command it gives at the root of the repository: it \
 finds the dependency files, sends them to the Controller server exactly as they are (without you \
 reading them nor the size limit of a tool call) and saves the scan; keep the `review_group` it \
@@ -494,7 +494,7 @@ that exist on public registries (dependency confusion), abandoned or typosquatte
 
 ## Deliverable
 Reply with a short summary and the findings, then call `save_security_report` once with \
-`review_type` `dependency-review`, and the `review_group` of `start_codebase_scan` if you \
+`review_type` `dependency-review`, and the `review_group` of `scan_codebase` if you \
 called it. Pass the Git `branch` and `commit_sha` determined above (when available). \
 {_AUTHOR_RULE} Pass in `checklist_results` every \
 checklist item you walked through with its outcome (`ok`, `issue`, `not_applicable`, \
@@ -520,7 +520,7 @@ _CODEBASE_METHOD = f"""\
 vendored dependencies and build output). Identify the languages, frameworks, entry points \
 (HTTP routes, CLI, message consumers, scheduled jobs) and the configuration and CI/CD files.
 2. **Leads.** If scan results are given below, start from them. Otherwise, if you can run \
-shell commands, call `start_codebase_scan` with the project and run the commands it gives at \
+shell commands, call `scan_codebase` with the project and run the commands it gives at \
 the root of the repository: the Controller server scans every file as it is, without you \
 reading them, and the summary lists the files and rules to verify first; keep the \
 `review_group` it returns for the report. Before running the commands, use the supplied \
@@ -530,7 +530,8 @@ reading them, and the summary lists the files and rules to verify first; keep th
 Pass the same values to `save_security_report`. If that tool is not \
 available or fails, and `security-review-ci` is set up (`SECREVIEW_CONTROLLER_URL` and a \
 personal ci token in `SECREVIEW_CI_TOKEN`), run \
-`security-review-ci scan-code . --project <name> --format summary` yourself with the determined \
+`security-review-ci scan-codebase . --project <name> --format summary` yourself with the \
+determined \
 `--branch` and `--commit` options when available, or ask the user \
 to run it and paste the output. As a last resort, call `scan_code` file by file on the files \
 you read. A match is a lead, not a finding: confirm each one by reading the surrounding code.
@@ -557,7 +558,7 @@ reporting them, unless they ship to production.
 1. Reply with a short summary, the findings (most severe first) and a coverage section: \
 files and areas reviewed, and those NOT reviewed.
 2. Call `save_security_report` exactly once with `review_type` `codebase-review`, and the \
-`review_group` of `start_codebase_scan` if you called it (it links your report to the reports \
+`review_group` of `scan_codebase` if you called it (it links your report to the reports \
 of the scans), and in `files_reviewed` the path of every file you actually read, relative to \
 the root of the repository: the server then lists the files with scan leads you did not read. \
 Pass the Git `branch` and `commit_sha` determined above (when available). \

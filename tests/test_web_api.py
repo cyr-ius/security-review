@@ -3410,7 +3410,7 @@ def test_metrics_can_be_disabled(ui_dir, monkeypatch):
     assert app.get("/metrics").status_code == 404
 
 
-# ── Pipeline scans (security-review-ci scan-code and scan-deps) ──────────────
+# ── Pipeline scans (security-review-ci scan-codebase and scan-deps) ──────────────
 
 SECRET_LINE = 'password = "Sup3rSecret99"\n'
 
@@ -3439,7 +3439,7 @@ def test_ci_token_scans_code_and_stores_a_report_without_secrets(secured, ci_tok
     report = services.get_report(result["saved_report"]["report_id"])
     assert (report.project, report.review_type, report.submitted_by) == (
         "shop-api",
-        ReviewType.CODE_SCAN,
+        ReviewType.SCAN_CODEBASE,
         "ci",
     )
     assert "Sup3rSecret99" not in report.model_dump_json()
@@ -3555,7 +3555,7 @@ def test_a_scan_ticket_runs_each_scan_once_on_its_project_only(secured, reports)
     ]
     linked = services.get_report(review["report_id"]).related_reports
     assert [(r.id, r.review_type) for r in linked] == [
-        (scans[0]["report_id"], "code-scan"),
+        (scans[0]["report_id"], "scan-codebase"),
         (scans[1]["report_id"], "dependency-scan"),
     ]
     # A ticket follows the token that asked for it
@@ -3846,7 +3846,7 @@ def test_a_review_without_mcp_is_saved_like_save_security_report(secured, report
     # Bounded and checked like the MCP tool, and kept to the kinds of a review
     assert (
         secured.post(
-            "/api/v1/ci/reports", json=body | {"review_type": "code-scan"}, headers=token
+            "/api/v1/ci/reports", json=body | {"review_type": "scan-codebase"}, headers=token
         ).status_code
         == 422
     )
@@ -3864,7 +3864,7 @@ def test_a_review_without_mcp_is_saved_like_save_security_report(secured, report
     assert secured.post("/api/v1/ci/reports", json=body, headers=reader).status_code == 403
     session = session_headers(secured, "alice")
     assert secured.post("/api/v1/ci/reports", json=body, headers=session).status_code == 403
-    # A scan ticket of start_codebase_scan only reaches the two scans
+    # A scan ticket of scan_codebase only reaches the two scans
     agent = token_store.create_personal_token(alice["id"], "agent", role="mcp")["token"]
     ticket = secured.post(
         "/api/v1/scan/tickets", json={"project": "shop-api"}, headers=_bearer(agent)
@@ -4150,7 +4150,7 @@ def test_ide_routes_merge_the_issues_of_the_base_branch(secured, web_sessions):
     scanned = [ScannedFile(path="app/a.py"), ScannedFile(path="app/b.py")]
     weak = make_finding(Severity.LOW, title="Weak hash", file_path="app/a.py", rule_id="PY-001")
     sql = make_finding(file_path="app/b.py", rule_id="PY-002")
-    scan = ReviewType.CODE_SCAN
+    scan = ReviewType.SCAN_CODEBASE
     services.save_report(
         "shop-api",
         "Dev",

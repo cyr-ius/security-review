@@ -52,7 +52,7 @@ uvx --no-index --find-links https://secreview.example.com/api/ci-client/ \
 | `gate` | [Gate](../../review/gate.md) of the project |
 | `sarif` | SARIF 2.1.0 log of the project, optionally of one branch with `--branch` (`branch` parameter of `GET /api/v1/ci/sarif`, [SARIF export](../reports/sarif.md)) |
 | `trend` | Trend report of the project ([Trend report](#trend-report)) |
-| `scan-code` | Sends the files of the repository to the Controller server, which scans them with its rules ([Whole codebase analysis](../../review/analysis/code-scan.md)) |
+| `scan-codebase` | Sends the files of the repository to the Controller server, which scans them with its rules ([Whole codebase analysis](../../review/analysis/scan-codebase.md)) |
 | `scan-deps` | Sends manifests and lockfiles to the Controller server, which checks them against its advisories ([Dependencies](../../review/analysis/dependencies.md#scan-in-a-pipeline-security-review-ci-scan-deps)) |
 | `report` | Stores a whole review written as JSON by an agent without MCP, such as the [Agent Skill](../agent-skill.md#recording-the-review) |
 | `lsp` | Language server of the [editors](../ide.md) (stdio, token in `SECREVIEW_CI_TOKEN`) |
@@ -66,7 +66,7 @@ on stdin instead of `SECREVIEW_CI_TOKEN`), `--cafile` (CA of the Controller serv
 
 When every OpenGrep slot or scan engine is taken, the Controller server refuses a scan with `503`
 and `Retry-After`: the client sends it again up to `--busy-retries` times, after the delay asked
-for (at most 60 seconds), and a scan ticket of `start_codebase_scan` stays valid for these tries.
+for (at most 60 seconds), and a scan ticket of `scan_codebase` stays valid for these tries.
 A `503` without `Retry-After` is not retried: the Controller server is stopped, unreachable behind
 the reverse proxy, or has no authentication configured.
 
@@ -110,16 +110,16 @@ A job of the pipeline chains four commands, with the `ci` token of the project i
 `SECREVIEW_CI_TOKEN` and the URL of the Controller server in `SECREVIEW_CONTROLLER_URL`:
 
 ```bash
-security-review-ci scan-code . --project portal --save --branch "$BRANCH" --commit "$COMMIT" || [ $? -eq 1 ]
+security-review-ci scan-codebase . --project portal --save --branch "$BRANCH" --commit "$COMMIT" || [ $? -eq 1 ]
 security-review-ci scan-deps uv.lock package-lock.json --project portal --save --require-database \
     --branch "$BRANCH" --commit "$COMMIT" || [ $? -eq 1 ]
 security-review-ci sarif --project portal -o security.sarif
 security-review-ci gate --project portal --fail-on high
 ```
 
-1. `scan-code` and `scan-deps` send the files to the Controller server, which scans them and, with
-   `--save`, stores a `code-scan` and a `dependency-scan` report of the project
-   ([Whole codebase analysis](../../review/analysis/code-scan.md), [Dependency analysis](../../review/analysis/dependencies.md#scan-in-a-pipeline-security-review-ci-scan-deps)).
+1. `scan-codebase` and `scan-deps` send the files to the Controller server, which scans them and, with
+   `--save`, stores a `scan-codebase` and a `dependency-scan` report of the project
+   ([Whole codebase analysis](../../review/analysis/scan-codebase.md), [Dependency analysis](../../review/analysis/dependencies.md#scan-in-a-pipeline-security-review-ci-scan-deps)).
 2. `sarif` downloads the open findings of the project, for the code scanning of the platform
    ([SARIF export](../reports/sarif.md)).
 3. `gate` decides: it fails (code `1`) while open findings break the [security policy](../../review/policies.md) of the project or reach `--fail-on`, optional and added to the policy (without a policy: the findings to fix of the projects without a policy, else `high`). On a pull request, `--new-only` makes it fail only on the findings the pull request brings ([new findings only](../../review/gate.md#judging-a-pull-request-new-findings-only)), and `--require-review` also makes it fail without an [agent review](../../review/gate.md#requiring-an-agent-review) of the change.
@@ -136,7 +136,7 @@ platform works as it is.
 
 ### Branch of the report
 
-Without `--branch`, `scan-code`, `scan-deps` and `report` (the latter only if the JSON review has
+Without `--branch`, `scan-codebase`, `scan-deps` and `report` (the latter only if the JSON review has
 no `branch`) read the branch from the CI/CD variables, the first one found winning, and print
 `note: --branch not given, branch <b> read from <VAR>` on stderr:
 
@@ -157,7 +157,7 @@ A value starting with `refs/` counts only under `refs/heads/`: a tag or a pull r
 no branch. Without any of these variables (on a workstation, outside a pipeline), they read the
 branch checked out in the git repository of the scanned directory (of the current directory for
 `report`) and print `read from git`; `--no-git` turns this off, and a detached HEAD names no
-branch. `scan-code` fails without a branch (option, variable or git). **Deprecated**: `scan-deps
+branch. `scan-codebase` fails without a branch (option, variable or git). **Deprecated**: `scan-deps
 --save` without any branch prints a warning and fails from version 15.0.0; a report without a
 branch is shown in the [editors](../ide.md#which-findings-are-shown) next to every branch. An
 explicit `--branch`, as in the examples below, stays valid.
@@ -190,7 +190,7 @@ Each example stores the token as a secret of the platform, never in the file, an
               python-version: "3.14"
           - run: pip install security-review-ci==X.Y.Z
           - run: |
-              security-review-ci scan-code . --project "$PROJECT" --save \
+              security-review-ci scan-codebase . --project "$PROJECT" --save \
                 --branch "$GITHUB_REF_NAME" --commit "$GITHUB_SHA" || [ $? -eq 1 ]
               security-review-ci scan-deps uv.lock --project "$PROJECT" --save --require-database \
                 --branch "$GITHUB_REF_NAME" --commit "$GITHUB_SHA" || [ $? -eq 1 ]
@@ -204,7 +204,7 @@ Each example stores the token as a secret of the platform, never in the file, an
     Pin each action on the SHA of a commit in production.
 
     The upload of a SARIF log needs GitHub Advanced Security on a private repository. Without
-    it,     `security-review-ci scan-code . --project "$PROJECT" --branch "$GITHUB_REF_NAME" --format github` prints
+    it,     `security-review-ci scan-codebase . --project "$PROJECT" --branch "$GITHUB_REF_NAME" --format github` prints
     annotations that GitHub shows on the lines of the pull request (written on the standard
     output of the step, run from the root of the repository).
 
@@ -220,7 +220,7 @@ Each example stores the token as a secret of the platform, never in the file, an
         # SECREVIEW_CI_TOKEN: masked and protected CI/CD variable (ci token)
       script:
         - pip install security-review-ci==X.Y.Z
-        - security-review-ci scan-code . --project "$CI_PROJECT_NAME" --save
+        - security-review-ci scan-codebase . --project "$CI_PROJECT_NAME" --save
             --branch "$CI_COMMIT_REF_NAME" --commit "$CI_COMMIT_SHA"
             --format gitlab -o gl-code-quality-report.json || [ $? -eq 1 ]
         - security-review-ci scan-deps uv.lock --project "$CI_PROJECT_NAME" --save --require-database
@@ -235,7 +235,7 @@ Each example stores the token as a secret of the platform, never in the file, an
     ```
 
     GitLab does not read SARIF natively: the log is kept as an artifact. The Code Quality
-    report of `--format gitlab` shows the matches of `scan-code` in the merge request.
+    report of `--format gitlab` shows the matches of `scan-codebase` in the merge request.
 
 === "Jenkins"
 
@@ -253,7 +253,7 @@ Each example stores the token as a secret of the platform, never in the file, an
           steps {
             withCredentials([string(credentialsId: 'secreview-ci', variable: 'SECREVIEW_CI_TOKEN')]) {
               sh '''
-                security-review-ci scan-code . --project "$PROJECT" --save \
+                security-review-ci scan-codebase . --project "$PROJECT" --save \
                   --branch "$BRANCH_NAME" --commit "$GIT_COMMIT" || [ $? -eq 1 ]
                 security-review-ci scan-deps uv.lock --project "$PROJECT" --save --require-database \
                   --branch "$BRANCH_NAME" --commit "$GIT_COMMIT" || [ $? -eq 1 ]
@@ -288,7 +288,7 @@ Each example stores the token as a secret of the platform, never in the file, an
           versionSpec: "3.14"
       - script: pip install security-review-ci==X.Y.Z
       - script: |
-          security-review-ci scan-code . --project "$(Build.Repository.Name)" --save \
+          security-review-ci scan-codebase . --project "$(Build.Repository.Name)" --save \
             --branch "$(Build.SourceBranchName)" --commit "$(Build.SourceVersion)" || [ $? -eq 1 ]
           security-review-ci scan-deps uv.lock --project "$(Build.Repository.Name)" --save --require-database \
             --branch "$(Build.SourceBranchName)" --commit "$(Build.SourceVersion)" || [ $? -eq 1 ]
@@ -315,7 +315,7 @@ Each example stores the token as a secret of the platform, never in the file, an
             script:
               - export SECREVIEW_CONTROLLER_URL=https://secreview.example.com
               - pip install security-review-ci==X.Y.Z
-              - security-review-ci scan-code . --project "$BITBUCKET_REPO_SLUG" --save
+              - security-review-ci scan-codebase . --project "$BITBUCKET_REPO_SLUG" --save
                   --branch "$BITBUCKET_BRANCH" --commit "$BITBUCKET_COMMIT" || [ $? -eq 1 ]
               - security-review-ci scan-deps uv.lock --project "$BITBUCKET_REPO_SLUG" --save --require-database
                   --branch "$BITBUCKET_BRANCH" --commit "$BITBUCKET_COMMIT" || [ $? -eq 1 ]
@@ -340,7 +340,7 @@ Each example stores the token as a secret of the platform, never in the file, an
           - checkout
           - run: pip install security-review-ci==X.Y.Z
           - run: |
-              security-review-ci scan-code . --project "$CIRCLE_PROJECT_REPONAME" --save \
+              security-review-ci scan-codebase . --project "$CIRCLE_PROJECT_REPONAME" --save \
                 --branch "$CIRCLE_BRANCH" --commit "$CIRCLE_SHA1" || [ $? -eq 1 ]
               security-review-ci scan-deps uv.lock --project "$CIRCLE_PROJECT_REPONAME" --save --require-database \
                 --branch "$CIRCLE_BRANCH" --commit "$CIRCLE_SHA1" || [ $? -eq 1 ]

@@ -395,7 +395,7 @@ def test_unknown_commands_print_the_usage(argv, capsys):
 
 
 def test_pipeline_commands_belong_to_the_ci_client():
-    pipeline = {"gate", "sarif", "trend", "code", "deps", "scan-code", "scan-deps"}
+    pipeline = {"gate", "sarif", "trend", "code", "deps", "scan-codebase", "scan-deps"}
     assert not pipeline & cli.CONTROLLER_COMMANDS.keys()
 
 

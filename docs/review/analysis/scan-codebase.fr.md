@@ -4,22 +4,22 @@ Les prompts de revue travaillent sur ce que l'agent leur donne, souvent le diff 
 `scan_code` est limité à `SECREVIEW_MAX_CONTENT_CHARS` par appel. Pour couvrir **tout** le
 dépôt, il existe deux modes, indépendants et complémentaires :
 
-| | [Scan automatique](#mode-1-scan-automatique-security-review-ci-scan-code) | [Revue par l'agent](#mode-2-revue-par-lagent-prompt-codebase-review) |
+| | [Scan automatique](#mode-1-scan-automatique-security-review-ci-scan-codebase) | [Revue par l'agent](#mode-2-revue-par-lagent-prompt-codebase-review) |
 |---|---|---|
-| Lancé par | la commande `security-review-ci scan-code` (pipeline CI/CD ou poste de travail) | l'utilisateur, avec le prompt `codebase-review` dans son hôte (Claude, Copilot, Codex…) |
+| Lancé par | la commande `security-review-ci scan-codebase` (pipeline CI/CD ou poste de travail) | l'utilisateur, avec le prompt `codebase-review` dans son hôte (Claude, Copilot, Codex…) |
 | Qui analyse | le serveur Controller, sans IA | l'agent IA, qui lit le code |
 | Ce qui est appliqué | les [règles](../rules.md) de la base, seulement | les règles (par le scan), les [checklists](../checklists.md) et le raisonnement de l'agent (flux entre fichiers, logique métier) |
 | Fichiers | tous les fichiers éligibles du dépôt | ceux que l'agent choisit de lire (pistes du scan, zones sensibles) |
-| Résultat | des **pistes** (correspondances de motifs), rapport `code-scan` avec `--save` | des **findings confirmés**, rapport `codebase-review` |
+| Résultat | des **pistes** (correspondances de motifs), rapport `scan-codebase` avec `--save` | des **findings confirmés**, rapport `codebase-review` |
 | Coût | rapide, déterministe, aucun token | lent, consomme beaucoup de tokens |
 | Usage type | à chaque commit ou MR, avec une [gate](../gate.md) | première revue d'un dépôt, audit périodique |
 
 Les deux se combinent : la sortie JSON du scan automatique sert de point de départ à la revue
 par l'agent (argument `scan_results`), qui confirme ou écarte chaque piste.
 
-## Mode 1 : scan automatique (`security-review-ci scan-code`)
+## Mode 1 : scan automatique (`security-review-ci scan-codebase`)
 
-Le [client de pipeline](../../advanced/architecture/ci.md) `security-review-ci scan-code` lit
+Le [client de pipeline](../../advanced/architecture/ci.md) `security-review-ci scan-codebase` lit
 les fichiers du dépôt et envoie leur contenu au serveur Controller, qui les scanne avec les
 [règles](../rules.md) de sa base. Aucun agent IA n'intervient : c'est un scan par motifs, comme
 `scan_code`, appliqué à tout le dépôt.
@@ -28,12 +28,12 @@ les fichiers du dépôt et envoie leur contenu au serveur Controller, qui les sc
 export SECREVIEW_CONTROLLER_URL=https://secreview.example.com
 export SECREVIEW_CI_TOKEN=...   # jeton ci limité au projet (ou jeton admin)
 
-security-review-ci scan-code . --project portal --branch "$BRANCH"                               # résumé texte, code de sortie 0/1/2
-security-review-ci scan-code . --project portal --branch "$BRANCH" --format json -o scan.json    # pour le prompt codebase-review
-security-review-ci scan-code . --project portal --branch "$BRANCH" --format sarif -o code.sarif  # GitHub code scanning, Jenkins...
-security-review-ci scan-code . --project portal --branch "$BRANCH" --format github             # annotations d'une pull request GitHub
-security-review-ci scan-code . --project portal --branch "$BRANCH" --format gitlab -o gl-code-quality-report.json  # Code Quality GitLab (merge request)
-security-review-ci scan-code . --project portal --branch "$BRANCH" --save --commit "$CI_COMMIT_SHA"
+security-review-ci scan-codebase . --project portal --branch "$BRANCH"                               # résumé texte, code de sortie 0/1/2
+security-review-ci scan-codebase . --project portal --branch "$BRANCH" --format json -o scan.json    # pour le prompt codebase-review
+security-review-ci scan-codebase . --project portal --branch "$BRANCH" --format sarif -o code.sarif  # GitHub code scanning, Jenkins...
+security-review-ci scan-codebase . --project portal --branch "$BRANCH" --format github             # annotations d'une pull request GitHub
+security-review-ci scan-codebase . --project portal --branch "$BRANCH" --format gitlab -o gl-code-quality-report.json  # Code Quality GitLab (merge request)
+security-review-ci scan-codebase . --project portal --branch "$BRANCH" --save --commit "$CI_COMMIT_SHA"
 ```
 
 Le pipeline n'a besoin ni de la base ni du paquet : seulement de Python et du
@@ -76,7 +76,7 @@ Le client choisit les fichiers ; le serveur Controller ne lit jamais son propre 
 
 - `--fail-on` ajoute un seuil de blocage en plus de la [politique de sécurité](../policies.md) du projet (défaut : la politique seule ; sans politique, les findings à corriger des projets sans politique, sinon `high`) ; les [règles](../rules.md) de la base et
   les marqueurs `secreview:ignore` s'appliquent comme pour `scan_code`.
-- `--save` enregistre les correspondances comme un rapport `code-scan` (au plus
+- `--save` enregistre les correspondances comme un rapport `scan-codebase` (au plus
   `SECREVIEW_MAX_FINDINGS_PER_REPORT` findings, les plus sévères d'abord), avec la liste des
   fichiers non analysés dans `scope` et le libellé du jeton comme appareil qui l'a enregistré ;
   l'utilisateur d'un jeton `ci` personnel en est l'auteur, sinon `--author` ajoute le nom
@@ -105,28 +105,28 @@ lui quand il est disponible.
 Dans l'hôte, lancez le prompt `codebase-review`, avec au choix :
 
 - **les résultats du scan automatique** dans `scan_results` (le JSON de
-  `security-review-ci scan-code . --project portal --format json`, éventuellement filtré) :
+  `security-review-ci scan-codebase . --project portal --format json`, éventuellement filtré) :
   l'agent part de ces pistes ;
 - **sans `scan_results`** : un agent qui peut lancer des commandes appelle
-  [`start_codebase_scan`](#scan-lance-par-lagent-start_codebase_scan) et exécute les commandes
+  [`scan_codebase`](#scan-lance-par-lagent-scan_codebase) et exécute les commandes
   qu'il donne, sans jeton ni installation sur le poste. Sinon, il lance lui-même
-  `security-review-ci scan-code` (avec un jeton `ci` personnel), ou demande à l'utilisateur de le
+  `security-review-ci scan-codebase` (avec un jeton `ci` personnel), ou demande à l'utilisateur de le
   lancer et de coller la sortie. Les fichiers arrivent ainsi au serveur Controller tels quels, au
   lieu d'être recopiés par le modèle dans des appels à `scan_code`.
 
 `languages` choisit les checklists, `focus` et `context` orientent la revue (voir
 [prompts et outils](../../reference/prompts-tools.md#prompts)). Le prompt `dependency-review` fait de même
-pour les dépendances : `start_codebase_scan` avec `scope` `deps`, sinon `security-review-ci scan-deps`
+pour les dépendances : `scan_codebase` avec `scope` `deps`, sinon `security-review-ci scan-deps`
 ([analyse des dépendances](dependencies.md#scan-lance-par-lagent)).
 
-### Scan lancé par l'agent (`start_codebase_scan`)
+### Scan lancé par l'agent (`scan_codebase`)
 
 Avec le serveur MCP HTTP et la [délégation de `scan_code`](opengrep.md#scans-de-fragments-scan_code)
 activée (`SECREVIEW_SCANCODE_DELEGATED`, ou l'interrupteur de la page
 [**Activité**](../../usage/activity.md), qui couvre les deux outils), l'agent fait scanner tout le dépôt par le serveur Controller **sans lire les fichiers**,
 sans que le développeur installe quoi que ce soit ni crée de jeton `ci` :
 
-1. l'agent appelle `start_codebase_scan` avec le projet et le nom de la branche pour tous les
+1. l'agent appelle `scan_codebase` avec le projet et le nom de la branche pour tous les
    scopes ; le serveur MCP relaie son jeton (accès OAuth ou jeton `mcp` personnel) au
    serveur Controller, qui émet un **ticket à usage unique** valable quelques minutes
    (`SECREVIEW_SCAN_TICKET_TTL_SECONDS`, 600 secondes par défaut) ;
@@ -135,7 +135,7 @@ sans que le développeur installe quoi que ce soit ni crée de jeton `ci` :
 
     ```bash
     echo 'secreview_scan_…' | uvx --no-index --find-links https://secreview.example.com/api/ci-client/ \
-        security-review-ci@X.Y.Z scan-code . --url https://secreview.example.com \
+        security-review-ci@X.Y.Z scan-codebase . --url https://secreview.example.com \
         --project portal --save --token-stdin --format summary --branch main
     ```
 
@@ -144,7 +144,7 @@ sans que le développeur installe quoi que ce soit ni crée de jeton `ci` :
     ticket passe par l'entrée standard, jamais par la ligne de commande ; `branch` est obligatoire
     pour tous les scopes du scan du dépôt (`all`, `code` ou `deps`) et est ajouté aux commandes
     renvoyées.
-3. le serveur Controller scanne les fichiers et enregistre un rapport `code-scan` (et un
+3. le serveur Controller scanne les fichiers et enregistre un rapport `scan-codebase` (et un
     rapport `dependency-scan` avec la commande `scan-deps .`, qui trouve elle-même les manifestes,
     lockfiles et SBOM) ; `--format summary` n'affiche que
     les compteurs et les fichiers et règles qui ont le plus de correspondances, pour que l'agent
@@ -159,7 +159,7 @@ expiré ([sécurité](../../reference/security.md#securite-du-serveur-lui-meme))
 L'outil renvoie aussi un `review_group` : l'identifiant du ticket, qui n'est pas un secret. Les
 rapports des scans enregistrés avec le ticket le portent, et l'agent le passe à
 `save_security_report` pour sa propre revue : la page **Rapport** de chacun affiche alors les
-autres sous **Rapports liés** (par exemple le `code-scan`, le `dependency-scan` et le
+autres sous **Rapports liés** (par exemple le `scan-codebase`, le `dependency-scan` et le
 `codebase-review` d'une même revue). Le serveur ne garde un `review_group` déclaré par l'agent
 que si un ticket ou un rapport du même projet le porte ; sinon il enregistre le rapport sans
 lui, avec un avertissement.
@@ -173,8 +173,8 @@ qui lit le code dans son espace de travail.
    code généré, les dépendances embarquées ni les sorties de build. Il repère les langages, les
    points d'entrée (routes HTTP, CLI, consommateurs de messages, tâches planifiées) et les
    fichiers de configuration et de CI/CD.
-2. **Pistes.** Il part des résultats du scan (`scan_results`, `start_codebase_scan` ou
-   `security-review-ci scan-code` lancé par lui-même), sinon, en dernier recours, appelle
+2. **Pistes.** Il part des résultats du scan (`scan_results`, `scan_codebase` ou
+   `security-review-ci scan-codebase` lancé par lui-même), sinon, en dernier recours, appelle
    `scan_code` sur chaque fichier lu.
 3. **Priorisation.** Il lit d'abord ce qu'un attaquant peut atteindre : points d'entrée,
    authentification, validation des entrées, base de données, fichiers et processus,
@@ -196,7 +196,7 @@ prétendre l'avoir couvert.
 
 **Utilise-t-il les règles et les checklists ?**
 
-- **Règles** : oui, par le scan. `security-review-ci scan-code` applique toutes les règles
+- **Règles** : oui, par le scan. `security-review-ci scan-codebase` applique toutes les règles
   actives de la base (intégrées et internes) ; `scan_code` fait de même fichier par fichier.
   Leurs correspondances sont des pistes que l'agent confirme ou écarte en lisant le code.
 - **Checklists** : oui, incluses dans le prompt : celles des langages donnés dans `languages`,
@@ -208,8 +208,8 @@ prétendre l'avoir couvert.
 l'agent lit une grande partie du dépôt, et chaque fichier lu compte dans son contexte. Pour la
 maîtriser :
 
-- fournissez `scan_results`, ou laissez l'agent lancer `start_codebase_scan` (ou
-  `security-review-ci scan-code`) : les
+- fournissez `scan_results`, ou laissez l'agent lancer `scan_codebase` (ou
+  `security-review-ci scan-codebase`) : les
   fichiers arrivent au serveur Controller sans passer par le modèle, qui ne lit ensuite que les
   pistes et les zones sensibles. Sans cela, l'agent recopie chaque fichier dans un appel à
   `scan_code`, ce qui coûte le plus ;

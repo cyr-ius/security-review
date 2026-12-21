@@ -7,7 +7,7 @@ controller. While the delegation is off, the route answers 404: an ``mcp`` token
 controller run OpenGrep for a feature that is not in use. The route reads and stores nothing,
 and its body is bounded by SECREVIEW_MAX_CONTENT_CHARS (see body_limit).
 
-The MCP tool start_codebase_scan asks here for a single-use ticket (``POST /api/v1/scan/tickets``,
+The MCP tool scan_codebase asks here for a single-use ticket (``POST /api/v1/scan/tickets``,
 see auth.scan_tickets), with which ``security-review-ci`` sends the files of the workstation to
 the scans of one project. These two routes are the only ones an ``mcp`` token reaches (see
 http_server.BearerAuthMiddleware.role_allowed).
@@ -68,10 +68,11 @@ async def scan_content(
 async def issue_scan_ticket(
     body: ScanTicketRequest, identity: ContentScanIdentity, request: Request
 ) -> ScanTicketResult:
-    """Issue a single-use ticket of a codebase scan for the start_codebase_scan tool.
+    """Issue a single-use ticket of a codebase scan for the scan_codebase tool.
 
-    With it, ``security-review-ci scan-code`` and ``scan-deps`` (``--token-stdin``) send the files
-    of the workstation to the scans of the project (both, or the one of ``scope``), once each,
+    With it, ``security-review-ci scan-codebase`` and ``scan-deps`` (``--token-stdin``)
+    send the files of the workstation to the scans of the project (both, or the one of
+    ``scope``), once each,
     before it expires. 422 when the
     caller may not save reports on the project or holds too many tickets.
     """

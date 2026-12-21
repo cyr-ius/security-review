@@ -640,7 +640,7 @@ class Settings(BaseSettings):
     mcp_scan_busy_retries: int = Field(default=2, ge=0, le=10)
     mcp_scan_busy_wait_seconds: float = Field(default=3, ge=0, le=60)
     # Controller only: validity of the single-use ticket of a codebase scan (MCP tool
-    # start_codebase_scan, sent by the delegation of scan_code), with which security-review-ci
+    # scan_codebase, sent by the delegation of scan_code), with which security-review-ci
     # sends the files of the workstation to the code and dependency scans of one project
     scan_ticket_ttl_seconds: int = Field(default=600, ge=60, le=3600)
     # Controller only: networks where the enrolled scan engines may advertise their address

@@ -551,16 +551,37 @@ def test_the_reports_of_the_cli_scans_get_their_review_type(empty_engine):
         rows = connection.execute(
             text("SELECT reviewer, review_type FROM securityreport ORDER BY id")
         ).all()
-    assert [tuple(row) for row in rows] == [
-        ("security-review-controller code scan", "code-scan"),
-        ("security-review-controller deps scan", "dependency-scan"),
-        ("claude", None),
-    ]
+        assert [tuple(row) for row in rows] == [
+            ("security-review-controller code scan", "code-scan"),
+            ("security-review-controller deps scan", "dependency-scan"),
+            ("claude", None),
+        ]
 
     with empty_engine.begin() as connection:
         command.downgrade(database.alembic_config(connection), "0008")
         columns = {c["name"] for c in inspect(connection).get_columns("securityreport")}
     assert "review_type" not in columns
+
+
+def test_scan_codebase_migration_renames_reports(empty_engine):
+    from alembic import command
+    from sqlalchemy import text
+
+    with empty_engine.begin() as connection:
+        command.upgrade(database.alembic_config(connection), "0062")
+        connection.execute(
+            text(
+                "INSERT INTO securityreport (project, reviewer, summary, risk_level, "
+                "review_type, created_at) VALUES ('shop', 'security-review-ci scan-code', "
+                "'Summary', 'LOW', 'code-scan', '2026-10-01 10:00:00')"
+            )
+        )
+        command.upgrade(database.alembic_config(connection), "0063")
+        row = connection.execute(text("SELECT reviewer, review_type FROM securityreport")).one()
+    assert tuple(row) == (
+        "security-review-ci scan-codebase",
+        "scan-codebase",
+    )
 
 
 def test_the_stored_oidc_scope_follows_the_renamed_variable(empty_engine):

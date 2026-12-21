@@ -18,7 +18,7 @@ rouge ou en jaune, et l'entrée **Activité** du menu affiche un badge d'alerte,
 pages :
 
 - **rouge**, repli `refuse` (par défaut) : les scans de code des pipelines, des agents
-  (`start_codebase_scan`) et le `scan_code` délégué sont refusés (503) ; les agents se rabattent
+  (`scan_codebase`) et le `scan_code` délégué sont refusés (503) ; les agents se rabattent
   sur les règles du serveur MCP, sans OpenGrep. Démarrez un moteur de scan, ou activez le repli
   (interrupteur de la section [Moteurs de scan](#moteurs-de-scan), signalé par un triangle jaune
   qui clignote pendant 5 secondes) ;
@@ -100,7 +100,7 @@ autres couleurs du diagramme sont :
 | Couleur | Signification |
 |---|---|
 | Bleu | Scans envoyés par les pipelines (`security-review-ci`, revues du dépôt) |
-| Orange | Fragments envoyés par `scan_code`, et les scans de code des agents (`scan_code`, `start_codebase_scan`) |
+| Orange | Fragments envoyés par `scan_code`, et les scans de code des agents (`scan_code`, `scan_codebase`) |
 | Aqua | Scans de dépendances (`scan_dependencies`, scan des dépendances du dépôt) |
 | Violet | Rapports et triage (`save_security_report`, `propose_finding_status`, `propose_opengrep_rule`, `request_project`) |
 | Gris | Lectures (les autres outils, les prompts et les ressources) |
@@ -117,8 +117,8 @@ Les points en mouvement sont les scans en cours ; les anneaux montrent les crén
 L'interrupteur **Le serveur MCP délègue l'analyse du code au serveur Controller** envoie les
 fragments donnés à `scan_code` par les serveurs MCP à l'adresse du serveur Controller de la page
 **Général** ([scans de fragments](../review/analysis/opengrep.md#scans-de-fragments-scan_code)), et
-permet à `start_codebase_scan` de lui demander un
-[ticket de scan](../review/analysis/code-scan.md#scan-lance-par-lagent-start_codebase_scan).
+permet à `scan_codebase` de lui demander un
+[ticket de scan](../review/analysis/scan-codebase.md#scan-lance-par-lagent-scan_codebase).
 Il est verrouillé tant que `SECREVIEW_SCANCODE_DELEGATED` est définie, et exige une adresse du
 serveur Controller connue.
 

@@ -195,7 +195,7 @@ async def test_review_prompts_leave_the_author_to_the_token():
 
 @pytest.mark.parametrize(
     ("prompt", "command"),
-    [("dependency-review", "scan-deps"), ("codebase-review", "scan-code")],
+    [("dependency-review", "scan-deps"), ("codebase-review", "scan-codebase")],
 )
 async def test_whole_repository_prompts_send_the_files_with_the_pipeline_client(prompt, command):
     """The files leave the workstation as they are, not copied by the model into a tool call."""
@@ -660,7 +660,7 @@ async def test_request_project_tells_the_agent_about_open_findings_to_fix():
     assert "export_findings_report" in pending["next_steps"]
 
 
-async def test_start_codebase_scan_gives_commands_with_a_ticket_from_the_controller(monkeypatch):
+async def test_scan_codebase_gives_commands_with_a_ticket_from_the_controller(monkeypatch):
     sent = []
     # Counted like scan_code by the heartbeat: the Activity page shows the request
     heartbeat = server_instances.ServerHeartbeat(ServerKind.MCP, server._scan_code_delegated)
@@ -682,26 +682,22 @@ async def test_start_codebase_scan_gives_commands_with_a_ticket_from_the_control
     monkeypatch.setattr(server.remote_scan, "request_ticket", controller)
     async with Client(mcp) as client:
         # stdio: no token to relay, no outgoing connection
-        local = await client.call_tool("start_codebase_scan", {"project": "shop-api"})
+        local = await client.call_tool("scan_codebase", {"project": "shop-api"})
         monkeypatch.setattr(server, "_caller_authorization", lambda ctx: "Bearer agent-token")
         app_settings.set_controller_url("https://sr.example", "admin")
         app_settings.set_mcp_scan_delegation(True, "admin")
         result = json.loads(
             text_of(
-                await client.call_tool(
-                    "start_codebase_scan", {"project": "Shop_API", "branch": "main"}
-                )
+                await client.call_tool("scan_codebase", {"project": "Shop_API", "branch": "main"})
             )
         )
         # A URL the shell would interpret never reaches a command
-        unsafe = await client.call_tool(
-            "start_codebase_scan", {"project": "shop-api", "branch": "main"}
-        )
-        missing_branch = await client.call_tool("start_codebase_scan", {"project": "shop-api"})
+        unsafe = await client.call_tool("scan_codebase", {"project": "shop-api", "branch": "main"})
+        missing_branch = await client.call_tool("scan_codebase", {"project": "shop-api"})
         deps = json.loads(
             text_of(
                 await client.call_tool(
-                    "start_codebase_scan",
+                    "scan_codebase",
                     {"project": "shop-api", "scope": "deps", "branch": "main"},
                 )
             )
@@ -722,7 +718,7 @@ async def test_start_codebase_scan_gives_commands_with_a_ticket_from_the_control
     assert command.startswith("echo 'secreview_scan_abc' | uvx --no-index --find-links ")
     # The client is pinned to the version of the server, never latest
     pinned = f"security-review-ci@{server.__version__}"
-    assert f"https://sr.example/api/ci-client/ {pinned} scan-code . " in command
+    assert f"https://sr.example/api/ci-client/ {pinned} scan-codebase . " in command
     assert "--project shop-api --save --token-stdin" in command and "--format summary" in command
     assert "--branch main" in command
     # The dependency scan finds the manifests itself: nothing for the agent to fill in

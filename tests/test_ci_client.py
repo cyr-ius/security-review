@@ -250,7 +250,7 @@ def test_no_argument_prints_the_help(capsys):
     assert ci_client.main([]) == 2
     out = capsys.readouterr().out
     assert out.startswith("usage: security-review-ci")
-    for command in ("gate", "sarif", "trend", "scan-code", "scan-deps"):
+    for command in ("gate", "sarif", "trend", "scan-codebase", "scan-deps"):
         assert command in out
 
 
@@ -517,7 +517,7 @@ def test_collect_sources_rejects_a_file(tmp_path):
         ci_client.collect_sources(target)
 
 
-# ── scan-code ────────────────────────────────────────────────────────────────
+# ── scan-codebase ────────────────────────────────────────────────────────────────
 
 
 @pytest.mark.parametrize(
@@ -560,11 +560,25 @@ def test_scan_code_requires_branch(ci_token, monkeypatch, capsys, tmp_path):
     monkeypatch.setenv(ci_client.TOKEN_VARIABLE, ci_token)
     assert (
         ci_client.main(
+            ["scan-codebase", str(tmp_path), "--no-git", "--project", "shop-api", "--url", URL]
+        )
+        == 2
+    )
+    assert "scan-codebase requires --branch" in json.loads(capsys.readouterr().err)["error"]
+
+
+def test_hidden_scan_code_alias_is_deprecated(capsys, tmp_path):
+    (tmp_path / "a.py").write_text("print('ok')\n", encoding="utf-8")
+    assert (
+        ci_client.main(
             ["scan-code", str(tmp_path), "--no-git", "--project", "shop-api", "--url", URL]
         )
         == 2
     )
-    assert "scan-code requires --branch" in json.loads(capsys.readouterr().err)["error"]
+    captured = capsys.readouterr()
+    assert "DEPRECATED(remove-in=15.0.0): scan-code" in captured.err
+    assert "use scan-codebase" in captured.err
+    assert "scan-code requires --branch" in captured.err
 
 
 def test_scan_code_blocks_and_prints_the_matches(
@@ -572,7 +586,7 @@ def test_scan_code_blocks_and_prints_the_matches(
 ):
     make_tree(tmp_path / "repo")
     argv = [
-        "scan-code",
+        "scan-codebase",
         str(tmp_path / "repo"),
         "--no-git",
         "--project",
@@ -594,7 +608,7 @@ def test_scan_code_summary_lists_files_and_rules_without_excerpts(
 ):
     make_tree(tmp_path / "repo")
     argv = [
-        "scan-code",
+        "scan-codebase",
         str(tmp_path / "repo"),
         "--no-git",
         "--project",
@@ -614,7 +628,7 @@ def test_scan_code_summary_lists_files_and_rules_without_excerpts(
 def test_scan_code_passes_below_the_threshold(controller, ci_token, monkeypatch, tmp_path):
     (tmp_path / "a.py").write_text("print('ok')\n", encoding="utf-8")
     argv = [
-        "scan-code",
+        "scan-codebase",
         str(tmp_path),
         "--no-git",
         "--project",
@@ -627,16 +641,20 @@ def test_scan_code_passes_below_the_threshold(controller, ci_token, monkeypatch,
 
 def test_scan_code_saves_a_report_of_the_token(controller, ci_token, monkeypatch, capsys, tmp_path):
     make_tree(tmp_path / "repo")
-    argv = ["scan-code", str(tmp_path / "repo"), "--no-git", "--project", "shop-api", "--save"]
+    argv = ["scan-codebase", str(tmp_path / "repo"), "--no-git", "--project", "shop-api", "--save"]
     argv += ["--format", "json", "--author", "alice", "--branch", "main", "--commit", "abc123"]
 
     assert run(controller, monkeypatch, argv, ci_token) == 1
     data = json.loads(capsys.readouterr().out)
     assert data["blocked"] is True and "sarif" not in data
     report = services.get_report(data["saved_report"]["report_id"])
-    assert (report.project, report.review_type, report.author) == ("shop-api", "code-scan", "alice")
+    assert (report.project, report.review_type, report.author) == (
+        "shop-api",
+        "scan-codebase",
+        "alice",
+    )
     assert (report.submitted_by, report.branch, report.commit_sha) == ("jenkins", "main", "abc123")
-    assert report.reviewer == "security-review-ci scan-code"
+    assert report.reviewer == "security-review-ci scan-codebase"
     assert {f.file_path for f in report.findings} >= {"app/views.py"}
 
 
@@ -644,7 +662,7 @@ def test_scan_code_writes_a_sarif_log(controller, ci_token, monkeypatch, capsys,
     make_tree(tmp_path / "repo")
     output = tmp_path / "out.sarif"
     argv = [
-        "scan-code",
+        "scan-codebase",
         str(tmp_path / "repo"),
         "--no-git",
         "--project",
@@ -668,7 +686,7 @@ def test_scan_code_writes_a_gitlab_code_quality_report(
     make_tree(tmp_path / "repo")
     output = tmp_path / "gl-code-quality-report.json"
     argv = [
-        "scan-code",
+        "scan-codebase",
         str(tmp_path / "repo"),
         "--no-git",
         "--project",
@@ -747,7 +765,7 @@ def test_scan_code_of_another_project_is_refused(
 ):
     (tmp_path / "a.py").write_text("eval(x)\n", encoding="utf-8")
     argv = [
-        "scan-code",
+        "scan-codebase",
         str(tmp_path),
         "--no-git",
         "--project",
@@ -768,7 +786,7 @@ def test_scan_code_too_large_request_is_explained(
     monkeypatch.setattr(get_settings(), "max_scan_request_mb", 1)
     (tmp_path / "a.py").write_text("x = 1\n" * 300_000, encoding="utf-8")
     argv = [
-        "scan-code",
+        "scan-codebase",
         str(tmp_path),
         "--no-git",
         "--project",
@@ -805,7 +823,7 @@ def test_scan_code_retries_a_busy_controller(controller, ci_token, monkeypatch, 
     waits = busy_controller(monkeypatch, busy_answers=2)
     (tmp_path / "a.py").write_text("x = 1\n", encoding="utf-8")
     argv = [
-        "scan-code",
+        "scan-codebase",
         str(tmp_path),
         "--no-git",
         "--project",
@@ -824,7 +842,7 @@ def test_scan_code_still_busy_is_explained(controller, ci_token, monkeypatch, ca
     waits = busy_controller(monkeypatch, busy_answers=10)
     (tmp_path / "a.py").write_text("x = 1\n", encoding="utf-8")
     argv = [
-        "scan-code",
+        "scan-codebase",
         str(tmp_path),
         "--no-git",
         "--project",
@@ -846,7 +864,7 @@ def test_scan_code_of_a_missing_directory_is_a_usage_error(
     controller, ci_token, monkeypatch, capsys, tmp_path
 ):
     argv = [
-        "scan-code",
+        "scan-codebase",
         str(tmp_path / "missing"),
         "--project",
         "shop-api",
