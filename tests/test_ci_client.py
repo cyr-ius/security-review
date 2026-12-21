@@ -85,6 +85,50 @@ def run(client: TestClient, monkeypatch, argv: list[str], token: str | None) -> 
     return ci_client.main([*argv, "--url", URL], fetch=fetch_from(client))
 
 
+
+def test_diff_aware_context_parses_changed_lines_and_renames(tmp_path, monkeypatch):
+    """The CLI sends changed line intervals, including a rename's old and new paths."""
+    def git(*args: str) -> None:
+        subprocess.run(["git", *args], cwd=tmp_path, check=True, capture_output=True)
+
+    git("init", "-b", "main")
+    git("config", "user.name", "Test")
+    git("config", "user.email", "test@example.invalid")
+    source = tmp_path / "source file.py"
+    source.write_text("first\nsecond\nthird\n", encoding="utf-8")
+    git("add", ".")
+    git("commit", "-m", "base")
+    git("switch", "-c", "feature")
+    renamed = tmp_path / "renamed file.py"
+    source.rename(renamed)
+    renamed.write_text("first\nchanged\nthird\n", encoding="utf-8")
+    git("add", "-A")
+    git("commit", "-m", "rename and change")
+    monkeypatch.chdir(tmp_path)
+
+    base, head, ranges = ci_client.diff_aware_context("main")
+
+    assert len(base) == len(head) == 40
+    assert ranges == [
+        {
+            "path": "renamed file.py",
+            "previous_path": "source file.py",
+            "start_line": 2,
+            "end_line": 2,
+            "old_start_line": 2,
+            "old_end_line": 2,
+        }
+    ]
+
+
+def test_diff_aware_context_rejects_missing_base_branch(tmp_path, monkeypatch):
+    """An unavailable target branch must not silently fall back to a fingerprint gate."""
+    subprocess.run(["git", "init"], cwd=tmp_path, check=True, capture_output=True)
+    monkeypatch.chdir(tmp_path)
+    with pytest.raises(ValueError, match="Cannot calculate"):
+        ci_client.diff_aware_context("missing-target")
+
+
 def test_gate_blocks_then_passes_with_a_higher_threshold(controller, ci_token, monkeypatch, capsys):
     assert run(controller, monkeypatch, ["gate", "--project", "shop-api"], ci_token) == 1
     blocked = json.loads(capsys.readouterr().out)
