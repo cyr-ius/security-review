@@ -424,6 +424,58 @@ def test_normalize_result_preserves_only_taint_path_locations():
     assert "secret" not in repr(finding["analysis_evidence"])
 
 
+
+
+def test_normalize_result_parses_opengrep_2_dataflow_steps():
+    path, finding = opengrep._normalize_result(
+        {
+            "check_id": "python.security.sql",
+            "path": "app/db.py",
+            "start": {"line": 24},
+            "end": {"line": 24},
+            "extra": {
+                "message": "SQL injection",
+                "severity": "ERROR",
+                "dataflow_trace": [
+                    {
+                        "kind": "source",
+                        "location": {"path": "app/views.py", "start": {"line": 10}},
+                        "children": [],
+                    },
+                    {
+                        "kind": "through_call",
+                        "location": {"path": "app/service.py", "start": {"line": 18}},
+                        "children": [
+                            {
+                                "kind": "parameter",
+                                "location": {"path": "app/service.py", "start": {"line": 16}},
+                                "children": [],
+                            },
+                            {
+                                "kind": "return",
+                                "location": {"path": "app/service.py", "start": {"line": 19}},
+                                "children": [],
+                            },
+                        ],
+                    },
+                    {
+                        "kind": "sink",
+                        "location": {"path": "app/db.py", "start": {"line": 24}},
+                        "children": [],
+                    },
+                ],
+            },
+        }
+    )
+    assert path == "app/db.py"
+    assert finding["analysis_evidence"]["trace"] == [
+        {"path": "app/views.py", "line": 10, "role": "source"},
+        {"path": "app/service.py", "line": 18, "role": "intermediate"},
+        {"path": "app/service.py", "line": 16, "role": "intermediate"},
+        {"path": "app/service.py", "line": 19, "role": "intermediate"},
+        {"path": "app/db.py", "line": 24, "role": "sink"},
+    ]
+
 def test_relative_trace_paths_reject_paths_outside_workspace(tmp_path):
     workspace = tmp_path / "source"
     workspace.mkdir()
