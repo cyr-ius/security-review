@@ -252,7 +252,7 @@ class FindingBase(SQLModel):
             if not isinstance(node, dict):
                 raise ValueError("analysis_evidence locations must be objects")
             path, line, role = node.get("path"), node.get("line"), node.get("role")
-            normalized_path = path.replace("\\\\", "/") if isinstance(path, str) else ""
+            normalized_path = path.replace("\\", "/") if isinstance(path, str) else ""
             if (
                 not normalized_path
                 or len(normalized_path) > 500
