@@ -111,19 +111,14 @@ def _touches(
     return False
 
 
-def classify_finding(
+def _classify_finding(
     head: FindingSnapshot,
-    base_findings: list[FindingSnapshot],
-    changed_ranges: list[ChangedRange],
+    previous: list[FindingSnapshot],
+    ranges: tuple[ChangedRange, ...],
     *,
-    base_complete: bool = True,
+    base_complete: bool,
 ) -> ClassificationResult:
-    """Classify a head finding against the base snapshot and changed source ranges.
-
-    Fingerprints identify recurring issues; optional trace locations determine whether a
-    previously known taint path intersects the pull request. Missing base evidence is never
-    silently interpreted as proof that a finding is existing.
-    """
+    """Classify one finding after its base candidates have been selected."""
     if not base_complete:
         return ClassificationResult(
             FindingClassification.INDETERMINATE,
@@ -131,7 +126,6 @@ def classify_finding(
             "The base analysis is missing or incomplete.",
         )
 
-    previous = [item for item in base_findings if item.fingerprint == head.fingerprint]
     if not previous:
         return ClassificationResult(
             FindingClassification.NEW,
@@ -139,7 +133,6 @@ def classify_finding(
             "No finding with this fingerprint exists in the base snapshot.",
         )
 
-    ranges = tuple(changed_ranges)
     head_trace = _trace_locations(head)
     base_trace = set().union(*(_trace_locations(item) for item in previous))
 
@@ -150,14 +143,16 @@ def classify_finding(
                 "taint_path",
                 "Comparable taint-path evidence is unavailable in one of the snapshots.",
             )
-        changed_trace = _touches(head_trace, ranges) or _touches(base_trace, ranges, previous=True)
+        changed_trace = _touches(head_trace, ranges) or _touches(
+            base_trace, ranges, previous=True
+        )
         head_nodes = {(path, role) for path, _line, role in head_trace}
         renamed_paths = {
             _path(change.previous_path): _path(change.path)
             for change in ranges
             if change.previous_path
         }
-        base_nodes = {(renamed_paths.get(path, path), role) for path, _line, role in base_trace}
+        base_nodes = {(renamed_paths.get(path, path), role) for path, role in base_trace}
         changed_nodes = head_nodes ^ base_nodes
         if changed_trace or changed_nodes:
             return ClassificationResult(
@@ -171,8 +166,6 @@ def classify_finding(
             "The finding fingerprint and recorded taint path are unchanged.",
         )
 
-    # A fingerprint alone cannot prove that a change in another file is unrelated to a
-    # source-to-sink path. Without path evidence, any non-empty diff is indeterminate.
     if ranges:
         return ClassificationResult(
             FindingClassification.INDETERMINATE,
@@ -186,3 +179,43 @@ def classify_finding(
         "fingerprint_fallback",
         "The finding fingerprint exists in the base snapshot and no source changes were supplied.",
     )
+
+
+def classify_findings(
+    head_findings: list[FindingSnapshot],
+    base_findings: list[FindingSnapshot],
+    changed_ranges: list[ChangedRange],
+    *,
+    base_complete: bool = True,
+) -> list[ClassificationResult]:
+    """Classify many findings using one fingerprint index of the base snapshot."""
+    base_by_fingerprint: dict[str, list[FindingSnapshot]] = {}
+    for item in base_findings:
+        base_by_fingerprint.setdefault(item.fingerprint, []).append(item)
+
+    ranges = tuple(changed_ranges)
+    return [
+        _classify_finding(
+            head,
+            base_by_fingerprint.get(head.fingerprint, []),
+            ranges,
+            base_complete=base_complete,
+        )
+        for head in head_findings
+    ]
+
+
+def classify_finding(
+    head: FindingSnapshot,
+    base_findings: list[FindingSnapshot],
+    changed_ranges: list[ChangedRange],
+    *,
+    base_complete: bool = True,
+) -> ClassificationResult:
+    """Classify one finding against a base snapshot."""
+    return classify_findings(
+        [head],
+        base_findings,
+        changed_ranges,
+        base_complete=base_complete,
+    )[0]
