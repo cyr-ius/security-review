@@ -85,9 +85,9 @@ def run(client: TestClient, monkeypatch, argv: list[str], token: str | None) -> 
     return ci_client.main([*argv, "--url", URL], fetch=fetch_from(client))
 
 
-
 def test_diff_aware_context_parses_changed_lines_and_renames(tmp_path, monkeypatch):
     """The CLI sends changed line intervals, including a rename's old and new paths."""
+
     def git(*args: str) -> None:
         subprocess.run(["git", *args], cwd=tmp_path, check=True, capture_output=True)
 
@@ -119,7 +119,6 @@ def test_diff_aware_context_parses_changed_lines_and_renames(tmp_path, monkeypat
             "old_end_line": 2,
         }
     ]
-
 
 
 def test_diff_aware_gate_classifies_changed_taint_path(controller, ci_token):
