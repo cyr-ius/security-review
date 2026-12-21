@@ -122,7 +122,6 @@ security-review-ci gate --project portal --new-only --diff-aware
 See also [Whole codebase analysis](analysis/scan-codebase.md) and the
 [CI/CD pipeline client documentation](../advanced/architecture/ci.md).
 
-
 ### Standalone branch gate: New Code and Overall Code
 
 For a standalone branch (not a pull request), use `gate --new-only --diff-aware --branch-mode`.
