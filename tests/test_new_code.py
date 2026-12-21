@@ -168,6 +168,34 @@ def test_file_rename_preserves_taint_path_identity():
     result = classify_finding(
         FindingSnapshot("same", "app/db.py", 24, head_trace),
         [FindingSnapshot("same", "app/old_db.py", 24, base_trace)],
-        [ChangedRange("app/db.py", 1, 1, previous_path="app/old_db.py")],
+        [ChangedRange("app/db.py", previous_path="app/old_db.py")],
     )
     assert result.classification == FindingClassification.EXISTING
+
+
+def test_removed_intermediate_taint_step_is_detected():
+    base_trace = {
+        "schema_version": 1,
+        "engine": "opengrep",
+        "trace": [
+            {"path": "app/service.py", "line": 18, "role": "intermediate"},
+            {"path": "app/db.py", "line": 24, "role": "sink"},
+        ],
+    }
+    head_trace = {
+        "schema_version": 1,
+        "engine": "opengrep",
+        "trace": [{"path": "app/db.py", "line": 24, "role": "sink"}],
+    }
+    result = classify_finding(
+        FindingSnapshot("same", "app/db.py", 24, head_trace),
+        [FindingSnapshot("same", "app/db.py", 24, base_trace)],
+        [
+            ChangedRange(
+                "app/service.py",
+                old_start_line=18,
+                old_end_line=18,
+            )
+        ],
+    )
+    assert result.classification == FindingClassification.NEW
