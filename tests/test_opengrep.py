@@ -427,8 +427,6 @@ def test_normalize_result_preserves_only_taint_path_locations():
     assert "secret" not in repr(finding["analysis_evidence"])
 
 
-
-
 def test_normalize_result_parses_opengrep_2_dataflow_steps():
     path, finding = opengrep._normalize_result(
         {
@@ -478,6 +476,7 @@ def test_normalize_result_parses_opengrep_2_dataflow_steps():
         {"path": "app/service.py", "line": 19, "role": "intermediate"},
         {"path": "app/db.py", "line": 24, "role": "sink"},
     ]
+
 
 def test_relative_trace_paths_reject_paths_outside_workspace(tmp_path):
     workspace = tmp_path / "source"
