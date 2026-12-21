@@ -54,7 +54,7 @@ jobs:
           cat benchmark.json
           cat benchmark.json >> "$GITHUB_STEP_SUMMARY"
       - name: Upload benchmark results
-        uses: actions/upload-artifact@0b7f8abb1508181956e8e162db84b466c27e18d3 # v4.6.2
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: new-code-benchmark
           path: benchmark.json
