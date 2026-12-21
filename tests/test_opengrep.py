@@ -355,7 +355,6 @@ def test_scan_files_reports_the_rule_id_without_the_rules_directory(tmp_path, mo
     ]
 
 
-
 @pytest.mark.skipif(shutil.which("opengrep") is None, reason="OpenGrep is not installed")
 def test_interfile_taint_evidence_classifies_a_changed_middle_file(tmp_path, monkeypatch):
     """A real three-module taint path becomes new when only its middle module changes."""
@@ -421,9 +420,7 @@ def test_interfile_taint_evidence_classifies_a_changed_middle_file(tmp_path, mon
 
     trace = head["evidence"]["trace"]
     assert any(node["path"] == "views.py" and node["role"] == "source" for node in trace)
-    assert any(
-        node["path"] == "service.py" and node["role"] == "intermediate" for node in trace
-    )
+    assert any(node["path"] == "service.py" and node["role"] == "intermediate" for node in trace)
     assert any(node["path"] == "db.py" and node["role"] == "sink" for node in trace)
 
     result = classify_finding(
@@ -445,6 +442,7 @@ def test_interfile_taint_evidence_classifies_a_changed_middle_file(tmp_path, mon
     )
     assert result.classification == FindingClassification.NEW
     assert result.method == "taint_path"
+
 
 def test_the_controller_scans_with_a_copy_of_the_rules_of_the_database(
     opengrep_rules_dir, monkeypatch
