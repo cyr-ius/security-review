@@ -252,19 +252,19 @@ class FindingBase(SQLModel):
             if not isinstance(node, dict):
                 raise ValueError("analysis_evidence locations must be objects")
             path, line, role = node.get("path"), node.get("line"), node.get("role")
+            normalized_path = path.replace("\\\\", "/") if isinstance(path, str) else ""
             if (
-                not isinstance(path, str)
-                or not path
-                or len(path) > 500
-                or path.startswith(("/", "\\\\"))
-                or any(part in ("", ".", "..") for part in path.replace("\\\\", "/").split("/"))
+                not normalized_path
+                or len(normalized_path) > 500
+                or normalized_path.startswith("/")
+                or any(part in ("", ".", "..") for part in normalized_path.split("/"))
                 or not isinstance(line, int)
                 or isinstance(line, bool)
                 or line < 1
                 or role not in {"source", "intermediate", "sink"}
             ):
                 raise ValueError("analysis_evidence contains an invalid taint location")
-            locations.append({"path": path, "line": line, "role": role})
+            locations.append({"path": normalized_path, "line": line, "role": role})
         return {
             "schema_version": 1,
             "engine": value["engine"][:40],
