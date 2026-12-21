@@ -189,6 +189,20 @@ branch (detected from pull-request variables or supplied with `--base-branch`), 
 combined with `--require-review` yet. The ordinary fingerprint-only `--new-only` behavior is
 unchanged when `--diff-aware` is omitted.
 
+### Standalone branch: New Code and Overall Code
+
+For a standalone branch pipeline, save a complete codebase scan for every commit and run:
+
+```bash
+security-review-ci gate --project portal --new-only --diff-aware --branch-mode
+```
+
+This compares `HEAD` with `HEAD^` on the same branch. The Controller evaluates New Code
+against the changed diff and Overall Code against every open finding in the head snapshot; either
+failure blocks the gate. The exact previous-commit snapshot must already be saved on that branch.
+This first iteration uses the first parent as its baseline; configurable reference branches and
+time-based baselines are not implemented yet.
+
 ### Branch of the report
 
 Without `--branch`, `scan-codebase`, `scan-deps` and `report` (the latter only if the JSON review has
