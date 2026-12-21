@@ -105,6 +105,11 @@ avec la version en commentaire (`@<sha> # vX.Y.Z`) : faites de même pour toute 
 - **Un agent ne crée et ne pousse jamais un tag, ne fusionne jamais dans `master` et ne
   fusionne jamais la PR de Release Please, sans demande explicite** : publier une version est
   irréversible (PyPI refuse de republier une version).
+- **Dépréciation** : une fonction dépréciée (prompt, argument, variable, tag Docker...) reste
+  disponible jusqu'à la prochaine version majeure. Marquez chaque morceau de code à retirer d'un
+  commentaire `DEPRECATED(remove-in=<X+1>.0.0): <ce qu'il faut retirer>` :
+  `scripts/check_deprecations.py` (tests et job `deprecations` de `release-please.yml`) fait
+  échouer la PR de release de cette version tant qu'un marqueur reste. Le retrait est un `feat!:`.
 - **Extensions IDE** (VS Code, IntelliJ) : elles sont dans leur propre dépôt,
   `cyr-ius/security-review-ide`, avec leur CI et leur publication. Ce dépôt ne garde que ce
   qu'elles appellent (serveur LSP `security-review-ci lsp`, routes `/api/v1/ide/*`) et leur

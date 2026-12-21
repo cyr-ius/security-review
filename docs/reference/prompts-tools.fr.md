@@ -7,9 +7,9 @@ le fichier `AGENTS.md` d'un projet, voir [Fonctionnement d'une revue](../review/
 
 | Prompt | Usage | Arguments |
 |---|---|---|
-| `security-review` | Revue générale de code Python, Java, Go, C#, Rust, PHP, Ruby, Kotlin, TypeScript/Node.js ou Angular (`language` : un ou plusieurs langages, par exemple `python, angular`) | `language`, `code`, `context`, `focus`, `branch`, `report_language`, `fix_min_severity` |
-| `api-security-review` | API REST (OWASP API Top 10) | `framework`, `code`, `context`, `focus`, `branch`, `report_language`, `fix_min_severity` |
-| `configuration-review` | Dockerfile, CI/CD, Spring, YAML, properties | `config_type`, `content`, `context`, `focus`, `branch`, `report_language`, `fix_min_severity` |
+| `security-review` | Revue générale de code Python, Java, Go, C#, Rust, PHP, Ruby, Kotlin, TypeScript/Node.js ou Angular, d'API REST et de fichiers de configuration (`language` : un ou plusieurs langages, par exemple `python, angular`, ou `docker`, `yaml`, `gitlab-ci`, `jenkins`, `config`) | `language`, `code`, `context`, `focus`, `branch`, `report_language`, `fix_min_severity` |
+| `api-security-review` | **Déprécié** (retiré à la prochaine version majeure) : utilisez `security-review` avec le langage de l'API | `framework`, `code`, `context`, `focus`, `branch`, `report_language`, `fix_min_severity` |
+| `configuration-review` | **Déprécié** (retiré à la prochaine version majeure) : utilisez `security-review` avec `language` `docker`, `yaml`, `gitlab-ci`, `jenkins` ou `config` | `config_type`, `content`, `context`, `focus`, `branch`, `report_language`, `fix_min_severity` |
 | `codebase-review` | Revue du **dépôt complet** (pas seulement un diff) ; [fonctionnement et coût](../review/analysis/code-scan.md#ce-que-fait-codebase-review) | `languages`, `scan_results`, `context`, `focus`, `branch`, `report_language`, `fix_min_severity` |
 | `dependency-review` | Manifestes et lockfiles (supply chain) | `ecosystem`, `files`, `context`, `branch`, `report_language`, `fix_min_severity` |
 | `triage-report` | Re-qualifier les findings d'un rapport stocké | `report_id`, `context`, `report_language` |
@@ -27,6 +27,12 @@ disponible. La branche fournie est utilisée pour le rapport et, pour un scan de
 pour `start_codebase_scan`. L'agent ne devine aucune métadonnée et ne réutilise pas celles d'un
 autre checkout. Votre `AGENTS.md` n'a donc pas à le rappeler.
 `development-standards` n'enregistre rien.
+
+`security-review` demande aussi, pour chaque endpoint HTTP exposé par le code, qui peut
+l'appeler, comment la propriété de l'objet est vérifiée, quels champs sont acceptés et renvoyés
+et quelles limites s'appliquent (OWASP API Security Top 10). Avec un `language` de
+configuration, il ajoute la checklist `config`, et `cicd` quand les fichiers ressemblent à un
+pipeline.
 
 Chaque prompt de revue intègre les checklists de son domaine (selon les langages pour
 `security-review` et `codebase-review`, alias comme `py` ou `ts` acceptés) et les checklists

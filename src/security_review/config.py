@@ -328,6 +328,7 @@ class Settings(BaseSettings):
     # of the controller is known (it tells where to create the token); otherwise, and while the
     # OAuth login is on, a client without a token gets a 401.
     project_enrollment_ttl_days: int = Field(default=7, ge=1, le=365)
+    # DEPRECATED(remove-in=15.0.0): SECREVIEW_ENROLLMENT warning
     # Removed: SECREVIEW_ENROLLMENT, read only to log a warning (the enrollment server now
     # follows the public URL of the controller and project requests are always on)
     enrollment: bool | None = None
@@ -627,6 +628,7 @@ class Settings(BaseSettings):
     # controller cannot answer, scan_code scans with its own rules. Unset (default): an
     # administrator may turn it on in the web interface (General), to the public URL.
     scancode_delegated: str | None = None
+    # DEPRECATED(remove-in=15.0.0): SECREVIEW_MCP_SCAN_CONTROLLER_URL
     # Deprecated (MCP server): former way to delegate scan_code, still read with a warning; it
     # wins over the delegation stored by the controller. Use SECREVIEW_SCANCODE_DELEGATED.
     mcp_scan_controller_url: str | None = None

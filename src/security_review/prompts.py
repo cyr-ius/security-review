@@ -284,6 +284,25 @@ def _code_block(code: str, language: str) -> str:
     )
 
 
+# Endpoint questions of a review: only the code that exposes routes is concerned
+_API_ENDPOINTS_BLOCK = (
+    "## Endpoints\nWhen the code exposes HTTP endpoints (REST API, controllers, routes), "
+    "determine for each endpoint you can see: who may call it, how identity is established, "
+    "how object ownership is verified, which fields are accepted and returned, and which limits "
+    "apply (size, rate, pagination). Use the OWASP API Security Top 10 as the reference."
+)
+_CONFIG_SCAN_HINT = "`scan_code` (use language `config`, `yaml` or `docker` for configuration)"
+
+
+def deprecated_prompt_block(name: str, replacement: str) -> str:
+    """Tell the agent that a prompt is deprecated, so that the user hears of its replacement."""
+    return (
+        f"## Deprecated prompt\nThe prompt `{name}` is deprecated and will be removed in the "
+        f"next major version. Do the review below, then tell the user to use {replacement} "
+        "instead next time."
+    )
+
+
 def build_security_review_prompt(
     language: str,
     code: str,
@@ -296,6 +315,13 @@ def build_security_review_prompt(
     """Build the general security-review prompt for one or more languages ("python, angular")."""
     langs = _words(language)
     subject = f"**{', '.join(langs)}** code" if langs else "code"
+    domains = _language_domains(language)
+    method = _method("security-review")
+    if "config" in domains:
+        # Configuration files (Dockerfile, YAML...): pipelines get the CI/CD checklist too
+        if "cicd" not in domains and _looks_like_pipeline(language, code):
+            domains.append("cicd")
+        method = method.replace("`scan_code`", _CONFIG_SCAN_HINT)
     sections = [
         f"You are a senior application security engineer performing a code review of "
         f"{subject}. Look for security vulnerabilities and insecure configuration "
@@ -305,8 +331,9 @@ def build_security_review_prompt(
         fix_severity_block(fix_min_severity),
         _branch_prompt_block(branch),
         _PROJECT_CHECK,
-        _method("security-review"),
-        _checklists([*_language_domains(language), "api", *_dependency_domains(code)]),
+        _API_ENDPOINTS_BLOCK,
+        method,
+        _checklists([*domains, "api", *_dependency_domains(code)]),
         # Only a known language labels the fence: free text could break out of it
         _code_block(code, next(iter(_known_languages(language)), "")),
     ]
@@ -323,8 +350,12 @@ def build_api_review_prompt(
     branch: str = "",
 ) -> str:
     """Build the REST API security-review prompt (OWASP API Security Top 10)."""
+    # DEPRECATED(remove-in=15.0.0): prompt api-security-review, merged into security-review
     fw = framework.strip() or "unspecified framework"
     sections = [
+        deprecated_prompt_block(
+            "api-security-review", "the prompt `security-review` (with the language of the API)"
+        ),
         f"You are a senior application security engineer reviewing a **REST API** "
         f"({fw}). Use the OWASP API Security Top 10 as the reference. Pay particular "
         "attention to authorization on every route and to how request data is bound and "
@@ -334,9 +365,7 @@ def build_api_review_prompt(
         fix_severity_block(fix_min_severity),
         _branch_prompt_block(branch),
         _PROJECT_CHECK,
-        "For each endpoint you can see, determine: who may call it, how identity is "
-        "established, how object ownership is verified, which fields are accepted and "
-        "returned, and which limits apply (size, rate, pagination).",
+        _API_ENDPOINTS_BLOCK,
         _method("api-security-review"),
         _checklists(["api", *_dependency_domains(code)]),
         _code_block(code, "text"),
@@ -354,8 +383,14 @@ def build_config_review_prompt(
     branch: str = "",
 ) -> str:
     """Build the configuration review prompt (Docker, CI/CD, Spring, YAML, properties...)."""
+    # DEPRECATED(remove-in=15.0.0): prompt configuration-review, merged into security-review
     kind = config_type.strip() or "configuration"
     sections = [
+        deprecated_prompt_block(
+            "configuration-review",
+            "the prompt `security-review` with language `docker`, `yaml`, `gitlab-ci`, `jenkins` "
+            "or `config`",
+        ),
         f"You are a senior application security engineer reviewing **{kind}** files for "
         "security misconfiguration: exposed secrets, excessive privileges, insecure defaults, "
         "network exposure, weak TLS, unpinned dependencies and risky CI/CD steps.",
@@ -364,9 +399,7 @@ def build_config_review_prompt(
         fix_severity_block(fix_min_severity),
         _branch_prompt_block(branch),
         _PROJECT_CHECK,
-        _method("configuration-review").replace(
-            "`scan_code`", "`scan_code` (use language `config`, `yaml` or `docker`)"
-        ),
+        _method("configuration-review").replace("`scan_code`", _CONFIG_SCAN_HINT),
         _checklists(
             [
                 "config",

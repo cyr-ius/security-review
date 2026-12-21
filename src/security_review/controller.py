@@ -99,6 +99,7 @@ def serve(argv: list[str]) -> None:
     args = parser.parse_args(argv)
     settings = http_server.with_tls_arguments(settings, args)
     configure_logging(settings.log_level)
+    # DEPRECATED(remove-in=15.0.0): SECREVIEW_CONTROLLER_URL as public URL of the Controller
     if settings.legacy_controller_url:
         logger.warning(
             "SECREVIEW_CONTROLLER_URL is deprecated on the Controller server: set "

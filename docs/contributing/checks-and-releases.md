@@ -62,8 +62,7 @@ The method, the conventions and the fixtures are in [Tests](tests.md).
 
 The project reviews itself with its own MCP server. When the `security-review` server is
 connected, each change is reviewed before it is declared done or a pull request is opened: the
-`security-review` prompt (or `api-security-review`, `configuration-review`,
-`dependency-review` depending on the files), helped by `scan_code` and
+`security-review` prompt (or `dependency-review` for the dependencies), helped by `scan_code` and
 `get_review_checklist`, then one report saved with `save_security_report` (project
 `security-review-mcp`). The `critical` and `high` findings are fixed, with a test; the others
 are fixed or justified with `propose_finding_status`, which a person approves in the web
@@ -104,6 +103,17 @@ from the Conventional Commits:
    distributions to the release, which is published only then.
    A tag created with the workflow token triggers no workflow: `release-please.yml` starts
    `publish.yml` itself, with `workflow_dispatch` on the tag.
+
+### Deprecations
+
+A deprecated feature (prompt, tool argument, `SECREVIEW_*` variable, Docker tag...) keeps
+working until the next major version, with a warning or a "deprecated" description. Put the
+marker `DEPRECATED(remove-in=<next major>.0.0)` in a comment next to each piece of code to
+remove, with what it is. `scripts/check_deprecations.py` lists the markers whose version
+`pyproject.toml` has reached and then fails: it runs in the tests
+(`tests/test_check_deprecations.py`, hence in `publish.yml`) and in the `deprecations` job of
+`release-please.yml`, on the release pull request. A release pull request of that major
+version therefore fails until these features are removed (with their documentation).
 
 After a release, `release-please.yml` merges `master` into `dev`, which gets the release commit
 (`CHANGELOG.md` and the versions): pull `dev` before working on it again.

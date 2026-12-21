@@ -86,7 +86,7 @@ jobs:
           cache-from: type=gha,scope=image
           cache-to: type=gha,mode=max,scope=image
 
-      # Deprecated "-opengrep" tags: the same layers, with OpenGrep enabled
+      # DEPRECATED(remove-in=15.0.0): "-opengrep" tags, the same layers, with OpenGrep enabled
       - name: Build the OpenGrep target for the smoke test
         if: steps.changes.outputs.image == 'true'
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
@@ -167,7 +167,7 @@ jobs:
             org.opencontainers.image.title=security-review
             org.opencontainers.image.description=Security code review: MCP server and controller (REST API, web interface, CI/CD gate)
 
-      # Deprecated tags with "-opengrep" (X.Y.Z-opengrep... latest-opengrep): the image with
+      # DEPRECATED(remove-in=15.0.0): tags with "-opengrep" (X.Y.Z-opengrep... latest-opengrep), the image with
       # OpenGrep enabled, until the next major version
       - uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
         id: meta-opengrep
@@ -189,7 +189,7 @@ jobs:
             org.opencontainers.image.title=security-review
             org.opencontainers.image.description=Security code review: MCP server and controller (REST API, web interface, CI/CD gate), OpenGrep enabled (deprecated tags)
 
-      # Deprecated aliases (X.Y.Z-pg... latest-pg) of the former PostgreSQL variant
+      # DEPRECATED(remove-in=15.0.0): aliases (X.Y.Z-pg... latest-pg) of the former PostgreSQL variant
       - uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
         id: meta-pg
         with:
@@ -246,6 +246,7 @@ jobs:
           cache-from: type=gha,scope=image
           cache-to: type=gha,mode=max,scope=image
 
+      # DEPRECATED(remove-in=15.0.0): "-opengrep" tags
       - name: Build and push the OpenGrep target (deprecated tags)
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
