@@ -1199,7 +1199,7 @@ wheels = [
 
 [[package]]
 name = "security-review"
-version = "14.8.0"
+version = "14.9.0"
 source = { editable = "." }
 dependencies = [
     { name = "alembic" },
