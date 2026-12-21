@@ -1,5 +1,25 @@
 # Changelog
 
+## [15.0.0](https://github.com/cyr-ius/security-review/compare/v14.10.0...v15.0.0) (2026-12-21)
+
+
+### ⚠ BREAKING CHANGES
+
+* remove 15.0.0 deprecations
+* rename codebase scans
+
+### Features
+
+* **prompts:** keep the rule id and title of a confirmed scan lead ([a5c4f16](https://github.com/cyr-ius/security-review/commit/a5c4f16bfae9ea6c2af98a13fccaa80742379ce1))
+* remove 15.0.0 deprecations ([adcab49](https://github.com/cyr-ius/security-review/commit/adcab49af71c5616854894f0d5009c095b51d3b7))
+* rename codebase scans ([93c5908](https://github.com/cyr-ius/security-review/commit/93c590895ef829e1644e24985dff72e5864ed87c))
+
+
+### Bug Fixes
+
+* **docker:** remove duplicate sbom and cache-from entries ([e338a46](https://github.com/cyr-ius/security-review/commit/e338a46cca2b7d59c88338a0cd2b62591f6076a3))
+* **prompts:** preserve scan lead titles when localizing ([73963f0](https://github.com/cyr-ius/security-review/commit/73963f00de7d9e19ab3848a03efa569684803839))
+
 ## [14.10.0](https://github.com/cyr-ius/security-review/compare/v14.9.0...v14.10.0) (2026-12-21)
 
 
