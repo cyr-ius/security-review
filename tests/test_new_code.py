@@ -7,6 +7,7 @@ from security_review.reports.new_code import (
     FindingClassification,
     FindingSnapshot,
     classify_finding,
+    classify_findings,
 )
 from security_review.reports.services.diff_gate import (
     get_latest_diff_aware_evaluation,
@@ -305,3 +306,30 @@ def test_new_code_evaluation_lookup_does_not_cross_branch_or_commit():
     assert get_latest_diff_aware_evaluation("shop-api", "main", "b" * 40) is None
     assert get_latest_diff_aware_evaluation("shop-api", "feature/login", "c" * 40) is None
     assert get_latest_diff_aware_evaluation("other-project", "feature/login", "b" * 40) is None
+
+
+
+def test_batch_classification_matches_single_classification_with_duplicate_fingerprints():
+    trace = {
+        "schema_version": 1,
+        "engine": "opengrep",
+        "trace": [{"path": "app/db.py", "line": 24, "role": "sink"}],
+    }
+    base = [
+        FindingSnapshot("same", "app/db.py", 24, trace),
+        FindingSnapshot("same", "app/db.py", 25, trace),
+        FindingSnapshot("other"),
+    ]
+    heads = [
+        FindingSnapshot("same", "app/db.py", 24, trace),
+        FindingSnapshot("new"),
+        FindingSnapshot("other"),
+    ]
+    ranges = [ChangedRange("README.md", 1, 2)]
+
+    batch = classify_findings(heads, base, ranges)
+
+    assert batch == [
+        classify_finding(head, base, ranges)
+        for head in heads
+    ]
