@@ -203,6 +203,69 @@ def test_diff_aware_gate_classifies_changed_taint_path(controller, ci_token):
     assert result["passed"] is False
 
 
+def test_standalone_branch_gate_combines_new_code_and_overall(controller, ci_token):
+    """An old high finding passes New Code but still fails the standalone branch gate."""
+    from security_review.storage.database import session_scope
+    from security_review.storage.models import SecurityReport
+
+    base_commit, head_commit = "a" * 40, "b" * 40
+    trace = {
+        "schema_version": 1,
+        "engine": "opengrep",
+        "trace": [{"path": "src/db.py", "line": 24, "role": "sink"}],
+    }
+
+    def save_snapshot(commit: str) -> int:
+        saved = services.save_report(
+            "shop-api",
+            "Code scan",
+            [
+                FindingCreate(
+                    title="SQL injection",
+                    severity=Severity.HIGH,
+                    rule_id="PY-SQL-001",
+                    file_path="src/db.py",
+                    line_start=24,
+                    description="Untrusted data reaches a SQL query.",
+                    analysis_evidence=trace,
+                )
+            ],
+            branch="main",
+            commit_sha=commit,
+            review_type=ReviewType.SCAN_CODEBASE,
+        )
+        with session_scope() as session:
+            report = session.get(SecurityReport, saved["report_id"])
+            report.scan_summary = json.dumps({"files": 3, "with_matches": 1, "skipped": 0})
+            session.add(report)
+        return saved["report_id"]
+
+    base_id, head_id = save_snapshot(base_commit), save_snapshot(head_commit)
+    response = controller.post(
+        "/api/v1/ci/gate/new-code",
+        headers={"Authorization": f"Bearer {ci_token}"},
+        json={
+            "project": "shop-api",
+            "branch": "main",
+            "base_branch": "main",
+            "base_commit": base_commit,
+            "head_commit": head_commit,
+            "changed_ranges": [{"path": "README.md", "start_line": 1, "end_line": 1}],
+            "fail_on": "high",
+            "overall": True,
+        },
+    )
+
+    assert response.status_code == 200, response.text
+    result = response.json()
+    assert (result["base_report_id"], result["head_report_id"]) == (base_id, head_id)
+    assert result["new_code_passed"] is True
+    assert result["overall_evaluated"] is True
+    assert result["overall_passed"] is False
+    assert result["overall_blocking_findings"] == 1
+    assert result["passed"] is False
+
+
 @pytest.mark.skipif(shutil.which("opengrep") is None, reason="OpenGrep is not installed")
 def test_diff_aware_gate_uses_real_three_module_opengrep_evidence(
     controller, ci_token, tmp_path, monkeypatch
