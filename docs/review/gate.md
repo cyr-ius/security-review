@@ -91,6 +91,33 @@ security-review-ci gate --project portal --new-only
 - `--base-branch` needs `--new-only`, and `--report-id` goes with neither `--branch` nor
   `--new-only` (code `2`).
 
+### Classification with cross-file taint evidence
+
+The existing `--new-only` mode compares finding fingerprints. To account for a source-to-sink
+path crossing multiple files, `--diff-aware` compares complete analyses of both commits and
+the `source`, `intermediate` and `sink` locations recorded by OpenGrep:
+
+```bash
+# Each branch pipeline must first store its complete scan
+security-review-ci scan-codebase . --project portal --save
+# In the pull request pipeline
+security-review-ci gate --project portal --new-only --diff-aware
+```
+
+- The Controller must have a complete `scan-codebase --save` report for the exact base commit
+  and head commit. Missing, partial or skipped-file reports are not sufficient evidence.
+- A changed taint-path node, including an intermediate node in a file different from the
+  finding's file, classifies the finding as new.
+- A comparable unchanged path is existing. Missing or inconclusive evidence is indeterminate
+  and blocks the gate; it is never treated as a historical finding.
+- The client resolves the target branch locally, from `origin`, and can fetch it when the
+  checkout does not contain it; the CI runner therefore needs access to the `origin` remote.
+- This option does not change the historical behavior of `gate --new-only` when
+  `--diff-aware` is not used.
+
+See also [Whole codebase analysis](analysis/scan-codebase.md) and the
+[CI/CD pipeline client documentation](../advanced/architecture/ci.md).
+
 ## Requiring an agent review
 
 The [instructions of the MCP server](../advanced/architecture/mcp-server.md#prompts-tools-and-resources)
