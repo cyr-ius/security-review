@@ -425,7 +425,9 @@
         }
         @if (evaluation.changed_ranges.length) {
           <details>
-            <summary>{{ 'report.newCode.changedRanges' | t }} ({{ evaluation.changed_ranges.length }})</summary>
+            <summary>
+              {{ 'report.newCode.changedRanges' | t }} ({{ evaluation.changed_ranges.length }})
+            </summary>
             <ul class="small mt-2 mb-0">
               @for (change of evaluation.changed_ranges; track $index) {
                 <li>
