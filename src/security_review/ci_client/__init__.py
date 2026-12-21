@@ -1242,6 +1242,12 @@ def _parser() -> argparse.ArgumentParser:
         help="classify findings against exact whole-codebase snapshots and changed taint paths "
         "(requires --new-only and complete base/head scan-codebase reports)",
     )
+    gate.add_argument(
+        "--branch-mode",
+        action="store_true",
+        help="evaluate both New Code since the previous commit and Overall Code on a standalone branch "
+        "(requires --new-only --diff-aware; the previous commit must have a complete saved scan)",
+    )
     exporter = commands.add_parser(
         "sarif", parents=[common], help="download the findings as a SARIF 2.1.0 log"
     )
@@ -1756,22 +1762,37 @@ def main(argv: list[str] | None = None, fetch: Fetch | None = None) -> int:
         gate_payload = None
         if args.command == "gate":
             branches = _gate_branches(args)
+            if args.branch_mode and not args.diff_aware:
+                raise ValueError("--branch-mode needs --diff-aware")
+            if args.branch_mode and not args.new_only:
+                raise ValueError("--branch-mode needs --new-only")
             if args.diff_aware:
                 if args.require_review or args.review_branch or args.review_commits:
                     raise ValueError("--diff-aware cannot be combined with --require-review")
-                if not args.new_only or not branches.get("base_branch"):
-                    raise ValueError("--diff-aware needs --new-only and a detected --base-branch")
-                base_commit, head_commit, changed_ranges = diff_aware_context(
-                    str(branches["base_branch"])
-                )
+                if not args.new_only:
+                    raise ValueError("--diff-aware needs --new-only")
+                if args.branch_mode:
+                    if branches.get("base_branch"):
+                        raise ValueError("--branch-mode is for standalone branches, not pull requests")
+                    branch = str(branches["branch"])
+                    base_commit, head_commit, changed_ranges = diff_aware_context("HEAD^")
+                    base_branch = branch
+                else:
+                    if not branches.get("base_branch"):
+                        raise ValueError(
+                            "--diff-aware needs a pull-request target; use --branch-mode for a standalone branch"
+                        )
+                    base_branch = str(branches["base_branch"])
+                    base_commit, head_commit, changed_ranges = diff_aware_context(base_branch)
                 gate_payload = {
                     "project": args.project,
                     "branch": branches["branch"],
-                    "base_branch": branches["base_branch"],
+                    "base_branch": base_branch,
                     "base_commit": base_commit,
                     "head_commit": head_commit,
                     "changed_ranges": changed_ranges,
                     "fail_on": args.fail_on,
+                    "overall": bool(args.branch_mode),
                 }
                 params = {}
             else:
