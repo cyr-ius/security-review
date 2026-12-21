@@ -134,6 +134,61 @@ Install the client at the version of the Controller server (`X.Y.Z` below). The 
 [normalized](../../reference/prompts-tools.md#project-name): the name of the repository given by the
 platform works as it is.
 
+### Diff-aware New Code gate
+
+The opt-in `gate --new-only --diff-aware` mode classifies code findings using the OpenGrep taint
+path and the changed lines between the merge base and the checked-out commit. Unlike the
+fingerprint-only `--new-only` mode, it needs **complete saved code scans for those two exact
+commits**. A scan of the current target-branch tip is not a substitute when that tip is newer
+than the merge base of the pull request.
+
+The pull-request job must therefore:
+
+1. Check out the repository with enough history to calculate the merge base (GitHub Actions:
+   `actions/checkout` with `fetch-depth: 0`; GitLab CI: `GIT_DEPTH: 0`).
+2. Fetch the target branch and calculate `git merge-base HEAD origin/<target>`.
+3. Save a complete `scan-codebase` report for that merge-base commit, labelled with the target
+   branch and the exact base commit.
+4. Save a complete report for the checked-out `HEAD`, labelled with the source branch and the
+   exact head commit.
+5. Run the gate with `--new-only --diff-aware`.
+
+Example for GitHub Actions (the same shell sequence applies to other CI platforms after mapping
+their source/target branch variables):
+
+```bash
+TARGET_BRANCH="$GITHUB_BASE_REF"
+SOURCE_BRANCH="$GITHUB_HEAD_REF"
+git fetch --no-tags origin "$TARGET_BRANCH"
+
+BASE_COMMIT="$(git merge-base HEAD "origin/$TARGET_BRANCH")"
+HEAD_COMMIT="$(git rev-parse HEAD)"
+BASE_WORKTREE="$(mktemp -d)/base"
+git worktree add --detach "$BASE_WORKTREE" "$BASE_COMMIT"
+
+# Save the exact base snapshot under the target branch.
+security-review-ci scan-codebase "$BASE_WORKTREE" --project portal --save \
+  --branch "$TARGET_BRANCH" --commit "$BASE_COMMIT" || [ $? -eq 1 ]
+
+# Save the exact head snapshot under the source branch.
+security-review-ci scan-codebase . --project portal --save \
+  --branch "$SOURCE_BRANCH" --commit "$HEAD_COMMIT" || [ $? -eq 1 ]
+
+security-review-ci gate --project portal --new-only --diff-aware
+```
+
+The `|| [ $? -eq 1 ]` pattern lets a scan that found blocking matches still be saved and lets
+the gate make the final decision; an operational error (exit code `2`) still stops the job.
+Do not ignore the scan's `scope`: if files were skipped or the scan is incomplete, the
+diff-aware gate fails closed.
+
+The gate resolves the merge base and changed line ranges itself. It resolves the target branch
+from the local ref or `origin`, fetching it when necessary; the runner therefore needs a Git
+checkout and access to the `origin` remote. `--diff-aware` requires `--new-only` and a target
+branch (detected from pull-request variables or supplied with `--base-branch`), and cannot be
+combined with `--require-review` yet. The ordinary fingerprint-only `--new-only` behavior is
+unchanged when `--diff-aware` is omitted.
+
 ### Branch of the report
 
 Without `--branch`, `scan-codebase`, `scan-deps` and `report` (the latter only if the JSON review has
