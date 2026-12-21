@@ -98,7 +98,9 @@ security-review-ci gate --project portal --new-only
 
 `--new-only` historique compare les empreintes des findings. Pour tenir compte d'un chemin
 source→sink qui traverse plusieurs fichiers, `--diff-aware` compare les analyses complètes des
-deux commits et les localisations `source`, `intermediate` et `sink` enregistrées par OpenGrep :
+commits exacts de merge-base et de tête ainsi que les localisations `source`, `intermediate` et
+`sink` enregistrées par OpenGrep. Un rapport de la dernière tête de la branche cible ne suffit pas,
+sauf si elle correspond exactement au merge-base. Voir la [configuration du pipeline diff-aware](../advanced/architecture/ci.fr.md#gate-new-code-tenant-compte-du-diff) pour enregistrer les snapshots de base et de tête :
 
 ```bash
 # Chaque pipeline de branche doit d'abord enregistrer son scan complet
@@ -107,9 +109,10 @@ security-review-ci scan-codebase . --project portal --save
 security-review-ci gate --project portal --new-only --diff-aware
 ```
 
-- Le serveur doit disposer d'un rapport `scan-codebase --save` complet pour le commit exact de
-  base et celui de la tête. Les rapports partiels, absents ou avec des fichiers ignorés ne sont
-  pas considérés comme des preuves suffisantes.
+- Le serveur doit disposer d'un rapport `scan-codebase --save` complet pour le commit exact du
+  merge-base et celui de la tête extraite, avec les métadonnées de branche et de commit
+  correspondantes. Les rapports partiels, absents ou avec des fichiers ignorés ne sont pas
+  considérés comme des preuves suffisantes.
 - Une modification d'un nœud du chemin de taint, y compris dans un fichier intermédiaire
   différent du fichier du finding, classe le finding comme nouveau.
 - Un chemin inchangé et comparable est existant. Si les preuves manquent ou ne permettent pas
