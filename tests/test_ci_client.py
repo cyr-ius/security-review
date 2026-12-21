@@ -834,9 +834,7 @@ def test_detect_branch_reads_the_ci_variables(environ, expected):
     ],
 )
 def test_detect_base_branch_reads_the_ci_variables(environ, expected):
-    assert (
-        ci_client.detect_branch(environ, variables=ci_client.BASE_BRANCH_VARIABLES) == expected
-    )
+    assert ci_client.detect_branch(environ, variables=ci_client.BASE_BRANCH_VARIABLES) == expected
 
 
 def git(root, *args: str) -> None:
