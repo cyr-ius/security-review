@@ -1459,8 +1459,12 @@ def diff_aware_context(base_branch: str) -> tuple[str, str, list[dict]]:
             file_ranges = []
         elif line.startswith("--- a/"):
             old_path = line[6:]
+        elif line == "--- /dev/null":
+            old_path = None
         elif line.startswith("+++ b/"):
             new_path = line[6:]
+        elif line == "+++ /dev/null":
+            new_path = old_path
         elif line.startswith("@@ "):
             match = _HUNK_RE.match(line)
             if match is None or new_path is None:
