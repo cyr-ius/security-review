@@ -85,6 +85,48 @@ def run(client: TestClient, monkeypatch, argv: list[str], token: str | None) -> 
     return ci_client.main([*argv, "--url", URL], fetch=fetch_from(client))
 
 
+
+def test_branch_mode_uses_first_parent_and_requests_overall_gate(monkeypatch):
+    """Standalone branch mode compares HEAD to HEAD^ and asks the Controller for both scopes."""
+    import json
+
+    monkeypatch.setenv(ci_client.TOKEN_VARIABLE, "test-token")
+    observed = {}
+
+    def context(reference: str):
+        assert reference == "HEAD^"
+        return "a" * 40, "b" * 40, [{"path": "src/auth.py", "start_line": 3, "end_line": 4}]
+
+    def fake_call(url, route, params, token, fetch, allow_http, payload=None, busy_retries=0):
+        observed.update(route=route, params=params, payload=payload, token=token)
+        return 200, json.dumps({"passed": True}).encode()
+
+    monkeypatch.setattr(ci_client, "diff_aware_context", context)
+    monkeypatch.setattr(ci_client, "call", fake_call)
+
+    result = ci_client.main(
+        [
+            "gate",
+            "--project",
+            "shop-api",
+            "--branch",
+            "main",
+            "--new-only",
+            "--diff-aware",
+            "--branch-mode",
+            "--url",
+            URL,
+        ],
+        fetch=lambda *args: None,
+    )
+
+    assert result == ci_client.EXIT_PASSED
+    assert observed["route"] == "gate/new-code"
+    assert observed["payload"]["base_branch"] == "main"
+    assert observed["payload"]["base_commit"] == "a" * 40
+    assert observed["payload"]["head_commit"] == "b" * 40
+    assert observed["payload"]["overall"] is True
+
 def test_diff_aware_context_parses_changed_lines_and_renames(tmp_path, monkeypatch):
     """The CLI sends changed line intervals, including a rename's old and new paths."""
 
