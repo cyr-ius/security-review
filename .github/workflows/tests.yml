@@ -50,7 +50,16 @@ jobs:
       - name: Run New Code performance benchmarks
         run: |
           uv run python scripts/benchmark_new_code.py --iterations 5 > benchmark.json
+          echo "### New Code benchmark results"
+          cat benchmark.json
           cat benchmark.json >> "$GITHUB_STEP_SUMMARY"
+      - name: Upload benchmark results
+        uses: actions/upload-artifact@0b7f8abb1508181956e8e162db84b466c27e18d3 # v4.6.2
+        with:
+          name: new-code-benchmark
+          path: benchmark.json
+          if-no-files-found: error
+          retention-days: 14
 
   # The standalone security-review-ci distribution runs without the server and its dependencies
   ci-client:
