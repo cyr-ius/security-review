@@ -690,17 +690,21 @@ def _clean(value: object) -> str:
 
 
 def print_verdict(result: dict) -> None:
-    """Print the verdict of a scan or a gate: OK, or BLOCKED with the policy and each rule the
-    findings break (``violations``, given by the controller)."""
+    """Print a human-readable gate verdict and the violations of each evaluated scope."""
     if not result.get("blocked", not result.get("passed", True)):
         print("RESULT: OK")
         return
     policy = result.get("policy")
     by = f", policy {policy['name']}" if isinstance(policy, dict) and policy.get("name") else ""
     print(_clean(f"RESULT: BLOCKED ({result.get('blocking_findings')} finding(s){by})"))
-    for violation in result.get("violations") or []:
-        if isinstance(violation, dict):
-            print(_clean(f"  - {violation.get('message')}"))
+    scopes = [("New Code", result.get("violations") or [])]
+    if result.get("overall_evaluated"):
+        scopes.append(("Overall Code", result.get("overall_violations") or []))
+    for scope, violations in scopes:
+        for violation in violations:
+            if isinstance(violation, dict):
+                prefix = f"{scope}: " if result.get("overall_evaluated") else ""
+                print(_clean(f"  - {prefix}{violation.get('message')}"))
 
 
 def print_code_text(result: dict) -> None:
