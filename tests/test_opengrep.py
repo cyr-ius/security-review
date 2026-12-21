@@ -403,6 +403,15 @@ def test_interfile_taint_evidence_classifies_a_changed_middle_file(tmp_path, mon
         opengrep_interfile_timeout_seconds=60,
     )
     monkeypatch.setattr(opengrep, "get_settings", lambda: settings)
+    original_run = opengrep._run
+
+    def diagnostic_run(*args, **kwargs):
+        process = original_run(*args, **kwargs)
+        if process.returncode not in (0, 1):
+            pytest.fail(f"OpenGrep diagnostic: {process.stderr[:4000]}")
+        return process
+
+    monkeypatch.setattr(opengrep, "_run", diagnostic_run)
 
     def scan(intermediate: str) -> dict:
         files = [
