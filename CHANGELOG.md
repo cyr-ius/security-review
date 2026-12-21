@@ -1,5 +1,19 @@
 # Changelog
 
+## [14.10.0](https://github.com/cyr-ius/security-review/compare/v14.9.0...v14.10.0) (2026-12-21)
+
+
+### Features
+
+* **ci:** gate a pull request on the findings it brings (--new-only) ([18cada2](https://github.com/cyr-ius/security-review/commit/18cada250e2c7541cdeeeac5fd6d6b224cbd9913))
+* **ci:** read the branch of the report from git outside a pipeline ([b77f120](https://github.com/cyr-ius/security-review/commit/b77f120d893cb4ae8e524573a8cc63060edf821f))
+* **web:** show OpenGrep as a blue node icon with a legend in the activity diagram ([2b997c4](https://github.com/cyr-ius/security-review/commit/2b997c43ed58a8a4d83579a396bbc07430b7e6b9))
+
+
+### Bug Fixes
+
+* **ide:** refuse an unknown project on the IDE routes instead of showing no finding ([e17209c](https://github.com/cyr-ius/security-review/commit/e17209cbd9a063732ad77b305f94d1c9523500c0))
+
 ## [14.9.0](https://github.com/cyr-ius/security-review/compare/v14.8.0...v14.9.0) (2026-12-21)
 
 
