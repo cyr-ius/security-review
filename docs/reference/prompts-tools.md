@@ -8,8 +8,6 @@ To understand when the rules, the checklists and the standards apply, and how to
 | Prompt | Use | Arguments |
 |---|---|---|
 | `security-review` | General review of Python, Java, Go, C#, Rust, PHP, Ruby, Kotlin, TypeScript/Node.js or Angular code, REST APIs and configuration files (`language`: one or more languages, for example `python, angular`, or `docker`, `yaml`, `gitlab-ci`, `jenkins`, `config`) | `language`, `code`, `context`, `focus`, `branch`, `report_language`, `fix_min_severity` |
-| `api-security-review` | **Deprecated** (removed in the next major version): use `security-review` with the language of the API | `framework`, `code`, `context`, `focus`, `branch`, `report_language`, `fix_min_severity` |
-| `configuration-review` | **Deprecated** (removed in the next major version): use `security-review` with `language` `docker`, `yaml`, `gitlab-ci`, `jenkins` or `config` | `config_type`, `content`, `context`, `focus`, `branch`, `report_language`, `fix_min_severity` |
 | `codebase-review` | Review of the **whole repository** (not only a diff); [how it works and its cost](../review/analysis/scan-codebase.md#what-codebase-review-does) | `languages`, `scan_results`, `context`, `focus`, `branch`, `report_language`, `fix_min_severity` |
 | `dependency-review` | Manifests and lockfiles (supply chain) | `ecosystem`, `files`, `context`, `branch`, `report_language`, `fix_min_severity` |
 | `triage-report` | Re-qualify the findings of a stored report | `report_id`, `context`, `report_language` |
@@ -20,7 +18,6 @@ prompt starts by calling `request_project` (the agent stops when the project is 
 requested) and ends with the instruction to call `save_security_report` once. Saving the
 report is **required**: the review is not done until the tool has returned a report id, even
 when nothing was found. For every repository security-review prompt (`security-review`,
-`api-security-review`, `configuration-review`, `dependency-review` and `codebase-review`), pass
 `branch`; if omitted, the prompt asks the user for the branch and must not save the report
 until it is available. The supplied branch is used for the report and, for a dependency scan,
 for `scan_codebase`. The agent does not guess or reuse metadata from another checkout.
@@ -38,7 +35,6 @@ the other available checklists, internal domains included, for the agent to fetc
 `get_review_checklist` when they apply ([details](../review/checklists.md#checklists-in-review-prompts)).
 
 When the code, diff or workspace includes dependency files (manifests, lockfiles, SBOMs),
-`security-review`, `api-security-review` and `configuration-review` also have the agent call
 `scan_dependencies` on each complete file and walk through the `dependencies` checklist, embedded
 when the code names such a file. For a review of the dependencies alone, use `dependency-review`.
 
@@ -133,7 +129,6 @@ revoked or expired gets a `401` instead, see
 
 | Item | Role |
 |---|---|
-| Prompts `security-review`, `api-security-review`, `configuration-review`, `codebase-review`, `dependency-review` | No argument; tell the user to sign in to the web interface (`SECREVIEW_PUBLIC_URL` + `/ui`), to create a personal MCP token and to add it to the host configuration, instead of running the review |
 
 The instructions it sends at connection, shown by the host, give the same steps and the
 address of the web interface, from the URL stored by the Controller server (its
@@ -240,8 +235,6 @@ findings can be told apart and filtered in the [web interface](../usage/index.md
 | `review_type` | Set by |
 |---|---|
 | `security-review` | prompt `security-review` |
-| `api-security-review` | prompt `api-security-review` |
-| `configuration-review` | prompt `configuration-review` |
 | `dependency-review` | prompt `dependency-review` |
 | `codebase-review` | prompt `codebase-review` |
 | `scan-codebase` | `security-review-ci scan-codebase --save` |

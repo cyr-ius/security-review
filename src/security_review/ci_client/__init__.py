@@ -74,10 +74,6 @@ SUMMARY_TOP = 20
 
 URL_VARIABLE = "SECREVIEW_CONTROLLER_URL"
 TOKEN_VARIABLE = "SECREVIEW_CI_TOKEN"
-# Former name of TOKEN_VARIABLE, still read (with a warning) when TOKEN_VARIABLE is not set
-# DEPRECATED(remove-in=15.0.0): SECREVIEW_TOKEN, former name of SECREVIEW_CI_TOKEN
-LEGACY_TOKEN_VARIABLE = "SECREVIEW_TOKEN"
-
 # Branch variables of the CI/CD platforms, read when --branch is not given: the source branch
 # of a pull request first, then the branch being built. A ref counts only under refs/heads/ (a
 # tag or a pull request ref names no branch).
@@ -1284,34 +1280,6 @@ def _parser() -> argparse.ArgumentParser:
     code.add_argument("--output", "-o", help="file to write (default: standard output)")
     _add_report_options(code)
 
-    legacy_code = commands.add_parser(
-        "scan-code",
-        parents=[common],
-        help="",
-    )
-    legacy_code.add_argument("path", nargs="?", default=".", help=argparse.SUPPRESS)
-    legacy_code.add_argument(
-        "--exclude", action="append", default=[], metavar="GLOB", help=argparse.SUPPRESS
-    )
-    legacy_code.add_argument(
-        "--max-file-bytes",
-        type=int,
-        default=DEFAULT_MAX_FILE_BYTES,
-        help=argparse.SUPPRESS,
-    )
-    legacy_code.add_argument("--no-git", action="store_true", help=argparse.SUPPRESS)
-    legacy_code.add_argument(
-        "--format",
-        choices=["text", "json", "sarif", "summary", "github", "gitlab"],
-        default="text",
-        help=argparse.SUPPRESS,
-    )
-    legacy_code.add_argument("--output", "-o", help=argparse.SUPPRESS)
-    _add_report_options(legacy_code)
-    commands._choices_actions[:] = [
-        action for action in commands._choices_actions if action.dest != "scan-code"
-    ]
-
     deps = commands.add_parser(
         "scan-deps",
         parents=[common],
@@ -1387,19 +1355,12 @@ def _parser() -> argparse.ArgumentParser:
 
 
 def _read_token(from_stdin: bool) -> str:
-    """Return the token from stdin or from SECREVIEW_CI_TOKEN (never from the command line, where
-    it would show in the process list and the job log). SECREVIEW_TOKEN, its former name, is
-    still read when SECREVIEW_CI_TOKEN is not set, with a warning on stderr."""
+    """Return the token from stdin or from SECREVIEW_CI_TOKEN (never from the command line,
+    where it would show in the process list and the job log)."""
     if from_stdin:
         token = sys.stdin.readline().strip()
     else:
         token = os.environ.get(TOKEN_VARIABLE, "")
-        if TOKEN_VARIABLE not in os.environ and os.environ.get(LEGACY_TOKEN_VARIABLE, "").strip():
-            token = os.environ[LEGACY_TOKEN_VARIABLE]
-            print(
-                f"warning: {LEGACY_TOKEN_VARIABLE} is deprecated, set {TOKEN_VARIABLE} instead",
-                file=sys.stderr,
-            )
     if not token.strip():
         source = "stdin" if from_stdin else TOKEN_VARIABLE
         raise ValueError(f"No token: {source} is empty")
@@ -1635,24 +1596,15 @@ def main(argv: list[str] | None = None, fetch: Fetch | None = None) -> int:
         parser.print_help()
         return EXIT_ERROR
     args = parser.parse_args(argv)
-    if args.command in ("scan-codebase", "scan-code", "scan-deps"):
+    if args.command in ("scan-codebase", "scan-deps"):
         _default_branch(args)
-    if args.command == "scan-code":
-        print(
-            "DEPRECATED(remove-in=15.0.0): scan-code is hidden and will be removed in 15.0.0; "
-            "use scan-codebase",
-            file=sys.stderr,
-        )
-    if args.command in ("scan-codebase", "scan-code") and not (args.branch or "").strip():
+    if args.command == "scan-codebase" and not (args.branch or "").strip():
         return _fail(
             f"{args.command} requires --branch (or a CI/CD branch variable, or a git branch)"
         )
     if args.command == "scan-deps" and args.save and not (args.branch or "").strip():
-        # DEPRECATED(remove-in=15.0.0): scan-deps --save without a branch
-        print(
-            "warning: scan-deps --save without --branch is deprecated and will fail in 15.0.0: "
-            "a report without a branch is shown on every branch of the project",
-            file=sys.stderr,
+        return _fail(
+            "scan-deps --save requires --branch (or a CI/CD branch variable, or a git branch)"
         )
     if args.command == "guard":
         return _guard(args)
@@ -1675,7 +1627,7 @@ def main(argv: list[str] | None = None, fetch: Fetch | None = None) -> int:
                 args.url, route, {}, token, fetch, args.allow_http, payload, args.busy_retries
             )[1]
 
-        if args.command in ("scan-codebase", "scan-code"):
+        if args.command == "scan-codebase":
             return _scan_code(args, send)
         if args.command == "scan-deps":
             return _scan_deps(args, send)

@@ -51,7 +51,7 @@ async def test_capabilities_are_exposed():
         tools = {t.name for t in (await client.list_tools()).tools}
         prompts = {p.name for p in (await client.list_prompts()).prompts}
     assert {"scan_code", "save_security_report", "get_security_report"} <= tools
-    assert {"security-review", "api-security-review", "configuration-review"} <= prompts
+    assert {"security-review", "codebase-review", "dependency-review"} <= prompts
 
 
 async def test_security_review_prompt_embeds_code_and_checklist():
@@ -97,7 +97,6 @@ async def test_security_review_prompt_embeds_code_and_checklist():
             set(),
         ),
         ("security-review", {"language": "python", "code": "x = 1"}, set(), {"SC-01"}),
-        ("api-security-review", {"code": "diff --git a/uv.lock b/uv.lock"}, {"SC-01"}, set()),
         # Configuration in security-review: config checklist, CI/CD one only for a pipeline
         (
             "security-review",
@@ -106,9 +105,8 @@ async def test_security_review_prompt_embeds_code_and_checklist():
             {"PY-01"},
         ),
         ("security-review", {"language": "docker", "code": "FROM x"}, {"CFG-01"}, {"CI-01"}),
-        # Merged prompts: security-review asks the endpoint questions, the old ones are deprecated
+        # Merged prompts: security-review asks the endpoint questions
         ("security-review", {"language": "python"}, {"how object ownership"}, {"## Deprecated"}),
-        ("configuration-review", {}, {"## Deprecated prompt", "CFG-01"}, set()),
     ],
 )
 async def test_review_prompts_select_checklists_by_language(prompt, args, included, excluded):
@@ -163,8 +161,6 @@ async def test_full_review_flow():
     ("prompt", "review_type"),
     [
         ("security-review", "security-review"),
-        ("api-security-review", "api-security-review"),
-        ("configuration-review", "configuration-review"),
         ("dependency-review", "dependency-review"),
         ("codebase-review", "codebase-review"),
     ],
@@ -403,8 +399,6 @@ async def test_prompts_treat_reviewed_content_as_untrusted():
     async with Client(mcp) as client:
         for name, args in (
             ("security-review", {"code": payload}),
-            ("api-security-review", {"code": payload}),
-            ("configuration-review", {"content": payload}),
             ("dependency-review", {"files": payload}),
             ("codebase-review", {"scan_results": payload}),
         ):
@@ -420,8 +414,6 @@ async def test_review_prompts_set_the_report_language(monkeypatch):
 
         for name in (
             "security-review",
-            "api-security-review",
-            "configuration-review",
             "codebase-review",
             "dependency-review",
         ):
@@ -439,8 +431,6 @@ async def test_repository_review_prompts_require_an_explicit_branch():
     async with Client(mcp) as client:
         for prompt in (
             "security-review",
-            "api-security-review",
-            "configuration-review",
             "dependency-review",
             "codebase-review",
         ):
@@ -491,8 +481,6 @@ async def test_fix_severity_reaches_the_review_prompts_and_tools(monkeypatch):
         free_scan = await client.call_tool("scan_code", {"content": "x = 1", "language": "python"})
         for name in (
             "security-review",
-            "api-security-review",
-            "configuration-review",
             "codebase-review",
             "dependency-review",
         ):
@@ -549,11 +537,8 @@ async def test_scan_code_delegates_to_the_controller_with_the_token_of_its_calle
         app_settings.set_controller_url("https://sr.example", "admin")
         app_settings.set_mcp_scan_delegation(True, "admin")
         delegated = json.loads(text_of(await client.call_tool("scan_code", content)))
-        # SECREVIEW_MCP_SCAN_CONTROLLER_URL on the MCP server takes precedence
-        monkeypatch.setattr(get_settings(), "mcp_scan_controller_url", "http://controller:8080")
-        failed = json.loads(text_of(await client.call_tool("scan_code", content)))
 
-    assert [url for url, *_ in sent] == ["https://sr.example", "http://controller:8080"]
+    assert [url for url, *_ in sent] == ["https://sr.example"]
     assert sent[0][1:] == ("Bearer agent-token", "python", 1)
     # Shown on the Scan engines page: delegated, with the calls run since the last heartbeat,
     # and the agent by the name of its MCP client only (never a person nor a token)
@@ -566,9 +551,6 @@ async def test_scan_code_delegates_to_the_controller_with_the_token_of_its_calle
     assert (alone["engines"], alone["controller_error"]) == (["rules"], None)
     assert delegated["engines"] == ["rules", "opengrep"]
     assert delegated["matches"] == [opengrep_match]
-    # The Controller server failed: the rules of the MCP server still scan the content
-    assert failed["controller_error"].endswith("HTTP 503")
-    assert "PY-004" in {m["rule_id"] for m in failed["matches"]}
 
 
 async def test_agent_tracking_counts_every_request_by_family(monkeypatch):

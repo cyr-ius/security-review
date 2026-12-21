@@ -64,8 +64,7 @@ PERSONAL_MCP_TOKENS = "personal_mcp_tokens"
 # by both processes (see token_store)
 PERSONAL_TOKENS_ENABLED = "personal_tokens_enabled"
 # Key stored ("true") while scan_code of the MCP server is delegated to the controller (see
-# set_mcp_scan_delegation and sync_mcp_scan_delegation); the deprecated
-# SECREVIEW_MCP_SCAN_CONTROLLER_URL on the MCP server wins
+# set_mcp_scan_delegation and sync_mcp_scan_delegation)
 MCP_SCAN_DELEGATION = "mcp_scan_delegation"
 # Key of the address of the controller as seen by the MCP server, stored with the delegation when
 # SECREVIEW_SCANCODE_DELEGATED gives one; unset, scan_code goes to the stored controller URL
@@ -304,8 +303,7 @@ def mcp_scan_delegated() -> bool:
 def mcp_scan_controller_url() -> str | None:
     """URL of the controller that scan_code delegates to: the address given by
     SECREVIEW_SCANCODE_DELEGATED, else the stored controller URL; None while the delegation is
-    off or the URL unknown. The MCP server reads it here at each scan (unless the deprecated
-    SECREVIEW_MCP_SCAN_CONTROLLER_URL is set on it)."""
+    off or the URL unknown."""
     with session_scope() as session:
         row = session.get(AppSetting, MCP_SCAN_DELEGATION)
         if row is None or row.value != "true":

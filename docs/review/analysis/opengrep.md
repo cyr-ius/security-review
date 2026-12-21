@@ -34,7 +34,6 @@ same switch gives
 ticket: while it is off, that tool is refused. It is off by default, needs a known address, applies at the next `scan_code` call, and is turned off when the address
 changes (turn it on again for the new address: the tokens never follow a changed address). Each
 change is recorded in the audit log (`mcp_scan_delegation.changed`). When the variable is set, the
-switch is locked. `SECREVIEW_MCP_SCAN_CONTROLLER_URL`, the former variable of the MCP server, is
 deprecated: still read with a warning, it takes precedence.
 
 - The token of the agent is relayed as is: an `mcp` or `admin` token reaches this route only, not the

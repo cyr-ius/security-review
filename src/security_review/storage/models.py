@@ -111,8 +111,6 @@ class ReviewType(StrEnum):
     DEPENDENCY_REVIEW = "dependency-review"
     CODEBASE_REVIEW = "codebase-review"
     SCAN_CODEBASE = "scan-codebase"
-    # DEPRECATED(remove-in=15.0.0): former Python name of SCAN_CODEBASE
-    CODE_SCAN = "scan-codebase"
     DEPENDENCY_SCAN = "dependency-scan"
     OTHER = "other"
 

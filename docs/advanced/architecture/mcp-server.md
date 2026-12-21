@@ -86,8 +86,6 @@ review, which the agent then follows. Every argument is an optional string.
 | Prompt | Arguments | Returns |
 |---|---|---|
 | `security-review` | `language` (one or more, comma separated: `python, angular`; aliases `py`, `ts` accepted), `code`, `context`, `focus`, `report_language`, `fix_min_severity` | Review of the code, REST APIs and configuration files with the checklists of the languages |
-| `api-security-review` | `framework` (`FastAPI`, `Spring Boot`, `Express`…), `code`, `context`, `focus`, `report_language`, `fix_min_severity` | Deprecated: use `security-review` |
-| `configuration-review` | `config_type` (`Dockerfile`, `GitLab CI`, `Jenkinsfile`…), `content`, `context`, `focus`, `report_language`, `fix_min_severity` | Deprecated: use `security-review` (`language` `docker`, `yaml`, `gitlab-ci`, `jenkins` or `config`) |
 | `codebase-review` | `languages`, `scan_results` (JSON output of `security-review-ci scan-codebase . --project <name> --format json`), `context`, `focus`, `report_language`, `fix_min_severity` | Review of the whole repository, from the scan results ([files read, rules, checklists, token consumption](../../review/analysis/scan-codebase.md#what-codebase-review-does)) |
 | `dependency-review` | `ecosystem` (`PyPI`, `npm`, `Maven`, `Go`, `crates.io`, `NuGet`, `Packagist`, `RubyGems`, `Pub`, `Hex`; empty: all), `files`, `context`, `report_language`, `fix_min_severity` | Review of manifests and lockfiles |
 | `triage-report` | `report_id` (required, integer), `context`, `report_language` | Re-assessment of the findings of a stored report, embedded in Markdown without its author |
@@ -298,7 +296,6 @@ requests at most 5 projects per hour, and a pending request expires after
 `SECREVIEW_PROJECT_ENROLLMENT_TTL_DAYS`. Every request, approval, rejection and expiry is
 written to the [audit log](../audit-log.md) (`enrollment.requested`, `enrollment.approved`,
 `enrollment.rejected`, with the token, the requesting user and the client address).
-`SECREVIEW_ENROLLMENT`, which used to disable the enrollment, is ignored (the MCP server logs a
 warning when it is set).
 
 ## Rejected token: sign in again

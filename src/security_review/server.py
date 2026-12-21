@@ -373,7 +373,7 @@ mcp.middleware.append(_track_agent)
 
 def _scan_code_delegated() -> bool:
     """True when scan_code goes to the Controller server (for the callers with a token)."""
-    return bool(get_settings().mcp_scan_controller_url or app_settings.mcp_scan_controller_url())
+    return bool(app_settings.mcp_scan_controller_url())
 
 
 def _caller_authorization(ctx: Context) -> str | None:
@@ -447,82 +447,6 @@ def security_review(
     return prompts.build_security_review_prompt(
         language,
         code,
-        context,
-        focus,
-        _report_language(report_language),
-        _fix_min_severity(fix_min_severity),
-        branch,
-    )
-
-
-# DEPRECATED(remove-in=15.0.0): prompt api-security-review, merged into security-review
-@mcp.prompt(
-    name="api-security-review",
-    title="REST API security review (deprecated)",
-    description="Deprecated: use security-review with the language of the API.",
-)
-def api_security_review(
-    framework: str = "",
-    code: str = "",
-    context: str = "",
-    focus: str = "",
-    branch: str = "",
-    report_language: str = "",
-    fix_min_severity: str = "",
-) -> str:
-    """Build the REST API review prompt.
-
-    Args:
-        framework: For example FastAPI, Spring Boot, Express.
-        code: Controllers, routes, DTOs or diff to review.
-        context: Optional context (public API, internal, consumers...).
-        focus: Optional areas to emphasize.
-        branch: Repository branch to use for the review and report.
-        report_language: Language of the reply and of the stored report.
-        fix_min_severity: Lowest severity of the findings to fix in the code after the review.
-    """
-    return prompts.build_api_review_prompt(
-        framework,
-        code,
-        context,
-        focus,
-        _report_language(report_language),
-        _fix_min_severity(fix_min_severity),
-        branch,
-    )
-
-
-# DEPRECATED(remove-in=15.0.0): prompt configuration-review, merged into security-review
-@mcp.prompt(
-    name="configuration-review",
-    title="Configuration security review (deprecated)",
-    description=(
-        "Deprecated: use security-review with language docker, yaml, gitlab-ci, jenkins or config."
-    ),
-)
-def configuration_review(
-    config_type: str = "",
-    content: str = "",
-    context: str = "",
-    focus: str = "",
-    branch: str = "",
-    report_language: str = "",
-    fix_min_severity: str = "",
-) -> str:
-    """Build the configuration review prompt.
-
-    Args:
-        config_type: For example Dockerfile, GitLab CI, Jenkinsfile, Spring properties.
-        content: Configuration content to review.
-        context: Optional context (environment, exposure...).
-        focus: Optional areas to emphasize.
-        branch: Repository branch to use for the review and report.
-        report_language: Language of the reply and of the stored report.
-        fix_min_severity: Lowest severity of the findings to fix in the code after the review.
-    """
-    return prompts.build_config_review_prompt(
-        config_type,
-        content,
         context,
         focus,
         _report_language(report_language),
@@ -722,16 +646,10 @@ def scan_code(
     language = scanner.normalize_language(language)
     # Counted in the heartbeat of this MCP server by _track_agent (Scan engines page).
     # Delegated to the Controller server when configured (its rules and OpenGrep rules), with the
-    # token of the caller: SECREVIEW_MCP_SCAN_CONTROLLER_URL, else the controller URL when the
-    # delegation is turned on in the web interface; scanned here with stdio or when the Controller
-    # server fails
+    # token of the caller; scanned here with stdio or when the Controller server fails.
     result = controller_error = None
     authorization = _caller_authorization(ctx)
-    controller_url = (
-        settings.mcp_scan_controller_url or app_settings.mcp_scan_controller_url()
-        if authorization
-        else None
-    )
+    controller_url = app_settings.mcp_scan_controller_url() if authorization else None
     if controller_url:
         try:
             result = remote_scan.scan(
@@ -883,8 +801,7 @@ def save_security_report(
         ReviewType | None,
         Field(
             description="Kind of review: the name of the review prompt used (security-review, "
-            "api-security-review, configuration-review, dependency-review, codebase-review), "
-            "or other"
+            "dependency-review, codebase-review), or a stored historical review type"
         ),
     ] = None,
     author: Annotated[
@@ -948,8 +865,6 @@ def save_security_report(
         review_type
         in {
             "security-review",
-            "api-security-review",
-            "configuration-review",
             "dependency-review",
             "codebase-review",
         }
@@ -1016,14 +931,6 @@ def list_security_reports(
     offset: Annotated[int, Field(ge=0)] = 0,
     review_type: Annotated[
         ReviewType | None, Field(description="Keep only the reports of this kind of review")
-    ] = None,
-    # DEPRECATED(remove-in=15.0.0): argument author of list_security_reports, ignored
-    author: Annotated[
-        str | None,
-        Field(
-            max_length=MAX_AUTHOR_CHARS,
-            description="Deprecated and ignored: the author of a report is not shown here",
-        ),
     ] = None,
 ) -> list[dict]:
     """List stored reports, newest first, optionally filtered by project, risk or review type.
@@ -1542,11 +1449,7 @@ def scan_codebase(
             f"This token cannot save reports on project {project!r}: call request_project first"
         )
     authorization = _caller_authorization(ctx)
-    controller_url = (
-        settings.mcp_scan_controller_url or app_settings.mcp_scan_controller_url()
-        if authorization
-        else None
-    )
+    controller_url = app_settings.mcp_scan_controller_url() if authorization else None
     if not controller_url:
         raise ValueError(
             "The codebase scan needs the HTTP MCP server with the delegation of scan_code "
@@ -1606,9 +1509,6 @@ def _enrollment_prompt() -> str:
 # The review prompts keep their names, so that the first review tells how to get a token
 for _name, _title in (
     ("security-review", "Security code review"),
-    # DEPRECATED(remove-in=15.0.0): prompts api-security-review and configuration-review
-    ("api-security-review", "REST API security review"),
-    ("configuration-review", "Configuration security review"),
     ("codebase-review", "Whole codebase security review"),
     ("dependency-review", "Dependency and supply-chain review"),
 ):
@@ -1913,18 +1813,7 @@ def serve(argv: list[str]) -> None:
         tls = http_server.tls_options(settings)
     except ValueError as exc:
         parser.error(str(exc))
-    if settings.enrollment is not None:
-        logger.warning(
-            "SECREVIEW_ENROLLMENT is ignored: clients without a token are told how to get one "
-            "while the public URL of the Controller server is known, and get a 401 otherwise"
-        )
-    if settings.mcp_scan_controller_url:
-        logger.warning(
-            "SECREVIEW_MCP_SCAN_CONTROLLER_URL is deprecated: set SECREVIEW_SCANCODE_DELEGATED "
-            "on the Controller server instead (this variable still wins while it is set, but the "
-            "Controller server only scans while its own delegation is on)"
-        )
-    if settings.controller_url and not settings.legacy_controller_url:
+    if settings.controller_url:
         # Often shared with the controller (ConfigMap, .env): only the controller copies it.
         # SECREVIEW_CONTROLLER_URL alone is rather the variable of security-review-ci.
         logger.info(

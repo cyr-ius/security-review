@@ -8,8 +8,6 @@ le fichier `AGENTS.md` d'un projet, voir [Fonctionnement d'une revue](../review/
 | Prompt | Usage | Arguments |
 |---|---|---|
 | `security-review` | Revue générale de code Python, Java, Go, C#, Rust, PHP, Ruby, Kotlin, TypeScript/Node.js ou Angular, d'API REST et de fichiers de configuration (`language` : un ou plusieurs langages, par exemple `python, angular`, ou `docker`, `yaml`, `gitlab-ci`, `jenkins`, `config`) | `language`, `code`, `context`, `focus`, `branch`, `report_language`, `fix_min_severity` |
-| `api-security-review` | **Déprécié** (retiré à la prochaine version majeure) : utilisez `security-review` avec le langage de l'API | `framework`, `code`, `context`, `focus`, `branch`, `report_language`, `fix_min_severity` |
-| `configuration-review` | **Déprécié** (retiré à la prochaine version majeure) : utilisez `security-review` avec `language` `docker`, `yaml`, `gitlab-ci`, `jenkins` ou `config` | `config_type`, `content`, `context`, `focus`, `branch`, `report_language`, `fix_min_severity` |
 | `codebase-review` | Revue du **dépôt complet** (pas seulement un diff) ; [fonctionnement et coût](../review/analysis/scan-codebase.md#ce-que-fait-codebase-review) | `languages`, `scan_results`, `context`, `focus`, `branch`, `report_language`, `fix_min_severity` |
 | `dependency-review` | Manifestes et lockfiles (supply chain) | `ecosystem`, `files`, `context`, `branch`, `report_language`, `fix_min_severity` |
 | `triage-report` | Re-qualifier les findings d'un rapport stocké | `report_id`, `context`, `report_language` |
@@ -20,7 +18,6 @@ Chaque prompt de revue commence par appeler `request_project` (l'agent s'arrête
 est seulement demandé) et se termine par l'instruction d'appeler `save_security_report` une
 seule fois. Le dépôt du rapport est **obligatoire** : la revue n'est pas terminée tant que
 l'outil n'a pas renvoyé l'identifiant du rapport, même sans finding. Pour chaque prompt de
-revue de dépôt (`security-review`, `api-security-review`, `configuration-review`,
 `dependency-review` et `codebase-review`), passez `branch` ; si cet argument est omis, le prompt
 demande la branche à l'utilisateur et ne doit pas enregistrer le rapport avant qu'elle soit
 disponible. La branche fournie est utilisée pour le rapport et, pour un scan de dépendances,
@@ -41,7 +38,6 @@ récupère avec `get_review_checklist` quand elles s'appliquent
 ([détails](../review/checklists.md#checklists-des-prompts-de-revue)).
 
 Quand le code, le diff ou l'espace de travail contient des fichiers de dépendances (manifestes,
-lockfiles, SBOM), `security-review`, `api-security-review` et `configuration-review` font aussi
 appeler `scan_dependencies` par l'agent sur chaque fichier complet et parcourir la checklist
 `dependencies`, intégrée quand le code cite un tel fichier. Pour une revue des seules
 dépendances, utilisez `dependency-review`.
@@ -138,7 +134,6 @@ plutôt un `401`, voir [jeton refusé](../advanced/architecture/mcp-server.md#je
 
 | Élément | Rôle |
 |---|---|
-| Prompts `security-review`, `api-security-review`, `configuration-review`, `codebase-review`, `dependency-review` | Sans argument ; invitent l'utilisateur à se connecter à l'interface web (`SECREVIEW_PUBLIC_URL` + `/ui`), à créer un jeton MCP personnel et à l'ajouter à la configuration de l'hôte, au lieu de lancer la revue |
 
 Les instructions qu'il envoie à la connexion, affichées par l'hôte, donnent les mêmes étapes et
 l'adresse de l'interface web, tirée de l'URL enregistrée par le serveur Controller (sa
@@ -246,8 +241,6 @@ findings se distinguent et se filtrent ainsi dans l'[interface web](../usage/ind
 | `review_type` | Fixé par |
 |---|---|
 | `security-review` | prompt `security-review` |
-| `api-security-review` | prompt `api-security-review` |
-| `configuration-review` | prompt `configuration-review` |
 | `dependency-review` | prompt `dependency-review` |
 | `codebase-review` | prompt `codebase-review` |
 | `scan-codebase` | `security-review-ci scan-codebase --save` |

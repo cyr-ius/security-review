@@ -157,10 +157,9 @@ A value starting with `refs/` counts only under `refs/heads/`: a tag or a pull r
 no branch. Without any of these variables (on a workstation, outside a pipeline), they read the
 branch checked out in the git repository of the scanned directory (of the current directory for
 `report`) and print `read from git`; `--no-git` turns this off, and a detached HEAD names no
-branch. `scan-codebase` fails without a branch (option, variable or git). **Deprecated**: `scan-deps
---save` without any branch prints a warning and fails from version 15.0.0; a report without a
-branch is shown in the [editors](../ide.md#which-findings-are-shown) next to every branch. An
-explicit `--branch`, as in the examples below, stays valid.
+branch. `scan-codebase` and `scan-deps --save` fail without a branch (option, variable or git).
+A report without a branch is shown in the [editors](../ide.md#which-findings-are-shown) next
+to every branch. An explicit `--branch`, as in the examples below, stays valid.
 
 ## Examples by platform
 

@@ -113,7 +113,6 @@ security-review-ci gate --project portal --require-review \
 - The job needs the history of the branch for `git merge-base` (GitHub Actions:
   `fetch-depth: 0`; GitLab CI: `GIT_DEPTH: 0`).
 - Only the reports of an agent count: the review prompts and `security-review-ci report`
-  (`security-review`, `api-security-review`, `configuration-review`, `dependency-review`,
   `codebase-review`). The `scan-codebase` and `dependency-scan` reports of the pipeline never do.
 - The answer gives `review_required: true` and the id of the review found in
   `review_report_id` (null: none, and the command says so on the error output).

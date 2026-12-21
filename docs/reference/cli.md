@@ -99,11 +99,7 @@ Without arguments, `security-review-ci` prints its help and exits with code `2`.
 stored with the report (`--author` is not needed with a personal token, whose user is the
 author). Without `--branch`, they read the branch from the CI/CD variables of the platform, else
 from git (the branch checked out, unless `--no-git`), and print it on stderr (`report`: only when the JSON review has no `branch`); `scan-codebase` fails
-without any branch. **Deprecated**: `scan-deps --save` without any branch prints a warning and
 fails from version 15.0.0 (see [Branch of the report](../advanced/architecture/ci.md#branch-of-the-report)).
-`scan-code` remains accepted as a hidden compatibility alias for `scan-codebase`, but prints
-a deprecation warning and will be removed in 15.0.0.
-
 They need a `ci` or `admin` token (on a workstation, a [personal `ci` token](../usage/tokens.md#personal-mcp-and-ci-tokens)).
 
 `--skip-unconfigured` exits with `0` and a warning when no Controller server URL is set (commit hook).

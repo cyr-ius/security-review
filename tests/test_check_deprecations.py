@@ -18,8 +18,6 @@ def _load():
 def test_no_deprecation_is_due_in_the_current_version():
     # Fails on the Release Please pull request of the version that must remove them
     assert _load().expired_markers(ROOT) == []
-    # The known deprecations are marked (the -pg and -opengrep tags, the merged prompts)
-    assert any("docker.yml" in where for _, where in _load().find_markers(ROOT))
 
 
 def test_a_marker_is_due_once_the_version_reaches_it(tmp_path, capsys):

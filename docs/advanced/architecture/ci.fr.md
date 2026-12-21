@@ -166,10 +166,10 @@ Une valeur qui commence par `refs/` ne compte que sous `refs/heads/` : un tag ou
 pull request ne nomme aucune branche. Sans aucune de ces variables (sur un poste, hors pipeline),
 ils lisent la branche extraite dans le dépôt git du répertoire analysé (du répertoire courant pour
 `report`) et affichent `read from git` ; `--no-git` désactive cette lecture, et un HEAD détaché ne
-nomme aucune branche. `scan-codebase` échoue sans branche (option, variable ou git).
-**Déprécié** : `scan-deps --save` sans aucune branche affiche un avertissement et échouera à partir
-de la version 15.0.0 ; un rapport sans branche est affiché dans les [éditeurs](../ide.md#findings-affiches)
-avec chaque branche. Un `--branch` explicite, comme dans les exemples ci-dessous, reste valide.
+nomme aucune branche. `scan-codebase` et `scan-deps --save` échouent sans branche (option,
+variable ou git). Un rapport sans branche est affiché dans les
+[éditeurs](../ide.md#findings-affiches) avec chaque branche. Un `--branch` explicite, comme dans
+les exemples ci-dessous, reste valide.
 
 ## Exemples par plateforme
 

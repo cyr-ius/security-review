@@ -96,10 +96,6 @@ Sans argument, `security-review-ci` affiche son aide et sort avec le code `2`.
 | `report FICHIER\|- --project P [--fail-on SEV] [--repository URL] [--branch B] [--commit SHA] [--author USER]` | Enregistre une revue complète écrite en JSON par un agent sans MCP (résumé, findings, résultats des checklists, pistes du scan) : l'équivalent de `save_security_report` ; `--fail-on` sort avec `1` quand la revue contient un finding de cette sévérité ou au-dessus | [Agent Skill](../advanced/agent-skill.md#enregistrer-la-revue) |
 | `guard [--agent claude\|copilot\|codex]` | Hook de l'agent de code avant un appel d'outil : lit l'événement sur l'entrée standard, analyse les fichiers lus par l'appel avec les règles `AI-*`, hors ligne, et écrit la décision (refuser un texte caché, consulter la personne pour un texte adressé à un assistant) ; ne contacte jamais le serveur Controller ; sort toujours avec `0` | [Garde de lecture](../review/analysis/read-guard.md) |
 
-`scan-codebase`, `scan-deps` et `report` acceptent aussi `--repository`, `--branch`, `--commit` et `--author`, enregistrés avec le rapport (`--author` est inutile avec un jeton personnel, dont l'utilisateur est l'auteur). Sans `--branch`, ils lisent la branche dans les variables CI/CD de la plateforme, sinon dans git (la branche extraite, sauf avec `--no-git`), et l'affichent sur stderr (`report` : seulement quand la revue JSON n'a pas de `branch`) ; `scan-codebase` échoue sans aucune branche. **Déprécié** : `scan-deps --save` sans aucune branche affiche un avertissement et échouera à partir de la version 15.0.0 (voir [Branche du rapport](../advanced/architecture/ci.md#branche-du-rapport)).
-`scan-code` reste accepté comme alias de compatibilité caché de `scan-codebase`, mais affiche
-un avertissement de dépréciation et sera supprimé dans la version 15.0.0.
-
 Ils demandent un jeton `ci` ou `admin` (sur un poste de travail, un [jeton `ci` personnel](../usage/tokens.md#jetons-mcp-et-ci-personnels)).
 
 `--skip-unconfigured` sort avec `0` et un avertissement quand aucune URL de serveur Controller n'est définie (hook de commit).

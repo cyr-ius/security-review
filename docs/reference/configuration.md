@@ -58,7 +58,6 @@ Read by `security-review-mcp` only.
 | `SECREVIEW_FIX_MIN_SEVERITY` | — | Lowest severity of the [findings to fix](prompts-tools.md#findings-to-fix) in the code after a review (`critical`, `high`, `medium`, `low`, `info`), given by the review prompts, `get_review_checklist` and `scan_code` when the `fix_min_severity` argument is missing; empty: no instruction. Applies only to the projects without a [security policy](../review/policies.md#findings-to-fix) (with a default policy: never), for which it is also the lowest severity that fails the [gate](../review/gate.md) (`high` when empty). When set (even empty), takes precedence over the severity chosen on the [**Security policies**](../usage/index.md#pages) page |
 | `SECREVIEW_MAX_CONTENT_CHARS` | `200000` | Maximum size of the content passed to `scan_code`, and of each text of a report (`summary`, `scope`, `description`, `evidence`, `recommendation`) |
 | `SECREVIEW_MAX_MCP_REQUEST_MB` | `16` | Maximum size of a request of an authenticated MCP client on `/mcp` (`413` beyond); a client without a token, sent to the enrollment server, is bounded to 64 KiB |
-| `SECREVIEW_MCP_SCAN_CONTROLLER_URL` | — | Deprecated: set [`SECREVIEW_SCANCODE_DELEGATED`](#web-interface-and-sessions) on the Controller server instead. Still read, with a warning: root URL of the Controller server to which `scan_code` delegates its scan; takes precedence over the delegation stored by the Controller server. The Controller server only answers while its own delegation is on (`SECREVIEW_SCANCODE_DELEGATED` or the web interface): without it, `scan_code` falls back to the rules of the MCP server |
 | `SECREVIEW_MCP_SCAN_TIMEOUT_SECONDS` | `120` | Maximum duration of a delegated scan, OpenGrep included (1 to 7200); beyond, `scan_code` scans with the rules of the MCP server |
 | `SECREVIEW_MCP_SCAN_BUSY_RETRIES` | `2` | Times a delegated scan is sent again while every OpenGrep fragment slot of the Controller server is taken (`503` with `Retry-After`), 0 to 10; `0`: `scan_code` scans with the rules of the MCP server at once |
 | `SECREVIEW_MCP_SCAN_BUSY_WAIT_SECONDS` | `3` | Wait in seconds before each of these tries (0 to 60), shorter when `Retry-After` asks for less |
@@ -245,7 +244,7 @@ Read by the pipeline client `security-review-ci` (`SECREVIEW_CI_TOKEN` never by 
 
 | Variable | Default | Role |
 |---|---|---|
-| `SECREVIEW_CI_TOKEN` | — | Bearer token sent by [`security-review-ci`](../advanced/architecture/ci.md) to the Controller server (`ci` token, personal or not); never used by the servers. `SECREVIEW_TOKEN`, its former name, is still read when it is not set, with a warning |
+| `SECREVIEW_CI_TOKEN` | — | Bearer token sent by [`security-review-ci`](../advanced/architecture/ci.md) to the Controller server (`ci` token, personal or not); never used by the servers |
 | `SECREVIEW_CONTROLLER_URL` | — | URL of the Controller server used by [`security-review-ci`](../advanced/architecture/ci.md) (default of `--url`); read from the environment only, never from `.env`. The Controller server has its own variable for [its public URL](#web-interface-and-sessions), `SECREVIEW_PUBLIC_URL` |
 
 Bearer tokens are not configured by variable: they are stored in the database and managed with

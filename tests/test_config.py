@@ -35,19 +35,11 @@ def test_an_empty_controller_url_counts_as_unset(monkeypatch):
     assert Settings().controller_url is None
 
 
-def test_the_former_name_of_the_public_url_is_read_when_it_is_not_set(monkeypatch):
-    # SECREVIEW_CONTROLLER_URL is now the variable of security-review-ci: the controller still
-    # reads it as its public URL (with a warning) until SECREVIEW_PUBLIC_URL is set
-    monkeypatch.setenv("SECREVIEW_CONTROLLER_URL", "https://old.example/")
-    settings = Settings()
-    assert (settings.controller_url, settings.legacy_controller_url) == ("https://old.example",) * 2
-
+def test_controller_url_uses_only_the_public_url(monkeypatch):
+    monkeypatch.setenv("SECREVIEW_CONTROLLER_URL", "https://ignored.example")
+    assert Settings().controller_url is None
     monkeypatch.setenv("SECREVIEW_PUBLIC_URL", "https://new.example")
-    settings = Settings()
-    assert (settings.controller_url, settings.legacy_controller_url) == (
-        "https://new.example",
-        None,
-    )
+    assert Settings().controller_url == "https://new.example"
 
 
 def test_the_transport_accepts_http_and_any_case(monkeypatch):

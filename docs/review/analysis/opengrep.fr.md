@@ -36,7 +36,6 @@ désactivé, cet outil est refusé.
 Il est désactivé par défaut, exige une adresse connue, s'applique au prochain appel de `scan_code`,
 et se désactive quand l'adresse change (réactivez-le pour la nouvelle adresse : les jetons ne
 suivent jamais une adresse modifiée). Chaque changement est enregistré dans le journal d'audit (`mcp_scan_delegation.changed`). Quand
-la variable est définie, l'interrupteur est verrouillé. `SECREVIEW_MCP_SCAN_CONTROLLER_URL`, ancienne
 variable du serveur MCP, est obsolète : encore lue avec un avertissement, elle est prioritaire.
 
 - Le jeton de l'agent est relayé tel quel : un jeton `mcp` ou `admin` n'atteint que cette route, pas
