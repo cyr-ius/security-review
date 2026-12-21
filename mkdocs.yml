@@ -183,6 +183,7 @@ nav:
       - Security policies: review/policies.md
       - Analysis:
           - Whole codebase analysis: review/analysis/scan-codebase.md
+          - New Code classification: review/analysis/new-code-classification.md
           - OpenGrep engine: review/analysis/opengrep.md
           - Dependency analysis: review/analysis/dependencies.md
           - Read guard for AI assistants: review/analysis/read-guard.md
