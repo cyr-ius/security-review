@@ -27,6 +27,7 @@ def evaluate_diff_aware_gate(
     head_commit: str,
     changed_ranges: list[dict[str, Any]],
     fail_on: Severity | None = None,
+    include_overall: bool = False,
 ) -> dict[str, Any]:
     """Classify head findings against exact scan snapshots and gate on new/unknown risks.
 
@@ -143,6 +144,21 @@ def evaluate_diff_aware_gate(
                 )
             )
         violations, blocking = policies.evaluate(rules, items, threshold)
+        overall_items = [
+            policies.PolicyItem(
+                row.id or 0,
+                row.severity,
+                row.category,
+                row.cwe,
+                row.rule_id,
+                row.first_seen_at or head_created_at or utcnow(),
+            )
+            for row, _ in classified
+        ]
+        overall_violations, overall_blocking = policies.evaluate(
+            rules, overall_items, threshold
+        )
+        overall_passed = not overall_blocking
         indeterminate = sum(
             result.classification == new_code.FindingClassification.INDETERMINATE
             for _, result in classified
@@ -153,7 +169,8 @@ def evaluate_diff_aware_gate(
             for row, result in classified
             if result.classification == new_code.FindingClassification.INDETERMINATE
         }
-        passed = not blocking and indeterminate == 0 and base_complete and head_complete
+        new_code_passed = not blocking and indeterminate == 0 and base_complete and head_complete
+        passed = new_code_passed and (overall_passed if include_overall else True)
         counts = {
             kind.value: sum(result.classification == kind for _, result in classified)
             for kind in new_code.FindingClassification
@@ -185,7 +202,12 @@ def evaluate_diff_aware_gate(
         "fail_on": threshold.value if threshold else None,
         "policy": reference,
         "passed": passed,
-        "blocking_findings": len(blocking | indeterminate_ids),
+        "new_code_passed": new_code_passed,
+        "overall_evaluated": include_overall,
+        "overall_passed": overall_passed if include_overall else None,
+        "overall_blocking_findings": len(overall_blocking) if include_overall else None,
+        "overall_violations": overall_violations if include_overall else [],
+        "blocking_findings": len(blocking | indeterminate_ids | (overall_blocking if include_overall else set())),
         "new_findings": counts["new"],
         "existing_findings": counts["existing"],
         "indeterminate_findings": counts["indeterminate"],
