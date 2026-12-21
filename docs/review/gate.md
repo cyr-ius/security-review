@@ -91,6 +91,10 @@ security-review-ci gate --project portal --new-only
 - `--base-branch` needs `--new-only`, and `--report-id` goes with neither `--branch` nor
   `--new-only` (code `2`).
 
+For the distinction between this fingerprint-based baseline and the planned diff-aware,
+whole-program classification (including taint-path evidence), see
+[New Code classification](analysis/new-code-classification.md).
+
 ## Requiring an agent review
 
 The [instructions of the MCP server](../advanced/architecture/mcp-server.md#prompts-tools-and-resources)
