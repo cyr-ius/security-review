@@ -1249,8 +1249,8 @@ def _parser() -> argparse.ArgumentParser:
     gate.add_argument(
         "--branch-mode",
         action="store_true",
-        help="evaluate both New Code since the previous commit and Overall Code on a standalone branch "
-        "(requires --new-only --diff-aware; the previous commit must have a complete saved scan)",
+        help="evaluate New Code since the previous commit and Overall Code on a standalone branch "
+        "(requires --new-only --diff-aware and a complete saved scan of the previous commit)",
     )
     exporter = commands.add_parser(
         "sarif", parents=[common], help="download the findings as a SARIF 2.1.0 log"
@@ -1783,7 +1783,7 @@ def main(argv: list[str] | None = None, fetch: Fetch | None = None) -> int:
                         if branches.get("base_branch"):
                             raise ValueError(
                                 "--branch-mode cannot infer a reference from pull-request variables; "
-                                "give --base-branch explicitly or run on a standalone branch"
+                                "give --base-branch or run on a standalone branch"
                             )
                         branch = str(branches["branch"])
                         base_commit, head_commit, changed_ranges = diff_aware_context("HEAD^")
@@ -1791,7 +1791,8 @@ def main(argv: list[str] | None = None, fetch: Fetch | None = None) -> int:
                 else:
                     if not branches.get("base_branch"):
                         raise ValueError(
-                            "--diff-aware needs a pull-request target; use --branch-mode for a standalone branch"
+                            "--diff-aware needs a pull-request target; use --branch-mode "
+                            "for a standalone branch"
                         )
                     base_branch = str(branches["base_branch"])
                     base_commit, head_commit, changed_ranges = diff_aware_context(base_branch)
