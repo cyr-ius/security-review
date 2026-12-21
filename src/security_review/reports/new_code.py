@@ -84,7 +84,7 @@ def _touches(
     locations: set[tuple[str, int, str]], changed_ranges: tuple[ChangedRange, ...]
 ) -> bool:
     return any(
-        _path(path) == changed.path
+        _path(path) == _path(changed.path)
         and start <= line <= end
         for path, line, _role in locations
         for changed in changed_ranges
@@ -124,7 +124,13 @@ def classify_finding(
     head_trace = _trace_locations(head)
     base_trace = set().union(*(_trace_locations(item) for item in previous))
 
-    if head_trace and base_trace:
+    if head_trace or base_trace:
+        if not head_trace or not base_trace:
+            return ClassificationResult(
+                FindingClassification.INDETERMINATE,
+                "taint_path",
+                "Comparable taint-path evidence is unavailable in one of the snapshots.",
+            )
         changed_trace = _touches(head_trace, ranges)
         head_nodes = {(path, role) for path, _line, role in head_trace}
         base_nodes = {(path, role) for path, _line, role in base_trace}
