@@ -141,9 +141,7 @@ def _classify_finding(
                 "taint_path",
                 "Comparable taint-path evidence is unavailable in one of the snapshots.",
             )
-        changed_trace = _touches(head_trace, ranges) or _touches(
-            base_trace, ranges, previous=True
-        )
+        changed_trace = _touches(head_trace, ranges) or _touches(base_trace, ranges, previous=True)
         head_nodes = {(path, role) for path, _line, role in head_trace}
         renamed_paths = {
             _path(change.previous_path): _path(change.path)
