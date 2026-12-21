@@ -189,12 +189,7 @@ def _dataflow_evidence(extra: dict[str, Any]) -> dict[str, Any] | None:
     if not locations:
         return None
     # Preserve order while removing duplicate locations emitted by nested trace nodes.
-    unique = list(
-        {
-            (node["path"], node["line"], node["role"]): node
-            for node in locations
-        }.values()
-    )
+    unique = list({(node["path"], node["line"], node["role"]): node for node in locations}.values())
     return {"schema_version": 1, "engine": "opengrep", "trace": unique[:128]}
 
 
@@ -214,7 +209,7 @@ def _relative_trace_paths(
                 path = _safe_relative_path(node["path"]).as_posix()
                 if not workspace.joinpath(*PurePosixPath(path).parts).is_file():
                     continue
-        except (OSError, ValueError):
+        except OSError, ValueError:
             continue
         trace.append({"path": path, "line": node["line"], "role": node["role"]})
     return {**evidence, "trace": trace} if trace else None
