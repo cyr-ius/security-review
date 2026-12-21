@@ -187,6 +187,10 @@ async def test_review_prompts_leave_the_author_to_the_token():
             text = (await client.get_prompt(prompt, {})).messages[0].content.text
             assert "Do not pass `author`" in text and "git config" not in text, prompt
             assert "`checklist_results`" in text, prompt
+        # A confirmed lead keeps the identity of the scan: the gate of a PR knows the issue
+        for prompt in ("security-review", "codebase-review"):
+            text = (await client.get_prompt(prompt, {})).messages[0].content.text
+            assert "the `rule_id` and the `title` of that lead" in text, prompt
 
 
 @pytest.mark.parametrize(

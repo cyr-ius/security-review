@@ -91,7 +91,8 @@ configuration files), and `codebase-review` to review a whole repository (not on
 language, write your reply and the free-text fields of the report in that language. When they \
 give a severity to fix (`fix_min_severity`), fix in the code the confirmed findings of that \
 severity or above once the report is saved, then propose them as `fixed`. The tools give the \
-configured default: the "Findings to fix" section of a review prompt takes precedence.
+configured default: the "Findings to fix" section of a review prompt takes precedence. A \
+finding that confirms a lead of `scan_code` keeps the `rule_id` and the `title` of the lead.
 - To scan a whole repository when you can run shell commands, call `start_codebase_scan` and \
 run the commands it gives: the files reach the Controller server without you reading them, and \
 its summary tells you which files to read first. For the dependencies only, call it with \

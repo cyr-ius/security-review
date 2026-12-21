@@ -188,6 +188,13 @@ prompts, tools and resources above.
   [scan started by the agent](../review/analysis/code-scan.md#scan-started-by-the-agent-start_codebase_scan));
 - `files_reviewed`: the files the agent read (see [review coverage](#review-coverage)).
 
+A finding that confirms a lead of `scan_code` keeps the `rule_id` and the `title` of the lead
+(the review prompts and the instructions of the server ask for it): a code finding is identified
+by its rule, file and title, so the report and the scans of the pipeline then name the same
+issue alike. A triage decision carries over to it, and the
+[gate of a pull request](../review/gate.md#judging-a-pull-request-new-findings-only) does not
+count it as new when the target branch already has it.
+
 Each field is bounded: `repository` (500 characters), `branch` (200), `commit_sha` (64),
 `reviewer` (200), and each text (`summary`, `scope`, and the `description`, `evidence` and
 `recommendation` of a finding) to `SECREVIEW_MAX_CONTENT_CHARS`; a longer value refuses the

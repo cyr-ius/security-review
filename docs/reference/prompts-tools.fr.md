@@ -194,6 +194,13 @@ les hôtes qui ne la prennent pas en charge gardent les prompts, outils et resso
 - `files_reviewed` : les fichiers lus par l'agent (voir
   [couverture de la revue](#couverture-de-la-revue)).
 
+Un finding qui confirme une piste de `scan_code` garde le `rule_id` et le `title` de la piste
+(les prompts de revue et les instructions du serveur le demandent) : un finding de code est
+identifié par sa règle, son fichier et son titre, si bien que le rapport et les scans du pipeline
+nomment alors le même problème de la même façon. Une décision de triage s'y reporte, et la
+[gate d'une pull request](../review/gate.md#juger-une-pull-request-nouveaux-findings-seulement)
+ne le compte pas comme nouveau quand la branche cible l'a déjà.
+
 Chaque champ est borné : `repository` (500 caractères), `branch` (200), `commit_sha` (64),
 `reviewer` (200), et chaque texte (`summary`, `scope`, et `description`, `evidence` et
 `recommendation` d'un finding) à `SECREVIEW_MAX_CONTENT_CHARS` ; une valeur plus longue fait

@@ -32,6 +32,15 @@ Pass in `checklist_results` every checklist item you walked through with its out
 `issue`, `not_applicable`, `not_verifiable`), and in `scan_rules` the rule id of every lead \
 returned by `scan_code`, confirmed or dismissed."""
 
+# The fingerprint of a code finding is its rule, file and title (sarif.issue_fingerprint): a
+# finding that confirms a lead with the wording of the scan is the same issue as the one the
+# pipeline scans report, so the gate of a pull request (gate --new-only) knows it
+_LEAD_IDENTITY = """\
+When a finding confirms a lead of `scan_code`, give it the `rule_id` and the `title` of that \
+lead, unchanged (explain in `description`): the report and the scans of the pipeline then \
+name the same issue alike, so that a decision taken on it carries over and the gate of a pull \
+request does not count it as new."""
+
 # A report is only saved for a project the token reaches: checked before the review starts
 _PROJECT_CHECK = """\
 ## Before you start
@@ -115,7 +124,7 @@ than reporting it.
 1. Reply with a short summary and the list of findings, most severe first.
 2. Then call the `save_security_report` tool exactly once with the project name, \
 `review_type` `{{review_type}}`, a summary and the structured findings, so that the review is \
-stored. {_AUTHOR_RULE} {_COVERAGE_RULE} Pass an empty findings list if \
+stored. {_AUTHOR_RULE} {_COVERAGE_RULE} {_LEAD_IDENTITY} Pass an empty findings list if \
 the review found nothing, and say what was covered. {_REPORT_REQUIRED}
 3. {_RULE_PROPOSAL}
 """
@@ -552,7 +561,7 @@ files and areas reviewed, and those NOT reviewed.
 of the scans), and in `files_reviewed` the path of every file you actually read, relative to \
 the root of the repository: the server then lists the files with scan leads you did not read. \
 Pass the Git `branch` and `commit_sha` determined above (when available). \
-{_AUTHOR_RULE} {_COVERAGE_RULE} Put the coverage in `scope` (for example \
+{_AUTHOR_RULE} {_COVERAGE_RULE} {_LEAD_IDENTITY} Put the coverage in `scope` (for example \
 "Full codebase: src/api, src/auth reviewed; src/legacy not reviewed"). {_REPORT_REQUIRED}
 3. {_RULE_PROPOSAL}
 """
