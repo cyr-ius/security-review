@@ -1,16 +1,22 @@
 """Diff-aware gate over exact whole-codebase scan snapshots."""
 
 import json
-from datetime import datetime
 from typing import Any
 
 from sqlmodel import col, select
 
 from ...storage.database import session_scope
-from ...storage.models import Finding, FindingStatus, ReviewType, SecurityReport, Severity, utcnow
+from ...storage.models import (
+    Finding,
+    FindingStatus,
+    ReviewType,
+    SecurityReport,
+    Severity,
+    effective_status,
+    utcnow,
+)
 from .. import new_code, policies
 from .core import NotFoundError
-from .exports import _policy_item
 
 def evaluate_diff_aware_gate(
     project: str,
@@ -75,7 +81,7 @@ def evaluate_diff_aware_gate(
         ]
         classified: list[tuple[Finding, new_code.ClassificationResult]] = []
         for row in head_rows:
-            if row.status != FindingStatus.OPEN:
+            if effective_status(row.status, row.status_expires_at) != FindingStatus.OPEN:
                 continue
             if not row.fingerprint:
                 result = new_code.ClassificationResult(
@@ -119,6 +125,10 @@ def evaluate_diff_aware_gate(
             for _, result in classified
         )
         # Indeterminate evidence is a fail-closed condition, independent of severity policy.
+        indeterminate_ids = {
+            row.id for row, result in classified
+            if result.classification == new_code.FindingClassification.INDETERMINATE
+        }
         passed = not blocking and indeterminate == 0 and base_complete and head_complete
         counts = {
             kind.value: sum(result.classification == kind for _, result in classified)
@@ -148,7 +158,7 @@ def evaluate_diff_aware_gate(
         "fail_on": threshold.value if threshold else None,
         "policy": reference,
         "passed": passed,
-        "blocking_findings": len(blocking) + indeterminate,
+        "blocking_findings": len(blocking | indeterminate_ids),
         "new_findings": counts["new"],
         "existing_findings": counts["existing"],
         "indeterminate_findings": counts["indeterminate"],
