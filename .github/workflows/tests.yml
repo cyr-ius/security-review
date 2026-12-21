@@ -38,6 +38,22 @@ jobs:
   new-code-benchmark:
     if: github.event_name == 'workflow_dispatch' || github.event.pull_request.number == 283
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: benchmark
+          POSTGRES_PASSWORD: benchmark
+          POSTGRES_DB: benchmark
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U benchmark -d benchmark"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      BENCHMARK_POSTGRES_URL: postgresql://benchmark:benchmark@localhost:5432/benchmark
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -49,7 +65,7 @@ jobs:
       - run: uv sync --locked --extra dev
       - name: Run New Code performance benchmarks
         run: |
-          uv run python scripts/benchmark_new_code.py --iterations 5 > benchmark.json
+          uv run --with "psycopg[binary]" python scripts/benchmark_new_code.py --iterations 5 > benchmark.json
           echo "### New Code benchmark results"
           cat benchmark.json
           cat benchmark.json >> "$GITHUB_STEP_SUMMARY"
