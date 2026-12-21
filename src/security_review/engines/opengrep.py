@@ -156,6 +156,8 @@ def _dataflow_evidence(extra: dict[str, Any]) -> dict[str, Any] | None:
     locations: list[dict[str, Any]] = []
 
     def visit(value: Any, role: str = "intermediate") -> None:
+        if len(locations) >= 128:
+            return
         if isinstance(value, list):
             for item in value:
                 visit(item, role)
@@ -167,7 +169,12 @@ def _dataflow_evidence(extra: dict[str, Any]) -> dict[str, Any] | None:
             path = location.get("path")
             start = location.get("start")
             line = start.get("line") if isinstance(start, dict) else None
-            if isinstance(path, str) and isinstance(line, int) and line > 0:
+            if (
+                isinstance(path, str)
+                and isinstance(line, int)
+                and not isinstance(line, bool)
+                and line > 0
+            ):
                 locations.append({"path": path, "line": line, "role": role})
         for key, child in value.items():
             child_role = {
