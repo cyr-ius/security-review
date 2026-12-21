@@ -211,6 +211,7 @@ def to_findings(result: dict) -> list[FindingCreate]:
                         "It is a lead: confirm it by reading the surrounding code.",
                     ),
                     evidence=match["excerpt"],
+                    analysis_evidence=match.get("analysis_evidence"),
                     recommendation=match["advice"],
                 )
             )
