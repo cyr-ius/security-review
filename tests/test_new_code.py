@@ -84,11 +84,20 @@ def test_changed_finding_location_without_trace_is_indeterminate():
     assert result.classification == FindingClassification.INDETERMINATE
 
 
-def test_unrelated_edit_does_not_make_old_finding_new():
+def test_fingerprint_only_fallback_is_indeterminate_when_code_changed():
     result = classify_finding(
         FindingSnapshot("same", "app/db.py", 24),
         [FindingSnapshot("same", "app/db.py", 24)],
         [ChangedRange("README.md", 1, 2)],
+    )
+    assert result.classification == FindingClassification.INDETERMINATE
+
+
+def test_fingerprint_only_fallback_is_existing_without_a_diff():
+    result = classify_finding(
+        FindingSnapshot("same", "app/db.py", 24),
+        [FindingSnapshot("same", "app/db.py", 24)],
+        [],
     )
     assert result.classification == FindingClassification.EXISTING
 
