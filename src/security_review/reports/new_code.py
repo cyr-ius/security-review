@@ -126,7 +126,9 @@ def classify_finding(
 
     if head_trace and base_trace:
         changed_trace = _touches(head_trace, ranges)
-        changed_nodes = head_trace - base_trace
+        head_nodes = {(path, role) for path, _line, role in head_trace}
+        base_nodes = {(path, role) for path, _line, role in base_trace}
+        changed_nodes = head_nodes - base_nodes
         if changed_trace or changed_nodes:
             return ClassificationResult(
                 FindingClassification.NEW,
@@ -143,7 +145,10 @@ def classify_finding(
     # attributed to an unrelated edit in the same file.
     if head.file_path and head.line_start:
         if any(
-            _path(head.file_path) == _path(change.path)
+            (
+                _path(head.file_path) == _path(change.path)
+                or (change.previous_path and _path(head.file_path) == _path(change.previous_path))
+            )
             and change.start_line <= head.line_start <= change.end_line
             for change in ranges
         ):
