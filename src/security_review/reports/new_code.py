@@ -95,19 +95,17 @@ def _touches(
     previous: bool = False,
 ) -> bool:
     """Whether a trace location intersects the old or new side of a changed range."""
+    ranges_by_path: dict[str, list[tuple[int, int]]] = {}
+    for changed in changed_ranges:
+        start = changed.old_start_line if previous else changed.start_line
+        end = changed.old_end_line if previous else changed.end_line
+        changed_path = changed.previous_path if previous else changed.path
+        if start is not None and end is not None:
+            ranges_by_path.setdefault(_path(changed_path or changed.path), []).append((start, end))
+
     for path, line, _role in locations:
-        for changed in changed_ranges:
-            start = changed.old_start_line if previous else changed.start_line
-            end = changed.old_end_line if previous else changed.end_line
-            changed_path = changed.previous_path if previous else changed.path
-            changed_path = changed_path or changed.path
-            if (
-                start is not None
-                and end is not None
-                and _path(path) == _path(changed_path)
-                and start <= line <= end
-            ):
-                return True
+        if any(start <= line <= end for start, end in ranges_by_path.get(_path(path), ())):
+            return True
     return False
 
 
