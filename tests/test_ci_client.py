@@ -203,6 +203,131 @@ def test_diff_aware_gate_classifies_changed_taint_path(controller, ci_token):
     assert result["passed"] is False
 
 
+
+@pytest.mark.skipif(shutil.which("opengrep") is None, reason="OpenGrep is not installed")
+def test_diff_aware_gate_uses_real_three_module_opengrep_evidence(
+    controller, ci_token, tmp_path, monkeypatch
+):
+    """The API gate classifies native OpenGrep evidence from a changed middle module."""
+    from types import SimpleNamespace
+
+    from security_review.engines import opengrep
+    from security_review.storage.database import session_scope
+    from security_review.storage.models import SecurityReport
+
+    rules = tmp_path / "rules"
+    rules.mkdir()
+    (rules / "interfile-test.yaml").write_text(
+        "rules:\n"
+        "  - id: interfile.input-to-system\n"
+        "    mode: taint\n"
+        "    pattern-sources:\n"
+        "      - pattern: input()\n"
+        "    pattern-sinks:\n"
+        "      - pattern: os.system(...)\n"
+        "    message: Input reaches an operating system command\n"
+        "    languages: [python]\n"
+        "    severity: ERROR\n"
+        "    options:\n"
+        "      taint_interfile: true\n",
+        encoding="utf-8",
+    )
+    settings = SimpleNamespace(
+        opengrep_enabled=True,
+        opengrep_binary="opengrep",
+        opengrep_rules_dir=str(rules),
+        opengrep_timeout_seconds=120,
+        opengrep_max_concurrent_scans=1,
+        opengrep_max_concurrent_fragment_scans=1,
+        opengrep_fragment_max_memory_mb=0,
+        opengrep_jobs=1,
+        opengrep_max_memory_mb=0,
+        opengrep_taint_intrafile=True,
+        opengrep_interfile=True,
+        opengrep_interfile_depth=4,
+        opengrep_interfile_timeout_seconds=60,
+    )
+    monkeypatch.setattr(opengrep, "get_settings", lambda: settings)
+
+    def scan(intermediate: str) -> dict:
+        findings = opengrep.scan_files(
+            [
+                ("a.py", "from b import step_b\nstep_b(input())\n"),
+                (
+                    "b.py",
+                    "from c import sink_it\n"
+                    "def step_b(value):\n"
+                    f"    intermediate = {intermediate}\n"
+                    "    return sink_it(intermediate)\n",
+                ),
+                (
+                    "c.py",
+                    "import os\ndef sink_it(command):\n    os.system(command)\n",
+                ),
+            ],
+            rules_dir=rules,
+        )
+        assert "c.py" in findings
+        assert findings["c.py"][0]["analysis_evidence"]["trace"]
+        return findings["c.py"][0]
+
+    base_commit, head_commit = "a" * 40, "b" * 40
+
+    def save_snapshot(branch: str, commit: str, finding: dict) -> int:
+        saved = services.save_report(
+            "shop-api",
+            "Code scan",
+            [
+                FindingCreate(
+                    title="Command injection",
+                    severity=Severity.HIGH,
+                    rule_id=finding["rule_id"],
+                    file_path="c.py",
+                    line_start=finding["line"],
+                    description=finding["description"],
+                    analysis_evidence=finding["analysis_evidence"],
+                )
+            ],
+            branch=branch,
+            commit_sha=commit,
+            review_type=ReviewType.SCAN_CODEBASE,
+        )
+        with session_scope() as session:
+            report = session.get(SecurityReport, saved["report_id"])
+            report.scan_summary = json.dumps({"files": 3, "with_matches": 1, "skipped": 0})
+            session.add(report)
+        return saved["report_id"]
+
+    base_id = save_snapshot("main", base_commit, scan("value + 'x'"))
+    head_id = save_snapshot("feat/x", head_commit, scan("value + 'y'"))
+    response = controller.post(
+        "/api/v1/ci/gate/new-code",
+        headers={"Authorization": f"Bearer {ci_token}"},
+        json={
+            "project": "shop-api",
+            "branch": "feat/x",
+            "base_branch": "main",
+            "base_commit": base_commit,
+            "head_commit": head_commit,
+            "changed_ranges": [
+                {
+                    "path": "b.py",
+                    "start_line": 3,
+                    "end_line": 3,
+                    "old_start_line": 3,
+                    "old_end_line": 3,
+                }
+            ],
+        },
+    )
+
+    assert response.status_code == 200, response.text
+    result = response.json()
+    assert (result["base_report_id"], result["head_report_id"]) == (base_id, head_id)
+    assert (result["new_findings"], result["existing_findings"]) == (1, 0)
+    assert result["indeterminate_findings"] == 0
+    assert result["passed"] is False
+
 def test_diff_aware_context_uses_remote_tracking_base_branch(tmp_path, monkeypatch):
     """The CLI resolves the target from origin when checkout has no local target branch."""
 
