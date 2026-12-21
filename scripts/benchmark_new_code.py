@@ -243,6 +243,7 @@ def benchmark_postgres_snapshot_lookup(
         "database": version,
     }
 
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--base-findings", type=int, default=10_000)
