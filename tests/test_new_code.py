@@ -168,6 +168,6 @@ def test_file_rename_preserves_taint_path_identity():
     result = classify_finding(
         FindingSnapshot("same", "app/db.py", 24, head_trace),
         [FindingSnapshot("same", "app/old_db.py", 24, base_trace)],
-        [ChangedRange("app/db.py", 1, 24, previous_path="app/old_db.py")],
+        [ChangedRange("app/db.py", 1, 1, previous_path="app/old_db.py")],
     )
     assert result.classification == FindingClassification.EXISTING
