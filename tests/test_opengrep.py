@@ -379,3 +379,98 @@ def test_the_controller_scans_with_a_copy_of_the_rules_of_the_database(
     codescan.scan_files([SourceFile("app.py", "eval(x)\n")])
 
     assert seen == [{"acme.demo": rule}, {"acme.demo": rule.replace("eval", "exec")}, {}]
+
+
+def test_normalize_result_preserves_only_taint_path_locations():
+    path, finding = opengrep._normalize_result(
+        {
+            "check_id": "python.security.sql",
+            "path": "app/db.py",
+            "start": {"line": 24},
+            "end": {"line": 24},
+            "extra": {
+                "message": "SQL injection",
+                "severity": "ERROR",
+                "lines": "cursor.execute(query)",
+                "dataflow_trace": {
+                    "taint_source": {
+                        "content": "secret source excerpt",
+                        "location": {"path": "app/web.py", "start": {"line": 10}},
+                    },
+                    "intermediate_vars": [
+                        {
+                            "content": "secret intermediate excerpt",
+                            "location": {"path": "app/service.py", "start": {"line": 18}},
+                        }
+                    ],
+                    "taint_sink": {
+                        "content": "secret sink excerpt",
+                        "location": {"path": "app/db.py", "start": {"line": 24}},
+                    },
+                },
+            },
+        }
+    )
+    assert path == "app/db.py"
+    assert finding["analysis_evidence"] == {
+        "schema_version": 1,
+        "engine": "opengrep",
+        "trace": [
+            {"path": "app/web.py", "line": 10, "role": "source"},
+            {"path": "app/service.py", "line": 18, "role": "intermediate"},
+            {"path": "app/db.py", "line": 24, "role": "sink"},
+        ],
+    }
+    assert "secret" not in repr(finding["analysis_evidence"])
+
+
+def test_relative_trace_paths_reject_paths_outside_workspace(tmp_path):
+    workspace = tmp_path / "source"
+    workspace.mkdir()
+    (workspace / "app.py").write_text("print('ok')", encoding="utf-8")
+    evidence = {
+        "schema_version": 1,
+        "engine": "opengrep",
+        "trace": [
+            {"path": str(workspace / "app.py"), "line": 1, "role": "sink"},
+            {"path": str(tmp_path / "outside.py"), "line": 1, "role": "source"},
+            {"path": "../outside.py", "line": 1, "role": "source"},
+        ],
+    }
+    assert opengrep._relative_trace_paths(evidence, workspace) == {
+        "schema_version": 1,
+        "engine": "opengrep",
+        "trace": [{"path": "app.py", "line": 1, "role": "sink"}],
+    }
+
+
+def test_finding_analysis_evidence_is_bounded_and_location_only():
+    from security_review.storage.models import FindingCreate, Severity
+
+    finding = FindingCreate(
+        title="SQL injection",
+        severity=Severity.HIGH,
+        description="Untrusted data reaches a SQL query.",
+        analysis_evidence={
+            "schema_version": 1,
+            "engine": "opengrep",
+            "trace": [{"path": "app.py", "line": 12, "role": "source", "content": "secret"}],
+        },
+    )
+    assert finding.analysis_evidence == {
+        "schema_version": 1,
+        "engine": "opengrep",
+        "trace": [{"path": "app.py", "line": 12, "role": "source"}],
+    }
+
+    with pytest.raises(ValueError, match="invalid taint location"):
+        FindingCreate(
+            title="SQL injection",
+            severity=Severity.HIGH,
+            description="Untrusted data reaches a SQL query.",
+            analysis_evidence={
+                "schema_version": 1,
+                "engine": "opengrep",
+                "trace": [{"path": "../outside.py", "line": 12, "role": "source"}],
+            },
+        )
