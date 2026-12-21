@@ -94,6 +94,10 @@ security-review-ci gate --project portal --new-only
 - `--base-branch` exige `--new-only`, et `--report-id` ne se combine ni avec `--branch` ni avec
   `--new-only` (code `2`).
 
+Pour distinguer cette comparaison par fingerprint de la classification future fondée sur le
+diff et l'analyse complète du programme (avec les preuves des chemins taint), voir
+[Classification du nouveau code](analysis/new-code-classification.md).
+
 ## Exiger une revue de l'agent
 
 Les [instructions du serveur MCP](../advanced/architecture/mcp-server.md#prompts-outils-et-ressources)
