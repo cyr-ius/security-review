@@ -544,7 +544,10 @@
         <p class="text-body-secondary text-center my-4">
           <i class="bi bi-check2-circle" aria-hidden="true"></i>
           {{
-            (severityFilter().length || statusFilter().length || newCodeFilter().length || searchInput().trim()
+            (severityFilter().length ||
+            statusFilter().length ||
+            newCodeFilter().length ||
+            searchInput().trim()
               ? 'report.noneFiltered'
               : 'report.none'
             ) | t
