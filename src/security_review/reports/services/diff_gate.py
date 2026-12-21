@@ -34,6 +34,7 @@ def evaluate_diff_aware_gate(
     """
     ranges = [new_code.ChangedRange(**item) for item in changed_ranges]
     with session_scope() as session:
+
         def snapshot(
             commit: str, ref: str
         ) -> tuple[int | None, Any, list[Finding], bool]:
