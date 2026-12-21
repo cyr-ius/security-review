@@ -400,30 +400,44 @@
       </div>
       <div class="card-body">
         <div class="d-flex flex-wrap gap-2 mb-3">
-          <span class="badge text-bg-danger">{{ 'report.newCode.new' | t }}: {{ evaluation.new_findings }}</span>
-          <span class="badge text-bg-secondary">{{ 'report.newCode.existing' | t }}: {{ evaluation.existing_findings }}</span>
-          <span class="badge text-bg-warning">{{ 'report.newCode.indeterminate' | t }}: {{ evaluation.indeterminate_findings }}</span>
+          <span class="badge text-bg-danger">
+            {{ 'report.newCode.new' | t }}: {{ evaluation.new_findings }}
+          </span>
+          <span class="badge text-bg-secondary">
+            {{ 'report.newCode.existing' | t }}: {{ evaluation.existing_findings }}
+          </span>
+          <span class="badge text-bg-warning">
+            {{ 'report.newCode.indeterminate' | t }}: {{ evaluation.indeterminate_findings }}
+          </span>
         </div>
         <p class="small text-body-secondary mb-2">
           {{ 'report.newCode.comparison' | t }}
           <code>{{ evaluation.base_commit }}</code> → <code>{{ evaluation.head_commit }}</code>
         </p>
         @if (!evaluation.base_complete || !evaluation.head_complete) {
-          <p class="alert alert-warning py-2 mb-2">{{ 'report.newCode.incomplete' | t }}</p>
+          <p class="alert alert-warning py-2 mb-2">
+            {{ 'report.newCode.incomplete' | t }}
+          </p>
         }
         @if (evaluation.violations.length) {
           <details class="mb-2">
             <summary>{{ 'report.newCode.violations' | t }}</summary>
-            <pre class="small mt-2 mb-0">{{ evaluation.violations | json }}</pre>
+            <pre class="small mt-2 mb-0">
+              {{ evaluation.violations | json }}
+            </pre>
           </details>
         }
         @if (evaluation.changed_ranges.length) {
           <details>
-            <summary>{{ 'report.newCode.changedRanges' | t: { count: evaluation.changed_ranges.length } }}</summary>
+            <summary>
+              {{ 'report.newCode.changedRanges' | t: { count: evaluation.changed_ranges.length } }}
+            </summary>
             <ul class="small mt-2 mb-0">
               @for (change of evaluation.changed_ranges; track $index) {
                 <li>
-                  <code>{{ change.previous_path ? change.previous_path + ' → ' : '' }}{{ change.path }}</code>
+                  <code>
+                    {{ change.previous_path ? change.previous_path + ' → ' : '' }}{{ change.path }}
+                  </code>
                   @if (change.start_line !== null && change.end_line !== null) {
                     <span>:{{ change.start_line }}–{{ change.end_line }}</span>
                   }
