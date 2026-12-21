@@ -23,13 +23,21 @@ class ChangedRange:
     """A changed line interval in the head revision."""
 
     path: str
-    start_line: int
-    end_line: int
+    start_line: int | None = None
+    end_line: int | None = None
     previous_path: str | None = None
+    old_start_line: int | None = None
+    old_end_line: int | None = None
 
     def __post_init__(self) -> None:
-        if self.start_line < 1 or self.end_line < self.start_line:
-            raise ValueError("A changed range needs a valid, one-based line interval")
+        for start, end in (
+            (self.start_line, self.end_line),
+            (self.old_start_line, self.old_end_line),
+        ):
+            if (start is None) != (end is None) or (
+                start is not None and (start < 1 or end is None or end < start)
+            ):
+                raise ValueError("A changed range needs a valid, one-based line interval")
 
 
 @dataclass(frozen=True)
@@ -81,15 +89,26 @@ def _trace_locations(finding: FindingSnapshot) -> set[tuple[str, int, str]]:
 
 
 def _touches(
-    locations: set[tuple[str, int, str]], changed_ranges: tuple[ChangedRange, ...]
+    locations: set[tuple[str, int, str]],
+    changed_ranges: tuple[ChangedRange, ...],
+    *,
+    previous: bool = False,
 ) -> bool:
-    return any(
-        _path(path) == _path(changed.path)
-        and start <= line <= end
-        for path, line, _role in locations
-        for changed in changed_ranges
-        for start, end in ((changed.start_line, changed.end_line),)
-    )
+    """Whether a trace location intersects the old or new side of a changed range."""
+    for path, line, _role in locations:
+        for changed in changed_ranges:
+            start = changed.old_start_line if previous else changed.start_line
+            end = changed.old_end_line if previous else changed.end_line
+            changed_path = changed.previous_path if previous else changed.path
+            changed_path = changed_path or changed.path
+            if (
+                start is not None
+                and end is not None
+                and _path(path) == _path(changed_path)
+                and start <= line <= end
+            ):
+                return True
+    return False
 
 
 def classify_finding(
@@ -131,7 +150,9 @@ def classify_finding(
                 "taint_path",
                 "Comparable taint-path evidence is unavailable in one of the snapshots.",
             )
-        changed_trace = _touches(head_trace, ranges)
+        changed_trace = _touches(head_trace, ranges) or _touches(
+            base_trace, ranges, previous=True
+        )
         head_nodes = {(path, role) for path, _line, role in head_trace}
         renamed_paths = {
             _path(change.previous_path): _path(change.path)
@@ -141,7 +162,7 @@ def classify_finding(
         base_nodes = {
             (renamed_paths.get(path, path), role) for path, _line, role in base_trace
         }
-        changed_nodes = head_nodes - base_nodes
+        changed_nodes = head_nodes ^ base_nodes
         if changed_trace or changed_nodes:
             return ClassificationResult(
                 FindingClassification.NEW,
