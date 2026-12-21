@@ -34,6 +34,9 @@ class IdeFinding(BaseModel):
     report_created_at: datetime
     # Page of the finding in the web interface, relative to the controller URL
     url: str
+    # Finding of another branch (or of a report without a branch) that a later scan of
+    # ``branch`` covered without finding it again: likely fixed there, still open until triaged
+    fixed_on_branch_at: datetime | None = None
 
 
 class IdeFindingsPage(BaseModel):
@@ -41,6 +44,8 @@ class IdeFindingsPage(BaseModel):
 
     project: str
     branch: str | None
+    # Branch ``branch`` was created from: the issues known on either branch are listed
+    base: str | None = None
     # What the branch filter did with the reports without a branch
     unbranched: UnbranchedReports
     file: str | None
@@ -62,3 +67,20 @@ class IdeScanRequest(BaseModel):
     # Threshold on top of the security policy of the project, as for the gate (None: the
     # findings to fix of its policy, else of the projects without a policy, else high)
     fail_on: Severity | None = None
+
+
+class IdeBranch(BaseModel):
+    """A branch of the reports of a project: the date and commit of its latest report (the
+    latest one with a commit), for an editor to find in its git history the branch it was
+    created from."""
+
+    branch: str
+    commit_sha: str | None
+    last_report_at: datetime
+
+
+class IdeBranches(BaseModel):
+    """The branches of the reports of a project, the latest report first."""
+
+    project: str
+    branches: list[IdeBranch]

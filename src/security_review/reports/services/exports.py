@@ -34,6 +34,7 @@ from .core import (
     _branch_filter,
     _current,
     _expiring_dismissal,
+    _lineage_filter,
     _status_is,
 )
 from .findings import list_project_findings, project_posture
@@ -399,6 +400,7 @@ def evaluate_gate(
     branch: str | None = None,
     review: tuple[str, Sequence[str]] | None = None,
     unbranched: UnbranchedReports = UnbranchedReports.EXCLUDE,
+    base_branch: str | None = None,
 ) -> dict:
     """Decide whether a project (or one report) passes a security gate.
 
@@ -423,6 +425,9 @@ def evaluate_gate(
             (see find_agent_review): without one, the gate fails whatever the findings.
         unbranched: What the branch filter does with the reports without a branch (whole
             project only, see _branch_filter).
+        base_branch: Branch ``branch`` was created from: the issues known on either branch
+            count, whatever the branch of their latest occurrence (whole project only, see
+            _lineage_filter).
 
     Raises:
         NotFoundError: If ``report_id`` does not exist.
@@ -445,7 +450,11 @@ def evaluate_gate(
             statement = statement.where(Finding.report_id == report_id)
         else:
             statement = statement.where(_current())
-        by_branch = _branch_filter(branch, unbranched)
+        by_branch = (
+            _lineage_filter(project, branch, base_branch, unbranched)
+            if base_branch and report_id is None
+            else _branch_filter(branch, unbranched)
+        )
         if by_branch is not None:
             statement = statement.where(by_branch)
         items = [_policy_item(row) for row in session.exec(statement).all()]

@@ -22,24 +22,39 @@ The answer carries `serverInfo` with the version of the client.
 
 ## What it offers
 
-- `textDocument/publishDiagnostics`: the open findings of the current branch and of the reports without a branch (source `secreview`; each message ends with `Report of branch <name>` or `Report without branch`),
+- `textDocument/publishDiagnostics`: the open findings of the current branch, of its base branch and of the reports without a branch (source `secreview`; each message ends with `Report of branch <name>`, followed by `(inherited)` for another branch, or `Report without branch`),
   the scan of the saved file (`secreview (scan)`) and the hidden text (`secreview (ai)`).
 - Commands (`workspace/executeCommand`): `secreview.refresh`, `secreview.scanFile`,
   `secreview.openFinding`, `secreview.signIn`, `secreview.signOut`.
-- Notification `secreview/status`: project, branch, branch shown, number of findings, number of open
-  findings of other branches left out (`hiddenFindings`), gate, authentication and last error, for the
-  status bar.
+- Notification `secreview/status`: project, branch, branch shown, base branch (`baseBranch`) and how
+  it was chosen (`baseSource`: `auto` or `setting`), number of findings, of inherited findings
+  (`inheritedFindings`), of those probably fixed on the branch (`fixedOnBranch`) and of open findings
+  of other branches left out (`hiddenFindings`), gate, authentication and last error, for the status
+  bar.
 - Request `secreview/storeSecret`: the server asks the editor to keep the refresh token in its vault.
 
 ## Which findings are shown
 
 - The current branch, with the reports saved **without a branch** (for example `scan-deps --save`
   without `--branch`): they count in the gate too, as in the pipeline.
-- A branch with no finding from a report of its own (a new feature branch) falls back to the
-  first `fallbackBranch` candidate that has reports of its own; if none has any, only the reports
-  without a branch remain.
-- On a detached HEAD (rebase in progress, tag checkout), the first `fallbackBranch` candidate with
-  reports of its own, else the reports without a branch alone; never every branch mixed.
+- **Plus the findings inherited from its base branch**, the branch it was created from, whether
+  the current branch already has reports of its own or not: a developer who works on a branch of
+  their own keeps seeing the issues of the code they started from. They are merged issue by
+  issue: an issue of the base branch reported again on a third branch is still shown, once.
+  They count in the gate of the editor, as they will count after the merge.
+- The base branch is the first `fallbackBranch` candidate that has reports. Without that setting
+  (the default), it is found in the git history among the branches of the reports
+  (`GET /api/v1/ide/branches`): the one whose latest report lacks the fewest commits of `HEAD`,
+  then the closest one. Git compares the commit of that report when the clone has it, else the
+  tip of `origin/<branch>`; a shallow clone may find none: set `fallbackBranch` then. With a
+  `ci` token, the default branch of the repository (`origin/HEAD`) when it has reports.
+- An inherited finding found by a scan (`scan-code`, `scan-deps`) whose file a later scan of the
+  current branch covered without finding it again is **probably fixed** on the branch: it is
+  shown as a hint (`Not found again by the scan of <branch>`), and the server counts it in
+  `fixedOnBranch`. It stays open, and in the gate, until a person triages it: propose it as
+  `fixed`.
+- On a detached HEAD (rebase in progress, tag checkout), the findings of the base branch, else the
+  reports without a branch alone; never every branch mixed.
 - The findings of other branches are not shown: their number is given by `hiddenFindings`, and the
   editor can show it next to the branch.
 

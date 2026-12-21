@@ -117,7 +117,7 @@ L'enveloppe transmet au serveur, dans `initializationOptions` :
 | `scanOnSave` | Scanner le fichier à l'enregistrement | `false` tant que le projet n'est pas confirmé |
 | `minSeverity` | Sévérité minimale affichée | `low` |
 | `refreshMinutes` | Intervalle de rafraîchissement des findings | `10` |
-| `fallbackBranch` | Branches séparées par des virgules, affichées quand la branche courante n'a aucun rapport qui lui soit propre (la première qui en a) | branche par défaut du dépôt (`git symbolic-ref refs/remotes/origin/HEAD`) |
+| `fallbackBranch` | Branches de base séparées par des virgules, dont la branche courante hérite les findings (la première qui a des rapports) | trouvée dans l'historique git parmi les branches des rapports (jeton `ci` : branche par défaut du dépôt, `git symbolic-ref refs/remotes/origin/HEAD`) |
 
 Le jeton n'est **jamais** une option LSP ni un argument de commande : l'enveloppe le passe dans
 la variable d'environnement `SECREVIEW_CI_TOKEN` au lancement du processus (voir
@@ -136,7 +136,7 @@ diagnostics (`textDocument/publishDiagnostics`) :
 | `code` | identifiant de la règle (`PY-012`, `OPENGREP:...`) |
 | `codeDescription.href` | `<controllerUrl>/ui/findings/<id>` (voir [Adresse d'un finding](#adresse-dun-finding)) |
 | `source` | `secreview` |
-| `message` | titre, CWE, recommandation, puis `Report of branch <nom>` ou `Report without branch`, plus `, commit abc1234` quand il est connu |
+| `message` | titre, CWE, recommandation, puis `Report of branch <nom>` (avec `(inherited)` pour une autre branche que la branche courante) ou `Report without branch`, plus `, commit abc1234` quand il est connu |
 
 **Branche courante** :
 
@@ -144,15 +144,27 @@ diagnostics (`textDocument/publishDiagnostics`) :
   (`workspace/didChangeWatchedFiles`) ;
 - les findings des rapports de cette branche sont affichés, avec ceux des rapports enregistrés
   sans branche (`scan-deps` ou `report` sans `--branch`, anciens rapports) : `unbranched=include` ;
-- une branche sans finding venant d'un rapport **qui lui soit propre** (branche de fonctionnalité
-  neuve ; les rapports sans branche ne comptent pas) se rabat sur `fallbackBranch` : le premier
-  candidat qui a des rapports qui lui sont propres est affiché, toujours avec les rapports sans
-  branche ; si aucun n'en a, la branche courante est affichée (donc seulement ses rapports sans
-  branche) ;
-- un HEAD détaché (rebase en cours, tag extrait) affiche le premier candidat de `fallbackBranch`
-  qui a des rapports qui lui sont propres, sinon les rapports sans branche seuls
-  (`unbranched=only`), jamais toutes les branches mélangées. La gate suit le même périmètre
-  (`unbranched=only` quand aucune branche n'est affichée) ;
+- les findings hérités de la **branche de base** (celle dont la branche courante est partie) sont
+  toujours ajoutés, que la branche courante ait des rapports qui lui soient propres ou non :
+  `base=<branche>` de `ide/findings` et `ide/gate`, qui garde les problèmes connus sur l'une ou
+  l'autre branche (par empreinte) quelle que soit la branche de leur dernière occurrence. Un
+  serveur Controller qui ne répond pas `base` (plus ancien), ou le SARIF du jeton `ci`, donne
+  chaque branche à part : le serveur fusionne les deux listes, chaque finding une fois ;
+- la branche de base est le premier candidat de `fallbackBranch` listé par
+  `GET /api/v1/ide/branches` ; sans cette option, la branche de cette liste (20 au plus, la plus
+  récemment analysée d'abord) dont le commit manque le moins de commits de `HEAD`
+  (`git rev-list --left-right --count <commit>...HEAD`), puis la plus proche, puis la plus
+  récemment analysée. Le commit est celui de son dernier rapport quand le clone l'a, sinon
+  `origin/<branche>` ou la branche locale. Le résultat est gardé tant que `HEAD` et la liste ne
+  changent pas. Avec le jeton `ci` (pas de liste), le premier candidat de `fallbackBranch` qui a
+  des rapports qui lui sont propres, sinon la branche par défaut du dépôt quand elle en a ;
+- un finding hérité d'un rapport de scan (`code-scan`, `dependency-scan`) dont un rapport plus
+  récent du même type sur la branche courante a scanné le fichier porte `fixed_on_branch_at` :
+  si le scan l'avait retrouvé, son occurrence l'aurait remplacé. Son diagnostic est un indice
+  (`Not found again by the scan of <branche> of <date>`) ; il reste ouvert et dans la gate ;
+- un HEAD détaché (rebase en cours, tag extrait) affiche la branche de base, sinon les rapports sans
+  branche seuls (`unbranched=only`), jamais toutes les branches mélangées. La gate suit le même
+  périmètre ;
 - chaque diagnostic nomme la branche de son propre rapport (ou « sans branche »).
 
 **Source v0** : `GET /api/v1/ci/sarif?project=...&branch=...`. Cette route donne déjà les
@@ -235,8 +247,12 @@ L'enveloppe compare cette version à sa version minimale.
 {
   "project": "security-review",
   "branch": "feat/ide-integration",
-  "shownBranch": "dev",
+  "shownBranch": "feat/ide-integration",
+  "baseBranch": "dev",
+  "baseSource": "auto",
   "findings": 12,
+  "inheritedFindings": 9,
+  "fixedOnBranch": 1,
   "hiddenFindings": 3,
   "gate": {"passed": false, "failOn": "high", "blocking": 2},
   "authenticated": true,
@@ -249,6 +265,11 @@ L'enveloppe compare cette version à sa version minimale.
 }
 ```
 
+`baseBranch` est la branche de base dont les findings sont hérités (`null` : aucune) et
+`baseSource` la façon dont elle a été choisie (`auto` : historique git ou branche par défaut,
+`setting` : `fallbackBranch`). `inheritedFindings` compte les diagnostics des rapports d'une autre
+branche que la branche courante (pas ceux sans branche), `fixedOnBranch` ceux d'entre eux qui
+portent `fixed_on_branch_at`.
 `hiddenFindings` compte les findings ouverts des autres branches écartés par le filtre de branche (`other_branches` de `ide/findings`) ; il vaut `null` avec le jeton `ci` (route SARIF) ou un serveur Controller plus ancien. `gate` vaut `null` quand il n'a pas pu être lu ; `error` est un message court, sans jeton ni
 URL avec identifiants. L'enveloppe l'affiche dans la barre d'état. `codebaseReview` indique si
 une [revue de tout le dépôt](../usage/projects.md#revue-complete-du-code) est due (`reasons` :
@@ -269,15 +290,19 @@ rafraîchissement, pour une vue de l'enveloppe. Du plus grave au moins grave, 50
   "project": "security-review",
   "branch": "feat/x",
   "shownBranch": "feat/x",
+  "baseBranch": "dev",
   "findings": [
     {"id": 42, "title": "Vulnerable lodash 4.17.20", "severity": "critical", "category": "dependency",
-     "ruleId": "GHSA-xxxx", "file": "web/package-lock.json", "line": 1, "branch": "feat/x",
+     "ruleId": "GHSA-xxxx", "file": "web/package-lock.json", "line": 1, "branch": "dev",
+     "inherited": true, "fixedOnBranchAt": null,
      "uri": "file:///work/web/package-lock.json", "url": "https://sr.example.com/ui/findings/42"}
   ]
 }
 ```
 
-`branch` est la branche du rapport du finding, `null` pour un rapport sans branche. `uri` vaut `null` quand le fichier manque en local ; `url` est la page du finding, `null` sans
+`branch` est la branche du rapport du finding, `null` pour un rapport sans branche ;
+`inherited` indique que c'est une autre branche que la branche courante, et `fixedOnBranchAt`
+donne la date du scan de la branche courante qui ne l'a plus trouvé. `uri` vaut `null` quand le fichier manque en local ; `url` est la page du finding, `null` sans
 URL du Controller ou sans identifiant de finding. Avant le premier rafraîchissement, `findings`
 est vide. Chaque finding porte aussi son explication, `null` quand elle est inconnue :
 `description` (pourquoi c'est un problème), `evidence` (l'extrait, secrets masqués),
@@ -486,7 +511,7 @@ du serveur Controller ; M2 et M3 aucun.
 | Question | Décision |
 |---|---|
 | Un fichier ou un paquet pour le client | Un petit paquet, avec des imports relatifs (voir [Structure du client](#structure-du-client-un-petit-paquet)) |
-| Findings affichés | Ceux de la branche courante, avec repli sur `fallbackBranch` |
+| Findings affichés | Ceux de la branche courante, avec ceux hérités de sa branche de base (historique git ou `fallbackBranch`) |
 | Adresse d'un finding | Oui : `/ui/findings/<id>` (voir [Adresse d'un finding](#adresse-dun-finding)) |
 | Client LSP d'IntelliJ | LSP4IJ, qui fonctionne avec les éditions Community et Ultimate |
 | Gate du projet | Dans la notification `secreview/status`, dès M1 (ancien M5) |
