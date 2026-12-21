@@ -372,19 +372,17 @@ def test_interfile_taint_evidence_classifies_a_changed_middle_file(tmp_path, mon
     rules.mkdir()
     (rules / "interfile-test.yaml").write_text(
         "rules:\n"
-        "  - id: interfile.sql-test\n"
-        "    message: Request data reaches a SQL query\n"
+        "  - id: interfile.input-to-system\n"
+        "    mode: taint\n"
+        "    pattern-sources:\n"
+        "      - pattern: input()\n"
+        "    pattern-sinks:\n"
+        "      - pattern: os.system(...)\n"
+        "    message: Input reaches an operating system command\n"
         "    languages: [python]\n"
         "    severity: ERROR\n"
-        "    mode: taint\n"
         "    options:\n"
-        "      taint_interfile: true\n"
-        "    pattern-sources:\n"
-        "      - pattern: request.args.get(...)\n"
-        "    pattern-sinks:\n"
-        "      - patterns:\n"
-        "          - pattern: cursor.execute($QUERY)\n"
-        "          - focus-metavariable: $QUERY\n",
+        "      taint_interfile: true\n",
         encoding="utf-8",
     )
     settings = SimpleNamespace(
@@ -415,49 +413,43 @@ def test_interfile_taint_evidence_classifies_a_changed_middle_file(tmp_path, mon
 
     def scan(intermediate: str) -> dict:
         files = [
+            ("a.py", "from b import step_b\nstep_b(input())\n"),
             (
-                "views.py",
-                "from flask import request\n"
-                "from service import prepare\n"
-                "def users():\n"
-                "    return prepare(request.args.get('name'))\n",
-            ),
-            (
-                "service.py",
-                "from db import execute\n"
-                "def prepare(value):\n"
+                "b.py",
+                "from c import sink_it\n"
+                "def step_b(value):\n"
                 f"    intermediate = {intermediate}\n"
-                "    return execute(intermediate)\n",
+                "    return sink_it(intermediate)\n",
             ),
             (
-                "db.py",
-                "def execute(value):\n"
-                '    cursor.execute("SELECT * FROM users WHERE name = \'" + value + "\'")\n',
+                "c.py",
+                "import os\n"
+                "def sink_it(command):\n"
+                "    os.system(command)\n",
             ),
         ]
         result = opengrep.scan_files(files, rules_dir=rules)
-        assert "db.py" in result, "OpenGrep did not follow the taint path across all modules"
-        assert len(result["db.py"]) == 1
-        evidence = result["db.py"][0].get("analysis_evidence")
-        assert evidence is not None, "OpenGrep did not return a persisted dataflow trace"
-        return {"finding": result["db.py"][0], "evidence": evidence}
+        assert "c.py" in result, "OpenGrep did not follow the taint path across all modules"
+        assert len(result["c.py"]) == 1
+        evidence = result["c.py"][0].get("analysis_evidence")
+        assert evidence is not None, "OpenGrep did not return a dataflow trace"
+        return {"finding": result["c.py"][0], "evidence": evidence}
 
-    base = scan("value")
-    head = scan("value.strip()")
+    base = scan("value + 'x'")
+    head = scan("value + 'y'")
 
     trace = head["evidence"]["trace"]
-    assert any(node["path"] == "views.py" and node["role"] == "source" for node in trace)
-    assert any(node["path"] == "service.py" and node["role"] == "intermediate" for node in trace)
-    assert any(node["path"] == "db.py" and node["role"] == "sink" for node in trace)
+    assert any(node["path"] == "a.py" and node["role"] == "source" for node in trace)
+    assert any(node["path"] == "b.py" and node["role"] == "intermediate" for node in trace)
+    assert any(node["path"] == "c.py" and node["role"] == "sink" for node in trace)
 
     result = classify_finding(
-        FindingSnapshot("same-finding", "db.py", head["finding"]["line"], head["evidence"]),
-        [FindingSnapshot("same-finding", "db.py", base["finding"]["line"], base["evidence"])],
-        [ChangedRange("service.py", 3, 3)],
+        FindingSnapshot("same-finding", "c.py", head["finding"]["line"], head["evidence"]),
+        [FindingSnapshot("same-finding", "c.py", base["finding"]["line"], base["evidence"])],
+        [ChangedRange("b.py", 3, 3)],
     )
     assert result.classification == FindingClassification.NEW
     assert result.method == "taint_path"
-
 
 def test_the_controller_scans_with_a_copy_of_the_rules_of_the_database(
     opengrep_rules_dir, monkeypatch
