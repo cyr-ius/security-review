@@ -1,5 +1,18 @@
 # Changelog
 
+## [14.9.0](https://github.com/cyr-ius/security-review/compare/v14.8.0...v14.9.0) (2026-12-21)
+
+
+### Features
+
+* **ide:** inherit the findings of the base branch in the editor ([b8c1830](https://github.com/cyr-ius/security-review/commit/b8c1830d5e7e51da81c46a5841255258fce5f244))
+* **ide:** show the reports without a branch next to the current branch ([51e5c45](https://github.com/cyr-ius/security-review/commit/51e5c45624545cf416e462c58abe3cdc49d414f1))
+
+
+### Bug Fixes
+
+* **ui:** leave room below the last labels of the activity diagram ([aa38cb3](https://github.com/cyr-ius/security-review/commit/aa38cb3b7d50b64972ae44908d306334b8cee855))
+
 ## [14.8.0](https://github.com/cyr-ius/security-review/compare/v14.7.0...v14.8.0) (2026-12-21)
 
 
