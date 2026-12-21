@@ -135,8 +135,8 @@ The gate evaluates two independent scopes and combines their verdicts:
 - **Overall Code**: every open finding in the current branch snapshot, including existing findings.
 
 The final branch gate passes only when both scopes pass. The previous commit is deliberately used
-as a deterministic first-parent baseline; this initial mode does not implement a configurable
-reference branch or a time-based New Code period. Missing baseline snapshots fail closed.
+as its default baseline; pass `--base-branch main` to use an explicit reference branch instead.
+Time-based New Code periods are not implemented yet. Missing baseline snapshots fail closed.
 
 ## Requiring an agent review
 
