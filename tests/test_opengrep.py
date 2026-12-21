@@ -353,6 +353,9 @@ def test_scan_files_reports_the_rule_id_without_the_rules_directory(tmp_path, mo
     assert [(f["rule_id"], f["line"]) for f in found["db.py"]] == [
         ("OPENGREP:secreview.python.taint-sql", 2)
     ]
+    trace = found["db.py"][0]["analysis_evidence"]["trace"]
+    assert any(node["path"] == "views.py" and node["role"] == "source" for node in trace)
+    assert any(node["path"] == "db.py" and node["role"] == "sink" for node in trace)
 
 
 def test_the_controller_scans_with_a_copy_of_the_rules_of_the_database(
