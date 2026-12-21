@@ -19,6 +19,21 @@ class ChangedRangeInput(BaseModel):
     old_start_line: int | None = Field(default=None, ge=1)
     old_end_line: int | None = Field(default=None, ge=1)
 
+    @field_validator("path", "previous_path")
+    @classmethod
+    def validate_repository_path(cls, value: str | None) -> str | None:
+        """Reject absolute paths and traversal outside the checked-out repository."""
+        if value is None:
+            return None
+        normalized = value.replace("\\\\", "/")
+        if (
+            normalized.startswith("/")
+            or normalized.split("/", maxsplit=1)[0].endswith(":")
+            or any(part in ("", ".", "..") for part in normalized.split("/"))
+        ):
+            raise ValueError("Changed paths must be normalized repository-relative paths")
+        return normalized
+
     @field_validator("end_line")
     @classmethod
     def validate_head_range(cls, value: int | None, info):
