@@ -94,6 +94,35 @@ security-review-ci gate --project portal --new-only
 - `--base-branch` exige `--new-only`, et `--report-id` ne se combine ni avec `--branch` ni avec
   `--new-only` (code `2`).
 
+### Classification par preuves de taint inter-fichiers
+
+`--new-only` historique compare les empreintes des findings. Pour tenir compte d'un chemin
+source→sink qui traverse plusieurs fichiers, `--diff-aware` compare les analyses complètes des
+deux commits et les localisations `source`, `intermediate` et `sink` enregistrées par OpenGrep :
+
+```bash
+# Chaque pipeline de branche doit d'abord enregistrer son scan complet
+security-review-ci scan-codebase . --project portal --save
+# Dans le pipeline de pull request
+security-review-ci gate --project portal --new-only --diff-aware
+```
+
+- Le serveur doit disposer d'un rapport `scan-codebase --save` complet pour le commit exact de
+  base et celui de la tête. Les rapports partiels, absents ou avec des fichiers ignorés ne sont
+  pas considérés comme des preuves suffisantes.
+- Une modification d'un nœud du chemin de taint, y compris dans un fichier intermédiaire
+  différent du fichier du finding, classe le finding comme nouveau.
+- Un chemin inchangé et comparable est existant. Si les preuves manquent ou ne permettent pas
+  de trancher, le résultat est indéterminé et bloque la gate : il n'est jamais assimilé à un
+  finding historique.
+- Le client résout la branche cible localement, depuis `origin`, puis peut la récupérer si le
+  checkout ne l'a pas ; l'agent CI doit donc avoir accès au remote `origin`.
+- Cette option ne modifie pas le comportement historique de `gate --new-only` sans
+  `--diff-aware`.
+
+Voir aussi [Analyse du code complet](analysis/scan-codebase.md) et
+[la documentation du client CI/CD](../advanced/architecture/ci.md).
+
 ## Exiger une revue de l'agent
 
 Les [instructions du serveur MCP](../advanced/architecture/mcp-server.md#prompts-outils-et-ressources)
