@@ -415,16 +415,12 @@
           <code>{{ evaluation.base_commit }}</code> → <code>{{ evaluation.head_commit }}</code>
         </p>
         @if (!evaluation.base_complete || !evaluation.head_complete) {
-          <p class="alert alert-warning py-2 mb-2">
-            {{ 'report.newCode.incomplete' | t }}
-          </p>
+          <p class="alert alert-warning py-2 mb-2">{{ 'report.newCode.incomplete' | t }}</p>
         }
         @if (evaluation.violations.length) {
           <details class="mb-2">
             <summary>{{ 'report.newCode.violations' | t }}</summary>
-            <pre class="small mt-2 mb-0">
-              {{ evaluation.violations | json }}
-            </pre>
+            <pre class="small mt-2 mb-0">{{ evaluation.violations | json }}</pre>
           </details>
         }
         @if (evaluation.changed_ranges.length) {
