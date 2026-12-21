@@ -199,3 +199,31 @@ def test_removed_intermediate_taint_step_is_detected():
         ],
     )
     assert result.classification == FindingClassification.NEW
+
+
+def test_analysis_evidence_survives_report_persistence():
+    from security_review.reports import services
+    from security_review.storage.models import FindingCreate, Severity
+
+    evidence = {
+        "schema_version": 1,
+        "engine": "opengrep",
+        "trace": [
+            {"path": "app/web.py", "line": 10, "role": "source"},
+            {"path": "app/db.py", "line": 24, "role": "sink"},
+        ],
+    }
+    saved = services.save_report(
+        "taint-evidence",
+        "Whole-codebase scan",
+        [
+            FindingCreate(
+                title="SQL injection",
+                severity=Severity.HIGH,
+                description="Untrusted data reaches a SQL query.",
+                analysis_evidence=evidence,
+            )
+        ],
+    )
+    report = services.get_report(saved["report_id"])
+    assert report.findings[0].analysis_evidence == evidence
