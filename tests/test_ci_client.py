@@ -205,6 +205,7 @@ def test_diff_aware_gate_classifies_changed_taint_path(controller, ci_token):
 
 def test_diff_aware_context_uses_remote_tracking_base_branch(tmp_path, monkeypatch):
     """The CLI resolves the target from origin when checkout has no local target branch."""
+
     def git(*args: str) -> None:
         subprocess.run(["git", *args], cwd=tmp_path, check=True, capture_output=True)
 
