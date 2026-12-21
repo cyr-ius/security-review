@@ -94,8 +94,11 @@ security-review-ci gate --project portal --new-only
 ### Classification with cross-file taint evidence
 
 The existing `--new-only` mode compares finding fingerprints. To account for a source-to-sink
-path crossing multiple files, `--diff-aware` compares complete analyses of both commits and
-the `source`, `intermediate` and `sink` locations recorded by OpenGrep:
+path crossing multiple files, `--diff-aware` compares complete analyses of the exact merge-base
+and head commits and the `source`, `intermediate` and `sink` locations recorded by OpenGrep. A
+report for the latest target-branch tip is not sufficient unless it is the exact merge-base
+commit. See the [diff-aware pipeline setup](../advanced/architecture/ci.md#diff-aware-new-code-gate)
+for the required base and head snapshots:
 
 ```bash
 # Each branch pipeline must first store its complete scan
@@ -104,8 +107,9 @@ security-review-ci scan-codebase . --project portal --save
 security-review-ci gate --project portal --new-only --diff-aware
 ```
 
-- The Controller must have a complete `scan-codebase --save` report for the exact base commit
-  and head commit. Missing, partial or skipped-file reports are not sufficient evidence.
+- The Controller must have a complete `scan-codebase --save` report for the exact merge-base commit
+  and the checked-out head commit, with the corresponding branch and commit metadata. Missing,
+  partial or skipped-file reports are not sufficient evidence.
 - A changed taint-path node, including an intermediate node in a file different from the
   finding's file, classifies the finding as new.
 - A comparable unchanged path is existing. Missing or inconclusive evidence is indeterminate
