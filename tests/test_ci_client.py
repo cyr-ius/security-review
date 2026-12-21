@@ -237,7 +237,7 @@ def test_diff_aware_context_rejects_missing_base_branch(tmp_path, monkeypatch):
     """An unavailable target branch must not silently fall back to a fingerprint gate."""
     subprocess.run(["git", "init"], cwd=tmp_path, check=True, capture_output=True)
     monkeypatch.chdir(tmp_path)
-    with pytest.raises(ValueError, match="Cannot calculate"):
+    with pytest.raises(ValueError, match="Cannot resolve base branch"):
         ci_client.diff_aware_context("missing-target")
 
 
