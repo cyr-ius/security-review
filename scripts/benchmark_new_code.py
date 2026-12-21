@@ -69,9 +69,7 @@ def benchmark_classification(base_count: int, head_count: int, iterations: int) 
         "head_findings": head_count,
         "single_finding_api": individual_timing,
         "batch_api": batch_timing,
-        "speedup": round(
-            individual_timing["median_ms"] / batch_timing["median_ms"], 2
-        )
+        "speedup": round(individual_timing["median_ms"] / batch_timing["median_ms"], 2)
         if batch_timing["median_ms"]
         else None,
         "equivalent_results": True,
@@ -148,9 +146,7 @@ def benchmark_snapshot_lookup(report_count: int, iterations: int) -> dict[str, A
         },
         "without_composite_index": without_index,
         "with_composite_index": with_index,
-        "speedup": round(
-            without_index["median_ms"] / with_index["median_ms"], 2
-        )
+        "speedup": round(without_index["median_ms"] / with_index["median_ms"], 2)
         if with_index["median_ms"]
         else None,
         "equivalent_result": True,
