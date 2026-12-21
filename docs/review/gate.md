@@ -122,6 +122,22 @@ security-review-ci gate --project portal --new-only --diff-aware
 See also [Whole codebase analysis](analysis/scan-codebase.md) and the
 [CI/CD pipeline client documentation](../advanced/architecture/ci.md).
 
+
+### Standalone branch gate: New Code and Overall Code
+
+For a standalone branch (not a pull request), use `gate --new-only --diff-aware --branch-mode`.
+The previous commit (`HEAD^`) is the New Code baseline and must have a complete saved
+`scan-codebase` snapshot on the same branch. The current head must also have a complete snapshot.
+The gate evaluates two independent scopes and combines their verdicts:
+
+- **New Code**: findings introduced since the previous commit, using the same fail-closed
+  classification as pull requests.
+- **Overall Code**: every open finding in the current branch snapshot, including existing findings.
+
+The final branch gate passes only when both scopes pass. The previous commit is deliberately used
+as a deterministic first-parent baseline; this initial mode does not implement a configurable
+reference branch or a time-based New Code period. Missing baseline snapshots fail closed.
+
 ## Requiring an agent review
 
 The [instructions of the MCP server](../advanced/architecture/mcp-server.md#prompts-tools-and-resources)
