@@ -25,7 +25,10 @@ from ..auth import scan_tickets
 from ..deps import depscan
 from ..engines.opengrep import OpenGrepBusyError, OpenGrepError
 from ..reports import services, trends
-from ..reports.services.diff_gate import evaluate_diff_aware_gate, save_diff_aware_evaluation
+from ..reports.services.diff_gate import (
+    evaluate_diff_aware_gate,
+    save_diff_aware_evaluation,
+)
 from ..rules import codescan
 from ..storage import server_instances
 from ..storage.models import MAX_BRANCH_CHARS, Severity, UnbranchedReports
