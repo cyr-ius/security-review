@@ -319,7 +319,7 @@ export class ReportDetailComponent {
     } else if (key === 'status') {
       this.statusFilter.set(knownValues(values, FINDING_STATUS_FILTERS));
     } else if (key === 'newCode') {
-      this.newCodeFilter.set(knownValues(values, ['new', 'existing', 'indeterminate']));
+      this.newCodeFilter.set(knownValues(values, ['new', 'existing', 'indeterminate'] as const));
     }
   }
 
