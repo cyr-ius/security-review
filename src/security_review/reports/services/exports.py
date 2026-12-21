@@ -35,6 +35,7 @@ from .core import (
     _current,
     _expiring_dismissal,
     _lineage_filter,
+    _new_code_filter,
     _status_is,
 )
 from .findings import list_project_findings, project_posture
@@ -401,6 +402,7 @@ def evaluate_gate(
     review: tuple[str, Sequence[str]] | None = None,
     unbranched: UnbranchedReports = UnbranchedReports.EXCLUDE,
     base_branch: str | None = None,
+    new_since: str | None = None,
 ) -> dict:
     """Decide whether a project (or one report) passes a security gate.
 
@@ -428,11 +430,17 @@ def evaluate_gate(
         base_branch: Branch ``branch`` was created from: the issues known on either branch
             count, whatever the branch of their latest occurrence (whole project only, see
             _lineage_filter).
+        new_since: Target branch of a pull request on ``branch``: only the issues the
+            change brings count, those reported on ``branch`` but on neither ``new_since``
+            nor a report without a branch (whole project only, see _new_code_filter).
 
     Raises:
         NotFoundError: If ``report_id`` does not exist.
-        ValueError: If the report belongs to another project, or ``review`` is invalid.
+        ValueError: If the report belongs to another project, ``review`` is invalid, or
+            ``new_since`` is given without ``branch`` or with ``report_id``.
     """
+    if new_since is not None and (not branch or report_id is not None):
+        raise ValueError("Judging the new findings needs a branch and the whole project")
     project = normalize_project(project)
     review_report_id = find_agent_review(project, *review) if review is not None else None
     now = utcnow()
@@ -450,11 +458,12 @@ def evaluate_gate(
             statement = statement.where(Finding.report_id == report_id)
         else:
             statement = statement.where(_current())
-        by_branch = (
-            _lineage_filter(project, branch, base_branch, unbranched)
-            if base_branch and report_id is None
-            else _branch_filter(branch, unbranched)
-        )
+        if new_since is not None and branch:
+            by_branch = _new_code_filter(project, branch, new_since)
+        elif base_branch and report_id is None:
+            by_branch = _lineage_filter(project, branch, base_branch, unbranched)
+        else:
+            by_branch = _branch_filter(branch, unbranched)
         if by_branch is not None:
             statement = statement.where(by_branch)
         items = [_policy_item(row) for row in session.exec(statement).all()]
@@ -483,6 +492,8 @@ def evaluate_gate(
     return {
         "project": project,
         "report_id": report_id,
+        "branch": branch,
+        "new_since": new_since,
         "fail_on": fail_on.value if fail_on is not None else None,
         "policy": reference,
         "passed": not blocking and (review is None or review_report_id is not None),

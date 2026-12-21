@@ -11,8 +11,13 @@ security-review-ci gate --project portal
 # code de sortie : 0 = passe, 1 = bloqué, 2 = erreur (projet/rapport introuvable, hors du jeton,
 # serveur Controller injoignable, jeton refusé)
 # options : --report-id N pour ne juger qu'un rapport, --fail-on SEV pour ajouter un seuil,
-# --require-review pour exiger aussi une revue de l'agent sur la modification (voir plus bas)
+# --require-review pour exiger aussi une revue de l'agent sur la modification (voir plus bas),
+# --new-only pour ne juger que ce qu'apporte une pull request (voir plus bas)
 ```
+
+Par défaut, la gate juge **tout le projet** : les findings ouverts de tous ses rapports, quelle
+que soit leur branche. `--branch B` ne juge que les rapports de la branche `B` et ceux sans
+branche.
 
 La gate applique la [politique de sécurité](policies.md) du projet (la sienne, sinon la politique
 par défaut). `--fail-on` est facultatif : s'il est donné, il s'applique **en plus** de la politique
@@ -26,7 +31,8 @@ s'applique alors que s'il est plus strict.
 ## Réponse de la gate
 
 La réponse (`GET /api/v1/ci/gate`, `GET /api/v1/ide/gate`, outil `check_project_gate`) contient
-`passed`, `fail_on` (null s'il n'est pas donné), `policy` (`{id, name}`, ou null sans politique),
+`passed`, `branch` et `new_since` (la branche jugée et la cible de la
+[pull request](#juger-une-pull-request-nouveaux-findings-seulement), null s'ils ne sont pas donnés), `fail_on` (null s'il n'est pas donné), `policy` (`{id, name}`, ou null sans politique),
 `review_required` et `review_report_id` ([revue de l'agent](#exiger-une-revue-de-lagent))
 et `violations` : une entrée par règle enfreinte, avec `rule` (`fail_on`, `max_open`, `max_age`,
 `blocked_category`, `blocked_cwe` ou `blocked_rule`), `dimension` (`code`, `dependencies` ou
@@ -57,6 +63,36 @@ décision est reprise sur le même problème signalé par un rapport ultérieur
 suivant ne bloque pas sur un risque accepté, pas plus que le code de sortie de `scan-code` et
 `scan-deps`, avec ou sans `--save`, jusqu'à l'expiration de la décision (voir le
 [pipeline type](../advanced/architecture/ci.md#pipeline-type)).
+
+## Juger une pull request (nouveaux findings seulement)
+
+Comme le *nouveau code* d'autres analyseurs, `--new-only` ne fait échouer la gate d'une pull
+request que sur les findings **qu'apporte la pull request** : un problème déjà signalé sur la
+branche cible ne la bloque pas, quel que soit son statut sur celle-ci.
+
+```bash
+security-review-ci scan-code . --project portal --save
+security-review-ci gate --project portal --new-only
+```
+
+- La branche est `--branch`, sinon la branche source de la pull request lue dans les variables
+  de la CI/CD (comme pour `scan-code`), sinon la branche extraite par git.
+- La cible est `--base-branch`, sinon lue dans les variables de la pull request :
+  `GITHUB_BASE_REF`, `CI_MERGE_REQUEST_TARGET_BRANCH_NAME`, `CHANGE_TARGET` (Jenkins),
+  `SYSTEM_PULLREQUEST_TARGETBRANCH` (Azure Pipelines), `BITBUCKET_PR_DESTINATION_BRANCH`.
+  La commande indique sur la sortie d'erreur où elle a lu chacune.
+- Un finding est nouveau quand un rapport de la branche contient son problème et qu'aucun
+  rapport de la branche cible ni rapport sans branche ne le contient (les problèmes sont
+  comparés par leur empreinte, voir
+  [finding signalé de nouveau](../usage/triage.md#finding-signale-de-nouveau)). La politique et
+  `--fail-on` ne s'appliquent alors qu'à ces findings.
+- Sans cible (un pipeline qui construit une branche, pas une pull request) ou sur la cible
+  elle-même, la gate juge toute la branche, comme `--branch` : la même commande convient à tous
+  les pipelines.
+- La branche cible doit avoir ses propres rapports (un `scan-code --save` dans son pipeline) :
+  sinon, tous les findings de la pull request comptent comme nouveaux.
+- `--base-branch` exige `--new-only`, et `--report-id` ne se combine ni avec `--branch` ni avec
+  `--new-only` (code `2`).
 
 ## Exiger une revue de l'agent
 

@@ -340,6 +340,10 @@ class GateResult(BaseModel):
 
     project: str
     report_id: int | None
+    # Branch whose reports were judged (None: the whole project)
+    branch: str | None = None
+    # Target branch of the pull request: only the findings new against it counted (new_only)
+    new_since: str | None = None
     # Threshold applied on top of the policy (None: the policy alone)
     fail_on: Severity | None
     # Policy that judged the gate (None: none, the threshold alone)

@@ -46,7 +46,7 @@ import sys
 import time
 import urllib.error
 import urllib.request
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path, PurePosixPath
 from urllib.parse import urlencode, urlsplit
 
@@ -92,6 +92,16 @@ BRANCH_VARIABLES = (
     "BUILD_SOURCEBRANCH",  # Azure Pipelines (refs/heads/<branch>)
     "BRANCH_NAME",  # Jenkins multibranch
     "CIRCLE_BRANCH",  # CircleCI
+)
+
+# Target branch variables of a pull request, read by gate --new-only when --base-branch is not
+# given (a pipeline that builds no pull request has none: the whole branch is judged then)
+BASE_BRANCH_VARIABLES = (
+    "GITHUB_BASE_REF",  # GitHub Actions
+    "CI_MERGE_REQUEST_TARGET_BRANCH_NAME",  # GitLab CI
+    "CHANGE_TARGET",  # Jenkins multibranch
+    "SYSTEM_PULLREQUEST_TARGETBRANCH",  # Azure Pipelines (refs/heads/<branch>)
+    "BITBUCKET_PR_DESTINATION_BRANCH",  # Bitbucket Pipelines
 )
 
 # Explanation added to the refusals of the controller
@@ -1210,6 +1220,22 @@ def _parser() -> argparse.ArgumentParser:
         help="commits of the change and its base, separated by spaces, commas or new lines "
         "(with --require-review), for example the output of git rev-list",
     )
+    gate.add_argument(
+        "--branch",
+        help="judge the reports of this branch and those without a branch "
+        "(default: the whole project; with --new-only: read from CI/CD variables or git)",
+    )
+    gate.add_argument(
+        "--new-only",
+        action="store_true",
+        help="fail only on the findings the branch brings against --base-branch, as a pull "
+        "request gate (without a base branch: the whole branch is judged)",
+    )
+    gate.add_argument(
+        "--base-branch",
+        help="target branch of the pull request, with --new-only "
+        "(default: read from the CI/CD pull request variables)",
+    )
     exporter = commands.add_parser(
         "sarif", parents=[common], help="download the findings as a SARIF 2.1.0 log"
     )
@@ -1348,11 +1374,14 @@ def _read_token(from_stdin: bool) -> str:
     return token.strip()
 
 
-def detect_branch(environ: Mapping[str, str] | None = None) -> tuple[str, str] | None:
-    """Branch of the pipeline and the variable it was read from (see BRANCH_VARIABLES), or
-    None when no CI/CD variable names one."""
+def detect_branch(
+    environ: Mapping[str, str] | None = None, variables: Sequence[str] = BRANCH_VARIABLES
+) -> tuple[str, str] | None:
+    """Branch of the pipeline and the variable it was read from (see BRANCH_VARIABLES, or
+    BASE_BRANCH_VARIABLES for the target of a pull request), or None when no CI/CD variable
+    names one."""
     environ = os.environ if environ is None else environ
-    for name in BRANCH_VARIABLES:
+    for name in variables:
         value = environ.get(name, "").strip()
         if value.startswith("refs/"):
             value = value.removeprefix("refs/heads/") if value.startswith("refs/heads/") else ""
@@ -1382,6 +1411,42 @@ def _default_branch(args: argparse.Namespace) -> None:
             _clean(f"note: --branch not given, branch {detected[0]} read from {detected[1]}"),
             file=sys.stderr,
         )
+
+
+def _gate_branches(args: argparse.Namespace) -> dict[str, str | bool]:
+    """Branch parameters of the gate: ``--branch`` alone, or with --new-only the branch and the
+    target of the pull request, read from the CI/CD variables (and git for the branch) when not
+    given. Without a target, or on the target itself, the whole branch is judged.
+
+    Raises:
+        ValueError: If the options do not go together, or --new-only finds no branch.
+    """
+    if args.base_branch and not args.new_only:
+        raise ValueError("--base-branch needs --new-only")
+    if args.report_id is not None and (args.branch or args.new_only):
+        raise ValueError("--report-id judges one report: no --branch nor --new-only")
+    if not args.new_only:
+        return {"branch": args.branch} if (args.branch or "").strip() else {}
+    _default_branch(args)
+    branch = (args.branch or "").strip()
+    if not branch:
+        raise ValueError("--new-only needs --branch (or a CI/CD branch variable, or git)")
+    base = (args.base_branch or "").strip()
+    if not base:
+        detected = detect_branch(variables=BASE_BRANCH_VARIABLES)
+        if detected is not None:
+            base = detected[0]
+            print(
+                _clean(f"note: --base-branch not given, branch {base} read from {detected[1]}"),
+                file=sys.stderr,
+            )
+    if not base or base == branch:
+        print(
+            _clean(f"note: no pull request target: the whole branch {branch} is judged"),
+            file=sys.stderr,
+        )
+        return {"branch": branch}
+    return {"branch": branch, "base_branch": base, "new_only": True}
 
 
 def _report_fields(args: argparse.Namespace) -> dict:
@@ -1582,6 +1647,7 @@ def main(argv: list[str] | None = None, fetch: Fetch | None = None) -> int:
                 "fail_on": args.fail_on,
                 "report_id": args.report_id,
                 **_review_params(args),
+                **_gate_branches(args),
             }
         elif args.command == "sarif":
             params = {

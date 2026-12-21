@@ -162,6 +162,32 @@ def _lineage_filter(
     return or_(condition, without) if unbranched == UnbranchedReports.INCLUDE else condition
 
 
+def _new_code_filter(project: str, branch: str, base_branch: str) -> ColumnElement[bool]:
+    """SQL condition: the findings of the issues a change brings, for a pull request gate.
+
+    An issue is new when a report of ``branch`` holds it and no report of ``base_branch`` (the
+    target of the pull request) nor report without a branch (shown on every branch) does. The
+    occurrences are compared by fingerprint, so that the current occurrence of an issue counts
+    whatever its branch; a finding without a fingerprint (stored before fingerprints) is new
+    when its own report is of ``branch``.
+    """
+
+    def fingerprints(where: ColumnElement[bool]):
+        return (
+            select(Finding.fingerprint)
+            .join(SecurityReport, col(SecurityReport.id) == col(Finding.report_id))
+            .where(SecurityReport.project == project, where, col(Finding.fingerprint).is_not(None))
+        )
+
+    without = or_(col(SecurityReport.branch).is_(None), SecurityReport.branch == "")
+    on_branch = fingerprints(SecurityReport.branch == branch)
+    known = fingerprints(or_(SecurityReport.branch == base_branch, without))
+    return or_(
+        and_(col(Finding.fingerprint).in_(on_branch), col(Finding.fingerprint).not_in(known)),
+        and_(col(Finding.fingerprint).is_(None), SecurityReport.branch == branch),
+    )
+
+
 def _check_current(finding: Finding) -> None:
     """Refuse to act on a finding replaced by a later occurrence of the same issue.
 

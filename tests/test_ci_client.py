@@ -131,6 +131,38 @@ def test_gate_can_require_an_agent_review(controller, ci_token, monkeypatch, cap
     assert run(controller, monkeypatch, argv[:4], ci_token) == 2
 
 
+def test_gate_new_only_judges_what_the_pull_request_brings(
+    controller, ci_token, monkeypatch, capsys
+):
+    """The branches come from the variables of the pull request; the high finding of the
+    fixture has no branch, so it is known everywhere and only a finding of feat/x blocks."""
+    monkeypatch.setenv("GITHUB_HEAD_REF", "feat/x")
+    monkeypatch.setenv("GITHUB_BASE_REF", "main")
+    argv = ["gate", "--project", "shop-api", "--new-only"]
+    assert run(controller, monkeypatch, argv, ci_token) == 0
+    captured = capsys.readouterr()
+    assert (json.loads(captured.out)["new_since"], "read from GITHUB_BASE_REF" in captured.err) == (
+        "main",
+        True,
+    )
+
+    new = FindingCreate(title="New issue", severity=Severity.HIGH, description="Brought by PR")
+    services.save_report("shop-api", "Pull request", [new], branch="feat/x")
+    assert run(controller, monkeypatch, argv, ci_token) == 1
+    assert json.loads(capsys.readouterr().out)["blocking_findings"] == 1
+
+    # Not a pull request: the whole branch is judged (here with the report without a branch)
+    monkeypatch.delenv("GITHUB_BASE_REF")
+    assert run(controller, monkeypatch, argv, ci_token) == 1
+    captured = capsys.readouterr()
+    assert json.loads(captured.out)["new_since"] is None
+    assert "whole branch feat/x" in captured.err
+
+    # Usage error: --base-branch goes with --new-only
+    argv = ["gate", "--project", "shop-api", "--base-branch", "main"]
+    assert run(controller, monkeypatch, argv, ci_token) == 2
+
+
 def test_sarif_is_written_to_a_file(controller, ci_token, monkeypatch, capsys, tmp_path):
     output = tmp_path / "findings.sarif"
     argv = ["sarif", "--project", "shop-api", "-o", str(output)]

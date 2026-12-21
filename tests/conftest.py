@@ -25,7 +25,7 @@ Settings.model_config["env_file"] = None
 for _name in [name for name in os.environ if name.upper().startswith("SECREVIEW_")]:
     del os.environ[_name]
 # Nor the branch of the pipeline running them (GITHUB_REF...), that security-review-ci reads
-for _name in ci_client.BRANCH_VARIABLES:
+for _name in (*ci_client.BRANCH_VARIABLES, *ci_client.BASE_BRANCH_VARIABLES):
     os.environ.pop(_name, None)
 get_settings.cache_clear()
 

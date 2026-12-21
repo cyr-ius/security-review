@@ -11,8 +11,13 @@ security-review-ci gate --project portal
 # exit code: 0 = passes, 1 = blocked, 2 = error (project/report not found, outside the token,
 # Controller server unreachable, token refused)
 # options: --report-id N to judge only one report, --fail-on SEV to add a threshold,
-# --require-review to also require an agent review of the change (see below)
+# --require-review to also require an agent review of the change (see below),
+# --new-only to judge only what a pull request brings (see below)
 ```
+
+By default the gate judges the **whole project**: the open findings of all its reports,
+whatever their branch. `--branch B` judges only the reports of branch `B` and those without a
+branch.
 
 The gate applies the [security policy](policies.md) of the project (its own, else the default
 policy). `--fail-on` is optional: when given, it applies **on top of** the policy and can only make
@@ -24,7 +29,8 @@ policy replaces that default threshold with its own [findings to fix](policies.m
 ## Answer of the gate
 
 The answer (`GET /api/v1/ci/gate`, `GET /api/v1/ide/gate`, tool `check_project_gate`) holds
-`passed`, `fail_on` (null when not given), `policy` (`{id, name}`, or null without a policy),
+`passed`, `branch` and `new_since` (the branch judged and the target of the
+[pull request](#judging-a-pull-request-new-findings-only), null when not given), `fail_on` (null when not given), `policy` (`{id, name}`, or null without a policy),
 `review_required` and `review_report_id` ([agent review](#requiring-an-agent-review)) and
 `violations`: one entry per broken rule, with `rule` (`fail_on`, `max_open`, `max_age`,
 `blocked_category`, `blocked_cwe` or `blocked_rule`), `dimension` (`code`, `dependencies` or
@@ -55,6 +61,35 @@ issue raised by a later report ([finding reported again](../usage/triage.md#find
 the gate of the next report does not block on an accepted risk, nor does the exit code of
 `scan-code` and `scan-deps`, saved or not, until the decision expires (see
 [typical pipeline](../advanced/architecture/ci.md#typical-pipeline)).
+
+## Judging a pull request (new findings only)
+
+Like the *new code* of other analysers, `--new-only` makes the gate of a pull request fail only
+on the findings **the pull request brings**: an issue already reported on the target branch
+does not block it, whatever its status there.
+
+```bash
+security-review-ci scan-code . --project portal --save
+security-review-ci gate --project portal --new-only
+```
+
+- The branch is `--branch`, else the source branch of the pull request read from the CI/CD
+  variables (as for `scan-code`), else the branch checked out by git.
+- The target is `--base-branch`, else read from the variables of the pull request:
+  `GITHUB_BASE_REF`, `CI_MERGE_REQUEST_TARGET_BRANCH_NAME`, `CHANGE_TARGET` (Jenkins),
+  `SYSTEM_PULLREQUEST_TARGETBRANCH` (Azure Pipelines), `BITBUCKET_PR_DESTINATION_BRANCH`.
+  The command says on the error output where it read each one.
+- A finding is new when a report of the branch holds its issue and no report of the target
+  branch nor report without a branch does (issues are compared by their fingerprint, see
+  [finding reported again](../usage/triage.md#finding-reported-again)). The policy and
+  `--fail-on` then apply to these findings only.
+- Without a target (a pipeline that builds a branch, not a pull request) or on the target
+  itself, the gate judges the whole branch, as `--branch` does: the same command fits every
+  pipeline.
+- The target branch needs reports of its own (a `scan-code --save` in its pipeline): otherwise,
+  every finding of the pull request counts as new.
+- `--base-branch` needs `--new-only`, and `--report-id` goes with neither `--branch` nor
+  `--new-only` (code `2`).
 
 ## Requiring an agent review
 
