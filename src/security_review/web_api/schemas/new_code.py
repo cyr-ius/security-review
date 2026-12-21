@@ -68,6 +68,7 @@ class DiffAwareGateRequest(BaseModel):
     head_commit: str = Field(pattern=r"^[0-9a-fA-F]{40,64}$")
     changed_ranges: list[ChangedRangeInput] = Field(max_length=10000)
     fail_on: Severity | None = None
+    overall: bool = False
 
 
 class DiffAwareGateResult(BaseModel):
@@ -87,6 +88,11 @@ class DiffAwareGateResult(BaseModel):
     fail_on: Severity | None
     policy: dict[str, Any] | None
     passed: bool
+    new_code_passed: bool = True
+    overall_evaluated: bool = False
+    overall_passed: bool | None = None
+    overall_blocking_findings: int | None = None
+    overall_violations: list[dict[str, Any]] = Field(default_factory=list)
     blocking_findings: int
     new_findings: int
     existing_findings: int
