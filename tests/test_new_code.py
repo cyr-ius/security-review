@@ -152,3 +152,22 @@ def test_line_shift_without_changed_path_location_is_existing():
         [ChangedRange("app/db.py", 1, 1)],
     )
     assert result.classification == FindingClassification.EXISTING
+
+
+def test_file_rename_preserves_taint_path_identity():
+    base_trace = {
+        "schema_version": 1,
+        "engine": "opengrep",
+        "trace": [{"path": "app/old_db.py", "line": 24, "role": "sink"}],
+    }
+    head_trace = {
+        "schema_version": 1,
+        "engine": "opengrep",
+        "trace": [{"path": "app/db.py", "line": 24, "role": "sink"}],
+    }
+    result = classify_finding(
+        FindingSnapshot("same", "app/db.py", 24, head_trace),
+        [FindingSnapshot("same", "app/old_db.py", 24, base_trace)],
+        [ChangedRange("app/db.py", 1, 24, previous_path="app/old_db.py")],
+    )
+    assert result.classification == FindingClassification.EXISTING
