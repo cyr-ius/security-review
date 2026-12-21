@@ -6,7 +6,7 @@ from enum import StrEnum
 from typing import Any
 
 from pydantic import field_validator, model_validator
-from sqlalchemy import JSON, BigInteger, Index, String, UniqueConstraint, text
+from sqlalchemy import BigInteger, Index, JSON, String, UniqueConstraint, text
 from sqlmodel import Field, Relationship, SQLModel
 
 
