@@ -1433,7 +1433,32 @@ def diff_aware_context(base_branch: str) -> tuple[str, str, list[dict]]:
             raise ValueError(f"Cannot calculate the pull request diff with git: {exc}") from exc
         return result.stdout.strip()
 
-    base_commit = git("merge-base", "HEAD", base_branch)
+    base_ref = base_branch
+    try:
+        git("rev-parse", "--verify", "--end-of-options", f"{base_ref}^{{commit}}")
+    except ValueError:
+        base_ref = f"refs/remotes/origin/{base_branch}"
+        try:
+            git("rev-parse", "--verify", "--end-of-options", f"{base_ref}^{{commit}}")
+        except ValueError:
+            try:
+                git("check-ref-format", "--branch", base_branch)
+                shallow = git("rev-parse", "--is-shallow-repository") == "true"
+                fetch_options = ["--no-tags", "--unshallow"] if shallow else ["--no-tags"]
+                git(
+                    "fetch",
+                    *fetch_options,
+                    "origin",
+                    f"+refs/heads/{base_branch}:{base_ref}",
+                )
+                git("rev-parse", "--verify", "--end-of-options", f"{base_ref}^{{commit}}")
+            except ValueError as exc:
+                raise ValueError(
+                    f"Cannot resolve base branch '{base_branch}'; fetch it from origin "
+                    "or use a checkout with complete history"
+                ) from exc
+
+    base_commit = git("merge-base", "HEAD", base_ref)
     head_commit = git("rev-parse", "--verify", "HEAD")
     patch = git(
         "-c",
