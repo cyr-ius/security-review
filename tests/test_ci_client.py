@@ -128,6 +128,23 @@ def test_branch_mode_uses_first_parent_and_requests_overall_gate(monkeypatch):
     assert observed["payload"]["overall"] is True
 
 
+def test_print_verdict_includes_overall_code_violations(capsys):
+    """A branch blocked only by Overall Code explains the historical violation."""
+    ci_client.print_verdict(
+        {
+            "passed": False,
+            "blocking_findings": 1,
+            "overall_evaluated": True,
+            "violations": [],
+            "overall_violations": [{"message": "1 open high finding(s), limit 0"}],
+        }
+    )
+
+    output = capsys.readouterr().out
+    assert "RESULT: BLOCKED" in output
+    assert "Overall Code: 1 open high finding(s), limit 0" in output
+
+
 def test_diff_aware_context_parses_changed_lines_and_renames(tmp_path, monkeypatch):
     """The CLI sends changed line intervals, including a rename's old and new paths."""
 
