@@ -371,20 +371,20 @@ def test_interfile_taint_evidence_classifies_a_changed_middle_file(tmp_path, mon
     rules = tmp_path / "rules"
     rules.mkdir()
     (rules / "interfile-test.yaml").write_text(
-        "rules:\\n"
-        "  - id: interfile.sql-test\\n"
-        "    message: Request data reaches a SQL query\\n"
-        "    languages: [python]\\n"
-        "    severity: ERROR\\n"
-        "    mode: taint\\n"
-        "    options:\\n"
-        "      taint_interfile: true\\n"
-        "    pattern-sources:\\n"
-        "      - pattern: request.args.get(...)\\n"
-        "    pattern-sinks:\\n"
-        "      - patterns:\\n"
-        "          - pattern: cursor.execute($QUERY)\\n"
-        "          - focus-metavariable: $QUERY\\n",
+        "rules:\n"
+        "  - id: interfile.sql-test\n"
+        "    message: Request data reaches a SQL query\n"
+        "    languages: [python]\n"
+        "    severity: ERROR\n"
+        "    mode: taint\n"
+        "    options:\n"
+        "      taint_interfile: true\n"
+        "    pattern-sources:\n"
+        "      - pattern: request.args.get(...)\n"
+        "    pattern-sinks:\n"
+        "      - patterns:\n"
+        "          - pattern: cursor.execute($QUERY)\n"
+        "          - focus-metavariable: $QUERY\n",
         encoding="utf-8",
     )
     settings = SimpleNamespace(
@@ -417,22 +417,22 @@ def test_interfile_taint_evidence_classifies_a_changed_middle_file(tmp_path, mon
         files = [
             (
                 "views.py",
-                "from flask import request\\n"
-                "from service import prepare\\n"
-                "def users():\\n"
-                "    return prepare(request.args.get('name'))\\n",
+                "from flask import request\n"
+                "from service import prepare\n"
+                "def users():\n"
+                "    return prepare(request.args.get('name'))\n",
             ),
             (
                 "service.py",
-                "from db import execute\\n"
-                "def prepare(value):\\n"
-                f"    intermediate = {intermediate}\\n"
-                "    return execute(intermediate)\\n",
+                "from db import execute\n"
+                "def prepare(value):\n"
+                f"    intermediate = {intermediate}\n"
+                "    return execute(intermediate)\n",
             ),
             (
                 "db.py",
-                "def execute(value):\\n"
-                '    cursor.execute("SELECT * FROM users WHERE name = \'" + value + "\'")\\n',
+                "def execute(value):\n"
+                '    cursor.execute("SELECT * FROM users WHERE name = \'" + value + "\'")\n',
             ),
         ]
         result = opengrep.scan_files(files, rules_dir=rules)
