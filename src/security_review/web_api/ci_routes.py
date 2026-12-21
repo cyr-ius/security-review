@@ -25,7 +25,7 @@ from ..auth import scan_tickets
 from ..deps import depscan
 from ..engines.opengrep import OpenGrepBusyError, OpenGrepError
 from ..reports import services, trends
-from ..reports.services.diff_gate import evaluate_diff_aware_gate
+from ..reports.services.diff_gate import evaluate_diff_aware_gate, save_diff_aware_evaluation
 from ..rules import codescan
 from ..storage import server_instances
 from ..storage.models import MAX_BRANCH_CHARS, Severity, UnbranchedReports
@@ -138,6 +138,7 @@ async def ci_diff_aware_gate(
         )
     except ValueError as exc:
         raise unprocessable(exc) from exc
+    await run_in_threadpool(save_diff_aware_evaluation, result)
     return DiffAwareGateResult.model_validate(result)
 
 

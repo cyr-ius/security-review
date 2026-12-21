@@ -63,6 +63,7 @@ import {
   ProjectTokenRole,
   ProxyUpdate,
   Report,
+  NewCodeEvaluation,
   ReportQuery,
   ReportSummary,
   RevokedUser,
@@ -632,6 +633,19 @@ export class ApiService {
 
   report(id: number): Observable<Report> {
     return this.http.get<Report>(`${API_URL}/reports/${id}`);
+  }
+
+  /** Latest persisted New Code comparison for an exact project branch and head commit. */
+  newCodeEvaluation(
+    project: string,
+    branch: string,
+    headCommit: string,
+  ): Observable<NewCodeEvaluation> {
+    const params = new HttpParams().set('branch', branch).set('head_commit', headCommit);
+    return this.http.get<NewCodeEvaluation>(
+      `${API_URL}/projects/${encodeURIComponent(project)}/new-code`,
+      { params },
+    );
   }
 
   trend(project: string, days: number, granularity: Trend['granularity']): Observable<Trend> {

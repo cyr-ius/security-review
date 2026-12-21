@@ -8,6 +8,10 @@ from security_review.reports.new_code import (
     FindingSnapshot,
     classify_finding,
 )
+from security_review.reports.services.diff_gate import (
+    get_latest_diff_aware_evaluation,
+    save_diff_aware_evaluation,
+)
 
 
 def test_finding_absent_from_base_is_new():
@@ -227,3 +231,78 @@ def test_analysis_evidence_survives_report_persistence():
     )
     report = services.get_report(saved["report_id"])
     assert report.findings[0].analysis_evidence == evidence
+
+
+
+def test_new_code_evaluation_is_persisted_per_exact_comparison():
+    result = {
+        "project": "shop-api",
+        "branch": "feature/login",
+        "base_branch": "main",
+        "base_commit": "a" * 40,
+        "head_commit": "b" * 40,
+        "base_report_id": 10,
+        "head_report_id": 11,
+        "base_complete": True,
+        "head_complete": True,
+        "fail_on": "high",
+        "policy": None,
+        "passed": False,
+        "blocking_findings": 1,
+        "new_findings": 1,
+        "existing_findings": 2,
+        "indeterminate_findings": 0,
+        "violations": [],
+        "changed_ranges": [{"path": "src/auth.py", "start_line": 4, "end_line": 8}],
+        "classifications": [
+            {
+                "finding_id": 42,
+                "fingerprint": "f" * 64,
+                "classification": "new",
+                "method": "fingerprint",
+                "reason": "No finding with this fingerprint exists in the base snapshot.",
+                "analysis_evidence": None,
+            }
+        ],
+    }
+
+    saved = save_diff_aware_evaluation(result)
+    loaded = get_latest_diff_aware_evaluation("shop-api", "feature/login", "b" * 40)
+
+    assert loaded is not None
+    assert loaded["id"] == saved["id"]
+    assert loaded["project"] == "shop-api"
+    assert loaded["base_commit"] == "a" * 40
+    assert loaded["head_commit"] == "b" * 40
+    assert loaded["classifications"][0]["classification"] == "new"
+    assert loaded["changed_ranges"][0]["path"] == "src/auth.py"
+    assert loaded["created_at"] is not None
+
+
+def test_new_code_evaluation_lookup_does_not_cross_branch_or_commit():
+    result = {
+        "project": "shop-api",
+        "branch": "feature/login",
+        "base_branch": "main",
+        "base_commit": "a" * 40,
+        "head_commit": "b" * 40,
+        "base_report_id": None,
+        "head_report_id": None,
+        "base_complete": False,
+        "head_complete": False,
+        "fail_on": None,
+        "policy": None,
+        "passed": False,
+        "blocking_findings": 0,
+        "new_findings": 0,
+        "existing_findings": 0,
+        "indeterminate_findings": 0,
+        "violations": [],
+        "changed_ranges": [],
+        "classifications": [],
+    }
+    save_diff_aware_evaluation(result)
+
+    assert get_latest_diff_aware_evaluation("shop-api", "main", "b" * 40) is None
+    assert get_latest_diff_aware_evaluation("shop-api", "feature/login", "c" * 40) is None
+    assert get_latest_diff_aware_evaluation("other-project", "feature/login", "b" * 40) is None

@@ -1,5 +1,6 @@
 """Request and response models for the diff-aware New Code gate."""
 
+from datetime import datetime
 from typing import Any
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
@@ -91,4 +92,12 @@ class DiffAwareGateResult(BaseModel):
     existing_findings: int
     indeterminate_findings: int
     violations: list[dict[str, Any]]
+    changed_ranges: list[dict[str, Any]] = Field(default_factory=list)
     classifications: list[dict[str, Any]]
+
+
+class NewCodeEvaluationPublic(DiffAwareGateResult):
+    """Persisted New Code comparison returned to authorized web users."""
+
+    id: int
+    created_at: datetime

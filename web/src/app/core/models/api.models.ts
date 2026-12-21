@@ -1174,6 +1174,57 @@ export interface Report {
   findings: Finding[];
 }
 
+/** Classification of a finding in one exact New Code comparison. */
+export type NewCodeClassification = 'new' | 'existing' | 'indeterminate';
+
+/** One location in an engine-neutral taint trace. */
+export interface NewCodeTraceLocation {
+  path: string;
+  line: number;
+  role: 'source' | 'intermediate' | 'sink';
+}
+
+/** GET /api/v1/projects/{project}/new-code */
+export interface NewCodeEvaluation {
+  id: number;
+  project: string;
+  branch: string;
+  base_branch: string;
+  base_commit: string;
+  head_commit: string;
+  base_report_id: number | null;
+  head_report_id: number | null;
+  base_complete: boolean;
+  head_complete: boolean;
+  fail_on: Severity | null;
+  policy: Record<string, unknown> | null;
+  passed: boolean;
+  blocking_findings: number;
+  new_findings: number;
+  existing_findings: number;
+  indeterminate_findings: number;
+  violations: Record<string, unknown>[];
+  changed_ranges: {
+    path: string;
+    start_line: number | null;
+    end_line: number | null;
+    previous_path: string | null;
+    old_start_line: number | null;
+    old_end_line: number | null;
+  }[];
+  classifications: {
+    finding_id: number;
+    fingerprint: string | null;
+    classification: NewCodeClassification;
+    method: string;
+    reason: string;
+    file_path: string | null;
+    line_start: number | null;
+    analysis_evidence: { schema_version: number; engine: string; trace: NewCodeTraceLocation[] } | null;
+  }[];
+  created_at: string;
+}
+
 /** One period of GET /api/v1/trend */
 export interface TrendPeriod {
   period: string;

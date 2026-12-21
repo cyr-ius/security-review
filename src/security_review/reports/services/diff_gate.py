@@ -9,6 +9,7 @@ from ...storage.database import session_scope
 from ...storage.models import (
     Finding,
     FindingStatus,
+    NewCodeEvaluation,
     ReviewType,
     SecurityReport,
     Severity,
@@ -152,6 +153,9 @@ def evaluate_diff_aware_gate(
                 "classification": result.classification.value,
                 "method": result.method,
                 "reason": result.reason,
+                "file_path": row.file_path,
+                "line_start": row.line_start,
+                "analysis_evidence": row.analysis_evidence,
             }
             for row, result in classified
         ]
@@ -174,5 +178,48 @@ def evaluate_diff_aware_gate(
         "existing_findings": counts["existing"],
         "indeterminate_findings": counts["indeterminate"],
         "violations": violations,
+        "changed_ranges": changed_ranges,
         "classifications": details,
     }
+
+
+def save_diff_aware_evaluation(result: dict[str, Any]) -> dict[str, Any]:
+    """Persist one immutable evaluation without changing findings or their triage state."""
+    with session_scope() as session:
+        evaluation = NewCodeEvaluation(
+            project=result["project"],
+            branch=result["branch"],
+            base_branch=result["base_branch"],
+            base_commit=result["base_commit"],
+            head_commit=result["head_commit"],
+            base_report_id=result["base_report_id"],
+            head_report_id=result["head_report_id"],
+            result=result,
+        )
+        session.add(evaluation)
+        session.flush()
+        session.refresh(evaluation)
+        return {"id": evaluation.id, "created_at": evaluation.created_at}
+
+
+def get_latest_diff_aware_evaluation(
+    project: str, branch: str, head_commit: str
+) -> dict[str, Any] | None:
+    """Read the latest evaluation for an exact project, branch and head commit."""
+    with session_scope() as session:
+        evaluation = session.exec(
+            select(NewCodeEvaluation)
+            .where(
+                NewCodeEvaluation.project == project,
+                NewCodeEvaluation.branch == branch,
+                NewCodeEvaluation.head_commit == head_commit,
+            )
+            .order_by(
+                col(NewCodeEvaluation.created_at).desc(),
+                col(NewCodeEvaluation.id).desc(),
+            )
+            .limit(1)
+        ).first()
+        if evaluation is None:
+            return None
+        return {**evaluation.result, "id": evaluation.id, "created_at": evaluation.created_at}

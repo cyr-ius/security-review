@@ -118,6 +118,7 @@ from .new_code import (  # noqa: F401
     ChangedRangeInput,
     DiffAwareGateRequest,
     DiffAwareGateResult,
+    NewCodeEvaluationPublic,
 )
 from .policies import (  # noqa: F401
     FallbackFixSeverity,
