@@ -13,7 +13,9 @@ from ...storage.models import (
     SEVERITY_RANK,
     Finding,
     FindingStatus,
+    SecurityReport,
     Severity,
+    UnbranchedReports,
     utcnow,
 )
 
@@ -105,6 +107,26 @@ def _check_author(author: str | None) -> str | None:
 def _current() -> ColumnElement[bool]:
     """SQL condition: a finding not replaced by a later occurrence of the same issue."""
     return col(Finding.superseded_by).is_(None)
+
+
+def _branch_filter(
+    branch: str | None, unbranched: UnbranchedReports = UnbranchedReports.EXCLUDE
+) -> ColumnElement[bool] | None:
+    """SQL condition on the branch of the reports, None when nothing is filtered.
+
+    ``branch`` keeps the reports of that branch; ``unbranched`` says what to do with the reports
+    stored without a branch (None or empty): left out (the default), added to those of
+    ``branch``, or kept alone (``only``, whatever ``branch``). No branch and no ``only``: no
+    filter.
+    """
+    without = or_(col(SecurityReport.branch).is_(None), SecurityReport.branch == "")
+    if unbranched == UnbranchedReports.ONLY:
+        return without
+    if branch is None:
+        return None
+    if unbranched == UnbranchedReports.INCLUDE:
+        return or_(SecurityReport.branch == branch, without)
+    return SecurityReport.branch == branch
 
 
 def _check_current(finding: Finding) -> None:

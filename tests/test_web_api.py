@@ -4097,6 +4097,44 @@ def test_ide_routes_read_the_open_findings_of_a_branch_and_scan_without_saving(
         assert refused.status_code == 403, role
 
 
+def test_ide_routes_show_the_reports_without_a_branch_with_those_of_the_branch(
+    secured, web_sessions
+):
+    """A report without a branch (a dependency scan) is shown on every branch and counts in its
+    gate; ``other_branches`` counts the open findings the branch filter leaves out."""
+    services.save_report("shop-api", "Deps", [make_finding(title="Vulnerable library")])
+    services.save_report(
+        "shop-api", "Main", [make_finding(Severity.LOW, title="Weak hash")], branch="main"
+    )
+    services.save_report(
+        "shop-api", "Feat", [make_finding(Severity.LOW, title="Open redirect")], branch="feat/x"
+    )
+
+    def shown(**params) -> tuple[set[str], int]:
+        page = secured.get(
+            "/api/v1/ide/findings",
+            params={"project": "shop-api", **params},
+            headers=auth("reader"),
+        ).json()
+        return {item["title"] for item in page["findings"]}, page["other_branches"]
+
+    assert shown(branch="main") == ({"Vulnerable library", "Weak hash"}, 1)
+    assert shown(branch="main", unbranched="exclude") == ({"Weak hash"}, 2)
+    assert shown(branch="main", unbranched="only") == ({"Vulnerable library"}, 2)
+    assert shown() == ({"Vulnerable library", "Weak hash", "Open redirect"}, 0)
+
+    def gate(**params) -> bool:
+        return secured.get(
+            "/api/v1/ide/gate",
+            params={"project": "shop-api", "branch": "main", **params},
+            headers=auth("reader"),
+        ).json()["passed"]
+
+    # The high finding without a branch blocks the gate of the branch, as it blocks the CI
+    assert gate() is False
+    assert gate(unbranched="exclude") is True
+
+
 # ── Security policies ────────────────────────────────────────────────────────
 
 

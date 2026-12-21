@@ -9,9 +9,10 @@ coffre du jeton, commandes, barre d'état). Leur code source est dans le dépôt
 ## Ce que vous obtenez
 
 - **Findings de la branche courante** : soulignés dans le fichier et listés dans le panneau des
-  problèmes, avec la règle, la CWE et la recommandation. Une branche sans rapport (nouvelle
-  branche de fonctionnalité) n'affiche aucun finding, sauf si **Fallback branch** est renseigné :
-  les findings de cette branche sont alors affichés, et la barre d'état la nomme.
+  problèmes, avec la règle, la CWE et la recommandation, plus ceux des rapports enregistrés sans
+  branche. Une branche sans rapport qui lui soit propre (nouvelle branche de fonctionnalité)
+  affiche les findings de **Fallback branch**, s'il est renseigné, et la barre d'état la nomme
+  ([détails](../advanced/ide.md#findings-affiches)).
 - **Scan à l'enregistrement** (désactivé par défaut) : le fichier enregistré est scanné avec les
   règles du serveur Controller ; rien n'est stocké.
 - **Revue de chaque commit par l'agent** : après un commit, fait dans l'éditeur ou dans un

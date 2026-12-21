@@ -117,7 +117,7 @@ The wrapper passes the following to the server, in `initializationOptions`:
 | `scanOnSave` | Scan the file on save | `false` until the project is confirmed |
 | `minSeverity` | Minimum severity displayed | `low` |
 | `refreshMinutes` | Refresh interval of the findings | `10` |
-| `fallbackBranch` | Branch shown when the current branch has no report | default branch of the repository (`git symbolic-ref refs/remotes/origin/HEAD`) |
+| `fallbackBranch` | Comma-separated branches shown when the current branch has no report of its own (first one with reports of its own) | default branch of the repository (`git symbolic-ref refs/remotes/origin/HEAD`) |
 
 The token is **never** an LSP option or a command argument: the wrapper passes it in the
 `SECREVIEW_CI_TOKEN` environment variable when it starts the process (see
@@ -136,16 +136,22 @@ reads the open findings **of the current branch** and publishes diagnostics
 | `code` | rule identifier (`PY-012`, `OPENGREP:...`) |
 | `codeDescription.href` | `<controllerUrl>/ui/findings/<id>` (see [Address of a finding](#address-of-a-finding)) |
 | `source` | `secreview` |
-| `message` | title, CWE, recommendation, branch and commit of the report |
+| `message` | title, CWE, recommendation, then `Report of branch <name>` or `Report without branch`, plus `, commit abc1234` when known |
 
 **Current branch**:
 
 - the branch is read with `git rev-parse --abbrev-ref HEAD`, and read again when `.git/HEAD`
   changes (`workspace/didChangeWatchedFiles`);
-- only the findings of the reports of this branch are shown;
-- a branch with no report (new feature branch) or a detached HEAD shows the findings of
-  `fallbackBranch`, and the message says so ("findings of `dev`");
-- reports saved without a branch are not shown.
+- the findings of the reports of this branch are shown, with those of the reports saved
+  without a branch (`scan-deps` or `report` without `--branch`, older reports): `unbranched=include`;
+- a branch with no finding from a report **of its own** (new feature branch; reports without a
+  branch do not count) falls back to `fallbackBranch`: the first candidate with reports of its
+  own is shown, again with the reports without a branch; if none has any, the current branch is
+  shown (so only its reports without a branch);
+- a detached HEAD (rebase in progress, tag checkout) shows the first `fallbackBranch` candidate
+  with reports of its own, else the reports without a branch alone (`unbranched=only`), never every
+  branch mixed. The gate uses the same scope (`unbranched=only` when no branch is shown);
+- each diagnostic names the branch of its own report (or "without branch").
 
 **v0 source**: `GET /api/v1/ci/sarif?project=...&branch=...`. This route already returns the
 open findings (expired decisions included), with their location, their severity and
@@ -228,6 +234,7 @@ The wrapper compares this version with its minimum version.
   "branch": "feat/ide-integration",
   "shownBranch": "dev",
   "findings": 12,
+  "hiddenFindings": 3,
   "gate": {"passed": false, "failOn": "high", "blocking": 2},
   "authenticated": true,
   "error": null,
@@ -239,7 +246,7 @@ The wrapper compares this version with its minimum version.
 }
 ```
 
-`gate` is `null` when it could not be read; `error` is a short message, without a token or a
+`hiddenFindings` counts the open findings of other branches left out by the branch filter (`other_branches` of `ide/findings`); it is `null` with the `ci` token (SARIF route) or an older Controller server. `gate` is `null` when it could not be read; `error` is a short message, without a token or a
 URL with credentials. The wrapper shows it in the status bar. `codebaseReview` tells whether a
 [review of the whole repository](../usage/projects.md#full-codebase-review) is due (`reasons`:
 `requested` and/or `interval`); it is read with the OAuth token only, and is `null` otherwise or
@@ -260,13 +267,13 @@ refresh, for a view of the wrapper. Worst first, at most 5000 whatever the token
   "shownBranch": "feat/x",
   "findings": [
     {"id": 42, "title": "Vulnerable lodash 4.17.20", "severity": "critical", "category": "dependency",
-     "ruleId": "GHSA-xxxx", "file": "web/package-lock.json", "line": 1,
+     "ruleId": "GHSA-xxxx", "file": "web/package-lock.json", "line": 1, "branch": "feat/x",
      "uri": "file:///work/web/package-lock.json", "url": "https://sr.example.com/ui/findings/42"}
   ]
 }
 ```
 
-`uri` is `null` when the file is missing locally; `url` is the page of the finding, `null`
+`branch` is the branch of the report of the finding, `null` for a report without a branch. `uri` is `null` when the file is missing locally; `url` is the page of the finding, `null`
 without a Controller URL or a finding id. Before the first refresh, `findings` is empty. Each
 finding also carries its explanation, `null` when unknown: `description` (why it matters),
 `evidence` (the excerpt, secrets masked), `recommendation`, `cwe`, `owasp` and `reportId` (for
@@ -292,6 +299,11 @@ Two changes, compatible with the existing behavior, are needed from M1.
 this branch are returned, with the same rules as today: open ones by default, an expired
 decision counted as open, replaced occurrences excluded. Without it, nothing changes. The
 filter is applied in `reports/services/` (`collect_sarif_items`), not in the route.
+
+The `unbranched` parameter (`include`, `exclude` or `only`) says what a branch filter does with
+the reports without a branch: `include` adds them, `exclude` leaves them out, `only` returns them
+alone (`branch` ignored). It is `exclude` by default on `ci/sarif`, so pipelines are unchanged.
+Each SARIF result carries the `branch` of its report in `properties` (`null` without a branch).
 
 ### Address of a finding
 
@@ -350,8 +362,8 @@ See [OAuth login, editors](../advanced/mcp-oauth.md#editors-ide-scope).
 
 | Route | Roles | Effect |
 |---|---|---|
-| `GET /api/v1/ide/findings?project=&branch=&file=&limit=&offset=` | `ide`, web roles | Open findings, paginated, bounded by `SECREVIEW_MAX_LIST_LIMIT`, with the URL of the finding (`url`: `/ui/findings/<id>`, relative), its category, description, excerpt, CWE, OWASP and recommendation |
-| `GET /api/v1/ide/gate?project=&branch=&fail_on=` | `ide`, web roles | Gate, as `/api/v1/ci/gate`, restricted to the reports of the branch when given |
+| `GET /api/v1/ide/findings?project=&branch=&unbranched=&file=&limit=&offset=` | `ide`, web roles | Open findings, paginated, bounded by `SECREVIEW_MAX_LIST_LIMIT`, with the URL of the finding (`url`: `/ui/findings/<id>`, relative), its category, description, excerpt, CWE, OWASP and recommendation; `unbranched` (`include` by default) is echoed, and `other_branches` counts the open findings of the project (and of `file`) that the branch filter left out (0 without a filter) |
+| `GET /api/v1/ide/gate?project=&branch=&unbranched=&fail_on=` | `ide`, web roles | Gate, as `/api/v1/ci/gate`, restricted to the reports of the branch when given and, by default (`unbranched=include`), to those without a branch |
 | `GET /api/v1/ide/codebase-review?project=` | `ide`, web roles | Whether a review of the whole repository is due, as `GET /api/v1/projects/{project}/codebase-review` (read only) |
 | `POST /api/v1/ide/scan` | `ide`, web roles | Scan of a single file `{project, path, content, fail_on?}`, never saved, bounded size; answer of `/api/v1/ci/scan/code` (without `fail_on`, its verdict uses the threshold of the [gate](../review/gate.md)) |
 

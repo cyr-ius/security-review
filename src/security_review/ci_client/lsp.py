@@ -745,6 +745,7 @@ class LspServer:
             "branch": branch,
             "shownBranch": branch,
             "findings": 0,
+            "hiddenFindings": None,
             "gate": None,
             "authenticated": ide or self._ci_tokens.bearer() is not None,
             "error": None,
@@ -754,18 +755,15 @@ class LspServer:
         try:
             if not project:
                 raise RequestError("No project: set the project option")
-            log = self._findings(project, branch, ide)
-            if not self._results(log):
-                for fallback in self._fallback_candidates(branch):
-                    fallback_log = self._findings(project, fallback, ide)
-                    if self._results(fallback_log):
-                        log = fallback_log
-                        status["shownBranch"] = fallback
-                        self._log(
-                            f"No findings for branch {branch or 'HEAD'}: "
-                            f"showing the findings of {fallback}"
-                        )
-                        break
+            log, shown = self._branch_findings(project, branch, ide)
+            if shown != branch:
+                self._log(
+                    f"No findings for branch {branch or 'HEAD'}: "
+                    f"showing the findings of {shown or 'the reports without a branch'}"
+                )
+            status["shownBranch"] = shown
+            hidden = log.get("otherBranches")
+            status["hiddenFindings"] = hidden if isinstance(hidden, int) else None
             status["findings"] = self._load(log, status["shownBranch"])
             status["summary"] = self._list(log, project, branch, status["shownBranch"])
         except RequestError as exc:
@@ -777,6 +775,8 @@ class LspServer:
                     gate_params = {"project": project}
                     if status["shownBranch"]:
                         gate_params["branch"] = status["shownBranch"]
+                    else:
+                        gate_params["unbranched"] = "only"
                     gate = self._api_json("ide/gate", gate_params)
                 else:
                     gate = self._api_json("gate", {"project": project})
@@ -815,18 +815,54 @@ class LspServer:
         """Whether the ``ide`` OAuth token is available (else the ``ci`` token is used)."""
         return self._oauth is not None and self._oauth.bearer() is not None
 
+    def _branch_findings(
+        self, project: str, branch: str | None, ide: bool
+    ) -> tuple[dict, str | None]:
+        """Open findings to show and the branch they were read for (None: the reports without
+        a branch alone).
+
+        The current branch comes first, then the ``fallbackBranch`` candidates: the first one
+        with reports of its own is shown, each with the reports without a branch. When none
+        has, the current branch is shown (its reports without a branch only); a detached HEAD
+        without a candidate shows the reports without a branch alone, never every branch.
+        """
+        first: tuple[dict, str | None] | None = None
+        candidates = ([branch] if branch else []) + self._fallback_candidates(branch)
+        for candidate in candidates:
+            log = self._findings(project, candidate, ide)
+            if first is None:
+                first = (log, candidate)
+            if self._own_results(log, candidate):
+                return log, candidate
+        return first if first is not None else (self._findings(project, None, ide), None)
+
+    def _own_results(self, log: dict, branch: str) -> bool:
+        """Whether the log holds a finding of a report of ``branch`` itself (a result without
+        the ``branch`` property, from an older Controller server, is counted as one)."""
+        for result in self._results(log):
+            properties = result.get("properties")
+            if not isinstance(properties, dict) or "branch" not in properties:
+                return True
+            if properties["branch"] == branch:
+                return True
+        return False
+
     def _findings(self, project: str, branch: str | None, ide: bool) -> dict:
-        """Open findings of a branch as a SARIF-shaped log: ``ide/findings`` pages with the
-        OAuth token (each result carries its own commit), the SARIF of the ``ci`` route else."""
+        """Open findings of a branch, with the reports without a branch (``branch`` None: those
+        alone), as a SARIF-shaped log: ``ide/findings`` pages with the OAuth token (each result
+        carries its own commit and branch; ``otherBranches`` counts the findings left out), the
+        SARIF of the ``ci`` route else."""
+        scope = {"branch": branch} if branch else {"unbranched": "only"}
         if not ide:
-            return self._sarif(project, branch)
+            return self._sarif(project, scope)
         results: list[dict] = []
+        other_branches = None
         offset = 0
         while len(results) < MAX_IDE_FINDINGS:
             params = {"project": project, "limit": str(IDE_PAGE_SIZE), "offset": str(offset)}
-            if branch:
-                params["branch"] = branch
-            page = self._api_json("ide/findings", params)
+            page = self._api_json("ide/findings", params | scope)
+            if other_branches is None and isinstance(page.get("other_branches"), int):
+                other_branches = page["other_branches"]
             items = page.get("findings")
             items = [i for i in items if isinstance(i, dict)] if isinstance(items, list) else []
             results.extend(self._ide_result(item) for item in items)
@@ -834,7 +870,10 @@ class LspServer:
             total = page.get("total")
             if not items or not isinstance(total, int) or offset >= total:
                 break
-        return {"runs": [{"results": results}]}
+        log: dict[str, Any] = {"runs": [{"results": results}]}
+        if other_branches is not None:
+            log["otherBranches"] = other_branches
+        return log
 
     @staticmethod
     def _ide_result(item: dict) -> dict:
@@ -862,6 +901,8 @@ class LspServer:
                 "reportId": item.get("report_id"),
             },
         }
+        if "branch" in item:
+            result["properties"]["branch"] = item["branch"] or None
         file_path = item.get("file_path")
         if isinstance(file_path, str) and file_path:
             result["locations"] = [
@@ -874,12 +915,12 @@ class LspServer:
             ]
         return result
 
-    def _sarif(self, project: str, branch: str | None) -> dict:
-        """Download the SARIF log of the open findings of a branch."""
-        params = {"project": project}
-        if branch:
-            params["branch"] = branch
-        return self._api_json("sarif", params)
+    def _sarif(self, project: str, scope: dict[str, str]) -> dict:
+        """Download the SARIF log of the open findings of a branch with the reports without a
+        branch (``scope``: ``branch``, else ``unbranched=only`` for those alone)."""
+        if "branch" in scope:
+            scope = scope | {"unbranched": "include"}
+        return self._api_json("sarif", {"project": project} | scope)
 
     @staticmethod
     def _results(log: dict) -> list[dict]:
@@ -980,6 +1021,7 @@ class LspServer:
                     "severity": severity,
                     "category": group,
                     "ruleId": str(result.get("ruleId") or ""),
+                    "branch": self._report_branch(properties, shown),
                     "file": location[0] if location else None,
                     "line": location[1] + 1 if location else None,
                     "uri": self._uri(path) if path else None,
@@ -1127,6 +1169,20 @@ class LspServer:
             return None
         return path if path.is_relative_to(root) and path.is_file() else None
 
+    @staticmethod
+    def _report_branch(properties: dict, shown: str | None) -> str | None:
+        """Branch of the report of a finding: its ``branch`` property (None: a report without a
+        branch), else the shown branch (an older Controller server)."""
+        if "branch" not in properties:
+            return shown
+        branch = properties["branch"]
+        return branch if isinstance(branch, str) and branch else None
+
+    def _origin(self, properties: dict, shown: str | None) -> str:
+        """Where a finding comes from, for its diagnostic: its branch or a report without one."""
+        branch = self._report_branch(properties, shown)
+        return f"Report of branch {branch}" if branch else "Report without branch"
+
     def _diagnostic(
         self, result: dict, base: str, shown: str | None, commit: str | None
     ) -> dict | None:
@@ -1143,8 +1199,8 @@ class LspServer:
             parts.append(f"CWE: {properties['cwe']}")
         if properties.get("recommendation"):
             parts.append(f"Recommendation: {properties['recommendation']}"[:1000])
-        origin = f"branch {shown}" if shown else "no branch"
-        parts.append(f"Report of {origin}" + (f", commit {commit[:7]}" if commit else ""))
+        origin = self._origin(properties, shown)
+        parts.append(origin + (f", commit {commit[:7]}" if commit else ""))
         rule = str(result.get("ruleId") or "")
         finding_id = properties.get("findingId")
         finding_id = (

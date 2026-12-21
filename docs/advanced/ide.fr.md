@@ -22,15 +22,30 @@ La réponse porte `serverInfo` avec la version du client.
 
 ## Ce qu'il offre
 
-- `textDocument/publishDiagnostics` : les findings ouverts de la branche courante (source
-  `secreview`), le scan du fichier enregistré (`secreview (scan)`) et le texte caché
+- `textDocument/publishDiagnostics` : les findings ouverts de la branche courante et des rapports sans
+  branche (source `secreview` ; chaque message se termine par `Report of branch <nom>` ou
+  `Report without branch`), le scan du fichier enregistré (`secreview (scan)`) et le texte caché
   (`secreview (ai)`).
 - Commandes (`workspace/executeCommand`) : `secreview.refresh`, `secreview.scanFile`,
   `secreview.openFinding`, `secreview.signIn`, `secreview.signOut`.
-- Notification `secreview/status` : projet, branche, branche affichée, nombre de findings, gate,
-  authentification et dernière erreur, pour la barre d'état.
+- Notification `secreview/status` : projet, branche, branche affichée, nombre de findings, nombre de
+  findings ouverts des autres branches écartés (`hiddenFindings`), gate, authentification et dernière
+  erreur, pour la barre d'état.
 - Requête `secreview/storeSecret` : le serveur demande à l'éditeur de garder le jeton de
   rafraîchissement dans son coffre.
+
+## Findings affichés
+
+- La branche courante, avec les rapports enregistrés **sans branche** (par exemple
+  `scan-deps --save` sans `--branch`) : ils comptent aussi dans la gate, comme dans le pipeline.
+- Une branche sans finding venant d'un rapport qui lui soit propre (nouvelle branche de
+  fonctionnalité) se rabat sur le premier candidat de `fallbackBranch` qui a des rapports qui lui
+  sont propres ; si aucun n'en a, il ne reste que les rapports sans branche.
+- Sur un HEAD détaché (rebase en cours, tag extrait), le premier candidat de `fallbackBranch` qui a
+  des rapports qui lui sont propres, sinon les rapports sans branche seuls ; jamais toutes les
+  branches mélangées.
+- Les findings des autres branches ne sont pas affichés : leur nombre est donné par
+  `hiddenFindings`, et l'éditeur peut l'afficher à côté de la branche.
 
 Le contrat complet est dans la [note de conception](../contributing/ide-integration.md).
 

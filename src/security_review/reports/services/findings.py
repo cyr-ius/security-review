@@ -26,6 +26,7 @@ from ...storage.models import (
     ReviewType,
     SecurityReport,
     Severity,
+    UnbranchedReports,
     as_utc,
     effective_status,
     utcnow,
@@ -34,6 +35,7 @@ from ...storage.project_names import normalize_project
 from .core import (
     DISMISSAL_EXPIRY_WARNING,
     NotFoundError,
+    _branch_filter,
     _check_current,
     _current,
     _status_is,
@@ -238,6 +240,7 @@ def list_project_findings(
     branch: str | None = None,
     file_path: str | None = None,
     dimension: FindingDimension | None = None,
+    unbranched: UnbranchedReports = UnbranchedReports.EXCLUDE,
 ) -> dict:
     """List the findings of a project (or of every project) across all reports, for a review.
 
@@ -264,7 +267,8 @@ def list_project_findings(
     the findings of the reports of that period (UTC).
     ``report_id`` keeps the findings of that report; ``proposed`` keeps the findings carrying a
     status proposed by an agent; ``branch`` keeps the findings of the reports of that branch and
-    ``file_path`` those of that file (exact path), for an editor.
+    ``file_path`` those of that file (exact path), for an editor; ``unbranched`` adds the reports
+    stored without a branch to those of ``branch``, or keeps them alone (see _branch_filter).
     ``dimension`` keeps the findings of the code or of the dependencies (category
     ``dependency``); ``dimension_totals`` counts the matching findings of each dimension, the
     ``dimension`` filter aside, for the tabs of a list.
@@ -291,8 +295,8 @@ def list_project_findings(
         filters.append(Finding.report_id == report_id)
     if proposed:
         filters.append(col(Finding.proposed_status).is_not(None))
-    if branch is not None:
-        filters.append(SecurityReport.branch == branch)
+    if (by_branch := _branch_filter(branch, unbranched)) is not None:
+        filters.append(by_branch)
     if file_path is not None:
         filters.append(Finding.file_path == file_path)
 

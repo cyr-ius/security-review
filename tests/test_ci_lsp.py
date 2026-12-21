@@ -180,14 +180,17 @@ def test_lsp_command_accepts_stdio_flag(monkeypatch, argv):
 
 
 def test_refresh_falls_back_to_fallback_branch_and_sends_status(tmp_path):
-    """No report on the current branch: the fallbackBranch option is shown and says so."""
+    """No report on the current branch (a report without a branch does not count): the
+    fallbackBranch option is shown and says so."""
     (tmp_path / "app.py").write_text("import os\nos.system(cmd)\n")
+    unbranched = result("requirements.txt", 1, finding_id=9)
+    unbranched["properties"]["branch"] = None
 
     def answers(route, query):
         if route == "gate":
             return ok(GATE)
         if "branch=feat" in query:
-            return ok(sarif([]))
+            return ok(sarif([unbranched]))
         return ok(sarif([result("app.py", 2), result("gone.py", 1)], "abcdef1234"))
 
     git = {
@@ -202,6 +205,7 @@ def test_refresh_falls_back_to_fallback_branch_and_sends_status(tmp_path):
         "branch": "feat",
         "shownBranch": "dev",
         "findings": 1,
+        "hiddenFindings": None,  # counted by the ide route only
         "gate": {"passed": False, "failOn": "high", "blocking": 2},
         "authenticated": True,
         "error": None,
@@ -212,8 +216,14 @@ def test_refresh_falls_back_to_fallback_branch_and_sends_status(tmp_path):
             "dependency": {"info": 0, "low": 0, "medium": 0, "high": 0, "critical": 0},
         },
     }
+    # Each branch is read with the reports without a branch
+    assert (
+        "branch=feat" in session.requests[0][1] and "unbranched=include" in session.requests[0][1]
+    )
     assert "branch=dev" in session.requests[1][1]
     (diagnostic,) = session.diagnostics(tmp_path / "app.py")
+    # A result without the branch property (older Controller server): the shown branch
+    assert "Report of branch dev" in diagnostic["message"]
     assert diagnostic["source"] == "secreview" and diagnostic["code"] == "PY-012"
     assert diagnostic["range"]["start"]["line"] == 1
     assert diagnostic["codeDescription"]["href"] == f"{URL}/ui/findings/7"
@@ -278,6 +288,28 @@ def test_refresh_has_no_fallback_branch_by_default(tmp_path):
     assert status["findings"] == 0
     assert not any("branch=main" in url for _, url, _ in session.requests)
     assert session.diagnostics(tmp_path / "app.py") == []
+
+
+@pytest.mark.parametrize(
+    ("options", "expected"),
+    [({}, "unbranched=only"), ({"fallbackBranch": "main"}, "branch=main")],
+)
+def test_detached_head_shows_fallback_or_reports_without_branch(tmp_path, options, expected):
+    """A detached HEAD (rebase, tag) never mixes every branch: the fallbackBranch is shown,
+    else the reports without a branch alone."""
+    (tmp_path / "app.py").write_text("import os\nos.system(cmd)\n")
+
+    def answers(route, query):
+        return ok(GATE if route == "gate" else sarif([result("app.py", 2)]))
+
+    git = {("rev-parse", "--abbrev-ref", "HEAD"): (0, "HEAD\n")}
+    session = Session(tmp_path, answers, git, options=options)
+    session.start()
+    (findings_url,) = [url for _, url, _ in session.requests if "/sarif" in url]
+    assert expected in findings_url
+    status = session.sent("secreview/status")[-1]
+    assert status["branch"] is None
+    assert status["shownBranch"] == options.get("fallbackBranch")
 
 
 def test_save_tells_again_whether_the_file_changed_since_the_report(tmp_path):
@@ -594,7 +626,10 @@ def ide_finding(finding_id: int, path: str, line: int, commit: str) -> dict:
 def oauth_controller(calls: list):
     """The routes of the controller used by the OAuth tests: the first ide call is refused
     (401) to force a renewal, the pages of the findings are two items long."""
-    findings = [ide_finding(1, "a.py", 2, "abcdef1"), ide_finding(2, "b.py", 1, "1234567")]
+    findings = [
+        ide_finding(1, "a.py", 2, "abcdef1"),
+        ide_finding(2, "b.py", 1, "1234567") | {"branch": None},
+    ]
     state = {"refused": False, "tokens": 0}
 
     def answers(route, query):
@@ -624,7 +659,7 @@ def oauth_controller(calls: list):
                 return 401, "application/json", b'{"detail": "expired"}', None
             offset = int(parse_qs(query)["offset"][0])
             page = findings[offset : offset + 1]  # the server caps the page: one item
-            return ok(json.dumps({"total": 2, "findings": page}).encode())
+            return ok(json.dumps({"total": 2, "other_branches": 3, "findings": page}).encode())
         if route == "ide/gate":
             return ok(GATE)
         if route == "ide/codebase-review":
@@ -673,6 +708,7 @@ def test_sign_in_uses_ide_routes_and_keeps_secret(tmp_path):
     }
     status = session.sent("secreview/status")[-1]
     assert status["authenticated"] and status["findings"] == 2 and status["error"] is None
+    assert status["hiddenFindings"] == 3
     assert status["gate"]["blocking"] == 2
     assert status["codebaseReview"] == {"due": True, "reasons": ["interval"], "lastReviewAt": None}
     # The 401 renewed the grant once: the secret rotated, the retry used the new access token
@@ -696,6 +732,9 @@ def test_sign_in_uses_ide_routes_and_keeps_secret(tmp_path):
     assert shifted["severity"] == lsp.HINT and "abcdef1" in shifted["message"]
     assert kept["severity"] == lsp.ERROR
     assert kept["codeDescription"]["href"] == f"{URL}/ui/findings/2"
+    # Each diagnostic names the branch of its report, or a report without a branch
+    assert "Report of branch dev" in shifted["message"]
+    assert "Report without branch" in kept["message"]
     # No access token in the output; the refresh token only in storeSecret requests
     output = session.out.getvalue().decode()
     assert ACCESS not in output and "sr_a2" not in output and "authcode" not in output

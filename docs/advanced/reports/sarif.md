@@ -9,6 +9,10 @@ security-review-ci sarif --project my-project -o results.sarif   # SECREVIEW_CON
 
 `--branch my-branch` (parameter `branch` of `GET /api/v1/ci/sarif`) keeps only the findings of the
 reports of that branch; the [editors](../ide.md) use it to show the findings of the current branch.
+`unbranched` (`include`, `exclude` or `only`) says what that filter does with the reports saved
+without a branch: `exclude` by default (pipelines unchanged), `include` adds them, `only` returns
+them alone. Each result carries the `branch` of its report in `properties` (`null` without a
+branch).
 
 The log of a single report is exported by the MCP tool `export_sarif` or the REST API
 (`GET /api/v1/sarif?report_id=N`). The produced file is SARIF 2.1.0 (validated against the

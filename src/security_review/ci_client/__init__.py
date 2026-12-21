@@ -46,7 +46,7 @@ import sys
 import time
 import urllib.error
 import urllib.request
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from pathlib import Path, PurePosixPath
 from urllib.parse import urlencode, urlsplit
 
@@ -77,6 +77,22 @@ TOKEN_VARIABLE = "SECREVIEW_CI_TOKEN"
 # Former name of TOKEN_VARIABLE, still read (with a warning) when TOKEN_VARIABLE is not set
 # DEPRECATED(remove-in=15.0.0): SECREVIEW_TOKEN, former name of SECREVIEW_CI_TOKEN
 LEGACY_TOKEN_VARIABLE = "SECREVIEW_TOKEN"
+
+# Branch variables of the CI/CD platforms, read when --branch is not given: the source branch
+# of a pull request first, then the branch being built. A ref counts only under refs/heads/ (a
+# tag or a pull request ref names no branch).
+BRANCH_VARIABLES = (
+    "GITHUB_HEAD_REF",  # GitHub Actions, pull request
+    "CI_MERGE_REQUEST_SOURCE_BRANCH_NAME",  # GitLab CI, merge request
+    "CHANGE_BRANCH",  # Jenkins multibranch, pull request
+    "SYSTEM_PULLREQUEST_SOURCEBRANCH",  # Azure Pipelines, pull request
+    "BITBUCKET_BRANCH",  # Bitbucket Pipelines
+    "CI_COMMIT_BRANCH",  # GitLab CI, branch pipeline
+    "GITHUB_REF",  # GitHub Actions (refs/heads/<branch>)
+    "BUILD_SOURCEBRANCH",  # Azure Pipelines (refs/heads/<branch>)
+    "BRANCH_NAME",  # Jenkins multibranch
+    "CIRCLE_BRANCH",  # CircleCI
+)
 
 # Explanation added to the refusals of the controller
 _REFUSAL_HINTS = {
@@ -1313,6 +1329,32 @@ def _read_token(from_stdin: bool) -> str:
     return token.strip()
 
 
+def detect_branch(environ: Mapping[str, str] | None = None) -> tuple[str, str] | None:
+    """Branch of the pipeline and the variable it was read from (see BRANCH_VARIABLES), or
+    None when no CI/CD variable names one."""
+    environ = os.environ if environ is None else environ
+    for name in BRANCH_VARIABLES:
+        value = environ.get(name, "").strip()
+        if value.startswith("refs/"):
+            value = value.removeprefix("refs/heads/") if value.startswith("refs/heads/") else ""
+        if value:
+            return value, name
+    return None
+
+
+def _default_branch(args: argparse.Namespace) -> None:
+    """Fill ``--branch`` from the CI/CD variables when it is not given, and say so."""
+    if (args.branch or "").strip():
+        return
+    detected = detect_branch()
+    if detected is not None:
+        args.branch = detected[0]
+        print(
+            _clean(f"note: --branch not given, branch {detected[0]} read from {detected[1]}"),
+            file=sys.stderr,
+        )
+
+
 def _report_fields(args: argparse.Namespace) -> dict:
     """Fields of a scan request shared by scan-code and scan-deps."""
     # Without --fail-on, the threshold is left out: the policy of the project decides (and
@@ -1425,6 +1467,8 @@ def read_review(name: str, token_on_stdin: bool) -> dict:
 def _report(args: argparse.Namespace, send: Callable[[str, dict], bytes]) -> int:
     """Run ``report``: send the review, print the stored report and its warnings."""
     review = read_review(args.file, args.token_stdin)
+    if not str(review.get("branch") or "").strip():
+        _default_branch(args)
     options = {
         "repository": args.repository,
         "branch": args.branch,
@@ -1465,8 +1509,17 @@ def main(argv: list[str] | None = None, fetch: Fetch | None = None) -> int:
         parser.print_help()
         return EXIT_ERROR
     args = parser.parse_args(argv)
-    if args.command == "scan-code" and not (getattr(args, "branch", None) or "").strip():
-        return _fail("scan-code requires --branch")
+    if args.command in ("scan-code", "scan-deps"):
+        _default_branch(args)
+    if args.command == "scan-code" and not (args.branch or "").strip():
+        return _fail("scan-code requires --branch (or a CI/CD branch variable)")
+    if args.command == "scan-deps" and args.save and not (args.branch or "").strip():
+        # DEPRECATED(remove-in=15.0.0): scan-deps --save without a branch; fail as scan-code does
+        print(
+            "warning: scan-deps --save without --branch is deprecated and will fail in 15.0.0: "
+            "a report without a branch is shown on every branch of the project",
+            file=sys.stderr,
+        )
     if args.command == "guard":
         return _guard(args)
     if args.command == "lsp":

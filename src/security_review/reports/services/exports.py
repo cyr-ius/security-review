@@ -21,6 +21,7 @@ from ...storage.models import (
     SecurityReport,
     SecurityReportPublic,
     Severity,
+    UnbranchedReports,
     as_utc,
     effective_status,
     utcnow,
@@ -30,6 +31,7 @@ from .. import policies
 from .core import (
     DISMISSAL_EXPIRY_WARNING,
     NotFoundError,
+    _branch_filter,
     _current,
     _expiring_dismissal,
     _status_is,
@@ -396,6 +398,7 @@ def evaluate_gate(
     report_id: int | None = None,
     branch: str | None = None,
     review: tuple[str, Sequence[str]] | None = None,
+    unbranched: UnbranchedReports = UnbranchedReports.EXCLUDE,
 ) -> dict:
     """Decide whether a project (or one report) passes a security gate.
 
@@ -418,6 +421,8 @@ def evaluate_gate(
         branch: Restrict the check to the reports of that branch (whole project only).
         review: ``(branch, commits)`` of a change that needs a review written by an agent
             (see find_agent_review): without one, the gate fails whatever the findings.
+        unbranched: What the branch filter does with the reports without a branch (whole
+            project only, see _branch_filter).
 
     Raises:
         NotFoundError: If ``report_id`` does not exist.
@@ -440,8 +445,9 @@ def evaluate_gate(
             statement = statement.where(Finding.report_id == report_id)
         else:
             statement = statement.where(_current())
-        if branch is not None:
-            statement = statement.where(SecurityReport.branch == branch)
+        by_branch = _branch_filter(branch, unbranched)
+        if by_branch is not None:
+            statement = statement.where(by_branch)
         items = [_policy_item(row) for row in session.exec(statement).all()]
         threshold = _gate_threshold(fail_on, rules)
         ranked = [s for s in Severity if SEVERITY_RANK[s] >= threshold]
@@ -460,8 +466,8 @@ def evaluate_gate(
             if report_id is not None
             else expiring.where(_current())
         )
-        if branch is not None:
-            expiring = expiring.where(SecurityReport.branch == branch)
+        if by_branch is not None:
+            expiring = expiring.where(by_branch)
         expiring_soon = session.exec(expiring).one()
 
     violations, blocking = policies.evaluate(rules, items, fail_on, now)
@@ -485,12 +491,14 @@ def collect_sarif_items(
     report_id: int | None = None,
     project: str | None = None,
     branch: str | None = None,
+    unbranched: UnbranchedReports = UnbranchedReports.EXCLUDE,
 ) -> tuple[str, list]:
     """Collect the findings to export as SARIF, with their report context.
 
     Give exactly one of ``report_id`` or ``project``. For a project, the findings of all its
     reports are merged and a finding reported several times is kept once (latest occurrence);
-    ``branch`` keeps only the reports of that branch (project only).
+    ``branch`` keeps only the reports of that branch (project only); ``unbranched`` adds the
+    reports without a branch, or keeps them alone (see _branch_filter).
 
     Returns:
         ``(project_name, items)``.
@@ -517,8 +525,8 @@ def collect_sarif_items(
         else:
             project = normalize_project(str(project))
             statement = statement.where(SecurityReport.project == project, _current())
-            if branch is not None:
-                statement = statement.where(SecurityReport.branch == branch)
+            if (by_branch := _branch_filter(branch, unbranched)) is not None:
+                statement = statement.where(by_branch)
         statement = statement.order_by(col(SecurityReport.created_at), col(SecurityReport.id))
 
         items = [

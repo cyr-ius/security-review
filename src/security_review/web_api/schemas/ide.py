@@ -4,7 +4,7 @@ from datetime import datetime
 
 from pydantic import BaseModel, Field
 
-from ...storage.models import FindingStatus, Severity
+from ...storage.models import FindingStatus, Severity, UnbranchedReports
 from ...storage.project_names import ProjectName
 from .scans import MAX_SCAN_PATH_CHARS
 
@@ -41,8 +41,12 @@ class IdeFindingsPage(BaseModel):
 
     project: str
     branch: str | None
+    # What the branch filter did with the reports without a branch
+    unbranched: UnbranchedReports
     file: str | None
     total: int
+    # Open findings of the project (and of ``file``) that the branch filter left out
+    other_branches: int
     limit: int
     offset: int
     findings: list[IdeFinding]

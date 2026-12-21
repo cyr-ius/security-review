@@ -9,9 +9,9 @@ the editor parts (settings, token vault, commands, status bar). Their source cod
 ## What you get
 
 - **Findings of the current branch**: underlined in the file and listed in the problems panel,
-  with the rule, the CWE and the recommendation. A branch with no report yet (a new feature
-  branch) shows no finding, unless **Fallback branch** is set: the findings of that branch are
-  then shown, and the status bar names it.
+  with the rule, the CWE and the recommendation, plus those of the reports saved without a branch.
+  A branch with no report of its own yet (a new feature branch) shows the findings of the
+  **Fallback branch**, if set, and the status bar names it ([details](../advanced/ide.md#which-findings-are-shown)).
 - **Scan on save** (off by default): the saved file is scanned with the rules of the Controller
   server; nothing is stored.
 - **Agent review of each commit**: after a commit, made in the editor or in a terminal, the

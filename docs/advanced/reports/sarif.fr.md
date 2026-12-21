@@ -11,6 +11,10 @@ security-review-ci sarif --project mon-projet -o results.sarif   # SECREVIEW_CON
 `--branch ma-branche` (paramètre `branch` de `GET /api/v1/ci/sarif`) ne garde que les findings des
 rapports de cette branche ; les [éditeurs](../ide.md) l'utilisent pour afficher les findings de la
 branche courante.
+`unbranched` (`include`, `exclude` ou `only`) dit ce que ce filtre fait des rapports enregistrés
+sans branche : `exclude` par défaut (les pipelines ne changent pas), `include` les ajoute, `only`
+ne renvoie qu'eux. Chaque résultat porte la `branch` de son rapport dans `properties` (`null` sans
+branche).
 
 Le journal d'un seul rapport est exporté par l'outil MCP `export_sarif` ou par l'API REST
 (`GET /api/v1/sarif?report_id=N`). Le fichier produit est du SARIF 2.1.0 (validé contre le
