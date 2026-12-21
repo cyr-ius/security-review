@@ -121,6 +121,89 @@ def test_diff_aware_context_parses_changed_lines_and_renames(tmp_path, monkeypat
     ]
 
 
+
+def test_diff_aware_gate_classifies_changed_taint_path(controller, ci_token):
+    """The API gate blocks a recurring finding when a taint-path node intersects the diff."""
+    from security_review.storage.database import session_scope
+    from security_review.storage.models import SecurityReport
+
+    base_commit, head_commit = "a" * 40, "b" * 40
+    base_trace = {
+        "schema_version": 1,
+        "engine": "opengrep",
+        "trace": [
+            {"path": "src/api.py", "line": 10, "role": "source"},
+            {"path": "src/db.py", "line": 4, "role": "intermediate"},
+            {"path": "src/query.py", "line": 20, "role": "sink"},
+        ],
+    }
+    head_trace = {
+        "schema_version": 1,
+        "engine": "opengrep",
+        "trace": [
+            {"path": "src/api.py", "line": 10, "role": "source"},
+            {"path": "src/db.py", "line": 5, "role": "intermediate"},
+            {"path": "src/query.py", "line": 20, "role": "sink"},
+        ],
+    }
+
+    def save_snapshot(branch: str, commit: str, trace: dict) -> int:
+        saved = services.save_report(
+            "shop-api",
+            "Code scan",
+            [
+                FindingCreate(
+                    title="SQL injection",
+                    severity=Severity.HIGH,
+                    rule_id="PY-SQL-001",
+                    file_path="src/api.py",
+                    line_start=10,
+                    description="Untrusted input reaches a SQL query.",
+                    analysis_evidence=trace,
+                )
+            ],
+            branch=branch,
+            commit_sha=commit,
+            review_type=ReviewType.SCAN_CODEBASE,
+        )
+        with session_scope() as session:
+            report = session.get(SecurityReport, saved["report_id"])
+            report.scan_summary = json.dumps({"files": 3, "with_matches": 1, "skipped": 0})
+            session.add(report)
+        return saved["report_id"]
+
+    base_id = save_snapshot("main", base_commit, base_trace)
+    head_id = save_snapshot("feat/x", head_commit, head_trace)
+    payload = {
+        "project": "shop-api",
+        "branch": "feat/x",
+        "base_branch": "main",
+        "base_commit": base_commit,
+        "head_commit": head_commit,
+        "changed_ranges": [
+            {
+                "path": "src/db.py",
+                "start_line": 5,
+                "end_line": 5,
+                "old_start_line": 4,
+                "old_end_line": 4,
+            }
+        ],
+    }
+    response = controller.post(
+        "/api/v1/ci/gate/new-code",
+        headers={"Authorization": f"Bearer {ci_token}"},
+        json=payload,
+    )
+
+    assert response.status_code == 200, response.text
+    result = response.json()
+    assert (result["base_report_id"], result["head_report_id"]) == (base_id, head_id)
+    assert (result["new_findings"], result["existing_findings"]) == (1, 0)
+    assert result["indeterminate_findings"] == 0
+    assert result["passed"] is False
+
+
 def test_diff_aware_context_rejects_missing_base_branch(tmp_path, monkeypatch):
     """An unavailable target branch must not silently fall back to a fingerprint gate."""
     subprocess.run(["git", "init"], cwd=tmp_path, check=True, capture_output=True)
