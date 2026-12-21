@@ -441,6 +441,22 @@ def _git_files(root: Path) -> list[str] | None:
     return sorted({name for name in names if name})
 
 
+def git_branch(root: Path) -> str | None:
+    """Branch checked out in the git repository of ``root``, or None when git is unusable,
+    ``root`` is outside a repository or HEAD is detached (a tag, the merge ref of a pipeline)."""
+    try:
+        completed = subprocess.run(
+            ["git", *_GIT_SAFE_OPTIONS, "symbolic-ref", "--quiet", "--short", "HEAD"],
+            cwd=root,
+            capture_output=True,
+            check=True,
+            timeout=10,
+        )
+    except OSError, subprocess.SubprocessError:
+        return None
+    return completed.stdout.decode("utf-8", errors="replace").strip() or None
+
+
 def _walk_files(root: Path) -> list[str]:
     """List files under root, skipping dependency, build and VCS directories."""
     found: list[str] = []
@@ -1084,7 +1100,10 @@ def _add_report_options(parser: argparse.ArgumentParser) -> None:
     )
     parser.add_argument("--save", action="store_true", help="store the result as a report")
     parser.add_argument("--repository", help="repository URL stored with the report")
-    parser.add_argument("--branch", help="branch stored with the report (required for scan-code)")
+    parser.add_argument(
+        "--branch",
+        help="branch stored with the report (default: CI/CD variable, else git branch)",
+    )
     parser.add_argument("--commit", help="commit stored with the report")
     parser.add_argument(
         "--author",
@@ -1342,11 +1361,21 @@ def detect_branch(environ: Mapping[str, str] | None = None) -> tuple[str, str] |
     return None
 
 
+def _branch_root(args: argparse.Namespace) -> Path:
+    """Directory whose git repository names the branch: the scanned one, else the current."""
+    target = Path(getattr(args, "path", None) or (getattr(args, "files", None) or ["."])[0])
+    return target if target.is_dir() else target.parent
+
+
 def _default_branch(args: argparse.Namespace) -> None:
-    """Fill ``--branch`` from the CI/CD variables when it is not given, and say so."""
+    """Fill ``--branch`` when it is not given, and say so: from the CI/CD variables, else from
+    the branch checked out in the git repository of the scanned directory (unless --no-git)."""
     if (args.branch or "").strip():
         return
     detected = detect_branch()
+    if detected is None and not getattr(args, "no_git", False):
+        branch = git_branch(_branch_root(args))
+        detected = (branch, "git") if branch else None
     if detected is not None:
         args.branch = detected[0]
         print(
@@ -1512,7 +1541,7 @@ def main(argv: list[str] | None = None, fetch: Fetch | None = None) -> int:
     if args.command in ("scan-code", "scan-deps"):
         _default_branch(args)
     if args.command == "scan-code" and not (args.branch or "").strip():
-        return _fail("scan-code requires --branch (or a CI/CD branch variable)")
+        return _fail("scan-code requires --branch (or a CI/CD branch variable, or a git branch)")
     if args.command == "scan-deps" and args.save and not (args.branch or "").strip():
         # DEPRECATED(remove-in=15.0.0): scan-deps --save without a branch; fail as scan-code does
         print(

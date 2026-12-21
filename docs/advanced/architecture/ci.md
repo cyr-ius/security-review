@@ -154,7 +154,10 @@ no `branch`) read the branch from the CI/CD variables, the first one found winni
 | 10 | `CIRCLE_BRANCH` | CircleCI |
 
 A value starting with `refs/` counts only under `refs/heads/`: a tag or a pull request ref names
-no branch. `scan-code` fails without a branch (option or variable). **Deprecated**: `scan-deps
+no branch. Without any of these variables (on a workstation, outside a pipeline), they read the
+branch checked out in the git repository of the scanned directory (of the current directory for
+`report`) and print `read from git`; `--no-git` turns this off, and a detached HEAD names no
+branch. `scan-code` fails without a branch (option, variable or git). **Deprecated**: `scan-deps
 --save` without any branch prints a warning and fails from version 15.0.0; a report without a
 branch is shown in the [editors](../ide.md#which-findings-are-shown) next to every branch. An
 explicit `--branch`, as in the examples below, stays valid.

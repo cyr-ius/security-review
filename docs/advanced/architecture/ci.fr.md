@@ -162,7 +162,10 @@ affichent `note: --branch not given, branch <b> read from <VAR>` sur stderr :
 | 10 | `CIRCLE_BRANCH` | CircleCI |
 
 Une valeur qui commence par `refs/` ne compte que sous `refs/heads/` : un tag ou une référence de
-pull request ne nomme aucune branche. `scan-code` échoue sans branche (option ou variable).
+pull request ne nomme aucune branche. Sans aucune de ces variables (sur un poste, hors pipeline),
+ils lisent la branche extraite dans le dépôt git du répertoire analysé (du répertoire courant pour
+`report`) et affichent `read from git` ; `--no-git` désactive cette lecture, et un HEAD détaché ne
+nomme aucune branche. `scan-code` échoue sans branche (option, variable ou git).
 **Déprécié** : `scan-deps --save` sans aucune branche affiche un avertissement et échouera à partir
 de la version 15.0.0 ; un rapport sans branche est affiché dans les [éditeurs](../ide.md#findings-affiches)
 avec chaque branche. Un `--branch` explicite, comme dans les exemples ci-dessous, reste valide.

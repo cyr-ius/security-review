@@ -506,6 +506,23 @@ def test_detect_branch_reads_the_ci_variables(environ, expected):
     assert ci_client.detect_branch(environ) == expected
 
 
+def git(root, *args: str) -> None:
+    """Run git in ``root`` with a throwaway identity."""
+    identity = ["-c", "user.name=test", "-c", "user.email=test@example.invalid"]
+    subprocess.run(["git", *identity, *args], cwd=root, check=True, capture_output=True)
+
+
+def test_git_branch_names_the_checked_out_branch_only(tmp_path):
+    assert ci_client.git_branch(tmp_path) is None  # not a repository
+    git(tmp_path, "init", "--quiet", "--initial-branch", "feat/x")
+    (tmp_path / "sub").mkdir()
+    assert ci_client.git_branch(tmp_path / "sub") == "feat/x"
+    # A detached HEAD (a tag, the merge ref of a pipeline) names no branch
+    git(tmp_path, "commit", "--quiet", "--allow-empty", "-m", "init")
+    git(tmp_path, "checkout", "--quiet", "--detach")
+    assert ci_client.git_branch(tmp_path) is None
+
+
 def test_scan_code_requires_branch(ci_token, monkeypatch, capsys, tmp_path):
     (tmp_path / "a.py").write_text("print('ok')\n", encoding="utf-8")
     monkeypatch.setenv(ci_client.TOKEN_VARIABLE, ci_token)
@@ -855,6 +872,14 @@ def test_scan_deps_saves_a_report(controller, ci_token, monkeypatch, capsys, tmp
     report = services.get_report(json.loads(captured.out)["saved_report"]["report_id"])
     assert report.branch == "feat/x" and "read from GITHUB_REF" in captured.err
     assert "deprecated" not in captured.err
+
+    # Outside a pipeline, from the branch checked out in the repository of the scanned files
+    monkeypatch.delenv("GITHUB_REF")
+    git(tmp_path, "init", "--quiet", "--initial-branch", "fix/y")
+    assert run(controller, monkeypatch, argv, ci_token) == 1
+    captured = capsys.readouterr()
+    report = services.get_report(json.loads(captured.out)["saved_report"]["report_id"])
+    assert report.branch == "fix/y" and "read from git" in captured.err
 
     assert run(controller, monkeypatch, [*argv, "--author", "a" * 201], ci_token) == 2
     assert "(422)" in capsys.readouterr().err
