@@ -233,7 +233,6 @@ def test_analysis_evidence_survives_report_persistence():
     assert report.findings[0].analysis_evidence == evidence
 
 
-
 def test_new_code_evaluation_is_persisted_per_exact_comparison():
     result = {
         "project": "shop-api",
