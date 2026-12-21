@@ -1412,17 +1412,22 @@ def _default_branch(args: argparse.Namespace) -> None:
         )
 
 
-
 _HUNK_RE = re.compile(r"^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@")
 
 
 def diff_aware_context(base_branch: str) -> tuple[str, str, list[dict]]:
     """Resolve the merge base and parse changed line ranges from a unified Git diff."""
+
     def git(*args: str) -> str:
         try:
             result = subprocess.run(
-                ["git", *args], check=True, capture_output=True, text=True,
-                encoding="utf-8", errors="strict", timeout=30,
+                ["git", *args],
+                check=True,
+                capture_output=True,
+                text=True,
+                encoding="utf-8",
+                errors="strict",
+                timeout=30,
             )
         except (OSError, subprocess.SubprocessError, UnicodeError) as exc:
             raise ValueError(f"Cannot calculate the pull request diff with git: {exc}") from exc
@@ -1431,8 +1436,15 @@ def diff_aware_context(base_branch: str) -> tuple[str, str, list[dict]]:
     base_commit = git("merge-base", "HEAD", base_branch)
     head_commit = git("rev-parse", "--verify", "HEAD")
     patch = git(
-        "-c", "core.quotePath=false", "diff", "--unified=0", "--find-renames",
-        "--no-color", "--no-ext-diff", base_commit, head_commit,
+        "-c",
+        "core.quotePath=false",
+        "diff",
+        "--unified=0",
+        "--find-renames",
+        "--no-color",
+        "--no-ext-diff",
+        base_commit,
+        head_commit,
     )
     ranges: list[dict] = []
     old_path: str | None = None
@@ -1446,10 +1458,12 @@ def diff_aware_context(base_branch: str) -> tuple[str, str, list[dict]]:
         if path is None:
             return
         if not file_ranges:
-            file_ranges.append({
-                "path": path,
-                "previous_path": old_path if old_path != new_path else None,
-            })
+            file_ranges.append(
+                {
+                    "path": path,
+                    "previous_path": old_path if old_path != new_path else None,
+                }
+            )
         ranges.extend(file_ranges)
 
     for line in patch.splitlines():
@@ -1458,11 +1472,11 @@ def diff_aware_context(base_branch: str) -> tuple[str, str, list[dict]]:
             old_path = new_path = None
             file_ranges = []
         elif line.startswith("--- a/"):
-            old_path = line[6:]
+            old_path = line[6:].removesuffix("\t")
         elif line == "--- /dev/null":
             old_path = None
         elif line.startswith("+++ b/"):
-            new_path = line[6:]
+            new_path = line[6:].removesuffix("\t")
         elif line == "+++ /dev/null":
             new_path = old_path
         elif line.startswith("@@ "):
@@ -1485,6 +1499,7 @@ def diff_aware_context(base_branch: str) -> tuple[str, str, list[dict]]:
             file_ranges.append(item)
     flush()
     return base_commit, head_commit, ranges
+
 
 def _gate_branches(args: argparse.Namespace) -> dict[str, str | bool]:
     """Branch parameters of the gate: ``--branch`` alone, or with --new-only the branch and the
@@ -1756,9 +1771,7 @@ def main(argv: list[str] | None = None, fetch: Fetch | None = None) -> int:
                 "format": args.format,
             }
         route = "gate/new-code" if gate_payload is not None else args.command
-        _, body = call(
-            args.url, route, params, token, fetch, args.allow_http, payload=gate_payload
-        )
+        _, body = call(args.url, route, params, token, fetch, args.allow_http, payload=gate_payload)
         if args.command == "gate":
             result = _json(body, "gate")
             if not isinstance(result.get("passed"), bool):
