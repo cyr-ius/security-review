@@ -25,7 +25,8 @@ export const reports = defineMessages({
     'report.newCode.passed': 'Quality Gate passed',
     'report.newCode.blocked': 'Quality Gate blocked ({count})',
     'report.newCode.comparison': 'Base → head:',
-    'report.newCode.incomplete': 'One or both codebase snapshots are incomplete. The gate blocks conservatively.',
+    'report.newCode.incomplete':
+      'One or both codebase snapshots are incomplete. The gate blocks conservatively.',
     'report.newCode.violations': 'Quality Gate violations',
     'report.newCode.changedRanges': 'Changed ranges ({count})',
     'report.newCode.taintPath': 'Source-to-sink path',
@@ -161,7 +162,8 @@ export const reports = defineMessages({
     'report.newCode.passed': 'Quality Gate validée',
     'report.newCode.blocked': 'Quality Gate bloquée ({count})',
     'report.newCode.comparison': 'Base → tête :',
-    'report.newCode.incomplete': 'Un ou plusieurs snapshots du code sont incomplets. Le gate bloque par précaution.',
+    'report.newCode.incomplete':
+      'Un ou plusieurs snapshots du code sont incomplets. Le gate bloque par précaution.',
     'report.newCode.violations': 'Violations de la Quality Gate',
     'report.newCode.changedRanges': 'Plages modifiées ({count})',
     'report.newCode.taintPath': 'Chemin source-vers-sink',
