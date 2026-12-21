@@ -184,14 +184,14 @@ def benchmark_postgres_snapshot_lookup(
                 CREATE TEMP TABLE security_report_snapshot_benchmark AS
                 SELECT
                     i AS id,
-                    CASE WHEN i % 100 = 0 THEN 'target-project'
-                         ELSE 'project-' || (i % 250)::text END AS project,
-                    CASE WHEN i % 100 = 0 THEN 'feature/auth'
-                         ELSE 'branch-' || (i % 40)::text END AS branch,
-                    CASE WHEN i % 100 = 0 THEN repeat('a', 40)
+                    CASE WHEN i %% 100 = 0 THEN 'target-project'
+                         ELSE 'project-' || (i %% 250)::text END AS project,
+                    CASE WHEN i %% 100 = 0 THEN 'feature/auth'
+                         ELSE 'branch-' || (i %% 40)::text END AS branch,
+                    CASE WHEN i %% 100 = 0 THEN repeat('a', 40)
                          ELSE lpad(to_hex(i), 40, '0') END AS commit_sha,
-                    CASE WHEN i % 100 = 0 THEN 'scan_codebase'
-                         WHEN i % 3 = 0 THEN 'scan_codebase'
+                    CASE WHEN i %% 100 = 0 THEN 'scan_codebase'
+                         WHEN i %% 3 = 0 THEN 'scan_codebase'
                          ELSE 'review' END AS review_type,
                     i AS created_at
                 FROM generate_series(1, %s) AS i
