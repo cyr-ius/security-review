@@ -115,6 +115,32 @@ async def ci_gate(
         raise unprocessable(exc) from exc
 
 
+@router.post("/gate/new-code", response_model=DiffAwareGateResult)
+async def ci_diff_aware_gate(
+    request: DiffAwareGateRequest,
+    identity: PipelineIdentity,
+) -> DiffAwareGateResult:
+    """Evaluate findings against exact base/head whole-codebase scan snapshots.
+
+    Missing or incomplete snapshots and indeterminate findings fail closed.
+    """
+    project = scoped_project(identity, request.project)
+    try:
+        result = await run_in_threadpool(
+            evaluate_diff_aware_gate,
+            project,
+            request.branch,
+            request.base_branch,
+            request.base_commit.lower(),
+            request.head_commit.lower(),
+            [item.model_dump() for item in request.changed_ranges],
+            request.fail_on,
+        )
+    except ValueError as exc:
+        raise unprocessable(exc) from exc
+    return DiffAwareGateResult.model_validate(result)
+
+
 @router.get("/sarif", response_class=Response)
 async def ci_sarif(
     project: ProjectQuery,
