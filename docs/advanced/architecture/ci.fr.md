@@ -211,7 +211,7 @@ security-review-ci gate --project portal --new-only --diff-aware --branch-mode
 La comparaison porte sur `HEAD` et `HEAD^` de la même branche. Le Controller évalue New Code
 sur le diff et Overall Code sur tous les findings ouverts du snapshot de tête ; l'échec de l'un
 des deux bloque la gate. Le snapshot exact du commit précédent doit déjà être enregistré sur cette
-branche. Cette première version utilise le premier parent comme référence ; les branches de
+branche. Le checkout doit conserver l'historique nécessaire (GitHub Actions : `fetch-depth: 0` ; GitLab CI : `GIT_DEPTH: 0`). Cette première version utilise le premier parent comme référence ; les branches de
 référence configurables et les références temporelles ne sont pas encore implémentées.
 
 ### Branche du rapport
