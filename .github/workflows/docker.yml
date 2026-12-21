@@ -193,5 +193,3 @@ jobs:
           sbom: true
           cache-from: type=gha,scope=image
           cache-to: type=gha,mode=max,scope=image
-          sbom: true
-          cache-from: type=gha,scope=image
