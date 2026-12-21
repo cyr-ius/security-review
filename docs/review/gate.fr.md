@@ -139,9 +139,9 @@ indépendants et combine leurs verdicts :
   prudente que pour les pull requests.
 - **Overall Code** : tous les findings ouverts du snapshot courant, y compris les findings existants.
 
-La gate de branche ne passe que si les deux périmètres passent. Cette première version utilise
-volontairement le premier parent (`HEAD^`) comme référence déterministe ; elle ne propose pas
-encore de branche de référence configurable ni de période New Code en jours. L'absence du snapshot
+La gate de branche ne passe que si les deux périmètres passent. Par défaut, cette première version utilise le premier parent (`HEAD^`). Une branche de référence
+peut être fournie explicitement avec `--base-branch main`. Les périodes New Code configurées en
+jours ne sont pas encore prises en charge. L'absence du snapshot
 de référence bloque la gate.
 
 ## Exiger une revue de l'agent
