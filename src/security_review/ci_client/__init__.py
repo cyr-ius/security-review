@@ -1782,8 +1782,8 @@ def main(argv: list[str] | None = None, fetch: Fetch | None = None) -> int:
                     else:
                         if branches.get("base_branch"):
                             raise ValueError(
-                                "--branch-mode cannot infer a reference from pull-request variables; "
-                                "give --base-branch or run on a standalone branch"
+                                "--branch-mode cannot infer a reference from pull-request "
+                                "variables; give --base-branch or run on a standalone branch"
                             )
                         branch = str(branches["branch"])
                         base_commit, head_commit, changed_ranges = diff_aware_context("HEAD^")
