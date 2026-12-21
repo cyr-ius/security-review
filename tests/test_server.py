@@ -98,6 +98,17 @@ async def test_security_review_prompt_embeds_code_and_checklist():
         ),
         ("security-review", {"language": "python", "code": "x = 1"}, set(), {"SC-01"}),
         ("api-security-review", {"code": "diff --git a/uv.lock b/uv.lock"}, {"SC-01"}, set()),
+        # Configuration in security-review: config checklist, CI/CD one only for a pipeline
+        (
+            "security-review",
+            {"language": "yaml", "code": "stages:\n  - build"},
+            {"CFG-01", "CI-01", "language `config`, `yaml` or `docker`"},
+            {"PY-01"},
+        ),
+        ("security-review", {"language": "docker", "code": "FROM x"}, {"CFG-01"}, {"CI-01"}),
+        # Merged prompts: security-review asks the endpoint questions, the old ones are deprecated
+        ("security-review", {"language": "python"}, {"how object ownership"}, {"## Deprecated"}),
+        ("configuration-review", {}, {"## Deprecated prompt", "CFG-01"}, set()),
     ],
 )
 async def test_review_prompts_select_checklists_by_language(prompt, args, included, excluded):

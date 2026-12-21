@@ -504,7 +504,7 @@ export class ScanEngineFlowComponent {
     const lastAgent = this.agentYs().at(-1);
     const height = Math.max(
       HEIGHT,
-      CONTROLLER.r * 2 + 84 + span,
+      CONTROLLER.r * 2 + 88 + span,
       lastMcp === undefined ? 0 : lastMcp + MCP.r + 56,
       lastAgent === undefined ? 0 : lastAgent + AGENT.r + 40,
       this.engineSpan(),
@@ -522,7 +522,7 @@ export class ScanEngineFlowComponent {
           x: CONTROLLER.x + this.offset(),
           y,
           r: CONTROLLER.r,
-          labelY: y + CONTROLLER.r + 20,
+          labelY: y + CONTROLLER.r + 24,
           processing,
           requestArcs: shareArcs(this.controllerRequestRing, processing),
           scans,
@@ -634,7 +634,7 @@ export class ScanEngineFlowComponent {
         label: shortName(engine.name),
         x,
         y,
-        labelY: y + ENGINE.r + 22,
+        labelY: y + ENGINE.r + 24,
         arcs: ringArcs(this.engineRing, used.codebase, used.fragment, capacity),
         used: used.codebase + used.fragment,
         capacity,

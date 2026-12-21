@@ -52,7 +52,7 @@ own criteria and leave no trace. Security Review gives them:
 | 🖥️ **Web interface** | dashboard, [triage](https://cyr-ius.github.io/security-review/usage/triage/), projects, accounts and [roles](https://cyr-ius.github.io/security-review/usage/access-control/), [OIDC login](https://cyr-ius.github.io/security-review/usage/sso/); in English, French or Spanish |
 | 📏 **Security policies** | acceptable risk per project (code and dependencies) enforced by the gate: [security policies](https://cyr-ius.github.io/security-review/review/policies/) |
 | 🚦 **CI/CD** | [`security-review-ci`](https://cyr-ius.github.io/security-review/advanced/architecture/ci/) client: [gate](https://cyr-ius.github.io/security-review/review/gate/), [SARIF](https://cyr-ius.github.io/security-review/advanced/reports/sarif/), trends, scan of the whole repository |
-| 💻 **Editors** | [VS Code extension and IntelliJ plugin](https://cyr-ius.github.io/security-review/getting-started/ide/): findings of your branch, scan on save, hidden-text detection and agent review of each commit in the editor ([source](https://github.com/cyr-ius/security-review-ide)) |
+| 💻 **Editors** | [VS Code extension and IntelliJ plugin](https://cyr-ius.github.io/security-review/getting-started/ide/): findings of your branch and their report, scan on save, hidden-text detection and agent review of each commit in the editor ([source](https://github.com/cyr-ius/security-review-ide)) |
 | 🔗 **Connectors** | findings sent to [Jira, ServiceNow, GitHub, GitLab](https://cyr-ius.github.io/security-review/usage/connectors/) or your own tool |
 | 🔐 **Security** | [tokens](https://cyr-ius.github.io/security-review/usage/tokens/) with expiry, [OAuth login](https://cyr-ius.github.io/security-review/advanced/mcp-oauth/) of MCP clients, [TLS](https://cyr-ius.github.io/security-review/advanced/tls/), [audit log and Prometheus metrics](https://cyr-ius.github.io/security-review/usage/audit-metrics/) |
 
@@ -110,7 +110,7 @@ Next steps: [deploying the server](https://cyr-ius.github.io/security-review/get
 
 | | |
 |---|---|
-| **Prompts** | `security-review`, `api-security-review`, `configuration-review`, `codebase-review`, `dependency-review`, `triage-report`, `development-standards` |
+| **Prompts** | `security-review`, `codebase-review`, `dependency-review`, `triage-report`, `development-standards` |
 | **Main tools** | `scan_code`, `scan_dependencies`, `start_codebase_scan`, `get_review_checklist`, `save_security_report`, `propose_finding_status`, `check_project_gate`, `export_sarif`, `export_findings_report` ([full list](https://cyr-ius.github.io/security-review/reference/prompts-tools/)) |
 | **Agent Skills** | Development standards and checklists served as skills over MCP, for the hosts that read them ([details](https://cyr-ius.github.io/security-review/reference/prompts-tools/#agent-skills)) |
 | **Commands** | `security-review-mcp` (MCP server), `security-review-controller` (Controller server and administration), `security-review-ci` (pipelines), `security-review-scan-engine` (optional [scan engines](https://cyr-ius.github.io/security-review/advanced/architecture/scan-engine/)) — [CLI reference](https://cyr-ius.github.io/security-review/reference/cli/) |

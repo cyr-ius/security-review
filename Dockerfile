@@ -150,7 +150,7 @@ ENTRYPOINT ["docker-entrypoint"]
 CMD ["mcp"]
 
 # ---------------------------------------------------------------------------
-# Deprecated "-opengrep" tags (target "opengrep"), until the next major version: the same image
+# DEPRECATED(remove-in=15.0.0): "-opengrep" tags (target "opengrep"), until the next major version: the same image
 # with OpenGrep enabled, as the former variant that alone shipped it. Same layers, nothing more
 # to store or pull.
 # ---------------------------------------------------------------------------

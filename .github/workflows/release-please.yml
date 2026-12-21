@@ -19,9 +19,27 @@ jobs:
     outputs:
       release_created: ${{ steps.release.outputs.release_created }}
       tag_name: ${{ steps.release.outputs.tag_name }}
+      prs_created: ${{ steps.release.outputs.prs_created }}
+      pr: ${{ steps.release.outputs.pr }}
     steps:
       - uses: googleapis/release-please-action@551209b7dd10cb61b2fbcdce28aa097d1e689759 # v5.0.3
         id: release
+
+  # Reminder of the deprecations: the release pull request fails here while it ships one whose
+  # DEPRECATED(remove-in=...) version it reaches (its own CI does not run: workflow token)
+  deprecations:
+    needs: release-please
+    if: needs.release-please.outputs.prs_created == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ fromJSON(needs.release-please.outputs.pr).headBranchName }}
+          persist-credentials: false
+      - name: Check the deprecations due for removal
+        run: python3 scripts/check_deprecations.py
 
   # A tag pushed with the workflow token triggers no workflow: dispatch it. A job of its own,
   # so that the third-party action above never gets actions: write

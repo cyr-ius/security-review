@@ -7,9 +7,9 @@ To understand when the rules, the checklists and the standards apply, and how to
 
 | Prompt | Use | Arguments |
 |---|---|---|
-| `security-review` | General review of Python, Java, Go, C#, Rust, PHP, Ruby, Kotlin, TypeScript/Node.js or Angular code (`language`: one or more languages, for example `python, angular`) | `language`, `code`, `context`, `focus`, `branch`, `report_language`, `fix_min_severity` |
-| `api-security-review` | REST API (OWASP API Top 10) | `framework`, `code`, `context`, `focus`, `branch`, `report_language`, `fix_min_severity` |
-| `configuration-review` | Dockerfile, CI/CD, Spring, YAML, properties | `config_type`, `content`, `context`, `focus`, `branch`, `report_language`, `fix_min_severity` |
+| `security-review` | General review of Python, Java, Go, C#, Rust, PHP, Ruby, Kotlin, TypeScript/Node.js or Angular code, REST APIs and configuration files (`language`: one or more languages, for example `python, angular`, or `docker`, `yaml`, `gitlab-ci`, `jenkins`, `config`) | `language`, `code`, `context`, `focus`, `branch`, `report_language`, `fix_min_severity` |
+| `api-security-review` | **Deprecated** (removed in the next major version): use `security-review` with the language of the API | `framework`, `code`, `context`, `focus`, `branch`, `report_language`, `fix_min_severity` |
+| `configuration-review` | **Deprecated** (removed in the next major version): use `security-review` with `language` `docker`, `yaml`, `gitlab-ci`, `jenkins` or `config` | `config_type`, `content`, `context`, `focus`, `branch`, `report_language`, `fix_min_severity` |
 | `codebase-review` | Review of the **whole repository** (not only a diff); [how it works and its cost](../review/analysis/code-scan.md#what-codebase-review-does) | `languages`, `scan_results`, `context`, `focus`, `branch`, `report_language`, `fix_min_severity` |
 | `dependency-review` | Manifests and lockfiles (supply chain) | `ecosystem`, `files`, `context`, `branch`, `report_language`, `fix_min_severity` |
 | `triage-report` | Re-qualify the findings of a stored report | `report_id`, `context`, `report_language` |
@@ -25,6 +25,11 @@ when nothing was found. For every repository security-review prompt (`security-r
 until it is available. The supplied branch is used for the report and, for a dependency scan,
 for `start_codebase_scan`. The agent does not guess or reuse metadata from another checkout.
 `development-standards` saves nothing.
+
+`security-review` also asks, for each HTTP endpoint the code exposes, who may call it, how
+object ownership is verified, which fields are accepted and returned and which limits apply
+(OWASP API Security Top 10). With a configuration `language`, it adds the `config` checklist,
+and `cicd` when the files look like a pipeline.
 
 Each review prompt embeds the checklists of its domain (by language for `security-review` and
 `codebase-review`, aliases such as `py` or `ts` accepted), the `*` (every language) and `company`

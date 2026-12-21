@@ -37,10 +37,10 @@ Two domains are special and added to **every** review prompt, whatever the langu
 
 | Prompt | Embedded checklists |
 |---|---|
-| `security-review` | The checklists of `language` (`python`, `java`, `go`, `csharp`, `rust`, `php`, `ruby`, `kotlin` with `java`, `terraform` with `config`, `angular` and `node` for `typescript` and `javascript`, `config` and `cicd` for pipelines), then `api`, plus `dependencies` when the code names a dependency file |
+| `security-review` | The checklists of `language` (`python`, `java`, `go`, `csharp`, `rust`, `php`, `ruby`, `kotlin` with `java`, `terraform` with `config`, `angular` and `node` for `typescript` and `javascript`, `config` for `docker`, `yaml` and `config`, plus `cicd` for `gitlab-ci`, `jenkins` and the files that look like a pipeline), then `api`, plus `dependencies` when the code names a dependency file |
 | `codebase-review` | The checklists of `languages`, then `api`, `config` and `cicd` |
-| `api-security-review` | `api`, plus `dependencies` when the code names a dependency file |
-| `configuration-review` | `config`, plus `cicd` when the files look like a pipeline and `dependencies` when they name a dependency file |
+| `api-security-review` (deprecated) | `api`, plus `dependencies` when the code names a dependency file |
+| `configuration-review` (deprecated) | `config`, plus `cicd` when the files look like a pipeline and `dependencies` when they name a dependency file |
 | `dependency-review` | `dependencies` |
 
 A dependency file is a manifest, lockfile or SBOM supported by `scan_dependencies`

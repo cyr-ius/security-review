@@ -85,9 +85,9 @@ review, which the agent then follows. Every argument is an optional string.
 
 | Prompt | Arguments | Returns |
 |---|---|---|
-| `security-review` | `language` (one or more, comma separated: `python, angular`; aliases `py`, `ts` accepted), `code`, `context`, `focus`, `report_language`, `fix_min_severity` | Review of the code with the checklists of the languages |
-| `api-security-review` | `framework` (`FastAPI`, `Spring Boot`, `Express`…), `code`, `context`, `focus`, `report_language`, `fix_min_severity` | Review of a REST API against the OWASP API Security Top 10 |
-| `configuration-review` | `config_type` (`Dockerfile`, `GitLab CI`, `Jenkinsfile`…), `content`, `context`, `focus`, `report_language`, `fix_min_severity` | Review of Docker, CI/CD, Spring, YAML or properties files |
+| `security-review` | `language` (one or more, comma separated: `python, angular`; aliases `py`, `ts` accepted), `code`, `context`, `focus`, `report_language`, `fix_min_severity` | Review of the code, REST APIs and configuration files with the checklists of the languages |
+| `api-security-review` | `framework` (`FastAPI`, `Spring Boot`, `Express`…), `code`, `context`, `focus`, `report_language`, `fix_min_severity` | Deprecated: use `security-review` |
+| `configuration-review` | `config_type` (`Dockerfile`, `GitLab CI`, `Jenkinsfile`…), `content`, `context`, `focus`, `report_language`, `fix_min_severity` | Deprecated: use `security-review` (`language` `docker`, `yaml`, `gitlab-ci`, `jenkins` or `config`) |
 | `codebase-review` | `languages`, `scan_results` (JSON output of `security-review-ci scan-code . --project <name> --format json`), `context`, `focus`, `report_language`, `fix_min_severity` | Review of the whole repository, from the scan results ([files read, rules, checklists, token consumption](../../review/analysis/code-scan.md#what-codebase-review-does)) |
 | `dependency-review` | `ecosystem` (`PyPI`, `npm`, `Maven`, `Go`, `crates.io`, `NuGet`, `Packagist`, `RubyGems`, `Pub`, `Hex`; empty: all), `files`, `context`, `report_language`, `fix_min_severity` | Review of manifests and lockfiles |
 | `triage-report` | `report_id` (required, integer), `context`, `report_language` | Re-assessment of the findings of a stored report, embedded in Markdown without its author |

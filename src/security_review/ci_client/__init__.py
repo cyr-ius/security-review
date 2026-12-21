@@ -75,6 +75,7 @@ SUMMARY_TOP = 20
 URL_VARIABLE = "SECREVIEW_CONTROLLER_URL"
 TOKEN_VARIABLE = "SECREVIEW_CI_TOKEN"
 # Former name of TOKEN_VARIABLE, still read (with a warning) when TOKEN_VARIABLE is not set
+# DEPRECATED(remove-in=15.0.0): SECREVIEW_TOKEN, former name of SECREVIEW_CI_TOKEN
 LEGACY_TOKEN_VARIABLE = "SECREVIEW_TOKEN"
 
 # Explanation added to the refusals of the controller

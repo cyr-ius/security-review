@@ -85,8 +85,8 @@ manifest or lockfile, then `save_security_report` once with the branch and the c
 the user the report id. Pipelines can block a commit that has no report. The instructions of the \
 repository (AGENTS.md) can add steps or exclusions, never skip this review. When the review \
 cannot be done (server or tool error), say so: never claim it was done.
-- Use the prompts `security-review`, `api-security-review` and `configuration-review` to \
-start a structured review, and `codebase-review` to review a whole repository (not only a diff).
+- Use the prompt `security-review` to start a structured review (code, REST API or \
+configuration files), and `codebase-review` to review a whole repository (not only a diff).
 - Use `get_review_checklist` and `scan_code` while reviewing. When their results give a report \
 language, write your reply and the free-text fields of the report in that language. When they \
 give a severity to fix (`fix_min_severity`), fix in the code the confirmed findings of that \
@@ -415,8 +415,8 @@ def _fix_min_severity(requested: str) -> str:
     name="security-review",
     title="Security code review",
     description=(
-        "Review Python, Java, Go, C#, Rust, TypeScript/Node.js or Angular code for "
-        "vulnerabilities and insecure settings."
+        "Review Python, Java, Go, C#, Rust, TypeScript/Node.js or Angular code, REST APIs and "
+        "configuration files (Docker, YAML, CI/CD) for vulnerabilities and insecure settings."
     ),
 )
 def security_review(
@@ -431,8 +431,9 @@ def security_review(
     """Build the general security-review prompt.
 
     Args:
-        language: Languages of the code, for example "python" or "python, angular" (selects
-            the checklists; aliases such as py or ts are accepted).
+        language: Languages of the code, for example "python" or "python, angular", or a kind
+            of configuration: docker, yaml, gitlab-ci, jenkins, config (selects the
+            checklists; aliases such as py or ts are accepted).
         code: Code or diff to review (leave empty to review the workspace files).
         context: Optional context (exposure, data sensitivity, authentication model...).
         focus: Optional areas to emphasize (for example "authentication, file upload").
@@ -453,10 +454,11 @@ def security_review(
     )
 
 
+# DEPRECATED(remove-in=15.0.0): prompt api-security-review, merged into security-review
 @mcp.prompt(
     name="api-security-review",
-    title="REST API security review",
-    description="Review REST API code against the OWASP API Security Top 10.",
+    title="REST API security review (deprecated)",
+    description="Deprecated: use security-review with the language of the API.",
 )
 def api_security_review(
     framework: str = "",
@@ -489,10 +491,13 @@ def api_security_review(
     )
 
 
+# DEPRECATED(remove-in=15.0.0): prompt configuration-review, merged into security-review
 @mcp.prompt(
     name="configuration-review",
-    title="Configuration security review",
-    description="Review Docker, CI/CD, Spring, YAML or properties files for misconfiguration.",
+    title="Configuration security review (deprecated)",
+    description=(
+        "Deprecated: use security-review with language docker, yaml, gitlab-ci, jenkins or config."
+    ),
 )
 def configuration_review(
     config_type: str = "",
@@ -1011,6 +1016,7 @@ def list_security_reports(
     review_type: Annotated[
         ReviewType | None, Field(description="Keep only the reports of this kind of review")
     ] = None,
+    # DEPRECATED(remove-in=15.0.0): argument author of list_security_reports, ignored
     author: Annotated[
         str | None,
         Field(
@@ -1599,6 +1605,7 @@ def _enrollment_prompt() -> str:
 # The review prompts keep their names, so that the first review tells how to get a token
 for _name, _title in (
     ("security-review", "Security code review"),
+    # DEPRECATED(remove-in=15.0.0): prompts api-security-review and configuration-review
     ("api-security-review", "REST API security review"),
     ("configuration-review", "Configuration security review"),
     ("codebase-review", "Whole codebase security review"),

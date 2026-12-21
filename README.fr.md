@@ -53,7 +53,7 @@ leur apporte :
 | 🖥️ **Interface web** | tableau de bord, [triage](https://cyr-ius.github.io/security-review/fr/usage/triage/), projets, comptes et [rôles](https://cyr-ius.github.io/security-review/fr/usage/access-control/), [connexion OIDC](https://cyr-ius.github.io/security-review/fr/usage/sso/) ; en anglais, français ou espagnol |
 | 📏 **Politiques de sécurité** | risque acceptable par projet (code et dépendances) appliqué par la gate : [politiques de sécurité](https://cyr-ius.github.io/security-review/fr/review/policies/) |
 | 🚦 **CI/CD** | client [`security-review-ci`](https://cyr-ius.github.io/security-review/fr/advanced/architecture/ci/) : [gate](https://cyr-ius.github.io/security-review/fr/review/gate/), [SARIF](https://cyr-ius.github.io/security-review/fr/advanced/reports/sarif/), tendances, scan de tout le dépôt |
-| 💻 **Éditeurs** | [extension VS Code et plugin IntelliJ](https://cyr-ius.github.io/security-review/fr/getting-started/ide/) : findings de votre branche, scan à l'enregistrement, détection du texte caché et revue de chaque commit par l'agent dans l'éditeur ([source](https://github.com/cyr-ius/security-review-ide)) |
+| 💻 **Éditeurs** | [extension VS Code et plugin IntelliJ](https://cyr-ius.github.io/security-review/fr/getting-started/ide/) : findings de votre branche et leur rapport, scan à l'enregistrement, détection du texte caché et revue de chaque commit par l'agent dans l'éditeur ([source](https://github.com/cyr-ius/security-review-ide)) |
 | 🔗 **Connecteurs** | findings envoyés vers [Jira, ServiceNow, GitHub, GitLab](https://cyr-ius.github.io/security-review/fr/usage/connectors/) ou votre propre outil |
 | 🔐 **Sécurité** | [jetons](https://cyr-ius.github.io/security-review/fr/usage/tokens/) avec expiration, [connexion OAuth](https://cyr-ius.github.io/security-review/fr/advanced/mcp-oauth/) des clients MCP, [TLS](https://cyr-ius.github.io/security-review/fr/advanced/tls/), [journal d'audit et métriques Prometheus](https://cyr-ius.github.io/security-review/fr/usage/audit-metrics/) |
 
@@ -112,7 +112,7 @@ Pour aller plus loin : [mise en service du serveur](https://cyr-ius.github.io/se
 
 | | |
 |---|---|
-| **Prompts** | `security-review`, `api-security-review`, `configuration-review`, `codebase-review`, `dependency-review`, `triage-report`, `development-standards` |
+| **Prompts** | `security-review`, `codebase-review`, `dependency-review`, `triage-report`, `development-standards` |
 | **Outils principaux** | `scan_code`, `scan_dependencies`, `start_codebase_scan`, `get_review_checklist`, `save_security_report`, `propose_finding_status`, `check_project_gate`, `export_sarif`, `export_findings_report` ([liste complète](https://cyr-ius.github.io/security-review/fr/reference/prompts-tools/)) |
 | **Agent Skills** | Normes de développement et checklists servies comme skills par MCP, pour les hôtes qui les lisent ([détails](https://cyr-ius.github.io/security-review/fr/reference/prompts-tools/#agent-skills)) |
 | **Commandes** | `security-review-mcp` (serveur MCP), `security-review-controller` (serveur Controller et administration), `security-review-ci` (pipelines), `security-review-scan-engine` ([moteurs de scan](https://cyr-ius.github.io/security-review/fr/advanced/architecture/scan-engine/) facultatifs) — [référence CLI](https://cyr-ius.github.io/security-review/fr/reference/cli/) |

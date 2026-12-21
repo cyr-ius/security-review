@@ -22,6 +22,8 @@ the editor parts (settings, token vault, commands, status bar). Their source cod
   [Reviews on demand](#reviews-on-demand)).
 - **Hidden text, offline**: the `AI-*` rules of the [Read guard](../review/analysis/read-guard.md)
   flag hidden characters and text addressed to an assistant as you type, without network.
+- **Findings report**: the open findings of the branch in a single Markdown report, to read or
+  save (see [Findings report](#findings-report)).
 - **Quick actions**: insert a justified `secreview:ignore <ID>` comment, or open the finding in the
   web interface (`/ui/findings/<id>`).
 - **Gate in the status bar**: the result of the project [gate](../review/gate.md).
@@ -129,7 +131,8 @@ The agent does the review and saves the report.
 | Dependency review | `dependency-review` | Right click on a manifest or a lockfile (`package.json`, `pyproject.toml`, `uv.lock`, `pom.xml`, `go.mod`, `Cargo.toml`...) > **Dependency review (agent)**; from the command palette, the manifests of the workspace (20 at most) | Right click on a manifest or a lockfile, or **Tools > Security Review > Dependency Review (Agent)** |
 | Review of the whole codebase | `codebase-review` | Command palette > **Security Review: Review the whole codebase (agent)**, after a confirmation | **Tools > Security Review > Review the Whole Codebase (Agent)**, after a confirmation |
 
-In VS Code, a click on the status bar opens a menu with these reviews and **Refresh findings**.
+In VS Code, a click on the status bar opens a menu with these reviews, **Report of the findings**
+and **Refresh findings**.
 The request only holds the name of the prompt, the project, the paths of the files (refused if
 they hold a backtick, a quote, a newline or `..`) and the lines of the selection: never the
 content of a file, which the agent reads itself. A review of the whole codebase scans and reads
@@ -165,8 +168,8 @@ review once per session. It is read with the OAuth sign-in only.
 - **Security Review view** (VS Code: in the Explorer; IntelliJ: **Security Review** tool window):
   the open findings of the branch in two groups, **Code** and **Dependencies**, then by severity.
   A finding opens its file at its line, or its page in the web interface when the file is missing
-  locally. Buttons refresh and start a dependency review. It needs `security-review-ci` 14.5.0 or
-  later.
+  locally. Buttons refresh, start a dependency review and open the
+  [findings report](#findings-report). It needs `security-review-ci` 14.5.0 or later.
 - **Problems panel** (VS Code) or **Problems** tool window (IntelliJ), by source:
 
     | Source | What |
@@ -190,8 +193,30 @@ review once per session. It is read with the OAuth sign-in only.
   of the code, which you accept or not. The request only holds the ids of the finding and of its
   report, its rule, its file and its line: never the text of the finding. The agent does not change
   the status of the finding; at most it proposes `fixed` with `propose_finding_status`.
+- **Findings report**: see [Findings report](#findings-report).
 - **Logs**: **View > Output > Security Review** in VS Code; in IntelliJ, the **Language Servers**
   tool window of LSP4IJ. They never contain a token.
+
+## Findings report
+
+**Report of the findings** gathers the open findings of the Security Review view in one Markdown
+document:
+
+| VS Code | IntelliJ |
+|---|---|
+| Button of the Security Review view, menu of the status bar or command palette > **Security Review: Report of the findings**; opens in a Markdown preview | Button of the **Security Review** tool window, or **Tools > Security Review > Report of the Findings**; opens in an editor tab (rendered when the Markdown plugin is installed) |
+
+The report gives the project, the branch shown (the fallback branch when it is used), the date
+(UTC) and the number of open findings, then a summary table by group (**Code**, **Dependencies**)
+and severity, then the explanation of each finding, worst first: the same card as on hover
+(severity, rule, CWE, OWASP, why it matters, excerpt, how to fix, link to its page).
+
+- It holds the findings already loaded by the view: refresh first for the latest state. It needs
+  `security-review-ci` 14.5.0 or later, like the view.
+- The document lives in memory only (an untitled document in VS Code, an in-memory file in
+  IntelliJ): nothing is written to disk until you save it yourself.
+- The text of the findings is escaped (no link, image nor HTML from a finding); the only links are
+  the CWE ones and the pages of the configured Controller server.
 
 ## Troubleshooting
 
@@ -213,6 +238,8 @@ a problem with the findings, the scan or the Controller server in those of Secur
 - The Controller server receives the project name, the branch and, on a scan on save, the content of
   the saved file (a single file, never a symbolic link, under the size limit, nothing stored).
 - The hidden-text check runs locally and sends nothing.
+- The findings report is built locally from the findings already loaded: it sends nothing and
+  writes nothing to disk.
 - The review of a commit is done by your coding agent, with its MCP server: the extension only
   opens the agent, it sends nothing itself.
 - **There is no triage in the editor**: the status of a finding is decided by a person in the

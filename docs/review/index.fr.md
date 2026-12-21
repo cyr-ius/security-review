@@ -91,9 +91,7 @@ Le choix dépend du **prompt** lancé, puis du jugement de l'agent.
 
 | Prompt | Checklists incluses |
 |---|---|
-| `security-review` | Celles du langage, puis `api` |
-| `api-security-review` | `api` |
-| `configuration-review` | `config`, plus `cicd` si les fichiers ressemblent à un pipeline |
+| `security-review` | Celles du langage (`config` pour une configuration, plus `cicd` si les fichiers ressemblent à un pipeline), puis `api` |
 | `dependency-review` | `dependencies` |
 | `codebase-review` | Celles des langages, puis `api`, `config` et `cicd` |
 
@@ -122,8 +120,8 @@ Les prompts sont à la disposition du développeur via l'agent disponible dans s
 | Prompt | Ce qu'il fait |
 |---|---|
 | `development-standards` | Donne à l'agent les normes de développement de sa pile, avant d'écrire le code |
-| `security-review` | Revue générale du code (Python, Java, Go, C#, Rust, PHP, Ruby, Kotlin, TypeScript/Node.js, Angular) |
-| `api-security-review`, `configuration-review` | Revue d'une API REST (OWASP API Top 10), ou d'une configuration (Dockerfile, CI/CD, YAML...) |
+| `security-review` | Revue générale du code (Python, Java, Go, C#, Rust, PHP, Ruby, Kotlin, TypeScript/Node.js, Angular), d'une API REST (OWASP API Top 10) ou d'une configuration (Dockerfile, CI/CD, YAML...) |
+| `api-security-review`, `configuration-review` | Dépréciés : remplacés par `security-review` |
 | `dependency-review` | Revue des manifestes et lockfiles (chaîne d'approvisionnement) |
 | `codebase-review` | Revue de tout le dépôt, pas seulement d'un diff ([demandée à l'agent](../usage/projects.md#revue-complete-du-code) une fois ou périodiquement) |
 | `triage-report` | Requalifie les findings d'un rapport enregistré |

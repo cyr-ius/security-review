@@ -63,8 +63,7 @@ La méthode, les conventions et les fixtures sont dans [Tests](tests.md).
 
 Le projet se relit avec son propre serveur MCP. Quand le serveur `security-review` est
 connecté, chaque changement est relu avant d'être déclaré terminé ou d'ouvrir une pull request :
-prompt `security-review` (ou `api-security-review`, `configuration-review`,
-`dependency-review` selon les fichiers), aidé de `scan_code` et `get_review_checklist`, puis un
+prompt `security-review` (ou `dependency-review` pour les dépendances), aidé de `scan_code` et `get_review_checklist`, puis un
 rapport enregistré avec `save_security_report` (projet `security-review-mcp`). Les findings
 `critical` et `high` sont corrigés, avec un test ; les autres sont corrigés ou justifiés par
 `propose_finding_status`, qu'une personne valide dans l'interface web. La procédure complète
@@ -104,6 +103,18 @@ Une version correspond à un tag `vX.Y.Z` sur `master`, créé par Release Pleas
    correspond à la version, publication sur PyPI et des images Docker (`docker.yml`), puis
    ajout des distributions à la release, qui n'est publiée qu'à ce moment. Un tag créé avec le jeton du workflow ne déclenche aucun workflow :
    `release-please.yml` lance lui-même `publish.yml`, par `workflow_dispatch` sur le tag.
+
+### Dépréciations
+
+Une fonction dépréciée (prompt, argument d'outil, variable `SECREVIEW_*`, tag Docker...) reste
+disponible jusqu'à la prochaine version majeure, avec un avertissement ou une description
+« deprecated ». Placez le marqueur `DEPRECATED(remove-in=<prochaine majeure>.0.0)` dans un
+commentaire à côté de chaque morceau de code à retirer, avec ce qu'il désigne.
+`scripts/check_deprecations.py` liste les marqueurs dont `pyproject.toml` a atteint la version,
+puis échoue : il tourne dans les tests (`tests/test_check_deprecations.py`, donc dans
+`publish.yml`) et dans le job `deprecations` de `release-please.yml`, sur la pull request de
+release. La pull request de release de cette version majeure échoue donc tant que ces fonctions
+ne sont pas retirées (avec leur documentation).
 
 Après une release, `release-please.yml` fusionne `master` dans `dev`, qui reçoit le commit de
 release (`CHANGELOG.md` et les versions) : récupérez `dev` (`git pull`) avant d'y retravailler.

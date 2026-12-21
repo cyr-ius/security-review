@@ -23,6 +23,8 @@ coffre du jeton, commandes, barre d'état). Leur code source est dans le dépôt
   [Revues à la demande](#revues-a-la-demande)).
 - **Texte caché, hors ligne** : les règles `AI-*` de la [garde de lecture](../review/analysis/read-guard.md)
   signalent les caractères cachés et les textes adressés à un assistant pendant la frappe, sans réseau.
+- **Rapport des findings** : les findings ouverts de la branche dans un seul rapport Markdown, à
+  lire ou à enregistrer (voir [Rapport des findings](#rapport-des-findings)).
 - **Actions rapides** : insérer un commentaire `secreview:ignore <ID>` justifié, ou ouvrir le
   finding dans l'interface web (`/ui/findings/<id>`).
 - **Gate dans la barre d'état** : le résultat du [gate](../review/gate.md) du projet.
@@ -133,7 +135,8 @@ presse-papiers). L'agent fait la revue et enregistre le rapport.
 | Revue des dépendances | `dependency-review` | Clic droit sur un manifeste ou un lockfile (`package.json`, `pyproject.toml`, `uv.lock`, `pom.xml`, `go.mod`, `Cargo.toml`...) > **Dependency review (agent)** ; depuis la palette de commandes, les manifestes de l'espace de travail (20 au plus) | Clic droit sur un manifeste ou un lockfile, ou **Tools > Security Review > Dependency Review (Agent)** |
 | Revue de tout le code | `codebase-review` | Palette de commandes > **Security Review: Review the whole codebase (agent)**, après confirmation | **Tools > Security Review > Review the Whole Codebase (Agent)**, après confirmation |
 
-Dans VS Code, un clic sur la barre d'état ouvre un menu avec ces revues et **Refresh findings**.
+Dans VS Code, un clic sur la barre d'état ouvre un menu avec ces revues, **Report of the findings**
+et **Refresh findings**.
 La demande ne contient que le nom du prompt, le projet, les chemins des fichiers (refusés s'ils
 contiennent un accent grave, un guillemet, un saut de ligne ou `..`) et les lignes de la
 sélection : jamais le contenu d'un fichier, que l'agent lit lui-même. Une revue de tout le code
@@ -169,8 +172,9 @@ notification propose la revue une fois par session. Elle n'est lue qu'avec la co
 - **Vue Security Review** (VS Code : dans l'Explorateur ; IntelliJ : fenêtre d'outil
   **Security Review**) : les findings ouverts de la branche en deux groupes, **Code** et
   **Dependencies**, puis par sévérité. Un finding ouvre son fichier à sa ligne, ou sa page dans
-  l'interface web quand le fichier manque en local. Des boutons rafraîchissent et lancent une revue
-  des dépendances. Elle demande `security-review-ci` 14.5.0 ou plus récent.
+  l'interface web quand le fichier manque en local. Des boutons rafraîchissent, lancent une revue
+  des dépendances et ouvrent le [rapport des findings](#rapport-des-findings). Elle demande
+  `security-review-ci` 14.5.0 ou plus récent.
 - **Panneau Problems** (VS Code) ou fenêtre **Problems** (IntelliJ), par source :
 
     | Source | Contenu |
@@ -196,8 +200,31 @@ notification propose la revue une fois par session. Elle n'est lue qu'avec la co
   finding et de son rapport, sa règle, son fichier et sa ligne : jamais le texte du finding.
   L'agent ne change pas le statut du finding ; au plus, il propose `fixed` avec
   `propose_finding_status`.
+- **Rapport des findings** : voir [Rapport des findings](#rapport-des-findings).
 - **Journaux** : **View > Output > Security Review** dans VS Code ; dans IntelliJ, la fenêtre
   **Language Servers** de LSP4IJ. Ils ne contiennent jamais de jeton.
+
+## Rapport des findings
+
+**Report of the findings** rassemble les findings ouverts de la vue Security Review dans un seul
+document Markdown :
+
+| VS Code | IntelliJ |
+|---|---|
+| Bouton de la vue Security Review, menu de la barre d'état ou palette de commandes > **Security Review: Report of the findings** ; s'ouvre dans un aperçu Markdown | Bouton de la fenêtre d'outil **Security Review**, ou **Tools > Security Review > Report of the Findings** ; s'ouvre dans un onglet d'éditeur (rendu si le plugin Markdown est installé) |
+
+Le rapport donne le projet, la branche affichée (la branche de repli quand elle est utilisée), la
+date (UTC) et le nombre de findings ouverts, puis un tableau de synthèse par groupe (**Code**,
+**Dependencies**) et par sévérité, puis l'explication de chaque finding, du plus grave au moins
+grave : la même fiche qu'au survol (sévérité, règle, CWE, OWASP, pourquoi c'est un problème,
+extrait, comment corriger, lien vers sa page).
+
+- Il reprend les findings déjà chargés par la vue : rafraîchissez d'abord pour avoir l'état le
+  plus récent. Il demande `security-review-ci` 14.5.0 ou plus récent, comme la vue.
+- Le document n'existe qu'en mémoire (document sans titre dans VS Code, fichier en mémoire dans
+  IntelliJ) : rien n'est écrit sur le disque tant que vous ne l'enregistrez pas vous-même.
+- Le texte des findings est échappé (ni lien, ni image, ni HTML venant d'un finding) ; les seuls
+  liens sont ceux des CWE et les pages du serveur Controller configuré.
 
 ## Dépannage
 
@@ -220,6 +247,8 @@ un problème de findings, de scan ou du serveur Controller dans celles de Securi
   contenu du fichier enregistré (un seul fichier, jamais un lien symbolique, sous la limite de
   taille, rien n'est stocké).
 - La détection du texte caché s'exécute en local et n'envoie rien.
+- Le rapport des findings est construit en local à partir des findings déjà chargés : il n'envoie
+  rien et n'écrit rien sur le disque.
 - La revue d'un commit est faite par votre agent de code, avec son serveur MCP : l'extension ne
   fait qu'ouvrir l'agent, elle n'envoie rien elle-même.
 - **Aucun triage dans l'éditeur** : le statut d'un finding est décidé par une personne dans

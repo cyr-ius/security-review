@@ -39,10 +39,10 @@ revue, quel que soit le langage :
 
 | Prompt | Checklists intégrées |
 |---|---|
-| `security-review` | Celles de `language` (`python`, `java`, `go`, `csharp`, `rust`, `php`, `ruby`, `kotlin` avec `java`, `terraform` avec `config`, `angular` et `node` pour `typescript` et `javascript`, `config` et `cicd` pour les pipelines), puis `api`, plus `dependencies` quand le code cite un fichier de dépendances |
+| `security-review` | Celles de `language` (`python`, `java`, `go`, `csharp`, `rust`, `php`, `ruby`, `kotlin` avec `java`, `terraform` avec `config`, `angular` et `node` pour `typescript` et `javascript`, `config` pour `docker`, `yaml` et `config`, plus `cicd` pour `gitlab-ci`, `jenkins` et les fichiers qui ressemblent à un pipeline), puis `api`, plus `dependencies` quand le code cite un fichier de dépendances |
 | `codebase-review` | Celles de `languages`, puis `api`, `config` et `cicd` |
-| `api-security-review` | `api`, plus `dependencies` quand le code cite un fichier de dépendances |
-| `configuration-review` | `config`, plus `cicd` quand les fichiers ressemblent à un pipeline et `dependencies` quand ils citent un fichier de dépendances |
+| `api-security-review` (déprécié) | `api`, plus `dependencies` quand le code cite un fichier de dépendances |
+| `configuration-review` (déprécié) | `config`, plus `cicd` quand les fichiers ressemblent à un pipeline et `dependencies` quand ils citent un fichier de dépendances |
 | `dependency-review` | `dependencies` |
 
 Un fichier de dépendances est un manifeste, un lockfile ou un SBOM pris en charge par
