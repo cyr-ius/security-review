@@ -138,6 +138,7 @@ async def ci_diff_aware_gate(
             request.head_commit.lower(),
             [item.model_dump() for item in request.changed_ranges],
             request.fail_on,
+            request.overall,
         )
     except ValueError as exc:
         raise unprocessable(exc) from exc
