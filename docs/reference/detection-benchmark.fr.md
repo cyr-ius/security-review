@@ -11,7 +11,7 @@ tournent : les règles par motifs intégrées et les règles OpenGrep par défau
 | Moteur | Analyse | Rôle |
 |---|---|---|
 | [Règles intégrées](../review/rules.md) (toujours actives) | Motifs ligne par ligne (expressions régulières) | Pistes : algorithmes faibles, appels risqués, secrets, configuration. Larges, avec des faux positifs |
-| [Règles OpenGrep](../review/analysis/opengrep.md#regles-par-defaut) (`SECREVIEW_OPENGREP_ENABLED=true`) | Arbre syntaxique, et flux de données pour les 77 règles de propagation (taint) | Analyse statique (SAST) : une valeur lue dans la requête est suivie jusqu'à un appel dangereux, un assainissement en chemin l'arrête |
+| [Règles OpenGrep](../review/analysis/opengrep.md#regles-par-defaut) (`SECREVIEW_OPENGREP_ENABLED=true`) | Arbre syntaxique, et flux de données pour les règles de propagation (taint) (165 aujourd'hui, 77 lors de la mesure des scores ci-dessous) | Analyse statique (SAST) : une valeur lue dans la requête est suivie jusqu'à un appel dangereux, un assainissement en chemin l'arrête |
 
 L'analyse de propagation suit une valeur **dans un fichier** : à travers les variables, la
 construction de chaînes, les listes et les dictionnaires, et à travers les fonctions du fichier

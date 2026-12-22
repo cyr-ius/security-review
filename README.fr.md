@@ -45,7 +45,7 @@ leur apporte :
 
 | | |
 |---|---|
-| 🔍 **Détection** | plus de 250 règles et 140 items de checklist pour une vingtaine de langages et plateformes (Python, Java, Go, C#, TypeScript, Docker, Kubernetes, Terraform, CI...), et 264 règles de propagation [OpenGrep](https://cyr-ius.github.io/security-review/fr/review/analysis/opengrep/) |
+| 🔍 **Détection** | plus de 250 règles et 140 items de checklist pour une vingtaine de langages et plateformes (Python, Java, Go, C#, TypeScript, Docker, Kubernetes, Terraform, CI...), et 276 règles SAST [OpenGrep](https://cyr-ius.github.io/security-review/fr/review/analysis/opengrep/) (dont 165 de propagation) |
 | 📦 **Dépendances** | manifestes, lockfiles et SBOM comparés à la [base OSV](https://cyr-ius.github.io/security-review/fr/review/analysis/dependencies/), hors ligne |
 | 🛡️ **Injection de prompt** | [détection des instructions cachées](https://cyr-ius.github.io/security-review/fr/review/analysis/read-guard/) visant les assistants IA dans les fichiers qu'ils lisent |
 | 📐 **Vos normes** | vos propres [règles](https://cyr-ius.github.io/security-review/fr/review/rules/), [checklists](https://cyr-ius.github.io/security-review/fr/review/checklists/) et [normes de développement](https://cyr-ius.github.io/security-review/fr/review/standards/), transmises à l'assistant avant qu'il code |
@@ -120,9 +120,9 @@ Pour aller plus loin : [mise en service du serveur](https://cyr-ius.github.io/se
 ## Limites
 
 Avec OpenGrep (fourni dans l'image Docker, activé par `SECREVIEW_OPENGREP_ENABLED`), le scan
-suit le flux de données dans un fichier
-([résultats sur l'OWASP Benchmark](https://cyr-ius.github.io/security-review/fr/reference/detection-benchmark/)),
-et en option d'un fichier à l'autre ; sans lui, le scan par motifs ne donne que des pistes. La
+est une analyse statique (SAST) qui suit le flux de données dans un fichier et d'un fichier à l'autre
+([résultats sur l'OWASP Benchmark](https://cyr-ius.github.io/security-review/fr/reference/detection-benchmark/)) ;
+sans lui, le scan par motifs ne donne que des pistes. La
 revue par l'IA couvre le
 reste. Voir
 [sécurité et limites](https://cyr-ius.github.io/security-review/fr/reference/security/).

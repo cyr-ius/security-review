@@ -85,7 +85,7 @@ without any rule, `scan-codebase` runs the built-in scanner only. Environment va
 | `SECREVIEW_OPENGREP_MAX_MEMORY_MB` | `2048` | Memory in MiB of one OpenGrep scan (`--max-memory`, `0`: no limit) |
 | `SECREVIEW_OPENGREP_FRAGMENT_MAX_MEMORY_MB` | `512` | Memory in MiB of one [`scan_code`](#fragment-scans-scan_code) fragment, scanned on a single core (`--max-memory`, `0`: no limit) |
 | `SECREVIEW_OPENGREP_TAINT_INTRAFILE` | `true` | Follow the data flow through the functions of a same file (`--taint-intrafile`, about 10 to 30 % longer); `false` for an older OpenGrep executable that lacks the option |
-| `SECREVIEW_OPENGREP_INTERFILE` | `false` | Follow the data flow from one file to another in a codebase scan (`--enable-interfile`, OpenGrep 2.0 or later), see [cross-file analysis](#cross-file-analysis) |
+| `SECREVIEW_OPENGREP_INTERFILE` | `true` | Follow the data flow from one file to another in a codebase scan (`--enable-interfile`, OpenGrep 2.0 or later), see [cross-file analysis](#cross-file-analysis) |
 | `SECREVIEW_OPENGREP_INTERFILE_DEPTH` | `3` | Longest chain of calls followed from one file to another (`--interfile-depth`, 1 to 10); it also bounds the `taint_interfile_depth` of every rule |
 | `SECREVIEW_OPENGREP_INTERFILE_TIMEOUT_SECONDS` | `300` | Maximum duration of the cross-file analysis of one rule (`--interfile-timeout`), within `SECREVIEW_OPENGREP_TIMEOUT_SECONDS` |
 
@@ -151,7 +151,7 @@ projects: [detection benchmark](../../reference/detection-benchmark.md#cross-fil
 
 ## Default rules
 
-Security Review ships 264 OpenGrep rules written for the project (Apache-2.0 license, like the
+Security Review ships 276 OpenGrep rules written for the project (Apache-2.0 license, like the
 rest of the code): the community packs are not redistributed, because their licenses
 (Semgrep Rules License, or LGPL with the Commons Clause for the `opengrep-rules` fork) forbid
 their use in a product like this one. They complement the [built-in rules](../rules.md) with
@@ -175,8 +175,8 @@ what a line-by-line pattern cannot see:
   acts on what its own user asks crosses no trust boundary. Nor is a value read back from the
   database, a file or a cache: a value stored by a request and used by a later one (second-order
   injection) is not followed, and is left to the review. The value is followed within a
-  file, across its functions (`SECREVIEW_OPENGREP_TAINT_INTRAFILE`), and from one file to
-  another only with the [cross-file analysis](#cross-file-analysis)
+  file, across its functions (`SECREVIEW_OPENGREP_TAINT_INTRAFILE`), and, in a codebase scan,
+  from one file to another ([cross-file analysis](#cross-file-analysis), enabled by default)
   ([detection benchmark](../../reference/detection-benchmark.md));
 - **structure**: an option that is missing (an XML factory without
   `disallow-doctype-decl`, an archive extracted without a filter, an HTTP server without timeouts,

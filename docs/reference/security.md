@@ -383,14 +383,17 @@
 
 - The pattern scan produces leads and false positives. With the
   [OpenGrep engine](../review/analysis/opengrep.md), the scan is a static analysis (SAST) that
-  follows the data flow within a file, across its functions, and from one file to another only
-  with the optional [cross-file analysis](../review/analysis/opengrep.md#cross-file-analysis)
-  ([measured on the OWASP Benchmark](detection-benchmark.md)). Neither replaces a
-  full SCA analysis (no transitive resolution of the manifests, database to keep up to date) nor
-  a human review.
-- Rules are line-by-line patterns: they see neither the data flow nor the missing checks
-  (missing authorization, for example). This work remains the agent's, guided by the
-  checklists, and your SAST/SCA tools'.
+  follows the data flow within a file, across its functions, and, in a codebase scan, from one
+  file to another ([cross-file analysis](../review/analysis/opengrep.md#cross-file-analysis),
+  enabled by default, chains of at most `SECREVIEW_OPENGREP_INTERFILE_DEPTH` calls)
+  ([measured on the OWASP Benchmark](detection-benchmark.md)). It does not build a full semantic
+  model of the program (complete call graph, dependency injection, reflection), does not follow
+  a value stored then read back (second-order injection), and has no rules for C and C++.
+  Neither replaces a full SCA analysis (no transitive resolution of the manifests, database to
+  keep up to date) nor a human review.
+- The built-in rules are line-by-line patterns: they see neither the data flow nor the missing
+  checks (missing authorization, for example). The missing checks and the business logic remain
+  the work of the agent, guided by the checklists, and of a human reviewer.
 - Data flows (taint analysis) are only followed by the [OpenGrep engine](../review/analysis/opengrep.md),
   on the Controller server, during a scan of the codebase, or for `scan_code` when it is
   [delegated to the Controller server](../review/analysis/opengrep.md#fragment-scans-scan_code);

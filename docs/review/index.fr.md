@@ -18,15 +18,16 @@ décisions finales.
 Les trois briques sont stockées en base. Les administrateurs les modifient dans l'interface
 web. Un changement s'applique à tous les agents, sans redémarrage.
 
-### Les règles : un SAST léger
+### Les règles : des pistes, et un SAST avec OpenGrep
 
 - Une règle est une expression régulière. Elle porte un identifiant (`PY-004`), une gravité
   et une CWE.
-- Le suivi du trajet d'une donnée (analyse de propagation, *taint*) revient au
-  [moteur OpenGrep](analysis/opengrep.md), lors d'un scan du dépôt.
 - Une correspondance est une **piste**, pas une faille. L'agent doit la confirmer en lisant le
   code.
-- Aucun résultat ne veut pas dire « code sûr ». Ce n'est pas un SAST complet.
+- Le suivi du trajet d'une donnée (analyse de propagation, *taint*), dans un fichier et d'un
+  fichier à l'autre, revient au [moteur OpenGrep](analysis/opengrep.md) : une analyse statique
+  (SAST) faite lors d'un scan du dépôt.
+- Aucun résultat ne veut pas dire « code sûr », avec ou sans OpenGrep.
 
 Détail des règles : [Règles](rules.md).
 
