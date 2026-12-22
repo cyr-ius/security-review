@@ -11,13 +11,20 @@ from pathlib import PurePosixPath
 from ..config import get_settings
 from ..reports import services
 from ..storage.models import SEVERITY_RANK, FindingCreate, ReviewType, ScannedFile, Severity
-from .advisories import Query, advisory_status, find_vulnerabilities, severity_or_default
+from .advisories import (
+    Query,
+    advisory_status,
+    find_vulnerabilities,
+    normalize_package,
+    severity_or_default,
+)
 from .dependencies import Parsed, parse_dependency_file
 
 MAX_COMPONENTS_LISTED = 200
 VULNERABLE_COMPONENT_CWE = "CWE-1395"  # Dependency on Vulnerable Third-Party Component
 REVIEWER = "security-review-ci scan-deps"
 MAX_TITLE_CHARS = 200  # FindingBase.title
+INVENTORY_SCHEMA = 1  # Version of the dependency inventory of a report (dependency_inventory)
 
 
 def _check_state(parsed: Parsed, status: dict) -> tuple[str, list[str]]:
@@ -53,12 +60,14 @@ def _check_state(parsed: Parsed, status: dict) -> tuple[str, list[str]]:
     return "performed", notes
 
 
-def scan_dependencies(content: str, filename: str) -> dict:
+def scan_dependencies(content: str, filename: str, inventory: bool = False) -> dict:
     """Scan one dependency file.
 
     Args:
         content: File content.
         filename: File name (it selects the parser, for example ``package-lock.json``).
+        inventory: Also return ``inventory``, every resolved component of the file
+            (ecosystem, normalized name, version), for the snapshot of a saved scan.
 
     Returns:
         The components, the vulnerabilities (with fixed versions), the hygiene issues and the
@@ -111,7 +120,8 @@ def scan_dependencies(content: str, filename: str) -> dict:
     hygiene.sort(key=lambda h: -SEVERITY_RANK[Severity(h["severity"])])
 
     resolved = sum(1 for c in parsed.components if c.version is not None)
-    return {
+    extra = {"inventory": sorted(_resolved(parsed))} if inventory else {}
+    return extra | {
         "file": filename,
         "file_type": parsed.file_type,
         "ecosystem": parsed.ecosystem,
@@ -131,6 +141,34 @@ def scan_dependencies(content: str, filename: str) -> dict:
         "hygiene": hygiene,
         "advisory_database": status,
         "notes": parsed.notes + notes,
+    }
+
+
+def _resolved(parsed: Parsed) -> set[tuple[str, str, str]]:
+    """The resolved components of a file: ecosystem, normalized name and version."""
+    return {
+        (c.ecosystem, normalize_package(c.ecosystem, c.name), c.version)
+        for c in parsed.components
+        if c.version is not None
+    }
+
+
+def dependency_inventory(results: Sequence[dict]) -> dict:
+    """The components of the files of a scan, kept with its report: the diff-aware gate
+    compares the versions of a base snapshot with those of the head (see new_code_deps).
+
+    Above SECREVIEW_MAX_DEPENDENCY_INVENTORY components, no component is kept and the
+    inventory is marked incomplete: the gate then treats the snapshot as incomplete.
+    """
+    total = sum(len(r.get("inventory") or []) for r in results)
+    if total > get_settings().max_dependency_inventory or any(
+        "inventory" not in r for r in results
+    ):
+        return {"schema_version": INVENTORY_SCHEMA, "complete": False, "files": {}}
+    return {
+        "schema_version": INVENTORY_SCHEMA,
+        "complete": True,
+        "files": {r["file"]: [list(item) for item in r["inventory"]] for r in results},
     }
 
 
@@ -224,7 +262,7 @@ def scan_files(files: Sequence[tuple[str, str]], require_database: bool = False)
                 f"{label} is too large ({len(content)} characters); the limit is "
                 f"{settings.max_dependency_chars} (SECREVIEW_MAX_DEPENDENCY_CHARS)"
             )
-        results.append(scan_dependencies(content, label))
+        results.append(scan_dependencies(content, label, inventory=True))
     unchecked = [r["file"] for r in results if r["vulnerability_check"] != "performed"]
     if require_database and unchecked:
         raise ValueError(
@@ -295,6 +333,7 @@ def save(
         from_scan=True,
         scanned_files=scanned_files(results),
         review_group=review_group,
+        dependency_inventory=dependency_inventory(results),
         **report_content(results),
     )
 

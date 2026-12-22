@@ -295,7 +295,7 @@ def _dependency_scan(
             review_group=group,
         )
     verdict = _verdict([f for r in results for f in depscan.to_findings(r)], request)
-    slim = [{k: v for k, v in r.items() if k != "components"} for r in results]
+    slim = [{k: v for k, v in r.items() if k not in ("components", "inventory")} for r in results]
     return verdict | {"saved_report": saved, "files": slim}
 
 

@@ -186,6 +186,7 @@ Lues par `security-review-controller` uniquement.
 | `SECREVIEW_MAX_SCAN_REQUEST_MB` | `64` | Taille maximale d'une requête de [`security-review-ci scan-codebase` ou `scan-deps`](../review/analysis/scan-codebase.md#limites-du-serveur-controller) (`413` au-delà) |
 | `SECREVIEW_MAX_SCAN_FILES` | `10000` | Nombre maximal de fichiers d'une requête de scan (`422` au-delà) |
 | `SECREVIEW_MAX_SCAN_FILE_CHARS` | `1048576` | Taille au-delà de laquelle un fichier envoyé par `scan-codebase` n'est pas scanné (signalé comme ignoré) |
+| `SECREVIEW_MAX_DEPENDENCY_INVENTORY` | `50000` | Composants conservés avec un scan de dépendances enregistré par `scan-deps --save`, comparés par la [gate diff-aware](../review/gate.md) ; au-delà, aucun n'est conservé et la gate considère le snapshot comme incomplet |
 
 ### Moteur OpenGrep
 

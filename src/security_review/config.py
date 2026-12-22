@@ -568,6 +568,9 @@ class Settings(BaseSettings):
     max_scan_request_mb: int = Field(default=64, ge=1, le=1024)
     max_scan_files: int = Field(default=10_000, ge=1)
     max_scan_file_chars: int = Field(default=1_048_576, ge=1)
+    # Controller only: components kept with a saved dependency scan (its inventory, compared by
+    # the diff-aware gate); above, none is kept and the gate treats the snapshot as incomplete
+    max_dependency_inventory: int = Field(default=50_000, ge=0)
 
     # Controller only: OpenGrep engine for whole-codebase scans, disabled by default to keep the
     # memory low (a PyPI installation has no OpenGrep executable; the Docker image ships it,

@@ -530,6 +530,9 @@ class SecurityReport(SecurityReportBase, table=True):
     # JSON ScanSummary of them (None for a review)
     scanned_files: str = Field(default="[]")
     scan_summary: str | None = Field(default=None)
+    # Dependency scans: JSON inventory of the resolved components of each file (see
+    # depscan.dependency_inventory), compared by the diff-aware gate; None otherwise
+    dependency_inventory: str | None = Field(default=None)
     # Review of an agent: JSON lists of the files it declares it read, and of the files with
     # leads of the code scan of its review group it did not read (computed at save time)
     files_reviewed: str = Field(default="[]")
