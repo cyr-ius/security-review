@@ -192,7 +192,7 @@ database nor the package, only a [`ci` token](../../advanced/architecture/ci.md#
 export SECREVIEW_CONTROLLER_URL=https://secreview.example.com
 export SECREVIEW_CI_TOKEN=...   # ci token restricted to my-project
 security-review-ci scan-deps package-lock.json requirements.txt \
-    --fail-on high --require-database --project my-project --save
+    --require-database --project my-project --save
 # exit code: 0 = ok, 1 = blocked, 2 = error
 ```
 

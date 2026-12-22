@@ -108,33 +108,108 @@ the gate, SARIF and trend routes; `mcp` tokens may not, personal ones included. 
 
 ## Typical pipeline
 
-A job of the pipeline chains four commands, with the `ci` token of the project in
-`SECREVIEW_CI_TOKEN` and the URL of the Controller server in `SECREVIEW_CONTROLLER_URL`:
+With many developers and an existing backlog, judge each change on the code it brings
+(**New Code**): the backlog then never blocks a developer who did not write it, while every scan
+is still saved for the history, the SARIF log and the trend. One job runs on each pull request
+and on each push to the main branch, with the `ci` token of the project in `SECREVIEW_CI_TOKEN`,
+the URL of the Controller server in `SECREVIEW_CONTROLLER_URL` and a checkout with the whole
+history (GitHub Actions: `fetch-depth: 0`; GitLab CI: `GIT_DEPTH: 0`):
 
 ```bash
-security-review-ci scan-codebase . --project portal --save --branch "$BRANCH" --commit "$COMMIT" || [ $? -eq 1 ]
-security-review-ci scan-deps uv.lock package-lock.json --project portal --save --require-database \
-    --branch "$BRANCH" --commit "$COMMIT" || [ $? -eq 1 ]
-security-review-ci sarif --project portal -o security.sarif
-security-review-ci gate --project portal --fail-on high
+COMMIT="$(git rev-parse HEAD)"
+security-review-ci scan-codebase . --save --skip-if-saved \
+    --commit "$COMMIT" || [ $? -eq 1 ]
+security-review-ci scan-deps uv.lock package-lock.json --save --require-database \
+    --commit "$COMMIT" || deps=$?
+security-review-ci sarif -o security.sarif
+# Pull request: as is. Push to the main branch: add --branch-mode.
+security-review-ci gate --new-only --diff-aware
+exit "${deps:-0}"
 ```
 
-1. `scan-codebase` and `scan-deps` send the files to the Controller server, which scans them and, with
-   `--save`, stores a `scan-codebase` and a `dependency-scan` report of the project
+1. `scan-codebase` and `scan-deps` send the files to the Controller server, which scans them and
+   stores a `scan-codebase` and a `dependency-scan` report of the project
    ([Whole codebase analysis](../../review/analysis/scan-codebase.md), [Dependency analysis](../../review/analysis/dependencies.md#scan-in-a-pipeline-security-review-ci-scan-deps)).
+   Without `--branch`, they read the branch from the CI/CD variables: the source branch of a pull
+   request, else the branch built ([Branch of the report](#branch-of-the-report)).
+   `--commit "$(git rev-parse HEAD)"` names the commit the gate compares (on a platform that
+   builds the merge commit of a pull request, that merge commit); `--skip-if-saved` does not scan
+   again a commit already saved on the branch (job run again).
 2. `sarif` downloads the open findings of the project, for the code scanning of the platform
    ([SARIF export](../reports/sarif.md)).
-3. `gate` decides: it fails (code `1`) while open findings break the [security policy](../../review/policies.md) of the project or reach `--fail-on`, optional and added to the policy (without a policy: the findings to fix of the projects without a policy, else `high`). On a pull request, `--new-only` makes it fail only on the findings the pull request brings ([new findings only](../../review/gate.md#judging-a-pull-request-new-findings-only)), and `--require-review` also makes it fail without an [agent review](../../review/gate.md#requiring-an-agent-review) of the change.
+3. `gate` judges the code the change brings
+   ([diff-aware New Code gate](#diff-aware-new-code-gate)). On a pull request, it reads the
+   target branch from the variables of the platform and compares with the saved scan of the merge
+   base, or of its nearest scanned ancestor: the push jobs of the main branch provide these
+   scans. On a push, `--branch-mode` compares with the previous commit, scanned by the previous
+   push job ([Standalone branch](#standalone-branch-new-code-and-overall-code)).
 
-The exit code of a scan counts the matches above its own `--fail-on`, except those of an issue
+The pipeline gives no `--fail-on`: the gate and the scans then follow the
+[security policy](../../review/policies.md) of the project, which the administrators set and change
+in the web interface for every project at once, without touching the pipelines. `--fail-on` only
+adds a stricter threshold on top of the policy, for one pipeline.
+
+The exit code of a scan counts the matches above its own `--fail-on` (default: the
+[security policy](../../review/policies.md) of the project, else `high`), except those of an issue
 that a person accepted or marked as a false positive in the project, until that decision
-expires (with or without `--save`); the gate decides on all the open findings of the project (of the branch, or only the new ones, with `--branch` or `--new-only`). `|| [ $? -eq 1 ]` lets a scan that found something (code `1`) go on to the gate,
-but still stops the job on an error (code `2`: Controller server unreachable, token refused...).
-Without it, the scans block by themselves, which is enough for a first test.
+expires. `|| [ $? -eq 1 ]` lets a code scan that found something (code `1`) go on to the gate,
+which decides; an error (code `2`: Controller server unreachable, token refused...) still stops
+the job. `|| deps=$?` keeps the exit code of `scan-deps` for the end of the job, so that the
+SARIF log and the gate still run.
 
-Install the client at the version of the Controller server (`X.Y.Z` below). The project name is
-[normalized](../../reference/prompts-tools.md#project-name): the name of the repository given by the
-platform works as it is.
+Install the client at the version of the Controller server (`X.Y.Z` in the
+[examples](#examples-by-platform)). Without `--project`, every command names the project
+after the repository, from the CI/CD variables or the `origin` remote of git
+([Project of the report](#project-of-the-report)): the same pipeline then fits every repository.
+Give `--project` only when the project of the Controller server is not named after the repository.
+
+### What blocks
+
+| Finding | Judged by |
+|---|---|
+| Brought by the change, in the code | `gate --diff-aware`: the security policy of the project, or `--fail-on` added to it |
+| Already in the code (backlog) | Nothing by default; `--overall` judges it with the policy: give the policy deadlines (`max_age_days`) that the backlog can meet, or every change blocks |
+| Vulnerable dependency | The exit code of `scan-deps`, on all the dependencies of the files sent: the New Code gate judges the code only |
+| Missing or incomplete scan, file of the diff skipped by the scan | The gate blocks (fail closed) |
+| Missing agent review | `--require-review`, with the [whole project gate](#first-pipeline-the-whole-project) only: it cannot be combined with `--diff-aware` yet |
+
+### Adoption and limits
+
+- The pull requests need a scan of the target branch: run the push job on the main branch before
+  making the gate of the pull requests required. The first push job itself blocks, its previous
+  commit having no scan; the next ones pass.
+- `--branch-mode` compares with `HEAD^`, without fallback. One push of one commit (merge commit
+  or squash of a pull request) keeps that commit scanned. A push of several commits (rebase
+  merge, direct push) or a cancelled job leaves it without a scan, and the gate blocks: pass
+  `--base-commit` with the commit before the push (GitHub `github.event.before`, GitLab
+  `CI_COMMIT_BEFORE_SHA`), or a `--new-code-period`, which falls back to the nearest scanned
+  ancestor.
+- Keep the push job to the main and release branches: the first push of a feature branch has no
+  scanned previous commit on that branch.
+- The gate needs `git` in the image of the job, and may fetch the target branch from `origin`
+  when the checkout lacks it.
+
+### First pipeline: the whole project
+
+For a first test, a job without the Git history, or a gate with `--require-review`, the gate
+judges all the open findings of the project:
+
+```bash
+security-review-ci scan-codebase . --save --branch "$BRANCH" --commit "$COMMIT" || [ $? -eq 1 ]
+security-review-ci scan-deps uv.lock package-lock.json --save --require-database \
+    --branch "$BRANCH" --commit "$COMMIT" || [ $? -eq 1 ]
+security-review-ci sarif -o security.sarif
+security-review-ci gate
+```
+
+`gate` fails (code `1`) while open findings break the [security policy](../../review/policies.md)
+of the project, or reach `--fail-on` if given, added to the policy (without a policy: the
+findings to fix of the projects without a policy, else `high`), backlog included. On a pull
+request, `--new-only` makes it fail only on the findings the pull request brings, compared by
+fingerprint ([new findings only](../../review/gate.md#judging-a-pull-request-new-findings-only)),
+and `--require-review` also makes it fail without an
+[agent review](../../review/gate.md#requiring-an-agent-review) of the change. Without
+`|| [ $? -eq 1 ]`, the scans block by themselves, which is enough for a first test.
 
 ### Diff-aware New Code gate
 
@@ -153,19 +228,10 @@ more findings as new, never fewer. Saving a scan of every target-branch commit a
 `scan-codebase --save --skip-if-saved` with a full `--commit` SHA exits `0` without scanning
 when the Controller server already has a saved scan of that commit on the branch.
 
-The pull-request job must therefore:
-
-1. Check out the repository with enough history to calculate the merge base (GitHub Actions:
-   `actions/checkout` with `fetch-depth: 0`; GitLab CI: `GIT_DEPTH: 0`).
-2. Fetch the target branch and calculate `git merge-base HEAD origin/<target>`.
-3. Save a complete `scan-codebase` report for that merge-base commit, labelled with the target
-   branch and the exact base commit.
-4. Save a complete report for the checked-out `HEAD`, labelled with the source branch and the
-   exact head commit.
-5. Run the gate with `--new-only --diff-aware`.
-
-Example for GitHub Actions (the same shell sequence applies to other CI platforms after mapping
-their source/target branch variables):
+In the [typical pipeline](#typical-pipeline), the push jobs of the target branch save these
+scans. When its commits are not all scanned, the pull-request job can save the exact merge base
+itself instead of relying on the fallback, before the scan of `HEAD` and the gate (GitHub Actions
+variables; map the source and target branch variables of the other platforms):
 
 ```bash
 TARGET_BRANCH="$GITHUB_BASE_REF"
@@ -178,18 +244,16 @@ BASE_WORKTREE="$(mktemp -d)/base"
 git worktree add --detach "$BASE_WORKTREE" "$BASE_COMMIT"
 
 # Save the exact base snapshot under the target branch (skipped when already saved).
-security-review-ci scan-codebase "$BASE_WORKTREE" --project portal --save --skip-if-saved \
+security-review-ci scan-codebase "$BASE_WORKTREE" --save --skip-if-saved \
   --branch "$TARGET_BRANCH" --commit "$BASE_COMMIT" || [ $? -eq 1 ]
 
 # Save the exact head snapshot under the source branch.
-security-review-ci scan-codebase . --project portal --save \
+security-review-ci scan-codebase . --save \
   --branch "$SOURCE_BRANCH" --commit "$HEAD_COMMIT" || [ $? -eq 1 ]
 
-security-review-ci gate --project portal --new-only --diff-aware
+security-review-ci gate --new-only --diff-aware
 ```
 
-The `|| [ $? -eq 1 ]` pattern lets a scan that found blocking matches still be saved and lets
-the gate make the final decision; an operational error (exit code `2`) still stops the job.
 Do not ignore the scan's `scope`: if a file of the diff was skipped (too large...), the
 diff-aware gate fails closed and lists it in `skipped_changed_files`; a skipped file outside the
 diff does not matter.
@@ -206,7 +270,7 @@ unchanged when `--diff-aware` is omitted.
 For a standalone branch pipeline, save a complete codebase scan for every commit and run:
 
 ```bash
-security-review-ci gate --project portal --new-only --diff-aware --branch-mode
+security-review-ci gate --new-only --diff-aware --branch-mode
 ```
 
 This compares `HEAD` with `HEAD^` on the same branch. The Controller server evaluates New Code
@@ -247,7 +311,7 @@ branch checked out in the git repository of the scanned directory (of the curren
 `report`) and print `read from git`; `--no-git` turns this off, and a detached HEAD names no
 branch. `scan-codebase` and `scan-deps --save` fail without a branch (option, variable or git).
 A report without a branch is shown in the [editors](../ide.md#which-findings-are-shown) next
-to every branch. An explicit `--branch`, as in the examples below, stays valid.
+to every branch. An explicit `--branch` stays valid.
 
 ### Project of the report
 
@@ -274,14 +338,17 @@ Controller server [normalizes the name](../../usage/projects.md) as it does for 
 ## Examples by platform
 
 Each example stores the token as a secret of the platform, never in the file, and runs the
-[typical pipeline](#typical-pipeline).
+[typical pipeline](#typical-pipeline) on the pull requests and on the pushes to the main branch.
 
 === "GitHub Actions"
 
     ```yaml
     # .github/workflows/security-review.yml
     name: Security review
-    on: [push, pull_request]
+    on:
+      push:
+        branches: [main]
+      pull_request:
     permissions:
       contents: read
       security-events: write   # upload of the SARIF log
@@ -291,29 +358,35 @@ Each example stores the token as a secret of the platform, never in the file, an
         env:
           SECREVIEW_CONTROLLER_URL: https://secreview.example.com
           SECREVIEW_CI_TOKEN: ${{ secrets.SECREVIEW_CI_TOKEN }}
-          PROJECT: ${{ github.event.repository.name }}
         steps:
           - uses: actions/checkout@v5
+            with:
+              fetch-depth: 0   # history of the New Code gate
           - uses: actions/setup-python@v5
             with:
               python-version: "3.14"
           - run: pip install security-review-ci==X.Y.Z
           - run: |
-              security-review-ci scan-codebase . --project "$PROJECT" --save \
-                --branch "$GITHUB_REF_NAME" --commit "$GITHUB_SHA" || [ $? -eq 1 ]
-              security-review-ci scan-deps uv.lock --project "$PROJECT" --save --require-database \
-                --branch "$GITHUB_REF_NAME" --commit "$GITHUB_SHA" || [ $? -eq 1 ]
-              security-review-ci sarif --project "$PROJECT" -o security.sarif
+              COMMIT="$(git rev-parse HEAD)"
+              security-review-ci scan-codebase . --save --skip-if-saved \
+                --commit "$COMMIT" || [ $? -eq 1 ]
+              security-review-ci scan-deps uv.lock --save --require-database \
+                --commit "$COMMIT" || echo "DEPS=$?" >> "$GITHUB_ENV"
+              security-review-ci sarif -o security.sarif
           - uses: github/codeql-action/upload-sarif@v4
             with:
               sarif_file: security.sarif
-          - run: security-review-ci gate --project "$PROJECT" --fail-on high
+          - run: |
+              if [ "$GITHUB_EVENT_NAME" = push ]; then MODE=--branch-mode; fi
+              security-review-ci gate --new-only --diff-aware $MODE
+              exit "${DEPS:-0}"
     ```
 
-    Pin each action on the SHA of a commit in production.
+    Pin each action on the SHA of a commit in production. The secrets do not reach the pull
+    requests of a fork.
 
     The upload of a SARIF log needs GitHub Advanced Security on a private repository. Without
-    it,     `security-review-ci scan-codebase . --project "$PROJECT" --branch "$GITHUB_REF_NAME" --format github` prints
+    it, `security-review-ci scan-codebase . --format github` prints
     annotations that GitHub shows on the lines of the pull request (written on the standard
     output of the step, run from the root of the repository).
 
@@ -321,21 +394,30 @@ Each example stores the token as a secret of the platform, never in the file, an
 
     ```yaml
     # .gitlab-ci.yml
+    workflow:
+      rules:
+        - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+        - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+
     security-review:
       stage: test
       image: python:3.14-slim
       variables:
         SECREVIEW_CONTROLLER_URL: https://secreview.example.com
-        # SECREVIEW_CI_TOKEN: masked and protected CI/CD variable (ci token)
+        GIT_DEPTH: 0   # history of the New Code gate
+        # SECREVIEW_CI_TOKEN: masked CI/CD variable (ci token)
       script:
+        - apt-get update && apt-get install -y --no-install-recommends git
         - pip install security-review-ci==X.Y.Z
-        - security-review-ci scan-codebase . --project "$CI_PROJECT_NAME" --save
-            --branch "$CI_COMMIT_REF_NAME" --commit "$CI_COMMIT_SHA"
-            --format gitlab -o gl-code-quality-report.json || [ $? -eq 1 ]
-        - security-review-ci scan-deps uv.lock --project "$CI_PROJECT_NAME" --save --require-database
-            --branch "$CI_COMMIT_REF_NAME" --commit "$CI_COMMIT_SHA" || [ $? -eq 1 ]
-        - security-review-ci sarif --project "$CI_PROJECT_NAME" -o security.sarif
-        - security-review-ci gate --project "$CI_PROJECT_NAME" --fail-on high
+        - COMMIT="$(git rev-parse HEAD)"
+        - security-review-ci scan-codebase . --save --skip-if-saved
+            --commit "$COMMIT" --format gitlab -o gl-code-quality-report.json || [ $? -eq 1 ]
+        - security-review-ci scan-deps uv.lock --save --require-database
+            --commit "$COMMIT" || DEPS=$?
+        - security-review-ci sarif -o security.sarif
+        - if [ -z "$CI_MERGE_REQUEST_IID" ]; then MODE=--branch-mode; fi
+        - security-review-ci gate --new-only --diff-aware $MODE
+        - exit "${DEPS:-0}"
       artifacts:
         when: always
         paths: [security.sarif]
@@ -345,29 +427,34 @@ Each example stores the token as a secret of the platform, never in the file, an
 
     GitLab does not read SARIF natively: the log is kept as an artifact. The Code Quality
     report of `--format gitlab` shows the matches of `scan-codebase` in the merge request.
+    A protected variable does not reach the merge request pipelines of the unprotected branches:
+    leave the `ci` token masked but not protected, or run these pipelines on protected branches.
 
 === "Jenkins"
 
     ```groovy
-    // Jenkinsfile: the ci token is a "Secret text" credential; security-review-ci is installed
-    // on the agent (uv tool install security-review-ci==X.Y.Z)
+    // Jenkinsfile (multibranch): the ci token is a "Secret text" credential; security-review-ci
+    // is installed on the agent (uv tool install security-review-ci==X.Y.Z)
     pipeline {
       agent any
       environment {
         SECREVIEW_CONTROLLER_URL = 'https://secreview.example.com'
-        PROJECT = 'portal'
       }
       stages {
         stage('Security review') {
+          when { anyOf { branch 'main'; changeRequest() } }
           steps {
             withCredentials([string(credentialsId: 'secreview-ci', variable: 'SECREVIEW_CI_TOKEN')]) {
               sh '''
-                security-review-ci scan-codebase . --project "$PROJECT" --save \
-                  --branch "$BRANCH_NAME" --commit "$GIT_COMMIT" || [ $? -eq 1 ]
-                security-review-ci scan-deps uv.lock --project "$PROJECT" --save --require-database \
-                  --branch "$BRANCH_NAME" --commit "$GIT_COMMIT" || [ $? -eq 1 ]
-                security-review-ci sarif --project "$PROJECT" -o security.sarif
-                security-review-ci gate --project "$PROJECT" --fail-on high
+                COMMIT="$(git rev-parse HEAD)"
+                security-review-ci scan-codebase . --save --skip-if-saved \
+                  --commit "$COMMIT" || [ $? -eq 1 ]
+                security-review-ci scan-deps uv.lock --save --require-database \
+                  --commit "$COMMIT" || DEPS=$?
+                security-review-ci sarif -o security.sarif
+                if [ -z "$CHANGE_TARGET" ]; then MODE=--branch-mode; fi
+                security-review-ci gate --new-only --diff-aware $MODE
+                exit "${DEPS:-0}"
               '''
             }
           }
@@ -382,27 +469,38 @@ Each example stores the token as a secret of the platform, never in the file, an
     }
     ```
 
+    The git in `sh` does not have the credentials of the checkout: clone without the shallow
+    option, and fetch the target branch in the checkout (ref spec
+    `+refs/heads/main:refs/remotes/origin/main`) so that the gate does not have to fetch it.
+
 === "Azure Pipelines"
 
     ```yaml
     # azure-pipelines.yml: SECREVIEW_CI_TOKEN is a secret variable of the pipeline
     trigger: [main]
+    pr: [main]   # GitHub repository; Azure Repos: build validation policy of the main branch
     pool:
       vmImage: ubuntu-latest
     variables:
       SECREVIEW_CONTROLLER_URL: https://secreview.example.com
     steps:
+      - checkout: self
+        fetchDepth: 0   # history of the New Code gate
       - task: UsePythonVersion@0
         inputs:
           versionSpec: "3.14"
       - script: pip install security-review-ci==X.Y.Z
       - script: |
-          security-review-ci scan-codebase . --project "$(Build.Repository.Name)" --save \
-            --branch "$(Build.SourceBranchName)" --commit "$(Build.SourceVersion)" || [ $? -eq 1 ]
-          security-review-ci scan-deps uv.lock --project "$(Build.Repository.Name)" --save --require-database \
-            --branch "$(Build.SourceBranchName)" --commit "$(Build.SourceVersion)" || [ $? -eq 1 ]
-          security-review-ci sarif --project "$(Build.Repository.Name)" -o security.sarif
-          security-review-ci gate --project "$(Build.Repository.Name)" --fail-on high
+          set -e
+          COMMIT="$(git rev-parse HEAD)"
+          security-review-ci scan-codebase . --save --skip-if-saved \
+            --commit "$COMMIT" || [ $? -eq 1 ]
+          security-review-ci scan-deps uv.lock --save --require-database \
+            --commit "$COMMIT" || DEPS=$?
+          security-review-ci sarif -o security.sarif
+          if [ -z "$SYSTEM_PULLREQUEST_TARGETBRANCH" ]; then MODE=--branch-mode; fi
+          security-review-ci gate --new-only --diff-aware $MODE
+          exit "${DEPS:-0}"
         env:
           SECREVIEW_CI_TOKEN: $(SECREVIEW_CI_TOKEN)   # a secret variable is never mapped implicitly
       - publish: security.sarif
@@ -411,33 +509,48 @@ Each example stores the token as a secret of the platform, never in the file, an
     ```
 
     The **SARIF SAST Scans Tab** extension shows the `CodeAnalysisLogs` artifact in the build.
+    `set -e` stops the script at the first error: without it, only the last command counts.
 
 === "Bitbucket Pipelines"
 
     ```yaml
     # bitbucket-pipelines.yml: SECREVIEW_CI_TOKEN is a secured repository variable
     image: python:3.14-slim
-    pipelines:
-      default:
-        - step:
+    clone:
+      depth: full   # history of the New Code gate
+    definitions:
+      steps:
+        - step: &security-review
             name: Security review
             script:
+              - apt-get update && apt-get install -y --no-install-recommends git
               - export SECREVIEW_CONTROLLER_URL=https://secreview.example.com
               - pip install security-review-ci==X.Y.Z
-              - security-review-ci scan-codebase . --project "$BITBUCKET_REPO_SLUG" --save
-                  --branch "$BITBUCKET_BRANCH" --commit "$BITBUCKET_COMMIT" || [ $? -eq 1 ]
-              - security-review-ci scan-deps uv.lock --project "$BITBUCKET_REPO_SLUG" --save --require-database
-                  --branch "$BITBUCKET_BRANCH" --commit "$BITBUCKET_COMMIT" || [ $? -eq 1 ]
-              - security-review-ci sarif --project "$BITBUCKET_REPO_SLUG" -o security.sarif
-              - security-review-ci gate --project "$BITBUCKET_REPO_SLUG" --fail-on high
+              - COMMIT="$(git rev-parse HEAD)"
+              - security-review-ci scan-codebase . --save --skip-if-saved
+                  --commit "$COMMIT" || [ $? -eq 1 ]
+              - security-review-ci scan-deps uv.lock --save --require-database
+                  --commit "$COMMIT" || DEPS=$?
+              - security-review-ci sarif -o security.sarif
+              - if [ -z "$BITBUCKET_PR_DESTINATION_BRANCH" ]; then MODE=--branch-mode; fi
+              - security-review-ci gate --new-only --diff-aware $MODE
+              - exit "${DEPS:-0}"
             artifacts:
               - security.sarif
+    pipelines:
+      branches:
+        main:
+          - step: *security-review
+      pull-requests:
+        '**':
+          - step: *security-review
     ```
 
 === "CircleCI"
 
     ```yaml
-    # .circleci/config.yml: SECREVIEW_CI_TOKEN is an environment variable of the project (or of a context)
+    # .circleci/config.yml: SECREVIEW_CI_TOKEN is an environment variable of the project (or of a
+    # context); project setting "Only build pull requests" (the main branch is always built)
     version: 2.1
     jobs:
       security-review:
@@ -449,12 +562,16 @@ Each example stores the token as a secret of the platform, never in the file, an
           - checkout
           - run: pip install security-review-ci==X.Y.Z
           - run: |
-              security-review-ci scan-codebase . --project "$CIRCLE_PROJECT_REPONAME" --save \
-                --branch "$CIRCLE_BRANCH" --commit "$CIRCLE_SHA1" || [ $? -eq 1 ]
-              security-review-ci scan-deps uv.lock --project "$CIRCLE_PROJECT_REPONAME" --save --require-database \
-                --branch "$CIRCLE_BRANCH" --commit "$CIRCLE_SHA1" || [ $? -eq 1 ]
-              security-review-ci sarif --project "$CIRCLE_PROJECT_REPONAME" -o security.sarif
-              security-review-ci gate --project "$CIRCLE_PROJECT_REPONAME" --fail-on high
+              COMMIT="$(git rev-parse HEAD)"
+              security-review-ci scan-codebase . --save --skip-if-saved \
+                --commit "$COMMIT" || [ $? -eq 1 ]
+              security-review-ci scan-deps uv.lock --save --require-database \
+                --commit "$COMMIT" || DEPS=$?
+              security-review-ci sarif -o security.sarif
+              # CircleCI gives no target branch: name it
+              if [ -n "$CIRCLE_PULL_REQUEST" ]; then MODE="--base-branch main"; else MODE=--branch-mode; fi
+              security-review-ci gate --new-only --diff-aware $MODE
+              exit "${DEPS:-0}"
           - store_artifacts:
               path: security.sarif
     workflows:
@@ -463,7 +580,8 @@ Each example stores the token as a secret of the platform, never in the file, an
     ```
 
 Replace `uv.lock` with the manifests and lockfiles of the repository
-([supported files](../../review/analysis/dependencies.md#supported-files)).
+([supported files](../../review/analysis/dependencies.md#supported-files)), and `main` with the
+main branch of the repository.
 
 ## Trend report
 

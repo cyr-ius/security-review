@@ -68,7 +68,9 @@ suivant ne bloque pas sur un risque accepté, pas plus que le code de sortie de 
 
 Comme le *nouveau code* d'autres analyseurs, `--new-only` ne fait échouer la gate d'une pull
 request que sur les findings **qu'apporte la pull request** : un problème déjà signalé sur la
-branche cible ne la bloque pas, quel que soit son statut sur celle-ci.
+branche cible ne la bloque pas, quel que soit son statut sur celle-ci. Avec de nombreux
+développeurs, le [pipeline type](../advanced/architecture/ci.md#pipeline-type) utilise sa forme
+diff-aware, la gate New Code, sur les pull requests et sur les pushs de la branche principale.
 
 ```bash
 security-review-ci scan-codebase . --project portal --save
@@ -101,7 +103,7 @@ source→sink qui traverse plusieurs fichiers, `--diff-aware` compare les analys
 commits exacts de merge-base et de tête ainsi que les localisations `source`, `intermediate` et
 `sink` enregistrées par OpenGrep. Un rapport de la dernière tête de la branche cible ne suffit pas,
 sauf si elle correspond exactement au merge-base ; sans scan du merge-base, l'ancêtre scanné le
-plus proche est utilisé. Voir la [configuration du pipeline diff-aware](../advanced/architecture/ci.fr.md#gate-new-code-tenant-compte-du-diff) pour enregistrer les snapshots de base et de tête :
+plus proche est utilisé. Voir la [configuration du pipeline diff-aware](../advanced/architecture/ci.md#gate-new-code-tenant-compte-du-diff) pour enregistrer les snapshots de base et de tête :
 
 ```bash
 # Chaque pipeline de branche doit d'abord enregistrer son scan complet

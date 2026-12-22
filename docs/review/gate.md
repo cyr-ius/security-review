@@ -66,7 +66,9 @@ the gate of the next report does not block on an accepted risk, nor does the exi
 
 Like the *new code* of other analysers, `--new-only` makes the gate of a pull request fail only
 on the findings **the pull request brings**: an issue already reported on the target branch
-does not block it, whatever its status there.
+does not block it, whatever its status there. With many developers, the
+[typical pipeline](../advanced/architecture/ci.md#typical-pipeline) uses its diff-aware form, the
+New Code gate, on the pull requests and on the pushes to the main branch.
 
 ```bash
 security-review-ci scan-codebase . --project portal --save
