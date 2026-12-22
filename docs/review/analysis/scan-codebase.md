@@ -57,6 +57,10 @@ The client chooses the files; the Controller server never reads its own disk.
 - Skipped files: `--exclude GLOB` (repeatable, e.g. `--exclude tests/`, only counted), and,
   reported, files beyond `--max-file-bytes` (1 MiB by default), binaries, symbolic links and
   files reached through a linked directory (outside the scanned folder).
+- With `--save` and `--commit`, the report records the `--exclude` globs and whether the
+  scanned tree is exactly that commit (clean git tree, `HEAD` is the commit): a report of a
+  modified tree is marked not exact (said on stderr) and the
+  [diff-aware gate](../../advanced/architecture/ci.md#exact-snapshots) ignores it.
 
 !!! note "The content leaves the build agent"
     The source code is sent to the Controller server (HTTPS, or plain HTTP to a loopback address or

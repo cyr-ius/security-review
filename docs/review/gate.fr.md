@@ -116,7 +116,12 @@ security-review-ci gate --project portal --new-only --diff-aware
   merge-base et celui de la tête extraite, avec les métadonnées de branche et de commit
   correspondantes. Un rapport absent n'est pas une preuve suffisante, ni un rapport qui a
   ignoré un fichier du diff (cité dans `skipped_changed_files`) ; un fichier ignoré hors du diff
-  ne compte pas.
+  ne compte pas. Un rapport que le client a marqué **non exact** (un arbre de travail modifié
+  enregistré sous le SHA de `HEAD`) n'est jamais un snapshot : voir les
+  [snapshots exacts](../advanced/architecture/ci.md#snapshots-exacts).
+- Les deux snapshots doivent être scannés avec les mêmes motifs `--exclude` : sinon un finding
+  d'un répertoire exclu d'un seul côté paraîtrait nouveau ou corrigé ; tous les findings sont
+  alors indéterminés (`exclusions_mismatch`) et la gate bloque.
 - Une modification d'un nœud du chemin de taint, y compris dans un fichier intermédiaire
   différent du fichier du finding, classe le finding comme nouveau.
 - Un chemin inchangé et comparable est existant. Sans chemin de taint, un finding dont l'empreinte

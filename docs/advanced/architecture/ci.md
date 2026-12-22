@@ -233,6 +233,28 @@ more findings as new, never fewer. Saving a scan of every target-branch commit a
 `scan-codebase --save --skip-if-saved` with a full `--commit` SHA exits `0` without scanning
 when the Controller server already has a saved scan of that commit on the branch.
 
+#### Exact snapshots
+
+A snapshot is the latest saved `scan-codebase` report of the project, branch and commit that
+is not marked inexact. With `--save`, a `--commit` and files listed by git, `scan-codebase`
+records in the report whether the scanned tree is **exactly** that commit: `HEAD` is the
+commit and `git status --porcelain` shows no change under the scanned directory (modified,
+staged or untracked file not ignored). Otherwise the report is marked not exact, and the client
+says why on stderr: the gate and `--skip-if-saved` ignore it, and use the exact scan of the
+commit instead (or block when there is none). A report without the mark (older client,
+`--no-git`, or files walked outside a git repository) is still accepted.
+
+A pipeline checkout is clean: scan it before any step that writes files git does not ignore
+(build output, generated code). To scan another commit, check it out in a detached worktree
+(`git worktree add --detach`, as in the example below), never a copy of the working tree.
+
+The report also records the `--exclude` globs of the scan (`tests/` and `./tests` are the
+same). When the base and head snapshots recorded different globs, the gate does not compare
+them: every finding is indeterminate (`exclusions_mismatch`), the result says
+`exclusions_match: false` with both lists (`base_excludes`, `head_excludes`), and the gate
+blocks. `--skip-if-saved` scans again a commit whose saved scan excluded other paths. Give the
+same `--exclude` options to every `scan-codebase` of a project.
+
 In the [typical pipeline](#typical-pipeline), the push jobs of the target branch save these
 scans. When its commits are not all scanned, the pull-request job can save the exact merge base
 itself instead of relying on the fallback, before the scan of `HEAD` and the gate (GitHub Actions
@@ -342,8 +364,8 @@ found wins, and the project is its last segment (`acme/shop-api` gives `shop-api
 
 Without any of these variables (Jenkins, a workstation), the client reads the `origin` remote of
 the git repository of the scanned directory, else of the current directory (a copy made by
-`git archive`, as the pre-push hook scans, has no remote); `--no-git` only changes how files are
-listed. Only the repository name is kept: the credentials a remote URL may carry are never
+`git archive` has no remote; a worktree, as the pre-push hook scans, shares the remotes of its
+repository); `--no-git` only changes how files are listed. Only the repository name is kept: the credentials a remote URL may carry are never
 printed nor sent. The command fails with exit code `2` when nothing names the repository. The
 Controller server [normalizes the name](../../usage/projects.md) as it does for every client; give
 `--project` when the project is not named after the repository.

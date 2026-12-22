@@ -59,6 +59,10 @@ Le client choisit les fichiers ; le serveur Controller ne lit jamais son propre 
 - Fichiers ignorés : `--exclude GLOB` (répétable, ex. `--exclude tests/`, seulement comptés),
   et, signalés, les fichiers au-delà de `--max-file-bytes` (1 Mio par défaut), les binaires,
   les liens symboliques et les fichiers atteints par un dossier lié (hors du dossier scanné).
+- Avec `--save` et `--commit`, le rapport enregistre les motifs `--exclude` et si l'arbre scanné
+  est exactement ce commit (arbre git propre, `HEAD` est ce commit) : le rapport d'un arbre
+  modifié est marqué non exact (signalé sur stderr) et la
+  [gate diff-aware](../../advanced/architecture/ci.md#snapshots-exacts) l'ignore.
 
 !!! note "Le contenu quitte l'agent de build"
     Le code source est envoyé au serveur Controller (HTTPS, ou HTTP simple vers une adresse de bouclage

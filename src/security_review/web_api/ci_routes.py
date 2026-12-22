@@ -265,6 +265,8 @@ def _code_scan(
             author=owner or request.author,
             submitted_by=client,
             review_group=group,
+            exact=request.exact,
+            excludes=request.excludes,
             **fields,
         )
     log = codescan.to_sarif(result, request.project, saved, **fields) if request.sarif else None

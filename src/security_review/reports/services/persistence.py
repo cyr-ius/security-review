@@ -316,6 +316,8 @@ def save_report(
     scanned_files: list[ScannedFile] | None = None,
     review_group: str | None = None,
     files_reviewed: list[str] | None = None,
+    snapshot_exact: bool | None = None,
+    scan_excludes: list[str] | None = None,
 ) -> dict:
     """Persist a security report and its findings.
 
@@ -349,6 +351,11 @@ def save_report(
         files_reviewed: Files the agent declares it read (at most MAX_FILES_REVIEWED). With a
             review group whose code scan is saved, the files with leads that it neither read
             nor cited in a finding are stored as ``unreviewed_leads``.
+        snapshot_exact: For a code scan, whether the client checked that the scanned tree is
+            exactly ``commit_sha`` (None: not checked); stored in the scan summary, read by the
+            diff-aware gate.
+        scan_excludes: For a code scan, the exclusion globs the client was given (None: not
+            recorded); stored in the scan summary, compared by the diff-aware gate.
 
     Returns:
         Identifier, risk level and finding counts of the stored report; with declared
@@ -443,7 +450,14 @@ def save_report(
                     for item in scanned_files
                 ]
             )
-            report.scan_summary = coverage.summarize(scanned_files).model_dump_json()
+            excludes = (
+                [sanitize_untrusted(glob)[:MAX_SCANNED_PATH_CHARS] for glob in scan_excludes]
+                if scan_excludes is not None
+                else None
+            )
+            report.scan_summary = coverage.summarize(
+                scanned_files, snapshot_exact, excludes
+            ).model_dump_json(exclude_none=True)
         report.files_reviewed = json.dumps(reviewed)
         if missed:
             report.unreviewed_leads = json.dumps([lead.model_dump() for lead in missed])

@@ -525,6 +525,48 @@ def git_remote_name(root: Path) -> str | None:
     return repository_name(completed.stdout.decode("utf-8", errors="replace"))
 
 
+def _git_output(root: Path, *args: str) -> str | None:
+    """Output of a git command run in ``root``, or None when git is unusable or fails."""
+    try:
+        completed = subprocess.run(
+            ["git", *_GIT_SAFE_OPTIONS, *args],
+            cwd=root,
+            capture_output=True,
+            check=True,
+            timeout=60,
+        )
+    except OSError, subprocess.SubprocessError:
+        return None
+    return completed.stdout.decode("utf-8", errors="replace")
+
+
+def snapshot_inexact_reason(root: Path, commit: str) -> str | None:
+    """Why the tree of ``root`` is not exactly ``commit`` (None: it is): HEAD must be that
+    commit and the tree clean (no modified, staged nor untracked file under ``root``). Only
+    such a scan is a snapshot of the commit for the diff-aware gate."""
+    head = _git_output(root, "rev-parse", "--verify", "--quiet", "HEAD")
+    wanted = _git_output(
+        root, "rev-parse", "--verify", "--quiet", "--end-of-options", f"{commit}^{{commit}}"
+    )
+    if head is None or wanted is None:
+        return f"git cannot resolve HEAD or the commit {commit[:12]}"
+    if head.strip() != wanted.strip():
+        return f"HEAD {head.strip()[:12]} is not the commit {commit[:12]}"
+    status = _git_output(root, "status", "--porcelain", "--untracked-files=normal", "--", ".")
+    if status is None:
+        return "git status failed"
+    if status.strip():
+        return "the working tree has uncommitted changes"
+    return None
+
+
+def normalized_excludes(patterns: Sequence[str]) -> list[str]:
+    """Exclusion globs as the controller compares them (``tests/`` and ``./tests`` are the
+    same), sorted."""
+    globs = (p.strip().removeprefix("./").rstrip("/") for p in patterns)
+    return sorted({glob for glob in globs if glob})
+
+
 def _walk_files(root: Path) -> list[str]:
     """List files under root, skipping dependency, build and VCS directories."""
     found: list[str] = []
@@ -1912,7 +1954,21 @@ def _scan_code(args: argparse.Namespace, send: Callable[[str, dict], bytes]) -> 
         if not args.save or not re.fullmatch(r"[0-9a-fA-F]{40,64}", args.commit or ""):
             raise ValueError("--skip-if-saved needs --save and a full --commit SHA")
         found = find_saved_scan(send, args.project, args.branch, [args.commit])
-        if found:
+        saved_excludes = found.get("excludes") if found else None
+        if (
+            found
+            and isinstance(saved_excludes, list)
+            and saved_excludes != normalized_excludes(args.exclude)
+        ):
+            # The gate does not compare snapshots scanned with different exclusions
+            print(
+                _clean(
+                    f"note: the saved scan of {args.commit[:12]} (report "
+                    f"#{found.get('report_id')}) excluded other paths: scanned again"
+                ),
+                file=sys.stderr,
+            )
+        elif found:
             print(
                 _clean(
                     f"Commit {args.commit[:12]} already has a saved scan on {args.branch} "
@@ -1921,15 +1977,35 @@ def _scan_code(args: argparse.Namespace, send: Callable[[str, dict], bytes]) -> 
             )
             return EXIT_PASSED
     sources = collect_sources(args.path, args.exclude, args.max_file_bytes, not args.no_git)
-    payload = _report_fields(args) | {
-        "root": args.path,
-        "listing": sources["listing"],
-        "files": sources["files"],
-        "skipped": sources["skipped"],
-        "excluded": sources["excluded"],
-        "unsupported": sources["unsupported"],
-        "sarif": args.format == "sarif",
-    }
+    snapshot: dict[str, object] = {}
+    if args.save and args.commit and sources["listing"] == "git":
+        # Mark whether the report is a snapshot of the commit: a modified tree saved under the
+        # SHA of HEAD would make the diff-aware gate compare the wrong code
+        reason = snapshot_inexact_reason(Path(args.path), args.commit)
+        snapshot["exact"] = reason is None
+        if reason:
+            print(
+                _clean(
+                    f"note: report marked not exact ({reason}): the diff-aware gate will not "
+                    f"use it as the scan of {args.commit[:12]}"
+                ),
+                file=sys.stderr,
+            )
+    if args.save:
+        snapshot["excludes"] = args.exclude
+    payload = (
+        _report_fields(args)
+        | snapshot
+        | {
+            "root": args.path,
+            "listing": sources["listing"],
+            "files": sources["files"],
+            "skipped": sources["skipped"],
+            "excluded": sources["excluded"],
+            "unsupported": sources["unsupported"],
+            "sarif": args.format == "sarif",
+        }
+    )
     result = _json(send("scan/code", payload), "scan/code")
     if not isinstance(result.get("blocked"), bool):
         raise ValueError("Unexpected answer of scan/code: no 'blocked' field")

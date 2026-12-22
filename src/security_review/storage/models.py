@@ -174,6 +174,13 @@ class ScanSummary(SQLModel):
     unchecked: int = Field(
         default=0, description="Files whose vulnerability check did not run (dependency scan)"
     )
+    # Code scan of security-review-ci: whether the scanned tree is exactly the commit of the
+    # report (clean git tree whose HEAD is that commit; None: not checked, as an older client
+    # or a scan without git), and the exclusion globs it was given (None: not recorded)
+    exact: bool | None = Field(
+        default=None, description="Scanned tree checked to be exactly the commit of the report"
+    )
+    excludes: list[str] | None = Field(default=None, description="Exclusion globs of the scan")
 
 
 class UnreviewedLead(SQLModel):

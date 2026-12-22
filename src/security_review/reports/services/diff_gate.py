@@ -23,14 +23,29 @@ from .. import new_code, policies
 MAX_BASE_CANDIDATES = 200
 # Most changed ranges kept in a stored evaluation (the request accepts up to 10000)
 MAX_STORED_CHANGED_RANGES = 500
+# Most recent scan reports of one commit searched for a snapshot: past them, the commit has no
+# snapshot (fail closed) rather than an unbounded read
+MAX_SNAPSHOT_REPORTS = 50
+
+
+def _marked_inexact(scan_summary: str | None) -> bool:
+    """Whether the client marked the scanned tree as not exactly the commit of the report (an
+    agent's scan of a modified working tree): such a report is never a snapshot. A summary
+    without the mark (older client, scan without git) is accepted."""
+    try:
+        summary = json.loads(scan_summary or "{}")
+    except TypeError, ValueError:
+        return False
+    return isinstance(summary, dict) and summary.get("exact") is False
 
 
 def _snapshot_report(
     session: Session, project: str, ref: str, commit: str
 ) -> SecurityReport | None:
-    """Latest whole-codebase scan report of an exact project, branch and commit."""
-    return session.exec(
-        select(SecurityReport)
+    """Latest whole-codebase scan report of an exact project, branch and commit, among those
+    not marked inexact."""
+    rows = session.exec(
+        select(SecurityReport.id, SecurityReport.scan_summary)
         .where(
             SecurityReport.project == project,
             SecurityReport.branch == ref,
@@ -38,8 +53,12 @@ def _snapshot_report(
             SecurityReport.review_type == ReviewType.SCAN_CODEBASE,
         )
         .order_by(col(SecurityReport.created_at).desc(), col(SecurityReport.id).desc())
-        .limit(1)
-    ).first()
+        .limit(MAX_SNAPSHOT_REPORTS)
+    ).all()
+    for report_id, scan_summary in rows:
+        if not _marked_inexact(scan_summary):
+            return session.get(SecurityReport, report_id)
+    return None
 
 
 def _scan_summary(scan_summary: str | None) -> dict[str, Any] | None:
@@ -51,6 +70,16 @@ def _scan_summary(scan_summary: str | None) -> dict[str, Any] | None:
     if not isinstance(summary, dict) or not isinstance(summary.get("files"), int):
         return None
     return summary
+
+
+def _excludes(summary: dict[str, Any] | None) -> list[str] | None:
+    """Normalized exclusion globs of a scan summary (``tests/`` and ``./tests`` are the same),
+    sorted; None when the client did not record them (older client)."""
+    excludes = summary.get("excludes") if summary else None
+    if not isinstance(excludes, list):
+        return None
+    globs = (g.strip().removeprefix("./").rstrip("/") for g in excludes if isinstance(g, str))
+    return sorted({glob for glob in globs if glob})
 
 
 def _skipped_paths(report: SecurityReport) -> set[str] | None:
@@ -80,24 +109,26 @@ def find_base_snapshot(
         raise ValueError(f"At most {MAX_BASE_CANDIDATES} base candidates are accepted")
     commits = [commit.lower() for commit in candidates]
     with session_scope() as session:
-        # Two columns only: a report row holds the (large) list of its scanned files
+        # Small columns only: a report row holds the (large) list of its scanned files
         rows = session.exec(
-            select(SecurityReport.commit_sha, SecurityReport.scan_summary).where(
+            select(SecurityReport.commit_sha, SecurityReport.id, SecurityReport.scan_summary)
+            .where(
                 SecurityReport.project == project,
                 SecurityReport.branch == base_branch,
                 col(SecurityReport.commit_sha).in_(commits),
                 SecurityReport.review_type == ReviewType.SCAN_CODEBASE,
             )
+            .order_by(col(SecurityReport.created_at).desc(), col(SecurityReport.id).desc())
         ).all()
-        scanned = {
-            commit_sha
-            for commit_sha, scan_summary in rows
-            if (summary := _scan_summary(scan_summary)) is not None and summary["files"] > 0
-        }
-        for commit in commits:
-            if commit in scanned:
-                report = _snapshot_report(session, project, base_branch, commit)
-                return {"commit": commit, "report_id": report.id if report else None}
+    # The snapshot of a commit is its latest report not marked inexact, as the gate reads it
+    snapshots: dict[str, tuple[int | None, dict[str, Any] | None]] = {}
+    for commit_sha, report_id, scan_summary in rows:
+        if commit_sha not in snapshots and not _marked_inexact(scan_summary):
+            snapshots[commit_sha] = (report_id, _scan_summary(scan_summary))
+    for commit in commits:
+        report_id, summary = snapshots.get(commit, (None, None))
+        if summary is not None and summary["files"] > 0:
+            return {"commit": commit, "report_id": report_id, "excludes": _excludes(summary)}
     return None
 
 
@@ -115,13 +146,18 @@ def evaluate_diff_aware_gate(
     """Classify head findings against exact scan snapshots and gate on new/unknown risks.
 
     Missing or incomplete snapshots never pass: the result is indeterminate and blocks until
-    both commits have complete codebase scans. ``merge_base_commit`` is the merge base the
-    client resolved when it compares with an older scanned ancestor (``base_commit``): both
-    are kept in the result, so that an evaluation tells which baseline it really used.
+    both commits have complete codebase scans. A report marked inexact (a modified working
+    tree) is no snapshot, and two snapshots scanned with different exclusion globs are not
+    compared: the findings are indeterminate and the gate blocks. ``merge_base_commit`` is
+    the merge base the client resolved when it compares with an older scanned ancestor
+    (``base_commit``): both are kept in the result, so that an evaluation tells which
+    baseline it really used.
     """
     ranges = [new_code.ChangedRange(**item) for item in changed_ranges]
     with session_scope() as session:
         skipped_changed: set[str] = set()
+
+        excludes: dict[str, list[str] | None] = {}
 
         def snapshot(
             commit: str, ref: str, changed_paths: set[str]
@@ -132,6 +168,7 @@ def evaluate_diff_aware_gate(
             report_id = report.id
             report_created_at = report.created_at
             summary = _scan_summary(report.scan_summary)
+            excludes[commit] = _excludes(summary)
             complete = summary is not None and summary["files"] > 0
             if complete and summary.get("skipped", 0):
                 # A file the scan skipped hides only its own findings: the snapshot is still
@@ -150,6 +187,12 @@ def evaluate_diff_aware_gate(
         base_report_id, _, base_rows, base_complete = snapshot(base_commit, base_branch, base_paths)
         head_report_id, head_created_at, head_rows, head_complete = snapshot(
             head_commit, branch, head_paths
+        )
+        # Unknown exclusions (older client) are not compared; different ones hide findings on
+        # one side only, which would look new or fixed
+        base_excludes, head_excludes = excludes.get(base_commit), excludes.get(head_commit)
+        exclusions_match = (
+            base_excludes is None or head_excludes is None or base_excludes == head_excludes
         )
         applied = policies.applied_policy(session, project)
         reference, rules = applied if applied is not None else (None, None)
@@ -199,6 +242,14 @@ def evaluate_diff_aware_gate(
                 )
             else:
                 result = result_by_id[row.id]
+            if not exclusions_match:
+                result = new_code.ClassificationResult(
+                    new_code.FindingClassification.INDETERMINATE,
+                    "exclusions_mismatch",
+                    "The base and head codebase scans excluded different paths "
+                    f"(base: {', '.join(base_excludes or []) or 'none'}; "
+                    f"head: {', '.join(head_excludes or []) or 'none'}).",
+                )
             if not head_complete:
                 result = new_code.ClassificationResult(
                     new_code.FindingClassification.INDETERMINATE,
@@ -240,7 +291,7 @@ def evaluate_diff_aware_gate(
         overall_passed = not overall_blocking
         # Indeterminate findings are judged like new ones (included above): they block at the
         # threshold of the policy, while missing or incomplete snapshots block on their own.
-        new_code_passed = not blocking and base_complete and head_complete
+        new_code_passed = not blocking and base_complete and head_complete and exclusions_match
         passed = new_code_passed and (overall_passed if include_overall else True)
         counts = {
             kind.value: sum(result.classification == kind for _, result in classified)
@@ -273,6 +324,9 @@ def evaluate_diff_aware_gate(
         "base_complete": base_complete,
         "head_complete": head_complete,
         "skipped_changed_files": sorted(skipped_changed)[:100],
+        "exclusions_match": exclusions_match,
+        "base_excludes": base_excludes,
+        "head_excludes": head_excludes,
         "fail_on": threshold.value if threshold else None,
         "policy": reference,
         "passed": passed,

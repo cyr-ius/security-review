@@ -27,7 +27,7 @@ from security_review.deps import advisories
 from security_review.engines.opengrep import OpenGrepBusyError
 from security_review.http_server import Role
 from security_review.reports import policies, services
-from security_review.storage.models import FindingCreate, ReviewType, Severity
+from security_review.storage.models import FindingCreate, ReviewType, ScannedFile, Severity
 from security_review.web_api import ci_routes
 
 URL = "http://127.0.0.1"
@@ -570,6 +570,113 @@ def test_skip_if_saved_scans_with_a_controller_older_than_the_route(
     with session_scope() as session:
         assert len(session.exec(select(SecurityReport)).all()) == before + 1
     assert "does not know gate/new-code/base" in capsys.readouterr().err
+
+
+def test_scan_of_a_modified_tree_is_no_snapshot_of_head(
+    controller, ci_token, tmp_path, monkeypatch, capsys
+):
+    """An agent's scan of a modified working tree, saved under the SHA of HEAD, is marked not
+    exact: the gate (and --skip-if-saved) keeps the exact scan of the commit instead."""
+    from security_review.storage.database import session_scope
+    from security_review.storage.models import SecurityReport
+
+    def git(*args: str) -> str:
+        done = subprocess.run(["git", *args], cwd=tmp_path, check=True, capture_output=True)
+        return done.stdout.decode().strip()
+
+    git("init", "-q", "-b", "main")
+    (tmp_path / "app.py").write_text("print('ok')\n", encoding="utf-8")
+    git("add", "app.py")
+    git("-c", "user.name=T", "-c", "user.email=t@example.invalid", "commit", "-qm", "init")
+    commit = git("rev-parse", "HEAD")
+    argv = ["scan-codebase", str(tmp_path), "--project", "shop-api", "--save", "--branch"]
+    argv += ["main", "--commit", commit, "--exclude", "tests/"]
+
+    assert run(controller, monkeypatch, argv, ci_token) == 0
+    (tmp_path / "app.py").write_text("print('changed')\n", encoding="utf-8")
+    assert run(controller, monkeypatch, argv, ci_token) == 0
+    assert "report marked not exact (the working tree has uncommitted" in capsys.readouterr().err
+
+    with session_scope() as session:
+        rows = session.exec(
+            select(SecurityReport)
+            .where(SecurityReport.review_type == ReviewType.SCAN_CODEBASE)
+            .order_by(SecurityReport.id)
+        ).all()
+        summaries = [json.loads(row.scan_summary) for row in rows]
+        exact_id = rows[0].id
+    assert [(s["exact"], s["excludes"]) for s in summaries] == [
+        (True, ["tests/"]),
+        (False, ["tests/"]),
+    ]
+    found = controller.post(
+        "/api/v1/ci/gate/new-code/base",
+        headers={"Authorization": f"Bearer {ci_token}"},
+        json={"project": "shop-api", "base_branch": "main", "candidates": [commit]},
+    ).json()
+    assert found == {"commit": commit, "report_id": exact_id, "excludes": ["tests"]}
+
+
+@pytest.mark.parametrize(
+    ("base_excludes", "matches"),
+    [(None, True), (["./tests/"], True), ([], False)],
+)
+def test_diff_aware_gate_does_not_compare_scans_with_other_exclusions(
+    controller, ci_token, base_excludes, matches
+):
+    """Exclusions that differ between the snapshots make the findings indeterminate (a finding
+    of an excluded directory would look new); a snapshot of an older client, without recorded
+    exclusions, is still compared."""
+    base_commit, head_commit = "a" * 40, "b" * 40
+    finding = FindingCreate(
+        title="SQL injection",
+        severity=Severity.LOW,
+        description="Query built from user input",
+        file_path="src/db.py",
+        line_start=3,
+        rule_id="PY-001",
+    )
+    for commit, findings, excludes in (
+        (base_commit, [finding], base_excludes),
+        (head_commit, [finding], ["tests"]),
+    ):
+        services.save_report(
+            "shop-api",
+            "Code scan",
+            findings,
+            branch="main",
+            commit_sha=commit,
+            review_type=ReviewType.SCAN_CODEBASE,
+            from_scan=True,
+            scanned_files=[ScannedFile(path="src/db.py", language="python", lines=9, matches=1)],
+            snapshot_exact=None if base_excludes is None and commit == base_commit else True,
+            scan_excludes=excludes,
+        )
+
+    result = controller.post(
+        "/api/v1/ci/gate/new-code",
+        headers={"Authorization": f"Bearer {ci_token}"},
+        json={
+            "project": "shop-api",
+            "branch": "main",
+            "base_branch": "main",
+            "base_commit": base_commit,
+            "head_commit": head_commit,
+            "changed_ranges": [{"path": "src/other.py", "start_line": 1, "end_line": 1}],
+        },
+    ).json()
+
+    assert result["exclusions_match"] is matches
+    assert result["passed"] is matches
+    [classified] = result["classifications"]
+    if matches:
+        assert classified["classification"] == "existing"
+    else:
+        assert (classified["classification"], classified["method"]) == (
+            "indeterminate",
+            "exclusions_mismatch",
+        )
+        assert "base: none; head: tests" in classified["reason"]
 
 
 def test_diff_aware_gate_classifies_changed_taint_path(controller, ci_token):

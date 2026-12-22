@@ -92,6 +92,8 @@ class DiffAwareBaseResult(BaseModel):
 
     commit: str | None
     report_id: int | None
+    # Exclusion globs of that scan, normalized and sorted (None: not recorded by its client)
+    excludes: list[str] | None = None
 
 
 class NewCodeClassification(BaseModel):
@@ -122,6 +124,11 @@ class DiffAwareGateResult(BaseModel):
     base_complete: bool
     head_complete: bool
     skipped_changed_files: list[str] = Field(default_factory=list)
+    # False when both snapshots recorded different exclusion globs: the findings are then
+    # indeterminate and the gate blocks (None globs: not recorded by an older client)
+    exclusions_match: bool = True
+    base_excludes: list[str] | None = None
+    head_excludes: list[str] | None = None
     fail_on: Severity | None
     policy: dict[str, Any] | None
     passed: bool

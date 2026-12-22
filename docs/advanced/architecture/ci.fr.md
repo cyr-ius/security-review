@@ -244,6 +244,30 @@ commit de la branche cible l'évite :
 `scan-codebase --save --skip-if-saved` avec un SHA complet dans `--commit` sort avec le code `0`
 sans scanner quand le serveur Controller a déjà un scan enregistré de ce commit sur la branche.
 
+#### Snapshots exacts
+
+Un snapshot est le dernier rapport `scan-codebase` enregistré du projet, de la branche et du
+commit qui n'est pas marqué non exact. Avec `--save`, un `--commit` et des fichiers listés par
+git, `scan-codebase` enregistre dans le rapport si l'arbre scanné est **exactement** ce commit :
+`HEAD` est ce commit et `git status --porcelain` ne montre aucun changement sous le répertoire
+scanné (fichier modifié, indexé, ou non suivi et non ignoré). Sinon le rapport est marqué non
+exact et le client dit pourquoi sur stderr : la gate et `--skip-if-saved` l'ignorent et
+prennent le scan exact du commit (ou bloquent s'il n'y en a pas). Un rapport sans marque (client
+plus ancien, `--no-git`, ou fichiers parcourus hors d'un dépôt git) reste accepté.
+
+Le checkout d'un pipeline est propre : scannez-le avant toute étape qui écrit des fichiers que
+git n'ignore pas (sortie de build, code généré). Pour scanner un autre commit, extrayez-le dans
+un worktree détaché (`git worktree add --detach`, comme dans l'exemple ci-dessous), jamais une
+copie de l'arbre de travail.
+
+Le rapport enregistre aussi les motifs `--exclude` du scan (`tests/` et `./tests` sont
+identiques). Quand les snapshots de base et de tête ont enregistré des motifs différents, la
+gate ne les compare pas : tous les findings sont indéterminés (`exclusions_mismatch`), le
+résultat indique `exclusions_match: false` avec les deux listes (`base_excludes`,
+`head_excludes`) et la gate bloque. `--skip-if-saved` scanne de nouveau un commit dont le scan
+enregistré excluait d'autres chemins. Donnez les mêmes options `--exclude` à tous les
+`scan-codebase` d'un projet.
+
 Dans le [pipeline type](#pipeline-type), les jobs de push de la branche cible enregistrent ces
 scans. Quand ses commits ne sont pas tous scannés, le job de pull request peut enregistrer
 lui-même le merge-base exact au lieu de compter sur le repli, avant le scan de `HEAD` et la gate
@@ -354,8 +378,8 @@ trouvée l'emporte, et le projet est son dernier segment (`acme/shop-api` donne 
 | 5 | `CIRCLE_PROJECT_REPONAME` | CircleCI |
 
 Sans aucune de ces variables (Jenkins, un poste), le client lit le remote `origin` du dépôt git du
-répertoire analysé, sinon du répertoire courant (une copie faite par `git archive`, comme celle que
-scanne le hook pre-push, n'a pas de remote) ; `--no-git` ne change que la façon de lister les
+répertoire analysé, sinon du répertoire courant (une copie faite par `git archive` n'a pas de
+remote ; un worktree, comme ceux que scanne le hook pre-push, partage les remotes de son dépôt) ; `--no-git` ne change que la façon de lister les
 fichiers. Seul le nom du dépôt est gardé : les identifiants que peut porter l'URL d'un remote ne
 sont jamais affichés ni envoyés. La commande échoue avec le code `2` si rien ne nomme le dépôt. Le
 serveur Controller [normalise le nom](../../usage/projects.md) comme pour tout client ; donnez
