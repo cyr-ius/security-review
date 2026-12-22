@@ -144,7 +144,10 @@ files** and without the developer installing anything or creating a `ci` token:
     without installing it (only `uv` is needed), at the version of the MCP server (`X.Y.Z`);
     the ticket goes on the standard input, never on the command line;
     `branch` is required for every codebase scan scope (`all`, `code` or `deps`) and is added
-    to the returned commands.
+    to the returned commands. The agent adds `--commit` only when the working tree is clean
+    (`git status --porcelain` prints nothing): the scan of a modified tree is saved as
+    [not exact](../../advanced/architecture/ci.md#exact-snapshots), and the diff-aware gate
+    ignores it.
 3. the Controller server scans the files and saves a `scan-codebase` report (and a
     `dependency-scan` report with the `scan-deps .` command, which finds the manifests, lockfiles
     and SBOMs itself); `--format summary` only prints the

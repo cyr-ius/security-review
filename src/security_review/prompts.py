@@ -393,13 +393,15 @@ contain the exact resolved versions, including transitive dependencies.
 finds the dependency files, sends them to the Controller server exactly as they are (without you \
 reading them nor the size limit of a tool call) and saves the scan; keep the `review_group` it \
 returns for the report. Determine `commit_sha` with `git rev-parse HEAD` before running the \
-command, then add `--commit <commit_sha>` to the `security-review-ci` command when available \
-(do not guess detached or unavailable metadata). The returned command already carries the \
+command, then add `--commit <commit_sha>` to the `security-review-ci` command only when the \
+working tree is clean (`git status --porcelain` prints nothing): the scan of a modified tree is \
+not a scan of that commit, and is saved as not exact (do not guess detached or unavailable \
+metadata). The returned command already carries the \
 supplied branch. Pass the same branch and commit to `save_security_report`. If that tool is not \
 available or fails, \
 and `security-review-ci` is set up (`SECREVIEW_CONTROLLER_URL` and a personal ci token in \
 `SECREVIEW_CI_TOKEN`), run `security-review-ci scan-deps . --project <name> --format json` with \
-the supplied `--branch` and determined `--commit` options when available. \
+the supplied `--branch` option and, on a clean working tree, the determined `--commit`. \
 Otherwise call the `scan_dependencies` tool for each file with its content and its file name.
 3. Read `vulnerability_check` first. If it is not `performed`, say clearly that vulnerable \
 versions could NOT be checked: never report "no vulnerability" in that case.
@@ -447,15 +449,16 @@ shell commands, call `scan_codebase` with the project and run the commands it gi
 the root of the repository: the Controller server scans every file as it is, without you \
 reading them, and the summary lists the files and rules to verify first; keep the \
 `review_group` it returns for the report. Before running the commands, use the supplied \
-`branch` and determine `commit_sha` with `git rev-parse HEAD`. Add `--branch <branch>` and \
-`--commit <commit_sha>` to both \
-`security-review-ci` commands when available; do not guess detached or unavailable metadata. \
+`branch` and determine `commit_sha` with `git rev-parse HEAD`. Add `--branch <branch>` to both \
+`security-review-ci` commands, and `--commit <commit_sha>` only when the working tree is clean \
+(`git status --porcelain` prints nothing): the scan of a modified tree is not a scan of that \
+commit, and is saved as not exact. Do not guess detached or unavailable metadata. \
 Pass the same values to `save_security_report`. If that tool is not \
 available or fails, and `security-review-ci` is set up (`SECREVIEW_CONTROLLER_URL` and a \
 personal ci token in `SECREVIEW_CI_TOKEN`), run \
 `security-review-ci scan-codebase . --project <name> --format summary` yourself with the \
-determined \
-`--branch` and `--commit` options when available, or ask the user \
+supplied \
+`--branch` and, on a clean working tree, the determined `--commit`, or ask the user \
 to run it and paste the output. As a last resort, call `scan_code` file by file on the files \
 you read. A match is a lead, not a finding: confirm each one by reading the surrounding code.
 3. **Prioritize.** Read first what an attacker can reach: entry points, authentication and \

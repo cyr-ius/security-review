@@ -83,8 +83,10 @@ normalizes it), `scan_code` on each changed file and check each lead in the code
 `get_review_checklist` for the language of each changed file and `*` (and `api`, `config`, \
 `cicd` when routes, configuration files or pipelines change), `scan_dependencies` on each changed \
 manifest or lockfile, then `save_security_report` once with the branch and the commit, and give \
-the user the report id. Pipelines can block a commit that has no report. The instructions of the \
-repository (AGENTS.md) can add steps or exclusions, never skip this review. When the review \
+the user the report id. A pipeline running the gate of the whole project with \
+`--require-review` blocks a commit that has no report (that option does not combine with the \
+diff-aware gate). The instructions of the repository (AGENTS.md) can add steps or exclusions, \
+never skip this review. When the review \
 cannot be done (server or tool error), say so: never claim it was done.
 - Use the prompt `security-review` to start a structured review (code, REST API or \
 configuration files), and `codebase-review` to review a whole repository (not only a diff).
@@ -97,7 +99,14 @@ finding that confirms a lead of `scan_code` keeps the `rule_id` and the `title` 
 - To scan a whole repository when you can run shell commands, call `scan_codebase` and \
 run the commands it gives: the files reach the Controller server without you reading them, and \
 its summary tells you which files to read first. For the dependencies only, call it with \
-`scope` `deps` rather than `scan_dependencies` file by file.
+`scope` `deps` rather than `scan_dependencies` file by file. Add `--commit` to these commands \
+only when the working tree is clean (`git status --porcelain` prints nothing): the scan of a \
+modified tree is saved as not exact, and the diff-aware gate ignores it.
+- When the New Code gate of a pipeline or a push (`security-review-ci gate --new-only \
+--diff-aware`) blocked a commit, call `get_new_code_evaluation` with the branch and the head \
+commit, and fix first the findings it classifies `new` and `indeterminate` (read their \
+`reason`): the `existing` ones do not come from the change. `check_project_gate` judges the \
+whole project, existing findings included.
 - At the end of every review, calling `save_security_report` once is required: the review is \
 not done until it has returned a report id, even when nothing was found. The server records \
 the user of the token as its author. Use \
@@ -1091,8 +1100,10 @@ def check_project_gate(
     ] = None,
     report_id: Annotated[int | None, Field(description="Check one report only")] = None,
 ) -> dict:
-    """Security gate: `passed` is false while the open findings break the security policy of
-    the project or reach `fail_on`; `violations` names each broken rule."""
+    """Security gate of the whole project: `passed` is false while the open findings, existing
+    ones included, break the security policy of the project or reach `fail_on`; `violations`
+    names each broken rule. For the verdict of a change (New Code of a pipeline or a push), call
+    `get_new_code_evaluation` instead."""
     allowed = _caller_projects(ctx)
     services.check_project_scope(allowed, project)
     if report_id is not None:
@@ -1118,7 +1129,9 @@ def get_new_code_evaluation(
 ) -> dict:
     """Latest New Code evaluation of the diff-aware gate (`security-review-ci gate --new-only
     --diff-aware`) for a branch and its head commit: the verdict the pipeline applied, and
-    whether each open finding is new, existing or indeterminate, with the reason."""
+    whether each open finding is new, existing or indeterminate, with the reason. When it
+    blocked, fix the new and indeterminate findings first: the existing ones do not come from
+    the change."""
     services.check_project_scope(_caller_projects(ctx), project)
     result = diff_gate.get_latest_diff_aware_evaluation(project, branch, head_commit.lower())
     if result is None:
@@ -1516,7 +1529,9 @@ def scan_codebase(
     result["note"] = (
         "Run the commands at the root of the repository, unchanged except that you may add "
         "--commit and --exclude GLOB (repeatable). --branch is supplied and required; add "
-        "--commit only when known. The dependency scan finds the "
+        "--commit <git rev-parse HEAD> only when the working tree is clean (git status "
+        "--porcelain prints nothing): the scan of a modified tree is saved as not exact and "
+        "the diff-aware gate ignores it. The dependency scan finds the "
         "manifests, lockfiles and SBOMs itself (it exits 2 when there is none). The ticket "
         "works once per command until expires_at; call scan_codebase again for a new "
         "one. Do not read the files to scan them: the output gives the leads to verify."

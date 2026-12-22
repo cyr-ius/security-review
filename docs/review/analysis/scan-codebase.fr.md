@@ -147,7 +147,10 @@ sans que le développeur installe quoi que ce soit ni crée de jeton `ci` :
     sans l'installer (seul `uv` est nécessaire), à la version du serveur MCP (`X.Y.Z`) ; le
     ticket passe par l'entrée standard, jamais par la ligne de commande ; `branch` est obligatoire
     pour tous les scopes du scan du dépôt (`all`, `code` ou `deps`) et est ajouté aux commandes
-    renvoyées.
+    renvoyées. L'agent n'ajoute `--commit` que si l'arbre de travail est propre
+    (`git status --porcelain` n'affiche rien) : le scan d'un arbre modifié est enregistré comme
+    [non exact](../../advanced/architecture/ci.md#snapshots-exacts), et la gate diff-aware
+    l'ignore.
 3. le serveur Controller scanne les fichiers et enregistre un rapport `scan-codebase` (et un
     rapport `dependency-scan` avec la commande `scan-deps .`, qui trouve elle-même les manifestes,
     lockfiles et SBOM) ; `--format summary` n'affiche que

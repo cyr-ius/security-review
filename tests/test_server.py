@@ -206,6 +206,8 @@ async def test_whole_repository_prompts_send_the_files_with_the_pipeline_client(
     assert "`git branch --show-current`" not in text
     assert "`git rev-parse HEAD`" in text
     assert "--branch" in text and "--commit" in text
+    # A scan of a modified tree is no snapshot of HEAD: --commit only on a clean tree
+    assert "only when the working tree is clean (`git status --porcelain`" in text
 
 
 async def test_the_author_of_a_report_is_stored_but_never_read_back():
@@ -286,6 +288,9 @@ async def test_instructions_require_a_review_with_tools_that_exist():
     # The tools of the required review are named and served
     named = set(re.findall(r"`([a-z]+(?:_[a-z]+)+)`", required))
     assert {"request_project", "scan_code", "save_security_report"} <= named <= tools
+    # A blocked New Code gate is read with the evaluation, not with the whole project gate
+    assert "get_new_code_evaluation" in instructions and "get_new_code_evaluation" in tools
+    assert "fix first the findings it classifies `new` and `indeterminate`" in instructions
 
 
 async def test_save_report_checks_and_stores_the_review_coverage():
@@ -696,6 +701,7 @@ async def test_scan_codebase_gives_commands_with_a_ticket_from_the_controller(mo
     # The agent passes it to save_security_report: its review is linked to the scans
     assert result["review_group"] == "0123456789abcdef0123456789abcdef"
     assert "review_group" in result["note"]
+    assert "only when the working tree is clean" in result["note"]
     command = result["scan_code_command"]
     # The ticket goes on stdin, never as an argument
     assert command.startswith("echo 'secreview_scan_abc' | uvx --no-index --find-links ")
