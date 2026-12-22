@@ -1,0 +1,259 @@
+"""Diff-aware gate over exact whole-codebase scan snapshots."""
+
+import json
+from typing import Any
+
+from sqlmodel import col, select
+
+from ...storage.database import session_scope
+from ...storage.models import (
+    Finding,
+    FindingStatus,
+    NewCodeEvaluation,
+    ReviewType,
+    SecurityReport,
+    Severity,
+    effective_status,
+    utcnow,
+)
+from .. import new_code, policies
+
+
+def evaluate_diff_aware_gate(
+    project: str,
+    branch: str,
+    base_branch: str,
+    base_commit: str,
+    head_commit: str,
+    changed_ranges: list[dict[str, Any]],
+    fail_on: Severity | None = None,
+    include_overall: bool = False,
+) -> dict[str, Any]:
+    """Classify head findings against exact scan snapshots and gate on new/unknown risks.
+
+    Missing or incomplete snapshots never pass: the result is indeterminate and blocks until
+    both commits have complete codebase scans.
+    """
+    ranges = [new_code.ChangedRange(**item) for item in changed_ranges]
+    with session_scope() as session:
+
+        def snapshot(commit: str, ref: str) -> tuple[int | None, Any, list[Finding], bool]:
+            report = session.exec(
+                select(SecurityReport)
+                .where(
+                    SecurityReport.project == project,
+                    SecurityReport.branch == ref,
+                    SecurityReport.commit_sha == commit,
+                    SecurityReport.review_type == ReviewType.SCAN_CODEBASE,
+                )
+                .order_by(col(SecurityReport.created_at).desc(), col(SecurityReport.id).desc())
+                .limit(1)
+            ).first()
+            if report is None:
+                return None, None, [], False
+            report_id = report.id
+            report_created_at = report.created_at
+            try:
+                summary = json.loads(report.scan_summary or "{}")
+                complete = (
+                    isinstance(summary, dict)
+                    and isinstance(summary.get("files"), int)
+                    and summary["files"] > 0
+                    and summary.get("skipped", 0) == 0
+                )
+            except TypeError, ValueError:
+                complete = False
+            findings = list(
+                session.exec(select(Finding).where(Finding.report_id == report_id)).all()
+            )
+            return report_id, report_created_at, findings, complete
+
+        base_report_id, _, base_rows, base_complete = snapshot(base_commit, base_branch)
+        head_report_id, head_created_at, head_rows, head_complete = snapshot(head_commit, branch)
+        applied = policies.applied_policy(session, project)
+        reference, rules = applied if applied is not None else (None, None)
+        threshold = policies.gate_fail_on(rules, fail_on)
+
+        base_items = [
+            new_code.FindingSnapshot(
+                fingerprint=row.fingerprint or "",
+                file_path=row.file_path,
+                line_start=row.line_start,
+                analysis_evidence=row.analysis_evidence,
+            )
+            for row in base_rows
+            if row.fingerprint
+        ]
+        open_rows = [
+            row
+            for row in head_rows
+            if effective_status(row.status, row.status_expires_at) == FindingStatus.OPEN
+        ]
+        rows_with_fingerprints = [row for row in open_rows if row.fingerprint]
+        head_items = [
+            new_code.FindingSnapshot(
+                fingerprint=row.fingerprint or "",
+                file_path=row.file_path,
+                line_start=row.line_start,
+                analysis_evidence=row.analysis_evidence,
+            )
+            for row in rows_with_fingerprints
+        ]
+        results = new_code.classify_findings(
+            head_items,
+            base_items,
+            ranges,
+            base_complete=base_complete,
+        )
+        result_by_id = {
+            row.id: result for row, result in zip(rows_with_fingerprints, results, strict=True)
+        }
+        classified: list[tuple[Finding, new_code.ClassificationResult]] = []
+        for row in open_rows:
+            if not row.fingerprint:
+                result = new_code.ClassificationResult(
+                    new_code.FindingClassification.INDETERMINATE,
+                    "missing_fingerprint",
+                    "The finding has no stable fingerprint.",
+                )
+            else:
+                result = result_by_id[row.id]
+            if not head_complete:
+                result = new_code.ClassificationResult(
+                    new_code.FindingClassification.INDETERMINATE,
+                    "incomplete_head",
+                    "The head codebase scan is missing or incomplete.",
+                )
+            classified.append((row, result))
+
+        included = [
+            row
+            for row, result in classified
+            if result.classification != new_code.FindingClassification.EXISTING
+        ]
+        items = []
+        for row in included:
+            items.append(
+                policies.PolicyItem(
+                    row.id or 0,
+                    row.severity,
+                    row.category,
+                    row.cwe,
+                    row.rule_id,
+                    row.first_seen_at or head_created_at or utcnow(),
+                )
+            )
+        violations, blocking = policies.evaluate(rules, items, threshold)
+        overall_items = [
+            policies.PolicyItem(
+                row.id or 0,
+                row.severity,
+                row.category,
+                row.cwe,
+                row.rule_id,
+                row.first_seen_at or head_created_at or utcnow(),
+            )
+            for row, _ in classified
+        ]
+        overall_violations, overall_blocking = policies.evaluate(rules, overall_items, threshold)
+        overall_passed = not overall_blocking
+        indeterminate = sum(
+            result.classification == new_code.FindingClassification.INDETERMINATE
+            for _, result in classified
+        )
+        # Indeterminate evidence is a fail-closed condition, independent of severity policy.
+        indeterminate_ids = {
+            row.id
+            for row, result in classified
+            if result.classification == new_code.FindingClassification.INDETERMINATE
+        }
+        new_code_passed = not blocking and indeterminate == 0 and base_complete and head_complete
+        passed = new_code_passed and (overall_passed if include_overall else True)
+        counts = {
+            kind.value: sum(result.classification == kind for _, result in classified)
+            for kind in new_code.FindingClassification
+        }
+        details = [
+            {
+                "finding_id": row.id,
+                "fingerprint": row.fingerprint,
+                "classification": result.classification.value,
+                "method": result.method,
+                "reason": result.reason,
+                "file_path": row.file_path,
+                "line_start": row.line_start,
+                "analysis_evidence": row.analysis_evidence,
+            }
+            for row, result in classified
+        ]
+
+    return {
+        "project": project,
+        "branch": branch,
+        "base_branch": base_branch,
+        "base_commit": base_commit,
+        "head_commit": head_commit,
+        "base_report_id": base_report_id,
+        "head_report_id": head_report_id,
+        "base_complete": base_complete,
+        "head_complete": head_complete,
+        "fail_on": threshold.value if threshold else None,
+        "policy": reference,
+        "passed": passed,
+        "new_code_passed": new_code_passed,
+        "overall_evaluated": include_overall,
+        "overall_passed": overall_passed if include_overall else None,
+        "overall_blocking_findings": len(overall_blocking) if include_overall else None,
+        "overall_violations": overall_violations if include_overall else [],
+        "blocking_findings": len(
+            blocking | indeterminate_ids | (overall_blocking if include_overall else set())
+        ),
+        "new_findings": counts["new"],
+        "existing_findings": counts["existing"],
+        "indeterminate_findings": counts["indeterminate"],
+        "violations": violations,
+        "changed_ranges": changed_ranges,
+        "classifications": details,
+    }
+
+
+def save_diff_aware_evaluation(result: dict[str, Any]) -> dict[str, Any]:
+    """Persist one immutable evaluation without changing findings or their triage state."""
+    with session_scope() as session:
+        evaluation = NewCodeEvaluation(
+            project=result["project"],
+            branch=result["branch"],
+            base_branch=result["base_branch"],
+            base_commit=result["base_commit"],
+            head_commit=result["head_commit"],
+            base_report_id=result["base_report_id"],
+            head_report_id=result["head_report_id"],
+            result=result,
+        )
+        session.add(evaluation)
+        session.flush()
+        session.refresh(evaluation)
+        return {"id": evaluation.id, "created_at": evaluation.created_at}
+
+
+def get_latest_diff_aware_evaluation(
+    project: str, branch: str, head_commit: str
+) -> dict[str, Any] | None:
+    """Read the latest evaluation for an exact project, branch and head commit."""
+    with session_scope() as session:
+        evaluation = session.exec(
+            select(NewCodeEvaluation)
+            .where(
+                NewCodeEvaluation.project == project,
+                NewCodeEvaluation.branch == branch,
+                NewCodeEvaluation.head_commit == head_commit,
+            )
+            .order_by(
+                col(NewCodeEvaluation.created_at).desc(),
+                col(NewCodeEvaluation.id).desc(),
+            )
+            .limit(1)
+        ).first()
+        if evaluation is None:
+            return None
+        return {**evaluation.result, "id": evaluation.id, "created_at": evaluation.created_at}

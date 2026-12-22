@@ -25,6 +25,10 @@ from ..auth import scan_tickets
 from ..deps import depscan
 from ..engines.opengrep import OpenGrepBusyError, OpenGrepError
 from ..reports import services, trends
+from ..reports.services.diff_gate import (
+    evaluate_diff_aware_gate,
+    save_diff_aware_evaluation,
+)
 from ..rules import codescan
 from ..storage import server_instances
 from ..storage.models import MAX_BRANCH_CHARS, Severity, UnbranchedReports
@@ -45,6 +49,8 @@ from .schemas import (
     CodeScanResult,
     DependencyScanRequest,
     DependencyScanResult,
+    DiffAwareGateRequest,
+    DiffAwareGateResult,
     GateResult,
     Granularity,
     ReviewReportRequest,
@@ -110,6 +116,34 @@ async def ci_gate(
         )
     except ValueError as exc:
         raise unprocessable(exc) from exc
+
+
+@router.post("/gate/new-code", response_model=DiffAwareGateResult)
+async def ci_diff_aware_gate(
+    request: DiffAwareGateRequest,
+    identity: PipelineIdentity,
+) -> DiffAwareGateResult:
+    """Evaluate findings against exact base/head whole-codebase scan snapshots.
+
+    Missing or incomplete snapshots and indeterminate findings fail closed.
+    """
+    project = scoped_project(identity, request.project)
+    try:
+        result = await run_in_threadpool(
+            evaluate_diff_aware_gate,
+            project,
+            request.branch,
+            request.base_branch,
+            request.base_commit.lower(),
+            request.head_commit.lower(),
+            [item.model_dump() for item in request.changed_ranges],
+            request.fail_on,
+            request.overall,
+        )
+    except ValueError as exc:
+        raise unprocessable(exc) from exc
+    await run_in_threadpool(save_diff_aware_evaluation, result)
+    return DiffAwareGateResult.model_validate(result)
 
 
 @router.get("/sarif", response_class=Response)

@@ -94,6 +94,56 @@ security-review-ci gate --project portal --new-only
 - `--base-branch` exige `--new-only`, et `--report-id` ne se combine ni avec `--branch` ni avec
   `--new-only` (code `2`).
 
+### Classification par preuves de taint inter-fichiers
+
+`--new-only` historique compare les empreintes des findings. Pour tenir compte d'un chemin
+source→sink qui traverse plusieurs fichiers, `--diff-aware` compare les analyses complètes des
+commits exacts de merge-base et de tête ainsi que les localisations `source`, `intermediate` et
+`sink` enregistrées par OpenGrep. Un rapport de la dernière tête de la branche cible ne suffit pas,
+sauf si elle correspond exactement au merge-base. Voir la [configuration du pipeline diff-aware](../advanced/architecture/ci.fr.md#gate-new-code-tenant-compte-du-diff) pour enregistrer les snapshots de base et de tête :
+
+```bash
+# Chaque pipeline de branche doit d'abord enregistrer son scan complet
+security-review-ci scan-codebase . --project portal --save
+# Dans le pipeline de pull request
+security-review-ci gate --project portal --new-only --diff-aware
+```
+
+- Le serveur doit disposer d'un rapport `scan-codebase --save` complet pour le commit exact du
+  merge-base et celui de la tête extraite, avec les métadonnées de branche et de commit
+  correspondantes. Les rapports partiels, absents ou avec des fichiers ignorés ne sont pas
+  considérés comme des preuves suffisantes.
+- Une modification d'un nœud du chemin de taint, y compris dans un fichier intermédiaire
+  différent du fichier du finding, classe le finding comme nouveau.
+- Un chemin inchangé et comparable est existant. Si les preuves manquent ou ne permettent pas
+  de trancher, le résultat est indéterminé et bloque la gate : il n'est jamais assimilé à un
+  finding historique.
+- Le client résout la branche cible localement, depuis `origin`, puis peut la récupérer si le
+  checkout ne l'a pas ; l'agent CI doit donc avoir accès au remote `origin`.
+- Cette option ne modifie pas le comportement historique de `gate --new-only` sans
+  `--diff-aware`.
+
+Voir aussi [Analyse du code complet](analysis/scan-codebase.md) et
+[la documentation du client CI/CD](../advanced/architecture/ci.md).
+
+### Quality Gate d'une branche autonome : New Code et Overall Code
+
+Pour une branche autonome (hors pull request), utilisez
+`gate --new-only --diff-aware --branch-mode`. Le commit précédent (`HEAD^`) sert de référence
+New Code et doit disposer d'un snapshot `scan-codebase` complet enregistré sur la même branche.
+La tête actuelle doit également disposer d'un snapshot complet. La gate évalue deux périmètres
+indépendants et combine leurs verdicts :
+
+- **New Code** : les findings introduits depuis le commit précédent, avec la même classification
+  prudente que pour les pull requests.
+- **Overall Code** : tous les findings ouverts du snapshot courant, y compris les findings existants.
+
+La gate de branche ne passe que si les deux périmètres passent. Par défaut, cette première
+version utilise le premier parent (`HEAD^`). Une branche de référence peut être fournie
+explicitement avec `--base-branch main`. Les périodes New Code configurées en jours ne sont pas
+encore prises en charge. L'absence du snapshot
+de référence bloque la gate.
+
 ## Exiger une revue de l'agent
 
 Les [instructions du serveur MCP](../advanced/architecture/mcp-server.md#prompts-outils-et-ressources)

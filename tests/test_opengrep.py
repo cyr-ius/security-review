@@ -358,6 +358,98 @@ def test_scan_files_reports_the_rule_id_without_the_rules_directory(tmp_path, mo
     assert any(node["path"] == "db.py" and node["role"] == "sink" for node in trace)
 
 
+@pytest.mark.skipif(shutil.which("opengrep") is None, reason="OpenGrep is not installed")
+def test_interfile_taint_evidence_classifies_a_changed_middle_file(tmp_path, monkeypatch):
+    """A real three-module taint path becomes new when only its middle module changes."""
+    from security_review.reports.new_code import (
+        ChangedRange,
+        FindingClassification,
+        FindingSnapshot,
+        classify_finding,
+    )
+
+    rules = tmp_path / "rules"
+    rules.mkdir()
+    (rules / "interfile-test.yaml").write_text(
+        "rules:\n"
+        "  - id: interfile.input-to-system\n"
+        "    mode: taint\n"
+        "    pattern-sources:\n"
+        "      - pattern: input()\n"
+        "    pattern-sinks:\n"
+        "      - pattern: os.system(...)\n"
+        "    message: Input reaches an operating system command\n"
+        "    languages: [python]\n"
+        "    severity: ERROR\n"
+        "    options:\n"
+        "      taint_interfile: true\n",
+        encoding="utf-8",
+    )
+    settings = SimpleNamespace(
+        opengrep_enabled=True,
+        opengrep_binary="opengrep",
+        opengrep_rules_dir=str(rules),
+        opengrep_timeout_seconds=120,
+        opengrep_max_concurrent_scans=1,
+        opengrep_max_concurrent_fragment_scans=1,
+        opengrep_fragment_max_memory_mb=0,
+        opengrep_jobs=1,
+        opengrep_max_memory_mb=0,
+        opengrep_taint_intrafile=True,
+        opengrep_interfile=True,
+        opengrep_interfile_depth=4,
+        opengrep_interfile_timeout_seconds=60,
+    )
+    monkeypatch.setattr(opengrep, "get_settings", lambda: settings)
+    original_run = opengrep._run
+
+    def diagnostic_run(*args, **kwargs):
+        process = original_run(*args, **kwargs)
+        if process.returncode not in (0, 1):
+            pytest.fail(f"OpenGrep diagnostic: {process.stderr[:4000]}")
+        return process
+
+    monkeypatch.setattr(opengrep, "_run", diagnostic_run)
+
+    def scan(intermediate: str) -> dict:
+        files = [
+            ("a.py", "from b import step_b\nstep_b(input())\n"),
+            (
+                "b.py",
+                "from c import sink_it\n"
+                "def step_b(value):\n"
+                f"    intermediate = {intermediate}\n"
+                "    return sink_it(intermediate)\n",
+            ),
+            (
+                "c.py",
+                "import os\ndef sink_it(command):\n    os.system(command)\n",
+            ),
+        ]
+        result = opengrep.scan_files(files, rules_dir=rules)
+        assert "c.py" in result, "OpenGrep did not follow the taint path across all modules"
+        assert len(result["c.py"]) == 1
+        evidence = result["c.py"][0].get("analysis_evidence")
+        assert evidence is not None, "OpenGrep did not return a dataflow trace"
+        return {"finding": result["c.py"][0], "evidence": evidence}
+
+    base = scan("value + 'x'")
+    head = scan("value + 'y'")
+
+    trace = head["evidence"]["trace"]
+    assert any(node["path"] == "a.py" and node["role"] == "source" for node in trace)
+    assert any(node["path"] == "b.py" and node["role"] == "intermediate" for node in trace)
+    assert any(node["path"] == "c.py" and node["role"] == "sink" for node in trace)
+
+    result = classify_finding(
+        FindingSnapshot("same-finding", "c.py", head["finding"]["line"], head["evidence"]),
+        [FindingSnapshot("same-finding", "c.py", base["finding"]["line"], base["evidence"])],
+        [ChangedRange("b.py", 3, 3)],
+    )
+    assert result.classification == FindingClassification.NEW
+    assert result.method == "taint_path"
+
+
 def test_the_controller_scans_with_a_copy_of_the_rules_of_the_database(
     opengrep_rules_dir, monkeypatch
 ):
@@ -388,7 +480,7 @@ def test_normalize_result_preserves_only_taint_path_locations():
     path, finding = opengrep._normalize_result(
         {
             "check_id": "python.security.sql",
-            "path": "app/db.py",
+            "path": "db.py",
             "start": {"line": 24},
             "end": {"line": 24},
             "extra": {
@@ -403,25 +495,25 @@ def test_normalize_result_preserves_only_taint_path_locations():
                     "intermediate_vars": [
                         {
                             "content": "secret intermediate excerpt",
-                            "location": {"path": "app/service.py", "start": {"line": 18}},
+                            "location": {"path": "service.py", "start": {"line": 18}},
                         }
                     ],
                     "taint_sink": {
                         "content": "secret sink excerpt",
-                        "location": {"path": "app/db.py", "start": {"line": 24}},
+                        "location": {"path": "db.py", "start": {"line": 24}},
                     },
                 },
             },
         }
     )
-    assert path == "app/db.py"
+    assert path == "db.py"
     assert finding["analysis_evidence"] == {
         "schema_version": 1,
         "engine": "opengrep",
         "trace": [
             {"path": "app/web.py", "line": 10, "role": "source"},
-            {"path": "app/service.py", "line": 18, "role": "intermediate"},
-            {"path": "app/db.py", "line": 24, "role": "sink"},
+            {"path": "service.py", "line": 18, "role": "intermediate"},
+            {"path": "db.py", "line": 24, "role": "sink"},
         ],
     }
     assert "secret" not in repr(finding["analysis_evidence"])

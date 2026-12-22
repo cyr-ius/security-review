@@ -143,6 +143,77 @@ Installez le client à la version du serveur Controller (`X.Y.Z` ci-dessous). Le
 [normalisé](../../reference/prompts-tools.md#nom-du-projet) : le nom du dépôt fourni par la plateforme
 convient tel quel.
 
+### Gate New Code tenant compte du diff
+
+Le mode facultatif `gate --new-only --diff-aware` classe les findings de code à partir du chemin
+de taint OpenGrep et des lignes modifiées entre le merge-base et le commit extrait. Contrairement
+au mode historique `--new-only`, qui compare les empreintes, il exige des **scans de code complets
+et enregistrés pour ces deux commits exacts**. Un scan de la dernière tête de la branche cible ne
+remplace pas celui du merge-base lorsque cette tête est plus récente que le point de divergence de
+la pull request.
+
+Le job de pull request doit donc :
+
+1. Extraire le dépôt avec suffisamment d'historique pour calculer le merge-base (GitHub Actions :
+   `actions/checkout` avec `fetch-depth: 0` ; GitLab CI : `GIT_DEPTH: 0`).
+2. Récupérer la branche cible et calculer `git merge-base HEAD origin/<cible>`.
+3. Enregistrer un rapport `scan-codebase` complet pour ce commit merge-base, associé à la
+   branche cible et à son SHA exact.
+4. Enregistrer un rapport complet pour le `HEAD` extrait, associé à la branche source et à son
+   SHA exact.
+5. Exécuter la gate avec `--new-only --diff-aware`.
+
+Exemple pour GitHub Actions (la même séquence shell s'applique aux autres CI après adaptation des
+variables de branche source et cible) :
+
+```bash
+TARGET_BRANCH="$GITHUB_BASE_REF"
+SOURCE_BRANCH="$GITHUB_HEAD_REF"
+git fetch --no-tags origin "$TARGET_BRANCH"
+
+BASE_COMMIT="$(git merge-base HEAD "origin/$TARGET_BRANCH")"
+HEAD_COMMIT="$(git rev-parse HEAD)"
+BASE_WORKTREE="$(mktemp -d)/base"
+git worktree add --detach "$BASE_WORKTREE" "$BASE_COMMIT"
+
+# Enregistrer le snapshot exact de base sous le nom de la branche cible.
+security-review-ci scan-codebase "$BASE_WORKTREE" --project portal --save \
+  --branch "$TARGET_BRANCH" --commit "$BASE_COMMIT" || [ $? -eq 1 ]
+
+# Enregistrer le snapshot exact de tête sous le nom de la branche source.
+security-review-ci scan-codebase . --project portal --save \
+  --branch "$SOURCE_BRANCH" --commit "$HEAD_COMMIT" || [ $? -eq 1 ]
+
+security-review-ci gate --project portal --new-only --diff-aware
+```
+
+Le motif `|| [ $? -eq 1 ]` permet d'enregistrer un scan qui a trouvé des correspondances
+bloquantes, puis de laisser la gate prendre la décision finale ; une erreur opérationnelle
+(code `2`) arrête toujours le job. Ne négligez pas le `scope` du scan : si des fichiers ont été
+ignorés ou si le scan est incomplet, la gate diff-aware échoue de manière fermée.
+
+La gate calcule elle-même le merge-base et les plages de lignes modifiées. Elle résout la branche
+cible depuis une référence locale ou `origin`, et la récupère si nécessaire ; le runner doit donc
+disposer d'un checkout Git et d'un accès au remote `origin`. `--diff-aware` exige `--new-only`
+et une branche cible (détectée dans les variables de pull request ou donnée avec
+`--base-branch`), et ne peut pas encore être combiné avec `--require-review`. Sans
+`--diff-aware`, le comportement historique de `--new-only` par empreintes reste inchangé.
+
+### Branche autonome : New Code et Overall Code
+
+Dans le pipeline d'une branche autonome, enregistrez un scan complet pour chaque commit, puis
+exécutez :
+
+```bash
+security-review-ci gate --project portal --new-only --diff-aware --branch-mode
+```
+
+La comparaison porte sur `HEAD` et `HEAD^` de la même branche. Le Controller évalue New Code
+sur le diff et Overall Code sur tous les findings ouverts du snapshot de tête ; l'échec de l'un
+des deux bloque la gate. Le snapshot exact du commit précédent doit déjà être enregistré sur cette branche. Le checkout
+doit conserver tout l'historique (GitHub Actions : `fetch-depth: 0` ; GitLab CI : `GIT_DEPTH: 0`). Par défaut, cette première version utilise le premier parent ; une branche de référence peut
+être fournie avec `--base-branch main`. Les références temporelles ne sont pas encore implémentées.
+
 ### Branche du rapport
 
 Sans `--branch`, `scan-codebase`, `scan-deps` et `report` (ce dernier seulement si la revue JSON n'a

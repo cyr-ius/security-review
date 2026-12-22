@@ -13,11 +13,13 @@ from pydantic import StringConstraints
 from ..auth import access_control
 from ..reports import codebase_review, services, trends
 from ..reports.sarif import build_sarif
+from ..reports.services.diff_gate import get_latest_diff_aware_evaluation
 from ..storage import projects as project_store
 from ..storage.database import session_scope
 from ..storage.models import (
     DISMISSED_STATUSES,
     MAX_AUTHOR_CHARS,
+    MAX_BRANCH_CHARS,
     FindingCommentPublic,
     FindingDimension,
     FindingPublic,
@@ -56,6 +58,7 @@ from .schemas import (
     GateResult,
     Granularity,
     Identity,
+    NewCodeEvaluationPublic,
     PendingProject,
     PendingProjectApproved,
     ProjectAutojoin,
@@ -141,6 +144,23 @@ async def projects(identity: CurrentIdentity) -> list[ProjectSummary]:
     projects = await run_in_threadpool(_known_projects)
     visible = [item for item in projects if in_scope(identity, item["project"])]
     return await run_in_threadpool(_with_gates, visible)
+
+
+@router.get("/projects/{project}/new-code", response_model=NewCodeEvaluationPublic)
+async def project_new_code(
+    project: Annotated[ProjectName, Path()],
+    identity: CurrentIdentity,
+    branch: Annotated[str, Query(min_length=1, max_length=MAX_BRANCH_CHARS)],
+    head_commit: Annotated[str, Query(pattern=r"^[0-9a-fA-F]{40,64}$")],
+) -> NewCodeEvaluationPublic:
+    """Latest New Code evaluation for the exact branch and head commit of a project."""
+    cleaned = scoped_project(identity, project)
+    result = await run_in_threadpool(
+        get_latest_diff_aware_evaluation, cleaned, branch, head_commit.lower()
+    )
+    if result is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "No New Code evaluation for this commit")
+    return NewCodeEvaluationPublic.model_validate(result)
 
 
 @router.get("/projects/{project}/gate")
