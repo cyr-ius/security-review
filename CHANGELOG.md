@@ -1,5 +1,30 @@
 # Changelog
 
+## [15.1.0](https://github.com/cyr-ius/security-review/compare/v15.0.0...v15.1.0) (2026-12-22)
+
+
+### Features
+
+* add diff-aware finding classifier ([6949a3c](https://github.com/cyr-ius/security-review/commit/6949a3c7899981cca5cde73058e3ffbe7f8b081c))
+* carry taint evidence into stored findings ([91e5fa1](https://github.com/cyr-ius/security-review/commit/91e5fa111d76c6f3f754945e8a409711e1de6679))
+* compare taint locations against both sides of Git changes ([8c43bda](https://github.com/cyr-ius/security-review/commit/8c43bdaf3451366fa1d161596104b1c49df3dbbc))
+* persist validated taint path locations with findings ([683f6af](https://github.com/cyr-ius/security-review/commit/683f6af8dee949bf702e048ac693ddb98547c1fe))
+* preserve taint evidence for New Code classification ([73500a7](https://github.com/cyr-ius/security-review/commit/73500a70c885d5330acad6e4dba9cad4db406447))
+* retain OpenGrep taint path locations ([34f20f3](https://github.com/cyr-ius/security-review/commit/34f20f38a580c5b649b9bfbfef8175d9f3f924cd))
+
+
+### Bug Fixes
+
+* avoid assuming changed code is unrelated without taint evidence ([dfe7fd1](https://github.com/cyr-ius/security-review/commit/dfe7fd1322780dbf510135ecc9702f0524d011b6))
+* bound taint trace extraction and validate line numbers ([6a2da88](https://github.com/cyr-ius/security-review/commit/6a2da887c9f0c45072e52c23435a02121b109969))
+* compare taint path identity independently of line shifts ([3ff76c9](https://github.com/cyr-ius/security-review/commit/3ff76c97e4bc72f43ca999880db90d83f92de7c2))
+* normalize single Windows path separators ([ea4b4b5](https://github.com/cyr-ius/security-review/commit/ea4b4b57fd90eebda564e2039c7d877ad52ff00d))
+* normalize Windows paths before validating taint evidence ([10b12cb](https://github.com/cyr-ius/security-review/commit/10b12cb1e41d9856e9fc6339c946096b9f0b27a6))
+* **opengrep:** parse native OpenGrep dataflow traces ([7b9bc27](https://github.com/cyr-ius/security-review/commit/7b9bc275f54ccee6df5ef80abdebd942155f31da))
+* preserve taint path identity across file renames ([f51c88d](https://github.com/cyr-ius/security-review/commit/f51c88d46f7eaceeab2a5f99a698fd4a8f6dc640))
+* reject drive-qualified paths in taint evidence ([2174ce0](https://github.com/cyr-ius/security-review/commit/2174ce0abeec351f043f41ce40c2bfbe714c779f))
+* treat missing taint path baseline as indeterminate ([a44c29f](https://github.com/cyr-ius/security-review/commit/a44c29f0ddcfa5b2e4755cad1514209f473738cc))
+
 ## [15.0.0](https://github.com/cyr-ius/security-review/compare/v14.10.0...v15.0.0) (2026-12-21)
 
 
