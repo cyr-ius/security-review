@@ -119,6 +119,7 @@ class DiffAwareGateResult(BaseModel):
     indeterminate_findings: int
     violations: list[dict[str, Any]]
     changed_ranges: list[dict[str, Any]] = Field(default_factory=list)
+    changed_ranges_total: int | None = None
     classifications: list[dict[str, Any]]
 
 

@@ -1,9 +1,10 @@
 """Diff-aware gate over exact whole-codebase scan snapshots."""
 
 import json
+from datetime import timedelta
 from typing import Any
 
-from sqlmodel import Session, col, select
+from sqlmodel import Session, col, delete, select
 
 from ...storage.database import session_scope
 from ...storage.models import (
@@ -20,6 +21,8 @@ from .. import new_code, policies
 
 # Most ancestors of a merge base a client may offer as base snapshot candidates
 MAX_BASE_CANDIDATES = 200
+# Most changed ranges kept in a stored evaluation (the request accepts up to 10000)
+MAX_STORED_CHANGED_RANGES = 500
 
 
 def _snapshot_report(
@@ -283,7 +286,17 @@ def evaluate_diff_aware_gate(
 
 
 def save_diff_aware_evaluation(result: dict[str, Any]) -> dict[str, Any]:
-    """Persist one immutable evaluation without changing findings or their triage state."""
+    """Persist one immutable evaluation without changing findings or their triage state.
+
+    Only the first MAX_STORED_CHANGED_RANGES changed ranges are kept, with their total, so that
+    a pipeline token cannot store an unbounded diff at every run.
+    """
+    ranges = result.get("changed_ranges") or []
+    result = {
+        **result,
+        "changed_ranges": ranges[:MAX_STORED_CHANGED_RANGES],
+        "changed_ranges_total": len(ranges),
+    }
     with session_scope() as session:
         evaluation = NewCodeEvaluation(
             project=result["project"],
@@ -299,6 +312,18 @@ def save_diff_aware_evaluation(result: dict[str, Any]) -> dict[str, Any]:
         session.flush()
         session.refresh(evaluation)
         return {"id": evaluation.id, "created_at": evaluation.created_at}
+
+
+def prune_evaluations(retention_days: int) -> int:
+    """Delete the New Code evaluations older than ``retention_days`` days (0: none)."""
+    if not retention_days:
+        return 0
+    cutoff = utcnow() - timedelta(days=retention_days)
+    with session_scope() as session:
+        result = session.execute(
+            delete(NewCodeEvaluation).where(col(NewCodeEvaluation.created_at) < cutoff)
+        )
+        return result.rowcount or 0
 
 
 def get_latest_diff_aware_evaluation(

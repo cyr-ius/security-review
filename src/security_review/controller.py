@@ -164,9 +164,15 @@ def serve(argv: list[str]) -> None:
     updater.start()
     days, audit_days = settings.empty_report_retention_days, settings.audit_retention_days
     audit_max = settings.audit_max_events
+    new_code_days = settings.new_code_retention_days
     pruner = (
-        retention.ReportPruner(days, audit_retention_days=audit_days, audit_max_events=audit_max)
-        if days or audit_days or audit_max
+        retention.ReportPruner(
+            days,
+            audit_retention_days=audit_days,
+            audit_max_events=audit_max,
+            new_code_retention_days=new_code_days,
+        )
+        if days or audit_days or audit_max or new_code_days
         else None
     )
     if pruner:

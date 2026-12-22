@@ -285,6 +285,37 @@ def test_new_code_evaluation_is_persisted_per_exact_comparison():
     assert loaded["created_at"] is not None
 
 
+def test_old_new_code_evaluations_are_pruned_and_stored_diffs_bounded(monkeypatch):
+    """A pipeline token stores one evaluation per run: its diff is bounded and old ones are
+    deleted by the daily purge of the Controller server."""
+    from datetime import timedelta
+
+    from security_review.reports.services import diff_gate
+    from security_review.storage.database import session_scope
+    from security_review.storage.models import NewCodeEvaluation, utcnow
+
+    monkeypatch.setattr(diff_gate, "MAX_STORED_CHANGED_RANGES", 2)
+    result = {
+        "project": "shop-api",
+        "branch": "main",
+        "base_branch": "main",
+        "base_commit": "a" * 40,
+        "head_commit": "b" * 40,
+        "base_report_id": None,
+        "head_report_id": None,
+        "changed_ranges": [{"path": f"f{index}.py"} for index in range(5)],
+    }
+    old = save_diff_aware_evaluation(result)["id"]
+    recent = save_diff_aware_evaluation(result)["id"]
+    with session_scope() as session:
+        session.get(NewCodeEvaluation, old).created_at = utcnow() - timedelta(days=100)
+
+    assert diff_gate.prune_evaluations(90) == 1
+    stored = get_latest_diff_aware_evaluation("shop-api", "main", "b" * 40)
+    assert stored["id"] == recent
+    assert (len(stored["changed_ranges"]), stored["changed_ranges_total"]) == (2, 5)
+
+
 def test_new_code_evaluation_lookup_does_not_cross_branch_or_commit():
     result = {
         "project": "shop-api",
