@@ -250,9 +250,12 @@ def _sanitize_scanned(item: ScannedFile) -> ScannedFile:
 
 def _sanitize_inventory(inventory: dict) -> dict:
     """Mask and cut the paths of a dependency inventory like those of scanned files, so that
-    they match the paths of its report."""
+    they match the paths of its report, and mask its names and versions like the evidence of
+    its findings (the classifier compares them with it)."""
     files = {
-        sanitize_untrusted(path)[:MAX_SCANNED_PATH_CHARS]: items
+        sanitize_untrusted(path)[:MAX_SCANNED_PATH_CHARS]: [
+            [sanitize_untrusted(str(value)) for value in item] for item in items
+        ]
         for path, items in inventory.get("files", {}).items()
     }
     return {**inventory, "files": files}
