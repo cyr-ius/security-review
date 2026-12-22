@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-echo "Running the diff-aware gate for Security Review CI..."
 set -euo pipefail
+
+echo "Running the diff-aware gate for Security Review CI..."
 
 : "${SECREVIEW_CONTROLLER_URL:?SECREVIEW_CONTROLLER_URL must be defined}"
 : "${SECREVIEW_CI_TOKEN:?SECREVIEW_CI_TOKEN must be defined}"
@@ -34,8 +35,19 @@ for commit in "$base_commit" "$head_commit"; do
   tree_dir="$tmp_dir/${commit:0:12}"
   mkdir -p "$tree_dir"
   git archive "$commit" | tar -x -C "$tree_dir"
-  security-review-ci scan-codebase "$tree_dir" --no-git --project "$project" \
-    --branch "$branch" --commit "$commit" --save
+  scan_status=0
+  if security-review-ci scan-codebase "$tree_dir" --no-git --project "$project" \
+    --branch "$branch" --commit "$commit" --save; then
+    :
+  else
+    scan_status=$?
+  fi
+  if [[ "$scan_status" -eq 1 ]]; then
+    echo "The scan found blocking findings; continuing so the diff-aware gate can classify them." >&2
+  elif [[ "$scan_status" -ne 0 ]]; then
+    echo "The scan of commit $commit failed with exit code $scan_status." >&2
+    exit "$scan_status"
+  fi
 done
 
 security-review-ci gate --project "$project" \
