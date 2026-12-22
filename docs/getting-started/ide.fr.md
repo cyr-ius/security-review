@@ -172,6 +172,12 @@ notification propose la revue une fois par session. Elle n'est lue qu'avec la co
   code des dépendances vulnérables (`secreview: 8 · deps 4 ✓`), en comptant tous les findings
   ouverts de la branche (y compris sous **Minimum severity** et dans des fichiers absents en
   local) ; l'infobulle les donne par sévérité.
+  Quand le pipeline ou le hook pre-push a évalué le commit extrait avec la
+  [gate diff-aware](../review/gate.md#classification-par-preuves-de-taint-inter-fichiers), le texte
+  ajoute son verdict après le gate (`secreview: 12 ✗ · NC ✓` : le gate du projet bloque, le New
+  Code du commit passe) et l'infobulle donne ses findings nouveaux, existants et indéterminés. Il
+  faut la connexion par le navigateur, ainsi qu'un `security-review-ci` et une extension assez
+  récents pour l'envoyer et l'afficher.
 - **Vue Security Review** (VS Code : dans l'Explorateur ; IntelliJ : fenêtre d'outil
   **Security Review**) : les findings ouverts de la branche en deux groupes, **Code** et
   **Dependencies**, puis par sévérité. Un finding ouvre son fichier à sa ligne, ou sa page dans

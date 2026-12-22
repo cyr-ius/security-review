@@ -168,6 +168,11 @@ review once per session. It is read with the OAuth sign-in only.
   vulnerable dependencies (`secreview: 8 · deps 4 ✓`), counting every open finding of the branch
   (also below **Minimum severity** and in files missing locally); the tooltip gives them by
   severity.
+  When the pipeline or the pre-push hook evaluated the checked-out commit with the
+  [diff-aware gate](../review/gate.md#classification-with-cross-file-taint-evidence), the text adds
+  its verdict after the gate (`secreview: 12 ✗ · NC ✓`: the project gate blocks, the New Code of
+  the commit passes) and the tooltip gives its new, existing and indeterminate findings. It needs
+  the browser sign-in, a `security-review-ci` and an extension recent enough to send and show it.
 - **Security Review view** (VS Code: in the Explorer; IntelliJ: **Security Review** tool window):
   the open findings of the branch in two groups, **Code** and **Dependencies**, then by severity.
   A finding opens its file at its line, or its page in the web interface when the file is missing
