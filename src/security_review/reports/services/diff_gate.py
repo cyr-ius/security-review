@@ -3,7 +3,7 @@
 import json
 from typing import Any
 
-from sqlmodel import col, select
+from sqlmodel import Session, col, select
 
 from ...storage.database import session_scope
 from ...storage.models import (
@@ -17,6 +17,69 @@ from ...storage.models import (
     utcnow,
 )
 from .. import new_code, policies
+
+# Most ancestors of a merge base a client may offer as base snapshot candidates
+MAX_BASE_CANDIDATES = 200
+
+
+def _snapshot_report(
+    session: Session, project: str, ref: str, commit: str
+) -> SecurityReport | None:
+    """Latest whole-codebase scan report of an exact project, branch and commit."""
+    return session.exec(
+        select(SecurityReport)
+        .where(
+            SecurityReport.project == project,
+            SecurityReport.branch == ref,
+            SecurityReport.commit_sha == commit,
+            SecurityReport.review_type == ReviewType.SCAN_CODEBASE,
+        )
+        .order_by(col(SecurityReport.created_at).desc(), col(SecurityReport.id).desc())
+        .limit(1)
+    ).first()
+
+
+def _scan_summary(report: SecurityReport) -> dict[str, Any] | None:
+    """The file counts of a scan report, None when absent or malformed."""
+    try:
+        summary = json.loads(report.scan_summary or "{}")
+    except TypeError, ValueError:
+        return None
+    if not isinstance(summary, dict) or not isinstance(summary.get("files"), int):
+        return None
+    return summary
+
+
+def find_base_snapshot(
+    project: str, base_branch: str, candidates: list[str]
+) -> dict[str, Any] | None:
+    """The first candidate commit (nearest ancestor first) with a saved scan on the base branch.
+
+    A pull request rarely starts from a commit whose scan was saved: the client offers the
+    ancestors of its merge base and diffs from the commit found here instead.
+    """
+    if len(candidates) > MAX_BASE_CANDIDATES:
+        raise ValueError(f"At most {MAX_BASE_CANDIDATES} base candidates are accepted")
+    commits = [commit.lower() for commit in candidates]
+    with session_scope() as session:
+        reports = session.exec(
+            select(SecurityReport).where(
+                SecurityReport.project == project,
+                SecurityReport.branch == base_branch,
+                col(SecurityReport.commit_sha).in_(commits),
+                SecurityReport.review_type == ReviewType.SCAN_CODEBASE,
+            )
+        ).all()
+        scanned = {
+            report.commit_sha
+            for report in reports
+            if (summary := _scan_summary(report)) is not None and summary["files"] > 0
+        }
+        for commit in commits:
+            if commit in scanned:
+                report = _snapshot_report(session, project, base_branch, commit)
+                return {"commit": commit, "report_id": report.id if report else None}
+    return None
 
 
 def evaluate_diff_aware_gate(
@@ -38,31 +101,15 @@ def evaluate_diff_aware_gate(
     with session_scope() as session:
 
         def snapshot(commit: str, ref: str) -> tuple[int | None, Any, list[Finding], bool]:
-            report = session.exec(
-                select(SecurityReport)
-                .where(
-                    SecurityReport.project == project,
-                    SecurityReport.branch == ref,
-                    SecurityReport.commit_sha == commit,
-                    SecurityReport.review_type == ReviewType.SCAN_CODEBASE,
-                )
-                .order_by(col(SecurityReport.created_at).desc(), col(SecurityReport.id).desc())
-                .limit(1)
-            ).first()
+            report = _snapshot_report(session, project, ref, commit)
             if report is None:
                 return None, None, [], False
             report_id = report.id
             report_created_at = report.created_at
-            try:
-                summary = json.loads(report.scan_summary or "{}")
-                complete = (
-                    isinstance(summary, dict)
-                    and isinstance(summary.get("files"), int)
-                    and summary["files"] > 0
-                    and summary.get("skipped", 0) == 0
-                )
-            except TypeError, ValueError:
-                complete = False
+            summary = _scan_summary(report)
+            complete = (
+                summary is not None and summary["files"] > 0 and summary.get("skipped", 0) == 0
+            )
             findings = list(
                 session.exec(select(Finding).where(Finding.report_id == report_id)).all()
             )

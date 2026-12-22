@@ -142,6 +142,12 @@ fingerprint-only `--new-only` mode, it needs **complete saved code scans for tho
 commits**. A scan of the current target-branch tip is not a substitute when that tip is newer
 than the merge base of the pull request.
 
+When the merge base itself has no saved scan, the gate sends its first 200 first-parent
+ancestors to the Controller server (`POST /api/v1/ci/gate/new-code/base`) and compares with the
+nearest one scanned on the target branch, saying so on stderr. The diff then starts from that
+ancestor: the target-branch changes made after it count as changed code, so the gate may judge
+more findings as new, never fewer. Saving a scan of every target-branch commit avoids it.
+
 The pull-request job must therefore:
 
 1. Check out the repository with enough history to calculate the merge base (GitHub Actions:

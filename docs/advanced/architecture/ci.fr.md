@@ -152,6 +152,13 @@ et enregistrés pour ces deux commits exacts**. Un scan de la dernière tête de
 remplace pas celui du merge-base lorsque cette tête est plus récente que le point de divergence de
 la pull request.
 
+Si le merge-base lui-même n'a pas de scan enregistré, la gate envoie ses 200 premiers ancêtres
+(premier parent) au serveur Controller (`POST /api/v1/ci/gate/new-code/base`) et compare avec le
+plus proche scanné sur la branche cible, en le signalant sur stderr. Le diff part alors de cet
+ancêtre : les changements de la branche cible postérieurs comptent comme du code modifié, si bien
+que la gate peut juger plus de findings nouveaux, jamais moins. Enregistrer un scan de chaque
+commit de la branche cible l'évite.
+
 Le job de pull request doit donc :
 
 1. Extraire le dépôt avec suffisamment d'historique pour calculer le merge-base (GitHub Actions :

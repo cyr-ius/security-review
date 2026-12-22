@@ -1,7 +1,7 @@
 """Request and response models for the diff-aware New Code gate."""
 
 from datetime import datetime
-from typing import Any
+from typing import Annotated, Any
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
@@ -69,6 +69,25 @@ class DiffAwareGateRequest(BaseModel):
     changed_ranges: list[ChangedRangeInput] = Field(max_length=10000)
     fail_on: Severity | None = None
     overall: bool = False
+
+
+class DiffAwareBaseRequest(BaseModel):
+    """Ancestors of a merge base, nearest first, among which to find a saved base snapshot."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    project: str = Field(min_length=1, max_length=200)
+    base_branch: str = Field(min_length=1, max_length=MAX_BRANCH_CHARS)
+    candidates: list[Annotated[str, Field(pattern=r"^[0-9a-fA-F]{40,64}$")]] = Field(
+        min_length=1, max_length=200
+    )
+
+
+class DiffAwareBaseResult(BaseModel):
+    """The nearest candidate with a saved scan on the base branch (None: none)."""
+
+    commit: str | None
+    report_id: int | None
 
 
 class DiffAwareGateResult(BaseModel):

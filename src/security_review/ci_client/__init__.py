@@ -1434,10 +1434,20 @@ def _default_branch(args: argparse.Namespace) -> None:
 
 
 _HUNK_RE = re.compile(r"^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@")
+# Ancestors of the merge base offered to the controller to find a saved base snapshot (its
+# limit: MAX_BASE_CANDIDATES of reports/services/diff_gate.py)
+MAX_BASE_CANDIDATES = 200
 
 
-def diff_aware_context(base_branch: str) -> tuple[str, str, list[dict]]:
-    """Resolve the merge base and parse changed line ranges from a unified Git diff."""
+def diff_aware_context(
+    base_branch: str, choose_base: Callable[[list[str]], str | None] | None = None
+) -> tuple[str, str, list[dict]]:
+    """Resolve the merge base and parse changed line ranges from a unified Git diff.
+
+    ``choose_base`` receives the first-parent ancestors of the merge base, nearest first, and
+    returns the one whose scan the controller has: the diff then starts from it, so that a pull
+    request whose exact merge base was never scanned is still judged.
+    """
 
     def git(*args: str) -> str:
         try:
@@ -1481,6 +1491,18 @@ def diff_aware_context(base_branch: str) -> tuple[str, str, list[dict]]:
 
     base_commit = git("merge-base", "HEAD", base_ref)
     head_commit = git("rev-parse", "--verify", "HEAD")
+    if choose_base is not None:
+        candidates = git(
+            "rev-list", "--first-parent", f"--max-count={MAX_BASE_CANDIDATES}", base_commit
+        ).split()
+        chosen = choose_base(candidates)
+        if chosen and chosen in candidates and chosen != base_commit:
+            print(
+                f"No saved scan of the merge base {base_commit[:12]}: comparing with its nearest "
+                f"scanned ancestor {chosen[:12]} (its later changes count as changed code).",
+                file=sys.stderr,
+            )
+            base_commit = chosen
     patch = git(
         "-c",
         "core.quotePath=false",
@@ -1793,10 +1815,31 @@ def main(argv: list[str] | None = None, fetch: Fetch | None = None) -> int:
                     raise ValueError("--diff-aware cannot be combined with --require-review")
                 if not args.new_only:
                     raise ValueError("--diff-aware needs --new-only")
+
+                def nearest_scanned(candidates: list[str], reference: str) -> str | None:
+                    """The nearest candidate whose scan the controller saved on ``reference``."""
+                    _, found = call(
+                        args.url,
+                        "gate/new-code/base",
+                        {},
+                        token,
+                        fetch,
+                        args.allow_http,
+                        payload={
+                            "project": args.project,
+                            "base_branch": reference,
+                            "candidates": candidates,
+                        },
+                    )
+                    commit = _json(found, "gate/new-code/base").get("commit")
+                    return commit if isinstance(commit, str) else None
+
                 if args.branch_mode:
                     if args.base_branch:
                         base_branch = args.base_branch
-                        base_commit, head_commit, changed_ranges = diff_aware_context(base_branch)
+                        base_commit, head_commit, changed_ranges = diff_aware_context(
+                            base_branch, lambda found: nearest_scanned(found, base_branch)
+                        )
                     else:
                         if branches.get("base_branch"):
                             raise ValueError(
@@ -1815,7 +1858,9 @@ def main(argv: list[str] | None = None, fetch: Fetch | None = None) -> int:
                             "for a standalone branch"
                         )
                     base_branch = str(branches["base_branch"])
-                    base_commit, head_commit, changed_ranges = diff_aware_context(base_branch)
+                    base_commit, head_commit, changed_ranges = diff_aware_context(
+                        base_branch, lambda found: nearest_scanned(found, base_branch)
+                    )
                 gate_payload = {
                     "project": args.project,
                     "branch": branches["branch"],

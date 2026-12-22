@@ -100,7 +100,8 @@ security-review-ci gate --project portal --new-only
 source→sink qui traverse plusieurs fichiers, `--diff-aware` compare les analyses complètes des
 commits exacts de merge-base et de tête ainsi que les localisations `source`, `intermediate` et
 `sink` enregistrées par OpenGrep. Un rapport de la dernière tête de la branche cible ne suffit pas,
-sauf si elle correspond exactement au merge-base. Voir la [configuration du pipeline diff-aware](../advanced/architecture/ci.fr.md#gate-new-code-tenant-compte-du-diff) pour enregistrer les snapshots de base et de tête :
+sauf si elle correspond exactement au merge-base ; sans scan du merge-base, l'ancêtre scanné le
+plus proche est utilisé. Voir la [configuration du pipeline diff-aware](../advanced/architecture/ci.fr.md#gate-new-code-tenant-compte-du-diff) pour enregistrer les snapshots de base et de tête :
 
 ```bash
 # Chaque pipeline de branche doit d'abord enregistrer son scan complet

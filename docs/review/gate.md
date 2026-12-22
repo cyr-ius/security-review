@@ -97,7 +97,7 @@ The existing `--new-only` mode compares finding fingerprints. To account for a s
 path crossing multiple files, `--diff-aware` compares complete analyses of the exact merge-base
 and head commits and the `source`, `intermediate` and `sink` locations recorded by OpenGrep. A
 report for the latest target-branch tip is not sufficient unless it is the exact merge-base
-commit. See the [diff-aware pipeline setup](../advanced/architecture/ci.md#diff-aware-new-code-gate)
+commit; without a scan of the merge base, the nearest scanned ancestor is used. See the [diff-aware pipeline setup](../advanced/architecture/ci.md#diff-aware-new-code-gate)
 for the required base and head snapshots:
 
 ```bash

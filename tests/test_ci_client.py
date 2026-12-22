@@ -205,6 +205,75 @@ def test_diff_aware_context_parses_changed_lines_and_renames(tmp_path, monkeypat
     ]
 
 
+def test_diff_aware_context_falls_back_to_the_nearest_scanned_ancestor(tmp_path, monkeypatch):
+    """An unscanned merge base is replaced by the ancestor the controller has a scan of, and
+    the diff starts from that ancestor so that no change is hidden."""
+
+    def git(*args: str) -> str:
+        return subprocess.run(
+            ["git", *args], cwd=tmp_path, check=True, capture_output=True, text=True
+        ).stdout.strip()
+
+    git("init", "-b", "main")
+    git("config", "user.name", "Test")
+    git("config", "user.email", "test@example.invalid")
+    source = tmp_path / "app.py"
+    source.write_text("one\n", encoding="utf-8")
+    git("add", ".")
+    git("commit", "-m", "scanned")
+    scanned = git("rev-parse", "HEAD")
+    source.write_text("one\ntwo\n", encoding="utf-8")
+    git("commit", "-am", "not scanned")
+    git("switch", "-c", "feature")
+    source.write_text("one\ntwo\nthree\n", encoding="utf-8")
+    git("commit", "-am", "feature")
+    monkeypatch.chdir(tmp_path)
+    offered = []
+
+    def choose(candidates: list[str]) -> str:
+        offered.append(candidates)
+        return scanned
+
+    base, _, ranges = ci_client.diff_aware_context("main", choose)
+
+    assert base == scanned
+    assert offered[0][-1] == scanned and len(offered[0]) == 2
+    assert ranges == [{"path": "app.py", "previous_path": None, "start_line": 2, "end_line": 3}]
+
+
+def test_diff_aware_base_route_returns_the_nearest_scanned_candidate(controller, ci_token):
+    """The Controller server answers with the first candidate scanned on the base branch."""
+    from security_review.storage.database import session_scope
+    from security_review.storage.models import SecurityReport
+
+    near, far, unscanned = "a" * 40, "b" * 40, "c" * 40
+    for commit in (far, near):
+        saved = services.save_report(
+            "shop-api",
+            "Code scan",
+            [],
+            branch="main",
+            commit_sha=commit,
+            review_type=ReviewType.SCAN_CODEBASE,
+        )
+        with session_scope() as session:
+            report = session.get(SecurityReport, saved["report_id"])
+            report.scan_summary = json.dumps({"files": 2, "with_matches": 0, "skipped": 0})
+            session.add(report)
+
+    def ask(candidates: list[str]) -> dict:
+        response = controller.post(
+            "/api/v1/ci/gate/new-code/base",
+            headers={"Authorization": f"Bearer {ci_token}"},
+            json={"project": "shop-api", "base_branch": "main", "candidates": candidates},
+        )
+        assert response.status_code == 200, response.text
+        return response.json()
+
+    assert ask([unscanned, near, far])["commit"] == near
+    assert ask([unscanned])["commit"] is None
+
+
 def test_diff_aware_gate_classifies_changed_taint_path(controller, ci_token):
     """The API gate blocks a recurring finding when a taint-path node intersects the diff."""
     from security_review.storage.database import session_scope
