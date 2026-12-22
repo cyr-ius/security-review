@@ -3,9 +3,11 @@
 import json
 from datetime import UTC, datetime
 from enum import StrEnum
+from typing import Any
 
 from pydantic import field_validator, model_validator
 from sqlalchemy import BigInteger, Index, String, UniqueConstraint, text
+from sqlalchemy.types import JSON
 from sqlmodel import Field, Relationship, SQLModel
 
 
@@ -228,11 +230,52 @@ class FindingBase(SQLModel):
     line_end: int | None = Field(default=None, ge=1)
     description: str = Field(min_length=3, description="What is wrong and why it matters")
     evidence: str | None = Field(default=None, description="Relevant code excerpt (secrets masked)")
+    analysis_evidence: dict[str, Any] | None = Field(
+        default=None,
+        sa_type=JSON,
+        description="Versioned engine evidence containing repository-relative taint locations only",
+    )
     recommendation: str | None = Field(default=None, description="How to fix it")
+
+    @field_validator("analysis_evidence")
+    @classmethod
+    def validate_analysis_evidence(cls, value: dict[str, Any] | None) -> dict[str, Any] | None:
+        """Accept bounded, location-only analysis evidence; never persist source snippets."""
+        if value is None:
+            return None
+        if value.get("schema_version") != 1 or not isinstance(value.get("engine"), str):
+            raise ValueError("analysis_evidence needs schema_version 1 and an engine")
+        trace = value.get("trace")
+        if not isinstance(trace, list) or len(trace) > 128:
+            raise ValueError("analysis_evidence trace must contain at most 128 locations")
+        locations = []
+        for node in trace:
+            if not isinstance(node, dict):
+                raise ValueError("analysis_evidence locations must be objects")
+            path, line, role = node.get("path"), node.get("line"), node.get("role")
+            normalized_path = path.replace("\\", "/") if isinstance(path, str) else ""
+            if (
+                not normalized_path
+                or len(normalized_path) > 500
+                or normalized_path.startswith("/")
+                or normalized_path.split("/", maxsplit=1)[0].endswith(":")
+                or any(part in ("", ".", "..") for part in normalized_path.split("/"))
+                or not isinstance(line, int)
+                or isinstance(line, bool)
+                or line < 1
+                or role not in {"source", "intermediate", "sink"}
+            ):
+                raise ValueError("analysis_evidence contains an invalid taint location")
+            locations.append({"path": normalized_path, "line": line, "role": role})
+        return {
+            "schema_version": 1,
+            "engine": value["engine"][:40],
+            "trace": locations,
+        }
 
     @field_validator("category")
     @classmethod
-    def normalize_category(cls, value: str) -> str:
+    def normalize_category(cls, value: str):
         """Store the usual names of a dependency finding ('dependencies', 'SCA'...) as
         'dependency', the category that puts it in the dependencies dimension."""
         value = value.strip()

@@ -147,6 +147,100 @@ def _check_id_prefix(rules_dir: Path) -> str:
     return ".".join(rules_dir.parts[1:]) + "."
 
 
+def _dataflow_evidence(extra: dict[str, Any]) -> dict[str, Any] | None:
+    """Extract taint source, intermediate and sink locations without retaining code snippets."""
+    trace = extra.get("dataflow_trace")
+    if not isinstance(trace, (dict, list)):
+        return None
+
+    locations: list[dict[str, Any]] = []
+
+    def visit(value: Any, role: str = "intermediate") -> None:
+        if len(locations) >= 128:
+            return
+        if isinstance(value, list):
+            for item in value:
+                visit(item, role)
+            return
+        if not isinstance(value, dict):
+            return
+
+        # OpenGrep 2.x JSON traces are ordered steps with kind, location and nested children.
+        # Keep the older Semgrep-compatible object shape as a migration fallback.
+        kind = value.get("kind")
+        if isinstance(kind, str):
+            step_role = {
+                "source": "source",
+                "source_in_call": "source",
+                "sink": "sink",
+                "sink_in_call": "sink",
+            }.get(kind, role)
+            location = value.get("location")
+            if isinstance(location, dict):
+                path = location.get("path")
+                start = location.get("start")
+                line = start.get("line") if isinstance(start, dict) else None
+                if (
+                    isinstance(path, str)
+                    and isinstance(line, int)
+                    and not isinstance(line, bool)
+                    and line > 0
+                ):
+                    locations.append({"path": path, "line": line, "role": step_role})
+            visit(value.get("children", []), "intermediate")
+            return
+
+        location = value.get("location")
+        if isinstance(location, dict):
+            path = location.get("path")
+            start = location.get("start")
+            line = start.get("line") if isinstance(start, dict) else None
+            if (
+                isinstance(path, str)
+                and isinstance(line, int)
+                and not isinstance(line, bool)
+                and line > 0
+            ):
+                locations.append({"path": path, "line": line, "role": role})
+        for key, child in value.items():
+            child_role = {
+                "taint_source": "source",
+                "intermediate_vars": "intermediate",
+                "taint_sink": "sink",
+            }.get(key, role)
+            if key != "location":
+                visit(child, child_role)
+
+    visit(trace)
+    if not locations:
+        return None
+    # Preserve order while removing duplicate locations emitted by nested trace nodes.
+    unique = list({(node["path"], node["line"], node["role"]): node for node in locations}.values())
+    return {"schema_version": 1, "engine": "opengrep", "trace": unique[:128]}
+
+
+def _relative_trace_paths(
+    evidence: dict[str, Any] | None, workspace: Path
+) -> dict[str, Any] | None:
+    """Keep only safe, repository-relative paths that belong to the scan workspace."""
+    if evidence is None:
+        return None
+    trace = []
+    for node in evidence["trace"]:
+        try:
+            candidate = Path(node["path"])
+            if candidate.is_absolute():
+                path = candidate.resolve().relative_to(workspace.resolve()).as_posix()
+            else:
+                path = _safe_relative_path(node["path"]).as_posix()
+                if not workspace.joinpath(*PurePosixPath(path).parts).is_file():
+                    continue
+        except OSError, ValueError:
+            continue
+        trace.append({"path": path, "line": node["line"], "role": node["role"]})
+    return {**evidence, "trace": trace} if trace else None
+
+
 def _normalize_result(
     item: dict[str, Any], rule_prefix: str = ""
 ) -> tuple[str, dict[str, Any]] | None:
@@ -174,7 +268,7 @@ def _normalize_result(
     end_line = end.get("line") if isinstance(end, dict) else line
     if not isinstance(end_line, int) or end_line < line:
         end_line = line
-    return path, {
+    finding = {
         "title": message[:200],
         "description": message,
         "severity": severity,
@@ -187,6 +281,9 @@ def _normalize_result(
             "Review the matched code and apply the remediation described by the OpenGrep rule."
         ),
     }
+    if dataflow := _dataflow_evidence(extra):
+        finding["analysis_evidence"] = dataflow
+    return path, finding
 
 
 def _interfile_options(settings: Any) -> list[str]:
@@ -386,6 +483,12 @@ def scan_files(
                             continue
                 except OSError, ValueError:
                     continue
+                if "analysis_evidence" in finding:
+                    finding["analysis_evidence"] = _relative_trace_paths(
+                        finding["analysis_evidence"], workspace
+                    )
+                    if finding["analysis_evidence"] is None:
+                        finding.pop("analysis_evidence")
                 key = (relative_path, finding["rule_id"], finding["line"], finding["line_end"])
                 if key in seen:
                     continue
