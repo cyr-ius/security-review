@@ -214,6 +214,7 @@ def test_refresh_merges_fallback_branch_and_sends_status(tmp_path):
         "authenticated": True,
         "error": None,
         "codebaseReview": None,  # read with the OAuth token only
+        "newCode": None,  # read with the OAuth token only
         # Every open finding counts, gone.py (missing locally) and the unbranched one included
         "summary": {
             "code": {"info": 0, "low": 0, "medium": 0, "high": 3, "critical": 0},
@@ -670,6 +671,18 @@ def oauth_controller(calls: list):
         if route == "ide/codebase-review":
             review = {"due": True, "reasons": ["interval"], "last_review_at": None, "x": 1}
             return ok(json.dumps(review).encode())
+        if route == "ide/new-code":
+            assert parse_qs(query)["head_commit"] == ["a" * 40]
+            evaluation = {
+                "passed": True,
+                "blocking_findings": 0,
+                "new_findings": 1,
+                "existing_findings": 4,
+                "indeterminate_findings": 2,
+                "base_fallback": True,
+                "created_at": "2026-12-22T10:00:00Z",
+            }
+            return ok(json.dumps(evaluation).encode())
         return 404, "application/json", b"{}", None
 
     return answers
@@ -691,6 +704,7 @@ def test_sign_in_uses_ide_routes_and_keeps_secret(tmp_path):
     calls: list = []
     git = {
         ("rev-parse", "--abbrev-ref", "HEAD"): (0, "dev\n"),
+        ("rev-parse", "HEAD"): (0, "a" * 40 + "\n"),
         ("diff", "--quiet", "abcdef1", "--", "a.py"): (1, ""),  # a.py changed since c1
         ("diff", "--quiet", "1234567", "--", "b.py"): (0, ""),
     }
@@ -716,6 +730,17 @@ def test_sign_in_uses_ide_routes_and_keeps_secret(tmp_path):
     assert status["hiddenFindings"] == 3
     assert status["gate"]["blocking"] == 2
     assert status["codebaseReview"] == {"due": True, "reasons": ["interval"], "lastReviewAt": None}
+    # The diff-aware verdict of HEAD, which the historical gate above may contradict
+    assert status["newCode"] == {
+        "passed": True,
+        "headCommit": "a" * 40,
+        "blocking": 0,
+        "new": 1,
+        "existing": 4,
+        "indeterminate": 2,
+        "baseFallback": True,
+        "evaluatedAt": "2026-12-22T10:00:00Z",
+    }
     # The 401 renewed the grant once: the secret rotated, the retry used the new access token
     assert secrets_sent(session)[-1]["value"] == json.dumps(
         {"client_id": "cid", "refresh_token": REFRESH_2}, separators=(",", ":")

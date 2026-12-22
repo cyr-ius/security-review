@@ -258,6 +258,7 @@ L'enveloppe compare cette version à sa version minimale.
   "authenticated": true,
   "error": null,
   "codebaseReview": {"due": true, "reasons": ["requested"], "lastReviewAt": "2026-11-02T10:00:00+00:00"},
+  "newCode": {"passed": true, "headCommit": "3f1c…", "blocking": 0, "new": 1, "existing": 4, "indeterminate": 0, "baseFallback": false, "evaluatedAt": "2026-12-22T10:00:00+00:00"},
   "summary": {
     "code": {"info": 0, "low": 3, "medium": 5, "high": 2, "critical": 0},
     "dependency": {"info": 0, "low": 0, "medium": 1, "high": 3, "critical": 1}
@@ -275,6 +276,11 @@ URL avec identifiants. L'enveloppe l'affiche dans la barre d'état. `codebaseRev
 une [revue de tout le dépôt](../usage/projects.md#revue-complete-du-code) est due (`reasons` :
 `requested` et/ou `interval`) ; il n'est lu qu'avec le jeton OAuth, et vaut `null` sinon ou s'il
 n'a pas pu être lu. Les enveloppes l'affichent dans la barre d'état et proposent la revue.
+`newCode` est le verdict de la [gate diff-aware](../review/gate.md#classification-par-preuves-de-taint-inter-fichiers)
+pour le `HEAD` extrait (`ide/new-code`) : la gate qu'appliquent un hook pre-push ou une pull
+request, que `gate` (la gate historique des rapports enregistrés) peut contredire. Il n'est lu
+qu'avec le jeton OAuth, et vaut `null` sinon, sur un `HEAD` détaché, quand `HEAD` n'a pas été
+évalué ou avec un serveur Controller plus ancien.
 `summary` compte **tous** les findings ouverts de la branche affichée, par groupe et par sévérité,
 quel que soit `minSeverity` et même quand le fichier manque en local : `dependency` pour les
 findings de catégorie `dependency` (dépendances vulnérables), `code` pour toutes les autres
@@ -393,6 +399,7 @@ paramètre distinct). Voir [Connexion OAuth, éditeurs](../advanced/mcp-oauth.md
 | `GET /api/v1/ide/findings?project=&branch=&unbranched=&file=&limit=&offset=` | `ide`, rôles web | Findings ouverts, paginés, bornés par `SECREVIEW_MAX_LIST_LIMIT`, avec l'URL du finding (`url` : `/ui/findings/<id>`, relative), sa catégorie, sa description, son extrait, sa CWE, son OWASP et sa recommandation |
 | `GET /api/v1/ide/gate?project=&branch=&unbranched=&fail_on=` | `ide`, rôles web | Gate, comme `/api/v1/ci/gate`, limité aux rapports de la branche quand elle est donnée et, par défaut (`unbranched=include`), à ceux sans branche |
 | `GET /api/v1/ide/codebase-review?project=` | `ide`, rôles web | Si une revue de tout le dépôt est due, comme `GET /api/v1/projects/{project}/codebase-review` (lecture seule) |
+| `GET /api/v1/ide/new-code?project=&branch=&head_commit=` | `ide`, rôles web | Dernière [évaluation New Code](../review/gate.md#classification-par-preuves-de-taint-inter-fichiers) de la branche et de son commit de tête (SHA complet), comme `GET /api/v1/projects/{project}/new-code` ; 404 tant que le commit n'est pas évalué |
 | `POST /api/v1/ide/scan` | `ide`, rôles web | Scan d'un fichier `{project, path, content, fail_on?}`, jamais enregistré, taille bornée ; réponse de `/api/v1/ci/scan/code` (sans `fail_on`, son verdict suit le seuil de la [gate](../review/gate.md)) |
 
 Chacune déclare son modèle de réponse dans `web_api/schemas/ide.py` (le scan et le gate
@@ -427,7 +434,7 @@ Choix faits à l'implémentation côté LSP (`ci_client/oauth.py`) :
   premier `GET /callback` ; un `state` incorrect met fin à la connexion. Si l'éditeur refuse
   `window/showDocument`, l'adresse est affichée avec `window/showMessage`.
 - **Routes** : avec un jeton OAuth valide, le serveur lit `ide/findings` (pages de 500, 5000 au
-  plus), `ide/gate` (de la branche affichée), `ide/codebase-review` et `ide/scan` ; sinon les routes `ci`. Un 401
+  plus), `ide/gate` (de la branche affichée), `ide/codebase-review`, `ide/new-code` et `ide/scan` ; sinon les routes `ci`. Un 401
   renouvelle une fois le jeton d'accès. Chaque finding porte son propre commit pour la rétrogradation
   des lignes décalées.
 

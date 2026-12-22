@@ -819,6 +819,7 @@ class LspServer:
             "authenticated": ide or self._ci_tokens.bearer() is not None,
             "error": None,
             "codebaseReview": None,
+            "newCode": None,
             "summary": None,
         }
         try:
@@ -874,6 +875,8 @@ class LspServer:
                 self._log(f"Gate not read: {exc}", 2)
             if ide:
                 status["codebaseReview"] = self._codebase_review(project)
+                if branch:
+                    status["newCode"] = self._new_code(project, branch)
         with self._lock:
             self._status = status
         self._notify("secreview/status", status)
@@ -893,6 +896,39 @@ class LspServer:
             "due": state.get("due") is True,
             "reasons": reasons,
             "lastReviewAt": last if isinstance(last, str) else None,
+        }
+
+    def _new_code(self, project: str, branch: str) -> dict[str, Any] | None:
+        """The diff-aware verdict the pipeline applied to HEAD (``ide`` route only): the gate a
+        pre-push hook or a pull request runs, which the historical ``gate`` may contradict.
+        None when HEAD was not evaluated or the Controller server lacks the route."""
+        head = self._git_text(["rev-parse", "HEAD"])
+        if not head or not _COMMIT.fullmatch(head):
+            return None
+        try:
+            result = self._api_json(
+                "ide/new-code", {"project": project, "branch": branch, "head_commit": head}
+            )
+        except RequestError as exc:
+            self._log(f"New Code evaluation not read: {exc}", 3)
+            return None
+        if not isinstance(result.get("passed"), bool):
+            return None
+
+        def count(key: str) -> int:
+            value = result.get(key)
+            return value if isinstance(value, int) and not isinstance(value, bool) else 0
+
+        created = result.get("created_at")
+        return {
+            "passed": result["passed"],
+            "headCommit": head,
+            "blocking": count("blocking_findings"),
+            "new": count("new_findings"),
+            "existing": count("existing_findings"),
+            "indeterminate": count("indeterminate_findings"),
+            "baseFallback": result.get("base_fallback") is True,
+            "evaluatedAt": created if isinstance(created, str) else None,
         }
 
     def _use_ide(self) -> bool:

@@ -255,6 +255,7 @@ The wrapper compares this version with its minimum version.
   "authenticated": true,
   "error": null,
   "codebaseReview": {"due": true, "reasons": ["requested"], "lastReviewAt": "2026-11-02T10:00:00+00:00"},
+  "newCode": {"passed": true, "headCommit": "3f1c…", "blocking": 0, "new": 1, "existing": 4, "indeterminate": 0, "baseFallback": false, "evaluatedAt": "2026-12-22T10:00:00+00:00"},
   "summary": {
     "code": {"info": 0, "low": 3, "medium": 5, "high": 2, "critical": 0},
     "dependency": {"info": 0, "low": 0, "medium": 1, "high": 3, "critical": 1}
@@ -271,6 +272,11 @@ URL with credentials. The wrapper shows it in the status bar. `codebaseReview` t
 [review of the whole repository](../usage/projects.md#full-codebase-review) is due (`reasons`:
 `requested` and/or `interval`); it is read with the OAuth token only, and is `null` otherwise or
 when it could not be read. The wrappers show it in the status bar and offer the review.
+`newCode` is the verdict of the [diff-aware gate](../review/gate.md#classification-with-cross-file-taint-evidence)
+for the checked-out `HEAD` (`ide/new-code`): the gate a pre-push hook or a pull request applies,
+which `gate` (the historical gate of the stored reports) may contradict. It is read with the OAuth
+token only, and is `null` otherwise, on a detached `HEAD`, when `HEAD` was not evaluated or with an
+older Controller server.
 `summary` counts **every** open finding of the shown branch by group and severity, whatever
 `minSeverity` and even when the file is missing locally: `dependency` for the findings of category
 `dependency` (vulnerable dependencies), `code` for every other category. It is `null` when the
@@ -389,6 +395,7 @@ See [OAuth login, editors](../advanced/mcp-oauth.md#editors-ide-scope).
 | `GET /api/v1/ide/findings?project=&branch=&unbranched=&file=&limit=&offset=` | `ide`, web roles | Open findings, paginated, bounded by `SECREVIEW_MAX_LIST_LIMIT`, with the URL of the finding (`url`: `/ui/findings/<id>`, relative), its category, description, excerpt, CWE, OWASP and recommendation; `unbranched` (`include` by default) is echoed, and `other_branches` counts the open findings of the project (and of `file`) that the branch filter left out (0 without a filter) |
 | `GET /api/v1/ide/gate?project=&branch=&unbranched=&fail_on=` | `ide`, web roles | Gate, as `/api/v1/ci/gate`, restricted to the reports of the branch when given and, by default (`unbranched=include`), to those without a branch |
 | `GET /api/v1/ide/codebase-review?project=` | `ide`, web roles | Whether a review of the whole repository is due, as `GET /api/v1/projects/{project}/codebase-review` (read only) |
+| `GET /api/v1/ide/new-code?project=&branch=&head_commit=` | `ide`, web roles | Latest [New Code evaluation](../review/gate.md#classification-with-cross-file-taint-evidence) of the branch and its head commit (full SHA), as `GET /api/v1/projects/{project}/new-code`; 404 until the commit is evaluated |
 | `POST /api/v1/ide/scan` | `ide`, web roles | Scan of a single file `{project, path, content, fail_on?}`, never saved, bounded size; answer of `/api/v1/ci/scan/code` (without `fail_on`, its verdict uses the threshold of the [gate](../review/gate.md)) |
 
 Each declares its response model in `web_api/schemas/ide.py` (the scan and gate reuse
@@ -422,7 +429,7 @@ Choices made while implementing the LSP side (`ci_client/oauth.py`):
   `GET /callback`; a wrong `state` ends the sign-in. If the editor refuses `window/showDocument`,
   the URL is shown with `window/showMessage`.
 - **Routes**: with a valid OAuth token the server reads `ide/findings` (pages of 500, at most
-  5000), `ide/gate` (of the shown branch), `ide/codebase-review` and `ide/scan`; otherwise the `ci` routes. A 401 renews
+  5000), `ide/gate` (of the shown branch), `ide/codebase-review`, `ide/new-code` and `ide/scan`; otherwise the `ci` routes. A 401 renews
   the access token once. Each finding carries its own commit for the shifted-line downgrade.
 
 ## The wrappers

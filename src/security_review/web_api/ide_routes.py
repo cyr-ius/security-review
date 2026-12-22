@@ -17,6 +17,7 @@ from fastapi.concurrency import run_in_threadpool
 from ..config import get_settings
 from ..engines.opengrep import OpenGrepBusyError, OpenGrepError
 from ..reports import services
+from ..reports.services.diff_gate import get_latest_diff_aware_evaluation
 from ..storage import server_instances
 from ..storage.database import session_scope
 from ..storage.models import (
@@ -41,6 +42,7 @@ from .schemas import (
     IdeFindingsPage,
     Identity,
     IdeScanRequest,
+    NewCodeEvaluationPublic,
     ScanFile,
 )
 from .schemas.scans import MAX_SCAN_PATH_CHARS
@@ -175,6 +177,25 @@ async def ide_gate(
         )
     except ValueError as exc:
         raise unprocessable(exc) from exc
+
+
+@router.get("/new-code")
+async def ide_new_code(
+    project: ProjectQuery,
+    identity: IdeIdentity,
+    branch: Annotated[str, Query(min_length=1, max_length=MAX_BRANCH_CHARS)],
+    head_commit: Annotated[str, Query(pattern=r"^[0-9a-fA-F]{40,64}$")],
+) -> NewCodeEvaluationPublic:
+    """Latest New Code evaluation of the diff-aware gate for the branch and head commit of the
+    editor, as GET /api/v1/projects/{project}/new-code: the verdict the pipeline applied
+    (404 when the commit was not evaluated)."""
+    project = await run_in_threadpool(_known_project, identity, project)
+    result = await run_in_threadpool(
+        get_latest_diff_aware_evaluation, project, branch, head_commit.lower()
+    )
+    if result is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "No New Code evaluation for this commit")
+    return NewCodeEvaluationPublic.model_validate(result)
 
 
 @router.get("/branches")

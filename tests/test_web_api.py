@@ -4080,6 +4080,42 @@ def test_ide_routes_read_the_open_findings_of_a_branch_and_scan_without_saving(
             f"/api/v1/ide/{route}", params={"project": "nowhere"}, headers=auth("admin")
         )
         assert answer.status_code == 404, route
+    # The diff-aware verdict of the editor's commit, 404 until the pipeline evaluated it
+    from security_review.reports.services import diff_gate
+
+    head = "b" * 40
+    new_code = {"project": "shop-api", "branch": "main", "head_commit": head}
+    answer = secured.get("/api/v1/ide/new-code", params=new_code, headers=auth("reader"))
+    assert answer.status_code == 404
+    diff_gate.save_diff_aware_evaluation(
+        {
+            "project": "shop-api",
+            "branch": "main",
+            "base_branch": "main",
+            "base_commit": "a" * 40,
+            "head_commit": head,
+            "base_report_id": None,
+            "head_report_id": None,
+            "base_complete": True,
+            "head_complete": True,
+            "fail_on": "high",
+            "policy": None,
+            "passed": True,
+            "blocking_findings": 0,
+            "new_findings": 0,
+            "existing_findings": 1,
+            "indeterminate_findings": 0,
+            "violations": [],
+            "classifications": [],
+            "changed_ranges": [],
+        }
+    )
+    answer = secured.get("/api/v1/ide/new-code", params=new_code, headers=auth("reader"))
+    assert answer.status_code == 200 and answer.json()["existing_findings"] == 1
+    other = {**new_code, "project": "nowhere"}
+    assert (
+        secured.get("/api/v1/ide/new-code", params=other, headers=auth("admin")).status_code == 404
+    )
     for role in ("mcp", "ci"):
         refused = secured.get(review_url, params={"project": "shop-api"}, headers=auth(role))
         assert refused.status_code == 403, role
