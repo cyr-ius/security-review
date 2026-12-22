@@ -129,6 +129,8 @@ def test_worker_logs_when_opengrep_is_enabled(monkeypatch, caplog):
     monkeypatch.setattr(worker.uvicorn, "run", lambda *args, **kwargs: None)
     with caplog.at_level("INFO", logger="security_review"):
         worker.main([])
+    # The worker stores this cache in a module global; keep it from leaking into later tests.
+    monkeypatch.setattr(worker, "_rules", None)
 
     assert "OpenGrep enabled for code scans" in caplog.text
 
