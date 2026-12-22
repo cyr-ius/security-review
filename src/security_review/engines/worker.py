@@ -269,6 +269,8 @@ def main(argv: list[str] | None = None) -> None:
         args.port,
         "enabled" if settings.opengrep_enabled else "disabled",
     )
+    if settings.opengrep_enabled:
+        logger.info("OpenGrep enabled for code scans")
     if tls is None and args.host not in http_server.LOOPBACK_HOSTS:
         logger.warning(
             "Listening on %s without TLS: keep the scan engines on an internal network, or set "

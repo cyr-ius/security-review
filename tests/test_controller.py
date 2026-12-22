@@ -140,6 +140,14 @@ def test_serve_migrates_and_serves_the_web_interface(settings, captured_run, ui_
     assert client.get("/healthz").json() == {"status": "ok"}
 
 
+def test_serve_logs_when_opengrep_is_enabled(settings, captured_run, ui_dir, caplog):
+    settings(opengrep_enabled=True)
+    with caplog.at_level("INFO", logger="security_review"):
+        controller.main(["serve"])
+
+    assert "OpenGrep enabled for code scans" in caplog.text
+
+
 def test_serve_does_not_serve_mcp_nor_the_public_enrollment(settings, captured_run, ui_dir):
     admin = token_store.create_token("ops", "admin")["token"]
     controller.main(["serve"])

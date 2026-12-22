@@ -149,6 +149,8 @@ def serve(argv: list[str]) -> None:
     _log_bootstrap_admin(bootstrap_created, settings)
     if settings.web_ui:
         logger.info("Web interface enabled on /ui (REST API on /api/v1)")
+    if settings.opengrep_enabled:
+        logger.info("OpenGrep enabled for code scans")
     if settings.scan_engine_token is not None:
         logger.info(
             "Scan engines on: they enroll here and scan the code (fallback: %s)",

@@ -97,6 +97,42 @@ def _enroll(url: str = URL, free: int = 1) -> str:
     return engine_id
 
 
+def test_worker_logs_when_opengrep_is_enabled(monkeypatch, caplog):
+    settings = Settings(
+        _env_file=None,
+        scan_engine_token=SecretStr(TOKEN),
+        secreview_public_url="http://controller.example",
+        opengrep_enabled=True,
+    )
+
+    class FakeControllerClient:
+        def __init__(self, *args, **kwargs):
+            pass
+
+        def start(self):
+            pass
+
+        def leave(self):
+            pass
+
+    class FakeRuleCache:
+        def __init__(self, *args, **kwargs):
+            pass
+
+        def refresh(self):
+            pass
+
+    monkeypatch.setattr(worker, "get_settings", lambda: settings)
+    monkeypatch.setattr(worker, "configure_logging", lambda level: None)
+    monkeypatch.setattr(worker.controller_client, "ControllerClient", FakeControllerClient)
+    monkeypatch.setattr(worker.rule_sync, "RuleCache", FakeRuleCache)
+    monkeypatch.setattr(worker.uvicorn, "run", lambda *args, **kwargs: None)
+    with caplog.at_level("INFO", logger="security_review"):
+        worker.main([])
+
+    assert "OpenGrep enabled for code scans" in caplog.text
+
+
 @pytest.fixture
 def engines(monkeypatch):
     """Return a function that sends the scans of the controller to an engine enrolled at URL,
