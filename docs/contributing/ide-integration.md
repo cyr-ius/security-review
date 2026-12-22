@@ -153,9 +153,10 @@ reads the open findings **of the current branch** and publishes diagnostics
 - the base branch is the first `fallbackBranch` candidate listed by `GET /api/v1/ide/branches`;
   without that option, the branch of that list (at most 20, the latest reported first) whose commit
   lacks the fewest commits of `HEAD` (`git rev-list --left-right --count <commit>...HEAD`), then
-  the closest, then the latest reported. The commit is the one of its latest report when the clone
-  has it, else `origin/<branch>` or the local branch. The result is kept until `HEAD` or the list
-  changes. With the `ci` token (no list), the first `fallbackBranch` candidate with reports of its
+  the closest, then the latest reported. A branch without a local ref nor `origin/<branch>` is
+  ignored: deleted after its merge, its reports would make it the closest one. The commit is the one of its latest report when the clone
+  has it, else `origin/<branch>` or the local branch. The result is kept until `HEAD`, the list
+  or the existing branches change. With the `ci` token (no list), the first `fallbackBranch` candidate with reports of its
   own, else the default branch of the repository when it has some;
 - an inherited finding of a scan report (`scan-codebase`, `dependency-scan`) whose file a later report
   of the same kind on the current branch scanned carries `fixed_on_branch_at`: had the scan found

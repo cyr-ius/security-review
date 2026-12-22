@@ -154,9 +154,10 @@ diagnostics (`textDocument/publishDiagnostics`) :
   `GET /api/v1/ide/branches` ; sans cette option, la branche de cette liste (20 au plus, la plus
   récemment analysée d'abord) dont le commit manque le moins de commits de `HEAD`
   (`git rev-list --left-right --count <commit>...HEAD`), puis la plus proche, puis la plus
-  récemment analysée. Le commit est celui de son dernier rapport quand le clone l'a, sinon
-  `origin/<branche>` ou la branche locale. Le résultat est gardé tant que `HEAD` et la liste ne
-  changent pas. Avec le jeton `ci` (pas de liste), le premier candidat de `fallbackBranch` qui a
+  récemment analysée. Une branche sans référence locale ni `origin/<branche>` est ignorée :
+  supprimée après sa fusion, ses rapports en feraient la plus proche. Le commit est celui de son dernier rapport quand le clone l'a, sinon
+  `origin/<branche>` ou la branche locale. Le résultat est gardé tant que `HEAD`, la liste
+  et les branches existantes ne changent pas. Avec le jeton `ci` (pas de liste), le premier candidat de `fallbackBranch` qui a
   des rapports qui lui sont propres, sinon la branche par défaut du dépôt quand elle en a ;
 - un finding hérité d'un rapport de scan (`scan-codebase`, `dependency-scan`) dont un rapport plus
   récent du même type sur la branche courante a scanné le fichier porte `fixed_on_branch_at` :
