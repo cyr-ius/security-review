@@ -125,6 +125,8 @@ security-review-ci gate --project portal --new-only --diff-aware
   bloquent à eux seuls.
 - Le client résout la branche cible localement, depuis `origin`, puis peut la récupérer si le
   checkout ne l'a pas ; l'agent CI doit donc avoir accès au remote `origin`.
+- Chaque évaluation est enregistrée : la page du rapport l'affiche, et un agent la lit avec
+  l'outil MCP `get_new_code_evaluation`.
 - Cette option ne modifie pas le comportement historique de `gate --new-only` sans
   `--diff-aware`.
 

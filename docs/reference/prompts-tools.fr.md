@@ -108,6 +108,7 @@ sans son accord.
 | `propose_opengrep_rule` | **Propose** une [règle OpenGrep](../review/analysis/opengrep.md#regles-proposees-par-les-agents) pour un motif vulnérable que le scan n'a pas relevé ; installée seulement après l'approbation d'une personne |
 | `get_project_security_posture` | Findings ouverts par sévérité, observations `info` comptées à part (utile comme garde-fou CI) |
 | `check_project_gate` | Gate CI : `passed` est faux tant qu'un finding **ouvert** atteint le seuil facultatif `fail_on` ou enfreint la [politique de sécurité](../review/policies.md) du projet ; renvoie `policy` et `violations` |
+| `get_new_code_evaluation` | Dernière évaluation New Code de la [gate diff-aware](../review/gate.md#classification-par-preuves-de-taint-inter-fichiers) pour une `branch` et son `head_commit` (SHA complet) : le verdict appliqué par le pipeline et la classification de chaque finding ouvert (`new`, `existing`, `indeterminate`) avec sa raison ; erreur s'il n'y a pas d'évaluation |
 | `export_sarif` | Export SARIF 2.1.0 d'un rapport ou d'un projet |
 | `export_findings_report` | Findings actuels d'un projet en un document Markdown (`detail` : `compact` par défaut, une ligne par finding, ou `full`), affiché au développeur ou écrit par l'agent dans `SECURITY_REPORT.md` ([rapport des findings](../getting-started/stdio.md#rapport-des-findings-security_reportmd)) |
 | `get_trend_report` | Tendance d'un projet : nouveaux / corrigés, backlog, score de risque, MTTR |

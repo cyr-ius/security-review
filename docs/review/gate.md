@@ -121,6 +121,8 @@ security-review-ci gate --project portal --new-only --diff-aware
   on their own.
 - The client resolves the target branch locally, from `origin`, and can fetch it when the
   checkout does not contain it; the CI runner therefore needs access to the `origin` remote.
+- Each evaluation is stored: the report page shows it, and an agent reads it with the MCP tool
+  `get_new_code_evaluation`.
 - This option does not change the historical behavior of `gate --new-only` when
   `--diff-aware` is not used.
 
