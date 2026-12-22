@@ -1,5 +1,18 @@
 # Changelog
 
+## [15.2.0](https://github.com/cyr-ius/security-review/compare/v15.1.0...v15.2.0) (2026-12-22)
+
+
+### Features
+
+* integrate diff-aware New Code quality gate into dev ([d381461](https://github.com/cyr-ius/security-review/commit/d38146138cab3f732f3dbfa8ec6854a81fce50da))
+* log enabled OpenGrep scan engines ([58f2368](https://github.com/cyr-ius/security-review/commit/58f2368624f8782eb605212759b579d440d8d8e3))
+
+
+### Documentation
+
+* document standalone branch gate mode ([399ccd9](https://github.com/cyr-ius/security-review/commit/399ccd974352f32359aebfea6e7a8bd4949213bf))
+
 ## [15.1.0](https://github.com/cyr-ius/security-review/compare/v15.0.0...v15.1.0) (2026-12-22)
 
 
