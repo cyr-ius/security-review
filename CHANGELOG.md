@@ -1,5 +1,55 @@
 # Changelog
 
+## [15.3.0](https://github.com/cyr-ius/security-review/compare/v15.2.0...v15.3.0) (2026-12-22)
+
+
+### Features
+
+* add diff-aware pre-push gate and handle missing evaluation ([1579b41](https://github.com/cyr-ius/security-review/commit/1579b41a4f56908f4d642b0ad4e6d9f3e362183b))
+* **ci:** choose the branch mode of the diff-aware gate without a pull request target ([a2dcf9f](https://github.com/cyr-ius/security-review/commit/a2dcf9fd4923dabb3a3bedd9bb0bf18eb95310fc))
+* **ci:** compare a push job with the commit before the push in the diff-aware gate ([124b258](https://github.com/cyr-ius/security-review/commit/124b258172db538eb0390ea20ab5824090a0db3d))
+* **ci:** make the Overall Code condition opt-in with --overall ([413c680](https://github.com/cyr-ius/security-review/commit/413c6807a9cfd690afbfa2b0d75757eacea9a583))
+* **ci:** name the project after the repository when --project is not given ([a727d15](https://github.com/cyr-ius/security-review/commit/a727d156ad9605753d195263b1975fdbdfc3dc8d))
+* **ci:** set the New Code baseline from a period with --new-code-period ([e505e79](https://github.com/cyr-ius/security-review/commit/e505e799321e7fc500b0016f850fc37f7c075628))
+* **ci:** skip the scan of a commit already saved with --skip-if-saved ([7ebb125](https://github.com/cyr-ius/security-review/commit/7ebb1251743ced245008195aacbf8f1a099bb785))
+* **gate:** fall back to the nearest scanned ancestor of the merge base ([e7c8b74](https://github.com/cyr-ius/security-review/commit/e7c8b744ebddaa1ae197fd01c2fcf94f5b8b44ba))
+* **gate:** keep the merge base of a fallback in the New Code evaluation ([3d7d122](https://github.com/cyr-ius/security-review/commit/3d7d122d2de2315b264bc99735ef0a2d03b00af5))
+* **ide:** send the New Code verdict of HEAD in the LSP status ([2af547d](https://github.com/cyr-ius/security-review/commit/2af547d5634e04cdfdaef5de4af71339237d7e5b))
+* **mcp:** read the New Code evaluation of a commit with get_new_code_evaluation ([ffec8eb](https://github.com/cyr-ius/security-review/commit/ffec8eb8463169360c890f6c2c37871003d38b8f))
+* **metrics:** expose the New Code verdicts of the diff-aware gate ([95ce6e1](https://github.com/cyr-ius/security-review/commit/95ce6e1bbc39228dd570451e4c08cfa8e11bcfa8))
+* **retention:** purge old New Code evaluations and bound their stored diff ([b896266](https://github.com/cyr-ius/security-review/commit/b896266ffca1da9c7c41fb3a22172f4ae4ccee10))
+* **web:** show the fallback, skipped files and diff size of a New Code evaluation ([d6d1bd4](https://github.com/cyr-ius/security-review/commit/d6d1bd42c8471a7a6f7231b970bc8db29b5585cb))
+
+
+### Bug Fixes
+
+* **api:** declare and filter every field of the New Code responses ([632eb2e](https://github.com/cyr-ius/security-review/commit/632eb2e23c5a5085b179df5b726667753c07e32c))
+* **ci:** parse the diff of the diff-aware gate hunk by hunk ([a6e8710](https://github.com/cyr-ius/security-review/commit/a6e87109da56ba90f4322f4b1a81f2e6e5314265))
+* **ci:** tolerate a Controller server without the gate/new-code/base route ([b130ffc](https://github.com/cyr-ius/security-review/commit/b130ffc1c06e156176333a9cb108e504afa3b5cf))
+* continue diff-aware gate after blocked scans ([d46362e](https://github.com/cyr-ius/security-review/commit/d46362eaf9b0a8b00b9371f64ad8b0ba0f9afd8b))
+* **gate:** judge snapshot completeness on the files of the diff only ([0b26797](https://github.com/cyr-ius/security-review/commit/0b26797aa9fd481aee4cd63414a8cdbe34758954))
+* **gate:** judge untouched findings as existing in the diff-aware gate ([d17f32d](https://github.com/cyr-ius/security-review/commit/d17f32de83fe2acc93e504316777b4841f223e54))
+* **locale:** translate to english ([df1c1d9](https://github.com/cyr-ius/security-review/commit/df1c1d9289709ca580995a8aa4b53cf9dbd6f43e))
+* **script:** add name ([5ad2f57](https://github.com/cyr-ius/security-review/commit/5ad2f571e4ecd0aa17a7d4e824653a247dd80ac2))
+* **script:** enable execute mode ([e05d6a5](https://github.com/cyr-ius/security-review/commit/e05d6a5b398d77bda72987b92b845c97e1b8d11f))
+* **script:** judge every pushed commit in the pre-push gate ([4bcc27f](https://github.com/cyr-ius/security-review/commit/4bcc27fc18d56c43870d36abc69dda2d852df5d0))
+* **script:** load gate credentials from .env and exclude rule fixtures ([847e421](https://github.com/cyr-ius/security-review/commit/847e4212e940f3c362cd841fa972a20217233209))
+
+
+### Performance Improvements
+
+* **gate:** read two columns when looking for a base snapshot ([c2b76c6](https://github.com/cyr-ius/security-review/commit/c2b76c66ddd5f15a12208a46e1e8b50b7008ddc1))
+
+
+### Documentation
+
+* **api:** give the fallback threshold of the gate route as the findings to fix ([331956b](https://github.com/cyr-ius/security-review/commit/331956b5c90dd75605d255f504a9294df0edc5be))
+* **ci:** describe the fallback threshold of the scans as the findings to fix ([cf54335](https://github.com/cyr-ius/security-review/commit/cf54335b8169d0178b049821cfa3694404c3db1c))
+* **ci:** document the automatic branch mode and the commit before the push ([a78d188](https://github.com/cyr-ius/security-review/commit/a78d1882706a0f9811add4e8d8ac8ce1d9ac1371))
+* **ci:** document the New Code routes, --skip-if-saved, --base-commit and the lsp OAuth sign-in ([2ffaca2](https://github.com/cyr-ius/security-review/commit/2ffaca2ec399f8613144b02773545d570bbbdb05))
+* **ci:** make the diff-aware New Code gate the typical pipeline ([116f858](https://github.com/cyr-ius/security-review/commit/116f85895300c3a115b9c2b1eda0288efe485ab6))
+* **ide:** describe the New Code verdict in the status bar of the extensions ([243b777](https://github.com/cyr-ius/security-review/commit/243b77784792acec257d725b930bdb10e2d20d6b))
+
 ## [15.2.0](https://github.com/cyr-ius/security-review/compare/v15.1.0...v15.2.0) (2026-12-22)
 
 
