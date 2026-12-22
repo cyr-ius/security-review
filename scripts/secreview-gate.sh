@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-: "${SECREVIEW_CONTROLLER_URL:?SECREVIEW_CONTROLLER_URL doit être défini}"
-: "${SECREVIEW_CI_TOKEN:?SECREVIEW_CI_TOKEN doit être défini}"
+: "${SECREVIEW_CONTROLLER_URL:?SECREVIEW_CONTROLLER_URL must be defined}"
+: "${SECREVIEW_CI_TOKEN:?SECREVIEW_CI_TOKEN must be defined}"
 
 branch="$(git branch --show-current)"
 if [[ -z "$branch" ]]; then
-  echo "La gate diff-aware nécessite une branche Git courante." >&2
+  echo "The diff-aware gate requires a current Git branch." >&2
   exit 2
 fi
 
@@ -14,12 +14,12 @@ remote_url="$(git remote get-url origin)"
 project="${remote_url##*/}"
 project="${project%.git}"
 if [[ -z "$project" ]]; then
-  echo "Impossible de déduire le projet depuis le remote Git origin." >&2
+  echo "Impossible to deduce the project from the Git origin remote." >&2
   exit 2
 fi
 
 if ! git rev-parse --verify HEAD^ >/dev/null 2>&1; then
-  echo "La gate diff-aware nécessite un commit précédent." >&2
+  echo "The diff-aware gate requires a previous commit." >&2
   exit 2
 fi
 
