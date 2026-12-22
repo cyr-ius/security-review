@@ -34,49 +34,6 @@ jobs:
       - run: bash .devcontainer/install-opengrep.sh
       - run: uv run pytest
 
-  # Keep a reproducible performance record for the New Code optimization PR.
-  new-code-benchmark:
-    if: github.event_name == 'workflow_dispatch' || github.event.pull_request.number == 283
-    runs-on: ubuntu-latest
-    services:
-      postgres:
-        image: postgres:17-alpine
-        env:
-          POSTGRES_USER: benchmark
-          POSTGRES_PASSWORD: benchmark
-          POSTGRES_DB: benchmark
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd "pg_isready -U benchmark -d benchmark"
-          --health-interval 10s
-          --health-timeout 5s
-          --health-retries 5
-    env:
-      BENCHMARK_POSTGRES_URL: postgresql://benchmark:benchmark@localhost:5432/benchmark
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
-        with:
-          python-version: "3.14"
-          enable-cache: true
-      - run: uv sync --locked --extra dev
-      - name: Run New Code performance benchmarks
-        run: |
-          uv run --with "psycopg[binary]" python scripts/benchmark_new_code.py --iterations 5 > benchmark.json
-          echo "### New Code benchmark results"
-          cat benchmark.json
-          cat benchmark.json >> "$GITHUB_STEP_SUMMARY"
-      - name: Upload benchmark results
-        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
-        with:
-          name: new-code-benchmark
-          path: benchmark.json
-          if-no-files-found: error
-          retention-days: 14
-
   # The standalone security-review-ci distribution runs without the server and its dependencies
   ci-client:
     runs-on: ubuntu-latest

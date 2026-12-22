@@ -1,1 +1,1 @@
-"""Repository maintenance and benchmark scripts."""
+"""Repository maintenance scripts."""
