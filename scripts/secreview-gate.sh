@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+echo "Running the diff-aware gate for Security Review CI..."
 set -euo pipefail
 
 : "${SECREVIEW_CONTROLLER_URL:?SECREVIEW_CONTROLLER_URL must be defined}"
