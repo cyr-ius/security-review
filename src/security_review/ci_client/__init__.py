@@ -48,6 +48,7 @@ import urllib.error
 import urllib.request
 from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path, PurePosixPath
+from typing import TextIO
 from urllib.parse import urlencode, urlsplit
 
 EXIT_PASSED = 0
@@ -795,14 +796,24 @@ def _clean(value: object) -> str:
     return "".join(c if c.isprintable() else "?" for c in str(value))
 
 
-def print_verdict(result: dict) -> None:
-    """Print a human-readable gate verdict and the violations of each evaluated scope."""
+def print_verdict(result: dict, file: TextIO | None = None) -> None:
+    """Print a human-readable gate verdict and why it blocks: the violations of each evaluated
+    scope and, for a diff-aware gate, the missing or incomplete codebase scans."""
+    out = file or sys.stdout
     if not result.get("blocked", not result.get("passed", True)):
-        print("RESULT: OK")
+        print("RESULT: OK", file=out)
         return
     policy = result.get("policy")
     by = f", policy {policy['name']}" if isinstance(policy, dict) and policy.get("name") else ""
-    print(_clean(f"RESULT: BLOCKED ({result.get('blocking_findings')} finding(s){by})"))
+    print(_clean(f"RESULT: BLOCKED ({result.get('blocking_findings')} finding(s){by})"), file=out)
+    for side in ("base", "head"):
+        if result.get(f"{side}_complete") is False:
+            commit = _clean(result.get(f"{side}_commit") or "?")[:12]
+            print(
+                f"  - the {side} commit {commit} has no complete codebase scan: run "
+                "scan-codebase on it, then the gate again",
+                file=out,
+            )
     scopes = [("New Code", result.get("violations") or [])]
     if result.get("overall_evaluated"):
         scopes.append(("Overall Code", result.get("overall_violations") or []))
@@ -810,7 +821,7 @@ def print_verdict(result: dict) -> None:
         for violation in violations:
             if isinstance(violation, dict):
                 prefix = f"{scope}: " if result.get("overall_evaluated") else ""
-                print(_clean(f"  - {prefix}{violation.get('message')}"))
+                print(_clean(f"  - {prefix}{violation.get('message')}"), file=out)
 
 
 def print_code_text(result: dict) -> None:
@@ -2283,6 +2294,9 @@ def main(argv: list[str] | None = None, fetch: Fetch | None = None) -> int:
             if not isinstance(result.get("passed"), bool):
                 raise ValueError("Unexpected answer of gate: no 'passed' field")
             print(json.dumps(result, indent=2))
+            if not result["passed"]:
+                # stdout keeps the JSON for scripts: the reasons go to the CI log on stderr
+                print_verdict(result, file=sys.stderr)
             if result.get("review_required") and result.get("review_report_id") is None:
                 print(
                     "error: no agent security review is stored for this change: ask the agent "

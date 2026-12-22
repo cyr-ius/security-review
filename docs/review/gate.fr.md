@@ -36,7 +36,9 @@ La réponse (`GET /api/v1/ci/gate`, `GET /api/v1/ide/gate`, outil `check_project
 `review_required` et `review_report_id` ([revue de l'agent](#exiger-une-revue-de-lagent))
 et `violations` : une entrée par règle enfreinte, avec `rule` (`fail_on`, `max_open`, `max_age`,
 `blocked_category`, `blocked_cwe` ou `blocked_rule`), `dimension` (`code`, `dependencies` ou
-null), `severity`, `limit`, `value`, `count` et un `message` lisible. La commande affiche :
+null), `severity`, `limit`, `value`, `count` et un `message` lisible. `security-review-ci gate`
+affiche cette réponse JSON sur sa sortie standard et, quand la gate échoue, explique pourquoi sur
+sa sortie d'erreur, que le journal de la CI affiche :
 
 ```text
 RESULT: BLOCKED (3 finding(s), policy Production)
@@ -44,7 +46,10 @@ RESULT: BLOCKED (3 finding(s), policy Production)
   - …
 ```
 
-ou `RESULT: OK`. Le verdict de `scan-codebase` et de `scan-deps` suit la même politique.
+Une [gate New Code](#juger-une-pull-request-nouveaux-findings-seulement) bloquée par un scan du
+dépôt manquant ou incomplet, sans aucune violation, nomme le commit à scanner
+(`the head commit <sha> has no complete codebase scan`). `scan-codebase` et `scan-deps`, jugés par la même politique,
+affichent le même verdict sur leur sortie standard, ou `RESULT: OK`.
 
 Le client, son installation, le jeton `ci` et des exemples de pipeline pour GitHub Actions,
 GitLab CI, Jenkins, Azure Pipelines, Bitbucket Pipelines et CircleCI : voir

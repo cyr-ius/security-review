@@ -272,7 +272,8 @@ def test_branch_mode_with_a_new_code_period_uses_its_commit(monkeypatch):
 
 
 def test_print_verdict_includes_overall_code_violations(capsys):
-    """A branch blocked only by Overall Code explains the historical violation."""
+    """A branch blocked only by Overall Code explains the historical violation, and a gate
+    blocked by a missing scan (no violation at all) says which commit to scan."""
     ci_client.print_verdict(
         {
             "passed": False,
@@ -286,6 +287,13 @@ def test_print_verdict_includes_overall_code_violations(capsys):
     output = capsys.readouterr().out
     assert "RESULT: BLOCKED" in output
     assert "Overall Code: 1 open high finding(s), limit 0" in output
+
+    result = {"passed": False, "blocking_findings": 0, "violations": []}
+    ci_client.print_verdict(
+        result | {"base_complete": True, "head_complete": False, "head_commit": "b" * 40},
+        file=sys.stderr,
+    )
+    assert f"head commit {'b' * 12} has no complete codebase scan" in capsys.readouterr().err
 
 
 def test_diff_aware_context_parses_changed_lines_and_renames(tmp_path, monkeypatch):
@@ -1045,8 +1053,12 @@ def test_diff_aware_context_rejects_missing_base_branch(tmp_path, monkeypatch):
 
 def test_gate_blocks_then_passes_with_a_higher_threshold(controller, ci_token, monkeypatch, capsys):
     assert run(controller, monkeypatch, ["gate", "--project", "shop-api"], ci_token) == 1
-    blocked = json.loads(capsys.readouterr().out)
+    captured = capsys.readouterr()
+    blocked = json.loads(captured.out)
     assert (blocked["project"], blocked["passed"]) == ("shop-api", False)
+    # The reasons reach the CI log on stderr, stdout keeps the JSON alone
+    assert "RESULT: BLOCKED" in captured.err
+    assert blocked["violations"][0]["message"] in captured.err
 
     argv = ["gate", "--project", "shop-api", "--fail-on", "critical"]
     assert run(controller, monkeypatch, argv, ci_token) == 0

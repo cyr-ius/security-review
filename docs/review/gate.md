@@ -34,7 +34,9 @@ The answer (`GET /api/v1/ci/gate`, `GET /api/v1/ide/gate`, tool `check_project_g
 `review_required` and `review_report_id` ([agent review](#requiring-an-agent-review)) and
 `violations`: one entry per broken rule, with `rule` (`fail_on`, `max_open`, `max_age`,
 `blocked_category`, `blocked_cwe` or `blocked_rule`), `dimension` (`code`, `dependencies` or
-null), `severity`, `limit`, `value`, `count` and a readable `message`. The command prints:
+null), `severity`, `limit`, `value`, `count` and a readable `message`. `security-review-ci gate`
+prints this JSON answer on its standard output and, when the gate fails, explains why on its
+error output, which the CI log shows:
 
 ```text
 RESULT: BLOCKED (3 finding(s), policy Production)
@@ -42,7 +44,10 @@ RESULT: BLOCKED (3 finding(s), policy Production)
   - …
 ```
 
-or `RESULT: OK`. The verdict of `scan-codebase` and `scan-deps` follows the same policy.
+A [New Code gate](#judging-a-pull-request-new-findings-only) blocked by a missing or incomplete
+codebase scan, without any violation, names the commit to scan
+(`the head commit <sha> has no complete codebase scan`). `scan-codebase` and `scan-deps`, judged by the same policy, print
+the same verdict on their standard output, or `RESULT: OK`.
 
 The client, its installation, the `ci` token and pipeline examples for GitHub Actions, GitLab CI,
 Jenkins, Azure Pipelines, Bitbucket Pipelines and CircleCI: see
