@@ -1434,6 +1434,41 @@ def _default_branch(args: argparse.Namespace) -> None:
 
 
 _HUNK_RE = re.compile(r"^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@")
+_QUOTED_ESCAPES = {"a": 7, "b": 8, "t": 9, "n": 10, "v": 11, "f": 12, "r": 13, '"': 34, "\\": 92}
+
+
+def _diff_path(header: str, prefix: str) -> str | None:
+    """The path of a ``---`` / ``+++`` header line (None: /dev/null).
+
+    Git writes a path with special characters (quote, backslash, control character) between
+    double quotes, C-style escaped, even with core.quotePath=false.
+    """
+    raw = header[4:].removesuffix("\t")
+    if raw == "/dev/null":
+        return None
+    if raw.startswith('"'):
+        if len(raw) < 2 or not raw.endswith('"'):
+            raise ValueError("Git returned an unsupported quoted path")
+        decoded, index, body = bytearray(), 0, raw[1:-1]
+        while index < len(body):
+            char = body[index]
+            if char != "\\":
+                decoded += char.encode("utf-8")
+                index += 1
+            elif body[index + 1 : index + 4].isdigit() and len(body[index + 1 : index + 4]) == 3:
+                decoded.append(int(body[index + 1 : index + 4], 8) & 0xFF)
+                index += 4
+            elif body[index + 1 : index + 2] in _QUOTED_ESCAPES:
+                decoded.append(_QUOTED_ESCAPES[body[index + 1]])
+                index += 2
+            else:
+                raise ValueError("Git returned an unsupported quoted path")
+        raw = decoded.decode("utf-8", errors="strict")
+    if not raw.startswith(prefix):
+        raise ValueError("Git returned an unsupported diff header")
+    return raw[len(prefix) :]
+
+
 # Ancestors of the merge base offered to the controller to find a saved base snapshot (its
 # limit: MAX_BASE_CANDIDATES of reports/services/diff_gate.py)
 MAX_BASE_CANDIDATES = 200
@@ -1534,19 +1569,28 @@ def diff_aware_context(
             )
         ranges.extend(file_ranges)
 
+    # Lines still expected in the current hunk: a removed line "-- a/x" reads "--- a/x" and an
+    # added line "++ b/x" reads "+++ b/x", so headers are parsed only between hunks.
+    old_left = new_left = 0
     for line in patch.splitlines():
+        if old_left or new_left:
+            if line.startswith("-") and old_left:
+                old_left -= 1
+            elif line.startswith("+") and new_left:
+                new_left -= 1
+            elif not line.startswith("\\"):  # "\ No newline at end of file"
+                raise ValueError("Git returned an unsupported unified diff hunk")
+            continue
         if line.startswith("diff --git "):
             flush()
             old_path = new_path = None
             file_ranges = []
-        elif line.startswith("--- a/"):
-            old_path = line[6:].removesuffix("\t")
-        elif line == "--- /dev/null":
-            old_path = None
-        elif line.startswith("+++ b/"):
-            new_path = line[6:].removesuffix("\t")
-        elif line == "+++ /dev/null":
-            new_path = old_path
+        elif line.startswith("--- "):
+            old_path = _diff_path(line, "a/")
+        elif line.startswith("+++ "):
+            new_path = _diff_path(line, "b/")
+            if new_path is None:
+                new_path = old_path
         elif line.startswith("@@ "):
             match = _HUNK_RE.match(line)
             if match is None or new_path is None:
@@ -1565,6 +1609,7 @@ def diff_aware_context(
                 item["old_start_line"] = int(old_start)
                 item["old_end_line"] = int(old_start) + old_size - 1
             file_ranges.append(item)
+            old_left, new_left = old_size, new_size
     flush()
     return base_commit, head_commit, ranges
 

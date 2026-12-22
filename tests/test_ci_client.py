@@ -205,6 +205,51 @@ def test_diff_aware_context_parses_changed_lines_and_renames(tmp_path, monkeypat
     ]
 
 
+def test_diff_aware_context_reads_hunk_lines_that_look_like_headers(tmp_path, monkeypatch):
+    """A removed "-- a/x" line (a SQL comment) or an added "++ b/x" line is hunk content, not a
+    file header, and a path that git quotes is decoded."""
+
+    def git(*args: str) -> None:
+        subprocess.run(["git", *args], cwd=tmp_path, check=True, capture_output=True)
+
+    git("init", "-b", "main")
+    git("config", "user.name", "Test")
+    git("config", "user.email", "test@example.invalid")
+    script = tmp_path / "schema.sql"
+    script.write_text("-- a/evil.sql\nx\ny\nz\nend\n", encoding="utf-8")
+    quoted = tmp_path / 'we"ird.py'
+    quoted.write_text("one\n", encoding="utf-8")
+    git("add", ".")
+    git("commit", "-m", "base")
+    git("switch", "-c", "feature")
+    script.write_text("++ b/other.sql\nx\ny\nz\nEND\n", encoding="utf-8")
+    quoted.write_text("one\ntwo\n", encoding="utf-8")
+    git("commit", "-am", "change")
+    monkeypatch.chdir(tmp_path)
+
+    _, _, ranges = ci_client.diff_aware_context("main")
+
+    assert ranges == [
+        {
+            "path": "schema.sql",
+            "previous_path": None,
+            "start_line": 1,
+            "end_line": 1,
+            "old_start_line": 1,
+            "old_end_line": 1,
+        },
+        {
+            "path": "schema.sql",
+            "previous_path": None,
+            "start_line": 5,
+            "end_line": 5,
+            "old_start_line": 5,
+            "old_end_line": 5,
+        },
+        {"path": 'we"ird.py', "previous_path": None, "start_line": 2, "end_line": 2},
+    ]
+
+
 def test_diff_aware_context_falls_back_to_the_nearest_scanned_ancestor(tmp_path, monkeypatch):
     """An unscanned merge base is replaced by the ancestor the controller has a scan of, and
     the diff starts from that ancestor so that no change is hidden."""
