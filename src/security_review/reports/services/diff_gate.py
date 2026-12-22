@@ -157,17 +157,9 @@ def evaluate_diff_aware_gate(
         ]
         overall_violations, overall_blocking = policies.evaluate(rules, overall_items, threshold)
         overall_passed = not overall_blocking
-        indeterminate = sum(
-            result.classification == new_code.FindingClassification.INDETERMINATE
-            for _, result in classified
-        )
-        # Indeterminate evidence is a fail-closed condition, independent of severity policy.
-        indeterminate_ids = {
-            row.id
-            for row, result in classified
-            if result.classification == new_code.FindingClassification.INDETERMINATE
-        }
-        new_code_passed = not blocking and indeterminate == 0 and base_complete and head_complete
+        # Indeterminate findings are judged like new ones (included above): they block at the
+        # threshold of the policy, while missing or incomplete snapshots block on their own.
+        new_code_passed = not blocking and base_complete and head_complete
         passed = new_code_passed and (overall_passed if include_overall else True)
         counts = {
             kind.value: sum(result.classification == kind for _, result in classified)
@@ -205,9 +197,7 @@ def evaluate_diff_aware_gate(
         "overall_passed": overall_passed if include_overall else None,
         "overall_blocking_findings": len(overall_blocking) if include_overall else None,
         "overall_violations": overall_violations if include_overall else [],
-        "blocking_findings": len(
-            blocking | indeterminate_ids | (overall_blocking if include_overall else set())
-        ),
+        "blocking_findings": len(blocking | (overall_blocking if include_overall else set())),
         "new_findings": counts["new"],
         "existing_findings": counts["existing"],
         "indeterminate_findings": counts["indeterminate"],

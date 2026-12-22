@@ -115,9 +115,12 @@ security-review-ci gate --project portal --new-only --diff-aware
   considérés comme des preuves suffisantes.
 - Une modification d'un nœud du chemin de taint, y compris dans un fichier intermédiaire
   différent du fichier du finding, classe le finding comme nouveau.
-- Un chemin inchangé et comparable est existant. Si les preuves manquent ou ne permettent pas
-  de trancher, le résultat est indéterminé et bloque la gate : il n'est jamais assimilé à un
-  finding historique.
+- Un chemin inchangé et comparable est existant. Sans chemin de taint, un finding dont l'empreinte
+  figure dans le snapshot de base est existant si sa ligne détectée n'est modifiée d'aucun côté
+  du diff, quoi qu'il change ailleurs ; si cette ligne a changé, il est indéterminé.
+- Un finding indéterminé n'est jamais assimilé à un finding historique : il est jugé comme un
+  nouveau et bloque au seuil de la politique (`--fail-on`). Les snapshots absents ou incomplets
+  bloquent à eux seuls.
 - Le client résout la branche cible localement, depuis `origin`, puis peut la récupérer si le
   checkout ne l'a pas ; l'agent CI doit donc avoir accès au remote `origin`.
 - Cette option ne modifie pas le comportement historique de `gate --new-only` sans

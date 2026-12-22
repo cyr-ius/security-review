@@ -325,6 +325,58 @@ def test_standalone_branch_gate_combines_new_code_and_overall(controller, ci_tok
     assert result["passed"] is False
 
 
+def test_diff_aware_gate_judges_indeterminate_findings_at_the_threshold(controller, ci_token):
+    """An indeterminate finding below ``fail_on`` is reported but does not block New Code."""
+    from security_review.storage.database import session_scope
+    from security_review.storage.models import SecurityReport
+
+    base_commit, head_commit = "a" * 40, "b" * 40
+    for commit in (base_commit, head_commit):
+        saved = services.save_report(
+            "shop-api",
+            "Code scan",
+            [
+                FindingCreate(
+                    title="Debug logging",
+                    severity=Severity.LOW,
+                    rule_id="PY-LOG-001",
+                    file_path="src/app.py",
+                    line_start=3,
+                    description="Debug logging is enabled.",
+                )
+            ],
+            branch="main",
+            commit_sha=commit,
+            review_type=ReviewType.SCAN_CODEBASE,
+        )
+        with session_scope() as session:
+            report = session.get(SecurityReport, saved["report_id"])
+            report.scan_summary = json.dumps({"files": 1, "with_matches": 1, "skipped": 0})
+            session.add(report)
+
+    response = controller.post(
+        "/api/v1/ci/gate/new-code",
+        headers={"Authorization": f"Bearer {ci_token}"},
+        json={
+            "project": "shop-api",
+            "branch": "main",
+            "base_branch": "main",
+            "base_commit": base_commit,
+            "head_commit": head_commit,
+            "changed_ranges": [
+                {"path": "src/app.py", "start_line": 3, "end_line": 3},
+            ],
+            "fail_on": "high",
+        },
+    )
+
+    assert response.status_code == 200, response.text
+    result = response.json()
+    assert result["indeterminate_findings"] == 1
+    assert result["blocking_findings"] == 0
+    assert result["passed"] is True
+
+
 @pytest.mark.skipif(shutil.which("opengrep") is None, reason="OpenGrep is not installed")
 def test_diff_aware_gate_uses_real_three_module_opengrep_evidence(
     controller, ci_token, tmp_path, monkeypatch

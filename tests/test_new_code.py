@@ -89,13 +89,19 @@ def test_changed_finding_location_without_trace_is_indeterminate():
     assert result.classification == FindingClassification.INDETERMINATE
 
 
-def test_fingerprint_only_fallback_is_indeterminate_when_code_changed():
+def test_fingerprint_only_fallback_is_existing_when_other_code_changed():
+    """A change elsewhere (another file, or other lines of the same file) leaves an untouched
+    finding existing: otherwise every pull request is blocked by the whole backlog."""
     result = classify_finding(
-        FindingSnapshot("same", "app/db.py", 24),
+        FindingSnapshot("same", "app/db.py", 30),
         [FindingSnapshot("same", "app/db.py", 24)],
-        [ChangedRange("README.md", 1, 2)],
+        [
+            ChangedRange("README.md", 1, 2, old_start_line=1, old_end_line=2),
+            ChangedRange("app/db.py", 1, 6, old_start_line=1, old_end_line=1),
+        ],
     )
-    assert result.classification == FindingClassification.INDETERMINATE
+    assert result.classification == FindingClassification.EXISTING
+    assert result.method == "fingerprint_location"
 
 
 def test_fingerprint_only_fallback_is_existing_without_a_diff():

@@ -162,18 +162,39 @@ def _classify_finding(
             "The finding fingerprint and recorded taint path are unchanged.",
         )
 
-    if ranges:
+    if not ranges:
+        return ClassificationResult(
+            FindingClassification.EXISTING,
+            "fingerprint_fallback",
+            "The finding fingerprint exists in the base snapshot and no source changes were "
+            "supplied.",
+        )
+    if head.file_path is None or head.line_start is None:
         return ClassificationResult(
             FindingClassification.INDETERMINATE,
             "fingerprint_fallback",
-            "The finding fingerprint exists in the base snapshot, but changed code cannot be "
-            "excluded from its exploit path without taint-path evidence.",
+            "The finding fingerprint exists in the base snapshot, but the finding has no "
+            "location to compare with the changed code.",
         )
-
+    # Without a taint path, the match location is the only evidence: a finding whose line is
+    # untouched on both sides of the diff is the base finding, whatever else changed.
+    head_location = {(_path(head.file_path), head.line_start, "match")}
+    base_locations = {
+        (_path(item.file_path), item.line_start, "match")
+        for item in previous
+        if item.file_path is not None and item.line_start is not None
+    }
+    if _touches(head_location, ranges) or _touches(base_locations, ranges, previous=True):
+        return ClassificationResult(
+            FindingClassification.INDETERMINATE,
+            "fingerprint_location",
+            "The finding fingerprint exists in the base snapshot, but its matched line is "
+            "changed and the exploit path cannot be compared without taint-path evidence.",
+        )
     return ClassificationResult(
         FindingClassification.EXISTING,
-        "fingerprint_fallback",
-        "The finding fingerprint exists in the base snapshot and no source changes were supplied.",
+        "fingerprint_location",
+        "The finding fingerprint exists in the base snapshot and its matched line is unchanged.",
     )
 
 

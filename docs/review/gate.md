@@ -112,8 +112,12 @@ security-review-ci gate --project portal --new-only --diff-aware
   partial or skipped-file reports are not sufficient evidence.
 - A changed taint-path node, including an intermediate node in a file different from the
   finding's file, classifies the finding as new.
-- A comparable unchanged path is existing. Missing or inconclusive evidence is indeterminate
-  and blocks the gate; it is never treated as a historical finding.
+- A comparable unchanged path is existing. Without a taint path, a finding whose fingerprint is
+  in the base snapshot is existing when its matched line is untouched on both sides of the diff,
+  whatever else changed; when that line changed, it is indeterminate.
+- An indeterminate finding is never treated as a historical finding: it is judged like a new one,
+  and blocks at the threshold of the policy (`--fail-on`). Missing or incomplete snapshots block
+  on their own.
 - The client resolves the target branch locally, from `origin`, and can fetch it when the
   checkout does not contain it; the CI runner therefore needs access to the `origin` remote.
 - This option does not change the historical behavior of `gate --new-only` when
