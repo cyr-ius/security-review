@@ -1,4 +1,4 @@
-import { DatePipe, NgTemplateOutlet } from '@angular/common';
+import { DatePipe, JsonPipe, NgTemplateOutlet } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import {
   Component,
@@ -31,6 +31,7 @@ import {
   SEVERITY_RANK,
   Severity,
   ConnectorKind,
+  NewCodeClassification,
 } from '../../../core/models/api.models';
 import { I18nService, Message } from '../../../core/i18n/i18n.service';
 import { TranslatePipe } from '../../../core/i18n/translate.pipe';
@@ -55,6 +56,7 @@ import { PackageGroup, groupByPackage } from '../../../shared/utils/package-grou
   imports: [
     RouterLink,
     DatePipe,
+    JsonPipe,
     FindingCardComponent,
     NgTemplateOutlet,
     SeverityBadgeComponent,
@@ -83,6 +85,56 @@ export class ReportDetailComponent {
     params: () => ({ id: this.reportId() }),
     stream: ({ params }) => this.api.report(params.id),
   });
+
+  /** New Code is contextual to this report's exact branch and commit, never to the finding globally. */
+  readonly newCodeEvaluation = rxResource({
+    params: () => {
+      const report = this.report.value();
+      return {
+        project: report?.project ?? '',
+        branch: report?.branch ?? '',
+        headCommit: report?.commit_sha ?? '',
+      };
+    },
+    stream: ({ params }) =>
+      params.project && params.branch && params.headCommit
+        ? this.api.newCodeEvaluation(params.project, params.branch, params.headCommit)
+        : of(null),
+  });
+
+  readonly newCodeClassifications = computed(
+    () =>
+      new Map(
+        (this.newCodeEvaluation.value()?.classifications ?? []).map((item) => [
+          item.finding_id,
+          item,
+        ]),
+      ),
+  );
+  readonly newCodeFilter = signal<NewCodeClassification[]>([]);
+
+  classificationOf(findingId: number) {
+    return this.newCodeClassifications().get(findingId);
+  }
+
+  classificationLabel(classification: NewCodeClassification): Message {
+    return {
+      key:
+        classification === 'new'
+          ? 'report.newCode.new'
+          : classification === 'existing'
+            ? 'report.newCode.existing'
+            : 'report.newCode.indeterminate',
+    };
+  }
+
+  newCodeBadgeClass(classification: NewCodeClassification): string {
+    return classification === 'new'
+      ? 'text-bg-danger'
+      : classification === 'existing'
+        ? 'text-bg-secondary'
+        : 'text-bg-warning';
+  }
 
   /** Names of the connectors, to label the exports. */
   readonly systems = rxResource({ stream: () => this.api.connectorSystems() });
@@ -134,6 +186,20 @@ export class ReportDetailComponent {
         label: this.i18n.translate(STATUS_FILTER_META[status].label),
       })),
     },
+    ...(this.newCodeEvaluation.value()
+      ? [
+          {
+            key: 'newCode',
+            label: this.i18n.translate('report.newCode.filter'),
+            allLabel: this.i18n.translate('report.newCode.all'),
+            values: this.newCodeFilter(),
+            options: (['new', 'existing', 'indeterminate'] as const).map((classification) => ({
+              value: classification,
+              label: this.i18n.translate(`report.newCode.${classification}`),
+            })),
+          },
+        ]
+      : []),
   ]);
 
   /** Last triage error. */
@@ -148,6 +214,11 @@ export class ReportDetailComponent {
     this.findings()
       .filter((f) => matchesFilter(this.severityFilter(), f.severity))
       .filter((f) => matchesFilter(this.statusFilter(), statusFilterOf(f)))
+      .filter((f) => {
+        const selected = this.newCodeFilter();
+        const classification = this.newCodeClassifications().get(f.id)?.classification;
+        return !selected.length || (!!classification && selected.includes(classification));
+      })
       .filter((f) => matches(f, this.searchInput()))
       .sort((a, b) => SEVERITY_RANK[b.severity] - SEVERITY_RANK[a.severity] || a.id - b.id),
   );
@@ -254,6 +325,8 @@ export class ReportDetailComponent {
       this.severityFilter.set(knownValues(values, SEVERITIES));
     } else if (key === 'status') {
       this.statusFilter.set(knownValues(values, FINDING_STATUS_FILTERS));
+    } else if (key === 'newCode') {
+      this.newCodeFilter.set(knownValues(values, ['new', 'existing', 'indeterminate'] as const));
     }
   }
 

@@ -500,6 +500,17 @@ class SecurityReportBase(SQLModel):
 class SecurityReport(SecurityReportBase, table=True):
     """Report table: one security review."""
 
+    __table_args__ = (
+        Index(
+            "ix_securityreport_snapshot_lookup",
+            "project",
+            "branch",
+            "commit_sha",
+            "review_type",
+            "created_at",
+        ),
+    )
+
     id: int | None = Field(default=None, primary_key=True)
     risk_level: Severity = Field(index=True)
     created_at: datetime = Field(default_factory=utcnow, index=True)
@@ -568,6 +579,32 @@ class SecurityReportPublic(SecurityReportBase):
     def _parse_json(cls, value: object) -> object:
         """Read the JSON lists stored in the report table."""
         return json.loads(value) if isinstance(value, str) else value
+
+
+class NewCodeEvaluation(SQLModel, table=True):
+    """Immutable New Code result for one exact project/branch/base/head comparison."""
+
+    __tablename__ = "new_code_evaluation"
+    __table_args__ = (
+        Index(
+            "ix_new_code_evaluation_lookup",
+            "project",
+            "branch",
+            "head_commit",
+            "created_at",
+        ),
+    )
+
+    id: int | None = Field(default=None, primary_key=True)
+    project: str = Field(index=True, max_length=200)
+    branch: str = Field(max_length=MAX_BRANCH_CHARS)
+    base_branch: str = Field(max_length=MAX_BRANCH_CHARS)
+    base_commit: str = Field(max_length=MAX_COMMIT_SHA_CHARS)
+    head_commit: str = Field(max_length=MAX_COMMIT_SHA_CHARS)
+    base_report_id: int | None = Field(default=None)
+    head_report_id: int | None = Field(default=None)
+    result: dict[str, Any] = Field(sa_type=JSON)
+    created_at: datetime = Field(default_factory=utcnow, index=True)
 
 
 # ── Vulnerability advisories (OSV format, imported offline) ──────────────────

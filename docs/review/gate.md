@@ -91,6 +91,52 @@ security-review-ci gate --project portal --new-only
 - `--base-branch` needs `--new-only`, and `--report-id` goes with neither `--branch` nor
   `--new-only` (code `2`).
 
+### Classification with cross-file taint evidence
+
+The existing `--new-only` mode compares finding fingerprints. To account for a source-to-sink
+path crossing multiple files, `--diff-aware` compares complete analyses of the exact merge-base
+and head commits and the `source`, `intermediate` and `sink` locations recorded by OpenGrep. A
+report for the latest target-branch tip is not sufficient unless it is the exact merge-base
+commit. See the [diff-aware pipeline setup](../advanced/architecture/ci.md#diff-aware-new-code-gate)
+for the required base and head snapshots:
+
+```bash
+# Each branch pipeline must first store its complete scan
+security-review-ci scan-codebase . --project portal --save
+# In the pull request pipeline
+security-review-ci gate --project portal --new-only --diff-aware
+```
+
+- The Controller must have a complete `scan-codebase --save` report for the exact merge-base commit
+  and the checked-out head commit, with the corresponding branch and commit metadata. Missing,
+  partial or skipped-file reports are not sufficient evidence.
+- A changed taint-path node, including an intermediate node in a file different from the
+  finding's file, classifies the finding as new.
+- A comparable unchanged path is existing. Missing or inconclusive evidence is indeterminate
+  and blocks the gate; it is never treated as a historical finding.
+- The client resolves the target branch locally, from `origin`, and can fetch it when the
+  checkout does not contain it; the CI runner therefore needs access to the `origin` remote.
+- This option does not change the historical behavior of `gate --new-only` when
+  `--diff-aware` is not used.
+
+See also [Whole codebase analysis](analysis/scan-codebase.md) and the
+[CI/CD pipeline client documentation](../advanced/architecture/ci.md).
+
+### Standalone branch gate: New Code and Overall Code
+
+For a standalone branch (not a pull request), use `gate --new-only --diff-aware --branch-mode`.
+The previous commit (`HEAD^`) is the New Code baseline and must have a complete saved
+`scan-codebase` snapshot on the same branch. The current head must also have a complete snapshot.
+The gate evaluates two independent scopes and combines their verdicts:
+
+- **New Code**: findings introduced since the previous commit, using the same fail-closed
+  classification as pull requests.
+- **Overall Code**: every open finding in the current branch snapshot, including existing findings.
+
+The final branch gate passes only when both scopes pass. The previous commit is deliberately used
+as its default baseline; pass `--base-branch main` to use an explicit reference branch instead.
+Time-based New Code periods are not implemented yet. Missing baseline snapshots fail closed.
+
 ## Requiring an agent review
 
 The [instructions of the MCP server](../advanced/architecture/mcp-server.md#prompts-tools-and-resources)

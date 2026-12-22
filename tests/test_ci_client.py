@@ -85,6 +85,412 @@ def run(client: TestClient, monkeypatch, argv: list[str], token: str | None) -> 
     return ci_client.main([*argv, "--url", URL], fetch=fetch_from(client))
 
 
+def test_branch_mode_uses_first_parent_and_requests_overall_gate(monkeypatch):
+    """Standalone branch mode compares HEAD to HEAD^ and asks the Controller for both scopes."""
+    import json
+
+    monkeypatch.setenv(ci_client.TOKEN_VARIABLE, "test-token")
+    observed = {}
+
+    def context(reference: str):
+        assert reference == "HEAD^"
+        return "a" * 40, "b" * 40, [{"path": "src/auth.py", "start_line": 3, "end_line": 4}]
+
+    def fake_call(url, route, params, token, fetch, allow_http, payload=None, busy_retries=0):
+        observed.update(route=route, params=params, payload=payload, token=token)
+        return 200, json.dumps({"passed": True}).encode()
+
+    monkeypatch.setattr(ci_client, "diff_aware_context", context)
+    monkeypatch.setattr(ci_client, "call", fake_call)
+
+    result = ci_client.main(
+        [
+            "gate",
+            "--project",
+            "shop-api",
+            "--branch",
+            "main",
+            "--new-only",
+            "--diff-aware",
+            "--branch-mode",
+            "--url",
+            URL,
+        ],
+        fetch=lambda *args: None,
+    )
+
+    assert result == ci_client.EXIT_PASSED
+    assert observed["route"] == "gate/new-code"
+    assert observed["payload"]["base_branch"] == "main"
+    assert observed["payload"]["base_commit"] == "a" * 40
+    assert observed["payload"]["head_commit"] == "b" * 40
+    assert observed["payload"]["overall"] is True
+
+
+def test_print_verdict_includes_overall_code_violations(capsys):
+    """A branch blocked only by Overall Code explains the historical violation."""
+    ci_client.print_verdict(
+        {
+            "passed": False,
+            "blocking_findings": 1,
+            "overall_evaluated": True,
+            "violations": [],
+            "overall_violations": [{"message": "1 open high finding(s), limit 0"}],
+        }
+    )
+
+    output = capsys.readouterr().out
+    assert "RESULT: BLOCKED" in output
+    assert "Overall Code: 1 open high finding(s), limit 0" in output
+
+
+def test_diff_aware_context_parses_changed_lines_and_renames(tmp_path, monkeypatch):
+    """The CLI sends changed line intervals, including a rename's old and new paths."""
+
+    def git(*args: str) -> None:
+        subprocess.run(["git", *args], cwd=tmp_path, check=True, capture_output=True)
+
+    git("init", "-b", "main")
+    git("config", "user.name", "Test")
+    git("config", "user.email", "test@example.invalid")
+    source = tmp_path / "source file.py"
+    source.write_text("first\nsecond\nthird\n", encoding="utf-8")
+    git("add", ".")
+    git("commit", "-m", "base")
+    git("switch", "-c", "feature")
+    renamed = tmp_path / "renamed file.py"
+    source.rename(renamed)
+    renamed.write_text("first\nchanged\nthird\n", encoding="utf-8")
+    git("add", "-A")
+    git("commit", "-m", "rename and change")
+    monkeypatch.chdir(tmp_path)
+
+    base, head, ranges = ci_client.diff_aware_context("main")
+
+    assert len(base) == len(head) == 40
+    assert ranges == [
+        {
+            "path": "renamed file.py",
+            "previous_path": "source file.py",
+            "start_line": 2,
+            "end_line": 2,
+            "old_start_line": 2,
+            "old_end_line": 2,
+        }
+    ]
+
+
+def test_diff_aware_gate_classifies_changed_taint_path(controller, ci_token):
+    """The API gate blocks a recurring finding when a taint-path node intersects the diff."""
+    from security_review.storage.database import session_scope
+    from security_review.storage.models import SecurityReport
+
+    base_commit, head_commit = "a" * 40, "b" * 40
+    base_trace = {
+        "schema_version": 1,
+        "engine": "opengrep",
+        "trace": [
+            {"path": "src/api.py", "line": 10, "role": "source"},
+            {"path": "src/db.py", "line": 4, "role": "intermediate"},
+            {"path": "src/query.py", "line": 20, "role": "sink"},
+        ],
+    }
+    head_trace = {
+        "schema_version": 1,
+        "engine": "opengrep",
+        "trace": [
+            {"path": "src/api.py", "line": 10, "role": "source"},
+            {"path": "src/db.py", "line": 5, "role": "intermediate"},
+            {"path": "src/query.py", "line": 20, "role": "sink"},
+        ],
+    }
+
+    def save_snapshot(branch: str, commit: str, trace: dict) -> int:
+        saved = services.save_report(
+            "shop-api",
+            "Code scan",
+            [
+                FindingCreate(
+                    title="SQL injection",
+                    severity=Severity.HIGH,
+                    rule_id="PY-SQL-001",
+                    file_path="src/api.py",
+                    line_start=10,
+                    description="Untrusted input reaches a SQL query.",
+                    analysis_evidence=trace,
+                )
+            ],
+            branch=branch,
+            commit_sha=commit,
+            review_type=ReviewType.SCAN_CODEBASE,
+        )
+        with session_scope() as session:
+            report = session.get(SecurityReport, saved["report_id"])
+            report.scan_summary = json.dumps({"files": 3, "with_matches": 1, "skipped": 0})
+            session.add(report)
+        return saved["report_id"]
+
+    base_id = save_snapshot("main", base_commit, base_trace)
+    head_id = save_snapshot("feat/x", head_commit, head_trace)
+    payload = {
+        "project": "shop-api",
+        "branch": "feat/x",
+        "base_branch": "main",
+        "base_commit": base_commit,
+        "head_commit": head_commit,
+        "changed_ranges": [
+            {
+                "path": "src/db.py",
+                "start_line": 5,
+                "end_line": 5,
+                "old_start_line": 4,
+                "old_end_line": 4,
+            }
+        ],
+    }
+    response = controller.post(
+        "/api/v1/ci/gate/new-code",
+        headers={"Authorization": f"Bearer {ci_token}"},
+        json=payload,
+    )
+
+    assert response.status_code == 200, response.text
+    result = response.json()
+    assert (result["base_report_id"], result["head_report_id"]) == (base_id, head_id)
+    assert (result["new_findings"], result["existing_findings"]) == (1, 0)
+    assert result["indeterminate_findings"] == 0
+    assert result["passed"] is False
+
+
+def test_standalone_branch_gate_combines_new_code_and_overall(controller, ci_token):
+    """An old high finding passes New Code but still fails the standalone branch gate."""
+    from security_review.storage.database import session_scope
+    from security_review.storage.models import SecurityReport
+
+    base_commit, head_commit = "a" * 40, "b" * 40
+    trace = {
+        "schema_version": 1,
+        "engine": "opengrep",
+        "trace": [{"path": "src/db.py", "line": 24, "role": "sink"}],
+    }
+
+    def save_snapshot(commit: str) -> int:
+        saved = services.save_report(
+            "shop-api",
+            "Code scan",
+            [
+                FindingCreate(
+                    title="SQL injection",
+                    severity=Severity.HIGH,
+                    rule_id="PY-SQL-001",
+                    file_path="src/db.py",
+                    line_start=24,
+                    description="Untrusted data reaches a SQL query.",
+                    analysis_evidence=trace,
+                )
+            ],
+            branch="main",
+            commit_sha=commit,
+            review_type=ReviewType.SCAN_CODEBASE,
+        )
+        with session_scope() as session:
+            report = session.get(SecurityReport, saved["report_id"])
+            report.scan_summary = json.dumps({"files": 3, "with_matches": 1, "skipped": 0})
+            session.add(report)
+        return saved["report_id"]
+
+    base_id, head_id = save_snapshot(base_commit), save_snapshot(head_commit)
+    response = controller.post(
+        "/api/v1/ci/gate/new-code",
+        headers={"Authorization": f"Bearer {ci_token}"},
+        json={
+            "project": "shop-api",
+            "branch": "main",
+            "base_branch": "main",
+            "base_commit": base_commit,
+            "head_commit": head_commit,
+            "changed_ranges": [{"path": "README.md", "start_line": 1, "end_line": 1}],
+            "fail_on": "high",
+            "overall": True,
+        },
+    )
+
+    assert response.status_code == 200, response.text
+    result = response.json()
+    assert (result["base_report_id"], result["head_report_id"]) == (base_id, head_id)
+    assert result["new_code_passed"] is True
+    assert result["overall_evaluated"] is True
+    assert result["overall_passed"] is False
+    assert result["overall_blocking_findings"] == 1
+    assert result["passed"] is False
+
+
+@pytest.mark.skipif(shutil.which("opengrep") is None, reason="OpenGrep is not installed")
+def test_diff_aware_gate_uses_real_three_module_opengrep_evidence(
+    controller, ci_token, tmp_path, monkeypatch
+):
+    """The API gate classifies native OpenGrep evidence from a changed middle module."""
+    from types import SimpleNamespace
+
+    from security_review.engines import opengrep
+    from security_review.storage.database import session_scope
+    from security_review.storage.models import SecurityReport
+
+    rules = tmp_path / "rules"
+    rules.mkdir()
+    (rules / "interfile-test.yaml").write_text(
+        "rules:\n"
+        "  - id: interfile.input-to-system\n"
+        "    mode: taint\n"
+        "    pattern-sources:\n"
+        "      - pattern: input()\n"
+        "    pattern-sinks:\n"
+        "      - pattern: os.system(...)\n"
+        "    message: Input reaches an operating system command\n"
+        "    languages: [python]\n"
+        "    severity: ERROR\n"
+        "    options:\n"
+        "      taint_interfile: true\n",
+        encoding="utf-8",
+    )
+    settings = SimpleNamespace(
+        opengrep_enabled=True,
+        opengrep_binary="opengrep",
+        opengrep_rules_dir=str(rules),
+        opengrep_timeout_seconds=120,
+        opengrep_max_concurrent_scans=1,
+        opengrep_max_concurrent_fragment_scans=1,
+        opengrep_fragment_max_memory_mb=0,
+        opengrep_jobs=1,
+        opengrep_max_memory_mb=0,
+        opengrep_taint_intrafile=True,
+        opengrep_interfile=True,
+        opengrep_interfile_depth=4,
+        opengrep_interfile_timeout_seconds=60,
+    )
+    monkeypatch.setattr(opengrep, "get_settings", lambda: settings)
+
+    def scan(intermediate: str) -> dict:
+        findings = opengrep.scan_files(
+            [
+                ("a.py", "from b import step_b\nstep_b(input())\n"),
+                (
+                    "b.py",
+                    "from c import sink_it\n"
+                    "def step_b(value):\n"
+                    f"    intermediate = {intermediate}\n"
+                    "    return sink_it(intermediate)\n",
+                ),
+                (
+                    "c.py",
+                    "import os\ndef sink_it(command):\n    os.system(command)\n",
+                ),
+            ],
+            rules_dir=rules,
+        )
+        assert "c.py" in findings
+        trace = findings["c.py"][0]["analysis_evidence"]["trace"]
+        assert any(node["path"] == "a.py" and node["role"] == "source" for node in trace)
+        assert any(node["path"] == "b.py" and node["role"] == "intermediate" for node in trace)
+        assert any(node["path"] == "c.py" and node["role"] == "sink" for node in trace)
+        return findings["c.py"][0]
+
+    base_commit, head_commit = "a" * 40, "b" * 40
+
+    def save_snapshot(branch: str, commit: str, finding: dict) -> int:
+        saved = services.save_report(
+            "shop-api",
+            "Code scan",
+            [
+                FindingCreate(
+                    title="Command injection",
+                    severity=Severity.HIGH,
+                    rule_id=finding["rule_id"],
+                    file_path="c.py",
+                    line_start=finding["line"],
+                    description=finding["description"],
+                    analysis_evidence=finding["analysis_evidence"],
+                )
+            ],
+            branch=branch,
+            commit_sha=commit,
+            review_type=ReviewType.SCAN_CODEBASE,
+        )
+        with session_scope() as session:
+            report = session.get(SecurityReport, saved["report_id"])
+            report.scan_summary = json.dumps({"files": 3, "with_matches": 1, "skipped": 0})
+            session.add(report)
+        return saved["report_id"]
+
+    base_id = save_snapshot("main", base_commit, scan("value + 'x'"))
+    head_id = save_snapshot("feat/x", head_commit, scan("value + 'y'"))
+    response = controller.post(
+        "/api/v1/ci/gate/new-code",
+        headers={"Authorization": f"Bearer {ci_token}"},
+        json={
+            "project": "shop-api",
+            "branch": "feat/x",
+            "base_branch": "main",
+            "base_commit": base_commit,
+            "head_commit": head_commit,
+            "changed_ranges": [
+                {
+                    "path": "b.py",
+                    "start_line": 3,
+                    "end_line": 3,
+                    "old_start_line": 3,
+                    "old_end_line": 3,
+                }
+            ],
+        },
+    )
+
+    assert response.status_code == 200, response.text
+    result = response.json()
+    assert (result["base_report_id"], result["head_report_id"]) == (base_id, head_id)
+    assert (result["new_findings"], result["existing_findings"]) == (1, 0)
+    assert result["indeterminate_findings"] == 0
+    assert result["passed"] is False
+
+
+def test_diff_aware_context_uses_remote_tracking_base_branch(tmp_path, monkeypatch):
+    """The CLI resolves the target from origin when checkout has no local target branch."""
+
+    def git(*args: str) -> None:
+        subprocess.run(["git", *args], cwd=tmp_path, check=True, capture_output=True)
+
+    git("init", "-b", "main")
+    git("config", "user.name", "Test")
+    git("config", "user.email", "test@example.invalid")
+    source = tmp_path / "app.py"
+    source.write_text("first\n", encoding="utf-8")
+    git("add", ".")
+    git("commit", "-m", "base")
+    base_commit = subprocess.run(
+        ["git", "rev-parse", "HEAD"], cwd=tmp_path, check=True, capture_output=True, text=True
+    ).stdout.strip()
+    git("update-ref", "refs/remotes/origin/main", base_commit)
+    git("switch", "-c", "feature")
+    source.write_text("changed\n", encoding="utf-8")
+    git("commit", "-am", "change")
+    git("branch", "-D", "main")
+    monkeypatch.chdir(tmp_path)
+
+    base, head, ranges = ci_client.diff_aware_context("main")
+
+    assert base == base_commit
+    assert len(head) == 40
+    assert ranges[0]["path"] == "app.py"
+
+
+def test_diff_aware_context_rejects_missing_base_branch(tmp_path, monkeypatch):
+    """An unavailable target branch must not silently fall back to a fingerprint gate."""
+    subprocess.run(["git", "init"], cwd=tmp_path, check=True, capture_output=True)
+    monkeypatch.chdir(tmp_path)
+    with pytest.raises(ValueError, match="Cannot resolve base branch"):
+        ci_client.diff_aware_context("missing-target")
+
+
 def test_gate_blocks_then_passes_with_a_higher_threshold(controller, ci_token, monkeypatch, capsys):
     assert run(controller, monkeypatch, ["gate", "--project", "shop-api"], ci_token) == 1
     blocked = json.loads(capsys.readouterr().out)
@@ -524,6 +930,10 @@ def test_collect_sources_rejects_a_file(tmp_path):
             ("feat/x", "GITHUB_HEAD_REF"),
         ),
         ({"GITHUB_HEAD_REF": "", "GITHUB_REF": "refs/heads/main"}, ("main", "GITHUB_REF")),
+        (
+            {"CI_MERGE_REQUEST_SOURCE_BRANCH_NAME": "feature/gitlab"},
+            ("feature/gitlab", "CI_MERGE_REQUEST_SOURCE_BRANCH_NAME"),
+        ),
         ({"CI_COMMIT_BRANCH": "dev"}, ("dev", "CI_COMMIT_BRANCH")),
         # A tag names no branch
         ({"GITHUB_REF": "refs/tags/v1.0.0"}, None),
@@ -531,6 +941,22 @@ def test_collect_sources_rejects_a_file(tmp_path):
 )
 def test_detect_branch_reads_the_ci_variables(environ, expected):
     assert ci_client.detect_branch(environ) == expected
+
+
+@pytest.mark.parametrize(
+    ("environ", "expected"),
+    [
+        ({"GITHUB_BASE_REF": "main"}, ("main", "GITHUB_BASE_REF")),
+        (
+            {"CI_MERGE_REQUEST_TARGET_BRANCH_NAME": "develop"},
+            ("develop", "CI_MERGE_REQUEST_TARGET_BRANCH_NAME"),
+        ),
+        # A branch pipeline has no merge-request target.
+        ({"CI_COMMIT_BRANCH": "develop"}, None),
+    ],
+)
+def test_detect_base_branch_reads_the_ci_variables(environ, expected):
+    assert ci_client.detect_branch(environ, variables=ci_client.BASE_BRANCH_VARIABLES) == expected
 
 
 def git(root, *args: str) -> None:

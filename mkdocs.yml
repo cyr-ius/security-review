@@ -246,5 +246,6 @@ nav:
       - Writing a connector: contributing/connectors.md
       - IDE integration (proposal): contributing/ide-integration.md
       - Tests: contributing/tests.md
+      - New Code performance benchmarks: contributing/new-code-performance.md
       - Documentation: contributing/documentation.md
       - Checks, reviews and releases: contributing/checks-and-releases.md

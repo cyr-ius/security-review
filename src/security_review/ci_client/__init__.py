@@ -690,17 +690,21 @@ def _clean(value: object) -> str:
 
 
 def print_verdict(result: dict) -> None:
-    """Print the verdict of a scan or a gate: OK, or BLOCKED with the policy and each rule the
-    findings break (``violations``, given by the controller)."""
+    """Print a human-readable gate verdict and the violations of each evaluated scope."""
     if not result.get("blocked", not result.get("passed", True)):
         print("RESULT: OK")
         return
     policy = result.get("policy")
     by = f", policy {policy['name']}" if isinstance(policy, dict) and policy.get("name") else ""
     print(_clean(f"RESULT: BLOCKED ({result.get('blocking_findings')} finding(s){by})"))
-    for violation in result.get("violations") or []:
-        if isinstance(violation, dict):
-            print(_clean(f"  - {violation.get('message')}"))
+    scopes = [("New Code", result.get("violations") or [])]
+    if result.get("overall_evaluated"):
+        scopes.append(("Overall Code", result.get("overall_violations") or []))
+    for scope, violations in scopes:
+        for violation in violations:
+            if isinstance(violation, dict):
+                prefix = f"{scope}: " if result.get("overall_evaluated") else ""
+                print(_clean(f"  - {prefix}{violation.get('message')}"))
 
 
 def print_code_text(result: dict) -> None:
@@ -1233,8 +1237,20 @@ def _parser() -> argparse.ArgumentParser:
     )
     gate.add_argument(
         "--base-branch",
-        help="target branch of the pull request, with --new-only "
-        "(default: read from the CI/CD pull request variables)",
+        help="target branch of a pull request, or explicit reference branch with --branch-mode "
+        "(default: read from CI/CD pull-request variables for pull requests)",
+    )
+    gate.add_argument(
+        "--diff-aware",
+        action="store_true",
+        help="classify findings against exact whole-codebase snapshots and changed taint paths "
+        "(requires --new-only and complete base/head scan-codebase reports)",
+    )
+    gate.add_argument(
+        "--branch-mode",
+        action="store_true",
+        help="evaluate New Code since the previous commit and Overall Code on a standalone branch "
+        "(requires --new-only --diff-aware and a complete saved scan of the previous commit)",
     )
     exporter = commands.add_parser(
         "sarif", parents=[common], help="download the findings as a SARIF 2.1.0 log"
@@ -1404,6 +1420,120 @@ def _default_branch(args: argparse.Namespace) -> None:
             _clean(f"note: --branch not given, branch {detected[0]} read from {detected[1]}"),
             file=sys.stderr,
         )
+
+
+_HUNK_RE = re.compile(r"^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@")
+
+
+def diff_aware_context(base_branch: str) -> tuple[str, str, list[dict]]:
+    """Resolve the merge base and parse changed line ranges from a unified Git diff."""
+
+    def git(*args: str) -> str:
+        try:
+            result = subprocess.run(
+                ["git", *args],
+                check=True,
+                capture_output=True,
+                text=True,
+                encoding="utf-8",
+                errors="strict",
+                timeout=30,
+            )
+        except (OSError, subprocess.SubprocessError, UnicodeError) as exc:
+            raise ValueError(f"Cannot calculate the pull request diff with git: {exc}") from exc
+        return result.stdout.strip()
+
+    base_ref = base_branch
+    try:
+        git("rev-parse", "--verify", "--end-of-options", f"{base_ref}^{{commit}}")
+    except ValueError:
+        base_ref = f"refs/remotes/origin/{base_branch}"
+        try:
+            git("rev-parse", "--verify", "--end-of-options", f"{base_ref}^{{commit}}")
+        except ValueError:
+            try:
+                git("check-ref-format", "--branch", base_branch)
+                shallow = git("rev-parse", "--is-shallow-repository") == "true"
+                fetch_options = ["--no-tags", "--unshallow"] if shallow else ["--no-tags"]
+                git(
+                    "fetch",
+                    *fetch_options,
+                    "origin",
+                    f"+refs/heads/{base_branch}:{base_ref}",
+                )
+                git("rev-parse", "--verify", "--end-of-options", f"{base_ref}^{{commit}}")
+            except ValueError as exc:
+                raise ValueError(
+                    f"Cannot resolve base branch '{base_branch}'; fetch it from origin "
+                    "or use a checkout with complete history"
+                ) from exc
+
+    base_commit = git("merge-base", "HEAD", base_ref)
+    head_commit = git("rev-parse", "--verify", "HEAD")
+    patch = git(
+        "-c",
+        "core.quotePath=false",
+        "diff",
+        "--unified=0",
+        "--find-renames",
+        "--no-color",
+        "--no-ext-diff",
+        base_commit,
+        head_commit,
+    )
+    ranges: list[dict] = []
+    old_path: str | None = None
+    new_path: str | None = None
+    file_ranges: list[dict] = []
+
+    def flush() -> None:
+        if old_path is None and new_path is None:
+            return
+        path = new_path or old_path
+        if path is None:
+            return
+        if not file_ranges:
+            file_ranges.append(
+                {
+                    "path": path,
+                    "previous_path": old_path if old_path != new_path else None,
+                }
+            )
+        ranges.extend(file_ranges)
+
+    for line in patch.splitlines():
+        if line.startswith("diff --git "):
+            flush()
+            old_path = new_path = None
+            file_ranges = []
+        elif line.startswith("--- a/"):
+            old_path = line[6:].removesuffix("\t")
+        elif line == "--- /dev/null":
+            old_path = None
+        elif line.startswith("+++ b/"):
+            new_path = line[6:].removesuffix("\t")
+        elif line == "+++ /dev/null":
+            new_path = old_path
+        elif line.startswith("@@ "):
+            match = _HUNK_RE.match(line)
+            if match is None or new_path is None:
+                raise ValueError("Git returned an unsupported unified diff hunk")
+            old_start, old_count, new_start, new_count = match.groups()
+            old_size = int(old_count or "1")
+            new_size = int(new_count or "1")
+            item = {
+                "path": new_path,
+                "previous_path": old_path if old_path != new_path else None,
+            }
+            if new_size:
+                item["start_line"] = int(new_start)
+                item["end_line"] = int(new_start) + new_size - 1
+            if old_size:
+                item["old_start_line"] = int(old_start)
+                item["old_end_line"] = int(old_start) + old_size - 1
+            file_ranges.append(item)
+    flush()
+    return base_commit, head_commit, ranges
 
 
 def _gate_branches(args: argparse.Namespace) -> dict[str, str | bool]:
@@ -1633,14 +1763,58 @@ def main(argv: list[str] | None = None, fetch: Fetch | None = None) -> int:
             return _scan_deps(args, send)
         if args.command == "report":
             return _report(args, send)
+        gate_payload = None
         if args.command == "gate":
-            params: dict[str, str | int | bool | None] = {
-                "project": args.project,
-                "fail_on": args.fail_on,
-                "report_id": args.report_id,
-                **_review_params(args),
-                **_gate_branches(args),
-            }
+            branches = _gate_branches(args)
+            if args.branch_mode and not args.diff_aware:
+                raise ValueError("--branch-mode needs --diff-aware")
+            if args.branch_mode and not args.new_only:
+                raise ValueError("--branch-mode needs --new-only")
+            if args.diff_aware:
+                if args.require_review or args.review_branch or args.review_commits:
+                    raise ValueError("--diff-aware cannot be combined with --require-review")
+                if not args.new_only:
+                    raise ValueError("--diff-aware needs --new-only")
+                if args.branch_mode:
+                    if args.base_branch:
+                        base_branch = args.base_branch
+                        base_commit, head_commit, changed_ranges = diff_aware_context(base_branch)
+                    else:
+                        if branches.get("base_branch"):
+                            raise ValueError(
+                                "--branch-mode cannot infer a reference from pull-request "
+                                "variables; give --base-branch or run on a standalone branch"
+                            )
+                        branch = str(branches["branch"])
+                        base_commit, head_commit, changed_ranges = diff_aware_context("HEAD^")
+                        base_branch = branch
+                else:
+                    if not branches.get("base_branch"):
+                        raise ValueError(
+                            "--diff-aware needs a pull-request target; use --branch-mode "
+                            "for a standalone branch"
+                        )
+                    base_branch = str(branches["base_branch"])
+                    base_commit, head_commit, changed_ranges = diff_aware_context(base_branch)
+                gate_payload = {
+                    "project": args.project,
+                    "branch": branches["branch"],
+                    "base_branch": base_branch,
+                    "base_commit": base_commit,
+                    "head_commit": head_commit,
+                    "changed_ranges": changed_ranges,
+                    "fail_on": args.fail_on,
+                    "overall": bool(args.branch_mode),
+                }
+                params = {}
+            else:
+                params = {
+                    "project": args.project,
+                    "fail_on": args.fail_on,
+                    "report_id": args.report_id,
+                    **_review_params(args),
+                    **branches,
+                }
         elif args.command == "sarif":
             params = {
                 "project": args.project,
@@ -1654,7 +1828,8 @@ def main(argv: list[str] | None = None, fetch: Fetch | None = None) -> int:
                 "granularity": args.granularity,
                 "format": args.format,
             }
-        _, body = call(args.url, args.command, params, token, fetch, args.allow_http)
+        route = "gate/new-code" if gate_payload is not None else args.command
+        _, body = call(args.url, route, params, token, fetch, args.allow_http, payload=gate_payload)
         if args.command == "gate":
             result = _json(body, "gate")
             if not isinstance(result.get("passed"), bool):

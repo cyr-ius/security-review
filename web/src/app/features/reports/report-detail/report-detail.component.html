@@ -386,6 +386,67 @@
     </div>
   }
 
+  @if (newCodeEvaluation.value(); as evaluation) {
+    <section class="card mb-4" aria-labelledby="new-code-heading">
+      <div class="card-header d-flex flex-wrap align-items-center gap-2">
+        <h2 id="new-code-heading" class="h6 mb-0 me-auto">{{ 'report.newCode.title' | t }}</h2>
+        @if (evaluation.passed) {
+          <span class="badge text-bg-success">{{ 'report.newCode.passed' | t }}</span>
+        } @else {
+          <span class="badge text-bg-danger">
+            {{ 'report.newCode.blocked' | t: { count: evaluation.blocking_findings } }}
+          </span>
+        }
+      </div>
+      <div class="card-body">
+        <div class="d-flex flex-wrap gap-2 mb-3">
+          <span class="badge text-bg-danger">
+            {{ 'report.newCode.new' | t }}: {{ evaluation.new_findings }}
+          </span>
+          <span class="badge text-bg-secondary">
+            {{ 'report.newCode.existing' | t }}: {{ evaluation.existing_findings }}
+          </span>
+          <span class="badge text-bg-warning">
+            {{ 'report.newCode.indeterminate' | t }}: {{ evaluation.indeterminate_findings }}
+          </span>
+        </div>
+        <p class="small text-body-secondary mb-2">
+          {{ 'report.newCode.comparison' | t }}
+          <code>{{ evaluation.base_commit }}</code> → <code>{{ evaluation.head_commit }}</code>
+        </p>
+        @if (!evaluation.base_complete || !evaluation.head_complete) {
+          <p class="alert alert-warning py-2 mb-2">{{ 'report.newCode.incomplete' | t }}</p>
+        }
+        @if (evaluation.violations.length) {
+          <details class="mb-2">
+            <summary>{{ 'report.newCode.violations' | t }}</summary>
+            <pre class="small mt-2 mb-0">{{ evaluation.violations | json }}</pre>
+          </details>
+        }
+        @if (evaluation.changed_ranges.length) {
+          <details>
+            <summary>
+              {{ 'report.newCode.changedRanges' | t }} ({{ evaluation.changed_ranges.length }})
+            </summary>
+            <ul class="small mt-2 mb-0">
+              @for (change of evaluation.changed_ranges; track $index) {
+                <li>
+                  @if (change.previous_path) {
+                    <code>{{ change.previous_path }} → </code>
+                  }
+                  <code>{{ change.path }}</code>
+                  @if (change.start_line !== null && change.end_line !== null) {
+                    <span>:{{ change.start_line }}–{{ change.end_line }}</span>
+                  }
+                </li>
+              }
+            </ul>
+          </details>
+        }
+      </div>
+    </section>
+  }
+
   <app-table-controls
     idPrefix="report-findings"
     [search]="searchInput()"
@@ -411,6 +472,27 @@
 
   <!-- Each finding is its own card; the advisories of one vulnerable package are grouped -->
   <ng-template #card let-finding>
+    @if (classificationOf(finding.id); as classification) {
+      <div class="mb-2 small">
+        <span class="badge {{ newCodeBadgeClass(classification.classification) }}">
+          {{ classificationLabel(classification.classification) | t }}
+        </span>
+        <span class="ms-2 text-body-secondary">{{ classification.reason }}</span>
+        @if (classification.analysis_evidence?.trace?.length) {
+          <details class="mt-1">
+            <summary>{{ 'report.newCode.taintPath' | t }}</summary>
+            <ol class="mb-1 mt-1">
+              @for (location of classification.analysis_evidence?.trace ?? []; track $index) {
+                <li>
+                  <span class="text-body-secondary">{{ location.role }}</span>
+                  <code class="ms-1">{{ location.path }}:{{ location.line }}</code>
+                </li>
+              }
+            </ol>
+          </details>
+        }
+      </div>
+    }
     <app-finding-card
       [finding]="finding"
       [canTriage]="auth.canTriage()"
@@ -462,7 +544,10 @@
         <p class="text-body-secondary text-center my-4">
           <i class="bi bi-check2-circle" aria-hidden="true"></i>
           {{
-            (severityFilter().length || statusFilter().length || searchInput().trim()
+            (severityFilter().length ||
+            statusFilter().length ||
+            newCodeFilter().length ||
+            searchInput().trim()
               ? 'report.noneFiltered'
               : 'report.none'
             ) | t
