@@ -204,7 +204,9 @@ security-review-ci scan-deps package-lock.json requirements.txt \
   decide instead (`|| [ $? -eq 1 ]`): it blocks only on the advisories the change brings (added
   dependency, new version), comparing the saved scans of both commits. A saved report keeps the
   resolved version of every component for that comparison (`SECREVIEW_MAX_DEPENDENCY_INVENTORY`);
-  `--skip-if-saved` does not scan again a commit already saved on the branch.
+  `--skip-if-saved` does not scan again a commit already saved on the branch, and `--with-base`
+  first saves the scan the gate compares with
+  ([when it is missing](../../advanced/architecture/ci.md#first-run-and-missing-base)).
 - With `--save`, the user of a personal `ci` token is the author of the report, else
   `--author` stores the username of the developer with it (see
   [author of a report](../../reference/prompts-tools.md#author-of-a-report)), `--repository`,

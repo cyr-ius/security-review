@@ -43,10 +43,12 @@ import shlex
 import ssl
 import subprocess
 import sys
+import tempfile
 import time
 import urllib.error
 import urllib.request
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Iterator, Mapping, Sequence
+from contextlib import contextmanager
 from pathlib import Path, PurePosixPath
 from typing import TextIO
 from urllib.parse import urlencode, urlsplit
@@ -1255,6 +1257,18 @@ def _add_report_options(parser: argparse.ArgumentParser) -> None:
     )
     parser.add_argument("--commit", help="commit stored with the report")
     parser.add_argument(
+        "--with-base",
+        action="store_true",
+        help="with --save and --commit, first scan the commit the diff-aware gate compares HEAD "
+        "with, when the controller has no saved scan of it (first run of a project, cancelled "
+        "job): checked out in a temporary git worktree",
+    )
+    parser.add_argument(
+        "--base-branch",
+        help="with --with-base, target branch of the pull request (default: read from CI/CD "
+        "pull-request variables; without one, the commit before the push, else HEAD^)",
+    )
+    parser.add_argument(
         "--author",
         help="username of the developer, stored with the report (with --save); not needed "
         "with a personal ci token, whose user is the author",
@@ -1795,31 +1809,35 @@ def push_base_commit() -> str | None:
 MAX_BASE_CANDIDATES = 200
 
 
-def diff_aware_context(
-    base_branch: str, choose_base: Callable[[list[str]], str | None] | None = None
-) -> tuple[str, str, list[dict]]:
-    """Resolve the merge base and parse changed line ranges from a unified Git diff.
+def _git_checked(*args: str, timeout: int = 30) -> str:
+    """Output of a git command of the current repository.
 
-    ``choose_base`` receives the first-parent ancestors of the merge base, nearest first, and
-    returns the one whose scan the controller has: the diff then starts from it, so that a pull
-    request whose exact merge base was never scanned is still judged.
+    Raises:
+        ValueError: If git is unusable, fails or answers something else than UTF-8.
     """
+    try:
+        result = subprocess.run(
+            ["git", *args],
+            check=True,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="strict",
+            timeout=timeout,
+        )
+    except (OSError, subprocess.SubprocessError, UnicodeError) as exc:
+        raise ValueError(f"Cannot read the commits to compare with git: {exc}") from exc
+    return result.stdout.strip()
 
-    def git(*args: str) -> str:
-        try:
-            result = subprocess.run(
-                ["git", *args],
-                check=True,
-                capture_output=True,
-                text=True,
-                encoding="utf-8",
-                errors="strict",
-                timeout=30,
-            )
-        except (OSError, subprocess.SubprocessError, UnicodeError) as exc:
-            raise ValueError(f"Cannot calculate the pull request diff with git: {exc}") from exc
-        return result.stdout.strip()
 
+def _merge_base(base_branch: str) -> str:
+    """Merge base of HEAD and ``base_branch`` (a local reference, else the branch of origin,
+    fetched when the checkout lacks it).
+
+    Raises:
+        ValueError: If the branch cannot be resolved or shares no history with HEAD.
+    """
+    git = _git_checked
     base_ref = base_branch
     try:
         git("rev-parse", "--verify", "--end-of-options", f"{base_ref}^{{commit}}")
@@ -1844,13 +1862,30 @@ def diff_aware_context(
                     f"Cannot resolve base branch '{base_branch}'; fetch it from origin "
                     "or use a checkout with complete history"
                 ) from exc
+    return git("merge-base", "HEAD", base_ref)
 
-    base_commit = git("merge-base", "HEAD", base_ref)
+
+def _base_candidates(base_commit: str) -> list[str]:
+    """The merge base and its first-parent ancestors, nearest first."""
+    return _git_checked(
+        "rev-list", "--first-parent", f"--max-count={MAX_BASE_CANDIDATES}", base_commit
+    ).split()
+
+
+def diff_aware_context(
+    base_branch: str, choose_base: Callable[[list[str]], str | None] | None = None
+) -> tuple[str, str, list[dict]]:
+    """Resolve the merge base and parse changed line ranges from a unified Git diff.
+
+    ``choose_base`` receives the first-parent ancestors of the merge base, nearest first, and
+    returns the one whose scan the controller has: the diff then starts from it, so that a pull
+    request whose exact merge base was never scanned is still judged.
+    """
+    git = _git_checked
+    base_commit = _merge_base(base_branch)
     head_commit = git("rev-parse", "--verify", "HEAD")
     if choose_base is not None:
-        candidates = git(
-            "rev-list", "--first-parent", f"--max-count={MAX_BASE_CANDIDATES}", base_commit
-        ).split()
+        candidates = _base_candidates(base_commit)
         chosen = choose_base(candidates)
         if chosen and chosen in candidates and chosen != base_commit:
             print(
@@ -2018,26 +2053,142 @@ def _print_skipped(args: argparse.Namespace, found: dict) -> None:
     )
 
 
-def _scan_code(args: argparse.Namespace, send: Callable[[str, dict], bytes]) -> int:
-    """Run ``scan-codebase``: read the files, scan them on the controller, print the result."""
-    found = _saved_scan(args, send, "code")
-    saved_excludes = found.get("excludes") if found else None
-    if (
-        found
-        and isinstance(saved_excludes, list)
-        and saved_excludes != normalized_excludes(args.exclude)
-    ):
-        # The gate does not compare snapshots scanned with different exclusions
+def _baseline(args: argparse.Namespace) -> tuple[str, list[str]] | None:
+    """The branch and the commits the diff-aware gate may compare HEAD with, best one first: the
+    merge base with the target of the pull request and its ancestors, else the commit before the
+    push (or HEAD^). None when HEAD has no earlier commit in the checkout."""
+    target = (args.base_branch or "").strip()
+    if not target:
+        detected = detect_branch(variables=BASE_BRANCH_VARIABLES)
+        target = detected[0] if detected else ""
+    if target and target != args.branch:
+        return target, _base_candidates(_merge_base(target))
+    commit = push_base_commit() or _git_output(
+        Path("."), "rev-parse", "--verify", "--quiet", "HEAD^"
+    )
+    return (args.branch, [commit.strip()]) if commit else None
+
+
+@contextmanager
+def _checked_out(commit: str) -> Iterator[Path]:
+    """A clean checkout of ``commit`` in a temporary detached worktree, without running the
+    hooks of the repository, removed on exit."""
+    with tempfile.TemporaryDirectory(prefix="secreview-") as folder:
+        tree = Path(folder).resolve() / "base"
+        try:
+            _git_checked(
+                *_GIT_SAFE_OPTIONS,
+                "-c",
+                f"core.hooksPath={os.devnull}",
+                "worktree",
+                "add",
+                "--quiet",
+                "--detach",
+                str(tree),
+                commit,
+                timeout=300,
+            )
+            yield tree
+        finally:
+            _git_output(Path("."), "worktree", "remove", "--force", str(tree))
+
+
+def _base_payload(args: argparse.Namespace, scan: str, tree: Path) -> dict | None:
+    """Scan request of the baseline: the same path or files, with the same options, in the
+    checkout ``tree`` (None: it has no dependency file)."""
+    top = Path(_git_checked("rev-parse", "--show-toplevel")).resolve()
+
+    def in_tree(name: str) -> Path:
+        path = Path(name).resolve()
+        if not path.is_relative_to(top):
+            raise ValueError(f"--with-base needs a path of the current git repository: {name}")
+        return tree / path.relative_to(top)
+
+    if scan == "code":
+        args.path, root = str(in_tree(args.path)), args.path
+        if not Path(args.path).is_dir():
+            raise ValueError(f"--with-base: {root} does not exist in the commit to compare with")
+        return _code_payload(args) | {"root": root}
+    targets = [
+        path
+        for path in map(in_tree, args.files)
+        # Never outside the checkout, through a directory that was a link in this commit
+        if path.exists() and path.resolve().is_relative_to(tree)
+        if not path.is_dir() or find_dependency_files(path, args.exclude)
+    ]
+    if not targets:
+        return None
+    return _deps_payload(args, read_dependency_files([str(t) for t in targets], args.exclude))
+
+
+def _scan_base(args: argparse.Namespace, send: Callable[[str, dict], bytes], scan: str) -> None:
+    """With --with-base, save the ``scan`` (code, deps) of the commit the diff-aware gate
+    compares HEAD with, unless the controller already has one it can use. Its findings never
+    change the exit code: they are the backlog.
+
+    Raises:
+        ValueError: If the options do not go together, or the base cannot be scanned.
+    """
+    if not args.with_base:
+        if args.base_branch:
+            raise ValueError("--base-branch needs --with-base")
+        return
+    if not args.save or not args.commit or args.no_git:
+        raise ValueError("--with-base needs --save, --commit and git (no --no-git)")
+    baseline = _baseline(args)
+    if baseline is None:
         print(
-            _clean(
-                f"note: the saved scan of {args.commit[:12]} (report "
-                f"#{found.get('report_id')}) excluded other paths: scanned again"
-            ),
+            "note: no commit before HEAD in the checkout (first commit, or shallow clone): "
+            "no base to scan",
             file=sys.stderr,
         )
-    elif found:
-        _print_skipped(args, found)
-        return EXIT_PASSED
+        return
+    branch, candidates = baseline
+
+    def saved(commits: list[str], scans: list[str]) -> tuple[str | None, bool]:
+        """The nearest commit with these saved scans, and whether the gate can compare it."""
+        found = find_saved_scan(send, args.project, branch, commits, scans)
+        if not found or found["commit"] not in commits:
+            return None, False
+        excludes = found.get("excludes")
+        same = not isinstance(excludes, list) or excludes == normalized_excludes(args.exclude)
+        return found["commit"], scan == "deps" or same
+
+    # The gate compares with a commit that has both scans when the checkout has dependencies
+    both = scan == "deps" or bool(find_dependency_files("."))
+    commit, usable = saved(candidates, ["code", "deps"] if both else ["code"])
+    if commit is None:
+        commit = candidates[0]
+        usable = both and saved([commit], [scan])[1]
+    if usable:
+        return
+    options = {"branch": branch, "commit": commit, "author": None, "format": "text"}
+    with _checked_out(commit) as tree:
+        payload = _base_payload(argparse.Namespace(**vars(args) | options), scan, tree)
+        if payload is None:
+            print(
+                _clean(f"note: no dependency file in {commit[:12]}: its dependencies have no scan"),
+                file=sys.stderr,
+            )
+            return
+        result = _json(send(f"scan/{scan}", payload), f"scan/{scan}")
+    report = result.get("saved_report")
+    if not isinstance(report, dict):
+        raise ValueError(f"Unexpected answer of scan/{scan}: no 'saved_report' field")
+    print(
+        _clean(
+            f"note: {commit[:12]} of {branch} had no scan to compare with: saved as report "
+            f"#{report.get('report_id')}"
+        ),
+        file=sys.stderr,
+    )
+    if branch == args.branch:
+        # HEAD must stay the latest scan of its branch
+        args.skip_if_saved = False
+
+
+def _code_payload(args: argparse.Namespace) -> dict:
+    """Read the files of ``scan-codebase`` and build its request."""
     sources = collect_sources(args.path, args.exclude, args.max_file_bytes, not args.no_git)
     snapshot: dict[str, object] = {}
     if args.save and args.commit and sources["listing"] == "git":
@@ -2056,7 +2207,7 @@ def _scan_code(args: argparse.Namespace, send: Callable[[str, dict], bytes]) -> 
     if args.save and len(args.exclude) <= MAX_RECORDED_EXCLUDES:
         # Beyond the bound of the controller, the globs are not recorded (as an older client)
         snapshot["excludes"] = args.exclude
-    payload = (
+    return (
         _report_fields(args)
         | snapshot
         | {
@@ -2069,7 +2220,30 @@ def _scan_code(args: argparse.Namespace, send: Callable[[str, dict], bytes]) -> 
             "sarif": args.format == "sarif",
         }
     )
-    result = _json(send("scan/code", payload), "scan/code")
+
+
+def _scan_code(args: argparse.Namespace, send: Callable[[str, dict], bytes]) -> int:
+    """Run ``scan-codebase``: read the files, scan them on the controller, print the result."""
+    _scan_base(args, send, "code")
+    found = _saved_scan(args, send, "code")
+    saved_excludes = found.get("excludes") if found else None
+    if (
+        found
+        and isinstance(saved_excludes, list)
+        and saved_excludes != normalized_excludes(args.exclude)
+    ):
+        # The gate does not compare snapshots scanned with different exclusions
+        print(
+            _clean(
+                f"note: the saved scan of {args.commit[:12]} (report "
+                f"#{found.get('report_id')}) excluded other paths: scanned again"
+            ),
+            file=sys.stderr,
+        )
+    elif found:
+        _print_skipped(args, found)
+        return EXIT_PASSED
+    result = _json(send("scan/code", _code_payload(args)), "scan/code")
     if not isinstance(result.get("blocked"), bool):
         raise ValueError("Unexpected answer of scan/code: no 'blocked' field")
     code = EXIT_BLOCKED if result["blocked"] else EXIT_PASSED
@@ -2093,18 +2267,20 @@ def _scan_code(args: argparse.Namespace, send: Callable[[str, dict], bytes]) -> 
     return code
 
 
+def _deps_payload(args: argparse.Namespace, files: list[dict]) -> dict:
+    """Build the request of ``scan-deps``."""
+    return _report_fields(args) | {"files": files, "require_database": args.require_database}
+
+
 def _scan_deps(args: argparse.Namespace, send: Callable[[str, dict], bytes]) -> int:
     """Run ``scan-deps``: read the files, scan them on the controller, print the result."""
+    _scan_base(args, send, "deps")
     found = _saved_scan(args, send, "deps")
     if found:
         _print_skipped(args, found)
         return EXIT_PASSED
     files = read_dependency_files(args.files, args.exclude, not args.no_git)
-    payload = _report_fields(args) | {
-        "files": files,
-        "require_database": args.require_database,
-    }
-    result = _json(send("scan/deps", payload), "scan/deps")
+    result = _json(send("scan/deps", _deps_payload(args, files)), "scan/deps")
     if not isinstance(result.get("blocked"), bool) or not isinstance(result.get("files"), list):
         raise ValueError("Unexpected answer of scan/deps: no 'blocked' or 'files' field")
     warn_unchecked(result["files"])

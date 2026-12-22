@@ -112,6 +112,32 @@ Les sessions web et les jetons `api` (dans les projets qu'ils lisent) et les jet
 peuvent aussi appeler les routes du gate, du SARIF et de la tendance ; les jetons `mcp`, non, personnels compris. Les scans, qui enregistrent
 des rapports, demandent un jeton `ci` ou `admin` (`403` sinon, sessions web comprises).
 
+## Initialiser un projet
+
+Les exemples plus bas font tourner le pipeline ; préparez chaque projet une fois avant sa première
+exécution :
+
+1. **Jeton** : créez un [jeton `ci`](#jeton-ci-et-projets-visibles) autorisé sur ce seul projet.
+   Cela crée aussi le projet s'il n'existe pas. Donnez-lui le nom du dépôt, sinon chaque commande a
+   besoin de `--project`.
+2. **Variables CI/CD** : rangez le jeton dans un secret de la plateforme (`SECREVIEW_CI_TOKEN`) et
+   renseignez `SECREVIEW_CONTROLLER_URL`.
+3. **Pipeline** : copiez l'[exemple de votre plateforme](#exemples-par-plateforme) et adaptez la
+   version du client, la branche principale, les fichiers de dépendances et les options `--exclude`.
+4. **Gate obligatoire** : quand un push sur la branche principale est passé, rendez le job
+   obligatoire sur les pull requests.
+
+Une fois pour tout le serveur Controller, un administrateur importe aussi la
+[base de vulnérabilités](../../review/analysis/dependencies.md#base-de-vulnerabilites-hors-ligne-format-osv)
+(sans elle, `--require-database` arrête le job avec le code `2`) et définit la
+[politique de sécurité](../../review/policies.md), qui décide de ce qui bloque.
+
+La gate New Code compare chaque modification avec un scan antérieur, qu'un nouveau projet n'a pas.
+Rien à lancer à la main : l'option `--with-base` des scans, présente dans tous les exemples,
+enregistre d'abord le scan manquant ([première exécution et base manquante](#premiere-execution-et-base-manquante)).
+Les findings déjà présents dans le code forment alors l'existant : ils s'affichent dans l'interface
+web, où vous pouvez les trier, et ne bloquent pas les modifications suivantes.
+
 ## Pipeline type
 
 Avec de nombreux développeurs et un existant, jugez chaque modification sur le code qu'elle
@@ -124,10 +150,10 @@ et un checkout avec tout l'historique (GitHub Actions : `fetch-depth: 0` ; GitLa
 
 ```bash
 COMMIT="$(git rev-parse HEAD)"
-security-review-ci scan-codebase . --save --skip-if-saved \
+security-review-ci scan-codebase . --save --skip-if-saved --with-base \
     --commit "$COMMIT" || [ $? -eq 1 ]
-security-review-ci scan-deps uv.lock package-lock.json --save --skip-if-saved --require-database \
-    --commit "$COMMIT" || [ $? -eq 1 ]
+security-review-ci scan-deps uv.lock package-lock.json --save --skip-if-saved --with-base \
+    --require-database --commit "$COMMIT" || [ $? -eq 1 ]
 security-review-ci sarif -o security.sarif
 security-review-ci gate --new-only --diff-aware
 ```
@@ -183,30 +209,31 @@ Ne donnez `--project` que si le projet du serveur Controller ne porte pas le nom
 | Dépendance vulnérable apportée par la modification (dépendance ajoutée, nouvelle version touchée par un avis) | `gate --diff-aware` : la dimension `dependencies` de la politique de sécurité, ou `--fail-on` ajouté à celle-ci |
 | Avis publié depuis contre une dépendance inchangée, ou touchant encore une dépendance mise à jour | Rien par défaut, comme l'existant ; `--overall` le juge avec la politique (`max_age_days`) |
 | Scan de code ou de dépendances absent ou incomplet, fichier du diff ignoré ou non vérifié par le scan | La gate bloque (échec fermé) |
-| Revue de l'agent absente | `--require-review`, avec la [gate de tout le projet](#premier-pipeline-tout-le-projet) uniquement : il ne se combine pas encore avec `--diff-aware` |
+| Revue de l'agent absente | `--require-review`, avec la [gate de tout le projet](#gate-de-tout-le-projet) uniquement : il ne se combine pas encore avec `--diff-aware` |
 
 ### Mise en place et limites
 
-- Les pull requests ont besoin d'un scan de la branche cible : lancez le job de push sur la
-  branche principale avant de rendre obligatoire la gate des pull requests. Le premier job de
-  push bloque lui-même, son commit précédent n'ayant pas de scan ; les suivants passent.
+- Le premier job d'un projet scanne deux commits, celui d'avant la modification et `HEAD` ; les
+  suivants ne scannent que `HEAD` ([première exécution et base manquante](#premiere-execution-et-base-manquante)).
 - Sur un push, le mode branche compare avec le commit qu'avait la branche avant le push, sans
   repli. GitHub et GitLab le donnent (événement de push, `CI_COMMIT_BEFORE_SHA`) : un push de
   plusieurs commits (fusion par rebase, push direct) est alors jugé d'un bloc. Les autres
   plateformes comparent avec `HEAD^` : un push d'un seul commit (commit de fusion ou squash d'une
-  pull request) le garde scanné, pas un push de plusieurs commits. Un job annulé, ou un clone
-  superficiel auquel manque le commit d'avant le push (la gate se rabat alors sur `HEAD^`),
-  laisse aussi la référence sans scan, et la gate bloque : passez `--base-commit`, ou une
-  `--new-code-period`, qui se replie sur l'ancêtre scanné le plus proche.
-- Réservez le job de push à la branche principale et aux branches de release : le premier push
-  d'une branche de fonctionnalité n'a pas de commit précédent scanné sur cette branche.
+  pull request) le garde scanné, pas un push de plusieurs commits. Un job annulé
+  laisse aussi la référence sans scan : `--with-base` enregistre celui qui manque dans tous ces cas.
+  Sans cette option, la gate bloque ; passez `--base-commit`, ou une `--new-code-period`, qui se
+  replie sur l'ancêtre scanné le plus proche.
+- Un clone superficiel peut ne pas avoir le commit d'avant le push : la gate et `--with-base`
+  utilisent alors `HEAD^`, et sans aucun commit antérieur il n'y a rien à comparer. Faites un
+  checkout avec tout l'historique.
 - La gate a besoin de `git` dans l'image du job, et peut récupérer la branche cible depuis
   `origin` quand le checkout ne l'a pas.
 
-### Premier pipeline : tout le projet
+### Gate de tout le projet
 
-Pour un premier essai, un job sans l'historique Git ou une gate avec `--require-review`, la gate
-juge tous les findings ouverts du projet :
+Cette gate juge tous les findings ouverts du projet, existant compris. Utilisez-la pour un job sans
+l'historique Git, avec `--require-review`, ou pour un projet dont l'existant doit aussi bloquer ;
+elle n'est pas nécessaire pour [initialiser un projet](#initialiser-un-projet) :
 
 ```bash
 security-review-ci scan-codebase . --save --branch "$BRANCH" --commit "$COMMIT" || [ $? -eq 1 ]
@@ -224,16 +251,18 @@ findings qu'apporte la pull request, comparés par empreinte
 ([nouveaux findings seulement](../../review/gate.md#juger-une-pull-request-nouveaux-findings-seulement)),
 et `--require-review` la fait aussi échouer sans
 [revue de l'agent](../../review/gate.md#exiger-une-revue-de-lagent) sur la modification. Sans
-`|| [ $? -eq 1 ]`, les scans bloquent d'eux-mêmes, ce qui suffit pour un premier essai.
+`|| [ $? -eq 1 ]`, les scans bloquent d'eux-mêmes.
 
 ### Gate New Code tenant compte du diff
 
-Le mode facultatif `gate --new-only --diff-aware` classe les findings de code à partir du chemin
-de taint OpenGrep et des lignes modifiées entre le merge-base et le commit extrait. Contrairement
-au mode historique `--new-only`, qui compare les empreintes, il exige des **scans de code complets
-et enregistrés pour ces deux commits exacts**. Un scan de la dernière tête de la branche cible ne
-remplace pas celui du merge-base lorsque cette tête est plus récente que le point de divergence de
-la pull request.
+La gate New Code (`gate --new-only --diff-aware`) ne juge que ce qu'apporte une modification. Elle
+compare deux scans enregistrés, celui du merge-base (le point où la pull request a divergé de la
+branche cible) et celui du commit extrait, et classe chaque finding de code comme nouveau,
+existant ou indéterminé, d'après les lignes modifiées et le chemin de taint OpenGrep. Les
+[dépendances](#dependances-dans-la-gate-new-code) sont aussi comparées, d'après leurs versions.
+
+Les deux scans doivent être complets et porter chacun sur le commit exact : un scan de la dernière
+tête de la branche cible ne remplace pas celui du merge-base quand cette branche a avancé depuis.
 
 Si le merge-base lui-même n'a pas de scan enregistré, la gate envoie ses 200 premiers ancêtres
 (premier parent) au serveur Controller (`POST /api/v1/ci/gate/new-code/base`) et compare avec le
@@ -244,6 +273,26 @@ que la gate peut juger plus de findings nouveaux, jamais moins. Enregistrer un s
 commit de la branche cible l'évite :
 `scan-codebase --save --skip-if-saved` avec un SHA complet dans `--commit` sort avec le code `0`
 sans scanner quand le serveur Controller a déjà un scan enregistré de ce commit sur la branche.
+
+#### Première exécution et base manquante
+
+Avec `--with-base` (et `--save --commit`), `scan-codebase` et `scan-deps` cherchent le commit avec
+lequel la gate compare `HEAD` : le merge-base avec la cible de la pull request ou son ancêtre scanné
+le plus proche, sinon le commit d'avant le push, sinon `HEAD^`. Si le serveur Controller n'en a pas
+de scan utilisable, le client extrait ce commit dans un worktree git temporaire, le scanne avec les
+mêmes options et l'enregistre sur sa branche **avant** le scan de `HEAD`. Il le dit sur stderr
+(`note: <sha> of <branch> had no scan to compare with: saved as report #N`). La gate elle-même n'est
+jamais sautée, et les findings de la base ne changent jamais le code de sortie du scan.
+
+- La branche cible est lue dans les variables CI/CD, ou donnée avec `--base-branch` (CircleCI) :
+  donnez la même à la gate. L'option ne suit pas les `--base-commit` et `--new-code-period` de la
+  gate.
+- Une base scannée avec d'autres options `--exclude` est scannée de nouveau.
+- Le tout premier commit d'un dépôt n'a pas de base. Une base sans aucun fichier de dépendances n'a
+  pas non plus de scan de dépendances : la gate bloque la modification qui ajoute le premier
+  manifeste, sauf avec `--no-dependencies` pour cette modification.
+- Si la branche principale n'a jamais été scannée, le job d'une pull request y enregistre un commit
+  plus ancien : le push suivant sur la branche principale met ses findings à jour.
 
 #### Snapshots exacts
 
@@ -310,7 +359,8 @@ cible depuis une référence locale ou `origin`, et la récupère si nécessaire
 disposer d'un checkout Git et d'un accès au remote `origin`. `--diff-aware` exige `--new-only`
 et une branche cible (détectée dans les variables de pull request ou donnée avec
 `--base-branch`), et ne peut pas encore être combiné avec `--require-review`. Sans
-`--diff-aware`, le comportement historique de `--new-only` par empreintes reste inchangé.
+`--diff-aware`, `--new-only` compare seulement les empreintes des findings, sans tenir compte du
+diff ([nouveaux findings seulement](../../review/gate.md#juger-une-pull-request-nouveaux-findings-seulement)).
 
 ### Dépendances dans la gate New Code
 
@@ -357,8 +407,9 @@ alors que le code et prévient sur stderr (`warning: the controller does not com
 
 ### Branche autonome : New Code et Overall Code
 
-Dans le pipeline d'une branche autonome, enregistrez un scan complet pour chaque commit, puis
-exécutez :
+Dans le pipeline d'une branche autonome, enregistrez un scan complet du code pour chaque
+commit, ainsi qu'un scan des dépendances si le checkout contient un manifeste, un lockfile ou un
+SBOM ([dépendances](#dependances-dans-la-gate-new-code)), puis exécutez :
 
 ```bash
 security-review-ci gate --new-only --diff-aware
@@ -379,7 +430,8 @@ doit conserver tout l'historique (GitHub Actions : `fetch-depth: 0` ; GitLab CI 
 
 - `--base-branch main` : une branche de référence explicite ;
 - `--base-commit <sha>` : un commit donné (SHA complet), par exemple celui que le remote a déjà
-  dans un hook pre-push ; il doit avoir un scan complet enregistré ;
+  dans un hook pre-push ; il doit avoir les mêmes scans enregistrés, code et
+  dépendances ;
 - `--new-code-period previous-version` ou `days:N` : le dernier tag de version avant `HEAD`, ou
   la branche telle qu'elle était il y a `N` jours (le checkout doit avoir les tags et l'historique
   de la période) ; son ancêtre scanné le plus proche est utilisé s'il n'a pas de scan enregistré.
@@ -438,6 +490,7 @@ serveur Controller [normalise le nom](../../usage/projects.md) comme pour tout c
 
 Chaque exemple range le jeton dans un secret de la plateforme, jamais dans le fichier, et lance le
 [pipeline type](#pipeline-type) sur les pull requests et sur les pushs de la branche principale.
+[Initialisez d'abord le projet](#initialiser-un-projet).
 
 === "GitHub Actions"
 
@@ -467,10 +520,10 @@ Chaque exemple range le jeton dans un secret de la plateforme, jamais dans le fi
           - run: pip install security-review-ci==X.Y.Z
           - run: |
               COMMIT="$(git rev-parse HEAD)"
-              security-review-ci scan-codebase . --save --skip-if-saved \
+              security-review-ci scan-codebase . --save --skip-if-saved --with-base \
                 --commit "$COMMIT" || [ $? -eq 1 ]
-              security-review-ci scan-deps uv.lock --save --skip-if-saved --require-database \
-                --commit "$COMMIT" || [ $? -eq 1 ]
+              security-review-ci scan-deps uv.lock --save --skip-if-saved --with-base \
+                --require-database --commit "$COMMIT" || [ $? -eq 1 ]
               security-review-ci sarif -o security.sarif
           - uses: github/codeql-action/upload-sarif@v4
             with:
@@ -507,10 +560,10 @@ Chaque exemple range le jeton dans un secret de la plateforme, jamais dans le fi
         - apt-get update && apt-get install -y --no-install-recommends git
         - pip install security-review-ci==X.Y.Z
         - COMMIT="$(git rev-parse HEAD)"
-        - security-review-ci scan-codebase . --save --skip-if-saved
+        - security-review-ci scan-codebase . --save --skip-if-saved --with-base
             --commit "$COMMIT" --format gitlab -o gl-code-quality-report.json || [ $? -eq 1 ]
-        - security-review-ci scan-deps uv.lock --save --skip-if-saved --require-database
-            --commit "$COMMIT" || [ $? -eq 1 ]
+        - security-review-ci scan-deps uv.lock --save --skip-if-saved --with-base
+            --require-database --commit "$COMMIT" || [ $? -eq 1 ]
         - security-review-ci sarif -o security.sarif
         - security-review-ci gate --new-only --diff-aware
       artifacts:
@@ -543,10 +596,10 @@ Chaque exemple range le jeton dans un secret de la plateforme, jamais dans le fi
             withCredentials([string(credentialsId: 'secreview-ci', variable: 'SECREVIEW_CI_TOKEN')]) {
               sh '''
                 COMMIT="$(git rev-parse HEAD)"
-                security-review-ci scan-codebase . --save --skip-if-saved \
+                security-review-ci scan-codebase . --save --skip-if-saved --with-base \
                   --commit "$COMMIT" || [ $? -eq 1 ]
-                security-review-ci scan-deps uv.lock --save --skip-if-saved --require-database \
-                  --commit "$COMMIT" || [ $? -eq 1 ]
+                security-review-ci scan-deps uv.lock --save --skip-if-saved --with-base \
+                  --require-database --commit "$COMMIT" || [ $? -eq 1 ]
                 security-review-ci sarif -o security.sarif
                 security-review-ci gate --new-only --diff-aware
               '''
@@ -587,10 +640,10 @@ Chaque exemple range le jeton dans un secret de la plateforme, jamais dans le fi
       - script: |
           set -e
           COMMIT="$(git rev-parse HEAD)"
-          security-review-ci scan-codebase . --save --skip-if-saved \
+          security-review-ci scan-codebase . --save --skip-if-saved --with-base \
             --commit "$COMMIT" || [ $? -eq 1 ]
-          security-review-ci scan-deps uv.lock --save --skip-if-saved --require-database \
-            --commit "$COMMIT" || [ $? -eq 1 ]
+          security-review-ci scan-deps uv.lock --save --skip-if-saved --with-base \
+            --require-database --commit "$COMMIT" || [ $? -eq 1 ]
           security-review-ci sarif -o security.sarif
           security-review-ci gate --new-only --diff-aware
         env:
@@ -619,10 +672,10 @@ Chaque exemple range le jeton dans un secret de la plateforme, jamais dans le fi
               - export SECREVIEW_CONTROLLER_URL=https://secreview.example.com
               - pip install security-review-ci==X.Y.Z
               - COMMIT="$(git rev-parse HEAD)"
-              - security-review-ci scan-codebase . --save --skip-if-saved
+              - security-review-ci scan-codebase . --save --skip-if-saved --with-base
                   --commit "$COMMIT" || [ $? -eq 1 ]
-              - security-review-ci scan-deps uv.lock --save --skip-if-saved --require-database
-                  --commit "$COMMIT" || [ $? -eq 1 ]
+              - security-review-ci scan-deps uv.lock --save --skip-if-saved --with-base
+                  --require-database --commit "$COMMIT" || [ $? -eq 1 ]
               - security-review-ci sarif -o security.sarif
               - security-review-ci gate --new-only --diff-aware
             artifacts:
@@ -653,14 +706,14 @@ Chaque exemple range le jeton dans un secret de la plateforme, jamais dans le fi
           - run: pip install security-review-ci==X.Y.Z
           - run: |
               COMMIT="$(git rev-parse HEAD)"
-              security-review-ci scan-codebase . --save --skip-if-saved \
-                --commit "$COMMIT" || [ $? -eq 1 ]
-              security-review-ci scan-deps uv.lock --save --skip-if-saved --require-database \
-                --commit "$COMMIT" || [ $? -eq 1 ]
-              security-review-ci sarif -o security.sarif
               # CircleCI ne donne pas la branche cible : nommez-la
-              if [ -n "$CIRCLE_PULL_REQUEST" ]; then MODE="--base-branch main"; fi
-              security-review-ci gate --new-only --diff-aware $MODE
+              if [ -n "$CIRCLE_PULL_REQUEST" ]; then BASE="--base-branch main"; fi
+              security-review-ci scan-codebase . --save --skip-if-saved --with-base $BASE \
+                --commit "$COMMIT" || [ $? -eq 1 ]
+              security-review-ci scan-deps uv.lock --save --skip-if-saved --with-base $BASE \
+                --require-database --commit "$COMMIT" || [ $? -eq 1 ]
+              security-review-ci sarif -o security.sarif
+              security-review-ci gate --new-only --diff-aware $BASE
           - store_artifacts:
               path: security.sarif
     workflows:

@@ -277,7 +277,7 @@ URL avec identifiants. L'enveloppe l'affiche dans la barre d'état. `codebaseRev
 une [revue de tout le dépôt](../usage/projects.md#revue-complete-du-code) est due (`reasons` :
 `requested` et/ou `interval`) ; il n'est lu qu'avec le jeton OAuth, et vaut `null` sinon ou s'il
 n'a pas pu être lu. Les enveloppes l'affichent dans la barre d'état et proposent la revue.
-`newCode` est le verdict de la [gate diff-aware](../review/gate.md#classification-par-preuves-de-taint-inter-fichiers)
+`newCode` est le verdict de la [gate diff-aware](../review/gate.md#gate-new-code-tenant-compte-du-diff)
 pour le `HEAD` extrait (`ide/new-code`) : la gate qu'appliquent un hook pre-push ou une pull
 request, que `gate` (la gate historique des rapports enregistrés) peut contredire. Il n'est lu
 qu'avec le jeton OAuth, et vaut `null` sinon, sur un `HEAD` détaché, quand `HEAD` n'a pas été
@@ -405,7 +405,7 @@ paramètre distinct). Voir [Connexion OAuth, éditeurs](../advanced/mcp-oauth.md
 | `GET /api/v1/ide/findings?project=&branch=&unbranched=&file=&limit=&offset=` | `ide`, rôles web | Findings ouverts, paginés, bornés par `SECREVIEW_MAX_LIST_LIMIT`, avec l'URL du finding (`url` : `/ui/findings/<id>`, relative), sa catégorie, sa description, son extrait, sa CWE, son OWASP et sa recommandation |
 | `GET /api/v1/ide/gate?project=&branch=&unbranched=&fail_on=` | `ide`, rôles web | Gate, comme `/api/v1/ci/gate`, limité aux rapports de la branche quand elle est donnée et, par défaut (`unbranched=include`), à ceux sans branche |
 | `GET /api/v1/ide/codebase-review?project=` | `ide`, rôles web | Si une revue de tout le dépôt est due, comme `GET /api/v1/projects/{project}/codebase-review` (lecture seule) |
-| `GET /api/v1/ide/new-code?project=&branch=&head_commit=` | `ide`, rôles web | Dernière [évaluation New Code](../review/gate.md#classification-par-preuves-de-taint-inter-fichiers) de la branche et de son commit de tête (SHA complet), comme `GET /api/v1/projects/{project}/new-code` ; 404 tant que le commit n'est pas évalué |
+| `GET /api/v1/ide/new-code?project=&branch=&head_commit=` | `ide`, rôles web | Dernière [évaluation New Code](../review/gate.md#gate-new-code-tenant-compte-du-diff) de la branche et de son commit de tête (SHA complet), comme `GET /api/v1/projects/{project}/new-code` ; 404 tant que le commit n'est pas évalué |
 | `POST /api/v1/ide/scan` | `ide`, rôles web | Scan d'un fichier `{project, path, content, fail_on?}`, jamais enregistré, taille bornée ; réponse de `/api/v1/ci/scan/code` (sans `fail_on`, son verdict suit le seuil de la [gate](../review/gate.md)) |
 
 Chacune déclare son modèle de réponse dans `web_api/schemas/ide.py` (le scan et le gate

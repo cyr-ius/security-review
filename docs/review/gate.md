@@ -98,14 +98,15 @@ security-review-ci gate --project portal --new-only
 - `--base-branch` needs `--new-only`, and `--report-id` goes with neither `--branch` nor
   `--new-only` (code `2`).
 
-### Classification with cross-file taint evidence
+### Diff-aware New Code gate
 
-The existing `--new-only` mode compares finding fingerprints. To account for a source-to-sink
-path crossing multiple files, `--diff-aware` compares complete analyses of the exact merge-base
-and head commits and the `source`, `intermediate` and `sink` locations recorded by OpenGrep. A
-report for the latest target-branch tip is not sufficient unless it is the exact merge-base
-commit; without a scan of the merge base, the nearest scanned ancestor is used. See the [diff-aware pipeline setup](../advanced/architecture/ci.md#diff-aware-new-code-gate)
-for the required base and head snapshots:
+`gate --new-only --diff-aware` judges only what a change brings, and is the form the typical
+pipeline uses. It compares the saved scans of two commits, the merge base and the checked-out
+head, and classifies each finding as new, existing or indeterminate from the changed lines and,
+for a source-to-sink path, every location OpenGrep recorded (`source`, `intermediate`, `sink`),
+even in several files. Without a scan of the merge base, it uses the nearest scanned ancestor.
+To set it up, see [Initialize a project](../advanced/architecture/ci.md#initialize-a-project) and
+the [pipeline setup](../advanced/architecture/ci.md#diff-aware-new-code-gate):
 
 ```bash
 # Each branch pipeline must first store its complete scan
@@ -115,7 +116,7 @@ security-review-ci scan-deps . --project portal --save
 security-review-ci gate --project portal --new-only --diff-aware
 ```
 
-- The Controller must have a complete `scan-codebase --save` report for the exact merge-base commit
+- The Controller server must have a complete `scan-codebase --save` report for the exact merge-base commit
   and the checked-out head commit, with the corresponding branch and commit metadata. Missing
   reports are not sufficient evidence, nor are reports that skipped a file of the diff (listed
   in `skipped_changed_files`); a skipped file outside the diff does not matter. A report the
@@ -129,7 +130,7 @@ security-review-ci gate --project portal --new-only --diff-aware
 - A comparable unchanged path is existing. Without a taint path, a finding whose fingerprint is
   in the base snapshot is existing when its matched line is untouched on both sides of the diff,
   whatever else changed; when that line changed, it is indeterminate.
-- An indeterminate finding is never treated as a historical finding: it is judged like a new one,
+- An indeterminate finding is never treated as an existing one: it is judged like a new one,
   and blocks at the threshold of the policy (`--fail-on`). Missing or incomplete snapshots block
   on their own.
 - The client resolves the target branch locally, from `origin`, and can fetch it when the
@@ -142,8 +143,8 @@ security-review-ci gate --project portal --new-only --diff-aware
   dependencies out ([dependencies in the New Code gate](../advanced/architecture/ci.md#dependencies-in-the-new-code-gate)).
 - Each evaluation is stored: the report page shows it, and an agent reads it with the MCP tool
   `get_new_code_evaluation`.
-- This option does not change the historical behavior of `gate --new-only` when
-  `--diff-aware` is not used.
+- Without `--diff-aware`, `--new-only` only compares the fingerprints of the findings, as
+  described above.
 
 See also [Whole codebase analysis](analysis/scan-codebase.md) and the
 [CI/CD pipeline client documentation](../advanced/architecture/ci.md).

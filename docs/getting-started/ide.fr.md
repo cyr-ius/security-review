@@ -187,7 +187,7 @@ notification propose la revue une fois par session. Elle n'est lue qu'avec la co
   ouverts de la branche (y compris sous **Minimum severity** et dans des fichiers absents en
   local) ; l'infobulle les donne par sévérité.
   Quand le pipeline ou le hook pre-push a évalué le commit extrait avec la
-  [gate diff-aware](../review/gate.md#classification-par-preuves-de-taint-inter-fichiers), le texte
+  [gate diff-aware](../review/gate.md#gate-new-code-tenant-compte-du-diff), le texte
   ajoute son verdict après le gate (`secreview: 12 ✗ · NC ✓` : le gate du projet bloque, le New
   Code du commit passe) et l'infobulle donne ses findings nouveaux, existants et indéterminés. Il
   faut la connexion par le navigateur, ainsi qu'un `security-review-ci` et une extension assez

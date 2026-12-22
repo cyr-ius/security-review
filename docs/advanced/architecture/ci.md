@@ -106,6 +106,31 @@ Web sessions and `api` tokens (within the projects they read) and `admin` tokens
 the gate, SARIF and trend routes; `mcp` tokens may not, personal ones included. The scans, which store reports, need a `ci` or
 `admin` token (`403` otherwise, web sessions included).
 
+## Initialize a project
+
+The examples below run the pipeline; prepare each project once before its first run:
+
+1. **Token**: create a [`ci` token](#ci-token-and-visible-projects) allowed on this project only.
+   This also creates the project if it does not exist. Give it the name of the repository,
+   otherwise every command needs `--project`.
+2. **CI/CD variables**: store the token in a secret of the platform (`SECREVIEW_CI_TOKEN`) and set
+   `SECREVIEW_CONTROLLER_URL`.
+3. **Pipeline**: copy the [example of your platform](#examples-by-platform) and adapt the version
+   of the client, the main branch, the dependency files and the `--exclude` options.
+4. **Required gate**: once a push to the main branch has passed, make the job required on the
+   pull requests.
+
+Once for the whole Controller server, an administrator also imports the
+[advisory database](../../review/analysis/dependencies.md#offline-vulnerability-database-osv-format)
+(without it, `--require-database` stops the job with code `2`) and sets the
+[security policy](../../review/policies.md), which decides what blocks.
+
+The New Code gate compares each change with an earlier scan, which a new project does not have.
+Nothing to run by hand: the `--with-base` option of the scans, in every example, saves the missing
+scan first ([first run and missing base](#first-run-and-missing-base)). The findings already in the
+code are then the backlog: they show in the web interface, where you can triage them, and do not
+block the next changes.
+
 ## Typical pipeline
 
 With many developers and an existing backlog, judge each change on the code it brings
@@ -117,10 +142,10 @@ history (GitHub Actions: `fetch-depth: 0`; GitLab CI: `GIT_DEPTH: 0`):
 
 ```bash
 COMMIT="$(git rev-parse HEAD)"
-security-review-ci scan-codebase . --save --skip-if-saved \
+security-review-ci scan-codebase . --save --skip-if-saved --with-base \
     --commit "$COMMIT" || [ $? -eq 1 ]
-security-review-ci scan-deps uv.lock package-lock.json --save --skip-if-saved --require-database \
-    --commit "$COMMIT" || [ $? -eq 1 ]
+security-review-ci scan-deps uv.lock package-lock.json --save --skip-if-saved --with-base \
+    --require-database --commit "$COMMIT" || [ $? -eq 1 ]
 security-review-ci sarif -o security.sarif
 security-review-ci gate --new-only --diff-aware
 ```
@@ -174,30 +199,30 @@ Give `--project` only when the project of the Controller server is not named aft
 | Vulnerable dependency brought by the change (added dependency, new version that an advisory affects) | `gate --diff-aware`: the `dependencies` dimension of the security policy, or `--fail-on` added to it |
 | Advisory published since against an unchanged dependency, or still affecting an upgraded one | Nothing by default, like the backlog; `--overall` judges it with the policy (`max_age_days`) |
 | Missing or incomplete code or dependency scan, file of the diff skipped or not checked by the scan | The gate blocks (fail closed) |
-| Missing agent review | `--require-review`, with the [whole project gate](#first-pipeline-the-whole-project) only: it cannot be combined with `--diff-aware` yet |
+| Missing agent review | `--require-review`, with the [whole project gate](#whole-project-gate) only: it cannot be combined with `--diff-aware` yet |
 
 ### Adoption and limits
 
-- The pull requests need a scan of the target branch: run the push job on the main branch before
-  making the gate of the pull requests required. The first push job itself blocks, its previous
-  commit having no scan; the next ones pass.
+- The first job of a project scans two commits, the one before the change and `HEAD`; the next ones
+  scan `HEAD` only ([first run and missing base](#first-run-and-missing-base)).
 - On a push, the branch mode compares with the commit the branch had before the push, without
   fallback. GitHub and GitLab give it (push event, `CI_COMMIT_BEFORE_SHA`): a push of several
   commits (rebase merge, direct push) is then judged as a whole. The other platforms compare
   with `HEAD^`: one push of one commit (merge commit or squash of a pull request) keeps it
-  scanned, a push of several commits does not. A cancelled job, or a shallow clone that lacks
-  the commit before the push (the gate then falls back to `HEAD^`), also leaves the baseline
-  without a scan, and the gate blocks: pass `--base-commit`, or a `--new-code-period`, which
-  falls back to the nearest scanned ancestor.
-- Keep the push job to the main and release branches: the first push of a feature branch has no
-  scanned previous commit on that branch.
+  scanned, a push of several commits does not. A cancelled job also
+  leaves the baseline without a scan: `--with-base` saves the missing one in all these cases.
+  Without the option the gate blocks; pass `--base-commit`, or a `--new-code-period`, which falls
+  back to the nearest scanned ancestor.
+- A shallow clone may lack the commit before the push: the gate and `--with-base` then use `HEAD^`,
+  and without any earlier commit there is nothing to compare with. Check out the whole history.
 - The gate needs `git` in the image of the job, and may fetch the target branch from `origin`
   when the checkout lacks it.
 
-### First pipeline: the whole project
+### Whole project gate
 
-For a first test, a job without the Git history, or a gate with `--require-review`, the gate
-judges all the open findings of the project:
+This gate judges all the open findings of the project, backlog included. Use it for a job without
+the Git history, with `--require-review`, or for a project whose backlog must block too; it is not
+needed to [initialize a project](#initialize-a-project):
 
 ```bash
 security-review-ci scan-codebase . --save --branch "$BRANCH" --commit "$COMMIT" || [ $? -eq 1 ]
@@ -214,15 +239,18 @@ request, `--new-only` makes it fail only on the findings the pull request brings
 fingerprint ([new findings only](../../review/gate.md#judging-a-pull-request-new-findings-only)),
 and `--require-review` also makes it fail without an
 [agent review](../../review/gate.md#requiring-an-agent-review) of the change. Without
-`|| [ $? -eq 1 ]`, the scans block by themselves, which is enough for a first test.
+`|| [ $? -eq 1 ]`, the scans block by themselves.
 
 ### Diff-aware New Code gate
 
-The opt-in `gate --new-only --diff-aware` mode classifies code findings using the OpenGrep taint
-path and the changed lines between the merge base and the checked-out commit. Unlike the
-fingerprint-only `--new-only` mode, it needs **complete saved code scans for those two exact
-commits**. A scan of the current target-branch tip is not a substitute when that tip is newer
-than the merge base of the pull request.
+The New Code gate (`gate --new-only --diff-aware`) judges only what a change brings. It compares
+two saved scans, the one of the merge base (the point where the pull request diverged from the
+target branch) and the one of the checked-out commit, and classifies each code finding as new,
+existing or indeterminate, from the changed lines and the OpenGrep taint path. The
+[dependencies](#dependencies-in-the-new-code-gate) are compared too, by their versions.
+
+Both scans must be complete and each cover the exact commit: a scan of the latest head of the
+target branch does not replace the one of the merge base when that branch has moved on since.
 
 When the merge base itself has no saved scan, the gate sends its first 200 first-parent
 ancestors to the Controller server (`POST /api/v1/ci/gate/new-code/base`) and compares with the
@@ -232,6 +260,26 @@ ancestor: the target-branch changes made after it count as changed code, so the 
 more findings as new, never fewer. Saving a scan of every target-branch commit avoids it:
 `scan-codebase --save --skip-if-saved` with a full `--commit` SHA exits `0` without scanning
 when the Controller server already has a saved scan of that commit on the branch.
+
+#### First run and missing base
+
+With `--with-base` (and `--save --commit`), `scan-codebase` and `scan-deps` look for the commit the
+gate compares `HEAD` with: the merge base with the target of the pull request or its nearest
+scanned ancestor, else the commit before the push, else `HEAD^`. When the Controller server has no
+usable scan of it, the client checks that commit out in a temporary git worktree, scans it with the
+same options and saves it on its branch **before** the scan of `HEAD`. It says so on stderr
+(`note: <sha> of <branch> had no scan to compare with: saved as report #N`). The gate itself is
+never skipped, and the findings of the base never change the exit code of the scan.
+
+- The target branch is read from the CI/CD variables, or given with `--base-branch` (CircleCI): give
+  the same one to the gate. The option does not follow the `--base-commit` and `--new-code-period`
+  of the gate.
+- A base scanned with other `--exclude` options is scanned again.
+- The very first commit of a repository has no base. A base without any dependency file has no
+  dependency scan either: the gate blocks the change that adds the first manifest, unless it is
+  given `--no-dependencies` for that change.
+- When the main branch was never scanned, the job of a pull request saves an older commit on it:
+  the next push to the main branch brings its findings up to date.
 
 #### Exact snapshots
 
@@ -294,8 +342,9 @@ The gate resolves the merge base and changed line ranges itself. It resolves the
 from the local ref or `origin`, fetching it when necessary; the runner therefore needs a Git
 checkout and access to the `origin` remote. `--diff-aware` requires `--new-only` and a target
 branch (detected from pull-request variables or supplied with `--base-branch`), and cannot be
-combined with `--require-review` yet. The ordinary fingerprint-only `--new-only` behavior is
-unchanged when `--diff-aware` is omitted.
+combined with `--require-review` yet. Without `--diff-aware`, `--new-only` only
+compares the fingerprints of the findings, whatever the diff
+([new findings only](../../review/gate.md#judging-a-pull-request-new-findings-only)).
 
 ### Dependencies in the New Code gate
 
@@ -341,7 +390,9 @@ version)`), without failing.
 
 ### Standalone branch: New Code and Overall Code
 
-For a standalone branch pipeline, save a complete codebase scan for every commit and run:
+For a standalone branch pipeline, save a complete codebase scan for every commit,
+and a dependency scan when the checkout has a manifest, a lockfile or an SBOM
+([dependencies](#dependencies-in-the-new-code-gate)), then run:
 
 ```bash
 security-review-ci gate --new-only --diff-aware
@@ -363,7 +414,7 @@ Choose another baseline with only one of:
 
 - `--base-branch main`: an explicit reference branch;
 - `--base-commit <sha>`: a given commit (full SHA), for example the one the remote already has
-  in a pre-push hook; it needs a complete saved scan;
+  in a pre-push hook; it needs the same saved scans, code and dependencies;
 - `--new-code-period previous-version` or `days:N`: the latest version tag before `HEAD`, or the
   branch as it was `N` days ago (the checkout needs the tags and the history of the period); its
   nearest scanned ancestor is used when it has no saved scan.
@@ -421,6 +472,7 @@ Controller server [normalizes the name](../../usage/projects.md) as it does for 
 
 Each example stores the token as a secret of the platform, never in the file, and runs the
 [typical pipeline](#typical-pipeline) on the pull requests and on the pushes to the main branch.
+[Initialize the project](#initialize-a-project) first.
 
 === "GitHub Actions"
 
@@ -450,10 +502,10 @@ Each example stores the token as a secret of the platform, never in the file, an
           - run: pip install security-review-ci==X.Y.Z
           - run: |
               COMMIT="$(git rev-parse HEAD)"
-              security-review-ci scan-codebase . --save --skip-if-saved \
+              security-review-ci scan-codebase . --save --skip-if-saved --with-base \
                 --commit "$COMMIT" || [ $? -eq 1 ]
-              security-review-ci scan-deps uv.lock --save --skip-if-saved --require-database \
-                --commit "$COMMIT" || [ $? -eq 1 ]
+              security-review-ci scan-deps uv.lock --save --skip-if-saved --with-base \
+                --require-database --commit "$COMMIT" || [ $? -eq 1 ]
               security-review-ci sarif -o security.sarif
           - uses: github/codeql-action/upload-sarif@v4
             with:
@@ -490,10 +542,10 @@ Each example stores the token as a secret of the platform, never in the file, an
         - apt-get update && apt-get install -y --no-install-recommends git
         - pip install security-review-ci==X.Y.Z
         - COMMIT="$(git rev-parse HEAD)"
-        - security-review-ci scan-codebase . --save --skip-if-saved
+        - security-review-ci scan-codebase . --save --skip-if-saved --with-base
             --commit "$COMMIT" --format gitlab -o gl-code-quality-report.json || [ $? -eq 1 ]
-        - security-review-ci scan-deps uv.lock --save --skip-if-saved --require-database
-            --commit "$COMMIT" || [ $? -eq 1 ]
+        - security-review-ci scan-deps uv.lock --save --skip-if-saved --with-base
+            --require-database --commit "$COMMIT" || [ $? -eq 1 ]
         - security-review-ci sarif -o security.sarif
         - security-review-ci gate --new-only --diff-aware
       artifacts:
@@ -525,10 +577,10 @@ Each example stores the token as a secret of the platform, never in the file, an
             withCredentials([string(credentialsId: 'secreview-ci', variable: 'SECREVIEW_CI_TOKEN')]) {
               sh '''
                 COMMIT="$(git rev-parse HEAD)"
-                security-review-ci scan-codebase . --save --skip-if-saved \
+                security-review-ci scan-codebase . --save --skip-if-saved --with-base \
                   --commit "$COMMIT" || [ $? -eq 1 ]
-                security-review-ci scan-deps uv.lock --save --skip-if-saved --require-database \
-                  --commit "$COMMIT" || [ $? -eq 1 ]
+                security-review-ci scan-deps uv.lock --save --skip-if-saved --with-base \
+                  --require-database --commit "$COMMIT" || [ $? -eq 1 ]
                 security-review-ci sarif -o security.sarif
                 security-review-ci gate --new-only --diff-aware
               '''
@@ -569,10 +621,10 @@ Each example stores the token as a secret of the platform, never in the file, an
       - script: |
           set -e
           COMMIT="$(git rev-parse HEAD)"
-          security-review-ci scan-codebase . --save --skip-if-saved \
+          security-review-ci scan-codebase . --save --skip-if-saved --with-base \
             --commit "$COMMIT" || [ $? -eq 1 ]
-          security-review-ci scan-deps uv.lock --save --skip-if-saved --require-database \
-            --commit "$COMMIT" || [ $? -eq 1 ]
+          security-review-ci scan-deps uv.lock --save --skip-if-saved --with-base \
+            --require-database --commit "$COMMIT" || [ $? -eq 1 ]
           security-review-ci sarif -o security.sarif
           security-review-ci gate --new-only --diff-aware
         env:
@@ -601,10 +653,10 @@ Each example stores the token as a secret of the platform, never in the file, an
               - export SECREVIEW_CONTROLLER_URL=https://secreview.example.com
               - pip install security-review-ci==X.Y.Z
               - COMMIT="$(git rev-parse HEAD)"
-              - security-review-ci scan-codebase . --save --skip-if-saved
+              - security-review-ci scan-codebase . --save --skip-if-saved --with-base
                   --commit "$COMMIT" || [ $? -eq 1 ]
-              - security-review-ci scan-deps uv.lock --save --skip-if-saved --require-database
-                  --commit "$COMMIT" || [ $? -eq 1 ]
+              - security-review-ci scan-deps uv.lock --save --skip-if-saved --with-base
+                  --require-database --commit "$COMMIT" || [ $? -eq 1 ]
               - security-review-ci sarif -o security.sarif
               - security-review-ci gate --new-only --diff-aware
             artifacts:
@@ -635,14 +687,14 @@ Each example stores the token as a secret of the platform, never in the file, an
           - run: pip install security-review-ci==X.Y.Z
           - run: |
               COMMIT="$(git rev-parse HEAD)"
-              security-review-ci scan-codebase . --save --skip-if-saved \
-                --commit "$COMMIT" || [ $? -eq 1 ]
-              security-review-ci scan-deps uv.lock --save --skip-if-saved --require-database \
-                --commit "$COMMIT" || [ $? -eq 1 ]
-              security-review-ci sarif -o security.sarif
               # CircleCI gives no target branch: name it
-              if [ -n "$CIRCLE_PULL_REQUEST" ]; then MODE="--base-branch main"; fi
-              security-review-ci gate --new-only --diff-aware $MODE
+              if [ -n "$CIRCLE_PULL_REQUEST" ]; then BASE="--base-branch main"; fi
+              security-review-ci scan-codebase . --save --skip-if-saved --with-base $BASE \
+                --commit "$COMMIT" || [ $? -eq 1 ]
+              security-review-ci scan-deps uv.lock --save --skip-if-saved --with-base $BASE \
+                --require-database --commit "$COMMIT" || [ $? -eq 1 ]
+              security-review-ci sarif -o security.sarif
+              security-review-ci gate --new-only --diff-aware $BASE
           - store_artifacts:
               path: security.sarif
     workflows:

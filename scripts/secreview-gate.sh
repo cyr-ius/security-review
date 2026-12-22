@@ -98,21 +98,24 @@ for commit in "$base_commit" "$head_commit"; do
   tree_dir="$tmp_dir/${commit:0:12}"
   git -c core.hooksPath=/dev/null worktree add --quiet --detach "$tree_dir" "$commit"
   worktrees+=("$tree_dir")
-  scan_status=0
-  if security-review-ci scan-codebase "$tree_dir" \
-    --branch "$branch" --commit "$commit" --save --skip-if-saved \
-    --exclude tests/ --exclude src/security_review/rules/opengrep/ \
-    --exclude src/security_review/rules/default_rules.toml; then
-    :
-  else
-    scan_status=$?
-  fi
-  if [[ "$scan_status" -eq 1 ]]; then
-    echo "The scan found blocking findings; continuing so the diff-aware gate can classify them." >&2
-  elif [[ "$scan_status" -ne 0 ]]; then
-    echo "The scan of commit $commit failed with exit code $scan_status." >&2
-    exit "$scan_status"
-  fi
+  # The gate compares the dependency snapshots of both commits too: save both scans.
+  for scan in scan-codebase scan-deps; do
+    excludes=(--exclude tests/)
+    if [[ "$scan" == scan-codebase ]]; then
+      excludes+=(--exclude src/security_review/rules/opengrep/
+        --exclude src/security_review/rules/default_rules.toml)
+    fi
+    scan_status=0
+    security-review-ci "$scan" "$tree_dir" \
+      --branch "$branch" --commit "$commit" --save --skip-if-saved \
+      "${excludes[@]}" || scan_status=$?
+    if [[ "$scan_status" -eq 1 ]]; then
+      echo "$scan found blocking findings; continuing so the diff-aware gate can classify them." >&2
+    elif [[ "$scan_status" -ne 0 ]]; then
+      echo "$scan of commit $commit failed with exit code $scan_status." >&2
+      exit "$scan_status"
+    fi
+  done
 done
 
 # Without --project, security-review-ci names the project after the origin remote.

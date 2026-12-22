@@ -182,7 +182,7 @@ review once per session. It is read with the OAuth sign-in only.
   (also below **Minimum severity** and in files missing locally); the tooltip gives them by
   severity.
   When the pipeline or the pre-push hook evaluated the checked-out commit with the
-  [diff-aware gate](../review/gate.md#classification-with-cross-file-taint-evidence), the text adds
+  [diff-aware gate](../review/gate.md#diff-aware-new-code-gate), the text adds
   its verdict after the gate (`secreview: 12 ✗ · NC ✓`: the project gate blocks, the New Code of
   the commit passes) and the tooltip gives its new, existing and indeterminate findings. It needs
   the browser sign-in, a `security-review-ci` and an extension recent enough to send and show it.
