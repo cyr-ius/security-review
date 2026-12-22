@@ -1131,7 +1131,9 @@ def get_new_code_evaluation(
     --diff-aware`) for a branch and its head commit: the verdict the pipeline applied, and
     whether each open finding is new, existing or indeterminate, with the reason. When it
     blocked, fix the new and indeterminate findings first: the existing ones do not come from
-    the change."""
+    the change. Dependency findings (`kind` `dependency`) name their package, version and
+    advisory: an advisory is new only when the change adds the dependency or a version it
+    affects."""
     services.check_project_scope(_caller_projects(ctx), project)
     result = diff_gate.get_latest_diff_aware_evaluation(project, branch, head_commit.lower())
     if result is None:

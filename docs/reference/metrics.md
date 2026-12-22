@@ -40,8 +40,9 @@ scrape_configs:
 | `secreview_web_users` | `auth_source` | Web accounts (`local`, `oidc`) |
 | `secreview_advisories` | | Advisories in the database |
 | `secreview_advisory_last_update_timestamp_seconds` | | End of the latest successful OSV download (absent before the first one) |
-| `secreview_new_code_evaluations` | `outcome` | Stored [New Code evaluations](../review/gate.md#classification-with-cross-file-taint-evidence) by outcome: `passed`, `blocked`, `incomplete` (a snapshot is missing or incomplete); kept `SECREVIEW_NEW_CODE_RETENTION_DAYS` days |
+| `secreview_new_code_evaluations` | `outcome` | Stored [New Code evaluations](../review/gate.md#classification-with-cross-file-taint-evidence) by outcome: `passed`, `blocked`, `incomplete` (a code or dependency snapshot is missing or incomplete); kept `SECREVIEW_NEW_CODE_RETENTION_DAYS` days |
 | `secreview_new_code_indeterminate_findings` | | Indeterminate findings in the stored New Code evaluations |
+| `secreview_new_code_dependency_findings` | `classification` | Dependency findings in the stored New Code evaluations: `new` (brought by the change), `existing`, `indeterminate` |
 | `secreview_auth_rejections_total` | `reason` | Requests rejected by the authentication of the process that answers, since its start: `invalid_token`, `token_expired`, `insufficient_scope` |
 | `secreview_scan_engine_requests_total` | `outcome` | Scans sent to the [scan engines](../advanced/architecture/scan-engine.md) by the process that answers, since its start: `scanned`, `busy`, `unavailable` (refused), `fallback` (scanned by the Controller server), `refused` (files above the bounds of the engine) |
 

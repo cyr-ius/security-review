@@ -112,7 +112,7 @@ def test_new_code_evaluations_are_counted_by_outcome():
     the gate blocks for lack of a snapshot."""
     from security_review.reports.services import diff_gate
 
-    def evaluation(passed: bool, complete: bool, indeterminate: int) -> None:
+    def evaluation(passed: bool, complete: bool, indeterminate: int, **deps) -> None:
         diff_gate.save_diff_aware_evaluation(
             {
                 "project": "shop",
@@ -127,13 +127,15 @@ def test_new_code_evaluations_are_counted_by_outcome():
                 "head_complete": True,
                 "indeterminate_findings": indeterminate,
                 "changed_ranges": [],
+                **deps,
             }
         )
 
     evaluation(True, True, 1)
-    evaluation(False, True, 2)
+    evaluation(False, True, 2, dependency_base_complete=True, dependency_new_findings=2)
     evaluation(False, False, 0)
-    evaluation(False, False, 0)
+    # Code snapshots complete, but no dependency scan of the head
+    evaluation(False, True, 0, dependency_base_complete=True, dependency_head_complete=False)
 
     lines = metrics.render().splitlines()
 
@@ -141,6 +143,7 @@ def test_new_code_evaluations_are_counted_by_outcome():
     assert 'secreview_new_code_evaluations{outcome="blocked"} 1' in lines
     assert 'secreview_new_code_evaluations{outcome="incomplete"} 2' in lines
     assert "secreview_new_code_indeterminate_findings 3" in lines
+    assert 'secreview_new_code_dependency_findings{classification="new"} 2' in lines
 
 
 def test_metrics_never_expose_a_secret():

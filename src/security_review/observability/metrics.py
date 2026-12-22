@@ -213,6 +213,16 @@ def render() -> str:
         "Indeterminate findings in the stored New Code evaluations.",
         [(new_code["indeterminate_findings"], None)],
     )
+    lines += _family(
+        "secreview_new_code_dependency_findings",
+        "gauge",
+        "Dependency findings in the stored New Code evaluations by classification (new: "
+        "brought by the change).",
+        [
+            (count, {"classification": kind})
+            for kind, count in new_code["dependency_findings"].items()
+        ],
+    )
     engine_requests = scan_engines.ENGINE_REQUESTS
     lines += _family(
         "secreview_scan_engine_requests_total",

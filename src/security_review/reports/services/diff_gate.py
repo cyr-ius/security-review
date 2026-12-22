@@ -578,13 +578,15 @@ EVALUATION_OUTCOMES = ("passed", "blocked", "incomplete")
 
 def evaluation_counts() -> dict[str, Any]:
     """Stored New Code evaluations by outcome (``incomplete``: blocked by a missing or
-    incomplete snapshot) and their indeterminate findings, for the Prometheus metrics.
+    incomplete code or dependency snapshot), their indeterminate findings and their dependency
+    findings by classification, for the Prometheus metrics.
 
-    Only four values of each stored result are read, not the result itself.
+    Only a few values of each stored result are read, not the result itself.
     """
     result = NewCodeEvaluation.result
     outcomes = dict.fromkeys(EVALUATION_OUTCOMES, 0)
     indeterminate = 0
+    dependencies = dict.fromkeys(("new", "existing", "indeterminate"), 0)
     with session_scope() as session:
         rows = session.exec(
             select(
@@ -592,17 +594,28 @@ def evaluation_counts() -> dict[str, Any]:
                 result["base_complete"].as_boolean(),
                 result["head_complete"].as_boolean(),
                 result["indeterminate_findings"].as_integer(),
+                result["dependency_base_complete"].as_boolean(),
+                result["dependency_head_complete"].as_boolean(),
+                result["dependency_new_findings"].as_integer(),
+                result["dependency_existing_findings"].as_integer(),
+                result["dependency_indeterminate_findings"].as_integer(),
             )
         ).all()
-    for passed, base_complete, head_complete, unknown in rows:
+    for passed, base_ok, head_ok, unknown, deps_base, deps_head, *deps in rows:
         if passed:
             outcomes["passed"] += 1
-        elif base_complete is False or head_complete is False:
+        elif False in (base_ok, head_ok, deps_base, deps_head):
             outcomes["incomplete"] += 1
         else:
             outcomes["blocked"] += 1
         indeterminate += unknown or 0
-    return {"outcomes": outcomes, "indeterminate_findings": indeterminate}
+        for kind, count in zip(dependencies, deps, strict=True):
+            dependencies[kind] += count or 0
+    return {
+        "outcomes": outcomes,
+        "indeterminate_findings": indeterminate,
+        "dependency_findings": dependencies,
+    }
 
 
 def get_latest_diff_aware_evaluation(

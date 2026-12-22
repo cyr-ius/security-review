@@ -127,7 +127,9 @@ async def ci_diff_aware_gate(
     request: DiffAwareGateRequest,
     identity: PipelineIdentity,
 ) -> DiffAwareGateResult:
-    """Evaluate findings against exact base/head whole-codebase scan snapshots.
+    """Evaluate findings against exact base/head whole-codebase scan snapshots and, with
+    ``dependencies``, dependency-scan snapshots: only an advisory a change brings (added
+    dependency, new version) is new.
 
     Missing or incomplete snapshots and indeterminate findings fail closed.
     """
@@ -144,6 +146,7 @@ async def ci_diff_aware_gate(
             request.fail_on,
             request.overall,
             request.merge_base_commit.lower() if request.merge_base_commit else None,
+            request.dependencies,
         )
     except ValueError as exc:
         raise unprocessable(exc) from exc
@@ -156,12 +159,20 @@ async def ci_diff_aware_base(
     request: DiffAwareBaseRequest,
     identity: PipelineIdentity,
 ) -> DiffAwareBaseResult:
-    """The nearest ancestor of a merge base whose whole-codebase scan is saved on the base
-    branch: the diff-aware gate compares with it when the merge base itself was not scanned."""
+    """The nearest ancestor of a merge base whose scans of ``scans`` (whole codebase,
+    dependencies) are saved on the base branch: the diff-aware gate compares with it when the
+    merge base itself was not scanned."""
     project = scoped_project(identity, request.project)
-    found = await run_in_threadpool(
-        find_base_snapshot, project, request.base_branch, request.candidates
-    )
+    try:
+        found = await run_in_threadpool(
+            find_base_snapshot,
+            project,
+            request.base_branch,
+            request.candidates,
+            tuple(dict.fromkeys(request.scans)),
+        )
+    except ValueError as exc:
+        raise unprocessable(exc) from exc
     return DiffAwareBaseResult(**(found or {"commit": None, "report_id": None}))
 
 

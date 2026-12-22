@@ -23,7 +23,7 @@ from security_review import ci_client, http_server, web_api
 from security_review.auth import token_store
 from security_review.clients import skill_bundle
 from security_review.config import get_settings
-from security_review.deps import advisories
+from security_review.deps import advisories, depscan
 from security_review.engines.opengrep import OpenGrepBusyError
 from security_review.http_server import Role
 from security_review.reports import policies, services
@@ -457,17 +457,29 @@ def test_diff_aware_base_route_returns_the_nearest_scanned_candidate(controller,
             report.scan_summary = json.dumps({"files": 2, "with_matches": 0, "skipped": 0})
             session.add(report)
 
-    def ask(candidates: list[str]) -> dict:
+    # Only the far commit also has a dependency scan with its inventory
+    depscan.save(
+        depscan.scan_files([("requirements.txt", "flask==1.0\n")]),
+        "shop-api",
+        branch="main",
+        commit_sha=far,
+    )
+
+    def ask(candidates: list[str], scans: list[str] | None = None) -> dict:
+        body = {"project": "shop-api", "base_branch": "main", "candidates": candidates}
         response = controller.post(
             "/api/v1/ci/gate/new-code/base",
             headers={"Authorization": f"Bearer {ci_token}"},
-            json={"project": "shop-api", "base_branch": "main", "candidates": candidates},
+            json=body | ({"scans": scans} if scans else {}),
         )
         assert response.status_code == 200, response.text
         return response.json()
 
     assert ask([unscanned, near, far])["commit"] == near
     assert ask([unscanned])["commit"] is None
+    # The diff starts from one base: it needs both snapshots when the dependencies are compared
+    assert ask([unscanned, near, far], ["code", "deps"])["commit"] == far
+    assert ask([near, far], ["deps"])["commit"] == far
 
 
 @pytest.mark.parametrize(("changed", "complete"), [("src/app.py", True), ("big.py", False)])
