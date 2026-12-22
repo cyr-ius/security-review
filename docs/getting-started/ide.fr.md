@@ -244,8 +244,8 @@ extrait, comment corriger, lien vers sa page).
 
 - Il reprend les findings déjà chargés par la vue : rafraîchissez d'abord pour avoir l'état le
   plus récent. Il demande `security-review-ci` 14.5.0 ou plus récent, comme la vue.
-- Le document n'existe qu'en mémoire (document sans titre dans VS Code, fichier en mémoire dans
-  IntelliJ) : rien n'est écrit sur le disque tant que vous ne l'enregistrez pas vous-même.
+- Le document n'existe qu'en mémoire : rien n'est écrit sur le disque. Dans VS Code, il est en
+  lecture seule et se ferme sans demander à être enregistré ; dans IntelliJ, c'est un fichier en mémoire.
 - Le texte des findings est échappé (ni lien, ni image, ni HTML venant d'un finding) ; les seuls
   liens sont ceux des CWE et les pages du serveur Controller configuré.
 

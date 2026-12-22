@@ -234,8 +234,8 @@ and severity, then the explanation of each finding, worst first: the same card a
 
 - It holds the findings already loaded by the view: refresh first for the latest state. It needs
   `security-review-ci` 14.5.0 or later, like the view.
-- The document lives in memory only (an untitled document in VS Code, an in-memory file in
-  IntelliJ): nothing is written to disk until you save it yourself.
+- The document lives in memory only: nothing is written to disk. In VS Code it is read-only and
+  closes without asking to be saved; in IntelliJ it is an in-memory file.
 - The text of the findings is escaped (no link, image nor HTML from a finding); the only links are
   the CWE ones and the pages of the configured Controller server.
 
