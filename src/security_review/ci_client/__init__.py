@@ -1315,17 +1315,18 @@ def _parser() -> argparse.ArgumentParser:
     gate.add_argument(
         "--branch-mode",
         action="store_true",
-        help="evaluate New Code since the previous commit on a standalone branch "
-        "(requires --new-only --diff-aware and a complete saved scan of the previous commit)",
+        help="evaluate New Code since the previous commit on a standalone branch (requires "
+        "--new-only --diff-aware and a complete saved scan of the previous commit; chosen "
+        "without it when no pull request target is detected)",
     )
     gate.add_argument(
         "--base-commit",
-        help="with --branch-mode, compare with this commit instead of the previous one (a "
+        help="on a standalone branch, compare with this commit instead of the previous one (a "
         "pre-push hook gives the commit the remote already has); needs a complete saved scan",
     )
     gate.add_argument(
         "--new-code-period",
-        help="with --branch-mode, the New Code baseline: 'previous-version' (the latest tag "
+        help="on a standalone branch, the New Code baseline: 'previous-version' (the latest tag "
         "before HEAD) or 'days:N' (the branch as it was N days ago); its nearest scanned "
         "ancestor is used when it has no saved scan",
     )
@@ -1798,10 +1799,13 @@ def _gate_branches(args: argparse.Namespace) -> dict[str, str | bool]:
                 file=sys.stderr,
             )
     if not base or base == branch:
-        print(
-            _clean(f"note: no pull request target: the whole branch {branch} is judged"),
-            file=sys.stderr,
+        judged = (
+            f"the New Code of branch {branch} is judged against an earlier commit of the branch "
+            "(--branch-mode)"
+            if args.diff_aware
+            else f"the whole branch {branch} is judged"
         )
+        print(_clean(f"note: no pull request target: {judged}"), file=sys.stderr)
         return {"branch": branch}
     return {"branch": branch, "base_branch": base, "new_only": True}
 
@@ -2023,15 +2027,24 @@ def main(argv: list[str] | None = None, fetch: Fetch | None = None) -> int:
                 raise ValueError("--branch-mode needs --new-only")
             if args.overall and not args.diff_aware:
                 raise ValueError("--overall needs --diff-aware")
+            # Without a pull request target, the diff-aware gate judges the branch on its own:
+            # one command line fits the pull request and the push jobs of a pipeline
+            branch_mode = args.branch_mode or (
+                args.diff_aware and args.new_only and not branches.get("base_branch")
+            )
             if args.new_code_period is not None and (
-                not args.branch_mode or args.base_branch or args.base_commit
+                not branch_mode or args.base_branch or args.base_commit
             ):
                 raise ValueError(
-                    "--new-code-period needs --branch-mode, without --base-branch or --base-commit"
+                    "--new-code-period needs a standalone branch (--branch-mode, or no pull "
+                    "request target), without --base-branch or --base-commit"
                 )
             if args.base_commit is not None:
-                if not args.branch_mode or args.base_branch:
-                    raise ValueError("--base-commit needs --branch-mode, without --base-branch")
+                if not branch_mode or args.base_branch:
+                    raise ValueError(
+                        "--base-commit needs a standalone branch (--branch-mode, or no pull "
+                        "request target), without --base-branch"
+                    )
                 if not re.fullmatch(r"[0-9a-fA-F]{40,64}", args.base_commit):
                     raise ValueError("--base-commit must be a full commit SHA")
             if args.diff_aware:
@@ -2048,7 +2061,7 @@ def main(argv: list[str] | None = None, fetch: Fetch | None = None) -> int:
                     found = find_saved_scan(send, args.project, reference, candidates)
                     return found["commit"] if found else None
 
-                if args.branch_mode:
+                if branch_mode:
                     if args.base_branch:
                         base_branch = args.base_branch
                         base_commit, head_commit, changed_ranges = diff_aware_context(
@@ -2072,11 +2085,6 @@ def main(argv: list[str] | None = None, fetch: Fetch | None = None) -> int:
                             )
                         base_branch = branch
                 else:
-                    if not branches.get("base_branch"):
-                        raise ValueError(
-                            "--diff-aware needs a pull-request target; use --branch-mode "
-                            "for a standalone branch"
-                        )
                     base_branch = str(branches["base_branch"])
                     base_commit, head_commit, changed_ranges = diff_aware_context(
                         base_branch, lambda found: nearest_scanned(found, base_branch)

@@ -88,12 +88,18 @@ def run(client: TestClient, monkeypatch, argv: list[str], token: str | None) -> 
     return ci_client.main([*argv, "--url", URL], fetch=fetch_from(client))
 
 
-@pytest.mark.parametrize("overall", [False, True])
-def test_branch_mode_uses_first_parent_and_requests_overall_gate(monkeypatch, overall):
-    """Standalone branch mode compares HEAD to HEAD^; Overall Code is asked only with --overall,
-    so that existing findings do not block every push by default."""
+@pytest.mark.parametrize(
+    ("flags", "overall"),
+    [(["--branch-mode"], False), (["--branch-mode", "--overall"], True), ([], False)],
+)
+def test_branch_mode_uses_first_parent_and_requests_overall_gate(monkeypatch, flags, overall):
+    """Standalone branch mode compares HEAD to HEAD^, chosen without --branch-mode when no pull
+    request target is detected (one gate line for the pull request and push jobs); Overall Code
+    is asked only with --overall, so that existing findings do not block every push by default."""
     import json
 
+    for name in ci_client.BASE_BRANCH_VARIABLES:
+        monkeypatch.delenv(name, raising=False)
     monkeypatch.setenv(ci_client.TOKEN_VARIABLE, "test-token")
     observed = {}
 
@@ -117,8 +123,7 @@ def test_branch_mode_uses_first_parent_and_requests_overall_gate(monkeypatch, ov
             "main",
             "--new-only",
             "--diff-aware",
-            "--branch-mode",
-            *(["--overall"] if overall else []),
+            *flags,
             "--url",
             URL,
         ],
@@ -136,6 +141,8 @@ def test_branch_mode_uses_first_parent_and_requests_overall_gate(monkeypatch, ov
 def test_branch_mode_compares_with_the_given_base_commit(monkeypatch):
     """A pre-push hook passes the commit the remote already has: every pushed commit is then
     New Code, not only the last one."""
+    for name in ci_client.BASE_BRANCH_VARIABLES:
+        monkeypatch.delenv(name, raising=False)
     monkeypatch.setenv(ci_client.TOKEN_VARIABLE, "test-token")
     references = []
 
@@ -152,7 +159,10 @@ def test_branch_mode_compares_with_the_given_base_commit(monkeypatch):
     assert ci_client.main([*argv, "--branch-mode", "--base-commit", "c" * 40, "--url", URL]) == 0
     assert references == ["c" * 40]
     assert ci_client.main([*argv, "--branch-mode", "--base-commit", "HEAD~3", "--url", URL]) == 2
-    assert ci_client.main([*argv, "--base-commit", "c" * 40, "--url", URL]) == 2
+    assert ci_client.main([*argv, "--base-commit", "c" * 40, "--url", URL]) == 0
+    assert references[-1] == "c" * 40
+    pull_request = [*argv, "--base-branch", "dev", "--base-commit", "c" * 40, "--url", URL]
+    assert ci_client.main(pull_request) == 2
 
 
 def test_new_code_period_resolves_the_previous_version_and_a_number_of_days(tmp_path, monkeypatch):
