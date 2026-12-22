@@ -199,6 +199,21 @@ et une branche cible (détectée dans les variables de pull request ou donnée a
 `--base-branch`), et ne peut pas encore être combiné avec `--require-review`. Sans
 `--diff-aware`, le comportement historique de `--new-only` par empreintes reste inchangé.
 
+### Branche autonome : New Code et Overall Code
+
+Dans le pipeline d'une branche autonome, enregistrez un scan complet pour chaque commit, puis
+exécutez :
+
+```bash
+security-review-ci gate --project portal --new-only --diff-aware --branch-mode
+```
+
+La comparaison porte sur `HEAD` et `HEAD^` de la même branche. Le Controller évalue New Code
+sur le diff et Overall Code sur tous les findings ouverts du snapshot de tête ; l'échec de l'un
+des deux bloque la gate. Le snapshot exact du commit précédent doit déjà être enregistré sur cette branche. Le checkout
+doit conserver tout l'historique (GitHub Actions : `fetch-depth: 0` ; GitLab CI : `GIT_DEPTH: 0`). Par défaut, cette première version utilise le premier parent ; une branche de référence peut
+être fournie avec `--base-branch main`. Les références temporelles ne sont pas encore implémentées.
+
 ### Branche du rapport
 
 Sans `--branch`, `scan-codebase`, `scan-deps` et `report` (ce dernier seulement si la revue JSON n'a

@@ -85,6 +85,65 @@ def run(client: TestClient, monkeypatch, argv: list[str], token: str | None) -> 
     return ci_client.main([*argv, "--url", URL], fetch=fetch_from(client))
 
 
+def test_branch_mode_uses_first_parent_and_requests_overall_gate(monkeypatch):
+    """Standalone branch mode compares HEAD to HEAD^ and asks the Controller for both scopes."""
+    import json
+
+    monkeypatch.setenv(ci_client.TOKEN_VARIABLE, "test-token")
+    observed = {}
+
+    def context(reference: str):
+        assert reference == "HEAD^"
+        return "a" * 40, "b" * 40, [{"path": "src/auth.py", "start_line": 3, "end_line": 4}]
+
+    def fake_call(url, route, params, token, fetch, allow_http, payload=None, busy_retries=0):
+        observed.update(route=route, params=params, payload=payload, token=token)
+        return 200, json.dumps({"passed": True}).encode()
+
+    monkeypatch.setattr(ci_client, "diff_aware_context", context)
+    monkeypatch.setattr(ci_client, "call", fake_call)
+
+    result = ci_client.main(
+        [
+            "gate",
+            "--project",
+            "shop-api",
+            "--branch",
+            "main",
+            "--new-only",
+            "--diff-aware",
+            "--branch-mode",
+            "--url",
+            URL,
+        ],
+        fetch=lambda *args: None,
+    )
+
+    assert result == ci_client.EXIT_PASSED
+    assert observed["route"] == "gate/new-code"
+    assert observed["payload"]["base_branch"] == "main"
+    assert observed["payload"]["base_commit"] == "a" * 40
+    assert observed["payload"]["head_commit"] == "b" * 40
+    assert observed["payload"]["overall"] is True
+
+
+def test_print_verdict_includes_overall_code_violations(capsys):
+    """A branch blocked only by Overall Code explains the historical violation."""
+    ci_client.print_verdict(
+        {
+            "passed": False,
+            "blocking_findings": 1,
+            "overall_evaluated": True,
+            "violations": [],
+            "overall_violations": [{"message": "1 open high finding(s), limit 0"}],
+        }
+    )
+
+    output = capsys.readouterr().out
+    assert "RESULT: BLOCKED" in output
+    assert "Overall Code: 1 open high finding(s), limit 0" in output
+
+
 def test_diff_aware_context_parses_changed_lines_and_renames(tmp_path, monkeypatch):
     """The CLI sends changed line intervals, including a rename's old and new paths."""
 
@@ -200,6 +259,69 @@ def test_diff_aware_gate_classifies_changed_taint_path(controller, ci_token):
     assert (result["base_report_id"], result["head_report_id"]) == (base_id, head_id)
     assert (result["new_findings"], result["existing_findings"]) == (1, 0)
     assert result["indeterminate_findings"] == 0
+    assert result["passed"] is False
+
+
+def test_standalone_branch_gate_combines_new_code_and_overall(controller, ci_token):
+    """An old high finding passes New Code but still fails the standalone branch gate."""
+    from security_review.storage.database import session_scope
+    from security_review.storage.models import SecurityReport
+
+    base_commit, head_commit = "a" * 40, "b" * 40
+    trace = {
+        "schema_version": 1,
+        "engine": "opengrep",
+        "trace": [{"path": "src/db.py", "line": 24, "role": "sink"}],
+    }
+
+    def save_snapshot(commit: str) -> int:
+        saved = services.save_report(
+            "shop-api",
+            "Code scan",
+            [
+                FindingCreate(
+                    title="SQL injection",
+                    severity=Severity.HIGH,
+                    rule_id="PY-SQL-001",
+                    file_path="src/db.py",
+                    line_start=24,
+                    description="Untrusted data reaches a SQL query.",
+                    analysis_evidence=trace,
+                )
+            ],
+            branch="main",
+            commit_sha=commit,
+            review_type=ReviewType.SCAN_CODEBASE,
+        )
+        with session_scope() as session:
+            report = session.get(SecurityReport, saved["report_id"])
+            report.scan_summary = json.dumps({"files": 3, "with_matches": 1, "skipped": 0})
+            session.add(report)
+        return saved["report_id"]
+
+    base_id, head_id = save_snapshot(base_commit), save_snapshot(head_commit)
+    response = controller.post(
+        "/api/v1/ci/gate/new-code",
+        headers={"Authorization": f"Bearer {ci_token}"},
+        json={
+            "project": "shop-api",
+            "branch": "main",
+            "base_branch": "main",
+            "base_commit": base_commit,
+            "head_commit": head_commit,
+            "changed_ranges": [{"path": "README.md", "start_line": 1, "end_line": 1}],
+            "fail_on": "high",
+            "overall": True,
+        },
+    )
+
+    assert response.status_code == 200, response.text
+    result = response.json()
+    assert (result["base_report_id"], result["head_report_id"]) == (base_id, head_id)
+    assert result["new_code_passed"] is True
+    assert result["overall_evaluated"] is True
+    assert result["overall_passed"] is False
+    assert result["overall_blocking_findings"] == 1
     assert result["passed"] is False
 
 

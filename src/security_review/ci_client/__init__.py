@@ -690,17 +690,21 @@ def _clean(value: object) -> str:
 
 
 def print_verdict(result: dict) -> None:
-    """Print the verdict of a scan or a gate: OK, or BLOCKED with the policy and each rule the
-    findings break (``violations``, given by the controller)."""
+    """Print a human-readable gate verdict and the violations of each evaluated scope."""
     if not result.get("blocked", not result.get("passed", True)):
         print("RESULT: OK")
         return
     policy = result.get("policy")
     by = f", policy {policy['name']}" if isinstance(policy, dict) and policy.get("name") else ""
     print(_clean(f"RESULT: BLOCKED ({result.get('blocking_findings')} finding(s){by})"))
-    for violation in result.get("violations") or []:
-        if isinstance(violation, dict):
-            print(_clean(f"  - {violation.get('message')}"))
+    scopes = [("New Code", result.get("violations") or [])]
+    if result.get("overall_evaluated"):
+        scopes.append(("Overall Code", result.get("overall_violations") or []))
+    for scope, violations in scopes:
+        for violation in violations:
+            if isinstance(violation, dict):
+                prefix = f"{scope}: " if result.get("overall_evaluated") else ""
+                print(_clean(f"  - {prefix}{violation.get('message')}"))
 
 
 def print_code_text(result: dict) -> None:
@@ -1233,14 +1237,20 @@ def _parser() -> argparse.ArgumentParser:
     )
     gate.add_argument(
         "--base-branch",
-        help="target branch of the pull request, with --new-only "
-        "(default: read from the CI/CD pull request variables)",
+        help="target branch of a pull request, or explicit reference branch with --branch-mode "
+        "(default: read from CI/CD pull-request variables for pull requests)",
     )
     gate.add_argument(
         "--diff-aware",
         action="store_true",
         help="classify findings against exact whole-codebase snapshots and changed taint paths "
         "(requires --new-only and complete base/head scan-codebase reports)",
+    )
+    gate.add_argument(
+        "--branch-mode",
+        action="store_true",
+        help="evaluate New Code since the previous commit and Overall Code on a standalone branch "
+        "(requires --new-only --diff-aware and a complete saved scan of the previous commit)",
     )
     exporter = commands.add_parser(
         "sarif", parents=[common], help="download the findings as a SARIF 2.1.0 log"
@@ -1756,22 +1766,45 @@ def main(argv: list[str] | None = None, fetch: Fetch | None = None) -> int:
         gate_payload = None
         if args.command == "gate":
             branches = _gate_branches(args)
+            if args.branch_mode and not args.diff_aware:
+                raise ValueError("--branch-mode needs --diff-aware")
+            if args.branch_mode and not args.new_only:
+                raise ValueError("--branch-mode needs --new-only")
             if args.diff_aware:
                 if args.require_review or args.review_branch or args.review_commits:
                     raise ValueError("--diff-aware cannot be combined with --require-review")
-                if not args.new_only or not branches.get("base_branch"):
-                    raise ValueError("--diff-aware needs --new-only and a detected --base-branch")
-                base_commit, head_commit, changed_ranges = diff_aware_context(
-                    str(branches["base_branch"])
-                )
+                if not args.new_only:
+                    raise ValueError("--diff-aware needs --new-only")
+                if args.branch_mode:
+                    if args.base_branch:
+                        base_branch = args.base_branch
+                        base_commit, head_commit, changed_ranges = diff_aware_context(base_branch)
+                    else:
+                        if branches.get("base_branch"):
+                            raise ValueError(
+                                "--branch-mode cannot infer a reference from pull-request "
+                                "variables; give --base-branch or run on a standalone branch"
+                            )
+                        branch = str(branches["branch"])
+                        base_commit, head_commit, changed_ranges = diff_aware_context("HEAD^")
+                        base_branch = branch
+                else:
+                    if not branches.get("base_branch"):
+                        raise ValueError(
+                            "--diff-aware needs a pull-request target; use --branch-mode "
+                            "for a standalone branch"
+                        )
+                    base_branch = str(branches["base_branch"])
+                    base_commit, head_commit, changed_ranges = diff_aware_context(base_branch)
                 gate_payload = {
                     "project": args.project,
                     "branch": branches["branch"],
-                    "base_branch": branches["base_branch"],
+                    "base_branch": base_branch,
                     "base_commit": base_commit,
                     "head_commit": head_commit,
                     "changed_ranges": changed_ranges,
                     "fail_on": args.fail_on,
+                    "overall": bool(args.branch_mode),
                 }
                 params = {}
             else:
