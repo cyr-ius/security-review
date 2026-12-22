@@ -5,14 +5,17 @@ import ast
 import importlib.util
 import io
 import json
+import os
 import re
 import shutil
 import subprocess
 import sys
 import tomllib
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import pytest
+from sqlmodel import select
 from starlette.testclient import TestClient
 from test_advisories import osv
 
@@ -28,6 +31,15 @@ from security_review.storage.models import FindingCreate, ReviewType, Severity
 from security_review.web_api import ci_routes
 
 URL = "http://127.0.0.1"
+
+
+@pytest.fixture(autouse=True)
+def _outside_a_push_job(monkeypatch):
+    """The CI of this repository runs these tests in push jobs: their event is not the test's."""
+    for name in (ci_client.PUSH_BEFORE_VARIABLE, "GITHUB_EVENT_NAME", "GITHUB_EVENT_PATH"):
+        monkeypatch.delenv(name, raising=False)
+
+
 MODULE = Path(ci_client.__file__)
 PACKAGE_DIR = MODULE.parent
 
@@ -85,10 +97,18 @@ def run(client: TestClient, monkeypatch, argv: list[str], token: str | None) -> 
     return ci_client.main([*argv, "--url", URL], fetch=fetch_from(client))
 
 
-def test_branch_mode_uses_first_parent_and_requests_overall_gate(monkeypatch):
-    """Standalone branch mode compares HEAD to HEAD^ and asks the Controller for both scopes."""
+@pytest.mark.parametrize(
+    ("flags", "overall"),
+    [(["--branch-mode"], False), (["--branch-mode", "--overall"], True), ([], False)],
+)
+def test_branch_mode_uses_first_parent_and_requests_overall_gate(monkeypatch, flags, overall):
+    """Standalone branch mode compares HEAD to HEAD^, chosen without --branch-mode when no pull
+    request target is detected (one gate line for the pull request and push jobs); Overall Code
+    is asked only with --overall, so that existing findings do not block every push by default."""
     import json
 
+    for name in ci_client.BASE_BRANCH_VARIABLES:
+        monkeypatch.delenv(name, raising=False)
     monkeypatch.setenv(ci_client.TOKEN_VARIABLE, "test-token")
     observed = {}
 
@@ -112,7 +132,7 @@ def test_branch_mode_uses_first_parent_and_requests_overall_gate(monkeypatch):
             "main",
             "--new-only",
             "--diff-aware",
-            "--branch-mode",
+            *flags,
             "--url",
             URL,
         ],
@@ -124,7 +144,131 @@ def test_branch_mode_uses_first_parent_and_requests_overall_gate(monkeypatch):
     assert observed["payload"]["base_branch"] == "main"
     assert observed["payload"]["base_commit"] == "a" * 40
     assert observed["payload"]["head_commit"] == "b" * 40
-    assert observed["payload"]["overall"] is True
+    assert observed["payload"]["overall"] is overall
+
+
+def test_branch_mode_compares_with_the_given_base_commit(monkeypatch):
+    """A pre-push hook passes the commit the remote already has: every pushed commit is then
+    New Code, not only the last one."""
+    for name in ci_client.BASE_BRANCH_VARIABLES:
+        monkeypatch.delenv(name, raising=False)
+    monkeypatch.setenv(ci_client.TOKEN_VARIABLE, "test-token")
+    references = []
+
+    def context(reference: str):
+        references.append(reference)
+        return "c" * 40, "d" * 40, []
+
+    monkeypatch.setattr(ci_client, "diff_aware_context", context)
+    monkeypatch.setattr(
+        ci_client, "call", lambda *args, **kwargs: (200, json.dumps({"passed": True}).encode())
+    )
+    argv = ["gate", "--project", "shop-api", "--branch", "main", "--new-only", "--diff-aware"]
+
+    assert ci_client.main([*argv, "--branch-mode", "--base-commit", "c" * 40, "--url", URL]) == 0
+    assert references == ["c" * 40]
+    assert ci_client.main([*argv, "--branch-mode", "--base-commit", "HEAD~3", "--url", URL]) == 2
+    assert ci_client.main([*argv, "--base-commit", "c" * 40, "--url", URL]) == 0
+    assert references[-1] == "c" * 40
+    pull_request = [*argv, "--base-branch", "dev", "--base-commit", "c" * 40, "--url", URL]
+    assert ci_client.main(pull_request) == 2
+
+
+def test_detect_push_before_reads_gitlab_and_the_github_push_event(tmp_path):
+    """The commit before a push: GitLab variable, else the GitHub push event; zeros (a new
+    branch), another event or a value that is no full SHA name none."""
+    event = tmp_path / "event.json"
+    event.write_text(json.dumps({"before": "B" * 40}), encoding="utf-8")
+    github = {"GITHUB_EVENT_NAME": "push", "GITHUB_EVENT_PATH": str(event)}
+
+    assert ci_client.detect_push_before({"CI_COMMIT_BEFORE_SHA": "a" * 40}) == (
+        "a" * 40,
+        "CI_COMMIT_BEFORE_SHA",
+    )
+    assert ci_client.detect_push_before(github) == ("b" * 40, "the GitHub push event")
+    assert ci_client.detect_push_before({"CI_COMMIT_BEFORE_SHA": "0" * 40}) is None
+    assert ci_client.detect_push_before({**github, "GITHUB_EVENT_NAME": "pull_request"}) is None
+    assert ci_client.detect_push_before({"CI_COMMIT_BEFORE_SHA": "HEAD~3"}) is None
+
+
+@pytest.mark.parametrize(("in_checkout", "expected"), [(True, "e" * 40), (False, "HEAD^")])
+def test_branch_mode_compares_with_the_commit_before_the_push(monkeypatch, in_checkout, expected):
+    """A push job of several commits judges them all, from the commit before the push, unless
+    the checkout lacks it (shallow clone): HEAD^ then, which fails closed when not scanned."""
+    for name in ci_client.BASE_BRANCH_VARIABLES:
+        monkeypatch.delenv(name, raising=False)
+    monkeypatch.setenv(ci_client.TOKEN_VARIABLE, "test-token")
+    monkeypatch.setenv(ci_client.PUSH_BEFORE_VARIABLE, "e" * 40)
+    monkeypatch.setattr(ci_client, "_local_commit", lambda commit: in_checkout)
+    references = []
+
+    def context(reference: str):
+        references.append(reference)
+        return "c" * 40, "d" * 40, []
+
+    monkeypatch.setattr(ci_client, "diff_aware_context", context)
+    monkeypatch.setattr(
+        ci_client, "call", lambda *args, **kwargs: (200, json.dumps({"passed": True}).encode())
+    )
+    argv = ["gate", "--project", "shop-api", "--branch", "main", "--new-only", "--diff-aware"]
+
+    assert ci_client.main([*argv, "--url", URL]) == 0
+    assert references == [expected]
+
+
+def test_new_code_period_resolves_the_previous_version_and_a_number_of_days(tmp_path, monkeypatch):
+    """The baseline of a period is the latest tag before HEAD, or the branch N days ago."""
+
+    def git(*args: str, date: str | None = None) -> str:
+        env = {**os.environ, "GIT_COMMITTER_DATE": date, "GIT_AUTHOR_DATE": date} if date else None
+        return subprocess.run(
+            ["git", *args], cwd=tmp_path, check=True, capture_output=True, text=True, env=env
+        ).stdout.strip()
+
+    git("init", "-b", "main")
+    git("config", "user.name", "Test")
+    git("config", "user.email", "test@example.invalid")
+    now = datetime.now(UTC)
+    dates = {"old": now - timedelta(days=2000), "v1": now - timedelta(days=10)}
+    for name, date in ((name, moment.isoformat()) for name, moment in dates.items()):
+        (tmp_path / "app.py").write_text(f"{name}\n", encoding="utf-8")
+        git("add", ".")
+        git("commit", "-m", name, date=date)
+    old, version = git("rev-parse", "HEAD^"), git("rev-parse", "HEAD")
+    git("tag", "v1.0.0")
+    (tmp_path / "app.py").write_text("new\n", encoding="utf-8")
+    git("commit", "-am", "new")
+    git("tag", "v1.1.0")  # a tag on HEAD is not its own baseline
+    monkeypatch.chdir(tmp_path)
+
+    assert ci_client.new_code_period_commit("previous-version") == version
+    assert ci_client.new_code_period_commit("days:1000") == old
+    with pytest.raises(ValueError, match="No commit older"):
+        ci_client.new_code_period_commit("days:9999")
+    with pytest.raises(ValueError, match="must be"):
+        ci_client.new_code_period_commit("weeks:2")
+
+
+def test_branch_mode_with_a_new_code_period_uses_its_commit(monkeypatch):
+    """A period gives the baseline of the branch mode, with the scanned-ancestor fallback."""
+    monkeypatch.setenv(ci_client.TOKEN_VARIABLE, "test-token")
+    seen = {}
+
+    def context(reference, choose_base=None):
+        seen["reference"], seen["fallback"] = reference, choose_base is not None
+        return reference, "d" * 40, []
+
+    monkeypatch.setattr(ci_client, "new_code_period_commit", lambda period: "c" * 40)
+    monkeypatch.setattr(ci_client, "diff_aware_context", context)
+    monkeypatch.setattr(
+        ci_client, "call", lambda *args, **kwargs: ("", json.dumps({"passed": True}).encode())
+    )
+    argv = ["gate", "--project", "shop-api", "--branch", "main", "--new-only", "--diff-aware"]
+    argv += ["--branch-mode", "--url", URL]
+
+    assert ci_client.main([*argv, "--new-code-period", "days:30"]) == 0
+    assert seen == {"reference": "c" * 40, "fallback": True}
+    assert ci_client.main([*argv, "--new-code-period", "days:30", "--base-commit", "c" * 40]) == 2
 
 
 def test_print_verdict_includes_overall_code_violations(capsys):
@@ -178,6 +322,254 @@ def test_diff_aware_context_parses_changed_lines_and_renames(tmp_path, monkeypat
             "old_end_line": 2,
         }
     ]
+
+
+def test_diff_aware_context_reads_hunk_lines_that_look_like_headers(tmp_path, monkeypatch):
+    """A removed "-- a/x" line (a SQL comment) or an added "++ b/x" line is hunk content, not a
+    file header, and a path that git quotes is decoded."""
+
+    def git(*args: str) -> None:
+        subprocess.run(["git", *args], cwd=tmp_path, check=True, capture_output=True)
+
+    git("init", "-b", "main")
+    git("config", "user.name", "Test")
+    git("config", "user.email", "test@example.invalid")
+    script = tmp_path / "schema.sql"
+    script.write_text("-- a/evil.sql\nx\ny\nz\nend\n", encoding="utf-8")
+    quoted = tmp_path / 'we"ird.py'
+    quoted.write_text("one\n", encoding="utf-8")
+    git("add", ".")
+    git("commit", "-m", "base")
+    git("switch", "-c", "feature")
+    script.write_text("++ b/other.sql\nx\ny\nz\nEND\n", encoding="utf-8")
+    quoted.write_text("one\ntwo\n", encoding="utf-8")
+    git("commit", "-am", "change")
+    monkeypatch.chdir(tmp_path)
+
+    _, _, ranges = ci_client.diff_aware_context("main")
+
+    assert ranges == [
+        {
+            "path": "schema.sql",
+            "previous_path": None,
+            "start_line": 1,
+            "end_line": 1,
+            "old_start_line": 1,
+            "old_end_line": 1,
+        },
+        {
+            "path": "schema.sql",
+            "previous_path": None,
+            "start_line": 5,
+            "end_line": 5,
+            "old_start_line": 5,
+            "old_end_line": 5,
+        },
+        {"path": 'we"ird.py', "previous_path": None, "start_line": 2, "end_line": 2},
+    ]
+
+
+def test_diff_aware_context_falls_back_to_the_nearest_scanned_ancestor(tmp_path, monkeypatch):
+    """An unscanned merge base is replaced by the ancestor the controller has a scan of, and
+    the diff starts from that ancestor so that no change is hidden."""
+
+    def git(*args: str) -> str:
+        return subprocess.run(
+            ["git", *args], cwd=tmp_path, check=True, capture_output=True, text=True
+        ).stdout.strip()
+
+    git("init", "-b", "main")
+    git("config", "user.name", "Test")
+    git("config", "user.email", "test@example.invalid")
+    source = tmp_path / "app.py"
+    source.write_text("one\n", encoding="utf-8")
+    git("add", ".")
+    git("commit", "-m", "scanned")
+    scanned = git("rev-parse", "HEAD")
+    source.write_text("one\ntwo\n", encoding="utf-8")
+    git("commit", "-am", "not scanned")
+    git("switch", "-c", "feature")
+    source.write_text("one\ntwo\nthree\n", encoding="utf-8")
+    git("commit", "-am", "feature")
+    monkeypatch.chdir(tmp_path)
+    offered = []
+
+    def choose(candidates: list[str]) -> str:
+        offered.append(candidates)
+        return scanned
+
+    base, _, ranges = ci_client.diff_aware_context("main", choose)
+
+    assert base == scanned
+    assert offered[0][-1] == scanned and len(offered[0]) == 2
+    assert ranges == [{"path": "app.py", "previous_path": None, "start_line": 2, "end_line": 3}]
+
+
+def test_diff_aware_gate_records_the_merge_base_of_a_fallback(monkeypatch):
+    """When the gate compares with an older scanned ancestor, the merge base is sent too, so
+    that the evaluation tells which baseline it really used."""
+    monkeypatch.setenv(ci_client.TOKEN_VARIABLE, "test-token")
+    merge_base, scanned, head = "1" * 40, "2" * 40, "3" * 40
+    sent = {}
+
+    def context(reference, choose_base):
+        return choose_base([merge_base, scanned]), head, []
+
+    def fake_call(url, route, params, token, fetch, allow_http, payload=None, busy_retries=0):
+        sent[route] = payload
+        answer = {"commit": scanned} if route == "gate/new-code/base" else {"passed": True}
+        return "application/json", json.dumps(answer).encode()
+
+    monkeypatch.setattr(ci_client, "diff_aware_context", context)
+    monkeypatch.setattr(ci_client, "call", fake_call)
+    argv = ["gate", "--project", "shop-api", "--branch", "feat/x", "--base-branch", "main"]
+
+    assert ci_client.main([*argv, "--new-only", "--diff-aware", "--url", URL]) == 0
+    assert sent["gate/new-code"]["base_commit"] == scanned
+    assert sent["gate/new-code"]["merge_base_commit"] == merge_base
+
+
+def test_diff_aware_base_route_returns_the_nearest_scanned_candidate(controller, ci_token):
+    """The Controller server answers with the first candidate scanned on the base branch."""
+    from security_review.storage.database import session_scope
+    from security_review.storage.models import SecurityReport
+
+    near, far, unscanned = "a" * 40, "b" * 40, "c" * 40
+    for commit in (far, near):
+        saved = services.save_report(
+            "shop-api",
+            "Code scan",
+            [],
+            branch="main",
+            commit_sha=commit,
+            review_type=ReviewType.SCAN_CODEBASE,
+        )
+        with session_scope() as session:
+            report = session.get(SecurityReport, saved["report_id"])
+            report.scan_summary = json.dumps({"files": 2, "with_matches": 0, "skipped": 0})
+            session.add(report)
+
+    def ask(candidates: list[str]) -> dict:
+        response = controller.post(
+            "/api/v1/ci/gate/new-code/base",
+            headers={"Authorization": f"Bearer {ci_token}"},
+            json={"project": "shop-api", "base_branch": "main", "candidates": candidates},
+        )
+        assert response.status_code == 200, response.text
+        return response.json()
+
+    assert ask([unscanned, near, far])["commit"] == near
+    assert ask([unscanned])["commit"] is None
+
+
+@pytest.mark.parametrize(("changed", "complete"), [("src/app.py", True), ("big.py", False)])
+def test_diff_aware_gate_ignores_skipped_files_outside_the_diff(
+    controller, ci_token, changed, complete
+):
+    """A file the scan skipped makes a snapshot incomplete only when it is part of the diff."""
+    from security_review.storage.database import session_scope
+    from security_review.storage.models import SecurityReport
+
+    base_commit, head_commit = "a" * 40, "b" * 40
+    for commit in (base_commit, head_commit):
+        saved = services.save_report(
+            "shop-api",
+            "Code scan",
+            [],
+            branch="main",
+            commit_sha=commit,
+            review_type=ReviewType.SCAN_CODEBASE,
+        )
+        with session_scope() as session:
+            report = session.get(SecurityReport, saved["report_id"])
+            report.scan_summary = json.dumps({"files": 1, "with_matches": 0, "skipped": 1})
+            report.scanned_files = json.dumps(
+                [{"path": "src/app.py"}, {"path": "big.py", "reason": "too large"}]
+            )
+            session.add(report)
+
+    response = controller.post(
+        "/api/v1/ci/gate/new-code",
+        headers={"Authorization": f"Bearer {ci_token}"},
+        json={
+            "project": "shop-api",
+            "branch": "main",
+            "base_branch": "main",
+            "base_commit": base_commit,
+            "head_commit": head_commit,
+            "merge_base_commit": "c" * 40,
+            "changed_ranges": [{"path": changed, "start_line": 1, "end_line": 1}],
+        },
+    )
+
+    assert response.status_code == 200, response.text
+    result = response.json()
+    assert (result["merge_base_commit"], result["base_fallback"]) == ("c" * 40, True)
+    assert (result["base_complete"], result["head_complete"]) == (complete, complete)
+    assert result["passed"] is complete
+    assert result["skipped_changed_files"] == ([] if complete else ["big.py"])
+
+
+def test_scan_codebase_skips_a_commit_already_saved(controller, ci_token, tmp_path, monkeypatch):
+    """A pre-push hook does not scan again the baseline the Controller server already has."""
+    from security_review.storage.database import session_scope
+    from security_review.storage.models import SecurityReport
+
+    commit = "a" * 40
+    saved = services.save_report(
+        "shop-api",
+        "Code scan",
+        [],
+        branch="main",
+        commit_sha=commit,
+        review_type=ReviewType.SCAN_CODEBASE,
+    )
+    with session_scope() as session:
+        report = session.get(SecurityReport, saved["report_id"])
+        report.scan_summary = json.dumps({"files": 1, "with_matches": 0, "skipped": 0})
+        session.add(report)
+    (tmp_path / "app.py").write_text("print('ok')\n", encoding="utf-8")
+    argv = ["scan-codebase", str(tmp_path), "--no-git", "--project", "shop-api", "--save"]
+    argv += ["--branch", "main", "--skip-if-saved"]
+
+    def reports() -> int:
+        with session_scope() as session:
+            return len(session.exec(select(SecurityReport)).all())
+
+    before = reports()
+    assert run(controller, monkeypatch, [*argv, "--commit", commit], ci_token) == 0
+    assert reports() == before
+    assert run(controller, monkeypatch, [*argv, "--commit", "b" * 40], ci_token) == 0
+    assert reports() == before + 1
+    assert run(controller, monkeypatch, [*argv, "--commit", "HEAD"], ci_token) == 2
+
+
+def test_skip_if_saved_scans_with_a_controller_older_than_the_route(
+    controller, ci_token, tmp_path, monkeypatch, capsys
+):
+    """A controller without gate/new-code/base (404) does not fail the scan: it runs, and the
+    pre-push hook works before the Controller server is upgraded."""
+    from security_review.storage.database import session_scope
+    from security_review.storage.models import SecurityReport
+
+    (tmp_path / "app.py").write_text("print('ok')\n", encoding="utf-8")
+    newer = fetch_from(controller)
+
+    def older(method, url, headers, body):
+        if url.endswith("/gate/new-code/base"):
+            return 404, "application/json", b'{"detail": "Not Found"}', None
+        return newer(method, url, headers, body)
+
+    monkeypatch.setenv(ci_client.TOKEN_VARIABLE, ci_token)
+    argv = ["scan-codebase", str(tmp_path), "--no-git", "--project", "shop-api", "--save"]
+    argv += ["--branch", "main", "--commit", "a" * 40, "--skip-if-saved", "--url", URL]
+
+    with session_scope() as session:
+        before = len(session.exec(select(SecurityReport)).all())
+    assert ci_client.main(argv, fetch=older) == 0
+    with session_scope() as session:
+        assert len(session.exec(select(SecurityReport)).all()) == before + 1
+    assert "does not know gate/new-code/base" in capsys.readouterr().err
 
 
 def test_diff_aware_gate_classifies_changed_taint_path(controller, ci_token):
@@ -257,6 +649,7 @@ def test_diff_aware_gate_classifies_changed_taint_path(controller, ci_token):
     assert response.status_code == 200, response.text
     result = response.json()
     assert (result["base_report_id"], result["head_report_id"]) == (base_id, head_id)
+    assert (result["merge_base_commit"], result["base_fallback"]) == (base_commit, False)
     assert (result["new_findings"], result["existing_findings"]) == (1, 0)
     assert result["indeterminate_findings"] == 0
     assert result["passed"] is False
@@ -323,6 +716,58 @@ def test_standalone_branch_gate_combines_new_code_and_overall(controller, ci_tok
     assert result["overall_passed"] is False
     assert result["overall_blocking_findings"] == 1
     assert result["passed"] is False
+
+
+def test_diff_aware_gate_judges_indeterminate_findings_at_the_threshold(controller, ci_token):
+    """An indeterminate finding below ``fail_on`` is reported but does not block New Code."""
+    from security_review.storage.database import session_scope
+    from security_review.storage.models import SecurityReport
+
+    base_commit, head_commit = "a" * 40, "b" * 40
+    for commit in (base_commit, head_commit):
+        saved = services.save_report(
+            "shop-api",
+            "Code scan",
+            [
+                FindingCreate(
+                    title="Debug logging",
+                    severity=Severity.LOW,
+                    rule_id="PY-LOG-001",
+                    file_path="src/app.py",
+                    line_start=3,
+                    description="Debug logging is enabled.",
+                )
+            ],
+            branch="main",
+            commit_sha=commit,
+            review_type=ReviewType.SCAN_CODEBASE,
+        )
+        with session_scope() as session:
+            report = session.get(SecurityReport, saved["report_id"])
+            report.scan_summary = json.dumps({"files": 1, "with_matches": 1, "skipped": 0})
+            session.add(report)
+
+    response = controller.post(
+        "/api/v1/ci/gate/new-code",
+        headers={"Authorization": f"Bearer {ci_token}"},
+        json={
+            "project": "shop-api",
+            "branch": "main",
+            "base_branch": "main",
+            "base_commit": base_commit,
+            "head_commit": head_commit,
+            "changed_ranges": [
+                {"path": "src/app.py", "start_line": 3, "end_line": 3},
+            ],
+            "fail_on": "high",
+        },
+    )
+
+    assert response.status_code == 200, response.text
+    result = response.json()
+    assert result["indeterminate_findings"] == 1
+    assert result["blocking_findings"] == 0
+    assert result["passed"] is True
 
 
 @pytest.mark.skipif(shutil.which("opengrep") is None, reason="OpenGrep is not installed")
@@ -957,6 +1402,44 @@ def test_detect_branch_reads_the_ci_variables(environ, expected):
 )
 def test_detect_base_branch_reads_the_ci_variables(environ, expected):
     assert ci_client.detect_branch(environ, variables=ci_client.BASE_BRANCH_VARIABLES) == expected
+
+
+@pytest.mark.parametrize(
+    ("environ", "expected"),
+    [
+        ({"CI_PROJECT_PATH": "group/sub/Shop-API"}, ("Shop-API", "CI_PROJECT_PATH")),
+        ({"GITHUB_REPOSITORY": "acme/shop-api"}, ("shop-api", "GITHUB_REPOSITORY")),
+    ],
+)
+def test_detect_project_reads_the_ci_variables(environ, expected):
+    assert ci_client.detect_project([], environ) == expected
+
+
+def test_project_defaults_to_the_origin_remote_without_its_credentials(
+    tmp_path, monkeypatch, capsys
+):
+    """Without --project, the repository name of origin is the project (the hook scans a copy
+    without .git from the repository); the credentials of the remote are never printed, and
+    nothing that names the repository is an error."""
+    for name in ci_client.PROJECT_VARIABLES:
+        monkeypatch.delenv(name, raising=False)
+    repo, copy = tmp_path / "repo", tmp_path / "copy"
+    repo.mkdir()
+    copy.mkdir()
+    git_init(repo)
+    remote = "https://user:s3cr3t-token@git.example.invalid/acme/shop-api.git"
+    git(repo, "remote", "add", "origin", remote)
+    monkeypatch.chdir(repo)
+    args = ci_client._parser().parse_args(["scan-codebase", str(copy), "--no-git"])
+
+    ci_client._default_project(args)
+
+    assert args.project == "shop-api"
+    assert "s3cr3t-token" not in capsys.readouterr().err
+    assert ci_client.repository_name("https://h.invalid/acme/shop-api.git?t=s3cr3t#x") == "shop-api"
+    monkeypatch.chdir(copy)
+    assert ci_client.main(["trend", "--url", URL]) == 2
+    assert "give --project" in capsys.readouterr().err
 
 
 def git(root, *args: str) -> None:

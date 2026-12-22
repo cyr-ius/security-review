@@ -59,7 +59,7 @@ class ClassificationResult:
     reason: str
 
 
-def _path(value: str) -> str:
+def normalize_path(value: str) -> str:
     """Normalize a repository-relative path without resolving it on the host."""
     return PurePosixPath(value.replace("\\", "/")).as_posix().removeprefix("./")
 
@@ -84,7 +84,7 @@ def _trace_locations(finding: FindingSnapshot) -> set[tuple[str, int, str]]:
             and line > 0
             and isinstance(role, str)
         ):
-            locations.add((_path(path), line, role))
+            locations.add((normalize_path(path), line, role))
     return locations
 
 
@@ -101,10 +101,12 @@ def _touches(
         end = changed.old_end_line if previous else changed.end_line
         changed_path = changed.previous_path if previous else changed.path
         if start is not None and end is not None:
-            ranges_by_path.setdefault(_path(changed_path or changed.path), []).append((start, end))
+            ranges_by_path.setdefault(normalize_path(changed_path or changed.path), []).append(
+                (start, end)
+            )
 
     for path, line, _role in locations:
-        if any(start <= line <= end for start, end in ranges_by_path.get(_path(path), ())):
+        if any(start <= line <= end for start, end in ranges_by_path.get(normalize_path(path), ())):
             return True
     return False
 
@@ -144,7 +146,7 @@ def _classify_finding(
         changed_trace = _touches(head_trace, ranges) or _touches(base_trace, ranges, previous=True)
         head_nodes = {(path, role) for path, _line, role in head_trace}
         renamed_paths = {
-            _path(change.previous_path): _path(change.path)
+            normalize_path(change.previous_path): normalize_path(change.path)
             for change in ranges
             if change.previous_path
         }
@@ -162,18 +164,39 @@ def _classify_finding(
             "The finding fingerprint and recorded taint path are unchanged.",
         )
 
-    if ranges:
+    if not ranges:
+        return ClassificationResult(
+            FindingClassification.EXISTING,
+            "fingerprint_fallback",
+            "The finding fingerprint exists in the base snapshot and no source changes were "
+            "supplied.",
+        )
+    if head.file_path is None or head.line_start is None:
         return ClassificationResult(
             FindingClassification.INDETERMINATE,
             "fingerprint_fallback",
-            "The finding fingerprint exists in the base snapshot, but changed code cannot be "
-            "excluded from its exploit path without taint-path evidence.",
+            "The finding fingerprint exists in the base snapshot, but the finding has no "
+            "location to compare with the changed code.",
         )
-
+    # Without a taint path, the match location is the only evidence: a finding whose line is
+    # untouched on both sides of the diff is the base finding, whatever else changed.
+    head_location = {(normalize_path(head.file_path), head.line_start, "match")}
+    base_locations = {
+        (normalize_path(item.file_path), item.line_start, "match")
+        for item in previous
+        if item.file_path is not None and item.line_start is not None
+    }
+    if _touches(head_location, ranges) or _touches(base_locations, ranges, previous=True):
+        return ClassificationResult(
+            FindingClassification.INDETERMINATE,
+            "fingerprint_location",
+            "The finding fingerprint exists in the base snapshot, but its matched line is "
+            "changed and the exploit path cannot be compared without taint-path evidence.",
+        )
     return ClassificationResult(
         FindingClassification.EXISTING,
-        "fingerprint_fallback",
-        "The finding fingerprint exists in the base snapshot and no source changes were supplied.",
+        "fingerprint_location",
+        "The finding fingerprint exists in the base snapshot and its matched line is unchanged.",
     )
 
 

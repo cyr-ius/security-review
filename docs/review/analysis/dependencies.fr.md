@@ -194,7 +194,7 @@ base ni du paquet, seulement d'un [jeton `ci`](../../advanced/architecture/ci.md
 export SECREVIEW_CONTROLLER_URL=https://secreview.example.com
 export SECREVIEW_CI_TOKEN=...   # jeton ci limité à mon-projet
 security-review-ci scan-deps package-lock.json requirements.txt \
-    --fail-on high --require-database --project mon-projet --save
+    --require-database --project mon-projet --save
 # code de sortie : 0 = ok, 1 = bloqué, 2 = erreur
 ```
 

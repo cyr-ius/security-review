@@ -89,13 +89,19 @@ def test_changed_finding_location_without_trace_is_indeterminate():
     assert result.classification == FindingClassification.INDETERMINATE
 
 
-def test_fingerprint_only_fallback_is_indeterminate_when_code_changed():
+def test_fingerprint_only_fallback_is_existing_when_other_code_changed():
+    """A change elsewhere (another file, or other lines of the same file) leaves an untouched
+    finding existing: otherwise every pull request is blocked by the whole backlog."""
     result = classify_finding(
-        FindingSnapshot("same", "app/db.py", 24),
+        FindingSnapshot("same", "app/db.py", 30),
         [FindingSnapshot("same", "app/db.py", 24)],
-        [ChangedRange("README.md", 1, 2)],
+        [
+            ChangedRange("README.md", 1, 2, old_start_line=1, old_end_line=2),
+            ChangedRange("app/db.py", 1, 6, old_start_line=1, old_end_line=1),
+        ],
     )
-    assert result.classification == FindingClassification.INDETERMINATE
+    assert result.classification == FindingClassification.EXISTING
+    assert result.method == "fingerprint_location"
 
 
 def test_fingerprint_only_fallback_is_existing_without_a_diff():
@@ -277,6 +283,70 @@ def test_new_code_evaluation_is_persisted_per_exact_comparison():
     assert loaded["classifications"][0]["classification"] == "new"
     assert loaded["changed_ranges"][0]["path"] == "src/auth.py"
     assert loaded["created_at"] is not None
+
+
+def test_old_new_code_evaluations_are_pruned_and_stored_diffs_bounded(monkeypatch):
+    """A pipeline token stores one evaluation per run: its diff is bounded and old ones are
+    deleted by the daily purge of the Controller server."""
+    from datetime import timedelta
+
+    from security_review.reports.services import diff_gate
+    from security_review.storage.database import session_scope
+    from security_review.storage.models import NewCodeEvaluation, utcnow
+
+    monkeypatch.setattr(diff_gate, "MAX_STORED_CHANGED_RANGES", 2)
+    result = {
+        "project": "shop-api",
+        "branch": "main",
+        "base_branch": "main",
+        "base_commit": "a" * 40,
+        "head_commit": "b" * 40,
+        "base_report_id": None,
+        "head_report_id": None,
+        "changed_ranges": [{"path": f"f{index}.py"} for index in range(5)],
+    }
+    old = save_diff_aware_evaluation(result)["id"]
+    recent = save_diff_aware_evaluation(result)["id"]
+    with session_scope() as session:
+        session.get(NewCodeEvaluation, old).created_at = utcnow() - timedelta(days=100)
+
+    assert diff_gate.prune_evaluations(90) == 1
+    stored = get_latest_diff_aware_evaluation("shop-api", "main", "b" * 40)
+    assert stored["id"] == recent
+    assert (len(stored["changed_ranges"]), stored["changed_ranges_total"]) == (2, 5)
+
+
+def test_new_code_response_drops_undeclared_fields():
+    """The response model filters what the stored result holds beyond the declared fields."""
+    from security_review.web_api.schemas import NewCodeEvaluationPublic
+
+    public = NewCodeEvaluationPublic.model_validate(
+        {
+            "id": 1,
+            "created_at": "2026-12-22T10:00:00Z",
+            "project": "shop-api",
+            "branch": "main",
+            "base_branch": "main",
+            "base_commit": "a" * 40,
+            "head_commit": "b" * 40,
+            "base_report_id": None,
+            "head_report_id": None,
+            "base_complete": True,
+            "head_complete": True,
+            "fail_on": "high",
+            "policy": None,
+            "passed": True,
+            "blocking_findings": 0,
+            "new_findings": 0,
+            "existing_findings": 0,
+            "indeterminate_findings": 0,
+            "violations": [],
+            "classifications": [],
+            "internal": "not for the API",
+        }
+    )
+
+    assert "internal" not in public.model_dump()
 
 
 def test_new_code_evaluation_lookup_does_not_cross_branch_or_commit():

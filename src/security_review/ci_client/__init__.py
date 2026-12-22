@@ -90,6 +90,16 @@ BRANCH_VARIABLES = (
     "CIRCLE_BRANCH",  # CircleCI
 )
 
+# Repository variables of the CI/CD platforms, read when --project is not given: the project is
+# the last segment, the repository name (GitHub owner/repo, GitLab group/subgroup/repo...)
+PROJECT_VARIABLES = (
+    "GITHUB_REPOSITORY",  # GitHub Actions (owner/repo)
+    "CI_PROJECT_PATH",  # GitLab CI (group/repo)
+    "BITBUCKET_REPO_SLUG",  # Bitbucket Pipelines
+    "BUILD_REPOSITORY_NAME",  # Azure Pipelines
+    "CIRCLE_PROJECT_REPONAME",  # CircleCI
+)
+
 # Target branch variables of a pull request, read by gate --new-only when --base-branch is not
 # given (a pipeline that builds no pull request has none: the whole branch is judged then)
 BASE_BRANCH_VARIABLES = (
@@ -268,7 +278,34 @@ def call(
     detail = _error_detail(body) or hint
     if busy and busy_retries:
         detail = f"{detail} (still busy after {busy_retries} retries, see --busy-retries)"
-    raise ValueError(f"The controller refused the request ({status}): {detail}")
+    raise RefusedError(f"The controller refused the request ({status}): {detail}", status)
+
+
+class RefusedError(ValueError):
+    """A request the controller answered with an error status (kept in ``status``)."""
+
+    def __init__(self, message: str, status: int) -> None:
+        """Keep the HTTP status of the answer."""
+        super().__init__(message)
+        self.status = status
+
+
+def find_saved_scan(
+    send: Callable[[str, dict], bytes], project: str, branch: str, candidates: list[str]
+) -> dict | None:
+    """The first candidate commit with a saved scan on ``branch`` (None: none), or None with a
+    warning when the controller is older than the route (404): the caller then scans or
+    compares as without it, instead of failing."""
+    route = "gate/new-code/base"
+    try:
+        body = send(route, {"project": project, "base_branch": branch, "candidates": candidates})
+    except RefusedError as exc:
+        if exc.status != 404:
+            raise
+        print(f"warning: the controller does not know {route} (older version)", file=sys.stderr)
+        return None
+    found = _json(body, route)
+    return found if isinstance(found.get("commit"), str) else None
 
 
 def printable(text: str) -> str:
@@ -461,6 +498,31 @@ def git_branch(root: Path) -> str | None:
     except OSError, subprocess.SubprocessError:
         return None
     return completed.stdout.decode("utf-8", errors="replace").strip() or None
+
+
+def repository_name(remote: str) -> str | None:
+    """Repository name of a git remote URL, path or ``owner/repo`` (its last segment, without
+    ``.git``), or None. Only the name is kept: an HTTPS remote can carry a user and a token
+    before its host, never printed nor sent."""
+    path = re.split(r"[?#]", remote.strip(), maxsplit=1)[0].rstrip("/")
+    name = re.split(r"[/:\\]", path)[-1].removesuffix(".git").strip()
+    return name if name and "@" not in name else None
+
+
+def git_remote_name(root: Path) -> str | None:
+    """Repository name of the ``origin`` remote of the git repository of ``root``, or None when
+    git is unusable, ``root`` is outside a repository or has no ``origin``."""
+    try:
+        completed = subprocess.run(
+            ["git", *_GIT_SAFE_OPTIONS, "remote", "get-url", "origin"],
+            cwd=root,
+            capture_output=True,
+            check=True,
+            timeout=10,
+        )
+    except OSError, subprocess.SubprocessError:
+        return None
+    return repository_name(completed.stdout.decode("utf-8", errors="replace"))
 
 
 def _walk_files(root: Path) -> list[str]:
@@ -1163,7 +1225,11 @@ def _parser() -> argparse.ArgumentParser:
         default=os.environ.get(URL_VARIABLE) or None,
         help=f"controller URL, for example https://secreview.example.com (default: {URL_VARIABLE})",
     )
-    common.add_argument("--project", required=True, help="project name used for the reports")
+    common.add_argument(
+        "--project",
+        help="project name used for the reports (default: the repository name, from the CI/CD "
+        "variables or the origin remote of git)",
+    )
     common.add_argument(
         "--token-stdin",
         action="store_true",
@@ -1249,8 +1315,26 @@ def _parser() -> argparse.ArgumentParser:
     gate.add_argument(
         "--branch-mode",
         action="store_true",
-        help="evaluate New Code since the previous commit and Overall Code on a standalone branch "
-        "(requires --new-only --diff-aware and a complete saved scan of the previous commit)",
+        help="evaluate New Code since the previous commit on a standalone branch (requires "
+        "--new-only --diff-aware and a complete saved scan of the previous commit; chosen "
+        "without it when no pull request target is detected)",
+    )
+    gate.add_argument(
+        "--base-commit",
+        help="on a standalone branch, compare with this commit instead of the previous one (a "
+        "pre-push hook gives the commit the remote already has); needs a complete saved scan",
+    )
+    gate.add_argument(
+        "--new-code-period",
+        help="on a standalone branch, the New Code baseline: 'previous-version' (the latest tag "
+        "before HEAD) or 'days:N' (the branch as it was N days ago); its nearest scanned "
+        "ancestor is used when it has no saved scan",
+    )
+    gate.add_argument(
+        "--overall",
+        action="store_true",
+        help="with --diff-aware, also fail on the open findings of the whole head snapshot "
+        "(Overall Code), existing ones included",
     )
     exporter = commands.add_parser(
         "sarif", parents=[common], help="download the findings as a SARIF 2.1.0 log"
@@ -1294,6 +1378,12 @@ def _parser() -> argparse.ArgumentParser:
         "report of a merge request)",
     )
     code.add_argument("--output", "-o", help="file to write (default: standard output)")
+    code.add_argument(
+        "--skip-if-saved",
+        action="store_true",
+        help="with --save and a full --commit SHA, exit 0 without scanning when the controller "
+        "already has a saved scan of this commit on the branch (diff-aware baselines)",
+    )
     _add_report_options(code)
 
     deps = commands.add_parser(
@@ -1422,11 +1512,208 @@ def _default_branch(args: argparse.Namespace) -> None:
         )
 
 
+def detect_project(
+    roots: Sequence[Path], environ: Mapping[str, str] | None = None
+) -> tuple[str, str] | None:
+    """Project of the reports when --project is not given, and where it was read from: the
+    repository named by a CI/CD variable (see PROJECT_VARIABLES), else the ``origin`` remote of
+    the first git repository among ``roots``; None when nothing names one."""
+    environ = os.environ if environ is None else environ
+    for name in PROJECT_VARIABLES:
+        project = repository_name(environ.get(name, ""))
+        if project:
+            return project, name
+    for root in roots:
+        project = git_remote_name(root)
+        if project:
+            return project, "the origin remote of git"
+    return None
+
+
+def _default_project(args: argparse.Namespace) -> None:
+    """Fill ``--project`` when it is not given, and say so. The scanned directory's repository
+    comes first, then the current one (a scanned copy, as git archive gives, has no remote).
+
+    Raises:
+        ValueError: If no CI/CD variable and no git remote names the repository.
+    """
+    if (args.project or "").strip():
+        return
+    roots = list(dict.fromkeys([_branch_root(args).resolve(), Path.cwd()]))
+    detected = detect_project(roots)
+    if detected is None:
+        raise ValueError(
+            "--project not given and no CI/CD variable or git origin remote names the "
+            "repository: give --project"
+        )
+    args.project = detected[0]
+    print(
+        _clean(f"note: --project not given, project {detected[0]} read from {detected[1]}"),
+        file=sys.stderr,
+    )
+
+
 _HUNK_RE = re.compile(r"^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@")
+_QUOTED_ESCAPES = {"a": 7, "b": 8, "t": 9, "n": 10, "v": 11, "f": 12, "r": 13, '"': 34, "\\": 92}
 
 
-def diff_aware_context(base_branch: str) -> tuple[str, str, list[dict]]:
-    """Resolve the merge base and parse changed line ranges from a unified Git diff."""
+def _diff_path(header: str, prefix: str) -> str | None:
+    """The path of a ``---`` / ``+++`` header line (None: /dev/null).
+
+    Git writes a path with special characters (quote, backslash, control character) between
+    double quotes, C-style escaped, even with core.quotePath=false.
+    """
+    raw = header[4:].removesuffix("\t")
+    if raw == "/dev/null":
+        return None
+    if raw.startswith('"'):
+        if len(raw) < 2 or not raw.endswith('"'):
+            raise ValueError("Git returned an unsupported quoted path")
+        decoded, index, body = bytearray(), 0, raw[1:-1]
+        while index < len(body):
+            char = body[index]
+            if char != "\\":
+                decoded += char.encode("utf-8")
+                index += 1
+            elif body[index + 1 : index + 4].isdigit() and len(body[index + 1 : index + 4]) == 3:
+                decoded.append(int(body[index + 1 : index + 4], 8) & 0xFF)
+                index += 4
+            elif body[index + 1 : index + 2] in _QUOTED_ESCAPES:
+                decoded.append(_QUOTED_ESCAPES[body[index + 1]])
+                index += 2
+            else:
+                raise ValueError("Git returned an unsupported quoted path")
+        raw = decoded.decode("utf-8", errors="strict")
+    if not raw.startswith(prefix):
+        raise ValueError("Git returned an unsupported diff header")
+    return raw[len(prefix) :]
+
+
+_PERIOD_DAYS_RE = re.compile(r"days:([1-9][0-9]{0,3})")
+
+
+def new_code_period_commit(period: str) -> str:
+    """The baseline commit of a New Code period: ``previous-version`` (the latest tag reachable
+    from HEAD^, so a tag on HEAD itself is not its own baseline) or ``days:N`` (the last
+    first-parent commit of HEAD older than N days).
+
+    Raises:
+        ValueError: Unknown period, or no tag / no commit old enough in the history.
+    """
+
+    def git(*args: str) -> str:
+        try:
+            return subprocess.run(
+                ["git", *args], check=True, capture_output=True, text=True, timeout=30
+            ).stdout.strip()
+        except (OSError, subprocess.SubprocessError) as exc:
+            raise ValueError(f"Cannot resolve the New Code period with git: {exc}") from exc
+
+    if period == "previous-version":
+        try:
+            tag = git("describe", "--tags", "--abbrev=0", "HEAD^")
+        except ValueError as exc:
+            raise ValueError("No tag before HEAD: 'previous-version' needs a version tag") from exc
+        return git("rev-parse", "--verify", "--end-of-options", f"refs/tags/{tag}^{{commit}}")
+    match = _PERIOD_DAYS_RE.fullmatch(period)
+    if match is None:
+        raise ValueError("--new-code-period must be 'previous-version' or 'days:N' (1 to 9999)")
+    commit = git("rev-list", "-1", "--first-parent", f"--before={match.group(1)} days ago", "HEAD")
+    if not commit:
+        raise ValueError(
+            f"No commit older than {match.group(1)} days: use a checkout with complete history"
+        )
+    return commit
+
+
+# Where a CI/CD push started, read by the diff-aware gate on a standalone branch when
+# --base-commit is not given: every pushed commit is then New Code, not only the last one
+PUSH_BEFORE_VARIABLE = "CI_COMMIT_BEFORE_SHA"  # GitLab CI (zeros: a new branch, a merge request)
+# GitHub Actions writes the push event as JSON in GITHUB_EVENT_PATH ("before" field)
+MAX_EVENT_BYTES = 8 * 1024 * 1024
+_FULL_SHA_RE = re.compile(r"[0-9a-f]{40}|[0-9a-f]{64}")
+
+
+def _github_push_before(path: Path) -> str | None:
+    """The ``before`` commit of a GitHub push event file, or None (missing, too large, linked or
+    unreadable file)."""
+    try:
+        if path.is_symlink() or not path.is_file() or path.stat().st_size > MAX_EVENT_BYTES:
+            return None
+        event = json.loads(path.read_bytes())
+    except OSError, ValueError:
+        return None
+    before = event.get("before") if isinstance(event, dict) else None
+    return before if isinstance(before, str) else None
+
+
+def detect_push_before(environ: Mapping[str, str] | None = None) -> tuple[str, str] | None:
+    """The commit the pushed branch had before the push, and where it was read from, or None
+    outside a push job, for a new branch (zeros) or a value that is no full commit SHA."""
+    environ = os.environ if environ is None else environ
+    found: list[tuple[str, str]] = [(environ.get(PUSH_BEFORE_VARIABLE, ""), PUSH_BEFORE_VARIABLE)]
+    event_path = environ.get("GITHUB_EVENT_PATH", "")
+    if environ.get("GITHUB_EVENT_NAME") == "push" and event_path:
+        found.append((_github_push_before(Path(event_path)) or "", "the GitHub push event"))
+    for value, source in found:
+        commit = value.strip().lower()
+        if _FULL_SHA_RE.fullmatch(commit) and commit.strip("0"):
+            return commit, source
+    return None
+
+
+def _local_commit(commit: str) -> bool:
+    """Whether ``commit`` is in the checkout (a shallow clone may lack the commit before a
+    push)."""
+    try:
+        subprocess.run(
+            ["git", *_GIT_SAFE_OPTIONS, "cat-file", "-e", f"{commit}^{{commit}}"],
+            check=True,
+            capture_output=True,
+            timeout=10,
+        )
+    except OSError, subprocess.SubprocessError:
+        return False
+    return True
+
+
+def push_base_commit() -> str | None:
+    """The commit before the push of a CI/CD push job, when the checkout has it, else None (the
+    gate then compares with HEAD^); says on stderr which one is used."""
+    detected = detect_push_before()
+    if detected is None:
+        return None
+    commit, source = detected
+    if not _local_commit(commit):
+        print(
+            _clean(
+                f"note: commit {commit[:12]} before the push ({source}) is not in the checkout "
+                "(shallow clone?): comparing with HEAD^"
+            ),
+            file=sys.stderr,
+        )
+        return None
+    print(
+        _clean(f"note: --base-commit not given, commit {commit[:12]} read from {source}"),
+        file=sys.stderr,
+    )
+    return commit
+
+
+# Ancestors of the merge base offered to the controller to find a saved base snapshot (its
+# limit: MAX_BASE_CANDIDATES of reports/services/diff_gate.py)
+MAX_BASE_CANDIDATES = 200
+
+
+def diff_aware_context(
+    base_branch: str, choose_base: Callable[[list[str]], str | None] | None = None
+) -> tuple[str, str, list[dict]]:
+    """Resolve the merge base and parse changed line ranges from a unified Git diff.
+
+    ``choose_base`` receives the first-parent ancestors of the merge base, nearest first, and
+    returns the one whose scan the controller has: the diff then starts from it, so that a pull
+    request whose exact merge base was never scanned is still judged.
+    """
 
     def git(*args: str) -> str:
         try:
@@ -1470,6 +1757,18 @@ def diff_aware_context(base_branch: str) -> tuple[str, str, list[dict]]:
 
     base_commit = git("merge-base", "HEAD", base_ref)
     head_commit = git("rev-parse", "--verify", "HEAD")
+    if choose_base is not None:
+        candidates = git(
+            "rev-list", "--first-parent", f"--max-count={MAX_BASE_CANDIDATES}", base_commit
+        ).split()
+        chosen = choose_base(candidates)
+        if chosen and chosen in candidates and chosen != base_commit:
+            print(
+                f"No saved scan of the merge base {base_commit[:12]}: comparing with its nearest "
+                f"scanned ancestor {chosen[:12]} (its later changes count as changed code).",
+                file=sys.stderr,
+            )
+            base_commit = chosen
     patch = git(
         "-c",
         "core.quotePath=false",
@@ -1501,19 +1800,28 @@ def diff_aware_context(base_branch: str) -> tuple[str, str, list[dict]]:
             )
         ranges.extend(file_ranges)
 
+    # Lines still expected in the current hunk: a removed line "-- a/x" reads "--- a/x" and an
+    # added line "++ b/x" reads "+++ b/x", so headers are parsed only between hunks.
+    old_left = new_left = 0
     for line in patch.splitlines():
+        if old_left or new_left:
+            if line.startswith("-") and old_left:
+                old_left -= 1
+            elif line.startswith("+") and new_left:
+                new_left -= 1
+            elif not line.startswith("\\"):  # "\ No newline at end of file"
+                raise ValueError("Git returned an unsupported unified diff hunk")
+            continue
         if line.startswith("diff --git "):
             flush()
             old_path = new_path = None
             file_ranges = []
-        elif line.startswith("--- a/"):
-            old_path = line[6:].removesuffix("\t")
-        elif line == "--- /dev/null":
-            old_path = None
-        elif line.startswith("+++ b/"):
-            new_path = line[6:].removesuffix("\t")
-        elif line == "+++ /dev/null":
-            new_path = old_path
+        elif line.startswith("--- "):
+            old_path = _diff_path(line, "a/")
+        elif line.startswith("+++ "):
+            new_path = _diff_path(line, "b/")
+            if new_path is None:
+                new_path = old_path
         elif line.startswith("@@ "):
             match = _HUNK_RE.match(line)
             if match is None or new_path is None:
@@ -1532,6 +1840,7 @@ def diff_aware_context(base_branch: str) -> tuple[str, str, list[dict]]:
                 item["old_start_line"] = int(old_start)
                 item["old_end_line"] = int(old_start) + old_size - 1
             file_ranges.append(item)
+            old_left, new_left = old_size, new_size
     flush()
     return base_commit, head_commit, ranges
 
@@ -1564,10 +1873,13 @@ def _gate_branches(args: argparse.Namespace) -> dict[str, str | bool]:
                 file=sys.stderr,
             )
     if not base or base == branch:
-        print(
-            _clean(f"note: no pull request target: the whole branch {branch} is judged"),
-            file=sys.stderr,
+        judged = (
+            f"the New Code of branch {branch} is judged against an earlier commit of the branch "
+            "(--branch-mode)"
+            if args.diff_aware
+            else f"the whole branch {branch} is judged"
         )
+        print(_clean(f"note: no pull request target: {judged}"), file=sys.stderr)
         return {"branch": branch}
     return {"branch": branch, "base_branch": base, "new_only": True}
 
@@ -1596,6 +1908,18 @@ def print_saved_line(result: dict, project: str) -> None:
 
 def _scan_code(args: argparse.Namespace, send: Callable[[str, dict], bytes]) -> int:
     """Run ``scan-codebase``: read the files, scan them on the controller, print the result."""
+    if args.skip_if_saved:
+        if not args.save or not re.fullmatch(r"[0-9a-fA-F]{40,64}", args.commit or ""):
+            raise ValueError("--skip-if-saved needs --save and a full --commit SHA")
+        found = find_saved_scan(send, args.project, args.branch, [args.commit])
+        if found:
+            print(
+                _clean(
+                    f"Commit {args.commit[:12]} already has a saved scan on {args.branch} "
+                    f"(report #{found.get('report_id')}): not scanned again"
+                )
+            )
+            return EXIT_PASSED
     sources = collect_sources(args.path, args.exclude, args.max_file_bytes, not args.no_git)
     payload = _report_fields(args) | {
         "root": args.path,
@@ -1726,6 +2050,11 @@ def main(argv: list[str] | None = None, fetch: Fetch | None = None) -> int:
         parser.print_help()
         return EXIT_ERROR
     args = parser.parse_args(argv)
+    if hasattr(args, "project"):
+        try:
+            _default_project(args)
+        except ValueError as exc:
+            return _fail(str(exc))
     if args.command in ("scan-codebase", "scan-deps"):
         _default_branch(args)
     if args.command == "scan-codebase" and not (args.branch or "").strip():
@@ -1770,15 +2099,48 @@ def main(argv: list[str] | None = None, fetch: Fetch | None = None) -> int:
                 raise ValueError("--branch-mode needs --diff-aware")
             if args.branch_mode and not args.new_only:
                 raise ValueError("--branch-mode needs --new-only")
+            if args.overall and not args.diff_aware:
+                raise ValueError("--overall needs --diff-aware")
+            # Without a pull request target, the diff-aware gate judges the branch on its own:
+            # one command line fits the pull request and the push jobs of a pipeline
+            branch_mode = args.branch_mode or (
+                args.diff_aware and args.new_only and not branches.get("base_branch")
+            )
+            if args.new_code_period is not None and (
+                not branch_mode or args.base_branch or args.base_commit
+            ):
+                raise ValueError(
+                    "--new-code-period needs a standalone branch (--branch-mode, or no pull "
+                    "request target), without --base-branch or --base-commit"
+                )
+            if args.base_commit is not None:
+                if not branch_mode or args.base_branch:
+                    raise ValueError(
+                        "--base-commit needs a standalone branch (--branch-mode, or no pull "
+                        "request target), without --base-branch"
+                    )
+                if not re.fullmatch(r"[0-9a-fA-F]{40,64}", args.base_commit):
+                    raise ValueError("--base-commit must be a full commit SHA")
             if args.diff_aware:
                 if args.require_review or args.review_branch or args.review_commits:
                     raise ValueError("--diff-aware cannot be combined with --require-review")
                 if not args.new_only:
                     raise ValueError("--diff-aware needs --new-only")
-                if args.branch_mode:
+                merge_base: list[str] = []
+
+                def nearest_scanned(candidates: list[str], reference: str) -> str | None:
+                    """The nearest candidate whose scan the controller saved on ``reference``
+                    (``candidates`` starts with the merge base, kept for the evaluation)."""
+                    merge_base[:] = candidates[:1]
+                    found = find_saved_scan(send, args.project, reference, candidates)
+                    return found["commit"] if found else None
+
+                if branch_mode:
                     if args.base_branch:
                         base_branch = args.base_branch
-                        base_commit, head_commit, changed_ranges = diff_aware_context(base_branch)
+                        base_commit, head_commit, changed_ranges = diff_aware_context(
+                            base_branch, lambda found: nearest_scanned(found, base_branch)
+                        )
                     else:
                         if branches.get("base_branch"):
                             raise ValueError(
@@ -1786,16 +2148,21 @@ def main(argv: list[str] | None = None, fetch: Fetch | None = None) -> int:
                                 "variables; give --base-branch or run on a standalone branch"
                             )
                         branch = str(branches["branch"])
-                        base_commit, head_commit, changed_ranges = diff_aware_context("HEAD^")
+                        if args.new_code_period:
+                            period_commit = new_code_period_commit(args.new_code_period)
+                            base_commit, head_commit, changed_ranges = diff_aware_context(
+                                period_commit, lambda found: nearest_scanned(found, branch)
+                            )
+                        else:
+                            base_commit, head_commit, changed_ranges = diff_aware_context(
+                                args.base_commit or push_base_commit() or "HEAD^"
+                            )
                         base_branch = branch
                 else:
-                    if not branches.get("base_branch"):
-                        raise ValueError(
-                            "--diff-aware needs a pull-request target; use --branch-mode "
-                            "for a standalone branch"
-                        )
                     base_branch = str(branches["base_branch"])
-                    base_commit, head_commit, changed_ranges = diff_aware_context(base_branch)
+                    base_commit, head_commit, changed_ranges = diff_aware_context(
+                        base_branch, lambda found: nearest_scanned(found, base_branch)
+                    )
                 gate_payload = {
                     "project": args.project,
                     "branch": branches["branch"],
@@ -1804,8 +2171,10 @@ def main(argv: list[str] | None = None, fetch: Fetch | None = None) -> int:
                     "head_commit": head_commit,
                     "changed_ranges": changed_ranges,
                     "fail_on": args.fail_on,
-                    "overall": bool(args.branch_mode),
+                    "overall": args.overall,
                 }
+                if merge_base and merge_base[0] != base_commit:
+                    gate_payload["merge_base_commit"] = merge_base[0]
                 params = {}
             else:
                 params = {

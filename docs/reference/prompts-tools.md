@@ -103,6 +103,7 @@ developer and offers to fix them once the current task is done, never without th
 | `propose_opengrep_rule` | **Proposes** an [OpenGrep rule](../review/analysis/opengrep.md#rules-proposed-by-agents) for a vulnerable pattern the scan missed; installed only once a person approves it |
 | `get_project_security_posture` | Open findings by severity, `info` observations counted apart (useful as a CI safeguard) |
 | `check_project_gate` | CI gate: `passed` is false while an **open** finding reaches the optional `fail_on` threshold or breaks the [security policy](../review/policies.md) of the project; returns `policy` and `violations` |
+| `get_new_code_evaluation` | Latest New Code evaluation of the [diff-aware gate](../review/gate.md#classification-with-cross-file-taint-evidence) for a `branch` and its `head_commit` (full SHA): the verdict the pipeline applied and the classification of each open finding (`new`, `existing`, `indeterminate`) with its reason; error when no evaluation exists |
 | `export_sarif` | SARIF 2.1.0 export of a report or a project |
 | `export_findings_report` | Current findings of a project as one Markdown document (`detail`: `compact` by default, one line per finding, or `full`), shown to the developer or written by the agent to `SECURITY_REPORT.md` ([findings report](../getting-started/stdio.md#findings-report-security_reportmd)) |
 | `get_trend_report` | Trend of a project: new / fixed, backlog, risk score, MTTR |

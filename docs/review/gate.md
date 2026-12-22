@@ -66,7 +66,9 @@ the gate of the next report does not block on an accepted risk, nor does the exi
 
 Like the *new code* of other analysers, `--new-only` makes the gate of a pull request fail only
 on the findings **the pull request brings**: an issue already reported on the target branch
-does not block it, whatever its status there.
+does not block it, whatever its status there. With many developers, the
+[typical pipeline](../advanced/architecture/ci.md#typical-pipeline) uses its diff-aware form, the
+New Code gate, on the pull requests and on the pushes to the main branch.
 
 ```bash
 security-review-ci scan-codebase . --project portal --save
@@ -97,7 +99,7 @@ The existing `--new-only` mode compares finding fingerprints. To account for a s
 path crossing multiple files, `--diff-aware` compares complete analyses of the exact merge-base
 and head commits and the `source`, `intermediate` and `sink` locations recorded by OpenGrep. A
 report for the latest target-branch tip is not sufficient unless it is the exact merge-base
-commit. See the [diff-aware pipeline setup](../advanced/architecture/ci.md#diff-aware-new-code-gate)
+commit; without a scan of the merge base, the nearest scanned ancestor is used. See the [diff-aware pipeline setup](../advanced/architecture/ci.md#diff-aware-new-code-gate)
 for the required base and head snapshots:
 
 ```bash
@@ -108,14 +110,21 @@ security-review-ci gate --project portal --new-only --diff-aware
 ```
 
 - The Controller must have a complete `scan-codebase --save` report for the exact merge-base commit
-  and the checked-out head commit, with the corresponding branch and commit metadata. Missing,
-  partial or skipped-file reports are not sufficient evidence.
+  and the checked-out head commit, with the corresponding branch and commit metadata. Missing
+  reports are not sufficient evidence, nor are reports that skipped a file of the diff (listed
+  in `skipped_changed_files`); a skipped file outside the diff does not matter.
 - A changed taint-path node, including an intermediate node in a file different from the
   finding's file, classifies the finding as new.
-- A comparable unchanged path is existing. Missing or inconclusive evidence is indeterminate
-  and blocks the gate; it is never treated as a historical finding.
+- A comparable unchanged path is existing. Without a taint path, a finding whose fingerprint is
+  in the base snapshot is existing when its matched line is untouched on both sides of the diff,
+  whatever else changed; when that line changed, it is indeterminate.
+- An indeterminate finding is never treated as a historical finding: it is judged like a new one,
+  and blocks at the threshold of the policy (`--fail-on`). Missing or incomplete snapshots block
+  on their own.
 - The client resolves the target branch locally, from `origin`, and can fetch it when the
   checkout does not contain it; the CI runner therefore needs access to the `origin` remote.
+- Each evaluation is stored: the report page shows it, and an agent reads it with the MCP tool
+  `get_new_code_evaluation`.
 - This option does not change the historical behavior of `gate --new-only` when
   `--diff-aware` is not used.
 
@@ -124,18 +133,28 @@ See also [Whole codebase analysis](analysis/scan-codebase.md) and the
 
 ### Standalone branch gate: New Code and Overall Code
 
-For a standalone branch (not a pull request), use `gate --new-only --diff-aware --branch-mode`.
-The previous commit (`HEAD^`) is the New Code baseline and must have a complete saved
+For a standalone branch (not a pull request), use `gate --new-only --diff-aware`: without a pull
+request target, the gate judges the branch on its own, as `--branch-mode` does (which forces it).
+The commit the branch had before the push (GitLab `CI_COMMIT_BEFORE_SHA`, the GitHub push event),
+else the previous commit (`HEAD^`), is the New Code baseline and must have a complete saved
 `scan-codebase` snapshot on the same branch. The current head must also have a complete snapshot.
-The gate evaluates two independent scopes and combines their verdicts:
+The gate evaluates **New Code**: findings introduced since the previous commit, using the same
+fail-closed classification as pull requests.
 
-- **New Code**: findings introduced since the previous commit, using the same fail-closed
-  classification as pull requests.
-- **Overall Code**: every open finding in the current branch snapshot, including existing findings.
+Add `--overall` (with `--diff-aware`, in branch mode or not) to also evaluate **Overall Code**:
+every open finding in the head snapshot, existing ones included. The gate then passes only when
+both scopes pass. It is off by default, so that the existing backlog does not block every push. Pass `--base-branch main` to use an explicit reference branch instead,
+or `--base-commit SHA` to compare with a given commit of the same branch (a pre-push hook passes
+the commit the remote already has, so that every pushed commit is New Code).
+`--new-code-period` sets the baseline from a period instead: `previous-version` (the latest tag
+before `HEAD`, a tag on `HEAD` itself excluded) or `days:N` (the branch as it was `N` days ago).
+When that commit has no saved scan, its nearest scanned ancestor is used. Missing baseline
+snapshots fail closed.
 
-The final branch gate passes only when both scopes pass. The previous commit is deliberately used
-as its default baseline; pass `--base-branch main` to use an explicit reference branch instead.
-Time-based New Code periods are not implemented yet. Missing baseline snapshots fail closed.
+```bash
+security-review-ci gate --project portal --new-only --diff-aware \
+  --new-code-period previous-version
+```
 
 ## Requiring an agent review
 

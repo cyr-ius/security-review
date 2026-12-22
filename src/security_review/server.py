@@ -38,6 +38,7 @@ from .deps import advisories, depscan
 from .observability import audit
 from .reports import codebase_review as codebase_reviews
 from .reports import policies, sarif, services, trends
+from .reports.services import diff_gate
 from .rules import (
     agent_skills,
     opengrep_proposals,
@@ -1097,6 +1098,34 @@ def check_project_gate(
     if report_id is not None:
         services.check_report_scope(allowed, report_id)
     return services.evaluate_gate(project, fail_on, report_id)
+
+
+@mcp.tool(annotations=READ_ONLY)
+@_tool_errors
+def get_new_code_evaluation(
+    ctx: Context,
+    project: ProjectName,
+    branch: Annotated[
+        str, Field(min_length=1, max_length=MAX_BRANCH_CHARS, description="Branch of the head")
+    ],
+    head_commit: Annotated[
+        str,
+        Field(
+            pattern=r"^[0-9a-fA-F]{40,64}$",
+            description="Full SHA of the head commit (git rev-parse HEAD)",
+        ),
+    ],
+) -> dict:
+    """Latest New Code evaluation of the diff-aware gate (`security-review-ci gate --new-only
+    --diff-aware`) for a branch and its head commit: the verdict the pipeline applied, and
+    whether each open finding is new, existing or indeterminate, with the reason."""
+    services.check_project_scope(_caller_projects(ctx), project)
+    result = diff_gate.get_latest_diff_aware_evaluation(project, branch, head_commit.lower())
+    if result is None:
+        raise services.NotFoundError(
+            f"No New Code evaluation for {project} on {branch} at {head_commit[:12]}"
+        )
+    return {**result, "created_at": result["created_at"].isoformat()}
 
 
 # ── Tools: exports, trends, dependencies ─────────────────────────────────────

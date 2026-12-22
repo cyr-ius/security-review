@@ -116,6 +116,8 @@ from .identity import (  # noqa: F401
 )
 from .new_code import (  # noqa: F401
     ChangedRangeInput,
+    DiffAwareBaseRequest,
+    DiffAwareBaseResult,
     DiffAwareGateRequest,
     DiffAwareGateResult,
     NewCodeEvaluationPublic,

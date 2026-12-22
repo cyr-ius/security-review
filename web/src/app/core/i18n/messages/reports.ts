@@ -29,6 +29,10 @@ export const reports = defineMessages({
       'One or both codebase snapshots are incomplete. The gate blocks conservatively.',
     'report.newCode.violations': 'Quality Gate violations',
     'report.newCode.changedRanges': 'Changed ranges',
+    'report.newCode.changedRangesTruncated': 'out of {total} in the diff',
+    'report.newCode.fallback':
+      'No saved scan of the merge base: compared with its nearest scanned ancestor. Merge base:',
+    'report.newCode.skippedFiles': 'Files of the diff the scan skipped:',
     'report.newCode.taintPath': 'Source-to-sink path',
     'report.context': 'Context',
     'report.repository': 'Repository',
@@ -166,6 +170,10 @@ export const reports = defineMessages({
       'Un ou plusieurs snapshots du code sont incomplets. Le gate bloque par précaution.',
     'report.newCode.violations': 'Violations de la Quality Gate',
     'report.newCode.changedRanges': 'Plages modifiées',
+    'report.newCode.changedRangesTruncated': 'sur {total} dans le diff',
+    'report.newCode.fallback':
+      'Pas de scan enregistré du merge-base : comparaison avec son ancêtre scanné le plus proche. Merge-base :',
+    'report.newCode.skippedFiles': 'Fichiers du diff ignorés par le scan :',
     'report.newCode.taintPath': 'Chemin source-vers-sink',
     'report.context': 'Contexte',
     'report.repository': 'Dépôt',
@@ -304,6 +312,10 @@ export const reports = defineMessages({
       'Uno o ambos snapshots del código están incompletos. El gate bloquea de forma preventiva.',
     'report.newCode.violations': 'Violaciones de Quality Gate',
     'report.newCode.changedRanges': 'Rangos modificados',
+    'report.newCode.changedRangesTruncated': 'de {total} en el diff',
+    'report.newCode.fallback':
+      'No hay ningún escaneo guardado del merge base: comparación con su ancestro escaneado más cercano. Merge base:',
+    'report.newCode.skippedFiles': 'Archivos del diff omitidos por el escaneo:',
     'report.newCode.taintPath': 'Ruta de origen a destino',
     'report.context': 'Contexto',
     'report.repository': 'Repositorio',

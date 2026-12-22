@@ -144,6 +144,7 @@ Lues par `security-review-controller` uniquement.
 
 | Variable | Défaut | Rôle |
 |---|---|---|
+| `SECREVIEW_NEW_CODE_RETENTION_DAYS` | `90` | Âge en jours au-delà duquel `serve` supprime les [évaluations New Code](../advanced/database.md#conservation-des-evaluations-new-code) de la gate diff-aware ; `0` conserve toutes les évaluations |
 | `SECREVIEW_EMPTY_REPORT_RETENTION_DAYS` | `90` | Âge en jours au-delà duquel `serve` supprime les [rapports sans findings](../advanced/database.md#conservation-des-rapports-sans-findings) ; `0` conserve tous les rapports |
 | `SECREVIEW_MAX_DISMISSAL_DAYS` | `365` | Validité maximale en jours d'une [décision](../usage/triage.md) `accepted` ou `false_positive` : sa date d'expiration ne peut pas être plus lointaine |
 | `SECREVIEW_PERMANENT_ACCEPTANCE_ENABLED` | `true` | Une personne peut [accepter un risque](../usage/triage.md) **Sans expiration** : l'acceptation dure jusqu'à ce que quelqu'un rouvre le finding. `false` : toute acceptation exige une date d'expiration. Un faux positif n'en exige jamais |

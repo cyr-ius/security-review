@@ -755,6 +755,40 @@ async def test_triage_prompt_fences_report_and_forbids_status_from_text():
     assert "````markdown" in text
 
 
+async def test_new_code_evaluation_tool_reads_the_verdict_of_the_pipeline():
+    """The agent reads the same diff-aware verdict as the pipeline, for an exact head commit."""
+    from security_review.reports.services import diff_gate
+
+    head = "b" * 40
+    diff_gate.save_diff_aware_evaluation(
+        {
+            "project": "demo",
+            "branch": "main",
+            "base_branch": "main",
+            "base_commit": "a" * 40,
+            "head_commit": head,
+            "base_report_id": None,
+            "head_report_id": None,
+            "passed": False,
+            "new_findings": 1,
+            "changed_ranges": [],
+        }
+    )
+    async with Client(mcp) as client:
+        found = await client.call_tool(
+            "get_new_code_evaluation",
+            {"project": "demo", "branch": "main", "head_commit": head.upper()},
+        )
+        missing = await client.call_tool(
+            "get_new_code_evaluation",
+            {"project": "demo", "branch": "main", "head_commit": "c" * 40},
+        )
+
+    assert missing.is_error and "No New Code evaluation" in text_of(missing)
+    evaluation = json.loads(text_of(found))
+    assert (evaluation["passed"], evaluation["new_findings"]) == (False, 1)
+
+
 async def test_agent_can_only_propose_a_status_and_the_gate_keeps_blocking():
     saved = services.save_report(
         "demo",
@@ -1044,6 +1078,10 @@ def test_project_token_cannot_reach_other_projects(http_app, two_projects):
         ("get_project_security_posture", {"project": "billing"}),
         ("check_project_gate", {"project": "billing"}),
         ("check_project_gate", {"project": "shop-api", "report_id": billing["report_id"]}),
+        (
+            "get_new_code_evaluation",
+            {"project": "billing", "branch": "main", "head_commit": "a" * 40},
+        ),
         ("get_trend_report", {"project": "billing"}),
         ("export_sarif", {"report_id": billing["report_id"]}),
         ("export_sarif", {"project": "billing"}),

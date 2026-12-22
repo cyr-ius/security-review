@@ -386,7 +386,7 @@
     </div>
   }
 
-  @if (newCodeEvaluation.value(); as evaluation) {
+  @if (newCodeData(); as evaluation) {
     <section class="card mb-4" aria-labelledby="new-code-heading">
       <div class="card-header d-flex flex-wrap align-items-center gap-2">
         <h2 id="new-code-heading" class="h6 mb-0 me-auto">{{ 'report.newCode.title' | t }}</h2>
@@ -414,8 +414,25 @@
           {{ 'report.newCode.comparison' | t }}
           <code>{{ evaluation.base_commit }}</code> → <code>{{ evaluation.head_commit }}</code>
         </p>
+        @if (evaluation.base_fallback && evaluation.merge_base_commit) {
+          <p class="small text-body-secondary mb-2">
+            {{ 'report.newCode.fallback' | t }} <code>{{ evaluation.merge_base_commit }}</code>
+          </p>
+        }
         @if (!evaluation.base_complete || !evaluation.head_complete) {
-          <p class="alert alert-warning py-2 mb-2">{{ 'report.newCode.incomplete' | t }}</p>
+          <div class="alert alert-warning py-2 mb-2">
+            {{ 'report.newCode.incomplete' | t }}
+            @if (evaluation.skipped_changed_files?.length) {
+              <div class="small mt-1">{{ 'report.newCode.skippedFiles' | t }}</div>
+              <ul class="small mb-0">
+                @for (file of evaluation.skipped_changed_files; track file) {
+                  <li>
+                    <code>{{ file }}</code>
+                  </li>
+                }
+              </ul>
+            }
+          </div>
         }
         @if (evaluation.violations.length) {
           <details class="mb-2">
@@ -427,6 +444,14 @@
           <details>
             <summary>
               {{ 'report.newCode.changedRanges' | t }} ({{ evaluation.changed_ranges.length }})
+              @if ((evaluation.changed_ranges_total ?? 0) > evaluation.changed_ranges.length) {
+                <span class="text-body-secondary">
+                  {{
+                    'report.newCode.changedRangesTruncated'
+                      | t: { total: evaluation.changed_ranges_total ?? 0 }
+                  }}
+                </span>
+              }
             </summary>
             <ul class="small mt-2 mb-0">
               @for (change of evaluation.changed_ranges; track $index) {

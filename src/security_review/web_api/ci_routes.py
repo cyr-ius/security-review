@@ -27,6 +27,7 @@ from ..engines.opengrep import OpenGrepBusyError, OpenGrepError
 from ..reports import services, trends
 from ..reports.services.diff_gate import (
     evaluate_diff_aware_gate,
+    find_base_snapshot,
     save_diff_aware_evaluation,
 )
 from ..rules import codescan
@@ -49,6 +50,8 @@ from .schemas import (
     CodeScanResult,
     DependencyScanRequest,
     DependencyScanResult,
+    DiffAwareBaseRequest,
+    DiffAwareBaseResult,
     DiffAwareGateRequest,
     DiffAwareGateResult,
     GateResult,
@@ -80,7 +83,8 @@ async def ci_gate(
 ) -> GateResult:
     """Security gate of a project: ``passed`` is false while its open findings break its
     security policy or reach ``fail_on``, which can only make the policy stricter (without a
-    policy nor ``fail_on``: high).
+    policy nor ``fail_on``: the findings to fix of the projects without a policy, web interface
+    or SECREVIEW_FIX_MIN_SEVERITY, else high).
 
     ``report_id`` judges one report of the project only. ``review_branch`` and
     ``review_commits`` (comma separated: the commits of the pull request and its base) also
@@ -139,11 +143,26 @@ async def ci_diff_aware_gate(
             [item.model_dump() for item in request.changed_ranges],
             request.fail_on,
             request.overall,
+            request.merge_base_commit.lower() if request.merge_base_commit else None,
         )
     except ValueError as exc:
         raise unprocessable(exc) from exc
     await run_in_threadpool(save_diff_aware_evaluation, result)
     return DiffAwareGateResult.model_validate(result)
+
+
+@router.post("/gate/new-code/base", response_model=DiffAwareBaseResult)
+async def ci_diff_aware_base(
+    request: DiffAwareBaseRequest,
+    identity: PipelineIdentity,
+) -> DiffAwareBaseResult:
+    """The nearest ancestor of a merge base whose whole-codebase scan is saved on the base
+    branch: the diff-aware gate compares with it when the merge base itself was not scanned."""
+    project = scoped_project(identity, request.project)
+    found = await run_in_threadpool(
+        find_base_snapshot, project, request.base_branch, request.candidates
+    )
+    return DiffAwareBaseResult(**(found or {"commit": None, "report_id": None}))
 
 
 @router.get("/sarif", response_class=Response)

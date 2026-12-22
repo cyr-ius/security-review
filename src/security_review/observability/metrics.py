@@ -18,6 +18,7 @@ from ..auth import access_control, token_store
 from ..deps import advisories
 from ..engines import backend as scan_engines
 from ..reports import services
+from ..reports.services import diff_gate
 from ..storage.database import session_scope
 from ..storage.models import AdvisoryUpdate, Severity, WebUser, as_utc
 
@@ -197,6 +198,20 @@ def render() -> str:
         "counter",
         "Requests rejected by the bearer authentication of this process, by reason.",
         [(rejections.get(reason, 0), {"reason": reason}) for reason in REJECTION_REASONS],
+    )
+    new_code = diff_gate.evaluation_counts()
+    lines += _family(
+        "secreview_new_code_evaluations",
+        "gauge",
+        "Stored New Code evaluations of the diff-aware gate by outcome (incomplete: a "
+        "snapshot is missing or incomplete).",
+        [(new_code["outcomes"][outcome], {"outcome": outcome}) for outcome in new_code["outcomes"]],
+    )
+    lines += _family(
+        "secreview_new_code_indeterminate_findings",
+        "gauge",
+        "Indeterminate findings in the stored New Code evaluations.",
+        [(new_code["indeterminate_findings"], None)],
     )
     engine_requests = scan_engines.ENGINE_REQUESTS
     lines += _family(

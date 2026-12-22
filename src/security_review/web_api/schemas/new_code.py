@@ -1,9 +1,9 @@
 """Request and response models for the diff-aware New Code gate."""
 
 from datetime import datetime
-from typing import Any
+from typing import Annotated, Any
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, ValidationInfo, field_validator
 
 from ...storage.models import MAX_BRANCH_CHARS, Severity
 
@@ -37,7 +37,8 @@ class ChangedRangeInput(BaseModel):
 
     @field_validator("end_line")
     @classmethod
-    def validate_head_range(cls, value: int | None, info):
+    def validate_head_range(cls, value: int | None, info: ValidationInfo) -> int | None:
+        """Require both ends of the head range, in order."""
         start = info.data.get("start_line")
         if (start is None) != (value is None) or (
             start is not None and value is not None and value < start
@@ -47,7 +48,8 @@ class ChangedRangeInput(BaseModel):
 
     @field_validator("old_end_line")
     @classmethod
-    def validate_old_range(cls, value: int | None, info):
+    def validate_old_range(cls, value: int | None, info: ValidationInfo) -> int | None:
+        """Require both ends of the base range, in order."""
         start = info.data.get("old_start_line")
         if (start is None) != (value is None) or (
             start is not None and value is not None and value < start
@@ -66,25 +68,60 @@ class DiffAwareGateRequest(BaseModel):
     base_branch: str = Field(min_length=1, max_length=MAX_BRANCH_CHARS)
     base_commit: str = Field(pattern=r"^[0-9a-fA-F]{40,64}$")
     head_commit: str = Field(pattern=r"^[0-9a-fA-F]{40,64}$")
+    # The merge base, when base_commit is an older scanned ancestor of it (fallback)
+    merge_base_commit: str | None = Field(default=None, pattern=r"^[0-9a-fA-F]{40,64}$")
     changed_ranges: list[ChangedRangeInput] = Field(max_length=10000)
     fail_on: Severity | None = None
     overall: bool = False
 
 
-class DiffAwareGateResult(BaseModel):
-    """Classification counts and gate verdict for a pull request."""
+class DiffAwareBaseRequest(BaseModel):
+    """Ancestors of a merge base, nearest first, among which to find a saved base snapshot."""
 
-    model_config = ConfigDict(extra="allow")
+    model_config = ConfigDict(extra="forbid")
+
+    project: str = Field(min_length=1, max_length=200)
+    base_branch: str = Field(min_length=1, max_length=MAX_BRANCH_CHARS)
+    candidates: list[Annotated[str, Field(pattern=r"^[0-9a-fA-F]{40,64}$")]] = Field(
+        min_length=1, max_length=200
+    )
+
+
+class DiffAwareBaseResult(BaseModel):
+    """The nearest candidate with a saved scan on the base branch (None: none)."""
+
+    commit: str | None
+    report_id: int | None
+
+
+class NewCodeClassification(BaseModel):
+    """How one open head finding relates to the base snapshot, and why."""
+
+    finding_id: int | None
+    fingerprint: str | None
+    classification: str
+    method: str
+    reason: str
+    file_path: str | None
+    line_start: int | None
+    analysis_evidence: dict[str, Any] | None
+
+
+class DiffAwareGateResult(BaseModel):
+    """Classification counts and gate verdict for a pull request (undeclared fields dropped)."""
 
     project: str
     branch: str
     base_branch: str
     base_commit: str
+    merge_base_commit: str | None = None
+    base_fallback: bool = False
     head_commit: str
     base_report_id: int | None
     head_report_id: int | None
     base_complete: bool
     head_complete: bool
+    skipped_changed_files: list[str] = Field(default_factory=list)
     fail_on: Severity | None
     policy: dict[str, Any] | None
     passed: bool
@@ -98,8 +135,9 @@ class DiffAwareGateResult(BaseModel):
     existing_findings: int
     indeterminate_findings: int
     violations: list[dict[str, Any]]
-    changed_ranges: list[dict[str, Any]] = Field(default_factory=list)
-    classifications: list[dict[str, Any]]
+    changed_ranges: list[ChangedRangeInput] = Field(default_factory=list)
+    changed_ranges_total: int | None = None
+    classifications: list[NewCodeClassification]
 
 
 class NewCodeEvaluationPublic(DiffAwareGateResult):

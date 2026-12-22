@@ -68,7 +68,9 @@ suivant ne bloque pas sur un risque accepté, pas plus que le code de sortie de 
 
 Comme le *nouveau code* d'autres analyseurs, `--new-only` ne fait échouer la gate d'une pull
 request que sur les findings **qu'apporte la pull request** : un problème déjà signalé sur la
-branche cible ne la bloque pas, quel que soit son statut sur celle-ci.
+branche cible ne la bloque pas, quel que soit son statut sur celle-ci. Avec de nombreux
+développeurs, le [pipeline type](../advanced/architecture/ci.md#pipeline-type) utilise sa forme
+diff-aware, la gate New Code, sur les pull requests et sur les pushs de la branche principale.
 
 ```bash
 security-review-ci scan-codebase . --project portal --save
@@ -100,7 +102,8 @@ security-review-ci gate --project portal --new-only
 source→sink qui traverse plusieurs fichiers, `--diff-aware` compare les analyses complètes des
 commits exacts de merge-base et de tête ainsi que les localisations `source`, `intermediate` et
 `sink` enregistrées par OpenGrep. Un rapport de la dernière tête de la branche cible ne suffit pas,
-sauf si elle correspond exactement au merge-base. Voir la [configuration du pipeline diff-aware](../advanced/architecture/ci.fr.md#gate-new-code-tenant-compte-du-diff) pour enregistrer les snapshots de base et de tête :
+sauf si elle correspond exactement au merge-base ; sans scan du merge-base, l'ancêtre scanné le
+plus proche est utilisé. Voir la [configuration du pipeline diff-aware](../advanced/architecture/ci.md#gate-new-code-tenant-compte-du-diff) pour enregistrer les snapshots de base et de tête :
 
 ```bash
 # Chaque pipeline de branche doit d'abord enregistrer son scan complet
@@ -111,15 +114,21 @@ security-review-ci gate --project portal --new-only --diff-aware
 
 - Le serveur doit disposer d'un rapport `scan-codebase --save` complet pour le commit exact du
   merge-base et celui de la tête extraite, avec les métadonnées de branche et de commit
-  correspondantes. Les rapports partiels, absents ou avec des fichiers ignorés ne sont pas
-  considérés comme des preuves suffisantes.
+  correspondantes. Un rapport absent n'est pas une preuve suffisante, ni un rapport qui a
+  ignoré un fichier du diff (cité dans `skipped_changed_files`) ; un fichier ignoré hors du diff
+  ne compte pas.
 - Une modification d'un nœud du chemin de taint, y compris dans un fichier intermédiaire
   différent du fichier du finding, classe le finding comme nouveau.
-- Un chemin inchangé et comparable est existant. Si les preuves manquent ou ne permettent pas
-  de trancher, le résultat est indéterminé et bloque la gate : il n'est jamais assimilé à un
-  finding historique.
+- Un chemin inchangé et comparable est existant. Sans chemin de taint, un finding dont l'empreinte
+  figure dans le snapshot de base est existant si sa ligne détectée n'est modifiée d'aucun côté
+  du diff, quoi qu'il change ailleurs ; si cette ligne a changé, il est indéterminé.
+- Un finding indéterminé n'est jamais assimilé à un finding historique : il est jugé comme un
+  nouveau et bloque au seuil de la politique (`--fail-on`). Les snapshots absents ou incomplets
+  bloquent à eux seuls.
 - Le client résout la branche cible localement, depuis `origin`, puis peut la récupérer si le
   checkout ne l'a pas ; l'agent CI doit donc avoir accès au remote `origin`.
+- Chaque évaluation est enregistrée : la page du rapport l'affiche, et un agent la lit avec
+  l'outil MCP `get_new_code_evaluation`.
 - Cette option ne modifie pas le comportement historique de `gate --new-only` sans
   `--diff-aware`.
 
@@ -128,21 +137,32 @@ Voir aussi [Analyse du code complet](analysis/scan-codebase.md) et
 
 ### Quality Gate d'une branche autonome : New Code et Overall Code
 
-Pour une branche autonome (hors pull request), utilisez
-`gate --new-only --diff-aware --branch-mode`. Le commit précédent (`HEAD^`) sert de référence
-New Code et doit disposer d'un snapshot `scan-codebase` complet enregistré sur la même branche.
-La tête actuelle doit également disposer d'un snapshot complet. La gate évalue deux périmètres
-indépendants et combine leurs verdicts :
+Pour une branche autonome (hors pull request), utilisez `gate --new-only --diff-aware` : sans
+cible de pull request, la gate juge la branche seule, comme `--branch-mode` (qui l'impose). Le
+commit qu'avait la branche avant le push (`CI_COMMIT_BEFORE_SHA` de GitLab, l'événement de push
+GitHub), sinon le commit précédent (`HEAD^`), sert de référence New Code et doit disposer d'un
+snapshot `scan-codebase` complet enregistré sur la même branche.
+La tête actuelle doit également disposer d'un snapshot complet. La gate évalue **New Code** : les
+findings introduits depuis le commit précédent, avec la même classification prudente que pour les
+pull requests.
 
-- **New Code** : les findings introduits depuis le commit précédent, avec la même classification
-  prudente que pour les pull requests.
-- **Overall Code** : tous les findings ouverts du snapshot courant, y compris les findings existants.
+Ajoutez `--overall` (avec `--diff-aware`, en mode branche ou non) pour évaluer aussi **Overall
+Code** : tous les findings ouverts du snapshot de tête, y compris les findings existants. La gate
+ne passe alors que si les deux périmètres passent. L'option est désactivée par défaut, pour que
+l'existant ne bloque pas chaque push. Une branche de référence peut être fournie
+explicitement avec `--base-branch main`, ou un commit de la même branche avec
+`--base-commit SHA` (un hook pre-push donne le commit que le remote a déjà : tous les commits
+poussés sont alors du New Code).
 
-La gate de branche ne passe que si les deux périmètres passent. Par défaut, cette première
-version utilise le premier parent (`HEAD^`). Une branche de référence peut être fournie
-explicitement avec `--base-branch main`. Les périodes New Code configurées en jours ne sont pas
-encore prises en charge. L'absence du snapshot
-de référence bloque la gate.
+`--new-code-period` fixe plutôt la référence d'après une période : `previous-version` (le dernier
+tag avant `HEAD`, un tag sur `HEAD` lui-même exclu) ou `days:N` (la branche telle qu'elle était il
+y a `N` jours). Si ce commit n'a pas de scan enregistré, son ancêtre scanné le plus proche est
+utilisé. L'absence du snapshot de référence bloque la gate.
+
+```bash
+security-review-ci gate --project portal --new-only --diff-aware \
+  --new-code-period previous-version
+```
 
 ## Exiger une revue de l'agent
 

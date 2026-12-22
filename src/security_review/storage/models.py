@@ -275,7 +275,7 @@ class FindingBase(SQLModel):
 
     @field_validator("category")
     @classmethod
-    def normalize_category(cls, value: str):
+    def normalize_category(cls, value: str) -> str:
         """Store the usual names of a dependency finding ('dependencies', 'SCA'...) as
         'dependency', the category that puts it in the dependencies dimension."""
         value = value.strip()

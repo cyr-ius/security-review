@@ -53,12 +53,17 @@ class FakePruner:
     instances: list[FakePruner] = []
 
     def __init__(
-        self, retention_days: int, audit_retention_days: int = 0, audit_max_events: int = 0
+        self,
+        retention_days: int,
+        audit_retention_days: int = 0,
+        audit_max_events: int = 0,
+        new_code_retention_days: int = 0,
     ) -> None:
         """Remember the retentions."""
         self.retention_days = retention_days
         self.audit_retention_days = audit_retention_days
         self.audit_max_events = audit_max_events
+        self.new_code_retention_days = new_code_retention_days
         self.events: list[str] = []
         FakePruner.instances.append(self)
 
@@ -486,9 +491,14 @@ def test_serve_runs_the_report_pruner_unless_disabled(settings, captured_run, ui
     controller.main(["serve"])
     assert len(fake_pruner) == 3 and fake_pruner[2].audit_max_events == 1000
 
+    # The New Code evaluations alone too (on by default)
     settings(empty_report_retention_days=0, audit_retention_days=0)
     controller.main(["serve"])
-    assert len(fake_pruner) == 3
+    assert len(fake_pruner) == 4 and fake_pruner[3].new_code_retention_days == 90
+
+    settings(empty_report_retention_days=0, audit_retention_days=0, new_code_retention_days=0)
+    controller.main(["serve"])
+    assert len(fake_pruner) == 4
 
 
 def test_db_prune_deletes_old_reports_without_findings(settings, capsys):
