@@ -142,6 +142,22 @@ def test_project_export_keeps_the_latest_occurrence_of_a_finding():
     assert results[0]["locations"][0]["physicalLocation"]["region"]["startLine"] == 40
 
 
+def test_dismissed_finding_does_not_hide_an_open_one_of_the_same_fingerprint(triage):
+    """A hygiene rule is identified by the name of the file: the manifests of a monorepo share
+    a fingerprint, and each one is still exported with its own status."""
+    hygiene = {"rule_id": "DEP-001", "category": "dependency", "line_start": None, "line_end": None}
+    paths = ["a/pyproject.toml", "pyproject.toml", "z/pyproject.toml"]
+    saved = services.save_report(
+        "shop", "deps", [make(Severity.LOW, file_path=path, **hygiene) for path in paths]
+    )
+    for finding in services.get_report(saved["report_id"]).findings:
+        if finding.file_path != "pyproject.toml":
+            triage(finding.id, FindingStatus.FALSE_POSITIVE)
+    (result,) = export()["runs"][0]["results"]
+    location = result["locations"][0]["physicalLocation"]["artifactLocation"]
+    assert location["uri"] == "pyproject.toml"
+
+
 def test_fingerprint_is_stable_when_lines_move():
     services.save_report("shop", "first", [make(line_start=10)])
     first = export()["runs"][0]["results"][0]["partialFingerprints"]

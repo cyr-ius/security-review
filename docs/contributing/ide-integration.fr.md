@@ -302,9 +302,14 @@ rafraîchissement, pour une vue de l'enveloppe. Du plus grave au moins grave, 50
      "ruleId": "GHSA-xxxx", "file": "web/package-lock.json", "line": 1, "branch": "dev",
      "inherited": true, "fixedOnBranchAt": null,
      "uri": "file:///work/web/package-lock.json", "url": "https://sr.example.com/ui/findings/42"}
-  ]
+  ],
+  "error": null
 }
 ```
+
+`error` est l'erreur du dernier rafraîchissement (comme dans `secreview/status`), `null` s'il a
+réussi. Quand il est renseigné, `findings` est la liste du rafraîchissement précédent, vide s'il n'y
+en a pas eu : l'enveloppe doit afficher l'erreur, jamais « aucun finding ouvert ».
 
 `branch` est la branche du rapport du finding, `null` pour un rapport sans branche ;
 `inherited` indique que c'est une autre branche que la branche courante, et `fixedOnBranchAt`

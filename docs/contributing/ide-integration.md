@@ -297,9 +297,14 @@ refresh, for a view of the wrapper. Worst first, at most 5000 whatever the token
      "ruleId": "GHSA-xxxx", "file": "web/package-lock.json", "line": 1, "branch": "dev",
      "inherited": true, "fixedOnBranchAt": null,
      "uri": "file:///work/web/package-lock.json", "url": "https://sr.example.com/ui/findings/42"}
-  ]
+  ],
+  "error": null
 }
 ```
+
+`error` is the error of the last refresh (as in `secreview/status`), `null` when it succeeded. When
+it is set, `findings` is the list of the previous refresh, empty when there was none: the wrapper
+must show the error, never "no open finding".
 
 `branch` is the branch of the report of the finding, `null` for a report without a branch;
 `inherited` tells that it is another branch than the current one, and `fixedOnBranchAt` gives the

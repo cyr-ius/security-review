@@ -22,7 +22,9 @@ official schema).
   (`baselineState: absent` for the fixed ones, `suppressions` for the accepted / false
   positives / read observations). An expired acceptance or false positive is exported as open.
 - For a project, a finding reported in several reports appears only once (its latest
-  occurrence, see [finding reported again](../../usage/triage.md#finding-reported-again)).
+  occurrence, see [finding reported again](../../usage/triage.md#finding-reported-again)). Distinct
+  findings of one report are all exported, even with the same fingerprint (several lines of a file,
+  or `pyproject.toml` files of several directories).
 - The fingerprint (`partialFingerprints`) ignores the line number: it stays stable when the
   code moves. A dependency finding with a `rule_id` ignores its title too (see
   [triage API](triage-api.md#finding-reported-again)).

@@ -516,7 +516,8 @@ def collect_sarif_items(
     """Collect the findings to export as SARIF, with their report context.
 
     Give exactly one of ``report_id`` or ``project``. For a project, the findings of all its
-    reports are merged and a finding reported several times is kept once (latest occurrence);
+    reports are merged and a finding reported several times is kept once (its current
+    occurrence: two findings of one fingerprint, e.g. two lines of a file, are both kept);
     ``branch`` keeps only the reports of that branch (project only); ``unbranched`` adds the
     reports without a branch, or keeps them alone (see _branch_filter).
 
@@ -527,7 +528,7 @@ def collect_sarif_items(
         ValueError: If both or none of the arguments are given.
         NotFoundError: If the report does not exist.
     """
-    from ..sarif import SarifItem, dedupe_latest
+    from ..sarif import SarifItem
 
     if (report_id is None) == (project is None):
         raise ValueError("Provide exactly one of report_id or project")
@@ -561,4 +562,4 @@ def collect_sarif_items(
             )
             for finding, report in session.exec(statement).all()
         ]
-    return str(project), (dedupe_latest(items) if report_id is None else items)
+    return str(project), items

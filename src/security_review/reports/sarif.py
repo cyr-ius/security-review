@@ -87,14 +87,6 @@ def fingerprint(item: SarifItem) -> str:
     return issue_fingerprint(item.project, item.finding)
 
 
-def dedupe_latest(items: list[SarifItem]) -> list[SarifItem]:
-    """Keep the most recent occurrence of every fingerprint (items sorted oldest first)."""
-    latest: dict[str, SarifItem] = {}
-    for item in items:
-        latest[fingerprint(item)] = item
-    return list(latest.values())
-
-
 def _help_uri(key: str) -> str | None:
     """Return a documentation link for a CWE or an advisory id."""
     if key.startswith("CWE-") and key[4:].isdigit():

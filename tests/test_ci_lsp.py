@@ -392,6 +392,7 @@ def test_summary_and_listing_separate_dependencies(tmp_path, monkeypatch):
         "feat",
         "feat",
     )
+    assert listing["error"] is None
     findings = listing["findings"]
     assert [f["id"] for f in findings] == [3, 1, 4]  # worst first, capped (info 2 left out)
     first, missing = findings[0], findings[2]
@@ -564,6 +565,9 @@ def test_refused_token_is_reported_without_leaking_it(tmp_path):
     session.start()
     status = session.sent("secreview/status")[-1]
     assert "401" in status["error"] and status["gate"] is None
+    session.send("secreview/findings", {}, 9)
+    (reply,) = [m for m in parse(session.out.getvalue()) if m.get("id") == 9]
+    assert reply["result"] == {"findings": [], "error": status["error"]}  # not "no finding"
     assert TOKEN.encode() not in session.out.getvalue()
 
 

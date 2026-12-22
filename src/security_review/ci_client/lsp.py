@@ -477,7 +477,9 @@ class LspServer:
             self._send({"id": request_id, "result": None})
         elif method == "secreview/findings":
             with self._lock:
-                listing = dict(self._listing)
+                # A failed refresh keeps the previous list (empty at first): say so, for the
+                # wrapper not to show it as "no open finding"
+                listing = {**self._listing, "error": self._status.get("error")}
             self._send({"id": request_id, "result": listing})
         else:
             self._reply_error(request_id, -32601, f"Method not found: {method}")
