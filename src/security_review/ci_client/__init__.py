@@ -90,6 +90,16 @@ BRANCH_VARIABLES = (
     "CIRCLE_BRANCH",  # CircleCI
 )
 
+# Repository variables of the CI/CD platforms, read when --project is not given: the project is
+# the last segment, the repository name (GitHub owner/repo, GitLab group/subgroup/repo...)
+PROJECT_VARIABLES = (
+    "GITHUB_REPOSITORY",  # GitHub Actions (owner/repo)
+    "CI_PROJECT_PATH",  # GitLab CI (group/repo)
+    "BITBUCKET_REPO_SLUG",  # Bitbucket Pipelines
+    "BUILD_REPOSITORY_NAME",  # Azure Pipelines
+    "CIRCLE_PROJECT_REPONAME",  # CircleCI
+)
+
 # Target branch variables of a pull request, read by gate --new-only when --base-branch is not
 # given (a pipeline that builds no pull request has none: the whole branch is judged then)
 BASE_BRANCH_VARIABLES = (
@@ -488,6 +498,31 @@ def git_branch(root: Path) -> str | None:
     except OSError, subprocess.SubprocessError:
         return None
     return completed.stdout.decode("utf-8", errors="replace").strip() or None
+
+
+def repository_name(remote: str) -> str | None:
+    """Repository name of a git remote URL, path or ``owner/repo`` (its last segment, without
+    ``.git``), or None. Only the name is kept: an HTTPS remote can carry a user and a token
+    before its host, never printed nor sent."""
+    path = re.split(r"[?#]", remote.strip(), maxsplit=1)[0].rstrip("/")
+    name = re.split(r"[/:\\]", path)[-1].removesuffix(".git").strip()
+    return name if name and "@" not in name else None
+
+
+def git_remote_name(root: Path) -> str | None:
+    """Repository name of the ``origin`` remote of the git repository of ``root``, or None when
+    git is unusable, ``root`` is outside a repository or has no ``origin``."""
+    try:
+        completed = subprocess.run(
+            ["git", *_GIT_SAFE_OPTIONS, "remote", "get-url", "origin"],
+            cwd=root,
+            capture_output=True,
+            check=True,
+            timeout=10,
+        )
+    except OSError, subprocess.SubprocessError:
+        return None
+    return repository_name(completed.stdout.decode("utf-8", errors="replace"))
 
 
 def _walk_files(root: Path) -> list[str]:
@@ -1190,7 +1225,11 @@ def _parser() -> argparse.ArgumentParser:
         default=os.environ.get(URL_VARIABLE) or None,
         help=f"controller URL, for example https://secreview.example.com (default: {URL_VARIABLE})",
     )
-    common.add_argument("--project", required=True, help="project name used for the reports")
+    common.add_argument(
+        "--project",
+        help="project name used for the reports (default: the repository name, from the CI/CD "
+        "variables or the origin remote of git)",
+    )
     common.add_argument(
         "--token-stdin",
         action="store_true",
@@ -1470,6 +1509,47 @@ def _default_branch(args: argparse.Namespace) -> None:
             _clean(f"note: --branch not given, branch {detected[0]} read from {detected[1]}"),
             file=sys.stderr,
         )
+
+
+def detect_project(
+    roots: Sequence[Path], environ: Mapping[str, str] | None = None
+) -> tuple[str, str] | None:
+    """Project of the reports when --project is not given, and where it was read from: the
+    repository named by a CI/CD variable (see PROJECT_VARIABLES), else the ``origin`` remote of
+    the first git repository among ``roots``; None when nothing names one."""
+    environ = os.environ if environ is None else environ
+    for name in PROJECT_VARIABLES:
+        project = repository_name(environ.get(name, ""))
+        if project:
+            return project, name
+    for root in roots:
+        project = git_remote_name(root)
+        if project:
+            return project, "the origin remote of git"
+    return None
+
+
+def _default_project(args: argparse.Namespace) -> None:
+    """Fill ``--project`` when it is not given, and say so. The scanned directory's repository
+    comes first, then the current one (a scanned copy, as git archive gives, has no remote).
+
+    Raises:
+        ValueError: If no CI/CD variable and no git remote names the repository.
+    """
+    if (args.project or "").strip():
+        return
+    roots = list(dict.fromkeys([_branch_root(args).resolve(), Path.cwd()]))
+    detected = detect_project(roots)
+    if detected is None:
+        raise ValueError(
+            "--project not given and no CI/CD variable or git origin remote names the "
+            "repository: give --project"
+        )
+    args.project = detected[0]
+    print(
+        _clean(f"note: --project not given, project {detected[0]} read from {detected[1]}"),
+        file=sys.stderr,
+    )
 
 
 _HUNK_RE = re.compile(r"^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@")
@@ -1892,6 +1972,11 @@ def main(argv: list[str] | None = None, fetch: Fetch | None = None) -> int:
         parser.print_help()
         return EXIT_ERROR
     args = parser.parse_args(argv)
+    if hasattr(args, "project"):
+        try:
+            _default_project(args)
+        except ValueError as exc:
+            return _fail(str(exc))
     if args.command in ("scan-codebase", "scan-deps"):
         _default_branch(args)
     if args.command == "scan-codebase" and not (args.branch or "").strip():

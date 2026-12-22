@@ -37,14 +37,6 @@ if [[ -z "$branch" ]]; then
   exit 2
 fi
 
-remote_url="$(git remote get-url origin)"
-project="${remote_url##*/}"
-project="${project%.git}"
-if [[ -z "$project" ]]; then
-  echo "Impossible to deduce the project from the Git origin remote." >&2
-  exit 2
-fi
-
 head_commit="$(git rev-parse HEAD)"
 
 # In a pre-push hook, prek (like pre-commit) reads the refs Git gives on stdin and exports the
@@ -84,7 +76,7 @@ for commit in "$base_commit" "$head_commit"; do
   mkdir -p "$tree_dir"
   git archive "$commit" | tar -x -C "$tree_dir"
   scan_status=0
-  if security-review-ci scan-codebase "$tree_dir" --no-git --project "$project" \
+  if security-review-ci scan-codebase "$tree_dir" --no-git \
     --branch "$branch" --commit "$commit" --save --skip-if-saved \
     --exclude tests/ --exclude src/security_review/rules/opengrep/ \
     --exclude src/security_review/rules/default_rules.toml; then
@@ -100,5 +92,6 @@ for commit in "$base_commit" "$head_commit"; do
   fi
 done
 
-security-review-ci gate --project "$project" \
+# Without --project, security-review-ci names the project after the origin remote.
+security-review-ci gate \
   --new-only --diff-aware --branch-mode --base-commit "$base_commit"

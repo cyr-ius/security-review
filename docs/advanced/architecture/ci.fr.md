@@ -262,6 +262,28 @@ variable ou git). Un rapport sans branche est affiché dans les
 [éditeurs](../ide.md#findings-affiches) avec chaque branche. Un `--branch` explicite, comme dans
 les exemples ci-dessous, reste valide.
 
+### Projet du rapport
+
+`--project` est facultatif : sans lui, chaque commande nomme le projet d'après le dépôt et affiche
+`note: --project not given, project <p> read from <source>` sur stderr. La première variable
+trouvée l'emporte, et le projet est son dernier segment (`acme/shop-api` donne `shop-api`) :
+
+| Ordre | Variable | Plateforme |
+|---|---|---|
+| 1 | `GITHUB_REPOSITORY` | GitHub (`propriétaire/dépôt`) |
+| 2 | `CI_PROJECT_PATH` | GitLab (`groupe/dépôt`) |
+| 3 | `BITBUCKET_REPO_SLUG` | Bitbucket |
+| 4 | `BUILD_REPOSITORY_NAME` | Azure |
+| 5 | `CIRCLE_PROJECT_REPONAME` | CircleCI |
+
+Sans aucune de ces variables (Jenkins, un poste), le client lit le remote `origin` du dépôt git du
+répertoire analysé, sinon du répertoire courant (une copie faite par `git archive`, comme celle que
+scanne le hook pre-push, n'a pas de remote) ; `--no-git` ne change que la façon de lister les
+fichiers. Seul le nom du dépôt est gardé : les identifiants que peut porter l'URL d'un remote ne
+sont jamais affichés ni envoyés. La commande échoue avec le code `2` si rien ne nomme le dépôt. Le
+serveur Controller [normalise le nom](../../usage/projects.md) comme pour tout client ; donnez
+`--project` quand le projet ne porte pas le nom du dépôt.
+
 ## Exemples par plateforme
 
 Chaque exemple garde le jeton dans un secret de la plateforme, jamais dans le fichier, et

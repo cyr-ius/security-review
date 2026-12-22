@@ -41,6 +41,7 @@ from . import (
     controller_endpoint,
     detect_language,
     guard_matches,
+    repository_name,
     urllib_fetch,
 )
 from .oauth import OAuthError, OAuthTokenProvider, TokenProvider
@@ -776,11 +777,9 @@ class LspServer:
         """Project of the findings: the option, else the name of the repository."""
         if self._project:
             return self._project
-        remote = self._git_text(["remote", "get-url", "origin"])
-        if remote:
-            name = re.split(r"[/:\\]", remote.rstrip("/"))[-1].removesuffix(".git")
-            if name:
-                return name
+        name = repository_name(self._git_text(["remote", "get-url", "origin"]) or "")
+        if name:
+            return name
         return self._root.name if self._root else ""
 
     # ── Open findings ───────────────────────────────────────────────────────

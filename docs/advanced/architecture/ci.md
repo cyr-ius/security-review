@@ -249,6 +249,28 @@ branch. `scan-codebase` and `scan-deps --save` fail without a branch (option, va
 A report without a branch is shown in the [editors](../ide.md#which-findings-are-shown) next
 to every branch. An explicit `--branch`, as in the examples below, stays valid.
 
+### Project of the report
+
+`--project` is optional: without it, every command names the project after the repository, and
+prints `note: --project not given, project <p> read from <source>` on stderr. The first variable
+found wins, and the project is its last segment (`acme/shop-api` gives `shop-api`):
+
+| Order | Variable | Platform |
+|---|---|---|
+| 1 | `GITHUB_REPOSITORY` | GitHub (`owner/repo`) |
+| 2 | `CI_PROJECT_PATH` | GitLab (`group/repo`) |
+| 3 | `BITBUCKET_REPO_SLUG` | Bitbucket |
+| 4 | `BUILD_REPOSITORY_NAME` | Azure |
+| 5 | `CIRCLE_PROJECT_REPONAME` | CircleCI |
+
+Without any of these variables (Jenkins, a workstation), the client reads the `origin` remote of
+the git repository of the scanned directory, else of the current directory (a copy made by
+`git archive`, as the pre-push hook scans, has no remote); `--no-git` only changes how files are
+listed. Only the repository name is kept: the credentials a remote URL may carry are never
+printed nor sent. The command fails with exit code `2` when nothing names the repository. The
+Controller server [normalizes the name](../../usage/projects.md) as it does for every client; give
+`--project` when the project is not named after the repository.
+
 ## Examples by platform
 
 Each example stores the token as a secret of the platform, never in the file, and runs the

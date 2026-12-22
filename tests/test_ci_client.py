@@ -1343,6 +1343,44 @@ def test_detect_base_branch_reads_the_ci_variables(environ, expected):
     assert ci_client.detect_branch(environ, variables=ci_client.BASE_BRANCH_VARIABLES) == expected
 
 
+@pytest.mark.parametrize(
+    ("environ", "expected"),
+    [
+        ({"CI_PROJECT_PATH": "group/sub/Shop-API"}, ("Shop-API", "CI_PROJECT_PATH")),
+        ({"GITHUB_REPOSITORY": "acme/shop-api"}, ("shop-api", "GITHUB_REPOSITORY")),
+    ],
+)
+def test_detect_project_reads_the_ci_variables(environ, expected):
+    assert ci_client.detect_project([], environ) == expected
+
+
+def test_project_defaults_to_the_origin_remote_without_its_credentials(
+    tmp_path, monkeypatch, capsys
+):
+    """Without --project, the repository name of origin is the project (the hook scans a copy
+    without .git from the repository); the credentials of the remote are never printed, and
+    nothing that names the repository is an error."""
+    for name in ci_client.PROJECT_VARIABLES:
+        monkeypatch.delenv(name, raising=False)
+    repo, copy = tmp_path / "repo", tmp_path / "copy"
+    repo.mkdir()
+    copy.mkdir()
+    git_init(repo)
+    remote = "https://user:s3cr3t-token@git.example.invalid/acme/shop-api.git"
+    git(repo, "remote", "add", "origin", remote)
+    monkeypatch.chdir(repo)
+    args = ci_client._parser().parse_args(["scan-codebase", str(copy), "--no-git"])
+
+    ci_client._default_project(args)
+
+    assert args.project == "shop-api"
+    assert "s3cr3t-token" not in capsys.readouterr().err
+    assert ci_client.repository_name("https://h.invalid/acme/shop-api.git?t=s3cr3t#x") == "shop-api"
+    monkeypatch.chdir(copy)
+    assert ci_client.main(["trend", "--url", URL]) == 2
+    assert "give --project" in capsys.readouterr().err
+
+
 def git(root, *args: str) -> None:
     """Run git in ``root`` with a throwaway identity."""
     identity = ["-c", "user.name=test", "-c", "user.email=test@example.invalid"]
