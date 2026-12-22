@@ -139,6 +139,8 @@ def test_worker_logs_when_opengrep_is_enabled(monkeypatch, caplog):
 def engines(monkeypatch):
     """Return a function that sends the scans of the controller to an engine enrolled at URL,
     reached through ``opener``."""
+    # worker.main stores its rule cache in a module global; each test starts clean.
+    monkeypatch.setattr(worker, "_rules", None)
     backend.ENGINE_REQUESTS.clear()
     monkeypatch.setattr(worker, "_counters", type(worker._counters)())
     monkeypatch.setattr(worker, "_processing", type(worker._processing)())
