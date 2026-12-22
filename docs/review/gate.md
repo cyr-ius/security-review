@@ -110,6 +110,7 @@ for the required base and head snapshots:
 ```bash
 # Each branch pipeline must first store its complete scan
 security-review-ci scan-codebase . --project portal --save
+security-review-ci scan-deps . --project portal --save
 # In the pull request pipeline
 security-review-ci gate --project portal --new-only --diff-aware
 ```
@@ -133,6 +134,12 @@ security-review-ci gate --project portal --new-only --diff-aware
   on their own.
 - The client resolves the target branch locally, from `origin`, and can fetch it when the
   checkout does not contain it; the CI runner therefore needs access to the `origin` remote.
+- When the checkout has a manifest, a lockfile or an SBOM, the gate also compares the
+  `scan-deps --save` reports of both commits: an advisory is new only when the change adds the
+  dependency or a version it affects, and is then judged by the `dependencies` dimension of the
+  policy; an advisory published since against an unchanged dependency is existing (judged with
+  `--overall`). A missing or incomplete dependency scan blocks; `--no-dependencies` leaves the
+  dependencies out ([dependencies in the New Code gate](../advanced/architecture/ci.md#dependencies-in-the-new-code-gate)).
 - Each evaluation is stored: the report page shows it, and an agent reads it with the MCP tool
   `get_new_code_evaluation`.
 - This option does not change the historical behavior of `gate --new-only` when

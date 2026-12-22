@@ -113,6 +113,7 @@ plus proche est utilisé. Voir la [configuration du pipeline diff-aware](../adva
 ```bash
 # Chaque pipeline de branche doit d'abord enregistrer son scan complet
 security-review-ci scan-codebase . --project portal --save
+security-review-ci scan-deps . --project portal --save
 # Dans le pipeline de pull request
 security-review-ci gate --project portal --new-only --diff-aware
 ```
@@ -137,6 +138,12 @@ security-review-ci gate --project portal --new-only --diff-aware
   bloquent à eux seuls.
 - Le client résout la branche cible localement, depuis `origin`, puis peut la récupérer si le
   checkout ne l'a pas ; l'agent CI doit donc avoir accès au remote `origin`.
+- Quand le checkout contient un manifeste, un lockfile ou un SBOM, la gate compare aussi les
+  rapports `scan-deps --save` des deux commits : un avis n'est nouveau que si la modification
+  ajoute la dépendance ou une version qu'il touche, et il est alors jugé par la dimension
+  `dependencies` de la politique ; un avis publié depuis contre une dépendance inchangée est
+  existant (jugé avec `--overall`). Un scan de dépendances absent ou incomplet bloque ;
+  `--no-dependencies` laisse les dépendances de côté ([dépendances dans la gate New Code](../advanced/architecture/ci.md#dependances-dans-la-gate-new-code)).
 - Chaque évaluation est enregistrée : la page du rapport l'affiche, et un agent la lit avec
   l'outil MCP `get_new_code_evaluation`.
 - Cette option ne modifie pas le comportement historique de `gate --new-only` sans

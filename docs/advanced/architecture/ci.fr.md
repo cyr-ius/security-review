@@ -126,11 +126,10 @@ et un checkout avec tout l'historique (GitHub Actions : `fetch-depth: 0` ; GitLa
 COMMIT="$(git rev-parse HEAD)"
 security-review-ci scan-codebase . --save --skip-if-saved \
     --commit "$COMMIT" || [ $? -eq 1 ]
-security-review-ci scan-deps uv.lock package-lock.json --save --require-database \
-    --commit "$COMMIT" || deps=$?
+security-review-ci scan-deps uv.lock package-lock.json --save --skip-if-saved --require-database \
+    --commit "$COMMIT" || [ $? -eq 1 ]
 security-review-ci sarif -o security.sarif
 security-review-ci gate --new-only --diff-aware
-exit "${deps:-0}"
 ```
 
 1. `scan-codebase` et `scan-deps` envoient les fichiers au serveur Controller, qui les scanne et
@@ -140,11 +139,13 @@ exit "${deps:-0}"
    request, sinon la branche construite ([Branche du rapport](#branche-du-rapport)).
    `--commit "$(git rev-parse HEAD)"` nomme le commit que compare la gate (sur une plateforme qui
    construit le commit de fusion d'une pull request, ce commit de fusion) ; `--skip-if-saved` ne
-   rescanne pas un commit déjà enregistré sur la branche (job relancé).
+   rescanne pas un commit déjà enregistré sur la branche (job relancé). Les deux scans sont les
+   snapshots que compare la gate : aucun ne fait échouer le job quand il trouve quelque chose,
+   la gate décide.
 2. `sarif` télécharge les findings ouverts du projet, pour le code scanning de la plateforme
    ([Export SARIF](../reports/sarif.md)).
-3. `gate` juge le code qu'apporte la modification
-   ([gate New Code tenant compte du diff](#gate-new-code-tenant-compte-du-diff)). Sur une pull
+3. `gate` juge le code et les dépendances qu'apporte la modification
+   ([gate New Code tenant compte du diff](#gate-new-code-tenant-compte-du-diff), [dépendances](#dependances-dans-la-gate-new-code)). Sur une pull
    request, elle lit la branche cible dans les variables de la plateforme et compare avec le scan
    enregistré du merge-base, ou de son ancêtre scanné le plus proche : les jobs de push de la
    branche principale fournissent ces scans. Sur un push, sans cible de pull request, elle juge
@@ -163,10 +164,9 @@ du projet ou atteignent ses findings à corriger (`fix_min_severity`) ; sans pol
 atteignent les findings à corriger des projets sans politique (interface web ou
 `SECREVIEW_FIX_MIN_SEVERITY`), sinon `high`. Un `--fail-on` ne peut que durcir ce seuil. Il
 laisse de côté les correspondances d'un problème qu'une personne a accepté ou marqué comme faux
-positif dans le projet, jusqu'à l'expiration de cette décision. `|| [ $? -eq 1 ]` laisse un scan de code qui a trouvé quelque
+positif dans le projet, jusqu'à l'expiration de cette décision. `|| [ $? -eq 1 ]` laisse un scan qui a trouvé quelque
 chose (code `1`) continuer jusqu'à la gate, qui décide ; une erreur (code `2` : serveur Controller
-injoignable, jeton refusé...) arrête toujours le job. `|| deps=$?` garde le code de sortie de
-`scan-deps` pour la fin du job, pour que le journal SARIF et la gate soient tout de même produits.
+injoignable, jeton refusé...) arrête toujours le job.
 
 Installez le client à la version du serveur Controller (`X.Y.Z` dans les
 [exemples](#exemples-par-plateforme)). Sans `--project`, chaque commande nomme le projet
@@ -180,8 +180,9 @@ Ne donnez `--project` que si le projet du serveur Controller ne porte pas le nom
 |---|---|
 | Apporté par la modification, dans le code | `gate --diff-aware` : la politique de sécurité du projet, ou `--fail-on` ajouté à celle-ci |
 | Déjà présent dans le code (existant) | Rien par défaut ; `--overall` le juge avec la politique : donnez à la politique des délais (`max_age_days`) que l'existant peut tenir, sinon chaque modification bloque |
-| Dépendance vulnérable | Le code de sortie de `scan-deps`, sur toutes les dépendances des fichiers envoyés : la gate New Code ne juge que le code |
-| Scan absent ou incomplet, fichier du diff ignoré par le scan | La gate bloque (échec fermé) |
+| Dépendance vulnérable apportée par la modification (dépendance ajoutée, nouvelle version touchée par un avis) | `gate --diff-aware` : la dimension `dependencies` de la politique de sécurité, ou `--fail-on` ajouté à celle-ci |
+| Avis publié depuis contre une dépendance inchangée, ou touchant encore une dépendance mise à jour | Rien par défaut, comme l'existant ; `--overall` le juge avec la politique (`max_age_days`) |
+| Scan de code ou de dépendances absent ou incomplet, fichier du diff ignoré ou non vérifié par le scan | La gate bloque (échec fermé) |
 | Revue de l'agent absente | `--require-review`, avec la [gate de tout le projet](#premier-pipeline-tout-le-projet) uniquement : il ne se combine pas encore avec `--diff-aware` |
 
 ### Mise en place et limites
@@ -288,8 +289,13 @@ git worktree add --detach "$BASE_WORKTREE" "$BASE_COMMIT"
 security-review-ci scan-codebase "$BASE_WORKTREE" --save --skip-if-saved \
   --branch "$TARGET_BRANCH" --commit "$BASE_COMMIT" || [ $? -eq 1 ]
 
+security-review-ci scan-deps "$BASE_WORKTREE" --save --skip-if-saved \
+  --branch "$TARGET_BRANCH" --commit "$BASE_COMMIT" || [ $? -eq 1 ]
+
 # Enregistrer le snapshot exact de tête sous le nom de la branche source.
 security-review-ci scan-codebase . --save \
+  --branch "$SOURCE_BRANCH" --commit "$HEAD_COMMIT" || [ $? -eq 1 ]
+security-review-ci scan-deps . --save \
   --branch "$SOURCE_BRANCH" --commit "$HEAD_COMMIT" || [ $? -eq 1 ]
 
 security-review-ci gate --new-only --diff-aware
@@ -305,6 +311,49 @@ disposer d'un checkout Git et d'un accès au remote `origin`. `--diff-aware` exi
 et une branche cible (détectée dans les variables de pull request ou donnée avec
 `--base-branch`), et ne peut pas encore être combiné avec `--require-review`. Sans
 `--diff-aware`, le comportement historique de `--new-only` par empreintes reste inchangé.
+
+### Dépendances dans la gate New Code
+
+Quand le checkout contient un manifeste, un lockfile ou un SBOM, `gate --diff-aware` compare
+aussi les scans de dépendances enregistrés par `scan-deps --save` pour les deux mêmes commits.
+Un rapport `dependency-scan` garde les versions résolues de chaque composant de ses fichiers (au
+plus `SECREVIEW_MAX_DEPENDENCY_INVENTORY`) : le serveur Controller sait ce que contenait la base,
+même sans avis. Un avis de la tête est identifié par son écosystème, son paquet, son fichier et
+son identifiant, sans la version :
+
+| Dans la base, le paquet du même fichier... | Classement |
+|---|---|
+| est absent | **nouveau** (`dependency_added`) |
+| a la même version | existant (`dependency_unchanged`) : un avis publié depuis ne bloque pas la modification |
+| a une autre version, que la base de vulnérabilités actuelle trouve aussi touchée | existant (`version_changed_still_affected`) |
+| a une autre version, non touchée | **nouveau** (`version_changed_introduces_advisory`) : une montée ou une descente de version qui l'apporte |
+| la base de vulnérabilités ne connaît plus l'avis | existant si la base le signalait, sinon indéterminé (`advisory_unknown`) |
+
+Les findings nouveaux et indéterminés sont jugés par la dimension `dependencies` de la
+[politique de sécurité](../../review/policies.md) ; les existants seulement avec `--overall`. Un
+changement de version qui n'apporte aucun avis n'est jamais jugé : l'évaluation compte seulement
+les composants ajoutés, retirés ou modifiés (`dependency_changes`) et les avis que la
+modification résout (`resolved_advisories`). Les problèmes d'hygiène (`DEP-*`) sont classés selon
+leur ligne de manifeste, comme les findings de code.
+
+La gate bloque (échec fermé) quand le scan de dépendances de l'un des commits est absent, a été
+enregistré par un serveur Controller plus ancien (sans inventaire), contient trop de composants,
+ou quand un fichier de dépendances du diff en est absent ou n'a pas été vérifié
+(`vulnerability_check` autre que `performed`). Un fichier non vérifié hors du diff ne compte pas :
+ses dépendances n'ont pas changé. Le repli sur un ancêtre cherche un commit qui a les deux scans
+enregistrés, le code et les dépendances : `scan-deps --save --skip-if-saved` avec un `--commit`
+complet sort en `0` sans scanner quand le serveur Controller a déjà le scan de dépendances de ce
+commit sur la branche.
+
+`--no-dependencies` laisse les dépendances de côté (le résultat indique `dependencies_evaluated:
+false`). Un serveur Controller antérieur à cette comparaison refuse le champ : le client ne juge
+alors que le code et prévient sur stderr (`warning: the controller does not compare dependencies
+(older version)`), sans échouer.
+
+!!! note "Mise à niveau"
+    Un pipeline diff-aware doit désormais enregistrer le scan de dépendances des deux commits
+    (`scan-deps --save`, comme dans le [pipeline type](#pipeline-type)), ou passer
+    `--no-dependencies` : sinon la gate bloque, faute de snapshots de dépendances.
 
 ### Branche autonome : New Code et Overall Code
 
@@ -420,15 +469,14 @@ Chaque exemple range le jeton dans un secret de la plateforme, jamais dans le fi
               COMMIT="$(git rev-parse HEAD)"
               security-review-ci scan-codebase . --save --skip-if-saved \
                 --commit "$COMMIT" || [ $? -eq 1 ]
-              security-review-ci scan-deps uv.lock --save --require-database \
-                --commit "$COMMIT" || echo "DEPS=$?" >> "$GITHUB_ENV"
+              security-review-ci scan-deps uv.lock --save --skip-if-saved --require-database \
+                --commit "$COMMIT" || [ $? -eq 1 ]
               security-review-ci sarif -o security.sarif
           - uses: github/codeql-action/upload-sarif@v4
             with:
               sarif_file: security.sarif
           - run: |
               security-review-ci gate --new-only --diff-aware
-              exit "${DEPS:-0}"
     ```
 
     En production, épinglez chaque action sur le SHA d'un commit. Les secrets n'atteignent pas
@@ -461,11 +509,10 @@ Chaque exemple range le jeton dans un secret de la plateforme, jamais dans le fi
         - COMMIT="$(git rev-parse HEAD)"
         - security-review-ci scan-codebase . --save --skip-if-saved
             --commit "$COMMIT" --format gitlab -o gl-code-quality-report.json || [ $? -eq 1 ]
-        - security-review-ci scan-deps uv.lock --save --require-database
-            --commit "$COMMIT" || DEPS=$?
+        - security-review-ci scan-deps uv.lock --save --skip-if-saved --require-database
+            --commit "$COMMIT" || [ $? -eq 1 ]
         - security-review-ci sarif -o security.sarif
         - security-review-ci gate --new-only --diff-aware
-        - exit "${DEPS:-0}"
       artifacts:
         when: always
         paths: [security.sarif]
@@ -498,11 +545,10 @@ Chaque exemple range le jeton dans un secret de la plateforme, jamais dans le fi
                 COMMIT="$(git rev-parse HEAD)"
                 security-review-ci scan-codebase . --save --skip-if-saved \
                   --commit "$COMMIT" || [ $? -eq 1 ]
-                security-review-ci scan-deps uv.lock --save --require-database \
-                  --commit "$COMMIT" || DEPS=$?
+                security-review-ci scan-deps uv.lock --save --skip-if-saved --require-database \
+                  --commit "$COMMIT" || [ $? -eq 1 ]
                 security-review-ci sarif -o security.sarif
                 security-review-ci gate --new-only --diff-aware
-                exit "${DEPS:-0}"
               '''
             }
           }
@@ -543,11 +589,10 @@ Chaque exemple range le jeton dans un secret de la plateforme, jamais dans le fi
           COMMIT="$(git rev-parse HEAD)"
           security-review-ci scan-codebase . --save --skip-if-saved \
             --commit "$COMMIT" || [ $? -eq 1 ]
-          security-review-ci scan-deps uv.lock --save --require-database \
-            --commit "$COMMIT" || DEPS=$?
+          security-review-ci scan-deps uv.lock --save --skip-if-saved --require-database \
+            --commit "$COMMIT" || [ $? -eq 1 ]
           security-review-ci sarif -o security.sarif
           security-review-ci gate --new-only --diff-aware
-          exit "${DEPS:-0}"
         env:
           SECREVIEW_CI_TOKEN: $(SECREVIEW_CI_TOKEN)   # une variable secrète n'est jamais transmise implicitement
       - publish: security.sarif
@@ -576,11 +621,10 @@ Chaque exemple range le jeton dans un secret de la plateforme, jamais dans le fi
               - COMMIT="$(git rev-parse HEAD)"
               - security-review-ci scan-codebase . --save --skip-if-saved
                   --commit "$COMMIT" || [ $? -eq 1 ]
-              - security-review-ci scan-deps uv.lock --save --require-database
-                  --commit "$COMMIT" || DEPS=$?
+              - security-review-ci scan-deps uv.lock --save --skip-if-saved --require-database
+                  --commit "$COMMIT" || [ $? -eq 1 ]
               - security-review-ci sarif -o security.sarif
               - security-review-ci gate --new-only --diff-aware
-              - exit "${DEPS:-0}"
             artifacts:
               - security.sarif
     pipelines:
@@ -611,13 +655,12 @@ Chaque exemple range le jeton dans un secret de la plateforme, jamais dans le fi
               COMMIT="$(git rev-parse HEAD)"
               security-review-ci scan-codebase . --save --skip-if-saved \
                 --commit "$COMMIT" || [ $? -eq 1 ]
-              security-review-ci scan-deps uv.lock --save --require-database \
-                --commit "$COMMIT" || DEPS=$?
+              security-review-ci scan-deps uv.lock --save --skip-if-saved --require-database \
+                --commit "$COMMIT" || [ $? -eq 1 ]
               security-review-ci sarif -o security.sarif
               # CircleCI ne donne pas la branche cible : nommez-la
               if [ -n "$CIRCLE_PULL_REQUEST" ]; then MODE="--base-branch main"; fi
               security-review-ci gate --new-only --diff-aware $MODE
-              exit "${DEPS:-0}"
           - store_artifacts:
               path: security.sarif
     workflows:
