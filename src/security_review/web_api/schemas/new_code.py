@@ -1,7 +1,7 @@
 """Request and response models for the diff-aware New Code gate."""
 
 from datetime import datetime
-from typing import Annotated, Any
+from typing import Annotated, Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationInfo, field_validator
 
@@ -73,6 +73,8 @@ class DiffAwareGateRequest(BaseModel):
     changed_ranges: list[ChangedRangeInput] = Field(max_length=10000)
     fail_on: Severity | None = None
     overall: bool = False
+    # Also compare the dependency-scan snapshots (scan-deps --save) of both commits
+    dependencies: bool = False
 
 
 class DiffAwareBaseRequest(BaseModel):
@@ -85,6 +87,8 @@ class DiffAwareBaseRequest(BaseModel):
     candidates: list[Annotated[str, Field(pattern=r"^[0-9a-fA-F]{40,64}$")]] = Field(
         min_length=1, max_length=200
     )
+    # Saved scans a candidate needs: code (scan-codebase), deps (scan-deps), or both
+    scans: list[Literal["code", "deps"]] = Field(default=["code"], min_length=1, max_length=2)
 
 
 class DiffAwareBaseResult(BaseModel):
@@ -92,11 +96,15 @@ class DiffAwareBaseResult(BaseModel):
 
     commit: str | None
     report_id: int | None
+    # Exclusion globs of that scan, normalized and sorted (None: not recorded by its client)
+    excludes: list[str] | None = None
 
 
 class NewCodeClassification(BaseModel):
     """How one open head finding relates to the base snapshot, and why."""
 
+    # code (scan-codebase) or dependency (scan-deps); evaluations before it hold code only
+    kind: Literal["code", "dependency"] = "code"
     finding_id: int | None
     fingerprint: str | None
     classification: str
@@ -105,6 +113,20 @@ class NewCodeClassification(BaseModel):
     file_path: str | None
     line_start: int | None
     analysis_evidence: dict[str, Any] | None
+    # Advisory of a dependency finding: its component and the versions of the base snapshot
+    package: str | None = None
+    version: str | None = None
+    ecosystem: str | None = None
+    advisory_id: str | None = None
+    base_versions: list[str] = Field(default_factory=list)
+
+
+class DependencyChanges(BaseModel):
+    """Components added, removed or whose versions changed (for information, never judged)."""
+
+    added: int
+    removed: int
+    changed: int
 
 
 class DiffAwareGateResult(BaseModel):
@@ -122,6 +144,11 @@ class DiffAwareGateResult(BaseModel):
     base_complete: bool
     head_complete: bool
     skipped_changed_files: list[str] = Field(default_factory=list)
+    # False when both snapshots recorded different exclusion globs: the findings are then
+    # indeterminate and the gate blocks (None globs: not recorded by an older client)
+    exclusions_match: bool = True
+    base_excludes: list[str] | None = None
+    head_excludes: list[str] | None = None
     fail_on: Severity | None
     policy: dict[str, Any] | None
     passed: bool
@@ -134,6 +161,17 @@ class DiffAwareGateResult(BaseModel):
     new_findings: int
     existing_findings: int
     indeterminate_findings: int
+    # Dependency snapshots (None while not compared: an older client or --no-dependencies)
+    dependencies_evaluated: bool = False
+    dependency_base_report_id: int | None = None
+    dependency_head_report_id: int | None = None
+    dependency_base_complete: bool | None = None
+    dependency_head_complete: bool | None = None
+    dependency_new_findings: int | None = None
+    dependency_existing_findings: int | None = None
+    dependency_indeterminate_findings: int | None = None
+    dependency_changes: DependencyChanges | None = None
+    resolved_advisories: int | None = None
     violations: list[dict[str, Any]]
     changed_ranges: list[ChangedRangeInput] = Field(default_factory=list)
     changed_ranges_total: int | None = None

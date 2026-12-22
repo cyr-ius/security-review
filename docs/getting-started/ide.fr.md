@@ -79,15 +79,28 @@ actions dans **Tools > Security Review**.
 
 Le jeton n'est jamais un réglage : il reste dans le coffre de l'éditeur.
 
+Dans VS Code, `controllerUrl`, `mcpUrl` et `serverPath` sont des réglages *machine* :
+renseignez-les dans les réglages **utilisateur** (ou les réglages **Remote** d'une fenêtre
+distante). Une valeur dans le `settings.json` d'un espace de travail est ignorée : un dépôt ouvert
+ne peut ni lancer un autre programme ni envoyer votre jeton à un autre serveur. Les autres
+réglages peuvent être définis par espace de travail.
+
 ### Exemple (VS Code)
 
-Dans **Settings** (recherchez `Security Review`) ou dans le `settings.json` de l'espace de travail :
+Dans **Settings** (recherchez `Security Review`), ou dans le `settings.json` utilisateur :
 
 ```json
 {
   "securityReview.controllerUrl": "https://controller.example.com",
-  "securityReview.project": "my-project",
   "securityReview.scanOnSave": true
+}
+```
+
+et, si besoin, dans le `settings.json` de l'espace de travail :
+
+```json
+{
+  "securityReview.project": "my-project"
 }
 ```
 
@@ -137,7 +150,8 @@ presse-papiers). L'agent fait la revue et enregistre le rapport.
 | Revue de tout le code | `codebase-review` | Palette de commandes > **Security Review: Review the whole codebase (agent)**, après confirmation | **Tools > Security Review > Review the Whole Codebase (Agent)**, après confirmation |
 
 Dans VS Code, un clic sur la barre d'état ouvre un menu avec ces revues, **Report of the findings**
-et **Refresh findings**.
+et **Refresh findings**. Si vous n'êtes pas connecté, ou si le jeton a été refusé, il ne propose
+que **Sign in** et **Set token** ; sans **Controller server URL** valide, il ouvre seulement ce réglage.
 La demande ne contient que le nom du prompt, le projet, les chemins des fichiers (refusés s'ils
 contiennent un accent grave, un guillemet, un saut de ligne ou `..`) et les lignes de la
 sélection : jamais le contenu d'un fichier, que l'agent lit lui-même. Une revue de tout le code
@@ -165,7 +179,7 @@ notification propose la revue une fois par session. Elle n'est lue qu'avec la co
   findings de sa branche de base, le texte nomme les deux (`secreview: 3 ✓ feat/x ← dev`) et
   l'infobulle donne le nombre de findings hérités, de ceux probablement corrigés sur la branche et
   de ceux des autres branches non affichés ;
-  `review due` quand une revue complète du code est due. Un clic ouvre le menu des revues dans
+  `review due` quand une revue complète du code est due. Un clic ouvre le menu des revues (ou la connexion) dans
   VS Code, rafraîchit dans IntelliJ. `secreview: !` indique
   que le dernier rafraîchissement a échoué, `secreview: not started` que le serveur de langage n'a
   pas pu démarrer. Avec `security-review-ci` 14.5.0 ou plus récent, le texte sépare les findings du
@@ -230,8 +244,8 @@ extrait, comment corriger, lien vers sa page).
 
 - Il reprend les findings déjà chargés par la vue : rafraîchissez d'abord pour avoir l'état le
   plus récent. Il demande `security-review-ci` 14.5.0 ou plus récent, comme la vue.
-- Le document n'existe qu'en mémoire (document sans titre dans VS Code, fichier en mémoire dans
-  IntelliJ) : rien n'est écrit sur le disque tant que vous ne l'enregistrez pas vous-même.
+- Le document n'existe qu'en mémoire : rien n'est écrit sur le disque. Dans VS Code, il est en
+  lecture seule et se ferme sans demander à être enregistré ; dans IntelliJ, c'est un fichier en mémoire.
 - Le texte des findings est échappé (ni lien, ni image, ni HTML venant d'un finding) ; les seuls
   liens sont ceux des CWE et les pages du serveur Controller configuré.
 

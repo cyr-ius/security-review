@@ -34,7 +34,9 @@ The answer (`GET /api/v1/ci/gate`, `GET /api/v1/ide/gate`, tool `check_project_g
 `review_required` and `review_report_id` ([agent review](#requiring-an-agent-review)) and
 `violations`: one entry per broken rule, with `rule` (`fail_on`, `max_open`, `max_age`,
 `blocked_category`, `blocked_cwe` or `blocked_rule`), `dimension` (`code`, `dependencies` or
-null), `severity`, `limit`, `value`, `count` and a readable `message`. The command prints:
+null), `severity`, `limit`, `value`, `count` and a readable `message`. `security-review-ci gate`
+prints this JSON answer on its standard output and, when the gate fails, explains why on its
+error output, which the CI log shows:
 
 ```text
 RESULT: BLOCKED (3 finding(s), policy Production)
@@ -42,7 +44,10 @@ RESULT: BLOCKED (3 finding(s), policy Production)
   - …
 ```
 
-or `RESULT: OK`. The verdict of `scan-codebase` and `scan-deps` follows the same policy.
+A [New Code gate](#judging-a-pull-request-new-findings-only) blocked by a missing or incomplete
+codebase scan, without any violation, names the commit to scan
+(`the head commit <sha> has no complete codebase scan`). `scan-codebase` and `scan-deps`, judged by the same policy, print
+the same verdict on their standard output, or `RESULT: OK`.
 
 The client, its installation, the `ci` token and pipeline examples for GitHub Actions, GitLab CI,
 Jenkins, Azure Pipelines, Bitbucket Pipelines and CircleCI: see
@@ -105,6 +110,7 @@ for the required base and head snapshots:
 ```bash
 # Each branch pipeline must first store its complete scan
 security-review-ci scan-codebase . --project portal --save
+security-review-ci scan-deps . --project portal --save
 # In the pull request pipeline
 security-review-ci gate --project portal --new-only --diff-aware
 ```
@@ -112,7 +118,12 @@ security-review-ci gate --project portal --new-only --diff-aware
 - The Controller must have a complete `scan-codebase --save` report for the exact merge-base commit
   and the checked-out head commit, with the corresponding branch and commit metadata. Missing
   reports are not sufficient evidence, nor are reports that skipped a file of the diff (listed
-  in `skipped_changed_files`); a skipped file outside the diff does not matter.
+  in `skipped_changed_files`); a skipped file outside the diff does not matter. A report the
+  client marked **not exact** (a modified working tree saved under the SHA of `HEAD`) is never
+  a snapshot: see [exact snapshots](../advanced/architecture/ci.md#exact-snapshots).
+- Both snapshots must be scanned with the same `--exclude` globs: otherwise a finding of a
+  directory excluded on one side only would look new or fixed, so every finding is
+  indeterminate (`exclusions_mismatch`) and the gate blocks.
 - A changed taint-path node, including an intermediate node in a file different from the
   finding's file, classifies the finding as new.
 - A comparable unchanged path is existing. Without a taint path, a finding whose fingerprint is
@@ -123,6 +134,12 @@ security-review-ci gate --project portal --new-only --diff-aware
   on their own.
 - The client resolves the target branch locally, from `origin`, and can fetch it when the
   checkout does not contain it; the CI runner therefore needs access to the `origin` remote.
+- When the checkout has a manifest, a lockfile or an SBOM, the gate also compares the
+  `scan-deps --save` reports of both commits: an advisory is new only when the change adds the
+  dependency or a version it affects, and is then judged by the `dependencies` dimension of the
+  policy; an advisory published since against an unchanged dependency is existing (judged with
+  `--overall`). A missing or incomplete dependency scan blocks; `--no-dependencies` leaves the
+  dependencies out ([dependencies in the New Code gate](../advanced/architecture/ci.md#dependencies-in-the-new-code-gate)).
 - Each evaluation is stored: the report page shows it, and an agent reads it with the MCP tool
   `get_new_code_evaluation`.
 - This option does not change the historical behavior of `gate --new-only` when

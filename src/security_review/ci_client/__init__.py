@@ -48,6 +48,7 @@ import urllib.error
 import urllib.request
 from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path, PurePosixPath
+from typing import TextIO
 from urllib.parse import urlencode, urlsplit
 
 EXIT_PASSED = 0
@@ -290,16 +291,38 @@ class RefusedError(ValueError):
         self.status = status
 
 
+def older_controller(exc: RefusedError) -> bool:
+    """Whether the controller refused a field it does not know yet (422 of an older version:
+    its request models forbid undeclared fields)."""
+    return exc.status == 422 and "Extra inputs are not permitted" in str(exc)
+
+
 def find_saved_scan(
-    send: Callable[[str, dict], bytes], project: str, branch: str, candidates: list[str]
+    send: Callable[[str, dict], bytes],
+    project: str,
+    branch: str,
+    candidates: list[str],
+    scans: list[str] | None = None,
 ) -> dict | None:
-    """The first candidate commit with a saved scan on ``branch`` (None: none), or None with a
-    warning when the controller is older than the route (404): the caller then scans or
-    compares as without it, instead of failing."""
+    """The first candidate commit with saved scans of ``scans`` (code, deps; default: code) on
+    ``branch`` (None: none), or None with a warning when the controller is older than the
+    route (404): the caller then scans or compares as without it, instead of failing. A
+    controller older than ``scans`` is asked for the code scan only (None for deps alone)."""
     route = "gate/new-code/base"
+    payload: dict = {"project": project, "base_branch": branch, "candidates": candidates}
+    if scans and scans != ["code"]:
+        payload["scans"] = scans
     try:
-        body = send(route, {"project": project, "base_branch": branch, "candidates": candidates})
+        body = send(route, payload)
     except RefusedError as exc:
+        if "scans" in payload and older_controller(exc):
+            print(
+                "warning: the controller cannot look for saved dependency scans (older version)",
+                file=sys.stderr,
+            )
+            if "code" not in scans:
+                return None
+            return find_saved_scan(send, project, branch, candidates)
         if exc.status != 404:
             raise
         print(f"warning: the controller does not know {route} (older version)", file=sys.stderr)
@@ -465,6 +488,8 @@ def detect_language(path: str) -> str | None:
 # The scanned repository's .git/config is untrusted: some keys make git run a command
 # (core.fsmonitor). Options given with -c override the repository configuration.
 _GIT_SAFE_OPTIONS = ("-c", "core.fsmonitor=false", "-c", "core.untrackedCache=false")
+# Most exclusion globs the controller records with a saved code scan (MAX_SCAN_EXCLUDES)
+MAX_RECORDED_EXCLUDES = 100
 
 
 def _git_files(root: Path) -> list[str] | None:
@@ -523,6 +548,48 @@ def git_remote_name(root: Path) -> str | None:
     except OSError, subprocess.SubprocessError:
         return None
     return repository_name(completed.stdout.decode("utf-8", errors="replace"))
+
+
+def _git_output(root: Path, *args: str) -> str | None:
+    """Output of a git command run in ``root``, or None when git is unusable or fails."""
+    try:
+        completed = subprocess.run(
+            ["git", *_GIT_SAFE_OPTIONS, *args],
+            cwd=root,
+            capture_output=True,
+            check=True,
+            timeout=60,
+        )
+    except OSError, subprocess.SubprocessError:
+        return None
+    return completed.stdout.decode("utf-8", errors="replace")
+
+
+def snapshot_inexact_reason(root: Path, commit: str) -> str | None:
+    """Why the tree of ``root`` is not exactly ``commit`` (None: it is): HEAD must be that
+    commit and the tree clean (no modified, staged nor untracked file under ``root``). Only
+    such a scan is a snapshot of the commit for the diff-aware gate."""
+    head = _git_output(root, "rev-parse", "--verify", "--quiet", "HEAD")
+    wanted = _git_output(
+        root, "rev-parse", "--verify", "--quiet", "--end-of-options", f"{commit}^{{commit}}"
+    )
+    if head is None or wanted is None:
+        return f"git cannot resolve HEAD or the commit {commit[:12]}"
+    if head.strip() != wanted.strip():
+        return f"HEAD {head.strip()[:12]} is not the commit {commit[:12]}"
+    status = _git_output(root, "status", "--porcelain", "--untracked-files=normal", "--", ".")
+    if status is None:
+        return "git status failed"
+    if status.strip():
+        return "the working tree has uncommitted changes"
+    return None
+
+
+def normalized_excludes(patterns: Sequence[str]) -> list[str]:
+    """Exclusion globs as the controller compares them (``tests/`` and ``./tests`` are the
+    same), sorted."""
+    globs = (p.strip().removeprefix("./").rstrip("/") for p in patterns)
+    return sorted({glob for glob in globs if glob})
 
 
 def _walk_files(root: Path) -> list[str]:
@@ -751,14 +818,24 @@ def _clean(value: object) -> str:
     return "".join(c if c.isprintable() else "?" for c in str(value))
 
 
-def print_verdict(result: dict) -> None:
-    """Print a human-readable gate verdict and the violations of each evaluated scope."""
+def print_verdict(result: dict, file: TextIO | None = None) -> None:
+    """Print a human-readable gate verdict and why it blocks: the violations of each evaluated
+    scope and, for a diff-aware gate, the missing or incomplete codebase scans."""
+    out = file or sys.stdout
     if not result.get("blocked", not result.get("passed", True)):
-        print("RESULT: OK")
+        print("RESULT: OK", file=out)
         return
     policy = result.get("policy")
     by = f", policy {policy['name']}" if isinstance(policy, dict) and policy.get("name") else ""
-    print(_clean(f"RESULT: BLOCKED ({result.get('blocking_findings')} finding(s){by})"))
+    print(_clean(f"RESULT: BLOCKED ({result.get('blocking_findings')} finding(s){by})"), file=out)
+    for side in ("base", "head"):
+        if result.get(f"{side}_complete") is False:
+            commit = _clean(result.get(f"{side}_commit") or "?")[:12]
+            print(
+                f"  - the {side} commit {commit} has no complete codebase scan: run "
+                "scan-codebase on it, then the gate again",
+                file=out,
+            )
     scopes = [("New Code", result.get("violations") or [])]
     if result.get("overall_evaluated"):
         scopes.append(("Overall Code", result.get("overall_violations") or []))
@@ -766,7 +843,7 @@ def print_verdict(result: dict) -> None:
         for violation in violations:
             if isinstance(violation, dict):
                 prefix = f"{scope}: " if result.get("overall_evaluated") else ""
-                print(_clean(f"  - {prefix}{violation.get('message')}"))
+                print(_clean(f"  - {prefix}{violation.get('message')}"), file=out)
 
 
 def print_code_text(result: dict) -> None:
@@ -1336,6 +1413,12 @@ def _parser() -> argparse.ArgumentParser:
         help="with --diff-aware, also fail on the open findings of the whole head snapshot "
         "(Overall Code), existing ones included",
     )
+    gate.add_argument(
+        "--no-dependencies",
+        action="store_true",
+        help="with --diff-aware, do not compare the dependency-scan snapshots (default: "
+        "compared when the checkout has a manifest, a lockfile or an SBOM)",
+    )
     exporter = commands.add_parser(
         "sarif", parents=[common], help="download the findings as a SARIF 2.1.0 log"
     )
@@ -1413,6 +1496,13 @@ def _parser() -> argparse.ArgumentParser:
         "--require-database",
         action="store_true",
         help="exit 2 when the vulnerability check could not run (no advisory database)",
+    )
+    deps.add_argument(
+        "--skip-if-saved",
+        action="store_true",
+        help="with --save and a full --commit SHA, exit 0 without scanning when the controller "
+        "already has a saved dependency scan of this commit on the branch (diff-aware "
+        "baselines)",
     )
     _add_report_options(deps)
 
@@ -1906,30 +1996,79 @@ def print_saved_line(result: dict, project: str) -> None:
         print(_clean(f"Report #{saved['report_id']} saved for project {project}"))
 
 
+def _saved_scan(
+    args: argparse.Namespace, send: Callable[[str, dict], bytes], scan: str
+) -> dict | None:
+    """With --skip-if-saved, the saved ``scan`` (code, deps) of the commit on the branch that
+    the controller already has (None: none, or without the option)."""
+    if not args.skip_if_saved:
+        return None
+    if not args.save or not re.fullmatch(r"[0-9a-fA-F]{40,64}", args.commit or ""):
+        raise ValueError("--skip-if-saved needs --save and a full --commit SHA")
+    return find_saved_scan(send, args.project, args.branch, [args.commit], [scan])
+
+
+def _print_skipped(args: argparse.Namespace, found: dict) -> None:
+    """Say that a commit already saved is not scanned again (diff-aware baselines)."""
+    print(
+        _clean(
+            f"Commit {args.commit[:12]} already has a saved scan on {args.branch} "
+            f"(report #{found.get('report_id')}): not scanned again"
+        )
+    )
+
+
 def _scan_code(args: argparse.Namespace, send: Callable[[str, dict], bytes]) -> int:
     """Run ``scan-codebase``: read the files, scan them on the controller, print the result."""
-    if args.skip_if_saved:
-        if not args.save or not re.fullmatch(r"[0-9a-fA-F]{40,64}", args.commit or ""):
-            raise ValueError("--skip-if-saved needs --save and a full --commit SHA")
-        found = find_saved_scan(send, args.project, args.branch, [args.commit])
-        if found:
+    found = _saved_scan(args, send, "code")
+    saved_excludes = found.get("excludes") if found else None
+    if (
+        found
+        and isinstance(saved_excludes, list)
+        and saved_excludes != normalized_excludes(args.exclude)
+    ):
+        # The gate does not compare snapshots scanned with different exclusions
+        print(
+            _clean(
+                f"note: the saved scan of {args.commit[:12]} (report "
+                f"#{found.get('report_id')}) excluded other paths: scanned again"
+            ),
+            file=sys.stderr,
+        )
+    elif found:
+        _print_skipped(args, found)
+        return EXIT_PASSED
+    sources = collect_sources(args.path, args.exclude, args.max_file_bytes, not args.no_git)
+    snapshot: dict[str, object] = {}
+    if args.save and args.commit and sources["listing"] == "git":
+        # Mark whether the report is a snapshot of the commit: a modified tree saved under the
+        # SHA of HEAD would make the diff-aware gate compare the wrong code
+        reason = snapshot_inexact_reason(Path(args.path), args.commit)
+        snapshot["exact"] = reason is None
+        if reason:
             print(
                 _clean(
-                    f"Commit {args.commit[:12]} already has a saved scan on {args.branch} "
-                    f"(report #{found.get('report_id')}): not scanned again"
-                )
+                    f"note: report marked not exact ({reason}): the diff-aware gate will not "
+                    f"use it as the scan of {args.commit[:12]}"
+                ),
+                file=sys.stderr,
             )
-            return EXIT_PASSED
-    sources = collect_sources(args.path, args.exclude, args.max_file_bytes, not args.no_git)
-    payload = _report_fields(args) | {
-        "root": args.path,
-        "listing": sources["listing"],
-        "files": sources["files"],
-        "skipped": sources["skipped"],
-        "excluded": sources["excluded"],
-        "unsupported": sources["unsupported"],
-        "sarif": args.format == "sarif",
-    }
+    if args.save and len(args.exclude) <= MAX_RECORDED_EXCLUDES:
+        # Beyond the bound of the controller, the globs are not recorded (as an older client)
+        snapshot["excludes"] = args.exclude
+    payload = (
+        _report_fields(args)
+        | snapshot
+        | {
+            "root": args.path,
+            "listing": sources["listing"],
+            "files": sources["files"],
+            "skipped": sources["skipped"],
+            "excluded": sources["excluded"],
+            "unsupported": sources["unsupported"],
+            "sarif": args.format == "sarif",
+        }
+    )
     result = _json(send("scan/code", payload), "scan/code")
     if not isinstance(result.get("blocked"), bool):
         raise ValueError("Unexpected answer of scan/code: no 'blocked' field")
@@ -1956,6 +2095,10 @@ def _scan_code(args: argparse.Namespace, send: Callable[[str, dict], bytes]) -> 
 
 def _scan_deps(args: argparse.Namespace, send: Callable[[str, dict], bytes]) -> int:
     """Run ``scan-deps``: read the files, scan them on the controller, print the result."""
+    found = _saved_scan(args, send, "deps")
+    if found:
+        _print_skipped(args, found)
+        return EXIT_PASSED
     files = read_dependency_files(args.files, args.exclude, not args.no_git)
     payload = _report_fields(args) | {
         "files": files,
@@ -2101,6 +2244,8 @@ def main(argv: list[str] | None = None, fetch: Fetch | None = None) -> int:
                 raise ValueError("--branch-mode needs --new-only")
             if args.overall and not args.diff_aware:
                 raise ValueError("--overall needs --diff-aware")
+            if args.no_dependencies and not args.diff_aware:
+                raise ValueError("--no-dependencies needs --diff-aware")
             # Without a pull request target, the diff-aware gate judges the branch on its own:
             # one command line fits the pull request and the push jobs of a pipeline
             branch_mode = args.branch_mode or (
@@ -2127,12 +2272,15 @@ def main(argv: list[str] | None = None, fetch: Fetch | None = None) -> int:
                 if not args.new_only:
                     raise ValueError("--diff-aware needs --new-only")
                 merge_base: list[str] = []
+                # The dependency snapshots are compared too when the checkout has a manifest
+                dependencies = not args.no_dependencies and bool(find_dependency_files("."))
+                scans = ["code", "deps"] if dependencies else ["code"]
 
                 def nearest_scanned(candidates: list[str], reference: str) -> str | None:
-                    """The nearest candidate whose scan the controller saved on ``reference``
+                    """The nearest candidate whose scans the controller saved on ``reference``
                     (``candidates`` starts with the merge base, kept for the evaluation)."""
                     merge_base[:] = candidates[:1]
-                    found = find_saved_scan(send, args.project, reference, candidates)
+                    found = find_saved_scan(send, args.project, reference, candidates, scans)
                     return found["commit"] if found else None
 
                 if branch_mode:
@@ -2173,6 +2321,8 @@ def main(argv: list[str] | None = None, fetch: Fetch | None = None) -> int:
                     "fail_on": args.fail_on,
                     "overall": args.overall,
                 }
+                if dependencies:
+                    gate_payload["dependencies"] = True
                 if merge_base and merge_base[0] != base_commit:
                     gate_payload["merge_base_commit"] = merge_base[0]
                 params = {}
@@ -2198,12 +2348,32 @@ def main(argv: list[str] | None = None, fetch: Fetch | None = None) -> int:
                 "format": args.format,
             }
         route = "gate/new-code" if gate_payload is not None else args.command
-        _, body = call(args.url, route, params, token, fetch, args.allow_http, payload=gate_payload)
+        try:
+            _, body = call(
+                args.url, route, params, token, fetch, args.allow_http, payload=gate_payload
+            )
+        except RefusedError as exc:
+            if not (gate_payload and gate_payload.pop("dependencies", None)) or not (
+                older_controller(exc)
+            ):
+                raise
+            # An older Controller server judges the code only, as before: say so, never fail
+            print(
+                "warning: the controller does not compare dependencies (older version): only "
+                "the code findings are judged",
+                file=sys.stderr,
+            )
+            _, body = call(
+                args.url, route, params, token, fetch, args.allow_http, payload=gate_payload
+            )
         if args.command == "gate":
             result = _json(body, "gate")
             if not isinstance(result.get("passed"), bool):
                 raise ValueError("Unexpected answer of gate: no 'passed' field")
             print(json.dumps(result, indent=2))
+            if not result["passed"]:
+                # stdout keeps the JSON for scripts: the reasons go to the CI log on stderr
+                print_verdict(result, file=sys.stderr)
             if result.get("review_required") and result.get("review_report_id") is None:
                 print(
                     "error: no agent security review is stored for this change: ask the agent "

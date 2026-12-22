@@ -45,7 +45,9 @@ The answer carries `serverInfo` with the version of the client.
 - The base branch is the first `fallbackBranch` candidate that has reports. Without that setting
   (the default), it is found in the git history among the branches of the reports
   (`GET /api/v1/ide/branches`): the one whose latest report lacks the fewest commits of `HEAD`,
-  then the closest one. Git compares the commit of that report when the clone has it, else the
+  then the closest one. A branch deleted from the clone (neither local nor `origin/<branch>`), for
+  example after its merge, is ignored; run `git fetch --prune` to forget those deleted on the
+  remote. Git compares the commit of that report when the clone has it, else the
   tip of `origin/<branch>`; a shallow clone may find none: set `fallbackBranch` then. With a
   `ci` token, the default branch of the repository (`origin/HEAD`) when it has reports.
 - An inherited finding found by a scan (`scan-codebase`, `scan-deps`) whose file a later scan of the

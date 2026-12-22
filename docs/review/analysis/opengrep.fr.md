@@ -89,7 +89,7 @@ règle, `scan-codebase` n'exécute que le scanner intégré. Variables d'environ
 | `SECREVIEW_OPENGREP_MAX_MEMORY_MB` | `2048` | Mémoire en Mio d'un scan OpenGrep (`--max-memory`, `0` : sans limite) |
 | `SECREVIEW_OPENGREP_FRAGMENT_MAX_MEMORY_MB` | `512` | Mémoire en Mio d'un fragment de [`scan_code`](#scans-de-fragments-scan_code), scanné sur un seul cœur (`--max-memory`, `0` : sans limite) |
 | `SECREVIEW_OPENGREP_TAINT_INTRAFILE` | `true` | Suit le flux de données à travers les fonctions d'un même fichier (`--taint-intrafile`, environ 10 à 30 % plus long) ; `false` pour un exécutable OpenGrep plus ancien qui ne connaît pas l'option |
-| `SECREVIEW_OPENGREP_INTERFILE` | `false` | Suit le flux de données d'un fichier à l'autre dans un scan du dépôt (`--enable-interfile`, OpenGrep 2.0 ou plus récent), voir l'[analyse entre fichiers](#analyse-entre-fichiers) |
+| `SECREVIEW_OPENGREP_INTERFILE` | `true` | Suit le flux de données d'un fichier à l'autre dans un scan du dépôt (`--enable-interfile`, OpenGrep 2.0 ou plus récent), voir l'[analyse entre fichiers](#analyse-entre-fichiers) |
 | `SECREVIEW_OPENGREP_INTERFILE_DEPTH` | `3` | Plus longue chaîne d'appels suivie d'un fichier à l'autre (`--interfile-depth`, 1 à 10) ; borne aussi le `taint_interfile_depth` de chaque règle |
 | `SECREVIEW_OPENGREP_INTERFILE_TIMEOUT_SECONDS` | `300` | Durée maximale de l'analyse entre fichiers d'une règle (`--interfile-timeout`), dans la limite de `SECREVIEW_OPENGREP_TIMEOUT_SECONDS` |
 
@@ -160,7 +160,7 @@ source : [mesure de détection](../../reference/detection-benchmark.md#analyse-e
 
 ## Règles par défaut
 
-Security Review fournit 264 règles OpenGrep écrites pour le projet (licence Apache-2.0, comme le
+Security Review fournit 276 règles OpenGrep écrites pour le projet (licence Apache-2.0, comme le
 reste du code) : les packs communautaires ne sont pas redistribués, car leurs licences
 (Semgrep Rules License, ou LGPL avec la Commons Clause pour le fork `opengrep-rules`) interdisent
 leur usage dans un produit comme celui-ci. Elles complètent les [règles intégrées](../rules.md)
@@ -189,7 +189,7 @@ avec ce qu'un motif ligne par ligne ne voit pas :
   confiance. Une valeur relue dans la base, un fichier ou un cache n'en est pas une non plus :
   une valeur enregistrée par une requête puis utilisée par une autre (injection de second ordre)
   n'est pas suivie, elle relève de la revue. La valeur est suivie dans un fichier, d'une fonction à l'autre
-  (`SECREVIEW_OPENGREP_TAINT_INTRAFILE`), et d'un fichier à l'autre seulement avec l'[analyse entre fichiers](#analyse-entre-fichiers) ([mesure de la détection](../../reference/detection-benchmark.md)) ;
+  (`SECREVIEW_OPENGREP_TAINT_INTRAFILE`) et, dans un scan du dépôt, d'un fichier à l'autre ([analyse entre fichiers](#analyse-entre-fichiers), activée par défaut) ([mesure de la détection](../../reference/detection-benchmark.md)) ;
 - **structure** : une option absente (une fabrique XML sans `disallow-doctype-decl`, une archive
   extraite sans filtre, un serveur HTTP sans délais, un Dockerfile sans `USER`) ou une
   combinaison d'arguments (CORS avec toute origine *et* identifiants).

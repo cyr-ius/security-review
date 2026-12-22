@@ -26,6 +26,8 @@ schéma officiel).
   Une acceptation ou un faux positif expiré est exporté comme ouvert.
 - Pour un projet, un finding signalé dans plusieurs rapports n'apparaît qu'une fois (sa
   dernière occurrence, voir [finding signalé de nouveau](../../usage/triage.md#finding-signale-de-nouveau)).
+  Les findings distincts d'un même rapport sont tous exportés, même avec la même empreinte (plusieurs
+  lignes d'un fichier, ou des `pyproject.toml` de plusieurs répertoires).
 - L'empreinte (`partialFingerprints`) ignore le numéro de ligne : elle reste stable quand le
   code bouge. Un finding de dépendance avec un `rule_id` ignore aussi son titre (voir
   [API de triage](triage-api.md#finding-signale-de-nouveau)).

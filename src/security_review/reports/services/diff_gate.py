@@ -17,29 +17,56 @@ from ...storage.models import (
     effective_status,
     utcnow,
 )
-from .. import new_code, policies
+from .. import new_code, new_code_deps, policies
 
 # Most ancestors of a merge base a client may offer as base snapshot candidates
 MAX_BASE_CANDIDATES = 200
 # Most changed ranges kept in a stored evaluation (the request accepts up to 10000)
 MAX_STORED_CHANGED_RANGES = 500
+# Most recent scan reports of one commit searched for a snapshot: past them, the commit has no
+# snapshot (fail closed) rather than an unbounded read
+MAX_SNAPSHOT_REPORTS = 50
+
+
+def _marked_inexact(scan_summary: str | None) -> bool:
+    """Whether the client marked the scanned tree as not exactly the commit of the report (an
+    agent's scan of a modified working tree): such a report is never a snapshot. A summary
+    without the mark (older client, scan without git) is accepted."""
+    try:
+        summary = json.loads(scan_summary or "{}")
+    except TypeError, ValueError:
+        return False
+    return isinstance(summary, dict) and summary.get("exact") is False
+
+
+# Snapshot kinds a client may require of a base candidate (DiffAwareBaseRequest.scans)
+SNAPSHOT_TYPES = {"code": ReviewType.SCAN_CODEBASE, "deps": ReviewType.DEPENDENCY_SCAN}
 
 
 def _snapshot_report(
-    session: Session, project: str, ref: str, commit: str
+    session: Session,
+    project: str,
+    ref: str,
+    commit: str,
+    review_type: ReviewType = ReviewType.SCAN_CODEBASE,
 ) -> SecurityReport | None:
-    """Latest whole-codebase scan report of an exact project, branch and commit."""
-    return session.exec(
-        select(SecurityReport)
+    """Latest scan report of a kind (whole codebase by default) of an exact project, branch
+    and commit, among those not marked inexact."""
+    rows = session.exec(
+        select(SecurityReport.id, SecurityReport.scan_summary)
         .where(
             SecurityReport.project == project,
             SecurityReport.branch == ref,
             SecurityReport.commit_sha == commit,
-            SecurityReport.review_type == ReviewType.SCAN_CODEBASE,
+            SecurityReport.review_type == review_type,
         )
         .order_by(col(SecurityReport.created_at).desc(), col(SecurityReport.id).desc())
-        .limit(1)
-    ).first()
+        .limit(MAX_SNAPSHOT_REPORTS)
+    ).all()
+    for report_id, scan_summary in rows:
+        if not _marked_inexact(scan_summary):
+            return session.get(SecurityReport, report_id)
+    return None
 
 
 def _scan_summary(scan_summary: str | None) -> dict[str, Any] | None:
@@ -51,6 +78,24 @@ def _scan_summary(scan_summary: str | None) -> dict[str, Any] | None:
     if not isinstance(summary, dict) or not isinstance(summary.get("files"), int):
         return None
     return summary
+
+
+def _excludes(summary: dict[str, Any] | None) -> list[str] | None:
+    """Normalized exclusion globs of a scan summary (``tests/`` and ``./tests`` are the same),
+    sorted; None when the client did not record them (older client)."""
+    excludes = summary.get("excludes") if summary else None
+    if not isinstance(excludes, list):
+        return None
+    globs = (g.strip().removeprefix("./").rstrip("/") for g in excludes if isinstance(g, str))
+    return sorted({glob for glob in globs if glob})
+
+
+def _globs_text(globs: list[str] | None, shown: int = 5) -> str:
+    """Short text of exclusion globs for a classification reason (the first ``shown``, cut)."""
+    if not globs:
+        return "none"
+    text = ", ".join(glob[:80] for glob in globs[:shown])
+    return text + (f" and {len(globs) - shown} more" if len(globs) > shown else "")
 
 
 def _skipped_paths(report: SecurityReport) -> set[str] | None:
@@ -69,36 +114,160 @@ def _skipped_paths(report: SecurityReport) -> set[str] | None:
 
 
 def find_base_snapshot(
-    project: str, base_branch: str, candidates: list[str]
+    project: str, base_branch: str, candidates: list[str], scans: tuple[str, ...] = ("code",)
 ) -> dict[str, Any] | None:
-    """The first candidate commit (nearest ancestor first) with a saved scan on the base branch.
+    """The first candidate commit (nearest ancestor first) with a saved scan of every kind of
+    ``scans`` (``code``, ``deps``) on the base branch.
 
-    A pull request rarely starts from a commit whose scan was saved: the client offers the
-    ancestors of its merge base and diffs from the commit found here instead.
+    A pull request rarely starts from a commit whose scans were saved: the client offers the
+    ancestors of its merge base and diffs from the commit found here instead. ``report_id`` is
+    the report of the first kind of ``scans``.
     """
     if len(candidates) > MAX_BASE_CANDIDATES:
         raise ValueError(f"At most {MAX_BASE_CANDIDATES} base candidates are accepted")
+    if not scans or any(kind not in SNAPSHOT_TYPES for kind in scans):
+        raise ValueError(f"scans must hold some of {', '.join(SNAPSHOT_TYPES)}")
     commits = [commit.lower() for commit in candidates]
     with session_scope() as session:
-        # Two columns only: a report row holds the (large) list of its scanned files
-        rows = session.exec(
-            select(SecurityReport.commit_sha, SecurityReport.scan_summary).where(
-                SecurityReport.project == project,
-                SecurityReport.branch == base_branch,
-                col(SecurityReport.commit_sha).in_(commits),
-                SecurityReport.review_type == ReviewType.SCAN_CODEBASE,
-            )
-        ).all()
-        scanned = {
-            commit_sha
-            for commit_sha, scan_summary in rows
-            if (summary := _scan_summary(scan_summary)) is not None and summary["files"] > 0
-        }
+        # The snapshot of a commit is its latest report not marked inexact, as the gate reads
+        # it; small columns only: a report row holds the (large) list of its scanned files
+        snapshots: dict[str, dict[str, tuple[int | None, dict[str, Any] | None]]] = {}
+        for kind in dict.fromkeys(scans):
+            rows = session.exec(
+                select(SecurityReport.commit_sha, SecurityReport.id, SecurityReport.scan_summary)
+                .where(
+                    SecurityReport.project == project,
+                    SecurityReport.branch == base_branch,
+                    col(SecurityReport.commit_sha).in_(commits),
+                    SecurityReport.review_type == SNAPSHOT_TYPES[kind],
+                )
+                .order_by(col(SecurityReport.created_at).desc(), col(SecurityReport.id).desc())
+            ).all()
+            found = snapshots.setdefault(kind, {})
+            for commit_sha, report_id, scan_summary in rows:
+                if commit_sha not in found and not _marked_inexact(scan_summary):
+                    found[commit_sha] = (report_id, _scan_summary(scan_summary))
         for commit in commits:
-            if commit in scanned:
-                report = _snapshot_report(session, project, base_branch, commit)
-                return {"commit": commit, "report_id": report.id if report else None}
+            chosen = {kind: snapshots[kind].get(commit, (None, None)) for kind in scans}
+            if any(summary is None or summary["files"] <= 0 for _, summary in chosen.values()):
+                continue
+            if "deps" in chosen:
+                deps = session.get(SecurityReport, chosen["deps"][0])
+                if deps is None or not _inventory_complete(deps):
+                    continue  # saved by an older version, or too many components to compare
+            report_id, summary = chosen[scans[0]]
+            excludes = _excludes(chosen["code"][1]) if "code" in chosen else None
+            return {"commit": commit, "report_id": report_id, "excludes": excludes}
     return None
+
+
+def _inventory_complete(report: SecurityReport) -> bool:
+    """Whether a dependency scan report keeps a complete inventory of its components."""
+    inventory = new_code_deps.parse_inventory(report.dependency_inventory)
+    return inventory is not None and inventory.complete
+
+
+def _advisory_lookup(
+    queries: list[tuple[str, str, str]],
+) -> dict[tuple[str, str, str], set[str]]:
+    """Ids and aliases (upper case) of the advisories of the current database that affect
+    each (ecosystem, normalized package, version)."""
+    # Imported here: the advisory database is read only when a version changed
+    from ...deps.advisories import Query, find_vulnerabilities, normalize_package
+
+    found: dict[tuple[str, str, str], set[str]] = {query: set() for query in queries}
+    for item in find_vulnerabilities([Query(*query) for query in queries]):
+        key = (
+            item["ecosystem"],
+            normalize_package(item["ecosystem"], item["package"]),
+            item["version"],
+        )
+        ids = [item["advisory_id"], *item.get("also_known_as", [])]
+        found.setdefault(key, set()).update(str(value).upper() for value in ids)
+    return found
+
+
+def _dependency_finding(row: Finding) -> new_code_deps.DependencyFinding:
+    """What the dependency classifier reads of a stored finding."""
+    return new_code_deps.DependencyFinding(
+        rule_id=row.rule_id,
+        file_path=row.file_path,
+        line_start=row.line_start,
+        title=row.title,
+        evidence=row.evidence,
+    )
+
+
+def _dependency_side(
+    session: Session,
+    project: str,
+    branch: str,
+    base_branch: str,
+    base_commit: str,
+    head_commit: str,
+    ranges: list[new_code.ChangedRange],
+) -> dict[str, Any]:
+    """Classify the open findings of the head dependency scan against the base one."""
+
+    def snapshot(commit: str, ref: str, head: bool):  # noqa: ANN202
+        report = _snapshot_report(session, project, ref, commit, ReviewType.DEPENDENCY_SCAN)
+        if report is None:
+            return None, None, None, [], False
+        inventory = new_code_deps.parse_inventory(report.dependency_inventory)
+        summary = _scan_summary(report.scan_summary)
+        complete = (
+            summary is not None
+            and summary["files"] > 0
+            and new_code_deps.snapshot_complete(report.scanned_files, inventory, ranges, head=head)
+        )
+        rows = list(session.exec(select(Finding).where(Finding.report_id == report.id)).all())
+        return report.id, report.created_at, inventory, rows, complete
+
+    base_id, _, base_inventory, base_rows, base_complete = snapshot(base_commit, base_branch, False)
+    head_id, head_created_at, head_inventory, head_rows, head_complete = snapshot(
+        head_commit, branch, True
+    )
+    open_rows = [
+        row
+        for row in head_rows
+        if effective_status(row.status, row.status_expires_at) == FindingStatus.OPEN
+    ]
+    base_items = [_dependency_finding(row) for row in base_rows]
+    results = new_code_deps.classify_dependency_findings(
+        [_dependency_finding(row) for row in open_rows],
+        base_items,
+        ranges,
+        base_inventory,
+        _advisory_lookup,
+        base_complete=base_complete,
+    )
+    if not head_complete:
+        results = [
+            new_code_deps.DependencyResult(
+                new_code.ClassificationResult(
+                    new_code.FindingClassification.INDETERMINATE,
+                    "incomplete_head",
+                    "The head dependency scan is missing or incomplete.",
+                ),
+                item.advisory,
+                item.base_versions,
+            )
+            for item in results
+        ]
+    return {
+        "base_report_id": base_id,
+        "head_report_id": head_id,
+        "head_created_at": head_created_at,
+        "base_complete": base_complete,
+        "head_complete": head_complete,
+        "classified": list(zip(open_rows, results, strict=True)),
+        "changes": new_code_deps.dependency_changes(base_inventory, head_inventory, ranges),
+        "resolved": new_code_deps.resolved_advisories(
+            [_dependency_finding(row) for row in head_rows], base_items, ranges
+        )
+        if base_complete and head_complete
+        else None,
+    }
 
 
 def evaluate_diff_aware_gate(
@@ -111,17 +280,24 @@ def evaluate_diff_aware_gate(
     fail_on: Severity | None = None,
     include_overall: bool = False,
     merge_base_commit: str | None = None,
+    include_dependencies: bool = False,
 ) -> dict[str, Any]:
     """Classify head findings against exact scan snapshots and gate on new/unknown risks.
 
     Missing or incomplete snapshots never pass: the result is indeterminate and blocks until
-    both commits have complete codebase scans. ``merge_base_commit`` is the merge base the
-    client resolved when it compares with an older scanned ancestor (``base_commit``): both
-    are kept in the result, so that an evaluation tells which baseline it really used.
+    both commits have complete codebase scans (and, with ``include_dependencies``, complete
+    dependency scans: see new_code_deps for the classification of their findings). A report
+    marked inexact (a modified working tree) is no snapshot, and two snapshots scanned with
+    different exclusion globs are not compared: the findings are indeterminate and the gate
+    blocks. ``merge_base_commit`` is the merge base the client resolved when it compares with
+    an older scanned ancestor (``base_commit``): both are kept in the result, so that an
+    evaluation tells which baseline it really used.
     """
     ranges = [new_code.ChangedRange(**item) for item in changed_ranges]
     with session_scope() as session:
         skipped_changed: set[str] = set()
+
+        excludes: dict[str, list[str] | None] = {}
 
         def snapshot(
             commit: str, ref: str, changed_paths: set[str]
@@ -132,6 +308,7 @@ def evaluate_diff_aware_gate(
             report_id = report.id
             report_created_at = report.created_at
             summary = _scan_summary(report.scan_summary)
+            excludes[commit] = _excludes(summary)
             complete = summary is not None and summary["files"] > 0
             if complete and summary.get("skipped", 0):
                 # A file the scan skipped hides only its own findings: the snapshot is still
@@ -150,6 +327,17 @@ def evaluate_diff_aware_gate(
         base_report_id, _, base_rows, base_complete = snapshot(base_commit, base_branch, base_paths)
         head_report_id, head_created_at, head_rows, head_complete = snapshot(
             head_commit, branch, head_paths
+        )
+        # Unknown exclusions (older client) are not compared; different ones hide findings on
+        # one side only, which would look new or fixed
+        base_excludes, head_excludes = excludes.get(base_commit), excludes.get(head_commit)
+        exclusions_match = (
+            base_excludes is None or head_excludes is None or base_excludes == head_excludes
+        )
+        # Repeated in every classification: short, the full lists are in the result once
+        mismatch_reason = (
+            "The base and head codebase scans excluded different paths "
+            f"(base: {_globs_text(base_excludes)}; head: {_globs_text(head_excludes)})."
         )
         applied = policies.applied_policy(session, project)
         reference, rules = applied if applied is not None else (None, None)
@@ -199,6 +387,12 @@ def evaluate_diff_aware_gate(
                 )
             else:
                 result = result_by_id[row.id]
+            if not exclusions_match:
+                result = new_code.ClassificationResult(
+                    new_code.FindingClassification.INDETERMINATE,
+                    "exclusions_mismatch",
+                    mismatch_reason,
+                )
             if not head_complete:
                 result = new_code.ClassificationResult(
                     new_code.FindingClassification.INDETERMINATE,
@@ -207,9 +401,18 @@ def evaluate_diff_aware_gate(
                 )
             classified.append((row, result))
 
+        deps: dict[str, Any] | None = None
+        dep_classified: list[tuple[Finding, new_code_deps.DependencyResult]] = []
+        if include_dependencies:
+            deps = _dependency_side(
+                session, project, branch, base_branch, base_commit, head_commit, ranges
+            )
+            dep_classified = deps["classified"]
+        judged = classified + [(row, item.result) for row, item in dep_classified]
+
         included = [
             row
-            for row, result in classified
+            for row, result in judged
             if result.classification != new_code.FindingClassification.EXISTING
         ]
         items = []
@@ -234,20 +437,28 @@ def evaluate_diff_aware_gate(
                 row.rule_id,
                 row.first_seen_at or head_created_at or utcnow(),
             )
-            for row, _ in classified
+            for row, _ in judged
         ]
         overall_violations, overall_blocking = policies.evaluate(rules, overall_items, threshold)
         overall_passed = not overall_blocking
         # Indeterminate findings are judged like new ones (included above): they block at the
         # threshold of the policy, while missing or incomplete snapshots block on their own.
-        new_code_passed = not blocking and base_complete and head_complete
+        deps_complete = deps is None or (deps["base_complete"] and deps["head_complete"])
+        new_code_passed = (
+            not blocking and base_complete and head_complete and exclusions_match and deps_complete
+        )
         passed = new_code_passed and (overall_passed if include_overall else True)
         counts = {
-            kind.value: sum(result.classification == kind for _, result in classified)
+            kind.value: sum(result.classification == kind for _, result in judged)
+            for kind in new_code.FindingClassification
+        }
+        dep_counts = {
+            kind.value: sum(item.result.classification == kind for _, item in dep_classified)
             for kind in new_code.FindingClassification
         }
         details = [
             {
+                "kind": "code",
                 "finding_id": row.id,
                 "fingerprint": row.fingerprint,
                 "classification": result.classification.value,
@@ -258,6 +469,22 @@ def evaluate_diff_aware_gate(
                 "analysis_evidence": row.analysis_evidence,
             }
             for row, result in classified
+        ]
+        details += [
+            {
+                "kind": "dependency",
+                "finding_id": row.id,
+                "fingerprint": row.fingerprint,
+                "classification": item.result.classification.value,
+                "method": item.result.method,
+                "reason": item.result.reason,
+                "file_path": row.file_path,
+                "line_start": row.line_start,
+                "analysis_evidence": None,
+                **new_code_deps.lookup_details(item.advisory),
+                "base_versions": list(item.base_versions[:20]),
+            }
+            for row, item in dep_classified
         ]
 
     return {
@@ -273,6 +500,9 @@ def evaluate_diff_aware_gate(
         "base_complete": base_complete,
         "head_complete": head_complete,
         "skipped_changed_files": sorted(skipped_changed)[:100],
+        "exclusions_match": exclusions_match,
+        "base_excludes": base_excludes,
+        "head_excludes": head_excludes,
         "fail_on": threshold.value if threshold else None,
         "policy": reference,
         "passed": passed,
@@ -285,6 +515,16 @@ def evaluate_diff_aware_gate(
         "new_findings": counts["new"],
         "existing_findings": counts["existing"],
         "indeterminate_findings": counts["indeterminate"],
+        "dependencies_evaluated": include_dependencies,
+        "dependency_base_report_id": deps["base_report_id"] if deps else None,
+        "dependency_head_report_id": deps["head_report_id"] if deps else None,
+        "dependency_base_complete": deps["base_complete"] if deps else None,
+        "dependency_head_complete": deps["head_complete"] if deps else None,
+        "dependency_new_findings": dep_counts["new"] if deps else None,
+        "dependency_existing_findings": dep_counts["existing"] if deps else None,
+        "dependency_indeterminate_findings": dep_counts["indeterminate"] if deps else None,
+        "dependency_changes": deps["changes"] if deps else None,
+        "resolved_advisories": deps["resolved"] if deps else None,
         "violations": violations,
         "changed_ranges": changed_ranges,
         "classifications": details,
@@ -338,13 +578,15 @@ EVALUATION_OUTCOMES = ("passed", "blocked", "incomplete")
 
 def evaluation_counts() -> dict[str, Any]:
     """Stored New Code evaluations by outcome (``incomplete``: blocked by a missing or
-    incomplete snapshot) and their indeterminate findings, for the Prometheus metrics.
+    incomplete code or dependency snapshot), their indeterminate findings and their dependency
+    findings by classification, for the Prometheus metrics.
 
-    Only four values of each stored result are read, not the result itself.
+    Only a few values of each stored result are read, not the result itself.
     """
     result = NewCodeEvaluation.result
     outcomes = dict.fromkeys(EVALUATION_OUTCOMES, 0)
     indeterminate = 0
+    dependencies = dict.fromkeys(("new", "existing", "indeterminate"), 0)
     with session_scope() as session:
         rows = session.exec(
             select(
@@ -352,17 +594,28 @@ def evaluation_counts() -> dict[str, Any]:
                 result["base_complete"].as_boolean(),
                 result["head_complete"].as_boolean(),
                 result["indeterminate_findings"].as_integer(),
+                result["dependency_base_complete"].as_boolean(),
+                result["dependency_head_complete"].as_boolean(),
+                result["dependency_new_findings"].as_integer(),
+                result["dependency_existing_findings"].as_integer(),
+                result["dependency_indeterminate_findings"].as_integer(),
             )
         ).all()
-    for passed, base_complete, head_complete, unknown in rows:
+    for passed, base_ok, head_ok, unknown, deps_base, deps_head, *deps in rows:
         if passed:
             outcomes["passed"] += 1
-        elif base_complete is False or head_complete is False:
+        elif False in (base_ok, head_ok, deps_base, deps_head):
             outcomes["incomplete"] += 1
         else:
             outcomes["blocked"] += 1
         indeterminate += unknown or 0
-    return {"outcomes": outcomes, "indeterminate_findings": indeterminate}
+        for kind, count in zip(dependencies, deps, strict=True):
+            dependencies[kind] += count or 0
+    return {
+        "outcomes": outcomes,
+        "indeterminate_findings": indeterminate,
+        "dependency_findings": dependencies,
+    }
 
 
 def get_latest_diff_aware_evaluation(

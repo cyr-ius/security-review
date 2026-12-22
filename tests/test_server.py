@@ -206,6 +206,8 @@ async def test_whole_repository_prompts_send_the_files_with_the_pipeline_client(
     assert "`git branch --show-current`" not in text
     assert "`git rev-parse HEAD`" in text
     assert "--branch" in text and "--commit" in text
+    # A scan of a modified tree is no snapshot of HEAD: --commit only on a clean tree
+    assert "only when the working tree is clean (`git status --porcelain`" in text
 
 
 async def test_the_author_of_a_report_is_stored_but_never_read_back():
@@ -286,6 +288,9 @@ async def test_instructions_require_a_review_with_tools_that_exist():
     # The tools of the required review are named and served
     named = set(re.findall(r"`([a-z]+(?:_[a-z]+)+)`", required))
     assert {"request_project", "scan_code", "save_security_report"} <= named <= tools
+    # A blocked New Code gate is read with the evaluation, not with the whole project gate
+    assert "get_new_code_evaluation" in instructions and "get_new_code_evaluation" in tools
+    assert "fix first the findings it classifies `new` and `indeterminate`" in instructions
 
 
 async def test_save_report_checks_and_stores_the_review_coverage():
@@ -383,6 +388,16 @@ async def test_unknown_checklist_is_an_error():
     async with Client(mcp) as client:
         result = await client.call_tool("get_review_checklist", {"domain": "cobol"})
     assert result.is_error
+
+
+async def test_checklist_of_a_scan_language_gives_the_checklists_of_its_domains():
+    async with Client(mcp) as client:
+        result = await client.call_tool("get_review_checklist", {"domain": "TypeScript"})
+        alias = await client.call_tool("get_review_checklist", {"domain": "ts"})
+    assert not result.is_error
+    assert "### Checklist: angular" in text_of(result)
+    assert "### Checklist: node" in text_of(result)
+    assert text_of(alias) == text_of(result)
 
 
 def test_fenced_cannot_be_closed_by_the_content():
@@ -586,7 +601,8 @@ async def test_agent_tracking_counts_every_request_by_family(monkeypatch):
 async def test_request_project_tells_the_agent_when_a_codebase_review_is_due():
     """A codebase review asked by a person reaches the agent as a fixed reminder of
     request_project, never as a condition of the review, and of save_security_report, for an
-    agent that skipped request_project."""
+    agent that skipped request_project. The reminder names the default branch the agent
+    reported, the only one whose review meets the request; an unsafe branch name is refused."""
     services.save_report("shop-api", "Review", [])
     report = {"project": "shop-api", "summary": "Review", "findings": []}
     async with Client(mcp) as client:
@@ -595,16 +611,31 @@ async def test_request_project_tells_the_agent_when_a_codebase_review_is_due():
         )
         saved_before = json.loads(text_of(await client.call_tool("save_security_report", report)))
         access_control.set_codebase_review("shop-api", True, None, "user:alice")
-        after = json.loads(
+        unknown_branch = json.loads(
             text_of(await client.call_tool("request_project", {"project": "shop-api"}))
         )
+        after = json.loads(
+            text_of(
+                await client.call_tool(
+                    "request_project", {"project": "shop-api", "default_branch": "origin/main"}
+                )
+            )
+        )
         saved_after = json.loads(text_of(await client.call_tool("save_security_report", report)))
+        unsafe = await client.call_tool(
+            "request_project", {"project": "shop-api", "default_branch": "main; rm -rf /"}
+        )
 
     assert "codebase_review" not in before
     assert "codebase_review" not in saved_before
     assert after["status"] == "accessible"
     assert after["codebase_review"]["reasons"] == ["requested"]
     assert "codebase-review" in after["codebase_review"]["next_steps"]
+    # The default branch reported by the agent is recorded and named in the reminder
+    assert "symbolic-ref" in unknown_branch["codebase_review"]["next_steps"]
+    assert after["codebase_review"]["default_branch"] == "main"
+    assert "default branch `main`" in after["codebase_review"]["next_steps"]
+    assert unsafe.is_error and "default branch" in text_of(unsafe)
     # A report that is not a codebase review leaves the request pending
     assert saved_after["report_id"] > saved_before["report_id"]
     assert saved_after["codebase_review"]["reasons"] == ["requested"]
@@ -696,6 +727,7 @@ async def test_scan_codebase_gives_commands_with_a_ticket_from_the_controller(mo
     # The agent passes it to save_security_report: its review is linked to the scans
     assert result["review_group"] == "0123456789abcdef0123456789abcdef"
     assert "review_group" in result["note"]
+    assert "only when the working tree is clean" in result["note"]
     command = result["scan_code_command"]
     # The ticket goes on stdin, never as an argument
     assert command.startswith("echo 'secreview_scan_abc' | uvx --no-index --find-links ")

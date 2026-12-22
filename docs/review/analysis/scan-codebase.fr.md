@@ -59,6 +59,10 @@ Le client choisit les fichiers ; le serveur Controller ne lit jamais son propre 
 - Fichiers ignorés : `--exclude GLOB` (répétable, ex. `--exclude tests/`, seulement comptés),
   et, signalés, les fichiers au-delà de `--max-file-bytes` (1 Mio par défaut), les binaires,
   les liens symboliques et les fichiers atteints par un dossier lié (hors du dossier scanné).
+- Avec `--save` et `--commit`, le rapport enregistre les motifs `--exclude` et si l'arbre scanné
+  est exactement ce commit (arbre git propre, `HEAD` est ce commit) : le rapport d'un arbre
+  modifié est marqué non exact (signalé sur stderr) et la
+  [gate diff-aware](../../advanced/architecture/ci.md#snapshots-exacts) l'ignore.
 
 !!! note "Le contenu quitte l'agent de build"
     Le code source est envoyé au serveur Controller (HTTPS, ou HTTP simple vers une adresse de bouclage
@@ -102,6 +106,9 @@ lui quand il est disponible.
 
 ### Lancer la revue
 
+Quand la revue répond à une [demande](../../usage/projects.md#revue-complete-du-code), lancez-la sur
+la [branche par défaut](../../usage/projects.md#branche-par-defaut) du projet, à jour avec son remote.
+
 Dans l'hôte, lancez le prompt `codebase-review`, avec au choix :
 
 - **les résultats du scan automatique** dans `scan_results` (le JSON de
@@ -143,7 +150,10 @@ sans que le développeur installe quoi que ce soit ni crée de jeton `ci` :
     sans l'installer (seul `uv` est nécessaire), à la version du serveur MCP (`X.Y.Z`) ; le
     ticket passe par l'entrée standard, jamais par la ligne de commande ; `branch` est obligatoire
     pour tous les scopes du scan du dépôt (`all`, `code` ou `deps`) et est ajouté aux commandes
-    renvoyées.
+    renvoyées. L'agent n'ajoute `--commit` que si l'arbre de travail est propre
+    (`git status --porcelain` n'affiche rien) : le scan d'un arbre modifié est enregistré comme
+    [non exact](../../advanced/architecture/ci.md#snapshots-exacts), et la gate diff-aware
+    l'ignore.
 3. le serveur Controller scanne les fichiers et enregistre un rapport `scan-codebase` (et un
     rapport `dependency-scan` avec la commande `scan-deps .`, qui trouve elle-même les manifestes,
     lockfiles et SBOM) ; `--format summary` n'affiche que

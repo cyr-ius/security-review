@@ -79,11 +79,13 @@ La documentation suit l'ordre d'une mise en œuvre. **Démarrage**, **Revue de s
     Avec le [moteur OpenGrep](review/analysis/opengrep.md) (fourni dans l'image Docker, activé par
     `SECREVIEW_OPENGREP_ENABLED`), Security Review
     fait une **analyse statique (SAST)** qui suit le flux de données dans un fichier, d'une
-    fonction à l'autre : 264 règles, dont 164 de propagation (taint), sur Java, Kotlin, Python,
+    fonction à l'autre et, dans un scan du dépôt, d'un fichier à l'autre
+    ([analyse entre fichiers](review/analysis/opengrep.md#analyse-entre-fichiers), activée par
+    défaut) : 276 règles, dont 165 de propagation (taint), sur Java, Kotlin, Python,
     JavaScript/TypeScript, C#, Go, Rust, PHP et Ruby,
     [mesurées sur l'OWASP Benchmark](reference/detection-benchmark.md). Sans lui, le scan par
-    motifs ne produit que des **pistes**, avec des faux positifs. Aucun des deux ne suit un flux
-    d'un fichier à l'autre (sauf avec l'[analyse entre fichiers](review/analysis/opengrep.md#analyse-entre-fichiers),
-    facultative), ni ne voit la logique métier ou un contrôle absent :
-    cela reste le travail de la revue par l'IA et d'une relecture humaine. Ce n'est pas non plus
-    une analyse SCA complète. Voir [Sécurité et limites](reference/security.md).
+    motifs ne produit que des **pistes**, avec des faux positifs. L'analyse ne construit pas de
+    modèle sémantique complet du programme (graphe d'appels complet, injection de dépendances,
+    réflexion) et ne voit ni la logique métier ni un contrôle absent : cela reste le travail de la
+    revue par l'IA et d'une relecture humaine. Ce n'est pas non plus une analyse SCA complète.
+    Voir [Sécurité et limites](reference/security.md).

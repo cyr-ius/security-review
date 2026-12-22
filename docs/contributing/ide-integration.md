@@ -153,9 +153,10 @@ reads the open findings **of the current branch** and publishes diagnostics
 - the base branch is the first `fallbackBranch` candidate listed by `GET /api/v1/ide/branches`;
   without that option, the branch of that list (at most 20, the latest reported first) whose commit
   lacks the fewest commits of `HEAD` (`git rev-list --left-right --count <commit>...HEAD`), then
-  the closest, then the latest reported. The commit is the one of its latest report when the clone
-  has it, else `origin/<branch>` or the local branch. The result is kept until `HEAD` or the list
-  changes. With the `ci` token (no list), the first `fallbackBranch` candidate with reports of its
+  the closest, then the latest reported. A branch without a local ref nor `origin/<branch>` is
+  ignored: deleted after its merge, its reports would make it the closest one. The commit is the one of its latest report when the clone
+  has it, else `origin/<branch>` or the local branch. The result is kept until `HEAD`, the list
+  or the existing branches change. With the `ci` token (no list), the first `fallbackBranch` candidate with reports of its
   own, else the default branch of the repository when it has some;
 - an inherited finding of a scan report (`scan-codebase`, `dependency-scan`) whose file a later report
   of the same kind on the current branch scanned carries `fixed_on_branch_at`: had the scan found
@@ -267,7 +268,7 @@ The wrapper compares this version with its minimum version.
 it was chosen (`auto`: git history or default branch, `setting`: `fallbackBranch`).
 `inheritedFindings` counts the diagnostics of the reports of another branch than the current one
 (not those without a branch), `fixedOnBranch` those of them carrying `fixed_on_branch_at`.
-`hiddenFindings` counts the open findings of other branches left out by the branch filter (`other_branches` of `ide/findings`); it is `null` with the `ci` token (SARIF route) or an older Controller server. `gate` is `null` when it could not be read; `error` is a short message, without a token or a
+`hiddenFindings` counts the open findings of other branches left out by the branch filter (`other_branches` of `ide/findings`); it is `null` with the `ci` token (SARIF route) or an older Controller server. `authenticated` is `false` without a token or when the Controller server refused it (401): VS Code then only offers the sign-in in its menu. `gate` is `null` when it could not be read; `error` is a short message, without a token or a
 URL with credentials. The wrapper shows it in the status bar. `codebaseReview` tells whether a
 [review of the whole repository](../usage/projects.md#full-codebase-review) is due (`reasons`:
 `requested` and/or `interval`); it is read with the OAuth token only, and is `null` otherwise or
@@ -297,9 +298,14 @@ refresh, for a view of the wrapper. Worst first, at most 5000 whatever the token
      "ruleId": "GHSA-xxxx", "file": "web/package-lock.json", "line": 1, "branch": "dev",
      "inherited": true, "fixedOnBranchAt": null,
      "uri": "file:///work/web/package-lock.json", "url": "https://sr.example.com/ui/findings/42"}
-  ]
+  ],
+  "error": null
 }
 ```
+
+`error` is the error of the last refresh (as in `secreview/status`), `null` when it succeeded. When
+it is set, `findings` is the list of the previous refresh, empty when there was none: the wrapper
+must show the error, never "no open finding".
 
 `branch` is the branch of the report of the finding, `null` for a report without a branch;
 `inherited` tells that it is another branch than the current one, and `fixedOnBranchAt` gives the

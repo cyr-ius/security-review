@@ -465,6 +465,76 @@ def set_codebase_review(
         return codebase_review.review_state(row, last)
 
 
+def report_default_branch(project: str, branch: str, actor: str | None = None) -> str | None:
+    """Record ``branch``, the default branch of the repository of the known ``project`` as the
+    MCP agent reads it, unless a person pinned another one (see set_default_branch): set at the
+    first report, updated when the repository changes it. A change is audited.
+
+    Returns:
+        The default branch of the project afterwards, None for an unknown project.
+
+    Raises:
+        ValueError: Invalid name or branch.
+    """
+    cleaned_branch = codebase_review.clean_default_branch(branch)
+    cleaned = clean_projects([Permission.REPORTS_READ], [project])[0]
+    with session_scope() as session:
+        row = session.exec(select(Project).where(Project.name == cleaned)).first()
+        if row is None:
+            return None
+        if row.default_branch_pinned or row.default_branch == cleaned_branch:
+            return row.default_branch
+        _change_default_branch(session, row, cleaned_branch, False, actor)
+        return cleaned_branch
+
+
+def set_default_branch(
+    project: str, branch: str | None, actor: str | None = None
+) -> dict[str, Any]:
+    """Pin ``branch`` as the default branch of ``project`` (a person, in the web interface): the
+    MCP agent no longer changes it. None unpins it: the branch stays until the agent reports
+    another one. A change is audited.
+
+    Returns:
+        The state of the codebase review of the project (see codebase_review.review_state).
+
+    Raises:
+        ValueError: Invalid name or branch.
+        NotFoundError: If the project is not known.
+    """
+    cleaned_branch = codebase_review.clean_default_branch(branch) if branch is not None else None
+    cleaned = clean_projects([Permission.REPORTS_READ], [project])[0]
+    with session_scope() as session:
+        row = session.exec(select(Project).where(Project.name == cleaned)).first()
+        if row is None:
+            raise NotFoundError(f"Project '{cleaned}' not found")
+        pinned = cleaned_branch is not None
+        target = cleaned_branch if pinned else row.default_branch
+        if row.default_branch_pinned != pinned or row.default_branch != target:
+            _change_default_branch(session, row, target, pinned, actor)
+        last = codebase_review.last_reviews(session, [cleaned]).get(cleaned)
+        return codebase_review.review_state(row, last)
+
+
+def _change_default_branch(
+    session: Session, row: Project, branch: str | None, pinned: bool, actor: str | None
+) -> None:
+    """Set the default branch of the project ``row`` and audit it."""
+    previous = row.default_branch
+    row.default_branch = branch
+    row.default_branch_pinned = pinned
+    session.add(row)
+    audit.record(
+        session,
+        audit.AuditAction.PROJECT_DEFAULT_BRANCH_CHANGED,
+        actor,
+        "project",
+        row.name,
+        row.name,
+        {"branch": branch, "previous": previous, "pinned": pinned},
+    )
+
+
 def _autojoin(session: Session, user_id: int, project: str, actor: str | None) -> None:
     """Give the review of the known ``project`` (cleaned) to ``user_id`` and settle its request
     of that project.

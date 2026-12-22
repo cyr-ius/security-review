@@ -17,13 +17,14 @@ decisions.
 The three blocks are stored in the database. Administrators edit them in the web interface. A
 change applies to every agent, without a restart.
 
-### Rules: a lightweight SAST
+### Rules: leads, and a SAST with OpenGrep
 
 - A rule is a regular expression. It has an id (`PY-004`), a severity and a CWE.
-- Following the path of a value (taint analysis) is the job of the
-  [OpenGrep engine](analysis/opengrep.md), during a scan of the codebase.
 - A match is a **lead**, not a vulnerability. The agent must confirm it by reading the code.
-- No result does not mean "safe code". It is not a full SAST.
+- Following the path of a value (taint analysis), within a file and from one file to another,
+  is the job of the [OpenGrep engine](analysis/opengrep.md): a static analysis (SAST) that runs
+  during a scan of the codebase.
+- No result does not mean "safe code", with or without OpenGrep.
 
 Rule details: [Rules](rules.md).
 

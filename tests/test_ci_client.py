@@ -23,11 +23,11 @@ from security_review import ci_client, http_server, web_api
 from security_review.auth import token_store
 from security_review.clients import skill_bundle
 from security_review.config import get_settings
-from security_review.deps import advisories
+from security_review.deps import advisories, depscan
 from security_review.engines.opengrep import OpenGrepBusyError
 from security_review.http_server import Role
 from security_review.reports import policies, services
-from security_review.storage.models import FindingCreate, ReviewType, Severity
+from security_review.storage.models import FindingCreate, ReviewType, ScannedFile, Severity
 from security_review.web_api import ci_routes
 
 URL = "http://127.0.0.1"
@@ -272,7 +272,8 @@ def test_branch_mode_with_a_new_code_period_uses_its_commit(monkeypatch):
 
 
 def test_print_verdict_includes_overall_code_violations(capsys):
-    """A branch blocked only by Overall Code explains the historical violation."""
+    """A branch blocked only by Overall Code explains the historical violation, and a gate
+    blocked by a missing scan (no violation at all) says which commit to scan."""
     ci_client.print_verdict(
         {
             "passed": False,
@@ -286,6 +287,13 @@ def test_print_verdict_includes_overall_code_violations(capsys):
     output = capsys.readouterr().out
     assert "RESULT: BLOCKED" in output
     assert "Overall Code: 1 open high finding(s), limit 0" in output
+
+    result = {"passed": False, "blocking_findings": 0, "violations": []}
+    ci_client.print_verdict(
+        result | {"base_complete": True, "head_complete": False, "head_commit": "b" * 40},
+        file=sys.stderr,
+    )
+    assert f"head commit {'b' * 12} has no complete codebase scan" in capsys.readouterr().err
 
 
 def test_diff_aware_context_parses_changed_lines_and_renames(tmp_path, monkeypatch):
@@ -429,6 +437,86 @@ def test_diff_aware_gate_records_the_merge_base_of_a_fallback(monkeypatch):
     assert sent["gate/new-code"]["merge_base_commit"] == merge_base
 
 
+def test_diff_aware_gate_compares_dependencies_and_degrades_on_an_older_controller(
+    monkeypatch, tmp_path, capsys
+):
+    """With a manifest in the checkout, the base needs both scans and the gate compares the
+    dependencies; an older Controller server (422 on the new fields) judges the code only, with
+    a warning, instead of failing. --no-dependencies leaves them out."""
+    monkeypatch.setenv(ci_client.TOKEN_VARIABLE, "test-token")
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / "requirements.txt").write_text("flask==1.0\n", encoding="utf-8")
+    sent: list[tuple[str, dict]] = []
+
+    def context(reference, choose_base):
+        return choose_base(["1" * 40]), "3" * 40, []
+
+    def fake_call(url, route, params, token, fetch, allow_http, payload=None, busy_retries=0):
+        sent.append((route, dict(payload)))
+        if "scans" in payload or "dependencies" in payload:
+            raise ci_client.RefusedError(
+                "The controller refused the request (422): Extra inputs are not permitted", 422
+            )
+        answer = {"commit": "1" * 40} if route == "gate/new-code/base" else {"passed": True}
+        return "application/json", json.dumps(answer).encode()
+
+    monkeypatch.setattr(ci_client, "diff_aware_context", context)
+    monkeypatch.setattr(ci_client, "call", fake_call)
+    argv = ["gate", "--project", "shop-api", "--branch", "feat/x", "--base-branch", "main"]
+    argv += ["--new-only", "--diff-aware", "--url", URL]
+
+    assert ci_client.main(argv) == 0
+    assert [route for route, _ in sent] == ["gate/new-code/base"] * 2 + ["gate/new-code"] * 2
+    assert sent[0][1]["scans"] == ["code", "deps"] and "scans" not in sent[1][1]
+    assert sent[2][1]["dependencies"] is True and "dependencies" not in sent[3][1]
+    assert "does not compare dependencies" in capsys.readouterr().err
+
+    sent.clear()
+    assert ci_client.main([*argv, "--no-dependencies"]) == 0
+    assert all("scans" not in body and "dependencies" not in body for _, body in sent)
+
+
+def test_scan_deps_skips_a_commit_whose_dependency_scan_is_saved(
+    controller, ci_token, tmp_path, monkeypatch
+):
+    """scan-deps --skip-if-saved looks for a saved dependency scan, not for a code scan."""
+    from security_review.storage.database import session_scope
+    from security_review.storage.models import SecurityReport
+
+    saved_deps, code_only = "a" * 40, "b" * 40
+    depscan.save(
+        depscan.scan_files([("requirements.txt", "flask==1.0\n")]),
+        "shop-api",
+        branch="main",
+        commit_sha=saved_deps,
+    )
+    saved = services.save_report(
+        "shop-api",
+        "Code scan",
+        [],
+        branch="main",
+        commit_sha=code_only,
+        review_type=ReviewType.SCAN_CODEBASE,
+    )
+    with session_scope() as session:
+        report = session.get(SecurityReport, saved["report_id"])
+        report.scan_summary = json.dumps({"files": 1, "with_matches": 0, "skipped": 0})
+        session.add(report)
+    (tmp_path / "requirements.txt").write_text("flask==1.0\n", encoding="utf-8")
+    argv = ["scan-deps", str(tmp_path), "--no-git", "--project", "shop-api", "--save"]
+    argv += ["--branch", "main", "--skip-if-saved"]
+
+    def reports() -> int:
+        with session_scope() as session:
+            return len(session.exec(select(SecurityReport)).all())
+
+    before = reports()
+    assert run(controller, monkeypatch, [*argv, "--commit", saved_deps], ci_token) == 0
+    assert reports() == before
+    assert run(controller, monkeypatch, [*argv, "--commit", code_only], ci_token) == 0
+    assert reports() == before + 1
+
+
 def test_diff_aware_base_route_returns_the_nearest_scanned_candidate(controller, ci_token):
     """The Controller server answers with the first candidate scanned on the base branch."""
     from security_review.storage.database import session_scope
@@ -449,17 +537,29 @@ def test_diff_aware_base_route_returns_the_nearest_scanned_candidate(controller,
             report.scan_summary = json.dumps({"files": 2, "with_matches": 0, "skipped": 0})
             session.add(report)
 
-    def ask(candidates: list[str]) -> dict:
+    # Only the far commit also has a dependency scan with its inventory
+    depscan.save(
+        depscan.scan_files([("requirements.txt", "flask==1.0\n")]),
+        "shop-api",
+        branch="main",
+        commit_sha=far,
+    )
+
+    def ask(candidates: list[str], scans: list[str] | None = None) -> dict:
+        body = {"project": "shop-api", "base_branch": "main", "candidates": candidates}
         response = controller.post(
             "/api/v1/ci/gate/new-code/base",
             headers={"Authorization": f"Bearer {ci_token}"},
-            json={"project": "shop-api", "base_branch": "main", "candidates": candidates},
+            json=body | ({"scans": scans} if scans else {}),
         )
         assert response.status_code == 200, response.text
         return response.json()
 
     assert ask([unscanned, near, far])["commit"] == near
     assert ask([unscanned])["commit"] is None
+    # The diff starts from one base: it needs both snapshots when the dependencies are compared
+    assert ask([unscanned, near, far], ["code", "deps"])["commit"] == far
+    assert ask([near, far], ["deps"])["commit"] == far
 
 
 @pytest.mark.parametrize(("changed", "complete"), [("src/app.py", True), ("big.py", False)])
@@ -570,6 +670,113 @@ def test_skip_if_saved_scans_with_a_controller_older_than_the_route(
     with session_scope() as session:
         assert len(session.exec(select(SecurityReport)).all()) == before + 1
     assert "does not know gate/new-code/base" in capsys.readouterr().err
+
+
+def test_scan_of_a_modified_tree_is_no_snapshot_of_head(
+    controller, ci_token, tmp_path, monkeypatch, capsys
+):
+    """An agent's scan of a modified working tree, saved under the SHA of HEAD, is marked not
+    exact: the gate (and --skip-if-saved) keeps the exact scan of the commit instead."""
+    from security_review.storage.database import session_scope
+    from security_review.storage.models import SecurityReport
+
+    def git(*args: str) -> str:
+        done = subprocess.run(["git", *args], cwd=tmp_path, check=True, capture_output=True)
+        return done.stdout.decode().strip()
+
+    git("init", "-q", "-b", "main")
+    (tmp_path / "app.py").write_text("print('ok')\n", encoding="utf-8")
+    git("add", "app.py")
+    git("-c", "user.name=T", "-c", "user.email=t@example.invalid", "commit", "-qm", "init")
+    commit = git("rev-parse", "HEAD")
+    argv = ["scan-codebase", str(tmp_path), "--project", "shop-api", "--save", "--branch"]
+    argv += ["main", "--commit", commit, "--exclude", "tests/"]
+
+    assert run(controller, monkeypatch, argv, ci_token) == 0
+    (tmp_path / "app.py").write_text("print('changed')\n", encoding="utf-8")
+    assert run(controller, monkeypatch, argv, ci_token) == 0
+    assert "report marked not exact (the working tree has uncommitted" in capsys.readouterr().err
+
+    with session_scope() as session:
+        rows = session.exec(
+            select(SecurityReport)
+            .where(SecurityReport.review_type == ReviewType.SCAN_CODEBASE)
+            .order_by(SecurityReport.id)
+        ).all()
+        summaries = [json.loads(row.scan_summary) for row in rows]
+        exact_id = rows[0].id
+    assert [(s["exact"], s["excludes"]) for s in summaries] == [
+        (True, ["tests/"]),
+        (False, ["tests/"]),
+    ]
+    found = controller.post(
+        "/api/v1/ci/gate/new-code/base",
+        headers={"Authorization": f"Bearer {ci_token}"},
+        json={"project": "shop-api", "base_branch": "main", "candidates": [commit]},
+    ).json()
+    assert found == {"commit": commit, "report_id": exact_id, "excludes": ["tests"]}
+
+
+@pytest.mark.parametrize(
+    ("base_excludes", "matches"),
+    [(None, True), (["./tests/"], True), ([], False)],
+)
+def test_diff_aware_gate_does_not_compare_scans_with_other_exclusions(
+    controller, ci_token, base_excludes, matches
+):
+    """Exclusions that differ between the snapshots make the findings indeterminate (a finding
+    of an excluded directory would look new); a snapshot of an older client, without recorded
+    exclusions, is still compared."""
+    base_commit, head_commit = "a" * 40, "b" * 40
+    finding = FindingCreate(
+        title="SQL injection",
+        severity=Severity.LOW,
+        description="Query built from user input",
+        file_path="src/db.py",
+        line_start=3,
+        rule_id="PY-001",
+    )
+    for commit, findings, excludes in (
+        (base_commit, [finding], base_excludes),
+        (head_commit, [finding], ["tests"]),
+    ):
+        services.save_report(
+            "shop-api",
+            "Code scan",
+            findings,
+            branch="main",
+            commit_sha=commit,
+            review_type=ReviewType.SCAN_CODEBASE,
+            from_scan=True,
+            scanned_files=[ScannedFile(path="src/db.py", language="python", lines=9, matches=1)],
+            snapshot_exact=None if base_excludes is None and commit == base_commit else True,
+            scan_excludes=excludes,
+        )
+
+    result = controller.post(
+        "/api/v1/ci/gate/new-code",
+        headers={"Authorization": f"Bearer {ci_token}"},
+        json={
+            "project": "shop-api",
+            "branch": "main",
+            "base_branch": "main",
+            "base_commit": base_commit,
+            "head_commit": head_commit,
+            "changed_ranges": [{"path": "src/other.py", "start_line": 1, "end_line": 1}],
+        },
+    ).json()
+
+    assert result["exclusions_match"] is matches
+    assert result["passed"] is matches
+    [classified] = result["classifications"]
+    if matches:
+        assert classified["classification"] == "existing"
+    else:
+        assert (classified["classification"], classified["method"]) == (
+            "indeterminate",
+            "exclusions_mismatch",
+        )
+        assert "base: none; head: tests" in classified["reason"]
 
 
 def test_diff_aware_gate_classifies_changed_taint_path(controller, ci_token):
@@ -938,8 +1145,12 @@ def test_diff_aware_context_rejects_missing_base_branch(tmp_path, monkeypatch):
 
 def test_gate_blocks_then_passes_with_a_higher_threshold(controller, ci_token, monkeypatch, capsys):
     assert run(controller, monkeypatch, ["gate", "--project", "shop-api"], ci_token) == 1
-    blocked = json.loads(capsys.readouterr().out)
+    captured = capsys.readouterr()
+    blocked = json.loads(captured.out)
     assert (blocked["project"], blocked["passed"]) == ("shop-api", False)
+    # The reasons reach the CI log on stderr, stdout keeps the JSON alone
+    assert "RESULT: BLOCKED" in captured.err
+    assert blocked["violations"][0]["message"] in captured.err
 
     argv = ["gate", "--project", "shop-api", "--fail-on", "critical"]
     assert run(controller, monkeypatch, argv, ci_token) == 0

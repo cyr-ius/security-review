@@ -174,6 +174,13 @@ class ScanSummary(SQLModel):
     unchecked: int = Field(
         default=0, description="Files whose vulnerability check did not run (dependency scan)"
     )
+    # Code scan of security-review-ci: whether the scanned tree is exactly the commit of the
+    # report (clean git tree whose HEAD is that commit; None: not checked, as an older client
+    # or a scan without git), and the exclusion globs it was given (None: not recorded)
+    exact: bool | None = Field(
+        default=None, description="Scanned tree checked to be exactly the commit of the report"
+    )
+    excludes: list[str] | None = Field(default=None, description="Exclusion globs of the scan")
 
 
 class UnreviewedLead(SQLModel):
@@ -523,6 +530,9 @@ class SecurityReport(SecurityReportBase, table=True):
     # JSON ScanSummary of them (None for a review)
     scanned_files: str = Field(default="[]")
     scan_summary: str | None = Field(default=None)
+    # Dependency scans: JSON inventory of the resolved components of each file (see
+    # depscan.dependency_inventory), compared by the diff-aware gate; None otherwise
+    dependency_inventory: str | None = Field(default=None)
     # Review of an agent: JSON lists of the files it declares it read, and of the files with
     # leads of the code scan of its review group it did not read (computed at save time)
     files_reviewed: str = Field(default="[]")
@@ -883,6 +893,10 @@ class Project(SQLModel, table=True):
     # a person since this date (None: not asked), and every that many days (None: never)
     codebase_review_requested_at: datetime | None = Field(default=None)
     codebase_review_interval_days: int | None = Field(default=None)
+    # Default branch of the repository, the only one whose codebase reviews meet a request:
+    # reported by the MCP agent (request_project) unless a person pinned it in the web interface
+    default_branch: str | None = Field(default=None, max_length=MAX_BRANCH_CHARS)
+    default_branch_pinned: bool = Field(default=False)
     # Security policy that judges the gate of the project (see reports.policies); None: the
     # default policy, if any
     policy_id: int | None = Field(default=None, foreign_key="securitypolicy.id", index=True)

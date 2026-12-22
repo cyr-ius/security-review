@@ -45,14 +45,14 @@ leur apporte :
 
 | | |
 |---|---|
-| 🔍 **Détection** | plus de 250 règles et 140 items de checklist pour une vingtaine de langages et plateformes (Python, Java, Go, C#, TypeScript, Docker, Kubernetes, Terraform, CI...), et 264 règles de propagation [OpenGrep](https://cyr-ius.github.io/security-review/fr/review/analysis/opengrep/) |
+| 🔍 **Détection** | plus de 250 règles et 140 items de checklist pour une vingtaine de langages et plateformes (Python, Java, Go, C#, TypeScript, Docker, Kubernetes, Terraform, CI...), et 276 règles SAST [OpenGrep](https://cyr-ius.github.io/security-review/fr/review/analysis/opengrep/) (dont 165 de propagation) |
 | 📦 **Dépendances** | manifestes, lockfiles et SBOM comparés à la [base OSV](https://cyr-ius.github.io/security-review/fr/review/analysis/dependencies/), hors ligne |
 | 🛡️ **Injection de prompt** | [détection des instructions cachées](https://cyr-ius.github.io/security-review/fr/review/analysis/read-guard/) visant les assistants IA dans les fichiers qu'ils lisent |
 | 📐 **Vos normes** | vos propres [règles](https://cyr-ius.github.io/security-review/fr/review/rules/), [checklists](https://cyr-ius.github.io/security-review/fr/review/checklists/) et [normes de développement](https://cyr-ius.github.io/security-review/fr/review/standards/), transmises à l'assistant avant qu'il code |
 | 🧩 **Agents sans MCP** | la revue exportée en [Agent Skill](https://cyr-ius.github.io/security-review/fr/advanced/agent-skill/) (AWS Transform, Kiro...) depuis la page **Règles** ou la CLI, enregistrée avec `security-review-ci report` |
 | 🖥️ **Interface web** | tableau de bord, [triage](https://cyr-ius.github.io/security-review/fr/usage/triage/), projets, comptes et [rôles](https://cyr-ius.github.io/security-review/fr/usage/access-control/), [connexion OIDC](https://cyr-ius.github.io/security-review/fr/usage/sso/) ; en anglais, français ou espagnol |
 | 📏 **Politiques de sécurité** | risque acceptable par projet (code et dépendances) appliqué par la gate : [politiques de sécurité](https://cyr-ius.github.io/security-review/fr/review/policies/) |
-| 🚦 **CI/CD** | client [`security-review-ci`](https://cyr-ius.github.io/security-review/fr/advanced/architecture/ci/) : [gate](https://cyr-ius.github.io/security-review/fr/review/gate/) (tout le projet, les nouveaux findings d'une pull request, ou le New Code et l'Overall Code d'une branche autonome), [SARIF](https://cyr-ius.github.io/security-review/fr/advanced/reports/sarif/), tendances, scan de tout le dépôt |
+| 🚦 **CI/CD** | client [`security-review-ci`](https://cyr-ius.github.io/security-review/fr/advanced/architecture/ci/) : [gate](https://cyr-ius.github.io/security-review/fr/review/gate/) (tout le projet, les nouveaux findings d'une pull request, ou le New Code et l'Overall Code d'une branche autonome, code et dépendances), [SARIF](https://cyr-ius.github.io/security-review/fr/advanced/reports/sarif/), tendances, scan de tout le dépôt |
 | 💻 **Éditeurs** | [extension VS Code et plugin IntelliJ](https://cyr-ius.github.io/security-review/fr/getting-started/ide/) : findings de votre branche (avec ceux hérités de la branche dont elle est partie) et leur rapport, scan à l'enregistrement, détection du texte caché et revue de chaque commit par l'agent dans l'éditeur ([source](https://github.com/cyr-ius/security-review-ide)) |
 | 🔗 **Connecteurs** | findings envoyés vers [Jira, ServiceNow, GitHub, GitLab](https://cyr-ius.github.io/security-review/fr/usage/connectors/) ou votre propre outil |
 | 🔐 **Sécurité** | [jetons](https://cyr-ius.github.io/security-review/fr/usage/tokens/) avec expiration, [connexion OAuth](https://cyr-ius.github.io/security-review/fr/advanced/mcp-oauth/) des clients MCP, [TLS](https://cyr-ius.github.io/security-review/fr/advanced/tls/), [journal d'audit et métriques Prometheus](https://cyr-ius.github.io/security-review/fr/usage/audit-metrics/) |
@@ -120,9 +120,9 @@ Pour aller plus loin : [mise en service du serveur](https://cyr-ius.github.io/se
 ## Limites
 
 Avec OpenGrep (fourni dans l'image Docker, activé par `SECREVIEW_OPENGREP_ENABLED`), le scan
-suit le flux de données dans un fichier
-([résultats sur l'OWASP Benchmark](https://cyr-ius.github.io/security-review/fr/reference/detection-benchmark/)),
-et en option d'un fichier à l'autre ; sans lui, le scan par motifs ne donne que des pistes. La
+est une analyse statique (SAST) qui suit le flux de données dans un fichier et d'un fichier à l'autre
+([résultats sur l'OWASP Benchmark](https://cyr-ius.github.io/security-review/fr/reference/detection-benchmark/)) ;
+sans lui, le scan par motifs ne donne que des pistes. La
 revue par l'IA couvre le
 reste. Voir
 [sécurité et limites](https://cyr-ius.github.io/security-review/fr/reference/security/).

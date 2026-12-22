@@ -408,14 +408,18 @@
 
 - Le scan par motifs produit des pistes et des faux positifs. Avec le
   [moteur OpenGrep](../review/analysis/opengrep.md), le scan est une analyse statique (SAST) qui
-  suit le flux de données dans un fichier, d'une fonction à l'autre, et d'un fichier à l'autre
-  seulement avec l'[analyse entre fichiers](../review/analysis/opengrep.md#analyse-entre-fichiers),
-  facultative ([mesurée sur l'OWASP Benchmark](detection-benchmark.md)). Aucun
-  des deux ne remplace une analyse SCA complète (pas de résolution transitive des manifestes,
-  base à tenir à jour) ni une relecture humaine.
-- Les règles sont des motifs ligne par ligne : elles ne voient ni le flux de données ni les
-  contrôles absents (autorisation manquante, par exemple). Ce travail reste celui de l'agent
-  guidé par les checklists, et de vos outils SAST/SCA.
+  suit le flux de données dans un fichier, d'une fonction à l'autre et, dans un scan du dépôt,
+  d'un fichier à l'autre ([analyse entre fichiers](../review/analysis/opengrep.md#analyse-entre-fichiers),
+  activée par défaut, chaînes d'au plus `SECREVIEW_OPENGREP_INTERFILE_DEPTH` appels)
+  ([mesurée sur l'OWASP Benchmark](detection-benchmark.md)). Elle ne construit pas de modèle
+  sémantique complet du programme (graphe d'appels complet, injection de dépendances,
+  réflexion), ne suit pas une valeur enregistrée puis relue (injection de second ordre) et n'a
+  pas de règles pour C et C++. Aucun des deux ne remplace une analyse SCA complète (pas de
+  résolution transitive des manifestes, base à tenir à jour) ni une relecture humaine.
+- Les règles intégrées sont des motifs ligne par ligne : elles ne voient ni le flux de données
+  ni les contrôles absents (autorisation manquante, par exemple). Les contrôles absents et la
+  logique métier restent le travail de l'agent, guidé par les checklists, et d'une relecture
+  humaine.
 - Les flux de données (analyse de propagation, *taint*) ne sont suivis que par le
   [moteur OpenGrep](../review/analysis/opengrep.md), sur le serveur Controller, lors d'un scan du
   dépôt, ou pour `scan_code` quand il est

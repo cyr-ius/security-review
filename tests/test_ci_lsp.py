@@ -392,6 +392,7 @@ def test_summary_and_listing_separate_dependencies(tmp_path, monkeypatch):
         "feat",
         "feat",
     )
+    assert listing["error"] is None
     findings = listing["findings"]
     assert [f["id"] for f in findings] == [3, 1, 4]  # worst first, capped (info 2 left out)
     first, missing = findings[0], findings[2]
@@ -564,6 +565,10 @@ def test_refused_token_is_reported_without_leaking_it(tmp_path):
     session.start()
     status = session.sent("secreview/status")[-1]
     assert "401" in status["error"] and status["gate"] is None
+    assert status["authenticated"] is False  # the editor offers the sign-in
+    session.send("secreview/findings", {}, 9)
+    (reply,) = [m for m in parse(session.out.getvalue()) if m.get("id") == 9]
+    assert reply["result"] == {"findings": [], "error": status["error"]}  # not "no finding"
     assert TOKEN.encode() not in session.out.getvalue()
 
 
@@ -816,11 +821,13 @@ def test_new_branch_inherits_nearest_branch_from_git_history(tmp_path):
     """With the ide token and no fallbackBranch: the base branch is found in the git history
     among the branches of the reports (the one missing the fewest commits of HEAD), the server
     merges its issues (``base``), an inherited finding a later scan of the branch no longer
-    found is only a hint, and the history is read again only when HEAD changes."""
+    found is only a hint, and the history is read again only when HEAD changes. A deleted
+    branch, merged and closer to HEAD, is not a base."""
     for name in ("a.py", "b.py", "c.py"):
         (tmp_path / name).write_text("os.system(cmd)\n")
     calls: list = []
     branches = [
+        {"branch": "merged", "commit_sha": "d4d4d4d", "last_report_at": "2026-12-21T00:00:00Z"},
         {"branch": "feat-y", "commit_sha": "c3c3c3c", "last_report_at": "2026-12-20T00:00:00Z"},
         {"branch": "dev", "commit_sha": "c1c1c1c", "last_report_at": "2026-12-19T00:00:00Z"},
         {"branch": "master", "commit_sha": None, "last_report_at": "2026-11-01T00:00:00Z"},
@@ -849,6 +856,19 @@ def test_new_branch_inherits_nearest_branch_from_git_history(tmp_path):
         {
             ("rev-parse", "--abbrev-ref", "HEAD"): (0, "feat-x\n"),
             ("rev-parse", "HEAD"): (0, "aaaaaaa1\n"),
+            (
+                "for-each-ref",
+                "--format=%(refname)",
+                "refs/heads",
+                "refs/remotes/origin",
+            ): (
+                0,
+                "refs/heads/feat-x\nrefs/heads/dev\nrefs/remotes/origin/feat-y\n"
+                "refs/remotes/origin/master\n",
+            ),
+            # merged: deleted, the clone still has the commit of its report
+            ("rev-parse", "--verify", "--quiet", "d4d4d4d^{commit}"): (0, "d4d4d4d\n"),
+            ("rev-list", "--left-right", "--count", "d4d4d4d...HEAD"): (0, "0\t1\n"),
             ("rev-parse", "--verify", "--quiet", "c3c3c3c^{commit}"): (0, "c3c3c3c\n"),
             ("rev-parse", "--verify", "--quiet", "c1c1c1c^{commit}"): (0, "c1c1c1c\n"),
             # master: no report commit, its remote branch is known

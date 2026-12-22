@@ -61,6 +61,7 @@ _DEFERRED_LISTS = (
     defer(SecurityReport.scanned_files),  # type: ignore[arg-type]
     defer(SecurityReport.files_reviewed),  # type: ignore[arg-type]
     defer(SecurityReport.unreviewed_leads),  # type: ignore[arg-type]
+    defer(SecurityReport.dependency_inventory),  # type: ignore[arg-type]
 )
 # Files with unread leads listed in the answer to the agent (all are stored)
 MAX_UNREVIEWED_LISTED = 20
@@ -247,6 +248,19 @@ def _sanitize_scanned(item: ScannedFile) -> ScannedFile:
     return item.model_copy(update={"path": path, "reason": reason})
 
 
+def _sanitize_inventory(inventory: dict) -> dict:
+    """Mask and cut the paths of a dependency inventory like those of scanned files, so that
+    they match the paths of its report, and mask its names and versions like the evidence of
+    its findings (the classifier compares them with it)."""
+    files = {
+        sanitize_untrusted(path)[:MAX_SCANNED_PATH_CHARS]: [
+            [sanitize_untrusted(str(value)) for value in item] for item in items
+        ]
+        for path, items in inventory.get("files", {}).items()
+    }
+    return {**inventory, "files": files}
+
+
 def _known_group(session: Session, project: str, group: str, warnings: list[str]) -> str | None:
     """Return the review group declared by an agent when a scan ticket or a report of
     ``project`` has it, None with a warning otherwise (an agent cannot join another project's
@@ -316,6 +330,9 @@ def save_report(
     scanned_files: list[ScannedFile] | None = None,
     review_group: str | None = None,
     files_reviewed: list[str] | None = None,
+    snapshot_exact: bool | None = None,
+    scan_excludes: list[str] | None = None,
+    dependency_inventory: dict | None = None,
 ) -> dict:
     """Persist a security report and its findings.
 
@@ -349,6 +366,13 @@ def save_report(
         files_reviewed: Files the agent declares it read (at most MAX_FILES_REVIEWED). With a
             review group whose code scan is saved, the files with leads that it neither read
             nor cited in a finding are stored as ``unreviewed_leads``.
+        snapshot_exact: For a code scan, whether the client checked that the scanned tree is
+            exactly ``commit_sha`` (None: not checked); stored in the scan summary, read by the
+            diff-aware gate.
+        scan_excludes: For a code scan, the exclusion globs the client was given (None: not
+            recorded); stored in the scan summary, compared by the diff-aware gate.
+        dependency_inventory: Components of a dependency scan of the controller (see
+            depscan.dependency_inventory); its paths are masked and cut like scanned files.
 
     Returns:
         Identifier, risk level and finding counts of the stored report; with declared
@@ -443,7 +467,16 @@ def save_report(
                     for item in scanned_files
                 ]
             )
-            report.scan_summary = coverage.summarize(scanned_files).model_dump_json()
+            excludes = (
+                [sanitize_untrusted(glob)[:MAX_SCANNED_PATH_CHARS] for glob in scan_excludes]
+                if scan_excludes is not None
+                else None
+            )
+            report.scan_summary = coverage.summarize(
+                scanned_files, snapshot_exact, excludes
+            ).model_dump_json(exclude_none=True)
+        if dependency_inventory is not None:
+            report.dependency_inventory = json.dumps(_sanitize_inventory(dependency_inventory))
         report.files_reviewed = json.dumps(reviewed)
         if missed:
             report.unreviewed_leads = json.dumps([lead.model_dump() for lead in missed])

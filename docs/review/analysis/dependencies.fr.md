@@ -200,6 +200,14 @@ security-review-ci scan-deps package-lock.json requirements.txt \
 
 - `--require-database` refuse le scan (code `2`, rien n'est enregistré) quand la vérification
   des vulnérabilités ne peut pas avoir lieu pour un fichier.
+- Le code de sortie juge toutes les dépendances des fichiers envoyés, y compris un avis publié
+  hier contre une dépendance que personne n'a touchée. Dans un pipeline de pull request, laissez
+  plutôt décider la [gate New Code tenant compte du diff](../../advanced/architecture/ci.md#dependances-dans-la-gate-new-code)
+  (`|| [ $? -eq 1 ]`) : elle ne bloque que sur les avis qu'apporte la modification (dépendance
+  ajoutée, nouvelle version), en comparant les scans enregistrés des deux commits. Un rapport
+  enregistré garde la version résolue de chaque composant pour cette comparaison
+  (`SECREVIEW_MAX_DEPENDENCY_INVENTORY`) ; `--skip-if-saved` ne rescanne pas un commit déjà
+  enregistré sur la branche.
 - Avec `--save`, l'utilisateur d'un jeton `ci` personnel est l'auteur du rapport, sinon
   `--author` enregistre le nom d'utilisateur du développeur avec lui (voir
   [auteur d'un rapport](../../reference/prompts-tools.md#auteur-dun-rapport)), `--repository`,

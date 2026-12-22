@@ -44,14 +44,14 @@ own criteria and leave no trace. Security Review gives them:
 
 | | |
 |---|---|
-| 🔍 **Detection** | 250+ rules and 140+ checklist items for about twenty languages and platforms (Python, Java, Go, C#, TypeScript, Docker, Kubernetes, Terraform, CI...), and 264 [OpenGrep](https://cyr-ius.github.io/security-review/review/analysis/opengrep/) taint rules |
+| 🔍 **Detection** | 250+ rules and 140+ checklist items for about twenty languages and platforms (Python, Java, Go, C#, TypeScript, Docker, Kubernetes, Terraform, CI...), and 276 [OpenGrep](https://cyr-ius.github.io/security-review/review/analysis/opengrep/) SAST rules (165 taint rules) |
 | 📦 **Dependencies** | manifests, lockfiles and SBOMs checked against the [OSV database](https://cyr-ius.github.io/security-review/review/analysis/dependencies/), offline |
 | 🛡️ **Prompt injection** | [detection of hidden instructions](https://cyr-ius.github.io/security-review/review/analysis/read-guard/) aimed at AI assistants in the files they read |
 | 📐 **Your standards** | your own [rules](https://cyr-ius.github.io/security-review/review/rules/), [checklists](https://cyr-ius.github.io/security-review/review/checklists/) and [development standards](https://cyr-ius.github.io/security-review/review/standards/), given to the assistant before it codes |
 | 🧩 **Agents without MCP** | the review exported as an [Agent Skill](https://cyr-ius.github.io/security-review/advanced/agent-skill/) (AWS Transform, Kiro...) from the **Rules** page or the CLI, recorded with `security-review-ci report` |
 | 🖥️ **Web interface** | dashboard, [triage](https://cyr-ius.github.io/security-review/usage/triage/), projects, accounts and [roles](https://cyr-ius.github.io/security-review/usage/access-control/), [OIDC login](https://cyr-ius.github.io/security-review/usage/sso/); in English, French or Spanish |
 | 📏 **Security policies** | acceptable risk per project (code and dependencies) enforced by the gate: [security policies](https://cyr-ius.github.io/security-review/review/policies/) |
-| 🚦 **CI/CD** | [`security-review-ci`](https://cyr-ius.github.io/security-review/advanced/architecture/ci/) client: [gate](https://cyr-ius.github.io/security-review/review/gate/) (whole project, new findings of a pull request, or New Code and Overall Code for a standalone branch), [SARIF](https://cyr-ius.github.io/security-review/advanced/reports/sarif/), trends, scan of the whole repository |
+| 🚦 **CI/CD** | [`security-review-ci`](https://cyr-ius.github.io/security-review/advanced/architecture/ci/) client: [gate](https://cyr-ius.github.io/security-review/review/gate/) (whole project, new findings of a pull request, or New Code and Overall Code for a standalone branch, code and dependencies), [SARIF](https://cyr-ius.github.io/security-review/advanced/reports/sarif/), trends, scan of the whole repository |
 | 💻 **Editors** | [VS Code extension and IntelliJ plugin](https://cyr-ius.github.io/security-review/getting-started/ide/): findings of your branch (with those inherited from the branch it was created from) and their report, scan on save, hidden-text detection and agent review of each commit in the editor ([source](https://github.com/cyr-ius/security-review-ide)) |
 | 🔗 **Connectors** | findings sent to [Jira, ServiceNow, GitHub, GitLab](https://cyr-ius.github.io/security-review/usage/connectors/) or your own tool |
 | 🔐 **Security** | [tokens](https://cyr-ius.github.io/security-review/usage/tokens/) with expiry, [OAuth login](https://cyr-ius.github.io/security-review/advanced/mcp-oauth/) of MCP clients, [TLS](https://cyr-ius.github.io/security-review/advanced/tls/), [audit log and Prometheus metrics](https://cyr-ius.github.io/security-review/usage/audit-metrics/) |
@@ -118,9 +118,9 @@ Next steps: [deploying the server](https://cyr-ius.github.io/security-review/get
 ## Limits
 
 With OpenGrep (shipped in the Docker image, enabled by `SECREVIEW_OPENGREP_ENABLED`), the scan
-follows the data flow within a file
-([OWASP Benchmark results](https://cyr-ius.github.io/security-review/reference/detection-benchmark/)),
-and from one file to another as an option; without it, the pattern scan only gives leads. The AI
+is a static analysis (SAST) that follows the data flow within a file and from one file to another
+([OWASP Benchmark results](https://cyr-ius.github.io/security-review/reference/detection-benchmark/));
+without it, the pattern scan only gives leads. The AI
 review covers the rest. See [security and limits](https://cyr-ius.github.io/security-review/reference/security/).
 
 ## Contributing

@@ -477,7 +477,9 @@ class LspServer:
             self._send({"id": request_id, "result": None})
         elif method == "secreview/findings":
             with self._lock:
-                listing = dict(self._listing)
+                # A failed refresh keeps the previous list (empty at first): say so, for the
+                # wrapper not to show it as "no open finding"
+                listing = {**self._listing, "error": self._status.get("error")}
             self._send({"id": request_id, "result": listing})
         else:
             self._reply_error(request_id, -32601, f"Method not found: {method}")
@@ -748,13 +750,28 @@ class LspServer:
         behind, ahead = int(parts[0]), int(parts[1])
         return ahead, behind
 
+    def _existing_branches(self) -> set[str]:
+        """Names of the local branches and of those of ``origin`` known to the clone."""
+        refs = self._git_text(
+            ["for-each-ref", "--format=%(refname)", "refs/heads", "refs/remotes/origin"]
+        )
+        return {
+            ref.removeprefix("refs/heads/").removeprefix("refs/remotes/origin/")
+            for ref in (refs or "").splitlines()
+        }
+
     def _nearest_branch(self, known: list[tuple[str, str | None]]) -> str | None:
         """Branch of the reports the current branch was most likely created from: the one whose
         commit lacks the fewest commits of HEAD, then the one closest to HEAD, then the latest
-        reported (``known``: branch and commit of its latest report, the latest first)."""
+        reported (``known``: branch and commit of its latest report, the latest first).
+
+        A deleted branch is never the base: its reports remain after its merge, and its commits
+        are then the closest to HEAD on the branch it was merged into."""
         head = self._git_text(["rev-parse", "HEAD"])
         if not head:
             return None
+        existing = self._existing_branches()
+        known = [item for item in known if item[0] in existing]
         key = (head, tuple(known))
         with self._lock:
             if self._base_cache is not None and self._base_cache[0] == key:
@@ -841,6 +858,8 @@ class LspServer:
             status["fixedOnBranch"] = counts["fixed"]
             status["summary"] = self._list(log, project, branch, shown, base)
         except RequestError as exc:
+            if exc.status == 401:
+                status["authenticated"] = False  # token refused: the editor offers the sign-in
             if ide and exc.status == 404:
                 # No such project, or one the account does not read: say which name was used,
                 # since it often comes from the repository name and differs from the reports'

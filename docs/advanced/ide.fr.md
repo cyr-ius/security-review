@@ -49,7 +49,9 @@ La réponse porte `serverInfo` avec la version du client.
 - La branche de base est le premier candidat de `fallbackBranch` qui a des rapports. Sans ce
   réglage (par défaut), elle est trouvée dans l'historique git parmi les branches des rapports
   (`GET /api/v1/ide/branches`) : celle dont le dernier rapport manque le moins de commits de `HEAD`,
-  puis la plus proche. Git compare le commit de ce rapport quand le clone l'a, sinon la pointe de
+  puis la plus proche. Une branche supprimée du clone (ni locale, ni `origin/<branche>`), par
+  exemple après sa fusion, est ignorée ; lancez `git fetch --prune` pour oublier celles supprimées
+  du dépôt distant. Git compare le commit de ce rapport quand le clone l'a, sinon la pointe de
   `origin/<branche>` ; un clone superficiel peut n'en trouver aucune : renseignez alors
   `fallbackBranch`. Avec un jeton `ci`, la branche par défaut du dépôt (`origin/HEAD`) quand elle a
   des rapports.

@@ -29,6 +29,8 @@ from .settings import AdvisoryDatabase
 # Bound of a file path: the file_path of a finding
 MAX_SCAN_PATH_CHARS = 500
 MAX_SKIP_REASON_CHARS = 200
+# Most exclusion globs of a code scan recorded with its report
+MAX_SCAN_EXCLUDES = 100
 
 
 class ScanFile(BaseModel):
@@ -77,6 +79,15 @@ class CodeScanRequest(ScanRequest):
     # Files skipped by an exclusion glob, and files of an unsupported type (counted only)
     excluded: int = Field(default=0, ge=0)
     unsupported: int = Field(default=0, ge=0)
+    # The scanned tree is exactly commit_sha: a clean git tree whose HEAD is that commit (None:
+    # not checked, as an older client or a scan without git). The diff-aware gate ignores a
+    # report marked false
+    exact: bool | None = None
+    # Exclusion globs given to the client (None: not sent by an older client); the diff-aware
+    # gate does not compare two snapshots scanned with different exclusions
+    excludes: list[Annotated[str, Field(max_length=MAX_SCAN_PATH_CHARS)]] | None = Field(
+        default=None, max_length=MAX_SCAN_EXCLUDES
+    )
     # Also answer the matches as a SARIF 2.1.0 log
     sarif: bool = False
 

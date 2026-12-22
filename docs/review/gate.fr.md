@@ -36,7 +36,9 @@ La réponse (`GET /api/v1/ci/gate`, `GET /api/v1/ide/gate`, outil `check_project
 `review_required` et `review_report_id` ([revue de l'agent](#exiger-une-revue-de-lagent))
 et `violations` : une entrée par règle enfreinte, avec `rule` (`fail_on`, `max_open`, `max_age`,
 `blocked_category`, `blocked_cwe` ou `blocked_rule`), `dimension` (`code`, `dependencies` ou
-null), `severity`, `limit`, `value`, `count` et un `message` lisible. La commande affiche :
+null), `severity`, `limit`, `value`, `count` et un `message` lisible. `security-review-ci gate`
+affiche cette réponse JSON sur sa sortie standard et, quand la gate échoue, explique pourquoi sur
+sa sortie d'erreur, que le journal de la CI affiche :
 
 ```text
 RESULT: BLOCKED (3 finding(s), policy Production)
@@ -44,7 +46,10 @@ RESULT: BLOCKED (3 finding(s), policy Production)
   - …
 ```
 
-ou `RESULT: OK`. Le verdict de `scan-codebase` et de `scan-deps` suit la même politique.
+Une [gate New Code](#juger-une-pull-request-nouveaux-findings-seulement) bloquée par un scan du
+dépôt manquant ou incomplet, sans aucune violation, nomme le commit à scanner
+(`the head commit <sha> has no complete codebase scan`). `scan-codebase` et `scan-deps`, jugés par la même politique,
+affichent le même verdict sur leur sortie standard, ou `RESULT: OK`.
 
 Le client, son installation, le jeton `ci` et des exemples de pipeline pour GitHub Actions,
 GitLab CI, Jenkins, Azure Pipelines, Bitbucket Pipelines et CircleCI : voir
@@ -108,6 +113,7 @@ plus proche est utilisé. Voir la [configuration du pipeline diff-aware](../adva
 ```bash
 # Chaque pipeline de branche doit d'abord enregistrer son scan complet
 security-review-ci scan-codebase . --project portal --save
+security-review-ci scan-deps . --project portal --save
 # Dans le pipeline de pull request
 security-review-ci gate --project portal --new-only --diff-aware
 ```
@@ -116,7 +122,12 @@ security-review-ci gate --project portal --new-only --diff-aware
   merge-base et celui de la tête extraite, avec les métadonnées de branche et de commit
   correspondantes. Un rapport absent n'est pas une preuve suffisante, ni un rapport qui a
   ignoré un fichier du diff (cité dans `skipped_changed_files`) ; un fichier ignoré hors du diff
-  ne compte pas.
+  ne compte pas. Un rapport que le client a marqué **non exact** (un arbre de travail modifié
+  enregistré sous le SHA de `HEAD`) n'est jamais un snapshot : voir les
+  [snapshots exacts](../advanced/architecture/ci.md#snapshots-exacts).
+- Les deux snapshots doivent être scannés avec les mêmes motifs `--exclude` : sinon un finding
+  d'un répertoire exclu d'un seul côté paraîtrait nouveau ou corrigé ; tous les findings sont
+  alors indéterminés (`exclusions_mismatch`) et la gate bloque.
 - Une modification d'un nœud du chemin de taint, y compris dans un fichier intermédiaire
   différent du fichier du finding, classe le finding comme nouveau.
 - Un chemin inchangé et comparable est existant. Sans chemin de taint, un finding dont l'empreinte
@@ -127,6 +138,12 @@ security-review-ci gate --project portal --new-only --diff-aware
   bloquent à eux seuls.
 - Le client résout la branche cible localement, depuis `origin`, puis peut la récupérer si le
   checkout ne l'a pas ; l'agent CI doit donc avoir accès au remote `origin`.
+- Quand le checkout contient un manifeste, un lockfile ou un SBOM, la gate compare aussi les
+  rapports `scan-deps --save` des deux commits : un avis n'est nouveau que si la modification
+  ajoute la dépendance ou une version qu'il touche, et il est alors jugé par la dimension
+  `dependencies` de la politique ; un avis publié depuis contre une dépendance inchangée est
+  existant (jugé avec `--overall`). Un scan de dépendances absent ou incomplet bloque ;
+  `--no-dependencies` laisse les dépendances de côté ([dépendances dans la gate New Code](../advanced/architecture/ci.md#dependances-dans-la-gate-new-code)).
 - Chaque évaluation est enregistrée : la page du rapport l'affiche, et un agent la lit avec
   l'outil MCP `get_new_code_evaluation`.
 - Cette option ne modifie pas le comportement historique de `gate --new-only` sans

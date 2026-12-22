@@ -11,7 +11,7 @@ from security_review.config import get_settings
 from security_review.deps import advisories, depscan
 from security_review.reports import services
 from security_review.storage.database import session_scope
-from security_review.storage.models import Advisory, Severity
+from security_review.storage.models import Advisory, SecurityReport, Severity
 
 REQUIREMENTS = "flask==1.0\nrequests==2.19.0\n"
 
@@ -312,3 +312,23 @@ def test_save_stores_a_dependency_scan_report(tmp_path):
     [listed] = report.scanned_files
     assert (listed.path, listed.ecosystem, listed.components) == ("requirements.txt", "PyPI", 1)
     assert (listed.matches, listed.vulnerability_check) == (len(report.findings), "performed")
+
+
+def test_save_keeps_the_dependency_inventory_of_the_scan(monkeypatch):
+    results = depscan.scan_files(
+        [("svc/requirements.txt", "Flask_Login==0.6.0\nrequests>=2\n"), ("go.mod", GO_MOD)]
+    )
+    saved = depscan.save(results, "demo")
+    with session_scope() as session:
+        stored = json.loads(session.get(SecurityReport, saved["report_id"]).dependency_inventory)
+    # Resolved components only, with their normalized names, per file
+    assert stored["complete"] is True
+    assert stored["files"]["svc/requirements.txt"] == [["PyPI", "flask-login", "0.6.0"]]
+    assert "go.mod" in stored["files"]
+
+    # Above the limit nothing is kept: the diff-aware gate treats the snapshot as incomplete
+    monkeypatch.setattr(get_settings(), "max_dependency_inventory", 1)
+    saved = depscan.save(depscan.scan_files([("go.mod", GO_MOD)]), "demo")
+    with session_scope() as session:
+        stored = json.loads(session.get(SecurityReport, saved["report_id"]).dependency_inventory)
+    assert (stored["complete"], stored["files"]) == (False, {})

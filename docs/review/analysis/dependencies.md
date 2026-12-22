@@ -198,6 +198,13 @@ security-review-ci scan-deps package-lock.json requirements.txt \
 
 - `--require-database` refuses the scan (code `2`, nothing stored) when the vulnerability check
   cannot run for a file.
+- The exit code judges every dependency of the files sent, an advisory published yesterday
+  against a dependency nobody touched included. In a pull request pipeline, let the
+  [diff-aware New Code gate](../../advanced/architecture/ci.md#dependencies-in-the-new-code-gate)
+  decide instead (`|| [ $? -eq 1 ]`): it blocks only on the advisories the change brings (added
+  dependency, new version), comparing the saved scans of both commits. A saved report keeps the
+  resolved version of every component for that comparison (`SECREVIEW_MAX_DEPENDENCY_INVENTORY`);
+  `--skip-if-saved` does not scan again a commit already saved on the branch.
 - With `--save`, the user of a personal `ci` token is the author of the report, else
   `--author` stores the username of the developer with it (see
   [author of a report](../../reference/prompts-tools.md#author-of-a-report)), `--repository`,

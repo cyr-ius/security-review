@@ -1,7 +1,16 @@
 import { DatePipe } from '@angular/common';
 import { Component, computed, inject, input, linkedSignal, signal } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
-import { FormField, disabled, form, max, min, required } from '@angular/forms/signals';
+import {
+  FormField,
+  disabled,
+  form,
+  max,
+  maxLength,
+  min,
+  pattern,
+  required,
+} from '@angular/forms/signals';
 import { firstValueFrom } from 'rxjs';
 import { Message, msg } from '../../../core/i18n/i18n.service';
 import { TranslatePipe } from '../../../core/i18n/translate.pipe';
@@ -13,6 +22,10 @@ import { AuthService } from '../../../core/services/auth.service';
 const MAX_INTERVAL_DAYS = 3650;
 /** Interval offered when the periodic review is turned on. */
 const DEFAULT_INTERVAL_DAYS = 90;
+/** Longest branch name (storage.models.MAX_BRANCH_CHARS). */
+const MAX_BRANCH_CHARS = 200;
+/** Branch names accepted by the Controller server. */
+const BRANCH_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._\/-]*$/;
 
 /** Settings of the form from the stored state. */
 function settingsOf(state: CodebaseReviewState | undefined): {
@@ -68,6 +81,16 @@ export class ProjectCodebaseReviewComponent {
     disabled(path.interval, ({ valueOf }) => !valueOf(path.periodic));
   });
 
+  readonly savingBranch = signal(false);
+  private readonly defaultBranch = computed(() => this.state.value()?.default_branch ?? '');
+  /** Reset only when the stored branch changes, not when the other settings are saved. */
+  readonly branchModel = linkedSignal(() => ({ branch: this.defaultBranch() }));
+  readonly branchForm = form(this.branchModel, (path) => {
+    required(path.branch);
+    maxLength(path.branch, MAX_BRANCH_CHARS);
+    pattern(path.branch, BRANCH_PATTERN);
+  });
+
   toggle(): void {
     this.expanded.update((expanded) => !expanded);
   }
@@ -76,6 +99,33 @@ export class ProjectCodebaseReviewComponent {
   submit(event: Event): void {
     event.preventDefault();
     void this.save();
+  }
+
+  pinBranch(event: Event): void {
+    event.preventDefault();
+    if (this.branchForm().invalid()) {
+      this.message.set(null);
+      this.error.set(msg('project.defaultBranchInvalid'));
+      return;
+    }
+    void this.saveBranch(this.branchModel().branch);
+  }
+
+  /** Pin the default branch, or unpin it with null. */
+  async saveBranch(branch: string | null): Promise<void> {
+    this.savingBranch.set(true);
+    this.error.set(null);
+    this.message.set(null);
+    try {
+      this.state.set(await firstValueFrom(this.api.setDefaultBranch(this.project(), branch)));
+      this.message.set(
+        msg(branch === null ? 'project.defaultBranchUnpinned' : 'project.defaultBranchSaved'),
+      );
+    } catch {
+      this.error.set(msg('project.defaultBranchSaveFailed'));
+    } finally {
+      this.savingBranch.set(false);
+    }
   }
 
   /** Save the settings as soon as a box is ticked or the interval is changed: no save button. */

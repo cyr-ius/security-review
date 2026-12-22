@@ -170,7 +170,8 @@ curl -X PUT -H "Authorization: Bearer $SESSION" -H "Content-Type: application/js
 
 `GET /api/v1/projects/{project}/codebase-review` gives the [full codebase review](../usage/projects.md#full-codebase-review)
 asked of the MCP agent on a project the caller reads: `requested`, `requested_at`,
-`interval_days`, `last_review_at`, `next_due_at`, `due` and `reasons` (`requested`, `interval`).
+`interval_days`, `last_review_at`, `next_due_at`, `due`, `reasons` (`requested`, `interval`),
+`default_branch` and `default_branch_pinned`.
 `PUT` on the same route, with `findings.triage` on the project and from a session of the web
 interface only, asks for it (`requested`) and sets its interval (`interval_days`, 1 to 3650,
 `null` for no periodic review); `"requested": false` withdraws a pending request. `GET
@@ -181,6 +182,19 @@ change is written to the audit log (`project.codebase_review_changed`).
 curl -X PUT -H "Authorization: Bearer $SESSION" -H "Content-Type: application/json" \
   https://secreview.example.com/api/v1/projects/mobile-app/codebase-review \
   -d '{"requested": true, "interval_days": 90}'
+```
+
+`PUT /api/v1/projects/{project}/default-branch` pins the
+[default branch](../usage/projects.md#default-branch) of a project (`{"branch": "main"}`), which the
+agent then never changes; `{"branch": null}` unpins it, and the branch is kept until the agent
+reports another one. It needs `findings.triage` on the project and a session of the web interface
+(a Bearer token gets `403`). A project outside the scope of the caller gives `404`, an invalid name
+`422`. A change is written to the audit log (`project.default_branch_changed`).
+
+```bash
+curl -X PUT -H "Authorization: Bearer $SESSION" -H "Content-Type: application/json" \
+  https://secreview.example.com/api/v1/projects/mobile-app/default-branch \
+  -d '{"branch": "main"}'
 ```
 
 ### Renaming a project

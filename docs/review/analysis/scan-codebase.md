@@ -57,6 +57,10 @@ The client chooses the files; the Controller server never reads its own disk.
 - Skipped files: `--exclude GLOB` (repeatable, e.g. `--exclude tests/`, only counted), and,
   reported, files beyond `--max-file-bytes` (1 MiB by default), binaries, symbolic links and
   files reached through a linked directory (outside the scanned folder).
+- With `--save` and `--commit`, the report records the `--exclude` globs and whether the
+  scanned tree is exactly that commit (clean git tree, `HEAD` is the commit): a report of a
+  modified tree is marked not exact (said on stderr) and the
+  [diff-aware gate](../../advanced/architecture/ci.md#exact-snapshots) ignores it.
 
 !!! note "The content leaves the build agent"
     The source code is sent to the Controller server (HTTPS, or plain HTTP to a loopback address or
@@ -97,6 +101,9 @@ file to another and walks through the checklists. It does not depend on mode 1, 
 when it is available.
 
 ### Starting the review
+
+When the review answers a [request](../../usage/projects.md#full-codebase-review), run it on the
+[default branch](../../usage/projects.md#default-branch) of the project, up to date with its remote.
 
 In the host, start the `codebase-review` prompt, either:
 
@@ -140,7 +147,10 @@ files** and without the developer installing anything or creating a `ci` token:
     without installing it (only `uv` is needed), at the version of the MCP server (`X.Y.Z`);
     the ticket goes on the standard input, never on the command line;
     `branch` is required for every codebase scan scope (`all`, `code` or `deps`) and is added
-    to the returned commands.
+    to the returned commands. The agent adds `--commit` only when the working tree is clean
+    (`git status --porcelain` prints nothing): the scan of a modified tree is saved as
+    [not exact](../../advanced/architecture/ci.md#exact-snapshots), and the diff-aware gate
+    ignores it.
 3. the Controller server scans the files and saves a `scan-codebase` report (and a
     `dependency-scan` report with the `scan-deps .` command, which finds the manifests, lockfiles
     and SBOMs itself); `--format summary` only prints the

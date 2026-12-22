@@ -154,9 +154,10 @@ diagnostics (`textDocument/publishDiagnostics`) :
   `GET /api/v1/ide/branches` ; sans cette option, la branche de cette liste (20 au plus, la plus
   récemment analysée d'abord) dont le commit manque le moins de commits de `HEAD`
   (`git rev-list --left-right --count <commit>...HEAD`), puis la plus proche, puis la plus
-  récemment analysée. Le commit est celui de son dernier rapport quand le clone l'a, sinon
-  `origin/<branche>` ou la branche locale. Le résultat est gardé tant que `HEAD` et la liste ne
-  changent pas. Avec le jeton `ci` (pas de liste), le premier candidat de `fallbackBranch` qui a
+  récemment analysée. Une branche sans référence locale ni `origin/<branche>` est ignorée :
+  supprimée après sa fusion, ses rapports en feraient la plus proche. Le commit est celui de son dernier rapport quand le clone l'a, sinon
+  `origin/<branche>` ou la branche locale. Le résultat est gardé tant que `HEAD`, la liste
+  et les branches existantes ne changent pas. Avec le jeton `ci` (pas de liste), le premier candidat de `fallbackBranch` qui a
   des rapports qui lui sont propres, sinon la branche par défaut du dépôt quand elle en a ;
 - un finding hérité d'un rapport de scan (`scan-codebase`, `dependency-scan`) dont un rapport plus
   récent du même type sur la branche courante a scanné le fichier porte `fixed_on_branch_at` :
@@ -271,7 +272,7 @@ L'enveloppe compare cette version à sa version minimale.
 `setting` : `fallbackBranch`). `inheritedFindings` compte les diagnostics des rapports d'une autre
 branche que la branche courante (pas ceux sans branche), `fixedOnBranch` ceux d'entre eux qui
 portent `fixed_on_branch_at`.
-`hiddenFindings` compte les findings ouverts des autres branches écartés par le filtre de branche (`other_branches` de `ide/findings`) ; il vaut `null` avec le jeton `ci` (route SARIF) ou un serveur Controller plus ancien. `gate` vaut `null` quand il n'a pas pu être lu ; `error` est un message court, sans jeton ni
+`hiddenFindings` compte les findings ouverts des autres branches écartés par le filtre de branche (`other_branches` de `ide/findings`) ; il vaut `null` avec le jeton `ci` (route SARIF) ou un serveur Controller plus ancien. `authenticated` vaut `false` sans jeton ou quand le serveur Controller l'a refusé (401) : VS Code ne propose alors que la connexion dans son menu. `gate` vaut `null` quand il n'a pas pu être lu ; `error` est un message court, sans jeton ni
 URL avec identifiants. L'enveloppe l'affiche dans la barre d'état. `codebaseReview` indique si
 une [revue de tout le dépôt](../usage/projects.md#revue-complete-du-code) est due (`reasons` :
 `requested` et/ou `interval`) ; il n'est lu qu'avec le jeton OAuth, et vaut `null` sinon ou s'il
@@ -302,9 +303,14 @@ rafraîchissement, pour une vue de l'enveloppe. Du plus grave au moins grave, 50
      "ruleId": "GHSA-xxxx", "file": "web/package-lock.json", "line": 1, "branch": "dev",
      "inherited": true, "fixedOnBranchAt": null,
      "uri": "file:///work/web/package-lock.json", "url": "https://sr.example.com/ui/findings/42"}
-  ]
+  ],
+  "error": null
 }
 ```
+
+`error` est l'erreur du dernier rafraîchissement (comme dans `secreview/status`), `null` s'il a
+réussi. Quand il est renseigné, `findings` est la liste du rafraîchissement précédent, vide s'il n'y
+en a pas eu : l'enveloppe doit afficher l'erreur, jamais « aucun finding ouvert ».
 
 `branch` est la branche du rapport du finding, `null` pour un rapport sans branche ;
 `inherited` indique que c'est une autre branche que la branche courante, et `fixedOnBranchAt`

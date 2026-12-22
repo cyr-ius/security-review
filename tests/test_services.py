@@ -95,7 +95,7 @@ def test_a_review_joins_only_a_review_group_of_its_project():
     assert [(lead.path, lead.matches) for lead in stored.unreviewed_leads] == [("app/views.py", 3)]
     # The review shows the counts of the scan without reading its list of files
     [linked_scan] = stored.related_reports
-    assert linked_scan.scan_summary.model_dump() == {
+    assert linked_scan.scan_summary.model_dump(exclude_none=True) == {
         "files": 4,
         "with_matches": 3,
         "skipped": 1,

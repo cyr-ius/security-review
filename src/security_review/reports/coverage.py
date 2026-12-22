@@ -152,13 +152,18 @@ def normalize_path(path: str) -> str:
     return path[:MAX_SCANNED_PATH_CHARS]
 
 
-def summarize(files: list[ScannedFile]) -> ScanSummary:
-    """Count the files of a scan for the reports linked to it."""
+def summarize(
+    files: list[ScannedFile], exact: bool | None = None, excludes: list[str] | None = None
+) -> ScanSummary:
+    """Count the files of a scan for the reports linked to it, with what the client declared of
+    the scanned tree (``exact``, ``excludes``: see ScanSummary)."""
     return ScanSummary(
         files=sum(1 for f in files if f.reason is None),
         with_matches=sum(1 for f in files if f.matches > 0),
         skipped=sum(1 for f in files if f.reason is not None),
         unchecked=sum(1 for f in files if f.vulnerability_check not in (None, "performed")),
+        exact=exact,
+        excludes=excludes,
     )
 
 

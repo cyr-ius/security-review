@@ -19,7 +19,11 @@ dans `web/` avant le premier commit. La CI vérifie les mêmes fichiers (`lint.y
 listés dans `.prettierignore`.
 
 `prek install` installe aussi un hook **pre-push**, `scripts/secreview-gate.sh` : il enregistre
-un `scan-codebase` du commit que le remote a déjà et du `HEAD` poussé (`--skip-if-saved` : un commit déjà scanné ne l'est pas de nouveau) (lus dans `.env` :
+un `scan-codebase` du commit que le remote a déjà et du `HEAD` poussé, chacun extrait dans un
+worktree détaché temporaire (supprimé à la sortie) pour que le scan soit un
+[snapshot exact](../advanced/architecture/ci.md#snapshots-exacts), avec les exclusions
+d'[AGENTS.md](https://github.com/cyr-ius/security-review/blob/dev/AGENTS.md) (`--skip-if-saved` :
+un commit déjà scanné exactement, avec les mêmes exclusions, ne l'est pas de nouveau) (lus dans `.env`, celui de l'arbre de travail principal pour un push depuis un worktree lié :
 `SECREVIEW_CONTROLLER_URL` et un jeton `ci` dans `SECREVIEW_CI_TOKEN`), puis lance la
 [gate diff-aware](../review/gate.md#classification-par-preuves-de-taint-inter-fichiers) en mode
 branche avec `--base-commit` : tous les commits poussés sont du New Code, pas seulement le

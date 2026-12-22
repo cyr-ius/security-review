@@ -81,6 +81,25 @@
                 <dd class="d-inline ms-2 mb-0">{{ current.next_due_at | date: 'dd/MM/yyyy' }}</dd>
               </div>
             }
+            <div>
+              <dt class="d-inline">{{ 'project.defaultBranch' | t }}</dt>
+              <dd class="d-inline ms-2 mb-0">
+                @if (current.default_branch) {
+                  <code>{{ current.default_branch }}</code>
+                  <span class="badge text-bg-secondary ms-2">
+                    @if (current.default_branch_pinned) {
+                      <i class="bi bi-pin-angle-fill" aria-hidden="true"></i>
+                      {{ 'project.defaultBranchPinned' | t }}
+                    } @else {
+                      <i class="bi bi-robot" aria-hidden="true"></i>
+                      {{ 'project.defaultBranchReported' | t }}
+                    }
+                  </span>
+                } @else {
+                  <span class="text-body-secondary">{{ 'project.defaultBranchUnknown' | t }}</span>
+                }
+              </dd>
+            </div>
           </dl>
           @for (reason of current.reasons; track reason) {
             <span class="text-warning-emphasis">
@@ -158,6 +177,53 @@
               ></span>
             }
           </form>
+
+          <form
+            class="d-flex flex-wrap align-items-center gap-2 mt-3"
+            (submit)="pinBranch($event)"
+            novalidate
+          >
+            <label class="small" for="codebase-review-branch">
+              {{ 'project.defaultBranch' | t }}
+            </label>
+            <input
+              id="codebase-review-branch"
+              class="form-control form-control-sm branch"
+              type="text"
+              autocomplete="off"
+              spellcheck="false"
+              aria-describedby="codebase-review-branch-help"
+              [class.is-invalid]="branchForm.branch().dirty() && branchForm.branch().invalid()"
+              [formField]="branchForm.branch"
+            />
+            <button
+              type="submit"
+              class="btn btn-sm btn-outline-primary"
+              [disabled]="savingBranch()"
+            >
+              <i class="bi bi-pin-angle" aria-hidden="true"></i>
+              {{ 'project.defaultBranchPin' | t }}
+            </button>
+            @if (current.default_branch_pinned) {
+              <button
+                type="button"
+                class="btn btn-sm btn-outline-secondary"
+                [disabled]="savingBranch()"
+                (click)="saveBranch(null)"
+              >
+                {{ 'project.defaultBranchUnpin' | t }}
+              </button>
+            }
+            @if (savingBranch()) {
+              <span
+                class="spinner-border spinner-border-sm text-secondary"
+                aria-hidden="true"
+              ></span>
+            }
+          </form>
+          <div id="codebase-review-branch-help" class="form-text">
+            {{ 'project.defaultBranchHelp' | t }}
+          </div>
         }
       } @else {
         <div class="text-center">

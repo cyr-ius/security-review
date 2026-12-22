@@ -399,3 +399,98 @@ def test_batch_classification_matches_single_classification_with_duplicate_finge
     batch = classify_findings(heads, base, ranges)
 
     assert batch == [classify_finding(head, base, ranges) for head in heads]
+
+
+def test_diff_aware_gate_judges_only_the_advisories_a_change_brings(tmp_path):
+    """An advisory published since the base scan against an unchanged dependency, or still
+    affecting an upgraded one, does not block; one brought by an added dependency does, and a
+    missing dependency snapshot fails closed."""
+    import json
+
+    from test_advisories import osv
+
+    from security_review.deps import advisories, depscan
+    from security_review.reports import services
+    from security_review.reports.services.diff_gate import evaluate_diff_aware_gate
+    from security_review.storage.database import session_scope
+    from security_review.storage.models import ReviewType, SecurityReport
+
+    def load(name, *records):
+        folder = tmp_path / name
+        folder.mkdir()
+        for index, record in enumerate(records):
+            (folder / f"{index}.json").write_text(json.dumps(record), encoding="utf-8")
+        advisories.import_advisories(folder)
+
+    base, head, unscanned = "a" * 40, "b" * 40, "c" * 40
+    for commit in (base, head, unscanned):
+        saved = services.save_report(
+            "shop-api",
+            "Code scan",
+            [],
+            branch="main",
+            commit_sha=commit,
+            review_type=ReviewType.SCAN_CODEBASE,
+        )
+        with session_scope() as session:
+            report = session.get(SecurityReport, saved["report_id"])
+            report.scan_summary = json.dumps({"files": 1, "with_matches": 0, "skipped": 0})
+            session.add(report)
+
+    load("first", osv("PYSEC-1", "requests", fixed="2.20.0", severity="HIGH"))
+    lock = "requests==2.18.0\nurllib3==1.0\n"
+    depscan.save(
+        depscan.scan_files([("requirements.txt", lock)]),
+        "shop-api",
+        branch="main",
+        commit_sha=base,
+    )
+    # Published after the base scan: urllib3 1.0 is unchanged; flask is added by the change
+    load(
+        "later",
+        osv("PYSEC-2", "urllib3", fixed="2.0", severity="HIGH"),
+        osv("PYSEC-3", "flask", fixed="1.0", severity="HIGH"),
+    )
+    lock = "requests==2.19.0\nurllib3==1.0\nflask==0.12\n"
+    depscan.save(
+        depscan.scan_files([("requirements.txt", lock)]),
+        "shop-api",
+        branch="main",
+        commit_sha=head,
+    )
+    ranges = [
+        {
+            "path": "requirements.txt",
+            "start_line": 1,
+            "end_line": 3,
+            "old_start_line": 1,
+            "old_end_line": 1,
+        }
+    ]
+
+    result = evaluate_diff_aware_gate(
+        "shop-api", "main", "main", base, head, ranges, include_dependencies=True
+    )
+
+    by_advisory = {
+        item["advisory_id"]: (item["classification"], item["method"])
+        for item in result["classifications"]
+        if item["kind"] == "dependency"
+    }
+    assert by_advisory == {
+        "PYSEC-1": ("existing", "version_changed_still_affected"),
+        "PYSEC-2": ("existing", "dependency_unchanged"),
+        "PYSEC-3": ("new", "dependency_added"),
+    }
+    assert (result["dependency_base_complete"], result["dependency_head_complete"]) == (True, True)
+    assert result["dependency_changes"] == {"added": 1, "removed": 0, "changed": 1}
+    assert (result["passed"], result["blocking_findings"]) == (False, 1)
+
+    # No dependency scan of the head: the gate blocks whatever the findings
+    missing = evaluate_diff_aware_gate(
+        "shop-api", "main", "main", base, unscanned, ranges, include_dependencies=True
+    )
+    assert missing["dependency_head_complete"] is False
+    assert (missing["passed"], missing["blocking_findings"]) == (False, 0)
+    # Without the dependencies, the same comparison passes (older clients)
+    assert evaluate_diff_aware_gate("shop-api", "main", "main", base, unscanned, ranges)["passed"]

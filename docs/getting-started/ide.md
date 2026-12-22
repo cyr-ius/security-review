@@ -76,15 +76,27 @@ Plugin from Disk**). The settings are in **Settings > Tools > Security Review**,
 
 The token is never a setting: it stays in the vault of the editor.
 
+In VS Code, `controllerUrl`, `mcpUrl` and `serverPath` are *machine* settings: set them in
+the **user** settings (or the **Remote** settings of a remote window). A value in the
+`settings.json` of a workspace is ignored, so an opened repository can neither start another
+program nor send your token to another server. The other settings can be set per workspace.
+
 ### Example (VS Code)
 
-In **Settings** (search `Security Review`) or in the `settings.json` of the workspace:
+In **Settings** (search `Security Review`), or in the user `settings.json`:
 
 ```json
 {
   "securityReview.controllerUrl": "https://controller.example.com",
-  "securityReview.project": "my-project",
   "securityReview.scanOnSave": true
+}
+```
+
+and, if needed, in the `settings.json` of the workspace:
+
+```json
+{
+  "securityReview.project": "my-project"
 }
 ```
 
@@ -133,7 +145,8 @@ The agent does the review and saves the report.
 | Review of the whole codebase | `codebase-review` | Command palette > **Security Review: Review the whole codebase (agent)**, after a confirmation | **Tools > Security Review > Review the Whole Codebase (Agent)**, after a confirmation |
 
 In VS Code, a click on the status bar opens a menu with these reviews, **Report of the findings**
-and **Refresh findings**.
+and **Refresh findings**. When you are not signed in, or when the token was refused, it only offers
+**Sign in** and **Set token**; without a valid **Controller server URL**, it only opens that setting.
 The request only holds the name of the prompt, the project, the paths of the files (refused if
 they hold a backtick, a quote, a newline or `..`) and the lines of the selection: never the
 content of a file, which the agent reads itself. A review of the whole codebase scans and reads
@@ -161,7 +174,7 @@ review once per session. It is read with the OAuth sign-in only.
   findings of its base branch, the text names both (`secreview: 3 ✓ feat/x ← dev`) and the tooltip
   gives the number of inherited findings, those probably fixed on the branch and those of other
   branches not shown;
-  `review due` when a full codebase review is due. A click opens the menu of the reviews in VS Code,
+  `review due` when a full codebase review is due. A click opens the menu of the reviews (or the sign-in) in VS Code,
   refreshes in IntelliJ. `secreview: !` means the last
   refresh failed, `secreview: not started` that the language server could not start.
   With `security-review-ci` 14.5.0 or later, the text separates the code findings from the
@@ -221,8 +234,8 @@ and severity, then the explanation of each finding, worst first: the same card a
 
 - It holds the findings already loaded by the view: refresh first for the latest state. It needs
   `security-review-ci` 14.5.0 or later, like the view.
-- The document lives in memory only (an untitled document in VS Code, an in-memory file in
-  IntelliJ): nothing is written to disk until you save it yourself.
+- The document lives in memory only: nothing is written to disk. In VS Code it is read-only and
+  closes without asking to be saved; in IntelliJ it is an in-memory file.
 - The text of the findings is escaped (no link, image nor HTML from a finding); the only links are
   the CWE ones and the pages of the configured Controller server.
 

@@ -76,6 +76,9 @@ class AuditAction(StrEnum):
     # The codebase review asked of the MCP agent on a project (see
     # access_control.set_codebase_review)
     PROJECT_CODEBASE_REVIEW_CHANGED = "project.codebase_review_changed"
+    # The default branch of a project reported by the MCP agent, or pinned by a person (see
+    # access_control.report_default_branch and set_default_branch)
+    PROJECT_DEFAULT_BRANCH_CHANGED = "project.default_branch_changed"
     # Roles of a user on every project, and on projects (see access_control)
     USER_ROLES_CHANGED = "user.roles_changed"
     USER_PROJECTS_CHANGED = "user.projects_changed"
