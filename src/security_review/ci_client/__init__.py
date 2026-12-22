@@ -291,16 +291,38 @@ class RefusedError(ValueError):
         self.status = status
 
 
+def older_controller(exc: RefusedError) -> bool:
+    """Whether the controller refused a field it does not know yet (422 of an older version:
+    its request models forbid undeclared fields)."""
+    return exc.status == 422 and "Extra inputs are not permitted" in str(exc)
+
+
 def find_saved_scan(
-    send: Callable[[str, dict], bytes], project: str, branch: str, candidates: list[str]
+    send: Callable[[str, dict], bytes],
+    project: str,
+    branch: str,
+    candidates: list[str],
+    scans: list[str] | None = None,
 ) -> dict | None:
-    """The first candidate commit with a saved scan on ``branch`` (None: none), or None with a
-    warning when the controller is older than the route (404): the caller then scans or
-    compares as without it, instead of failing."""
+    """The first candidate commit with saved scans of ``scans`` (code, deps; default: code) on
+    ``branch`` (None: none), or None with a warning when the controller is older than the
+    route (404): the caller then scans or compares as without it, instead of failing. A
+    controller older than ``scans`` is asked for the code scan only (None for deps alone)."""
     route = "gate/new-code/base"
+    payload: dict = {"project": project, "base_branch": branch, "candidates": candidates}
+    if scans and scans != ["code"]:
+        payload["scans"] = scans
     try:
-        body = send(route, {"project": project, "base_branch": branch, "candidates": candidates})
+        body = send(route, payload)
     except RefusedError as exc:
+        if "scans" in payload and older_controller(exc):
+            print(
+                "warning: the controller cannot look for saved dependency scans (older version)",
+                file=sys.stderr,
+            )
+            if "code" not in scans:
+                return None
+            return find_saved_scan(send, project, branch, candidates)
         if exc.status != 404:
             raise
         print(f"warning: the controller does not know {route} (older version)", file=sys.stderr)
@@ -1391,6 +1413,12 @@ def _parser() -> argparse.ArgumentParser:
         help="with --diff-aware, also fail on the open findings of the whole head snapshot "
         "(Overall Code), existing ones included",
     )
+    gate.add_argument(
+        "--no-dependencies",
+        action="store_true",
+        help="with --diff-aware, do not compare the dependency-scan snapshots (default: "
+        "compared when the checkout has a manifest, a lockfile or an SBOM)",
+    )
     exporter = commands.add_parser(
         "sarif", parents=[common], help="download the findings as a SARIF 2.1.0 log"
     )
@@ -1468,6 +1496,13 @@ def _parser() -> argparse.ArgumentParser:
         "--require-database",
         action="store_true",
         help="exit 2 when the vulnerability check could not run (no advisory database)",
+    )
+    deps.add_argument(
+        "--skip-if-saved",
+        action="store_true",
+        help="with --save and a full --commit SHA, exit 0 without scanning when the controller "
+        "already has a saved dependency scan of this commit on the branch (diff-aware "
+        "baselines)",
     )
     _add_report_options(deps)
 
@@ -1961,34 +1996,48 @@ def print_saved_line(result: dict, project: str) -> None:
         print(_clean(f"Report #{saved['report_id']} saved for project {project}"))
 
 
+def _saved_scan(
+    args: argparse.Namespace, send: Callable[[str, dict], bytes], scan: str
+) -> dict | None:
+    """With --skip-if-saved, the saved ``scan`` (code, deps) of the commit on the branch that
+    the controller already has (None: none, or without the option)."""
+    if not args.skip_if_saved:
+        return None
+    if not args.save or not re.fullmatch(r"[0-9a-fA-F]{40,64}", args.commit or ""):
+        raise ValueError("--skip-if-saved needs --save and a full --commit SHA")
+    return find_saved_scan(send, args.project, args.branch, [args.commit], [scan])
+
+
+def _print_skipped(args: argparse.Namespace, found: dict) -> None:
+    """Say that a commit already saved is not scanned again (diff-aware baselines)."""
+    print(
+        _clean(
+            f"Commit {args.commit[:12]} already has a saved scan on {args.branch} "
+            f"(report #{found.get('report_id')}): not scanned again"
+        )
+    )
+
+
 def _scan_code(args: argparse.Namespace, send: Callable[[str, dict], bytes]) -> int:
     """Run ``scan-codebase``: read the files, scan them on the controller, print the result."""
-    if args.skip_if_saved:
-        if not args.save or not re.fullmatch(r"[0-9a-fA-F]{40,64}", args.commit or ""):
-            raise ValueError("--skip-if-saved needs --save and a full --commit SHA")
-        found = find_saved_scan(send, args.project, args.branch, [args.commit])
-        saved_excludes = found.get("excludes") if found else None
-        if (
-            found
-            and isinstance(saved_excludes, list)
-            and saved_excludes != normalized_excludes(args.exclude)
-        ):
-            # The gate does not compare snapshots scanned with different exclusions
-            print(
-                _clean(
-                    f"note: the saved scan of {args.commit[:12]} (report "
-                    f"#{found.get('report_id')}) excluded other paths: scanned again"
-                ),
-                file=sys.stderr,
-            )
-        elif found:
-            print(
-                _clean(
-                    f"Commit {args.commit[:12]} already has a saved scan on {args.branch} "
-                    f"(report #{found.get('report_id')}): not scanned again"
-                )
-            )
-            return EXIT_PASSED
+    found = _saved_scan(args, send, "code")
+    saved_excludes = found.get("excludes") if found else None
+    if (
+        found
+        and isinstance(saved_excludes, list)
+        and saved_excludes != normalized_excludes(args.exclude)
+    ):
+        # The gate does not compare snapshots scanned with different exclusions
+        print(
+            _clean(
+                f"note: the saved scan of {args.commit[:12]} (report "
+                f"#{found.get('report_id')}) excluded other paths: scanned again"
+            ),
+            file=sys.stderr,
+        )
+    elif found:
+        _print_skipped(args, found)
+        return EXIT_PASSED
     sources = collect_sources(args.path, args.exclude, args.max_file_bytes, not args.no_git)
     snapshot: dict[str, object] = {}
     if args.save and args.commit and sources["listing"] == "git":
@@ -2046,6 +2095,10 @@ def _scan_code(args: argparse.Namespace, send: Callable[[str, dict], bytes]) -> 
 
 def _scan_deps(args: argparse.Namespace, send: Callable[[str, dict], bytes]) -> int:
     """Run ``scan-deps``: read the files, scan them on the controller, print the result."""
+    found = _saved_scan(args, send, "deps")
+    if found:
+        _print_skipped(args, found)
+        return EXIT_PASSED
     files = read_dependency_files(args.files, args.exclude, not args.no_git)
     payload = _report_fields(args) | {
         "files": files,
@@ -2191,6 +2244,8 @@ def main(argv: list[str] | None = None, fetch: Fetch | None = None) -> int:
                 raise ValueError("--branch-mode needs --new-only")
             if args.overall and not args.diff_aware:
                 raise ValueError("--overall needs --diff-aware")
+            if args.no_dependencies and not args.diff_aware:
+                raise ValueError("--no-dependencies needs --diff-aware")
             # Without a pull request target, the diff-aware gate judges the branch on its own:
             # one command line fits the pull request and the push jobs of a pipeline
             branch_mode = args.branch_mode or (
@@ -2217,12 +2272,15 @@ def main(argv: list[str] | None = None, fetch: Fetch | None = None) -> int:
                 if not args.new_only:
                     raise ValueError("--diff-aware needs --new-only")
                 merge_base: list[str] = []
+                # The dependency snapshots are compared too when the checkout has a manifest
+                dependencies = not args.no_dependencies and bool(find_dependency_files("."))
+                scans = ["code", "deps"] if dependencies else ["code"]
 
                 def nearest_scanned(candidates: list[str], reference: str) -> str | None:
-                    """The nearest candidate whose scan the controller saved on ``reference``
+                    """The nearest candidate whose scans the controller saved on ``reference``
                     (``candidates`` starts with the merge base, kept for the evaluation)."""
                     merge_base[:] = candidates[:1]
-                    found = find_saved_scan(send, args.project, reference, candidates)
+                    found = find_saved_scan(send, args.project, reference, candidates, scans)
                     return found["commit"] if found else None
 
                 if branch_mode:
@@ -2263,6 +2321,8 @@ def main(argv: list[str] | None = None, fetch: Fetch | None = None) -> int:
                     "fail_on": args.fail_on,
                     "overall": args.overall,
                 }
+                if dependencies:
+                    gate_payload["dependencies"] = True
                 if merge_base and merge_base[0] != base_commit:
                     gate_payload["merge_base_commit"] = merge_base[0]
                 params = {}
@@ -2288,7 +2348,24 @@ def main(argv: list[str] | None = None, fetch: Fetch | None = None) -> int:
                 "format": args.format,
             }
         route = "gate/new-code" if gate_payload is not None else args.command
-        _, body = call(args.url, route, params, token, fetch, args.allow_http, payload=gate_payload)
+        try:
+            _, body = call(
+                args.url, route, params, token, fetch, args.allow_http, payload=gate_payload
+            )
+        except RefusedError as exc:
+            if not (gate_payload and gate_payload.pop("dependencies", None)) or not (
+                older_controller(exc)
+            ):
+                raise
+            # An older Controller server judges the code only, as before: say so, never fail
+            print(
+                "warning: the controller does not compare dependencies (older version): only "
+                "the code findings are judged",
+                file=sys.stderr,
+            )
+            _, body = call(
+                args.url, route, params, token, fetch, args.allow_http, payload=gate_payload
+            )
         if args.command == "gate":
             result = _json(body, "gate")
             if not isinstance(result.get("passed"), bool):

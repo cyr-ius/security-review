@@ -437,6 +437,86 @@ def test_diff_aware_gate_records_the_merge_base_of_a_fallback(monkeypatch):
     assert sent["gate/new-code"]["merge_base_commit"] == merge_base
 
 
+def test_diff_aware_gate_compares_dependencies_and_degrades_on_an_older_controller(
+    monkeypatch, tmp_path, capsys
+):
+    """With a manifest in the checkout, the base needs both scans and the gate compares the
+    dependencies; an older Controller server (422 on the new fields) judges the code only, with
+    a warning, instead of failing. --no-dependencies leaves them out."""
+    monkeypatch.setenv(ci_client.TOKEN_VARIABLE, "test-token")
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / "requirements.txt").write_text("flask==1.0\n", encoding="utf-8")
+    sent: list[tuple[str, dict]] = []
+
+    def context(reference, choose_base):
+        return choose_base(["1" * 40]), "3" * 40, []
+
+    def fake_call(url, route, params, token, fetch, allow_http, payload=None, busy_retries=0):
+        sent.append((route, dict(payload)))
+        if "scans" in payload or "dependencies" in payload:
+            raise ci_client.RefusedError(
+                "The controller refused the request (422): Extra inputs are not permitted", 422
+            )
+        answer = {"commit": "1" * 40} if route == "gate/new-code/base" else {"passed": True}
+        return "application/json", json.dumps(answer).encode()
+
+    monkeypatch.setattr(ci_client, "diff_aware_context", context)
+    monkeypatch.setattr(ci_client, "call", fake_call)
+    argv = ["gate", "--project", "shop-api", "--branch", "feat/x", "--base-branch", "main"]
+    argv += ["--new-only", "--diff-aware", "--url", URL]
+
+    assert ci_client.main(argv) == 0
+    assert [route for route, _ in sent] == ["gate/new-code/base"] * 2 + ["gate/new-code"] * 2
+    assert sent[0][1]["scans"] == ["code", "deps"] and "scans" not in sent[1][1]
+    assert sent[2][1]["dependencies"] is True and "dependencies" not in sent[3][1]
+    assert "does not compare dependencies" in capsys.readouterr().err
+
+    sent.clear()
+    assert ci_client.main([*argv, "--no-dependencies"]) == 0
+    assert all("scans" not in body and "dependencies" not in body for _, body in sent)
+
+
+def test_scan_deps_skips_a_commit_whose_dependency_scan_is_saved(
+    controller, ci_token, tmp_path, monkeypatch
+):
+    """scan-deps --skip-if-saved looks for a saved dependency scan, not for a code scan."""
+    from security_review.storage.database import session_scope
+    from security_review.storage.models import SecurityReport
+
+    saved_deps, code_only = "a" * 40, "b" * 40
+    depscan.save(
+        depscan.scan_files([("requirements.txt", "flask==1.0\n")]),
+        "shop-api",
+        branch="main",
+        commit_sha=saved_deps,
+    )
+    saved = services.save_report(
+        "shop-api",
+        "Code scan",
+        [],
+        branch="main",
+        commit_sha=code_only,
+        review_type=ReviewType.SCAN_CODEBASE,
+    )
+    with session_scope() as session:
+        report = session.get(SecurityReport, saved["report_id"])
+        report.scan_summary = json.dumps({"files": 1, "with_matches": 0, "skipped": 0})
+        session.add(report)
+    (tmp_path / "requirements.txt").write_text("flask==1.0\n", encoding="utf-8")
+    argv = ["scan-deps", str(tmp_path), "--no-git", "--project", "shop-api", "--save"]
+    argv += ["--branch", "main", "--skip-if-saved"]
+
+    def reports() -> int:
+        with session_scope() as session:
+            return len(session.exec(select(SecurityReport)).all())
+
+    before = reports()
+    assert run(controller, monkeypatch, [*argv, "--commit", saved_deps], ci_token) == 0
+    assert reports() == before
+    assert run(controller, monkeypatch, [*argv, "--commit", code_only], ci_token) == 0
+    assert reports() == before + 1
+
+
 def test_diff_aware_base_route_returns_the_nearest_scanned_candidate(controller, ci_token):
     """The Controller server answers with the first candidate scanned on the base branch."""
     from security_review.storage.database import session_scope
