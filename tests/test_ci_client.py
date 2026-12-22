@@ -287,6 +287,30 @@ def test_diff_aware_context_falls_back_to_the_nearest_scanned_ancestor(tmp_path,
     assert ranges == [{"path": "app.py", "previous_path": None, "start_line": 2, "end_line": 3}]
 
 
+def test_diff_aware_gate_records_the_merge_base_of_a_fallback(monkeypatch):
+    """When the gate compares with an older scanned ancestor, the merge base is sent too, so
+    that the evaluation tells which baseline it really used."""
+    monkeypatch.setenv(ci_client.TOKEN_VARIABLE, "test-token")
+    merge_base, scanned, head = "1" * 40, "2" * 40, "3" * 40
+    sent = {}
+
+    def context(reference, choose_base):
+        return choose_base([merge_base, scanned]), head, []
+
+    def fake_call(url, route, params, token, fetch, allow_http, payload=None, busy_retries=0):
+        sent[route] = payload
+        answer = {"commit": scanned} if route == "gate/new-code/base" else {"passed": True}
+        return "application/json", json.dumps(answer).encode()
+
+    monkeypatch.setattr(ci_client, "diff_aware_context", context)
+    monkeypatch.setattr(ci_client, "call", fake_call)
+    argv = ["gate", "--project", "shop-api", "--branch", "feat/x", "--base-branch", "main"]
+
+    assert ci_client.main([*argv, "--new-only", "--diff-aware", "--url", URL]) == 0
+    assert sent["gate/new-code"]["base_commit"] == scanned
+    assert sent["gate/new-code"]["merge_base_commit"] == merge_base
+
+
 def test_diff_aware_base_route_returns_the_nearest_scanned_candidate(controller, ci_token):
     """The Controller server answers with the first candidate scanned on the base branch."""
     from security_review.storage.database import session_scope
@@ -355,12 +379,14 @@ def test_diff_aware_gate_ignores_skipped_files_outside_the_diff(
             "base_branch": "main",
             "base_commit": base_commit,
             "head_commit": head_commit,
+            "merge_base_commit": "c" * 40,
             "changed_ranges": [{"path": changed, "start_line": 1, "end_line": 1}],
         },
     )
 
     assert response.status_code == 200, response.text
     result = response.json()
+    assert (result["merge_base_commit"], result["base_fallback"]) == ("c" * 40, True)
     assert (result["base_complete"], result["head_complete"]) == (complete, complete)
     assert result["passed"] is complete
     assert result["skipped_changed_files"] == ([] if complete else ["big.py"])
@@ -477,6 +503,7 @@ def test_diff_aware_gate_classifies_changed_taint_path(controller, ci_token):
     assert response.status_code == 200, response.text
     result = response.json()
     assert (result["base_report_id"], result["head_report_id"]) == (base_id, head_id)
+    assert (result["merge_base_commit"], result["base_fallback"]) == (base_commit, False)
     assert (result["new_findings"], result["existing_findings"]) == (1, 0)
     assert result["indeterminate_findings"] == 0
     assert result["passed"] is False

@@ -1884,9 +1884,12 @@ def main(argv: list[str] | None = None, fetch: Fetch | None = None) -> int:
                     raise ValueError("--diff-aware cannot be combined with --require-review")
                 if not args.new_only:
                     raise ValueError("--diff-aware needs --new-only")
+                merge_base: list[str] = []
 
                 def nearest_scanned(candidates: list[str], reference: str) -> str | None:
-                    """The nearest candidate whose scan the controller saved on ``reference``."""
+                    """The nearest candidate whose scan the controller saved on ``reference``
+                    (``candidates`` starts with the merge base, kept for the evaluation)."""
+                    merge_base[:] = candidates[:1]
                     _, found = call(
                         args.url,
                         "gate/new-code/base",
@@ -1940,6 +1943,8 @@ def main(argv: list[str] | None = None, fetch: Fetch | None = None) -> int:
                     "fail_on": args.fail_on,
                     "overall": args.overall,
                 }
+                if merge_base and merge_base[0] != base_commit:
+                    gate_payload["merge_base_commit"] = merge_base[0]
                 params = {}
             else:
                 params = {

@@ -144,7 +144,8 @@ than the merge base of the pull request.
 
 When the merge base itself has no saved scan, the gate sends its first 200 first-parent
 ancestors to the Controller server (`POST /api/v1/ci/gate/new-code/base`) and compares with the
-nearest one scanned on the target branch, saying so on stderr. The diff then starts from that
+nearest one scanned on the target branch, saying so on stderr; the evaluation keeps both commits
+(`base_commit`, `merge_base_commit`) and sets `base_fallback`. The diff then starts from that
 ancestor: the target-branch changes made after it count as changed code, so the gate may judge
 more findings as new, never fewer. Saving a scan of every target-branch commit avoids it.
 

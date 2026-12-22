@@ -110,11 +110,14 @@ def evaluate_diff_aware_gate(
     changed_ranges: list[dict[str, Any]],
     fail_on: Severity | None = None,
     include_overall: bool = False,
+    merge_base_commit: str | None = None,
 ) -> dict[str, Any]:
     """Classify head findings against exact scan snapshots and gate on new/unknown risks.
 
     Missing or incomplete snapshots never pass: the result is indeterminate and blocks until
-    both commits have complete codebase scans.
+    both commits have complete codebase scans. ``merge_base_commit`` is the merge base the
+    client resolved when it compares with an older scanned ancestor (``base_commit``): both
+    are kept in the result, so that an evaluation tells which baseline it really used.
     """
     ranges = [new_code.ChangedRange(**item) for item in changed_ranges]
     with session_scope() as session:
@@ -262,6 +265,8 @@ def evaluate_diff_aware_gate(
         "branch": branch,
         "base_branch": base_branch,
         "base_commit": base_commit,
+        "merge_base_commit": merge_base_commit or base_commit,
+        "base_fallback": bool(merge_base_commit) and merge_base_commit != base_commit,
         "head_commit": head_commit,
         "base_report_id": base_report_id,
         "head_report_id": head_report_id,

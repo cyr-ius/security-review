@@ -154,7 +154,8 @@ la pull request.
 
 Si le merge-base lui-même n'a pas de scan enregistré, la gate envoie ses 200 premiers ancêtres
 (premier parent) au serveur Controller (`POST /api/v1/ci/gate/new-code/base`) et compare avec le
-plus proche scanné sur la branche cible, en le signalant sur stderr. Le diff part alors de cet
+plus proche scanné sur la branche cible, en le signalant sur stderr ; l'évaluation garde les deux
+commits (`base_commit`, `merge_base_commit`) et indique `base_fallback`. Le diff part alors de cet
 ancêtre : les changements de la branche cible postérieurs comptent comme du code modifié, si bien
 que la gate peut juger plus de findings nouveaux, jamais moins. Enregistrer un scan de chaque
 commit de la branche cible l'évite.

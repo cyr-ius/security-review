@@ -68,6 +68,8 @@ class DiffAwareGateRequest(BaseModel):
     base_branch: str = Field(min_length=1, max_length=MAX_BRANCH_CHARS)
     base_commit: str = Field(pattern=r"^[0-9a-fA-F]{40,64}$")
     head_commit: str = Field(pattern=r"^[0-9a-fA-F]{40,64}$")
+    # The merge base, when base_commit is an older scanned ancestor of it (fallback)
+    merge_base_commit: str | None = Field(default=None, pattern=r"^[0-9a-fA-F]{40,64}$")
     changed_ranges: list[ChangedRangeInput] = Field(max_length=10000)
     fail_on: Severity | None = None
     overall: bool = False
@@ -112,6 +114,8 @@ class DiffAwareGateResult(BaseModel):
     branch: str
     base_branch: str
     base_commit: str
+    merge_base_commit: str | None = None
+    base_fallback: bool = False
     head_commit: str
     base_report_id: int | None
     head_report_id: int | None
