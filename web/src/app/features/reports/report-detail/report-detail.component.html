@@ -434,6 +434,73 @@
             }
           </div>
         }
+        @if (evaluation.dependencies_evaluated) {
+          <div class="border-top pt-2 mt-3">
+            <h3 class="h6">{{ 'report.newCode.deps.title' | t }}</h3>
+            <div class="d-flex flex-wrap gap-2 mb-2">
+              <span class="badge text-bg-danger">
+                {{ 'report.newCode.new' | t }}: {{ evaluation.dependency_new_findings ?? 0 }}
+              </span>
+              <span class="badge text-bg-secondary">
+                {{ 'report.newCode.existing' | t }}:
+                {{ evaluation.dependency_existing_findings ?? 0 }}
+              </span>
+              <span class="badge text-bg-warning">
+                {{ 'report.newCode.indeterminate' | t }}:
+                {{ evaluation.dependency_indeterminate_findings ?? 0 }}
+              </span>
+            </div>
+            <p class="small text-body-secondary mb-2">
+              {{ 'report.newCode.deps.snapshots' | t }}
+              @if (evaluation.dependency_base_report_id; as baseId) {
+                <a [routerLink]="['/reports', baseId]">#{{ baseId }}</a>
+              }
+              {{
+                (evaluation.dependency_base_complete
+                  ? 'report.newCode.deps.complete'
+                  : 'report.newCode.deps.incomplete'
+                ) | t
+              }}
+              →
+              @if (evaluation.dependency_head_report_id; as headId) {
+                <a [routerLink]="['/reports', headId]">#{{ headId }}</a>
+              }
+              {{
+                (evaluation.dependency_head_complete
+                  ? 'report.newCode.deps.complete'
+                  : 'report.newCode.deps.incomplete'
+                ) | t
+              }}
+            </p>
+            @if (!evaluation.dependency_base_complete || !evaluation.dependency_head_complete) {
+              <div class="alert alert-warning py-2 mb-2">
+                {{ 'report.newCode.deps.incompleteWarning' | t }}
+              </div>
+            }
+            @if (evaluation.dependency_changes; as changes) {
+              <p class="small mb-1">
+                {{ 'report.newCode.deps.added' | t }}: {{ changes.added }} ·
+                {{ 'report.newCode.deps.removed' | t }}: {{ changes.removed }} ·
+                {{ 'report.newCode.deps.changed' | t }}: {{ changes.changed }}
+              </p>
+            }
+            @if (
+              evaluation.resolved_advisories !== null &&
+              evaluation.resolved_advisories !== undefined
+            ) {
+              <p class="small mb-1">
+                {{ 'report.newCode.deps.resolved' | t }}: {{ evaluation.resolved_advisories }}
+              </p>
+            }
+            <p class="small text-body-secondary mb-0">
+              {{ 'report.newCode.deps.neverJudged' | t }}
+            </p>
+          </div>
+        } @else {
+          <p class="small text-body-secondary mt-3 mb-0">
+            {{ 'report.newCode.deps.notCompared' | t }}
+          </p>
+        }
         @if (evaluation.violations.length) {
           <details class="mb-2">
             <summary>{{ 'report.newCode.violations' | t }}</summary>
@@ -502,6 +569,28 @@
         <span class="badge {{ newCodeBadgeClass(classification.classification) }}">
           {{ classificationLabel(classification.classification) | t }}
         </span>
+        @if (classification.kind === 'dependency') {
+          <span class="badge text-bg-info ms-2">{{ 'report.newCode.deps.badge' | t }}</span>
+          <span class="ms-2">
+            @if (classification.package) {
+              <code>{{ classification.package }}</code>
+            }
+            @if (classification.version) {
+              <code>@{{ classification.version }}</code>
+            }
+            @if (classification.ecosystem) {
+              <span class="text-body-secondary">({{ classification.ecosystem }})</span>
+            }
+            @if (classification.advisory_id) {
+              · {{ 'report.newCode.deps.advisory' | t }}:
+              <code>{{ classification.advisory_id }}</code>
+            }
+            @if (classification.base_versions?.length) {
+              · {{ 'report.newCode.deps.baseVersions' | t }}:
+              <code>{{ classification.base_versions?.join(', ') }}</code>
+            }
+          </span>
+        }
         <span class="ms-2 text-body-secondary">{{ classification.reason }}</span>
         @if (classification.analysis_evidence?.trace?.length) {
           <details class="mt-1">

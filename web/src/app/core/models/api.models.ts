@@ -1208,6 +1208,18 @@ export interface NewCodeEvaluation {
   new_findings: number;
   existing_findings: number;
   indeterminate_findings: number;
+  /** Dependency snapshots compared (false or absent: not compared) */
+  dependencies_evaluated?: boolean;
+  dependency_base_report_id?: number | null;
+  dependency_head_report_id?: number | null;
+  dependency_base_complete?: boolean | null;
+  dependency_head_complete?: boolean | null;
+  dependency_new_findings?: number | null;
+  dependency_existing_findings?: number | null;
+  dependency_indeterminate_findings?: number | null;
+  /** Informative only: never judged by the gate */
+  dependency_changes?: { added: number; removed: number; changed: number } | null;
+  resolved_advisories?: number | null;
   violations: Record<string, unknown>[];
   changed_ranges: {
     path: string;
@@ -1220,6 +1232,8 @@ export interface NewCodeEvaluation {
   /** Number of changed ranges of the diff (at most 500 are stored) */
   changed_ranges_total?: number | null;
   classifications: {
+    /** Absent in evaluations saved before dependencies were compared */
+    kind?: 'code' | 'dependency';
     finding_id: number;
     fingerprint: string | null;
     classification: NewCodeClassification;
@@ -1232,6 +1246,11 @@ export interface NewCodeEvaluation {
       engine: string;
       trace: NewCodeTraceLocation[];
     } | null;
+    package?: string | null;
+    version?: string | null;
+    ecosystem?: string | null;
+    advisory_id?: string | null;
+    base_versions?: string[];
   }[];
   created_at: string;
 }
