@@ -112,8 +112,9 @@ security-review-ci gate --project portal --new-only --diff-aware
 
 - Le serveur doit disposer d'un rapport `scan-codebase --save` complet pour le commit exact du
   merge-base et celui de la tête extraite, avec les métadonnées de branche et de commit
-  correspondantes. Les rapports partiels, absents ou avec des fichiers ignorés ne sont pas
-  considérés comme des preuves suffisantes.
+  correspondantes. Un rapport absent n'est pas une preuve suffisante, ni un rapport qui a
+  ignoré un fichier du diff (cité dans `skipped_changed_files`) ; un fichier ignoré hors du diff
+  ne compte pas.
 - Une modification d'un nœud du chemin de taint, y compris dans un fichier intermédiaire
   différent du fichier du finding, classe le finding comme nouveau.
 - Un chemin inchangé et comparable est existant. Sans chemin de taint, un finding dont l'empreinte

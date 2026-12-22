@@ -185,8 +185,9 @@ security-review-ci gate --project portal --new-only --diff-aware
 
 The `|| [ $? -eq 1 ]` pattern lets a scan that found blocking matches still be saved and lets
 the gate make the final decision; an operational error (exit code `2`) still stops the job.
-Do not ignore the scan's `scope`: if files were skipped or the scan is incomplete, the
-diff-aware gate fails closed.
+Do not ignore the scan's `scope`: if a file of the diff was skipped (too large...), the
+diff-aware gate fails closed and lists it in `skipped_changed_files`; a skipped file outside the
+diff does not matter.
 
 The gate resolves the merge base and changed line ranges itself. It resolves the target branch
 from the local ref or `origin`, fetching it when necessary; the runner therefore needs a Git

@@ -108,8 +108,9 @@ security-review-ci gate --project portal --new-only --diff-aware
 ```
 
 - The Controller must have a complete `scan-codebase --save` report for the exact merge-base commit
-  and the checked-out head commit, with the corresponding branch and commit metadata. Missing,
-  partial or skipped-file reports are not sufficient evidence.
+  and the checked-out head commit, with the corresponding branch and commit metadata. Missing
+  reports are not sufficient evidence, nor are reports that skipped a file of the diff (listed
+  in `skipped_changed_files`); a skipped file outside the diff does not matter.
 - A changed taint-path node, including an intermediate node in a file different from the
   finding's file, classifies the finding as new.
 - A comparable unchanged path is existing. Without a taint path, a finding whose fingerprint is

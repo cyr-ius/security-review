@@ -104,6 +104,7 @@ class DiffAwareGateResult(BaseModel):
     head_report_id: int | None
     base_complete: bool
     head_complete: bool
+    skipped_changed_files: list[str] = Field(default_factory=list)
     fail_on: Severity | None
     policy: dict[str, Any] | None
     passed: bool

@@ -274,6 +274,52 @@ def test_diff_aware_base_route_returns_the_nearest_scanned_candidate(controller,
     assert ask([unscanned])["commit"] is None
 
 
+@pytest.mark.parametrize(("changed", "complete"), [("src/app.py", True), ("big.py", False)])
+def test_diff_aware_gate_ignores_skipped_files_outside_the_diff(
+    controller, ci_token, changed, complete
+):
+    """A file the scan skipped makes a snapshot incomplete only when it is part of the diff."""
+    from security_review.storage.database import session_scope
+    from security_review.storage.models import SecurityReport
+
+    base_commit, head_commit = "a" * 40, "b" * 40
+    for commit in (base_commit, head_commit):
+        saved = services.save_report(
+            "shop-api",
+            "Code scan",
+            [],
+            branch="main",
+            commit_sha=commit,
+            review_type=ReviewType.SCAN_CODEBASE,
+        )
+        with session_scope() as session:
+            report = session.get(SecurityReport, saved["report_id"])
+            report.scan_summary = json.dumps({"files": 1, "with_matches": 0, "skipped": 1})
+            report.scanned_files = json.dumps(
+                [{"path": "src/app.py"}, {"path": "big.py", "reason": "too large"}]
+            )
+            session.add(report)
+
+    response = controller.post(
+        "/api/v1/ci/gate/new-code",
+        headers={"Authorization": f"Bearer {ci_token}"},
+        json={
+            "project": "shop-api",
+            "branch": "main",
+            "base_branch": "main",
+            "base_commit": base_commit,
+            "head_commit": head_commit,
+            "changed_ranges": [{"path": changed, "start_line": 1, "end_line": 1}],
+        },
+    )
+
+    assert response.status_code == 200, response.text
+    result = response.json()
+    assert (result["base_complete"], result["head_complete"]) == (complete, complete)
+    assert result["passed"] is complete
+    assert result["skipped_changed_files"] == ([] if complete else ["big.py"])
+
+
 def test_diff_aware_gate_classifies_changed_taint_path(controller, ci_token):
     """The API gate blocks a recurring finding when a taint-path node intersects the diff."""
     from security_review.storage.database import session_scope

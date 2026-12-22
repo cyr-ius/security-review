@@ -50,6 +50,21 @@ def _scan_summary(report: SecurityReport) -> dict[str, Any] | None:
     return summary
 
 
+def _skipped_paths(report: SecurityReport) -> set[str] | None:
+    """Paths of the files a scan could not analyze; None when the report does not list them."""
+    try:
+        files = json.loads(report.scanned_files or "[]")
+    except TypeError, ValueError:
+        return None
+    if not isinstance(files, list):
+        return None
+    return {
+        new_code.normalize_path(item["path"])
+        for item in files
+        if isinstance(item, dict) and isinstance(item.get("path"), str) and item.get("reason")
+    }
+
+
 def find_base_snapshot(
     project: str, base_branch: str, candidates: list[str]
 ) -> dict[str, Any] | None:
@@ -99,24 +114,36 @@ def evaluate_diff_aware_gate(
     """
     ranges = [new_code.ChangedRange(**item) for item in changed_ranges]
     with session_scope() as session:
+        skipped_changed: set[str] = set()
 
-        def snapshot(commit: str, ref: str) -> tuple[int | None, Any, list[Finding], bool]:
+        def snapshot(
+            commit: str, ref: str, changed_paths: set[str]
+        ) -> tuple[int | None, Any, list[Finding], bool]:
             report = _snapshot_report(session, project, ref, commit)
             if report is None:
                 return None, None, [], False
             report_id = report.id
             report_created_at = report.created_at
             summary = _scan_summary(report)
-            complete = (
-                summary is not None and summary["files"] > 0 and summary.get("skipped", 0) == 0
-            )
+            complete = summary is not None and summary["files"] > 0
+            if complete and summary.get("skipped", 0):
+                # A file the scan skipped hides only its own findings: the snapshot is still
+                # complete unless that file is part of the diff (its findings are the question).
+                skipped = _skipped_paths(report)
+                missed = changed_paths if skipped is None else skipped & changed_paths
+                skipped_changed.update(missed)
+                complete = skipped is not None and not missed
             findings = list(
                 session.exec(select(Finding).where(Finding.report_id == report_id)).all()
             )
             return report_id, report_created_at, findings, complete
 
-        base_report_id, _, base_rows, base_complete = snapshot(base_commit, base_branch)
-        head_report_id, head_created_at, head_rows, head_complete = snapshot(head_commit, branch)
+        base_paths = {new_code.normalize_path(r.previous_path or r.path) for r in ranges}
+        head_paths = {new_code.normalize_path(r.path) for r in ranges}
+        base_report_id, _, base_rows, base_complete = snapshot(base_commit, base_branch, base_paths)
+        head_report_id, head_created_at, head_rows, head_complete = snapshot(
+            head_commit, branch, head_paths
+        )
         applied = policies.applied_policy(session, project)
         reference, rules = applied if applied is not None else (None, None)
         threshold = policies.gate_fail_on(rules, fail_on)
@@ -236,6 +263,7 @@ def evaluate_diff_aware_gate(
         "head_report_id": head_report_id,
         "base_complete": base_complete,
         "head_complete": head_complete,
+        "skipped_changed_files": sorted(skipped_changed)[:100],
         "fail_on": threshold.value if threshold else None,
         "policy": reference,
         "passed": passed,

@@ -196,8 +196,9 @@ security-review-ci gate --project portal --new-only --diff-aware
 
 Le motif `|| [ $? -eq 1 ]` permet d'enregistrer un scan qui a trouvé des correspondances
 bloquantes, puis de laisser la gate prendre la décision finale ; une erreur opérationnelle
-(code `2`) arrête toujours le job. Ne négligez pas le `scope` du scan : si des fichiers ont été
-ignorés ou si le scan est incomplet, la gate diff-aware échoue de manière fermée.
+(code `2`) arrête toujours le job. Ne négligez pas le `scope` du scan : si un fichier du diff a été
+ignoré (trop gros...), la gate diff-aware échoue de manière fermée et le cite dans
+`skipped_changed_files` ; un fichier ignoré hors du diff ne compte pas.
 
 La gate calcule elle-même le merge-base et les plages de lignes modifiées. Elle résout la branche
 cible depuis une référence locale ou `origin`, et la récupère si nécessaire ; le runner doit donc
