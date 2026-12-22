@@ -79,15 +79,28 @@ actions dans **Tools > Security Review**.
 
 Le jeton n'est jamais un réglage : il reste dans le coffre de l'éditeur.
 
+Dans VS Code, `controllerUrl`, `mcpUrl` et `serverPath` sont des réglages *machine* :
+renseignez-les dans les réglages **utilisateur** (ou les réglages **Remote** d'une fenêtre
+distante). Une valeur dans le `settings.json` d'un espace de travail est ignorée : un dépôt ouvert
+ne peut ni lancer un autre programme ni envoyer votre jeton à un autre serveur. Les autres
+réglages peuvent être définis par espace de travail.
+
 ### Exemple (VS Code)
 
-Dans **Settings** (recherchez `Security Review`) ou dans le `settings.json` de l'espace de travail :
+Dans **Settings** (recherchez `Security Review`), ou dans le `settings.json` utilisateur :
 
 ```json
 {
   "securityReview.controllerUrl": "https://controller.example.com",
-  "securityReview.project": "my-project",
   "securityReview.scanOnSave": true
+}
+```
+
+et, si besoin, dans le `settings.json` de l'espace de travail :
+
+```json
+{
+  "securityReview.project": "my-project"
 }
 ```
 

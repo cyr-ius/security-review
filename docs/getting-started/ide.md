@@ -76,15 +76,27 @@ Plugin from Disk**). The settings are in **Settings > Tools > Security Review**,
 
 The token is never a setting: it stays in the vault of the editor.
 
+In VS Code, `controllerUrl`, `mcpUrl` and `serverPath` are *machine* settings: set them in
+the **user** settings (or the **Remote** settings of a remote window). A value in the
+`settings.json` of a workspace is ignored, so an opened repository can neither start another
+program nor send your token to another server. The other settings can be set per workspace.
+
 ### Example (VS Code)
 
-In **Settings** (search `Security Review`) or in the `settings.json` of the workspace:
+In **Settings** (search `Security Review`), or in the user `settings.json`:
 
 ```json
 {
   "securityReview.controllerUrl": "https://controller.example.com",
-  "securityReview.project": "my-project",
   "securityReview.scanOnSave": true
+}
+```
+
+and, if needed, in the `settings.json` of the workspace:
+
+```json
+{
+  "securityReview.project": "my-project"
 }
 ```
 
