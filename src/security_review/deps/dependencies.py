@@ -20,7 +20,7 @@ import re
 import tomllib
 import xml.etree.ElementTree as ET
 from collections import Counter, defaultdict
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from dataclasses import dataclass, field
 from functools import partial
 from pathlib import PurePosixPath
@@ -1411,12 +1411,8 @@ _REQUIREMENTS_NAME = re.compile(r"^[\w.-]*(requirements|constraints)[\w.-]*\.(tx
 _SBOM_NAME = re.compile(r"^(?:[\w.-]*[._-])?(?:s?bom|cdx)\.(json|xml)$")
 
 
-def parse_dependency_file(content: str, filename: str) -> Parsed:
-    """Parse a dependency file chosen by its name.
-
-    Raises:
-        ValueError: If the file type is not supported or the content is invalid.
-    """
+def _parser_for(filename: str) -> Callable[[str], Parsed] | None:
+    """The parser of a dependency file chosen by its name, None for an unsupported file."""
     path = PurePosixPath(filename.replace("\\", "/").lower())
     base = path.name
     parser = _PARSERS.get(base)
@@ -1424,6 +1420,27 @@ def parse_dependency_file(content: str, filename: str) -> Parsed:
         parser = partial(parse_msbuild_project, file_type=f"*{path.suffix}")
     if parser is None and (sbom := _SBOM_NAME.match(base)):
         parser = parse_cyclonedx_json if sbom.group(1) == "json" else parse_cyclonedx_xml
+    in_requirements_dir = base.endswith((".txt", ".in")) and path.parent.name in {
+        "requirements",
+        "constraints",
+    }
+    if parser is None and (_REQUIREMENTS_NAME.match(base) or in_requirements_dir):
+        parser = parse_requirements
+    return parser
+
+
+def is_dependency_file(filename: str) -> bool:
+    """Tell whether a file is parsed as a manifest, a lockfile or an SBOM, by its name."""
+    return _parser_for(filename) is not None
+
+
+def parse_dependency_file(content: str, filename: str) -> Parsed:
+    """Parse a dependency file chosen by its name.
+
+    Raises:
+        ValueError: If the file type is not supported or the content is invalid.
+    """
+    parser = _parser_for(filename)
     if parser is not None:
         try:
             return parser(content)
@@ -1431,14 +1448,8 @@ def parse_dependency_file(content: str, filename: str) -> Parsed:
             # Well-formed JSON / TOML whose nodes have unexpected types (a string where a
             # table is expected...): report a data error instead of an internal failure. The
             # message never echoes file content, which may hold secrets.
+            name = PurePosixPath(filename.replace("\\", "/").lower()).name
             raise ValueError(
-                f"Invalid {path.name} structure: a value has an unexpected type "
-                f"({type(exc).__name__})"
+                f"Invalid {name} structure: a value has an unexpected type ({type(exc).__name__})"
             ) from exc
-    in_requirements_dir = base.endswith((".txt", ".in")) and path.parent.name in {
-        "requirements",
-        "constraints",
-    }
-    if _REQUIREMENTS_NAME.match(base) or in_requirements_dir:
-        return parse_requirements(content)
     raise ValueError(f"Unsupported file '{filename}'. Supported: {', '.join(SUPPORTED_FILES)}")
