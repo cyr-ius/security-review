@@ -83,7 +83,8 @@ async def ci_gate(
 ) -> GateResult:
     """Security gate of a project: ``passed`` is false while its open findings break its
     security policy or reach ``fail_on``, which can only make the policy stricter (without a
-    policy nor ``fail_on``: high).
+    policy nor ``fail_on``: the findings to fix of the projects without a policy, web interface
+    or SECREVIEW_FIX_MIN_SEVERITY, else high).
 
     ``report_id`` judges one report of the project only. ``review_branch`` and
     ``review_commits`` (comma separated: the commits of the pull request and its base) also
