@@ -22,7 +22,7 @@ the width to 100 columns, like ruff; lock files are listed in `.prettierignore`.
 in a temporary detached worktree (removed on exit) so that the scan is an
 [exact snapshot](../advanced/architecture/ci.md#exact-snapshots), with the exclusions of
 [AGENTS.md](https://github.com/cyr-ius/security-review/blob/dev/AGENTS.md) (`--skip-if-saved`:
-a commit already scanned exactly, with the same exclusions, is not scanned again) (read from `.env`:
+a commit already scanned exactly, with the same exclusions, is not scanned again) (read from `.env`, the one of the main working tree when pushed from a linked worktree:
 `SECREVIEW_CONTROLLER_URL` and a `ci` token in `SECREVIEW_CI_TOKEN`), then runs the
 [diff-aware gate](../review/gate.md#classification-with-cross-file-taint-evidence) in branch
 mode with `--base-commit`: every pushed commit is New Code, not only the last one. Skip it once

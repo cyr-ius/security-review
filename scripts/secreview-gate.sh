@@ -6,7 +6,13 @@ echo "Running the diff-aware gate for Security Review CI..."
 # Git clients (VS Code...) do not export the repository .env: read only the two
 # keys we need from it, without sourcing the file (it is never executed).
 repo_root="$(git rev-parse --show-toplevel)"
+# Pushed from a linked worktree, .env and .venv stay in the main working tree: the parent of
+# the common git directory.
+main_root="$(cd "$(git rev-parse --git-common-dir)/.." && pwd -P)"
 env_file="$repo_root/.env"
+if [[ ! -f "$env_file" && -f "$main_root/.env" ]]; then
+  env_file="$main_root/.env"
+fi
 for key in SECREVIEW_CONTROLLER_URL SECREVIEW_CI_TOKEN; do
   if [[ -z "${!key:-}" && -f "$env_file" ]]; then
     value="$(grep -E "^[[:space:]]*(export[[:space:]]+)?${key}=" "$env_file" | tail -n 1 | cut -d= -f2-)" || true
@@ -20,9 +26,12 @@ for key in SECREVIEW_CONTROLLER_URL SECREVIEW_CI_TOKEN; do
 done
 
 # Prefer the project virtualenv: a Git client's PATH rarely contains it.
-if [[ -x "$repo_root/.venv/bin/security-review-ci" ]]; then
-  PATH="$repo_root/.venv/bin:$PATH"
-fi
+for root in "$repo_root" "$main_root"; do
+  if [[ -x "$root/.venv/bin/security-review-ci" ]]; then
+    PATH="$root/.venv/bin:$PATH"
+    break
+  fi
+done
 if ! command -v security-review-ci >/dev/null 2>&1; then
   echo "security-review-ci is not installed (uv sync, or pip install security-review-ci)." >&2
   exit 2
