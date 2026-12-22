@@ -1191,11 +1191,16 @@ export interface NewCodeEvaluation {
   branch: string;
   base_branch: string;
   base_commit: string;
+  /** Merge base resolved by the client; differs from base_commit after a fallback */
+  merge_base_commit?: string | null;
+  base_fallback?: boolean;
   head_commit: string;
   base_report_id: number | null;
   head_report_id: number | null;
   base_complete: boolean;
   head_complete: boolean;
+  /** Files of the diff a snapshot skipped (they make it incomplete) */
+  skipped_changed_files?: string[];
   fail_on: Severity | null;
   policy: Record<string, unknown> | null;
   passed: boolean;
@@ -1212,6 +1217,8 @@ export interface NewCodeEvaluation {
     old_start_line: number | null;
     old_end_line: number | null;
   }[];
+  /** Number of changed ranges of the diff (at most 500 are stored) */
+  changed_ranges_total?: number | null;
   classifications: {
     finding_id: number;
     fingerprint: string | null;
