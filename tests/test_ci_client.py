@@ -483,6 +483,34 @@ def test_scan_codebase_skips_a_commit_already_saved(controller, ci_token, tmp_pa
     assert run(controller, monkeypatch, [*argv, "--commit", "HEAD"], ci_token) == 2
 
 
+def test_skip_if_saved_scans_with_a_controller_older_than_the_route(
+    controller, ci_token, tmp_path, monkeypatch, capsys
+):
+    """A controller without gate/new-code/base (404) does not fail the scan: it runs, and the
+    pre-push hook works before the Controller server is upgraded."""
+    from security_review.storage.database import session_scope
+    from security_review.storage.models import SecurityReport
+
+    (tmp_path / "app.py").write_text("print('ok')\n", encoding="utf-8")
+    newer = fetch_from(controller)
+
+    def older(method, url, headers, body):
+        if url.endswith("/gate/new-code/base"):
+            return 404, "application/json", b'{"detail": "Not Found"}', None
+        return newer(method, url, headers, body)
+
+    monkeypatch.setenv(ci_client.TOKEN_VARIABLE, ci_token)
+    argv = ["scan-codebase", str(tmp_path), "--no-git", "--project", "shop-api", "--save"]
+    argv += ["--branch", "main", "--commit", "a" * 40, "--skip-if-saved", "--url", URL]
+
+    with session_scope() as session:
+        before = len(session.exec(select(SecurityReport)).all())
+    assert ci_client.main(argv, fetch=older) == 0
+    with session_scope() as session:
+        assert len(session.exec(select(SecurityReport)).all()) == before + 1
+    assert "does not know gate/new-code/base" in capsys.readouterr().err
+
+
 def test_diff_aware_gate_classifies_changed_taint_path(controller, ci_token):
     """The API gate blocks a recurring finding when a taint-path node intersects the diff."""
     from security_review.storage.database import session_scope

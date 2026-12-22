@@ -268,7 +268,34 @@ def call(
     detail = _error_detail(body) or hint
     if busy and busy_retries:
         detail = f"{detail} (still busy after {busy_retries} retries, see --busy-retries)"
-    raise ValueError(f"The controller refused the request ({status}): {detail}")
+    raise RefusedError(f"The controller refused the request ({status}): {detail}", status)
+
+
+class RefusedError(ValueError):
+    """A request the controller answered with an error status (kept in ``status``)."""
+
+    def __init__(self, message: str, status: int) -> None:
+        """Keep the HTTP status of the answer."""
+        super().__init__(message)
+        self.status = status
+
+
+def find_saved_scan(
+    send: Callable[[str, dict], bytes], project: str, branch: str, candidates: list[str]
+) -> dict | None:
+    """The first candidate commit with a saved scan on ``branch`` (None: none), or None with a
+    warning when the controller is older than the route (404): the caller then scans or
+    compares as without it, instead of failing."""
+    route = "gate/new-code/base"
+    try:
+        body = send(route, {"project": project, "base_branch": branch, "candidates": candidates})
+    except RefusedError as exc:
+        if exc.status != 404:
+            raise
+        print(f"warning: the controller does not know {route} (older version)", file=sys.stderr)
+        return None
+    found = _json(body, route)
+    return found if isinstance(found.get("commit"), str) else None
 
 
 def printable(text: str) -> str:
@@ -1726,14 +1753,8 @@ def _scan_code(args: argparse.Namespace, send: Callable[[str, dict], bytes]) -> 
     if args.skip_if_saved:
         if not args.save or not re.fullmatch(r"[0-9a-fA-F]{40,64}", args.commit or ""):
             raise ValueError("--skip-if-saved needs --save and a full --commit SHA")
-        found = _json(
-            send(
-                "gate/new-code/base",
-                {"project": args.project, "base_branch": args.branch, "candidates": [args.commit]},
-            ),
-            "gate/new-code/base",
-        )
-        if found.get("commit"):
+        found = find_saved_scan(send, args.project, args.branch, [args.commit])
+        if found:
             print(
                 _clean(
                     f"Commit {args.commit[:12]} already has a saved scan on {args.branch} "
@@ -1939,21 +1960,8 @@ def main(argv: list[str] | None = None, fetch: Fetch | None = None) -> int:
                     """The nearest candidate whose scan the controller saved on ``reference``
                     (``candidates`` starts with the merge base, kept for the evaluation)."""
                     merge_base[:] = candidates[:1]
-                    _, found = call(
-                        args.url,
-                        "gate/new-code/base",
-                        {},
-                        token,
-                        fetch,
-                        args.allow_http,
-                        payload={
-                            "project": args.project,
-                            "base_branch": reference,
-                            "candidates": candidates,
-                        },
-                    )
-                    commit = _json(found, "gate/new-code/base").get("commit")
-                    return commit if isinstance(commit, str) else None
+                    found = find_saved_scan(send, args.project, reference, candidates)
+                    return found["commit"] if found else None
 
                 if args.branch_mode:
                     if args.base_branch:
