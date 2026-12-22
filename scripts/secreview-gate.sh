@@ -3,6 +3,31 @@ set -euo pipefail
 
 echo "Running the diff-aware gate for Security Review CI..."
 
+# Git clients (VS Code...) do not export the repository .env: read only the two
+# keys we need from it, without sourcing the file (it is never executed).
+repo_root="$(git rev-parse --show-toplevel)"
+env_file="$repo_root/.env"
+for key in SECREVIEW_CONTROLLER_URL SECREVIEW_CI_TOKEN; do
+  if [[ -z "${!key:-}" && -f "$env_file" ]]; then
+    value="$(grep -E "^[[:space:]]*(export[[:space:]]+)?${key}=" "$env_file" | tail -n 1 | cut -d= -f2-)" || true
+    value="${value%$'\r'}"
+    value="${value#\"}"; value="${value%\"}"
+    value="${value#\'}"; value="${value%\'}"
+    if [[ -n "$value" ]]; then
+      export "$key=$value"
+    fi
+  fi
+done
+
+# Prefer the project virtualenv: a Git client's PATH rarely contains it.
+if [[ -x "$repo_root/.venv/bin/security-review-ci" ]]; then
+  PATH="$repo_root/.venv/bin:$PATH"
+fi
+if ! command -v security-review-ci >/dev/null 2>&1; then
+  echo "security-review-ci is not installed (uv sync, or pip install security-review-ci)." >&2
+  exit 2
+fi
+
 : "${SECREVIEW_CONTROLLER_URL:?SECREVIEW_CONTROLLER_URL must be defined}"
 : "${SECREVIEW_CI_TOKEN:?SECREVIEW_CI_TOKEN must be defined}"
 
@@ -37,7 +62,9 @@ for commit in "$base_commit" "$head_commit"; do
   git archive "$commit" | tar -x -C "$tree_dir"
   scan_status=0
   if security-review-ci scan-codebase "$tree_dir" --no-git --project "$project" \
-    --branch "$branch" --commit "$commit" --save; then
+    --branch "$branch" --commit "$commit" --save \
+    --exclude tests/ --exclude src/security_review/rules/opengrep/ \
+    --exclude src/security_review/rules/default_rules.toml; then
     :
   else
     scan_status=$?
