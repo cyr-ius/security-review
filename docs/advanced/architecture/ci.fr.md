@@ -122,11 +122,9 @@ exécution :
    besoin de `--project`.
 2. **Variables CI/CD** : rangez le jeton dans un secret de la plateforme (`SECREVIEW_CI_TOKEN`) et
    renseignez `SECREVIEW_CONTROLLER_URL`.
-3. **Premier scan** : enregistrez un scan de la branche principale, **sans lancer la gate**
-   (ci-dessous).
-4. **Pipeline** : copiez l'[exemple de votre plateforme](#exemples-par-plateforme) et adaptez la
+3. **Pipeline** : copiez l'[exemple de votre plateforme](#exemples-par-plateforme) et adaptez la
    version du client, la branche principale, les fichiers de dépendances et les options `--exclude`.
-5. **Gate obligatoire** : quand un push sur la branche principale est passé, rendez le job
+4. **Gate obligatoire** : quand un push sur la branche principale est passé, rendez le job
    obligatoire sur les pull requests.
 
 Une fois pour tout le serveur Controller, un administrateur importe aussi la
@@ -134,27 +132,11 @@ Une fois pour tout le serveur Controller, un administrateur importe aussi la
 (sans elle, `--require-database` arrête le job avec le code `2`) et définit la
 [politique de sécurité](../../review/policies.md), qui décide de ce qui bloque.
 
-Le premier scan est la référence avec laquelle la gate New Code compare les premières
-modifications. Sans lui, le premier job de push enregistre ses scans mais bloque, et le suivant
-passe :
-
-```bash
-git switch main && git pull
-COMMIT="$(git rev-parse HEAD)"
-security-review-ci scan-codebase . --save --skip-if-saved \
-    --branch main --commit "$COMMIT" || [ $? -eq 1 ]
-security-review-ci scan-deps uv.lock package-lock.json --save --skip-if-saved --require-database \
-    --branch main --commit "$COMMIT" || [ $? -eq 1 ]
-```
-
-- Scannez un checkout propre, avec les mêmes options `--exclude` et les mêmes fichiers de
-  dépendances que le pipeline ([snapshots exacts](#snapshots-exacts)). Omettez `scan-deps` si le
-  projet n'a ni manifeste, ni lockfile, ni SBOM.
-- Les findings déjà présents dans le code sont enregistrés comme l'existant : ils s'affichent dans
-  l'interface web, où vous pouvez les trier, et ne bloquent pas les modifications suivantes.
-- Ajoutez ensuite le pipeline : son premier push sur la branche principale est jugé par rapport à
-  ce scan. Si d'autres commits sont arrivés entre-temps sur la branche principale, scannez d'abord
-  sa nouvelle tête.
+La gate New Code compare chaque modification avec un scan antérieur, qu'un nouveau projet n'a pas.
+Rien à lancer à la main : l'option `--with-base` des scans, présente dans tous les exemples,
+enregistre d'abord le scan manquant ([première exécution et base manquante](#premiere-execution-et-base-manquante)).
+Les findings déjà présents dans le code forment alors l'existant : ils s'affichent dans l'interface
+web, où vous pouvez les trier, et ne bloquent pas les modifications suivantes.
 
 ## Pipeline type
 
@@ -168,10 +150,10 @@ et un checkout avec tout l'historique (GitHub Actions : `fetch-depth: 0` ; GitLa
 
 ```bash
 COMMIT="$(git rev-parse HEAD)"
-security-review-ci scan-codebase . --save --skip-if-saved \
+security-review-ci scan-codebase . --save --skip-if-saved --with-base \
     --commit "$COMMIT" || [ $? -eq 1 ]
-security-review-ci scan-deps uv.lock package-lock.json --save --skip-if-saved --require-database \
-    --commit "$COMMIT" || [ $? -eq 1 ]
+security-review-ci scan-deps uv.lock package-lock.json --save --skip-if-saved --with-base \
+    --require-database --commit "$COMMIT" || [ $? -eq 1 ]
 security-review-ci sarif -o security.sarif
 security-review-ci gate --new-only --diff-aware
 ```
@@ -231,19 +213,19 @@ Ne donnez `--project` que si le projet du serveur Controller ne porte pas le nom
 
 ### Mise en place et limites
 
-- Les pull requests et le premier job de push ont besoin d'un scan de la branche principale :
-  [initialisez le projet](#initialiser-un-projet) avant de rendre la gate obligatoire. Sinon le
-  premier job de push bloque, son commit précédent n'ayant pas de scan.
+- Le premier job d'un projet scanne deux commits, celui d'avant la modification et `HEAD` ; les
+  suivants ne scannent que `HEAD` ([première exécution et base manquante](#premiere-execution-et-base-manquante)).
 - Sur un push, le mode branche compare avec le commit qu'avait la branche avant le push, sans
   repli. GitHub et GitLab le donnent (événement de push, `CI_COMMIT_BEFORE_SHA`) : un push de
   plusieurs commits (fusion par rebase, push direct) est alors jugé d'un bloc. Les autres
   plateformes comparent avec `HEAD^` : un push d'un seul commit (commit de fusion ou squash d'une
-  pull request) le garde scanné, pas un push de plusieurs commits. Un job annulé, ou un clone
-  superficiel auquel manque le commit d'avant le push (la gate se rabat alors sur `HEAD^`),
-  laisse aussi la référence sans scan, et la gate bloque : passez `--base-commit`, ou une
-  `--new-code-period`, qui se replie sur l'ancêtre scanné le plus proche.
-- Réservez le job de push à la branche principale et aux branches de release : le premier push
-  d'une branche de fonctionnalité n'a pas de commit précédent scanné sur cette branche.
+  pull request) le garde scanné, pas un push de plusieurs commits. Un job annulé
+  laisse aussi la référence sans scan : `--with-base` enregistre celui qui manque dans tous ces cas.
+  Sans cette option, la gate bloque ; passez `--base-commit`, ou une `--new-code-period`, qui se
+  replie sur l'ancêtre scanné le plus proche.
+- Un clone superficiel peut ne pas avoir le commit d'avant le push : la gate et `--with-base`
+  utilisent alors `HEAD^`, et sans aucun commit antérieur il n'y a rien à comparer. Faites un
+  checkout avec tout l'historique.
 - La gate a besoin de `git` dans l'image du job, et peut récupérer la branche cible depuis
   `origin` quand le checkout ne l'a pas.
 
@@ -291,6 +273,26 @@ que la gate peut juger plus de findings nouveaux, jamais moins. Enregistrer un s
 commit de la branche cible l'évite :
 `scan-codebase --save --skip-if-saved` avec un SHA complet dans `--commit` sort avec le code `0`
 sans scanner quand le serveur Controller a déjà un scan enregistré de ce commit sur la branche.
+
+#### Première exécution et base manquante
+
+Avec `--with-base` (et `--save --commit`), `scan-codebase` et `scan-deps` cherchent le commit avec
+lequel la gate compare `HEAD` : le merge-base avec la cible de la pull request ou son ancêtre scanné
+le plus proche, sinon le commit d'avant le push, sinon `HEAD^`. Si le serveur Controller n'en a pas
+de scan utilisable, le client extrait ce commit dans un worktree git temporaire, le scanne avec les
+mêmes options et l'enregistre sur sa branche **avant** le scan de `HEAD`. Il le dit sur stderr
+(`note: <sha> of <branch> had no scan to compare with: saved as report #N`). La gate elle-même n'est
+jamais sautée, et les findings de la base ne changent jamais le code de sortie du scan.
+
+- La branche cible est lue dans les variables CI/CD, ou donnée avec `--base-branch` (CircleCI) :
+  donnez la même à la gate. L'option ne suit pas les `--base-commit` et `--new-code-period` de la
+  gate.
+- Une base scannée avec d'autres options `--exclude` est scannée de nouveau.
+- Le tout premier commit d'un dépôt n'a pas de base. Une base sans aucun fichier de dépendances n'a
+  pas non plus de scan de dépendances : la gate bloque la modification qui ajoute le premier
+  manifeste, sauf avec `--no-dependencies` pour cette modification.
+- Si la branche principale n'a jamais été scannée, le job d'une pull request y enregistre un commit
+  plus ancien : le push suivant sur la branche principale met ses findings à jour.
 
 #### Snapshots exacts
 
@@ -518,10 +520,10 @@ Chaque exemple range le jeton dans un secret de la plateforme, jamais dans le fi
           - run: pip install security-review-ci==X.Y.Z
           - run: |
               COMMIT="$(git rev-parse HEAD)"
-              security-review-ci scan-codebase . --save --skip-if-saved \
+              security-review-ci scan-codebase . --save --skip-if-saved --with-base \
                 --commit "$COMMIT" || [ $? -eq 1 ]
-              security-review-ci scan-deps uv.lock --save --skip-if-saved --require-database \
-                --commit "$COMMIT" || [ $? -eq 1 ]
+              security-review-ci scan-deps uv.lock --save --skip-if-saved --with-base \
+                --require-database --commit "$COMMIT" || [ $? -eq 1 ]
               security-review-ci sarif -o security.sarif
           - uses: github/codeql-action/upload-sarif@v4
             with:
@@ -558,10 +560,10 @@ Chaque exemple range le jeton dans un secret de la plateforme, jamais dans le fi
         - apt-get update && apt-get install -y --no-install-recommends git
         - pip install security-review-ci==X.Y.Z
         - COMMIT="$(git rev-parse HEAD)"
-        - security-review-ci scan-codebase . --save --skip-if-saved
+        - security-review-ci scan-codebase . --save --skip-if-saved --with-base
             --commit "$COMMIT" --format gitlab -o gl-code-quality-report.json || [ $? -eq 1 ]
-        - security-review-ci scan-deps uv.lock --save --skip-if-saved --require-database
-            --commit "$COMMIT" || [ $? -eq 1 ]
+        - security-review-ci scan-deps uv.lock --save --skip-if-saved --with-base
+            --require-database --commit "$COMMIT" || [ $? -eq 1 ]
         - security-review-ci sarif -o security.sarif
         - security-review-ci gate --new-only --diff-aware
       artifacts:
@@ -594,10 +596,10 @@ Chaque exemple range le jeton dans un secret de la plateforme, jamais dans le fi
             withCredentials([string(credentialsId: 'secreview-ci', variable: 'SECREVIEW_CI_TOKEN')]) {
               sh '''
                 COMMIT="$(git rev-parse HEAD)"
-                security-review-ci scan-codebase . --save --skip-if-saved \
+                security-review-ci scan-codebase . --save --skip-if-saved --with-base \
                   --commit "$COMMIT" || [ $? -eq 1 ]
-                security-review-ci scan-deps uv.lock --save --skip-if-saved --require-database \
-                  --commit "$COMMIT" || [ $? -eq 1 ]
+                security-review-ci scan-deps uv.lock --save --skip-if-saved --with-base \
+                  --require-database --commit "$COMMIT" || [ $? -eq 1 ]
                 security-review-ci sarif -o security.sarif
                 security-review-ci gate --new-only --diff-aware
               '''
@@ -638,10 +640,10 @@ Chaque exemple range le jeton dans un secret de la plateforme, jamais dans le fi
       - script: |
           set -e
           COMMIT="$(git rev-parse HEAD)"
-          security-review-ci scan-codebase . --save --skip-if-saved \
+          security-review-ci scan-codebase . --save --skip-if-saved --with-base \
             --commit "$COMMIT" || [ $? -eq 1 ]
-          security-review-ci scan-deps uv.lock --save --skip-if-saved --require-database \
-            --commit "$COMMIT" || [ $? -eq 1 ]
+          security-review-ci scan-deps uv.lock --save --skip-if-saved --with-base \
+            --require-database --commit "$COMMIT" || [ $? -eq 1 ]
           security-review-ci sarif -o security.sarif
           security-review-ci gate --new-only --diff-aware
         env:
@@ -670,10 +672,10 @@ Chaque exemple range le jeton dans un secret de la plateforme, jamais dans le fi
               - export SECREVIEW_CONTROLLER_URL=https://secreview.example.com
               - pip install security-review-ci==X.Y.Z
               - COMMIT="$(git rev-parse HEAD)"
-              - security-review-ci scan-codebase . --save --skip-if-saved
+              - security-review-ci scan-codebase . --save --skip-if-saved --with-base
                   --commit "$COMMIT" || [ $? -eq 1 ]
-              - security-review-ci scan-deps uv.lock --save --skip-if-saved --require-database
-                  --commit "$COMMIT" || [ $? -eq 1 ]
+              - security-review-ci scan-deps uv.lock --save --skip-if-saved --with-base
+                  --require-database --commit "$COMMIT" || [ $? -eq 1 ]
               - security-review-ci sarif -o security.sarif
               - security-review-ci gate --new-only --diff-aware
             artifacts:
@@ -704,14 +706,14 @@ Chaque exemple range le jeton dans un secret de la plateforme, jamais dans le fi
           - run: pip install security-review-ci==X.Y.Z
           - run: |
               COMMIT="$(git rev-parse HEAD)"
-              security-review-ci scan-codebase . --save --skip-if-saved \
-                --commit "$COMMIT" || [ $? -eq 1 ]
-              security-review-ci scan-deps uv.lock --save --skip-if-saved --require-database \
-                --commit "$COMMIT" || [ $? -eq 1 ]
-              security-review-ci sarif -o security.sarif
               # CircleCI ne donne pas la branche cible : nommez-la
-              if [ -n "$CIRCLE_PULL_REQUEST" ]; then MODE="--base-branch main"; fi
-              security-review-ci gate --new-only --diff-aware $MODE
+              if [ -n "$CIRCLE_PULL_REQUEST" ]; then BASE="--base-branch main"; fi
+              security-review-ci scan-codebase . --save --skip-if-saved --with-base $BASE \
+                --commit "$COMMIT" || [ $? -eq 1 ]
+              security-review-ci scan-deps uv.lock --save --skip-if-saved --with-base $BASE \
+                --require-database --commit "$COMMIT" || [ $? -eq 1 ]
+              security-review-ci sarif -o security.sarif
+              security-review-ci gate --new-only --diff-aware $BASE
           - store_artifacts:
               path: security.sarif
     workflows:

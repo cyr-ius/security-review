@@ -27,7 +27,14 @@ from security_review.deps import advisories, depscan
 from security_review.engines.opengrep import OpenGrepBusyError
 from security_review.http_server import Role
 from security_review.reports import policies, services
-from security_review.storage.models import FindingCreate, ReviewType, ScannedFile, Severity
+from security_review.storage.database import session_scope
+from security_review.storage.models import (
+    FindingCreate,
+    ReviewType,
+    ScannedFile,
+    SecurityReport,
+    Severity,
+)
 from security_review.web_api import ci_routes
 
 URL = "http://127.0.0.1"
@@ -1985,6 +1992,113 @@ def import_advisory(tmp_path, severity="HIGH"):
     folder.mkdir()
     (folder / "adv.json").write_text(json.dumps(osv(severity=severity, fixed="2.20.0")))
     advisories.import_advisories(folder)
+
+
+def _saved_scans() -> list[tuple[str | None, str | None, str]]:
+    """Branch, commit and review type of the saved scans, oldest first."""
+    with session_scope() as session:
+        rows = session.exec(select(SecurityReport).order_by(SecurityReport.id)).all()
+        return [
+            (row.branch, row.commit_sha, str(row.review_type)) for row in rows if row.commit_sha
+        ]
+
+
+@pytest.mark.parametrize("pull_request", [False, True])
+def test_with_base_makes_the_first_gate_of_a_project_pass(
+    controller, ci_token, monkeypatch, capsys, tmp_path, pull_request
+):
+    """The first job of a project has no scan to compare with: --with-base saves it (on the
+    target branch for a pull request, before the scan of HEAD) from a clean checkout, so that
+    the gate judges the change instead of blocking, and only once."""
+    for name in (*ci_client.BRANCH_VARIABLES, *ci_client.BASE_BRANCH_VARIABLES):
+        monkeypatch.delenv(name, raising=False)
+    import_advisory(tmp_path)
+    root = tmp_path / "repo"
+    root.mkdir()
+
+    def commit(message: str) -> str:
+        git(root, "add", ".")
+        git(
+            root,
+            "-c",
+            "user.name=T",
+            "-c",
+            "user.email=t@example.invalid",
+            "commit",
+            "-qm",
+            message,
+        )
+        return ci_client._git_output(root, "rev-parse", "HEAD").strip()
+
+    git(root, "init", "-q", "-b", "main")
+    (root / "old.py").write_text("subprocess.run(cmd, shell=True)\n", encoding="utf-8")
+    (root / "requirements.txt").write_text("requests==2.19.0\n", encoding="utf-8")
+    hook = root / ".git" / "hooks" / "post-checkout"
+    hook.parent.mkdir(exist_ok=True)
+    hook.write_text(f"#!/bin/sh\ntouch {tmp_path / 'hook-ran'}\n", encoding="utf-8")
+    hook.chmod(0o755)
+    base = commit("backlog")
+    if pull_request:
+        git(root, "branch", "feature")
+        git(root, "symbolic-ref", "HEAD", "refs/heads/feature")
+    (root / "new.py").write_text("print('ok')\n", encoding="utf-8")
+    head = commit("change")
+    monkeypatch.chdir(root)
+    branch, target = ("feature", ["--base-branch", "main"]) if pull_request else ("main", [])
+    saved = ["--project", "shop-api", "--save", "--skip-if-saved", "--with-base", *target]
+    saved += ["--commit", head]
+    gate = ["gate", "--project", "shop-api", "--new-only", "--diff-aware", *target]
+
+    for _ in range(2):  # the second run is a job run again
+        assert run(controller, monkeypatch, ["scan-codebase", ".", *saved], ci_token) in (0, 1)
+        deps = ["scan-deps", "requirements.txt", *saved]
+        assert run(controller, monkeypatch, deps, ci_token) in (0, 1)
+        capsys.readouterr()
+        assert run(controller, monkeypatch, gate, ci_token) == 0, capsys.readouterr()
+        result = json.loads(capsys.readouterr().out)
+        assert (result["base_commit"], result["new_findings"]) == (base, 0)
+        assert result["existing_findings"] >= 2  # the code and the dependency of the backlog
+        assert _saved_scans() == [
+            ("main", base, "scan-codebase"),
+            (branch, head, "scan-codebase"),
+            ("main", base, "dependency-scan"),
+            (branch, head, "dependency-scan"),
+        ]
+    worktrees = ci_client._git_output(root, "worktree", "list", "--porcelain")
+    assert worktrees.count("worktree ") == 1
+    assert not (tmp_path / "hook-ran").exists()
+
+
+def test_with_base_keeps_head_the_latest_scan_and_needs_a_saved_commit(
+    controller, ci_token, monkeypatch, capsys, tmp_path
+):
+    """A base saved after HEAD would reopen its fixed findings: HEAD is then scanned again. A
+    base scanned with other exclusions is scanned again too, and a first commit has no base."""
+    for name in (*ci_client.BRANCH_VARIABLES, *ci_client.BASE_BRANCH_VARIABLES):
+        monkeypatch.delenv(name, raising=False)
+    identity = ["-c", "user.name=T", "-c", "user.email=t@example.invalid"]
+    git(tmp_path, "init", "-q", "-b", "main")
+    (tmp_path / "app.py").write_text("print('ok')\n", encoding="utf-8")
+    git(tmp_path, "add", "app.py")
+    git(tmp_path, *identity, "commit", "-qm", "first")
+    monkeypatch.chdir(tmp_path)
+
+    def scan(*options: str) -> int:
+        commit = ci_client._git_output(tmp_path, "rev-parse", "HEAD").strip()
+        argv = ["scan-codebase", ".", "--project", "shop-api", "--commit", commit, *options]
+        return run(controller, monkeypatch, argv, ci_token)
+
+    assert scan("--save", "--with-base") == 0
+    assert "no base to scan" in capsys.readouterr().err
+    git(tmp_path, *identity, "commit", "-q", "--allow-empty", "-m", "second")
+    first, second = ci_client._git_output(tmp_path, "rev-list", "--reverse", "HEAD").split()
+    assert scan("--save", "--skip-if-saved") == 0
+    assert scan("--save", "--skip-if-saved", "--with-base") == 0
+    assert [commit for _, commit, _ in _saved_scans()] == [first, second]
+
+    assert scan("--save", "--skip-if-saved", "--with-base", "--exclude", "docs/") == 0
+    assert [commit for _, commit, _ in _saved_scans()] == [first, second, first, second]
+    assert scan("--with-base") == 2
 
 
 def test_scan_deps_blocks_on_a_vulnerability(controller, ci_token, monkeypatch, capsys, tmp_path):

@@ -207,7 +207,8 @@ security-review-ci scan-deps package-lock.json requirements.txt \
   ajoutée, nouvelle version), en comparant les scans enregistrés des deux commits. Un rapport
   enregistré garde la version résolue de chaque composant pour cette comparaison
   (`SECREVIEW_MAX_DEPENDENCY_INVENTORY`) ; `--skip-if-saved` ne rescanne pas un commit déjà
-  enregistré sur la branche.
+  enregistré sur la branche, et `--with-base` enregistre d'abord le scan avec lequel la gate compare
+  ([s'il manque](../../advanced/architecture/ci.md#premiere-execution-et-base-manquante)).
 - Avec `--save`, l'utilisateur d'un jeton `ci` personnel est l'auteur du rapport, sinon
   `--author` enregistre le nom d'utilisateur du développeur avec lui (voir
   [auteur d'un rapport](../../reference/prompts-tools.md#auteur-dun-rapport)), `--repository`,
