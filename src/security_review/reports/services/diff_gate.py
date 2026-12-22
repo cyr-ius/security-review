@@ -42,10 +42,10 @@ def _snapshot_report(
     ).first()
 
 
-def _scan_summary(report: SecurityReport) -> dict[str, Any] | None:
+def _scan_summary(scan_summary: str | None) -> dict[str, Any] | None:
     """The file counts of a scan report, None when absent or malformed."""
     try:
-        summary = json.loads(report.scan_summary or "{}")
+        summary = json.loads(scan_summary or "{}")
     except TypeError, ValueError:
         return None
     if not isinstance(summary, dict) or not isinstance(summary.get("files"), int):
@@ -80,8 +80,9 @@ def find_base_snapshot(
         raise ValueError(f"At most {MAX_BASE_CANDIDATES} base candidates are accepted")
     commits = [commit.lower() for commit in candidates]
     with session_scope() as session:
-        reports = session.exec(
-            select(SecurityReport).where(
+        # Two columns only: a report row holds the (large) list of its scanned files
+        rows = session.exec(
+            select(SecurityReport.commit_sha, SecurityReport.scan_summary).where(
                 SecurityReport.project == project,
                 SecurityReport.branch == base_branch,
                 col(SecurityReport.commit_sha).in_(commits),
@@ -89,9 +90,9 @@ def find_base_snapshot(
             )
         ).all()
         scanned = {
-            report.commit_sha
-            for report in reports
-            if (summary := _scan_summary(report)) is not None and summary["files"] > 0
+            commit_sha
+            for commit_sha, scan_summary in rows
+            if (summary := _scan_summary(scan_summary)) is not None and summary["files"] > 0
         }
         for commit in commits:
             if commit in scanned:
@@ -127,7 +128,7 @@ def evaluate_diff_aware_gate(
                 return None, None, [], False
             report_id = report.id
             report_created_at = report.created_at
-            summary = _scan_summary(report)
+            summary = _scan_summary(report.scan_summary)
             complete = summary is not None and summary["files"] > 0
             if complete and summary.get("skipped", 0):
                 # A file the scan skipped hides only its own findings: the snapshot is still
