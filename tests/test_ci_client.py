@@ -85,8 +85,10 @@ def run(client: TestClient, monkeypatch, argv: list[str], token: str | None) -> 
     return ci_client.main([*argv, "--url", URL], fetch=fetch_from(client))
 
 
-def test_branch_mode_uses_first_parent_and_requests_overall_gate(monkeypatch):
-    """Standalone branch mode compares HEAD to HEAD^ and asks the Controller for both scopes."""
+@pytest.mark.parametrize("overall", [False, True])
+def test_branch_mode_uses_first_parent_and_requests_overall_gate(monkeypatch, overall):
+    """Standalone branch mode compares HEAD to HEAD^; Overall Code is asked only with --overall,
+    so that existing findings do not block every push by default."""
     import json
 
     monkeypatch.setenv(ci_client.TOKEN_VARIABLE, "test-token")
@@ -113,6 +115,7 @@ def test_branch_mode_uses_first_parent_and_requests_overall_gate(monkeypatch):
             "--new-only",
             "--diff-aware",
             "--branch-mode",
+            *(["--overall"] if overall else []),
             "--url",
             URL,
         ],
@@ -124,7 +127,7 @@ def test_branch_mode_uses_first_parent_and_requests_overall_gate(monkeypatch):
     assert observed["payload"]["base_branch"] == "main"
     assert observed["payload"]["base_commit"] == "a" * 40
     assert observed["payload"]["head_commit"] == "b" * 40
-    assert observed["payload"]["overall"] is True
+    assert observed["payload"]["overall"] is overall
 
 
 def test_print_verdict_includes_overall_code_violations(capsys):

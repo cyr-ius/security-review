@@ -1249,8 +1249,14 @@ def _parser() -> argparse.ArgumentParser:
     gate.add_argument(
         "--branch-mode",
         action="store_true",
-        help="evaluate New Code since the previous commit and Overall Code on a standalone branch "
+        help="evaluate New Code since the previous commit on a standalone branch "
         "(requires --new-only --diff-aware and a complete saved scan of the previous commit)",
+    )
+    gate.add_argument(
+        "--overall",
+        action="store_true",
+        help="with --diff-aware, also fail on the open findings of the whole head snapshot "
+        "(Overall Code), existing ones included",
     )
     exporter = commands.add_parser(
         "sarif", parents=[common], help="download the findings as a SARIF 2.1.0 log"
@@ -1770,6 +1776,8 @@ def main(argv: list[str] | None = None, fetch: Fetch | None = None) -> int:
                 raise ValueError("--branch-mode needs --diff-aware")
             if args.branch_mode and not args.new_only:
                 raise ValueError("--branch-mode needs --new-only")
+            if args.overall and not args.diff_aware:
+                raise ValueError("--overall needs --diff-aware")
             if args.diff_aware:
                 if args.require_review or args.review_branch or args.review_commits:
                     raise ValueError("--diff-aware cannot be combined with --require-review")
@@ -1804,7 +1812,7 @@ def main(argv: list[str] | None = None, fetch: Fetch | None = None) -> int:
                     "head_commit": head_commit,
                     "changed_ranges": changed_ranges,
                     "fail_on": args.fail_on,
-                    "overall": bool(args.branch_mode),
+                    "overall": args.overall,
                 }
                 params = {}
             else:

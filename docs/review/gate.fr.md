@@ -134,14 +134,14 @@ Voir aussi [Analyse du code complet](analysis/scan-codebase.md) et
 Pour une branche autonome (hors pull request), utilisez
 `gate --new-only --diff-aware --branch-mode`. Le commit précédent (`HEAD^`) sert de référence
 New Code et doit disposer d'un snapshot `scan-codebase` complet enregistré sur la même branche.
-La tête actuelle doit également disposer d'un snapshot complet. La gate évalue deux périmètres
-indépendants et combine leurs verdicts :
+La tête actuelle doit également disposer d'un snapshot complet. La gate évalue **New Code** : les
+findings introduits depuis le commit précédent, avec la même classification prudente que pour les
+pull requests.
 
-- **New Code** : les findings introduits depuis le commit précédent, avec la même classification
-  prudente que pour les pull requests.
-- **Overall Code** : tous les findings ouverts du snapshot courant, y compris les findings existants.
-
-La gate de branche ne passe que si les deux périmètres passent. Par défaut, cette première
+Ajoutez `--overall` (avec `--diff-aware`, en mode branche ou non) pour évaluer aussi **Overall
+Code** : tous les findings ouverts du snapshot de tête, y compris les findings existants. La gate
+ne passe alors que si les deux périmètres passent. L'option est désactivée par défaut, pour que
+l'existant ne bloque pas chaque push. Par défaut, cette première
 version utilise le premier parent (`HEAD^`). Une branche de référence peut être fournie
 explicitement avec `--base-branch main`. Les périodes New Code configurées en jours ne sont pas
 encore prises en charge. L'absence du snapshot
