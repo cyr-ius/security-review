@@ -102,6 +102,9 @@ when it is available.
 
 ### Starting the review
 
+When the review answers a [request](../../usage/projects.md#full-codebase-review), run it on the
+[default branch](../../usage/projects.md#default-branch) of the project, up to date with its remote.
+
 In the host, start the `codebase-review` prompt, either:
 
 - **with the results of the automatic scan** in `scan_results` (the JSON of

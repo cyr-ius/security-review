@@ -70,6 +70,7 @@ from .findings import (  # noqa: F401
     CodebaseReviewState,
     CodebaseReviewUpdate,
     CweCount,
+    DefaultBranchUpdate,
     FindingBulkStatusUpdate,
     FindingCommentCreate,
     FindingSeverityUpdate,

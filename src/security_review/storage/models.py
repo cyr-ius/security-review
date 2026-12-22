@@ -893,6 +893,10 @@ class Project(SQLModel, table=True):
     # a person since this date (None: not asked), and every that many days (None: never)
     codebase_review_requested_at: datetime | None = Field(default=None)
     codebase_review_interval_days: int | None = Field(default=None)
+    # Default branch of the repository, the only one whose codebase reviews meet a request:
+    # reported by the MCP agent (request_project) unless a person pinned it in the web interface
+    default_branch: str | None = Field(default=None, max_length=MAX_BRANCH_CHARS)
+    default_branch_pinned: bool = Field(default=False)
     # Security policy that judges the gate of the project (see reports.policies); None: the
     # default policy, if any
     policy_id: int | None = Field(default=None, foreign_key="securitypolicy.id", index=True)

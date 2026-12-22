@@ -8,6 +8,7 @@ from pydantic import BaseModel, Field
 from ...reports import services
 from ...reports.codebase_review import MAX_INTERVAL_DAYS
 from ...storage.models import (
+    MAX_BRANCH_CHARS,
     MAX_COMMENT_CHARS,
     MAX_STATUS_REASON_CHARS,
     FindingPublic,
@@ -68,6 +69,10 @@ class CodebaseReviewState(BaseModel):
     (GET and PUT /projects/{project}/codebase-review)."""
 
     project: str
+    # Default branch of the repository, the only one whose codebase reviews count (None:
+    # unknown, any branch counts), and whether a person pinned it
+    default_branch: str | None = None
+    default_branch_pinned: bool = False
     # Asked by a person and not met yet by a codebase review
     requested: bool
     requested_at: str | None
@@ -87,6 +92,12 @@ class CodebaseReviewUpdate(BaseModel):
 
     requested: bool
     interval_days: int | None = Field(default=None, ge=1, le=MAX_INTERVAL_DAYS)
+
+
+class DefaultBranchUpdate(BaseModel):
+    """Pin the default branch of a project (None: unpin it, the MCP agent reports it again)."""
+
+    branch: str | None = Field(default=None, min_length=1, max_length=MAX_BRANCH_CHARS)
 
 
 class ProjectCreate(BaseModel):

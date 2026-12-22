@@ -51,6 +51,7 @@ from .deps import (
 from .schemas import (
     CodebaseReviewState,
     CodebaseReviewUpdate,
+    DefaultBranchUpdate,
     FindingBulkStatusUpdate,
     FindingCommentCreate,
     FindingSeverityUpdate,
@@ -335,6 +336,33 @@ async def set_project_codebase_review(
     except ValueError as exc:
         raise unprocessable(exc) from exc
     logger.info("Codebase review of project %s changed by %s", cleaned, identity.client)
+    return CodebaseReviewState.model_validate(state)
+
+
+@router.put("/projects/{project}/default-branch")
+async def set_project_default_branch(
+    request: Request,
+    project: Annotated[ProjectName, Path()],
+    body: DefaultBranchUpdate,
+    identity: Triager,
+) -> CodebaseReviewState:
+    """Pin the default branch of a project, the only branch whose codebase reviews meet a
+    request (``findings.triage`` on the project, logged-in web user only: the MCP agent reports
+    it with request_project but never pins it). ``branch`` null unpins it. A project outside
+    the scope of the caller is not found (404)."""
+    web_user_id(request)
+    cleaned = scoped_project(identity, project)
+    if not has_permission(identity, Permission.FINDINGS_TRIAGE, cleaned):
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Permission 'findings.triage' required")
+    try:
+        state = await run_in_threadpool(
+            access_control.set_default_branch, cleaned, body.branch, actor_of(identity)
+        )
+    except services.NotFoundError as exc:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Not found") from exc
+    except ValueError as exc:
+        raise unprocessable(exc) from exc
+    logger.info("Default branch of project %s changed by %s", cleaned, identity.client)
     return CodebaseReviewState.model_validate(state)
 
 

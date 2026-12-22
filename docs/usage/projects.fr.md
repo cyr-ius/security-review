@@ -148,10 +148,25 @@ les réglages. La page **Projets** affiche une icône d'horloge à côté du pro
 infobulle l'explique.
 
 Au début de sa revue suivante, `request_project` prévient l'agent (`save_security_report` aussi, pour un agent qui n'a pas appelé `request_project`), qui propose au développeur le
-prompt `codebase-review` une fois sa tâche terminée. Seule une revue complète passée par le
+prompt `codebase-review` une fois sa tâche terminée, sur la [branche par défaut](#branche-par-defaut). Seule une revue complète passée par le
 serveur Controller satisfait la demande : un rapport `codebase-review` lié (`review_group`) au
 scan de code de [`scan_codebase`](../review/analysis/scan-codebase.md), lancé après la demande (un rapport qui réutilise le `review_group` d'une revue plus ancienne ne compte pas). C'est un rappel : le
 [gate](../review/gate.md) n'en dépend pas.
+
+### Branche par défaut
+
+Un projet a une branche par défaut : celle de son dépôt, que l'agent MCP donne à
+`request_project` (et non la branche en cours de revue). Elle est enregistrée au premier appel sur
+un projet que le jeton atteint, puis mise à jour quand le dépôt la change ; tant que le projet est
+seulement demandé, rien n'est enregistré, et le premier appel après la validation l'enregistre. Une
+fois connue, seule une revue dont le scan de code (`scan_codebase`, ou
+`security-review-ci scan-codebase --branch`) porte sur cette branche satisfait la demande ; d'ici
+là, toute branche compte.
+
+La carte **Revue complète du code** affiche la branche et indique si l'agent l'a signalée ou si une
+personne l'a fixée. Avec `findings.triage` sur le projet, depuis une session de l'interface web
+uniquement, vous pouvez fixer une autre branche, que l'agent ne modifie alors plus, ou la libérer :
+la branche est gardée jusqu'à ce que l'agent en signale une autre.
 
 ## Points d'attention
 

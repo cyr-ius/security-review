@@ -8,19 +8,55 @@ the gate does not depend on it.
 Nothing clears a request: it is met as soon as a codebase review is saved after it. Only a
 review that went through the Controller server counts: a ``codebase-review`` report linked to
 a code scan of its review group (see SecurityReport.review_group), dated by that scan, so that
-an agent cannot meet a request with a report alone. This module imports nothing from the
-controller: the MCP server uses it.
+an agent cannot meet a request with a report alone. Once the default branch of the project is
+known (``Project.default_branch``), only a code scan of that branch counts: a review of a
+feature branch does not meet a request about the code that ships. This module imports nothing
+from the controller: the MCP server uses it.
 """
 
+import re
 from datetime import datetime, timedelta
 from typing import Any
 
+from sqlalchemy import or_
 from sqlmodel import Session, col, func, select
 
-from ..storage.models import Project, ReviewType, SecurityReport, as_utc, utcnow
+from ..storage.models import (
+    MAX_BRANCH_CHARS,
+    Project,
+    ReviewType,
+    SecurityReport,
+    as_utc,
+    utcnow,
+)
 
 # Longest interval between two codebase reviews, in days (ten years)
 MAX_INTERVAL_DAYS = 3650
+
+# Name of a default branch: the characters of a git branch name that no shell interprets and
+# that cannot break out of the text given to the agent (no space, quote nor newline)
+_BRANCH_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9._/-]*")
+
+
+def clean_default_branch(branch: str) -> str:
+    """The default branch ``branch`` stripped, a leading ``origin/`` removed.
+
+    Raises:
+        ValueError: Not a plain git branch name of at most MAX_BRANCH_CHARS characters.
+    """
+    cleaned = branch.strip().removeprefix("refs/remotes/").removeprefix("origin/")
+    if (
+        not cleaned
+        or len(cleaned) > MAX_BRANCH_CHARS
+        or not _BRANCH_NAME.fullmatch(cleaned)
+        or ".." in cleaned
+        or cleaned.endswith((".lock", "/", "."))
+    ):
+        raise ValueError(
+            f"Invalid default branch: a git branch name of 1 to {MAX_BRANCH_CHARS} characters "
+            "(letters, digits, '.', '_', '-', '/') was expected"
+        )
+    return cleaned
 
 
 def last_reviews(session: Session, projects: list[str] | None = None) -> dict[str, datetime]:
@@ -28,9 +64,15 @@ def last_reviews(session: Session, projects: list[str] | None = None) -> dict[st
     has one: a ``codebase-review`` report whose review group holds a code scan of the project.
 
     The date is that of the code scan, saved by the Controller server with a single-use ticket:
-    a new report that reuses the review group of an older review never makes it recent."""
+    a new report that reuses the review group of an older review never makes it recent. When
+    the default branch of the project is known, only a code scan of that branch counts."""
     scanned = (
-        select(SecurityReport.review_group, SecurityReport.project, SecurityReport.created_at)
+        select(
+            SecurityReport.review_group,
+            SecurityReport.project,
+            SecurityReport.branch,
+            SecurityReport.created_at,
+        )
         .where(
             SecurityReport.review_type == ReviewType.SCAN_CODEBASE,
             col(SecurityReport.review_group).is_not(None),
@@ -44,7 +86,14 @@ def last_reviews(session: Session, projects: list[str] | None = None) -> dict[st
             (scanned.c.review_group == SecurityReport.review_group)
             & (scanned.c.project == SecurityReport.project),
         )
-        .where(SecurityReport.review_type == ReviewType.CODEBASE_REVIEW)
+        .join(Project, col(Project.name) == SecurityReport.project, isouter=True)
+        .where(
+            SecurityReport.review_type == ReviewType.CODEBASE_REVIEW,
+            or_(
+                col(Project.default_branch).is_(None),
+                scanned.c.branch == Project.default_branch,
+            ),
+        )
         .group_by(SecurityReport.project)  # type: ignore[arg-type]
     )
     if projects is not None:
@@ -76,6 +125,8 @@ def review_state(
             reasons.append("interval")
     return {
         "project": row.name,
+        "default_branch": row.default_branch,
+        "default_branch_pinned": row.default_branch_pinned,
         "requested": pending,
         "requested_at": requested_at.isoformat() if pending and requested_at else None,
         "interval_days": interval,

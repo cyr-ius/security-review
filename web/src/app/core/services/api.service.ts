@@ -443,6 +443,15 @@ export class ApiService {
     );
   }
 
+  /** PUT /api/v1/projects/{project}/default-branch: pin the default branch of the repository,
+   * or unpin it with null (findings.triage on the project). */
+  setDefaultBranch(project: string, branch: string | null): Observable<CodebaseReviewState> {
+    return this.http.put<CodebaseReviewState>(
+      `${API_URL}/projects/${encodeURIComponent(project)}/default-branch`,
+      { branch },
+    );
+  }
+
   /** POST /api/v1/projects/{project}/rename: the project and its references (projects.delete). */
   renameProject(project: string, name: string): Observable<ProjectRenamed> {
     return this.http.post<ProjectRenamed>(

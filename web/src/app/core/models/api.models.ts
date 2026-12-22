@@ -408,6 +408,7 @@ export type AuditAction =
   | 'project.joined'
   | 'project.autojoin_changed'
   | 'project.codebase_review_changed'
+  | 'project.default_branch_changed'
   | 'policy.created'
   | 'policy.updated'
   | 'policy.deleted'
@@ -473,6 +474,7 @@ export const AUDIT_ACTIONS: readonly AuditAction[] = [
   'project.joined',
   'project.autojoin_changed',
   'project.codebase_review_changed',
+  'project.default_branch_changed',
   'policy.created',
   'policy.updated',
   'policy.deleted',
@@ -850,6 +852,11 @@ export interface ProjectSummary {
  * asked of the MCP agent. */
 export interface CodebaseReviewState {
   project: string;
+  /** Default branch of the repository, the only one whose codebase reviews meet a request
+   * (null: unknown, any branch counts). */
+  default_branch: string | null;
+  /** Pinned by a person; else the MCP agent reports it with request_project. */
+  default_branch_pinned: boolean;
   /** Asked by a person and not met yet by a codebase review. */
   requested: boolean;
   requested_at: string | null;

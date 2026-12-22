@@ -601,7 +601,8 @@ async def test_agent_tracking_counts_every_request_by_family(monkeypatch):
 async def test_request_project_tells_the_agent_when_a_codebase_review_is_due():
     """A codebase review asked by a person reaches the agent as a fixed reminder of
     request_project, never as a condition of the review, and of save_security_report, for an
-    agent that skipped request_project."""
+    agent that skipped request_project. The reminder names the default branch the agent
+    reported, the only one whose review meets the request; an unsafe branch name is refused."""
     services.save_report("shop-api", "Review", [])
     report = {"project": "shop-api", "summary": "Review", "findings": []}
     async with Client(mcp) as client:
@@ -610,16 +611,31 @@ async def test_request_project_tells_the_agent_when_a_codebase_review_is_due():
         )
         saved_before = json.loads(text_of(await client.call_tool("save_security_report", report)))
         access_control.set_codebase_review("shop-api", True, None, "user:alice")
-        after = json.loads(
+        unknown_branch = json.loads(
             text_of(await client.call_tool("request_project", {"project": "shop-api"}))
         )
+        after = json.loads(
+            text_of(
+                await client.call_tool(
+                    "request_project", {"project": "shop-api", "default_branch": "origin/main"}
+                )
+            )
+        )
         saved_after = json.loads(text_of(await client.call_tool("save_security_report", report)))
+        unsafe = await client.call_tool(
+            "request_project", {"project": "shop-api", "default_branch": "main; rm -rf /"}
+        )
 
     assert "codebase_review" not in before
     assert "codebase_review" not in saved_before
     assert after["status"] == "accessible"
     assert after["codebase_review"]["reasons"] == ["requested"]
     assert "codebase-review" in after["codebase_review"]["next_steps"]
+    # The default branch reported by the agent is recorded and named in the reminder
+    assert "symbolic-ref" in unknown_branch["codebase_review"]["next_steps"]
+    assert after["codebase_review"]["default_branch"] == "main"
+    assert "default branch `main`" in after["codebase_review"]["next_steps"]
+    assert unsafe.is_error and "default branch" in text_of(unsafe)
     # A report that is not a codebase review leaves the request pending
     assert saved_after["report_id"] > saved_before["report_id"]
     assert saved_after["codebase_review"]["reasons"] == ["requested"]

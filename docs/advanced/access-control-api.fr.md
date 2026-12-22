@@ -174,7 +174,8 @@ curl -X PUT -H "Authorization: Bearer $SESSION" -H "Content-Type: application/js
 
 `GET /api/v1/projects/{project}/codebase-review` donne la [revue complète du code](../usage/projects.md#revue-complete-du-code)
 demandée à l'agent MCP sur un projet que l'appelant lit : `requested`, `requested_at`,
-`interval_days`, `last_review_at`, `next_due_at`, `due` et `reasons` (`requested`, `interval`).
+`interval_days`, `last_review_at`, `next_due_at`, `due`, `reasons` (`requested`, `interval`),
+`default_branch` et `default_branch_pinned`.
 `PUT` sur la même route, avec `findings.triage` sur le projet et depuis une session de
 l'interface web uniquement, la demande (`requested`) et règle son intervalle (`interval_days`,
 de 1 à 3650, `null` sans revue périodique) ; `"requested": false` retire une demande en
@@ -186,6 +187,20 @@ revue est attendue. Chaque changement est écrit dans le journal d'audit
 curl -X PUT -H "Authorization: Bearer $SESSION" -H "Content-Type: application/json" \
   https://secreview.example.com/api/v1/projects/mobile-app/codebase-review \
   -d '{"requested": true, "interval_days": 90}'
+```
+
+`PUT /api/v1/projects/{project}/default-branch` fixe la
+[branche par défaut](../usage/projects.md#branche-par-defaut) d'un projet (`{"branch": "main"}`),
+que l'agent ne modifie alors plus ; `{"branch": null}` la libère, et la branche est gardée jusqu'à
+ce que l'agent en signale une autre. La route demande `findings.triage` sur le projet et une session
+de l'interface web (un jeton Bearer reçoit `403`). Un projet hors du périmètre de l'appelant donne
+`404`, un nom invalide `422`. Un changement est écrit dans le journal d'audit
+(`project.default_branch_changed`).
+
+```bash
+curl -X PUT -H "Authorization: Bearer $SESSION" -H "Content-Type: application/json" \
+  https://secreview.example.com/api/v1/projects/mobile-app/default-branch \
+  -d '{"branch": "main"}'
 ```
 
 ### Renommage d'un projet

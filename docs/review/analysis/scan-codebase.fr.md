@@ -106,6 +106,9 @@ lui quand il est disponible.
 
 ### Lancer la revue
 
+Quand la revue répond à une [demande](../../usage/projects.md#revue-complete-du-code), lancez-la sur
+la [branche par défaut](../../usage/projects.md#branche-par-defaut) du projet, à jour avec son remote.
+
 Dans l'hôte, lancez le prompt `codebase-review`, avec au choix :
 
 - **les résultats du scan automatique** dans `scan_results` (le JSON de

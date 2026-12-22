@@ -141,10 +141,24 @@ latest full review, the next periodic one and a flag while a request is pending;
 a review is due and to change the settings. The **Projects** page shows a clock icon next to the project; its tooltip explains it.
 
 At the start of its next review, `request_project` tells the agent (and so does `save_security_report`, for an agent that skipped `request_project`), which offers the developer
-the `codebase-review` prompt once its task is done. Only a full review that went through the
+the `codebase-review` prompt once its task is done, on the [default branch](#default-branch). Only a full review that went through the
 Controller server meets the request: a `codebase-review` report linked (`review_group`) to the
 code scan of [`scan_codebase`](../review/analysis/scan-codebase.md), run after the request (a report that reuses the `review_group` of an older review does not count). It is a reminder: the
 [gate](../review/gate.md) does not depend on it.
+
+### Default branch
+
+A project has a default branch: the one of its repository, which the MCP agent gives to
+`request_project` (not the branch under review). It is recorded at the first call on a project the
+token reaches, then updated when the repository changes it; while the project is only requested,
+nothing is recorded, and the first call after the approval records it. Once it is known, only a
+review whose code scan (`scan_codebase`, or `security-review-ci scan-codebase --branch`) is on that
+branch meets the request; until then, any branch counts.
+
+The **Full codebase review** card shows the branch and whether the agent reported it or a person
+pinned it. With `findings.triage` on the project, from a session of the web interface only, you can
+pin another branch, which the agent then never changes, or unpin it: the branch is kept until the
+agent reports another one.
 
 ## Points to watch
 
