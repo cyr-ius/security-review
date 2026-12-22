@@ -316,6 +316,39 @@ def test_old_new_code_evaluations_are_pruned_and_stored_diffs_bounded(monkeypatc
     assert (len(stored["changed_ranges"]), stored["changed_ranges_total"]) == (2, 5)
 
 
+def test_new_code_response_drops_undeclared_fields():
+    """The response model filters what the stored result holds beyond the declared fields."""
+    from security_review.web_api.schemas import NewCodeEvaluationPublic
+
+    public = NewCodeEvaluationPublic.model_validate(
+        {
+            "id": 1,
+            "created_at": "2026-12-22T10:00:00Z",
+            "project": "shop-api",
+            "branch": "main",
+            "base_branch": "main",
+            "base_commit": "a" * 40,
+            "head_commit": "b" * 40,
+            "base_report_id": None,
+            "head_report_id": None,
+            "base_complete": True,
+            "head_complete": True,
+            "fail_on": "high",
+            "policy": None,
+            "passed": True,
+            "blocking_findings": 0,
+            "new_findings": 0,
+            "existing_findings": 0,
+            "indeterminate_findings": 0,
+            "violations": [],
+            "classifications": [],
+            "internal": "not for the API",
+        }
+    )
+
+    assert "internal" not in public.model_dump()
+
+
 def test_new_code_evaluation_lookup_does_not_cross_branch_or_commit():
     result = {
         "project": "shop-api",

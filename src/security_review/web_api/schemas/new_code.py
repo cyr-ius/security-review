@@ -3,7 +3,7 @@
 from datetime import datetime
 from typing import Annotated, Any
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, ValidationInfo, field_validator
 
 from ...storage.models import MAX_BRANCH_CHARS, Severity
 
@@ -37,7 +37,8 @@ class ChangedRangeInput(BaseModel):
 
     @field_validator("end_line")
     @classmethod
-    def validate_head_range(cls, value: int | None, info):
+    def validate_head_range(cls, value: int | None, info: ValidationInfo) -> int | None:
+        """Require both ends of the head range, in order."""
         start = info.data.get("start_line")
         if (start is None) != (value is None) or (
             start is not None and value is not None and value < start
@@ -47,7 +48,8 @@ class ChangedRangeInput(BaseModel):
 
     @field_validator("old_end_line")
     @classmethod
-    def validate_old_range(cls, value: int | None, info):
+    def validate_old_range(cls, value: int | None, info: ValidationInfo) -> int | None:
+        """Require both ends of the base range, in order."""
         start = info.data.get("old_start_line")
         if (start is None) != (value is None) or (
             start is not None and value is not None and value < start
@@ -90,10 +92,21 @@ class DiffAwareBaseResult(BaseModel):
     report_id: int | None
 
 
-class DiffAwareGateResult(BaseModel):
-    """Classification counts and gate verdict for a pull request."""
+class NewCodeClassification(BaseModel):
+    """How one open head finding relates to the base snapshot, and why."""
 
-    model_config = ConfigDict(extra="allow")
+    finding_id: int | None
+    fingerprint: str | None
+    classification: str
+    method: str
+    reason: str
+    file_path: str | None
+    line_start: int | None
+    analysis_evidence: dict[str, Any] | None
+
+
+class DiffAwareGateResult(BaseModel):
+    """Classification counts and gate verdict for a pull request (undeclared fields dropped)."""
 
     project: str
     branch: str
@@ -118,9 +131,9 @@ class DiffAwareGateResult(BaseModel):
     existing_findings: int
     indeterminate_findings: int
     violations: list[dict[str, Any]]
-    changed_ranges: list[dict[str, Any]] = Field(default_factory=list)
+    changed_ranges: list[ChangedRangeInput] = Field(default_factory=list)
     changed_ranges_total: int | None = None
-    classifications: list[dict[str, Any]]
+    classifications: list[NewCodeClassification]
 
 
 class NewCodeEvaluationPublic(DiffAwareGateResult):
