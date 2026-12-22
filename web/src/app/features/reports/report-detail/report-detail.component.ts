@@ -12,7 +12,7 @@ import {
 } from '@angular/core';
 import { rxResource, toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink } from '@angular/router';
-import { firstValueFrom, of } from 'rxjs';
+import { catchError, firstValueFrom, of, throwError } from 'rxjs';
 import {
   CHECKLIST_OUTCOME_META,
   REVIEW_TYPE_META,
@@ -98,18 +98,23 @@ export class ReportDetailComponent {
     },
     stream: ({ params }) =>
       params.project && params.branch && params.headCommit
-        ? this.api.newCodeEvaluation(params.project, params.branch, params.headCommit)
+        ? this.api.newCodeEvaluation(params.project, params.branch, params.headCommit).pipe(
+            // No saved New Code evaluation exists yet for this branch and commit.
+            catchError((error: HttpErrorResponse) =>
+              error.status === 404 ? of(null) : throwError(() => error),
+            ),
+          )
         : of(null),
   });
 
+  /** The optional endpoint may be unavailable or fail; neither case should break report filters. */
+  readonly newCodeData = computed(() =>
+    this.newCodeEvaluation.hasValue() ? this.newCodeEvaluation.value() : null,
+  );
+
   readonly newCodeClassifications = computed(
     () =>
-      new Map(
-        (this.newCodeEvaluation.value()?.classifications ?? []).map((item) => [
-          item.finding_id,
-          item,
-        ]),
-      ),
+      new Map((this.newCodeData()?.classifications ?? []).map((item) => [item.finding_id, item])),
   );
   readonly newCodeFilter = signal<NewCodeClassification[]>([]);
 
@@ -186,7 +191,7 @@ export class ReportDetailComponent {
         label: this.i18n.translate(STATUS_FILTER_META[status].label),
       })),
     },
-    ...(this.newCodeEvaluation.value()
+    ...(this.newCodeData()
       ? [
           {
             key: 'newCode',
