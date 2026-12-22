@@ -624,11 +624,21 @@ def list_checklists() -> dict[str, int]:
 @mcp.tool(annotations=READ_ONLY)
 @_tool_errors
 def get_review_checklist(
-    domain: Annotated[str, Field(description="A domain from list_checklists")],
+    domain: Annotated[
+        str,
+        Field(
+            description="A domain from list_checklists, or a scan language such as "
+            "'typescript' (gives the checklists of that language)",
+            max_length=31,
+        ),
+    ],
 ) -> str:
     """Return the security checklist of a domain, in Markdown, with the report language and the
-    findings to fix."""
-    checklist = registry.render_checklist_markdown(domain)
+    findings to fix. A scan language that is not a domain gives the checklists of its domains
+    (``typescript``: ``angular`` and ``node``)."""
+    checklist = "\n\n".join(
+        registry.render_checklist_markdown(d) for d in prompts.checklist_domains_of(domain)
+    )
     language_block = prompts.report_language_block(app_settings.report_language())
     fix_block = prompts.fix_severity_block(policies.configured_fix_severity())
     return "\n\n".join(x for x in (checklist, language_block, fix_block) if x)

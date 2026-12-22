@@ -206,6 +206,19 @@ def _language_domains(languages: str) -> list[str]:
     return [d for lang in _known_languages(languages) for d in LANGUAGE_DOMAINS.get(lang, ())]
 
 
+def checklist_domains_of(domain: str) -> list[str]:
+    """Return the checklist domains to render for ``domain``: itself when it is a checklist
+    domain, else those of a scan language or alias (``typescript`` gives ``angular`` and
+    ``node``), else itself so that the registry refuses it."""
+    key = domain.strip().lower()
+    available = checklist_domains()
+    if key not in available:
+        known = [d for d in _language_domains(key) if d in available]
+        if known:
+            return known
+    return [key]
+
+
 def _checklists(domains: list[str]) -> str:
     """Render the checklists of the domains, then the ones of every review (all languages,
     company), then name the other available checklists (other languages, internal domains) so
