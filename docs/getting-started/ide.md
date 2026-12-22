@@ -145,7 +145,8 @@ The agent does the review and saves the report.
 | Review of the whole codebase | `codebase-review` | Command palette > **Security Review: Review the whole codebase (agent)**, after a confirmation | **Tools > Security Review > Review the Whole Codebase (Agent)**, after a confirmation |
 
 In VS Code, a click on the status bar opens a menu with these reviews, **Report of the findings**
-and **Refresh findings**.
+and **Refresh findings**. When you are not signed in, or when the token was refused, it only offers
+**Sign in** and **Set token**; without a valid **Controller server URL**, it only opens that setting.
 The request only holds the name of the prompt, the project, the paths of the files (refused if
 they hold a backtick, a quote, a newline or `..`) and the lines of the selection: never the
 content of a file, which the agent reads itself. A review of the whole codebase scans and reads
@@ -173,7 +174,7 @@ review once per session. It is read with the OAuth sign-in only.
   findings of its base branch, the text names both (`secreview: 3 ✓ feat/x ← dev`) and the tooltip
   gives the number of inherited findings, those probably fixed on the branch and those of other
   branches not shown;
-  `review due` when a full codebase review is due. A click opens the menu of the reviews in VS Code,
+  `review due` when a full codebase review is due. A click opens the menu of the reviews (or the sign-in) in VS Code,
   refreshes in IntelliJ. `secreview: !` means the last
   refresh failed, `secreview: not started` that the language server could not start.
   With `security-review-ci` 14.5.0 or later, the text separates the code findings from the

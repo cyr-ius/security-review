@@ -565,6 +565,7 @@ def test_refused_token_is_reported_without_leaking_it(tmp_path):
     session.start()
     status = session.sent("secreview/status")[-1]
     assert "401" in status["error"] and status["gate"] is None
+    assert status["authenticated"] is False  # the editor offers the sign-in
     session.send("secreview/findings", {}, 9)
     (reply,) = [m for m in parse(session.out.getvalue()) if m.get("id") == 9]
     assert reply["result"] == {"findings": [], "error": status["error"]}  # not "no finding"

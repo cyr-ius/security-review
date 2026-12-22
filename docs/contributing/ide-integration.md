@@ -268,7 +268,7 @@ The wrapper compares this version with its minimum version.
 it was chosen (`auto`: git history or default branch, `setting`: `fallbackBranch`).
 `inheritedFindings` counts the diagnostics of the reports of another branch than the current one
 (not those without a branch), `fixedOnBranch` those of them carrying `fixed_on_branch_at`.
-`hiddenFindings` counts the open findings of other branches left out by the branch filter (`other_branches` of `ide/findings`); it is `null` with the `ci` token (SARIF route) or an older Controller server. `gate` is `null` when it could not be read; `error` is a short message, without a token or a
+`hiddenFindings` counts the open findings of other branches left out by the branch filter (`other_branches` of `ide/findings`); it is `null` with the `ci` token (SARIF route) or an older Controller server. `authenticated` is `false` without a token or when the Controller server refused it (401): VS Code then only offers the sign-in in its menu. `gate` is `null` when it could not be read; `error` is a short message, without a token or a
 URL with credentials. The wrapper shows it in the status bar. `codebaseReview` tells whether a
 [review of the whole repository](../usage/projects.md#full-codebase-review) is due (`reasons`:
 `requested` and/or `interval`); it is read with the OAuth token only, and is `null` otherwise or

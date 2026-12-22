@@ -272,7 +272,7 @@ L'enveloppe compare cette version à sa version minimale.
 `setting` : `fallbackBranch`). `inheritedFindings` compte les diagnostics des rapports d'une autre
 branche que la branche courante (pas ceux sans branche), `fixedOnBranch` ceux d'entre eux qui
 portent `fixed_on_branch_at`.
-`hiddenFindings` compte les findings ouverts des autres branches écartés par le filtre de branche (`other_branches` de `ide/findings`) ; il vaut `null` avec le jeton `ci` (route SARIF) ou un serveur Controller plus ancien. `gate` vaut `null` quand il n'a pas pu être lu ; `error` est un message court, sans jeton ni
+`hiddenFindings` compte les findings ouverts des autres branches écartés par le filtre de branche (`other_branches` de `ide/findings`) ; il vaut `null` avec le jeton `ci` (route SARIF) ou un serveur Controller plus ancien. `authenticated` vaut `false` sans jeton ou quand le serveur Controller l'a refusé (401) : VS Code ne propose alors que la connexion dans son menu. `gate` vaut `null` quand il n'a pas pu être lu ; `error` est un message court, sans jeton ni
 URL avec identifiants. L'enveloppe l'affiche dans la barre d'état. `codebaseReview` indique si
 une [revue de tout le dépôt](../usage/projects.md#revue-complete-du-code) est due (`reasons` :
 `requested` et/ou `interval`) ; il n'est lu qu'avec le jeton OAuth, et vaut `null` sinon ou s'il

@@ -150,7 +150,8 @@ presse-papiers). L'agent fait la revue et enregistre le rapport.
 | Revue de tout le code | `codebase-review` | Palette de commandes > **Security Review: Review the whole codebase (agent)**, après confirmation | **Tools > Security Review > Review the Whole Codebase (Agent)**, après confirmation |
 
 Dans VS Code, un clic sur la barre d'état ouvre un menu avec ces revues, **Report of the findings**
-et **Refresh findings**.
+et **Refresh findings**. Si vous n'êtes pas connecté, ou si le jeton a été refusé, il ne propose
+que **Sign in** et **Set token** ; sans **Controller server URL** valide, il ouvre seulement ce réglage.
 La demande ne contient que le nom du prompt, le projet, les chemins des fichiers (refusés s'ils
 contiennent un accent grave, un guillemet, un saut de ligne ou `..`) et les lignes de la
 sélection : jamais le contenu d'un fichier, que l'agent lit lui-même. Une revue de tout le code
@@ -178,7 +179,7 @@ notification propose la revue une fois par session. Elle n'est lue qu'avec la co
   findings de sa branche de base, le texte nomme les deux (`secreview: 3 ✓ feat/x ← dev`) et
   l'infobulle donne le nombre de findings hérités, de ceux probablement corrigés sur la branche et
   de ceux des autres branches non affichés ;
-  `review due` quand une revue complète du code est due. Un clic ouvre le menu des revues dans
+  `review due` quand une revue complète du code est due. Un clic ouvre le menu des revues (ou la connexion) dans
   VS Code, rafraîchit dans IntelliJ. `secreview: !` indique
   que le dernier rafraîchissement a échoué, `secreview: not started` que le serveur de langage n'a
   pas pu démarrer. Avec `security-review-ci` 14.5.0 ou plus récent, le texte sépare les findings du

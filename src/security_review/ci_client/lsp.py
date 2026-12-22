@@ -858,6 +858,8 @@ class LspServer:
             status["fixedOnBranch"] = counts["fixed"]
             status["summary"] = self._list(log, project, branch, shown, base)
         except RequestError as exc:
+            if exc.status == 401:
+                status["authenticated"] = False  # token refused: the editor offers the sign-in
             if ide and exc.status == 404:
                 # No such project, or one the account does not read: say which name was used,
                 # since it often comes from the repository name and differs from the reports'
