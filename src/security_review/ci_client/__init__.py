@@ -1253,6 +1253,11 @@ def _parser() -> argparse.ArgumentParser:
         "(requires --new-only --diff-aware and a complete saved scan of the previous commit)",
     )
     gate.add_argument(
+        "--base-commit",
+        help="with --branch-mode, compare with this commit instead of the previous one (a "
+        "pre-push hook gives the commit the remote already has); needs a complete saved scan",
+    )
+    gate.add_argument(
         "--overall",
         action="store_true",
         help="with --diff-aware, also fail on the open findings of the whole head snapshot "
@@ -1778,6 +1783,11 @@ def main(argv: list[str] | None = None, fetch: Fetch | None = None) -> int:
                 raise ValueError("--branch-mode needs --new-only")
             if args.overall and not args.diff_aware:
                 raise ValueError("--overall needs --diff-aware")
+            if args.base_commit is not None:
+                if not args.branch_mode or args.base_branch:
+                    raise ValueError("--base-commit needs --branch-mode, without --base-branch")
+                if not re.fullmatch(r"[0-9a-fA-F]{40,64}", args.base_commit):
+                    raise ValueError("--base-commit must be a full commit SHA")
             if args.diff_aware:
                 if args.require_review or args.review_branch or args.review_commits:
                     raise ValueError("--diff-aware cannot be combined with --require-review")
@@ -1794,7 +1804,9 @@ def main(argv: list[str] | None = None, fetch: Fetch | None = None) -> int:
                                 "variables; give --base-branch or run on a standalone branch"
                             )
                         branch = str(branches["branch"])
-                        base_commit, head_commit, changed_ranges = diff_aware_context("HEAD^")
+                        base_commit, head_commit, changed_ranges = diff_aware_context(
+                            args.base_commit or "HEAD^"
+                        )
                         base_branch = branch
                 else:
                     if not branches.get("base_branch"):

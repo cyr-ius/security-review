@@ -143,7 +143,9 @@ Code** : tous les findings ouverts du snapshot de tête, y compris les findings 
 ne passe alors que si les deux périmètres passent. L'option est désactivée par défaut, pour que
 l'existant ne bloque pas chaque push. Par défaut, cette première
 version utilise le premier parent (`HEAD^`). Une branche de référence peut être fournie
-explicitement avec `--base-branch main`. Les périodes New Code configurées en jours ne sont pas
+explicitement avec `--base-branch main`, ou un commit de la même branche avec
+`--base-commit SHA` (un hook pre-push donne le commit que le remote a déjà : tous les commits
+poussés sont alors du New Code). Les périodes New Code configurées en jours ne sont pas
 encore prises en charge. L'absence du snapshot
 de référence bloque la gate.
 

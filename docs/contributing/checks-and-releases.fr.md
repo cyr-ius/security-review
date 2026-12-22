@@ -18,6 +18,13 @@ dans `web/` avant le premier commit. La CI vérifie les mêmes fichiers (`lint.y
 `.prettierrc` fixe la largeur à 100 colonnes, comme ruff ; les fichiers de verrouillage sont
 listés dans `.prettierignore`.
 
+`prek install` installe aussi un hook **pre-push**, `scripts/secreview-gate.sh` : il enregistre
+un `scan-codebase` du commit que le remote a déjà et du `HEAD` poussé (lus dans `.env` :
+`SECREVIEW_CONTROLLER_URL` et un jeton `ci` dans `SECREVIEW_CI_TOKEN`), puis lance la
+[gate diff-aware](../review/gate.md#classification-par-preuves-de-taint-inter-fichiers) en mode
+branche avec `--base-commit` : tous les commits poussés sont du New Code, pas seulement le
+dernier. Pour la sauter une fois : `SKIP=secreview-gate git push`.
+
 ### Vérifications selon les fichiers modifiés
 
 Lancez uniquement les vérifications des zones touchées par le changement (`git diff --stat`) ;

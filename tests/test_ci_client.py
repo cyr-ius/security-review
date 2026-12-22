@@ -130,6 +130,28 @@ def test_branch_mode_uses_first_parent_and_requests_overall_gate(monkeypatch, ov
     assert observed["payload"]["overall"] is overall
 
 
+def test_branch_mode_compares_with_the_given_base_commit(monkeypatch):
+    """A pre-push hook passes the commit the remote already has: every pushed commit is then
+    New Code, not only the last one."""
+    monkeypatch.setenv(ci_client.TOKEN_VARIABLE, "test-token")
+    references = []
+
+    def context(reference: str):
+        references.append(reference)
+        return "c" * 40, "d" * 40, []
+
+    monkeypatch.setattr(ci_client, "diff_aware_context", context)
+    monkeypatch.setattr(
+        ci_client, "call", lambda *args, **kwargs: (200, json.dumps({"passed": True}).encode())
+    )
+    argv = ["gate", "--project", "shop-api", "--branch", "main", "--new-only", "--diff-aware"]
+
+    assert ci_client.main([*argv, "--branch-mode", "--base-commit", "c" * 40, "--url", URL]) == 0
+    assert references == ["c" * 40]
+    assert ci_client.main([*argv, "--branch-mode", "--base-commit", "HEAD~3", "--url", URL]) == 2
+    assert ci_client.main([*argv, "--base-commit", "c" * 40, "--url", URL]) == 2
+
+
 def test_print_verdict_includes_overall_code_violations(capsys):
     """A branch blocked only by Overall Code explains the historical violation."""
     ci_client.print_verdict(

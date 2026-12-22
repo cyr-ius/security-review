@@ -45,13 +45,36 @@ if [[ -z "$project" ]]; then
   exit 2
 fi
 
-if ! git rev-parse --verify HEAD^ >/dev/null 2>&1; then
-  echo "The diff-aware gate requires a previous commit." >&2
-  exit 2
-fi
-
-base_commit="$(git rev-parse HEAD^)"
 head_commit="$(git rev-parse HEAD)"
+
+# In a pre-push hook, prek (like pre-commit) reads the refs Git gives on stdin and exports the
+# pushed range: PRE_COMMIT_FROM_REF is what the remote already has (or the parent of the first
+# new commit of a new branch), PRE_COMMIT_TO_REF the pushed commit. Every pushed commit is New
+# Code, not only the last one. Outside a hook, the previous commit is the baseline.
+to_ref="${PRE_COMMIT_TO_REF:-}"
+from_ref="${PRE_COMMIT_FROM_REF:-}"
+if [[ -n "$to_ref" ]]; then
+  to_commit="$(git rev-parse --verify --quiet --end-of-options "$to_ref^{commit}" || true)"
+  if [[ "$to_commit" != "$head_commit" ]]; then
+    echo "The pushed commit is not the checked-out HEAD: the diff-aware gate is skipped." >&2
+    exit 0
+  fi
+fi
+base_commit=""
+if [[ -n "$from_ref" ]] && from_commit="$(git rev-parse --verify --quiet --end-of-options "$from_ref^{commit}")"; then
+  # After a force push, the remote commit is no ancestor: compare with the common ancestor.
+  base_commit="$(git merge-base "$from_commit" "$head_commit" || true)"
+fi
+if [[ -z "$base_commit" ]]; then
+  if ! base_commit="$(git rev-parse --verify --quiet HEAD^)"; then
+    echo "The diff-aware gate requires a previous commit." >&2
+    exit 2
+  fi
+fi
+if [[ "$base_commit" == "$head_commit" ]]; then
+  echo "No new commit to judge: the diff-aware gate is skipped." >&2
+  exit 0
+fi
 tmp_dir="$(mktemp -d)"
 trap 'rm -rf "$tmp_dir"' EXIT
 
@@ -78,4 +101,4 @@ for commit in "$base_commit" "$head_commit"; do
 done
 
 security-review-ci gate --project "$project" \
-  --new-only --diff-aware --branch-mode
+  --new-only --diff-aware --branch-mode --base-commit "$base_commit"

@@ -137,7 +137,9 @@ fail-closed classification as pull requests.
 Add `--overall` (with `--diff-aware`, in branch mode or not) to also evaluate **Overall Code**:
 every open finding in the head snapshot, existing ones included. The gate then passes only when
 both scopes pass. It is off by default, so that the existing backlog does not block every push. The previous commit is deliberately used
-as its default baseline; pass `--base-branch main` to use an explicit reference branch instead.
+as its default baseline; pass `--base-branch main` to use an explicit reference branch instead,
+or `--base-commit SHA` to compare with a given commit of the same branch (a pre-push hook passes
+the commit the remote already has, so that every pushed commit is New Code).
 Time-based New Code periods are not implemented yet. Missing baseline snapshots fail closed.
 
 ## Requiring an agent review
