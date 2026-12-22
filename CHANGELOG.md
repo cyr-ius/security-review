@@ -1,5 +1,44 @@
 # Changelog
 
+## [15.4.0](https://github.com/cyr-ius/security-review/compare/v15.3.0...v15.4.0) (2026-12-22)
+
+
+### Features
+
+* **api:** compare dependency snapshots in the New Code gate route ([ef3155b](https://github.com/cyr-ius/security-review/commit/ef3155bd5be429224ad80d9cb75b3102b93a2475))
+* **ci:** compare the dependency snapshots in the diff-aware gate ([1a4bc2a](https://github.com/cyr-ius/security-review/commit/1a4bc2a8b141645d4882978afdac3a6da82438a5))
+* **ci:** scan the missing base of the diff-aware gate with --with-base ([2620255](https://github.com/cyr-ius/security-review/commit/26202554c51b3a583bb4e7e77ed8a69a1e0d6770))
+* **deps:** keep the dependency inventory of a saved dependency scan ([fa8f2a3](https://github.com/cyr-ius/security-review/commit/fa8f2a3b8d1a0d5beb5e48c6fc883155c4a3355f))
+* **gate:** classify dependency findings in the diff-aware gate ([2a56109](https://github.com/cyr-ius/security-review/commit/2a561096331011c73c0792d77b397299b410d81e))
+* **gate:** keep only exact snapshots in the diff-aware gate ([7693b56](https://github.com/cyr-ius/security-review/commit/7693b56827167aa84eca66e8bc221624d7c1c1c5))
+* **mcp:** accept a scan language in get_review_checklist ([bdda431](https://github.com/cyr-ius/security-review/commit/bdda43166faabe55f4b361ee49c15cc95d6d9679))
+* **mcp:** point the agent to the New Code evaluation and to clean-tree scans ([cba653f](https://github.com/cyr-ius/security-review/commit/cba653fdfabbd9da619c327470c27759c88399bb))
+* **projects:** count only codebase reviews of the default branch ([118d8ac](https://github.com/cyr-ius/security-review/commit/118d8ac64d0c6242a0f673125428b530cf3e97dc))
+* **web:** show the dependency comparison of a New Code evaluation ([a7f4ab7](https://github.com/cyr-ius/security-review/commit/a7f4ab7a48fda4af1f8b2951bc5dd1b88cf48dc6))
+
+
+### Bug Fixes
+
+* **ci:** explain a blocked gate on stderr ([79d38f5](https://github.com/cyr-ius/security-review/commit/79d38f5395e8b8d923995916d646760b5acea5ce))
+* **deps:** mask the names and versions of a stored dependency inventory ([c685c5c](https://github.com/cyr-ius/security-review/commit/c685c5c2513c17af34efcf7c99b3297f0ae92cf1))
+* **gate:** bound the exclusions recorded with a scan and their reason ([518509b](https://github.com/cyr-ius/security-review/commit/518509bf74966f82175a63a40e3bffe6ddc52929))
+* **hooks:** read .env and .venv of the main tree when pushing from a worktree ([b07848f](https://github.com/cyr-ius/security-review/commit/b07848fb39d16f98fd03b55c1e0bb74cd6e669a1))
+* **hooks:** save the dependency scans the pre-push gate compares ([98e9456](https://github.com/cyr-ius/security-review/commit/98e9456f611e9624c074484ce8b36be46c87dffe))
+* **hooks:** scan the commits of the pre-push gate in detached worktrees ([a99746c](https://github.com/cyr-ius/security-review/commit/a99746c8b245b52fd6040438bc93e3dc21c31eb2))
+* **ide:** ignore the deleted branches when finding the base branch ([571bf6a](https://github.com/cyr-ius/security-review/commit/571bf6ac330fa54f30377400cbb93fbd660ac896))
+* **ide:** report a refused token as not signed in ([5b9e0c6](https://github.com/cyr-ius/security-review/commit/5b9e0c6ed649bd9765325d658dda5e7a7de67fa0))
+* **sarif:** export every open finding that shares a fingerprint ([cdb1043](https://github.com/cyr-ius/security-review/commit/cdb1043eec3fb32f969594d3d25398ce67acf6a0))
+
+
+### Documentation
+
+* **ci:** document the dependencies in the diff-aware New Code gate ([5315fc3](https://github.com/cyr-ius/security-review/commit/5315fc3566f8af24645912458fa60e6a89b0264e))
+* **ci:** explain how to initialize a project and the New Code gate ([cb85d33](https://github.com/cyr-ius/security-review/commit/cb85d33990bba4d17a95c33170c42a28430791a9))
+* **ide:** say that the report is read-only in VS Code ([f7f34e2](https://github.com/cyr-ius/security-review/commit/f7f34e219124725e688931de42a13e9285873758))
+* **ide:** set the machine scoped VS Code settings in the user settings ([def6b7b](https://github.com/cyr-ius/security-review/commit/def6b7b4b9a745b1688471c9f58ffc31a7bafe13))
+* present the OpenGrep engine as a SAST and align its limits ([03ddba5](https://github.com/cyr-ius/security-review/commit/03ddba5790284bc728c38aa7feddf44905958491))
+* **projects:** note how a known default branch affects past reviews ([39f6755](https://github.com/cyr-ius/security-review/commit/39f67556cce9f1a9b9468bdaedb317aa090ad2ee))
+
 ## [15.3.0](https://github.com/cyr-ius/security-review/compare/v15.2.0...v15.3.0) (2026-12-22)
 
 
