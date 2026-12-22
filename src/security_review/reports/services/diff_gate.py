@@ -82,6 +82,14 @@ def _excludes(summary: dict[str, Any] | None) -> list[str] | None:
     return sorted({glob for glob in globs if glob})
 
 
+def _globs_text(globs: list[str] | None, shown: int = 5) -> str:
+    """Short text of exclusion globs for a classification reason (the first ``shown``, cut)."""
+    if not globs:
+        return "none"
+    text = ", ".join(glob[:80] for glob in globs[:shown])
+    return text + (f" and {len(globs) - shown} more" if len(globs) > shown else "")
+
+
 def _skipped_paths(report: SecurityReport) -> set[str] | None:
     """Paths of the files a scan could not analyze; None when the report does not list them."""
     try:
@@ -194,6 +202,11 @@ def evaluate_diff_aware_gate(
         exclusions_match = (
             base_excludes is None or head_excludes is None or base_excludes == head_excludes
         )
+        # Repeated in every classification: short, the full lists are in the result once
+        mismatch_reason = (
+            "The base and head codebase scans excluded different paths "
+            f"(base: {_globs_text(base_excludes)}; head: {_globs_text(head_excludes)})."
+        )
         applied = policies.applied_policy(session, project)
         reference, rules = applied if applied is not None else (None, None)
         threshold = policies.gate_fail_on(rules, fail_on)
@@ -246,9 +259,7 @@ def evaluate_diff_aware_gate(
                 result = new_code.ClassificationResult(
                     new_code.FindingClassification.INDETERMINATE,
                     "exclusions_mismatch",
-                    "The base and head codebase scans excluded different paths "
-                    f"(base: {', '.join(base_excludes or []) or 'none'}; "
-                    f"head: {', '.join(head_excludes or []) or 'none'}).",
+                    mismatch_reason,
                 )
             if not head_complete:
                 result = new_code.ClassificationResult(

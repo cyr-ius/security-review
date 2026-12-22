@@ -465,6 +465,8 @@ def detect_language(path: str) -> str | None:
 # The scanned repository's .git/config is untrusted: some keys make git run a command
 # (core.fsmonitor). Options given with -c override the repository configuration.
 _GIT_SAFE_OPTIONS = ("-c", "core.fsmonitor=false", "-c", "core.untrackedCache=false")
+# Most exclusion globs the controller records with a saved code scan (MAX_SCAN_EXCLUDES)
+MAX_RECORDED_EXCLUDES = 100
 
 
 def _git_files(root: Path) -> list[str] | None:
@@ -1991,7 +1993,8 @@ def _scan_code(args: argparse.Namespace, send: Callable[[str, dict], bytes]) -> 
                 ),
                 file=sys.stderr,
             )
-    if args.save:
+    if args.save and len(args.exclude) <= MAX_RECORDED_EXCLUDES:
+        # Beyond the bound of the controller, the globs are not recorded (as an older client)
         snapshot["excludes"] = args.exclude
     payload = (
         _report_fields(args)
