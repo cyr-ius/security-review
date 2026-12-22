@@ -107,6 +107,42 @@ def test_latest_successful_advisory_update_is_exposed():
     assert abs(float(line.split()[1]) - finished.timestamp()) < 1
 
 
+def test_new_code_evaluations_are_counted_by_outcome():
+    """Passed, blocked and incomplete diff-aware verdicts are told apart, to follow how often
+    the gate blocks for lack of a snapshot."""
+    from security_review.reports.services import diff_gate
+
+    def evaluation(passed: bool, complete: bool, indeterminate: int) -> None:
+        diff_gate.save_diff_aware_evaluation(
+            {
+                "project": "shop",
+                "branch": "main",
+                "base_branch": "main",
+                "base_commit": "a" * 40,
+                "head_commit": "b" * 40,
+                "base_report_id": None,
+                "head_report_id": None,
+                "passed": passed,
+                "base_complete": complete,
+                "head_complete": True,
+                "indeterminate_findings": indeterminate,
+                "changed_ranges": [],
+            }
+        )
+
+    evaluation(True, True, 1)
+    evaluation(False, True, 2)
+    evaluation(False, False, 0)
+    evaluation(False, False, 0)
+
+    lines = metrics.render().splitlines()
+
+    assert 'secreview_new_code_evaluations{outcome="passed"} 1' in lines
+    assert 'secreview_new_code_evaluations{outcome="blocked"} 1' in lines
+    assert 'secreview_new_code_evaluations{outcome="incomplete"} 2' in lines
+    assert "secreview_new_code_indeterminate_findings 3" in lines
+
+
 def test_metrics_never_expose_a_secret():
     created = token_store.create_token("dev", Role.MCP)
 
