@@ -1626,6 +1626,80 @@ def new_code_period_commit(period: str) -> str:
     return commit
 
 
+# Where a CI/CD push started, read by the diff-aware gate on a standalone branch when
+# --base-commit is not given: every pushed commit is then New Code, not only the last one
+PUSH_BEFORE_VARIABLE = "CI_COMMIT_BEFORE_SHA"  # GitLab CI (zeros: a new branch, a merge request)
+# GitHub Actions writes the push event as JSON in GITHUB_EVENT_PATH ("before" field)
+MAX_EVENT_BYTES = 8 * 1024 * 1024
+_FULL_SHA_RE = re.compile(r"[0-9a-f]{40}|[0-9a-f]{64}")
+
+
+def _github_push_before(path: Path) -> str | None:
+    """The ``before`` commit of a GitHub push event file, or None (missing, too large, linked or
+    unreadable file)."""
+    try:
+        if path.is_symlink() or not path.is_file() or path.stat().st_size > MAX_EVENT_BYTES:
+            return None
+        event = json.loads(path.read_bytes())
+    except OSError, ValueError:
+        return None
+    before = event.get("before") if isinstance(event, dict) else None
+    return before if isinstance(before, str) else None
+
+
+def detect_push_before(environ: Mapping[str, str] | None = None) -> tuple[str, str] | None:
+    """The commit the pushed branch had before the push, and where it was read from, or None
+    outside a push job, for a new branch (zeros) or a value that is no full commit SHA."""
+    environ = os.environ if environ is None else environ
+    found: list[tuple[str, str]] = [(environ.get(PUSH_BEFORE_VARIABLE, ""), PUSH_BEFORE_VARIABLE)]
+    event_path = environ.get("GITHUB_EVENT_PATH", "")
+    if environ.get("GITHUB_EVENT_NAME") == "push" and event_path:
+        found.append((_github_push_before(Path(event_path)) or "", "the GitHub push event"))
+    for value, source in found:
+        commit = value.strip().lower()
+        if _FULL_SHA_RE.fullmatch(commit) and commit.strip("0"):
+            return commit, source
+    return None
+
+
+def _local_commit(commit: str) -> bool:
+    """Whether ``commit`` is in the checkout (a shallow clone may lack the commit before a
+    push)."""
+    try:
+        subprocess.run(
+            ["git", *_GIT_SAFE_OPTIONS, "cat-file", "-e", f"{commit}^{{commit}}"],
+            check=True,
+            capture_output=True,
+            timeout=10,
+        )
+    except OSError, subprocess.SubprocessError:
+        return False
+    return True
+
+
+def push_base_commit() -> str | None:
+    """The commit before the push of a CI/CD push job, when the checkout has it, else None (the
+    gate then compares with HEAD^); says on stderr which one is used."""
+    detected = detect_push_before()
+    if detected is None:
+        return None
+    commit, source = detected
+    if not _local_commit(commit):
+        print(
+            _clean(
+                f"note: commit {commit[:12]} before the push ({source}) is not in the checkout "
+                "(shallow clone?): comparing with HEAD^"
+            ),
+            file=sys.stderr,
+        )
+        return None
+    print(
+        _clean(f"note: --base-commit not given, commit {commit[:12]} read from {source}"),
+        file=sys.stderr,
+    )
+    return commit
+
+
 # Ancestors of the merge base offered to the controller to find a saved base snapshot (its
 # limit: MAX_BASE_CANDIDATES of reports/services/diff_gate.py)
 MAX_BASE_CANDIDATES = 200
@@ -2081,7 +2155,7 @@ def main(argv: list[str] | None = None, fetch: Fetch | None = None) -> int:
                             )
                         else:
                             base_commit, head_commit, changed_ranges = diff_aware_context(
-                                args.base_commit or "HEAD^"
+                                args.base_commit or push_base_commit() or "HEAD^"
                             )
                         base_branch = branch
                 else:

@@ -31,6 +31,15 @@ from security_review.storage.models import FindingCreate, ReviewType, Severity
 from security_review.web_api import ci_routes
 
 URL = "http://127.0.0.1"
+
+
+@pytest.fixture(autouse=True)
+def _outside_a_push_job(monkeypatch):
+    """The CI of this repository runs these tests in push jobs: their event is not the test's."""
+    for name in (ci_client.PUSH_BEFORE_VARIABLE, "GITHUB_EVENT_NAME", "GITHUB_EVENT_PATH"):
+        monkeypatch.delenv(name, raising=False)
+
+
 MODULE = Path(ci_client.__file__)
 PACKAGE_DIR = MODULE.parent
 
@@ -163,6 +172,48 @@ def test_branch_mode_compares_with_the_given_base_commit(monkeypatch):
     assert references[-1] == "c" * 40
     pull_request = [*argv, "--base-branch", "dev", "--base-commit", "c" * 40, "--url", URL]
     assert ci_client.main(pull_request) == 2
+
+
+def test_detect_push_before_reads_gitlab_and_the_github_push_event(tmp_path):
+    """The commit before a push: GitLab variable, else the GitHub push event; zeros (a new
+    branch), another event or a value that is no full SHA name none."""
+    event = tmp_path / "event.json"
+    event.write_text(json.dumps({"before": "B" * 40}), encoding="utf-8")
+    github = {"GITHUB_EVENT_NAME": "push", "GITHUB_EVENT_PATH": str(event)}
+
+    assert ci_client.detect_push_before({"CI_COMMIT_BEFORE_SHA": "a" * 40}) == (
+        "a" * 40,
+        "CI_COMMIT_BEFORE_SHA",
+    )
+    assert ci_client.detect_push_before(github) == ("b" * 40, "the GitHub push event")
+    assert ci_client.detect_push_before({"CI_COMMIT_BEFORE_SHA": "0" * 40}) is None
+    assert ci_client.detect_push_before({**github, "GITHUB_EVENT_NAME": "pull_request"}) is None
+    assert ci_client.detect_push_before({"CI_COMMIT_BEFORE_SHA": "HEAD~3"}) is None
+
+
+@pytest.mark.parametrize(("in_checkout", "expected"), [(True, "e" * 40), (False, "HEAD^")])
+def test_branch_mode_compares_with_the_commit_before_the_push(monkeypatch, in_checkout, expected):
+    """A push job of several commits judges them all, from the commit before the push, unless
+    the checkout lacks it (shallow clone): HEAD^ then, which fails closed when not scanned."""
+    for name in ci_client.BASE_BRANCH_VARIABLES:
+        monkeypatch.delenv(name, raising=False)
+    monkeypatch.setenv(ci_client.TOKEN_VARIABLE, "test-token")
+    monkeypatch.setenv(ci_client.PUSH_BEFORE_VARIABLE, "e" * 40)
+    monkeypatch.setattr(ci_client, "_local_commit", lambda commit: in_checkout)
+    references = []
+
+    def context(reference: str):
+        references.append(reference)
+        return "c" * 40, "d" * 40, []
+
+    monkeypatch.setattr(ci_client, "diff_aware_context", context)
+    monkeypatch.setattr(
+        ci_client, "call", lambda *args, **kwargs: (200, json.dumps({"passed": True}).encode())
+    )
+    argv = ["gate", "--project", "shop-api", "--branch", "main", "--new-only", "--diff-aware"]
+
+    assert ci_client.main([*argv, "--url", URL]) == 0
+    assert references == [expected]
 
 
 def test_new_code_period_resolves_the_previous_version_and_a_number_of_days(tmp_path, monkeypatch):
