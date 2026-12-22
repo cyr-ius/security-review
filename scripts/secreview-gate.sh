@@ -67,16 +67,30 @@ if [[ "$base_commit" == "$head_commit" ]]; then
   echo "No new commit to judge: the diff-aware gate is skipped." >&2
   exit 0
 fi
+# A hook may export GIT_DIR and GIT_WORK_TREE: git commands run in a scanned worktree would
+# then read the repository's working tree (and its changes) instead.
+unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE
 tmp_dir="$(mktemp -d)"
-trap 'rm -rf "$tmp_dir"' EXIT
+worktrees=()
+cleanup() {
+  local tree
+  for tree in "${worktrees[@]}"; do
+    git worktree remove --force "$tree" >/dev/null 2>&1 || true
+  done
+  git worktree prune >/dev/null 2>&1 || true
+  rm -rf "$tmp_dir"
+}
+trap cleanup EXIT
 
-# Scan the exact commit trees, not the current working tree under two different SHAs.
+# Scan each commit in a detached worktree of its own: a clean checkout of exactly that commit,
+# so that the scan is marked exact (never the current working tree under two different SHAs).
+# The hooks of the repository (post-checkout...) are not run for these throwaway checkouts.
 for commit in "$base_commit" "$head_commit"; do
   tree_dir="$tmp_dir/${commit:0:12}"
-  mkdir -p "$tree_dir"
-  git archive "$commit" | tar -x -C "$tree_dir"
+  git -c core.hooksPath=/dev/null worktree add --quiet --detach "$tree_dir" "$commit"
+  worktrees+=("$tree_dir")
   scan_status=0
-  if security-review-ci scan-codebase "$tree_dir" --no-git \
+  if security-review-ci scan-codebase "$tree_dir" \
     --branch "$branch" --commit "$commit" --save --skip-if-saved \
     --exclude tests/ --exclude src/security_review/rules/opengrep/ \
     --exclude src/security_review/rules/default_rules.toml; then
