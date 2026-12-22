@@ -5,8 +5,10 @@ envoie les fichiers du dépôt au [serveur Controller](controller.md), qui les s
 le journal SARIF et la tendance d'un projet.
 
 `security-review-ci` est un client léger du serveur Controller : il appelle les routes de pipeline de
-l'API REST (`/api/v1/ci/gate`, `/api/v1/ci/sarif`, `/api/v1/ci/trend`, et
-`/api/v1/ci/scan/code` et `/api/v1/ci/scan/deps` pour les scans) et n'ouvre aucune base. Il
+l'API REST (`/api/v1/ci/gate`, `/api/v1/ci/sarif`, `/api/v1/ci/trend` ; `/api/v1/ci/scan/code` et
+`/api/v1/ci/scan/deps` pour les scans ; `/api/v1/ci/gate/new-code` et
+`/api/v1/ci/gate/new-code/base` pour la [gate New Code](#gate-new-code-tenant-compte-du-diff) ;
+`/api/v1/ci/reports` pour `report`) et n'ouvre aucune base. Il
 n'utilise que la bibliothèque standard de Python (Python 3.14) et est publié seul
 sur PyPI sous le nom `security-review-ci`, à la version du serveur, sans ses dépendances.
 
@@ -59,12 +61,12 @@ uvx --no-index --find-links https://secreview.example.com/api/ci-client/ \
 | `scan-codebase` | Envoie les fichiers du dépôt au serveur Controller, qui les scanne avec ses règles ([Analyse du code complet](../../review/analysis/scan-codebase.md)) |
 | `scan-deps` | Envoie manifestes et lockfiles au serveur Controller, qui les compare à ses avis ([Dépendances](../../review/analysis/dependencies.md#scan-dans-un-pipeline-security-review-ci-scan-deps)) |
 | `report` | Enregistre une revue complète écrite en JSON par un agent sans MCP, comme l'[Agent Skill](../agent-skill.md#enregistrer-la-revue) |
-| `lsp` | Serveur de langage des [éditeurs](../ide.md) (stdio, jeton dans `SECREVIEW_CI_TOKEN`) |
+| `lsp` | Serveur de langage des [éditeurs](../ide.md) (stdio ; connexion OAuth depuis l'éditeur, ou jeton `ci` personnel dans `SECREVIEW_CI_TOKEN`) |
 | `guard` | Vérifie, hors ligne, que les fichiers que l'agent de code va lire ne cachent pas de texte et ne s'adressent pas à un assistant (hook de l'agent, [Garde de lecture](../../review/analysis/read-guard.md)) |
 
 Toutes leurs options : [Ligne de commande](../../reference/cli.md#security-review-ci).
 
-Options communes (sauf `guard`) : `--url` (par défaut `SECREVIEW_CONTROLLER_URL`), `--token-stdin` (lit le
+Options communes (sauf `guard` et `lsp`) : `--url` (par défaut `SECREVIEW_CONTROLLER_URL`), `--token-stdin` (lit le
 jeton sur l'entrée standard au lieu de `SECREVIEW_CI_TOKEN`), `--cafile` (CA du certificat du
 serveur Controller), `--allow-http`, `--timeout` (secondes, 60 par défaut), `--busy-retries`
 (3 par défaut).
@@ -158,7 +160,9 @@ plus proche scanné sur la branche cible, en le signalant sur stderr ; l'évalua
 commits (`base_commit`, `merge_base_commit`) et indique `base_fallback`. Le diff part alors de cet
 ancêtre : les changements de la branche cible postérieurs comptent comme du code modifié, si bien
 que la gate peut juger plus de findings nouveaux, jamais moins. Enregistrer un scan de chaque
-commit de la branche cible l'évite.
+commit de la branche cible l'évite :
+`scan-codebase --save --skip-if-saved` avec un SHA complet dans `--commit` sort avec le code `0`
+sans scanner quand le serveur Controller a déjà un scan enregistré de ce commit sur la branche.
 
 Le job de pull request doit donc :
 
@@ -184,8 +188,8 @@ HEAD_COMMIT="$(git rev-parse HEAD)"
 BASE_WORKTREE="$(mktemp -d)/base"
 git worktree add --detach "$BASE_WORKTREE" "$BASE_COMMIT"
 
-# Enregistrer le snapshot exact de base sous le nom de la branche cible.
-security-review-ci scan-codebase "$BASE_WORKTREE" --project portal --save \
+# Enregistrer le snapshot exact de base sous le nom de la branche cible (sauté s'il existe déjà).
+security-review-ci scan-codebase "$BASE_WORKTREE" --project portal --save --skip-if-saved \
   --branch "$TARGET_BRANCH" --commit "$BASE_COMMIT" || [ $? -eq 1 ]
 
 # Enregistrer le snapshot exact de tête sous le nom de la branche source.
@@ -220,10 +224,15 @@ security-review-ci gate --project portal --new-only --diff-aware --branch-mode
 La comparaison porte sur `HEAD` et `HEAD^` de la même branche. Le serveur Controller évalue New
 Code sur le diff ; ajoutez `--overall` pour évaluer aussi Overall Code, tous les findings ouverts
 du snapshot de tête : l'échec de l'un des deux bloque alors la gate. Le snapshot exact du commit précédent doit déjà être enregistré sur cette branche. Le checkout
-doit conserver tout l'historique (GitHub Actions : `fetch-depth: 0` ; GitLab CI : `GIT_DEPTH: 0`). Par défaut, cette première version utilise le premier parent ; une branche de référence peut
-être fournie avec `--base-branch main`, ou une période avec `--new-code-period previous-version` /
-`days:N` : le dernier tag de version ou la branche d'il y a `N` jours (le checkout doit avoir les tags
-et l'historique de la période).
+doit conserver tout l'historique (GitHub Actions : `fetch-depth: 0` ; GitLab CI : `GIT_DEPTH: 0`). La référence est par défaut le premier parent. Choisissez-en une autre avec une seule de ces
+options :
+
+- `--base-branch main` : une branche de référence explicite ;
+- `--base-commit <sha>` : un commit donné (SHA complet), par exemple celui que le remote a déjà
+  dans un hook pre-push ; il doit avoir un scan complet enregistré ;
+- `--new-code-period previous-version` ou `days:N` : le dernier tag de version avant `HEAD`, ou
+  la branche telle qu'elle était il y a `N` jours (le checkout doit avoir les tags et l'historique
+  de la période) ; son ancêtre scanné le plus proche est utilisé s'il n'a pas de scan enregistré.
 
 ### Branche du rapport
 
