@@ -137,9 +137,11 @@ Voir aussi [Analyse du code complet](analysis/scan-codebase.md) et
 
 ### Quality Gate d'une branche autonome : New Code et Overall Code
 
-Pour une branche autonome (hors pull request), utilisez
-`gate --new-only --diff-aware --branch-mode`. Le commit précédent (`HEAD^`) sert de référence
-New Code et doit disposer d'un snapshot `scan-codebase` complet enregistré sur la même branche.
+Pour une branche autonome (hors pull request), utilisez `gate --new-only --diff-aware` : sans
+cible de pull request, la gate juge la branche seule, comme `--branch-mode` (qui l'impose). Le
+commit qu'avait la branche avant le push (`CI_COMMIT_BEFORE_SHA` de GitLab, l'événement de push
+GitHub), sinon le commit précédent (`HEAD^`), sert de référence New Code et doit disposer d'un
+snapshot `scan-codebase` complet enregistré sur la même branche.
 La tête actuelle doit également disposer d'un snapshot complet. La gate évalue **New Code** : les
 findings introduits depuis le commit précédent, avec la même classification prudente que pour les
 pull requests.
@@ -147,8 +149,7 @@ pull requests.
 Ajoutez `--overall` (avec `--diff-aware`, en mode branche ou non) pour évaluer aussi **Overall
 Code** : tous les findings ouverts du snapshot de tête, y compris les findings existants. La gate
 ne passe alors que si les deux périmètres passent. L'option est désactivée par défaut, pour que
-l'existant ne bloque pas chaque push. Par défaut, cette première
-version utilise le premier parent (`HEAD^`). Une branche de référence peut être fournie
+l'existant ne bloque pas chaque push. Une branche de référence peut être fournie
 explicitement avec `--base-branch main`, ou un commit de la même branche avec
 `--base-commit SHA` (un hook pre-push donne le commit que le remote a déjà : tous les commits
 poussés sont alors du New Code).
@@ -159,7 +160,7 @@ y a `N` jours). Si ce commit n'a pas de scan enregistré, son ancêtre scanné l
 utilisé. L'absence du snapshot de référence bloque la gate.
 
 ```bash
-security-review-ci gate --project portal --new-only --diff-aware --branch-mode \
+security-review-ci gate --project portal --new-only --diff-aware \
   --new-code-period previous-version
 ```
 

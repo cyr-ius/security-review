@@ -133,16 +133,17 @@ See also [Whole codebase analysis](analysis/scan-codebase.md) and the
 
 ### Standalone branch gate: New Code and Overall Code
 
-For a standalone branch (not a pull request), use `gate --new-only --diff-aware --branch-mode`.
-The previous commit (`HEAD^`) is the New Code baseline and must have a complete saved
+For a standalone branch (not a pull request), use `gate --new-only --diff-aware`: without a pull
+request target, the gate judges the branch on its own, as `--branch-mode` does (which forces it).
+The commit the branch had before the push (GitLab `CI_COMMIT_BEFORE_SHA`, the GitHub push event),
+else the previous commit (`HEAD^`), is the New Code baseline and must have a complete saved
 `scan-codebase` snapshot on the same branch. The current head must also have a complete snapshot.
 The gate evaluates **New Code**: findings introduced since the previous commit, using the same
 fail-closed classification as pull requests.
 
 Add `--overall` (with `--diff-aware`, in branch mode or not) to also evaluate **Overall Code**:
 every open finding in the head snapshot, existing ones included. The gate then passes only when
-both scopes pass. It is off by default, so that the existing backlog does not block every push. The previous commit is deliberately used
-as its default baseline; pass `--base-branch main` to use an explicit reference branch instead,
+both scopes pass. It is off by default, so that the existing backlog does not block every push. Pass `--base-branch main` to use an explicit reference branch instead,
 or `--base-commit SHA` to compare with a given commit of the same branch (a pre-push hook passes
 the commit the remote already has, so that every pushed commit is New Code).
 `--new-code-period` sets the baseline from a period instead: `previous-version` (the latest tag
@@ -151,7 +152,7 @@ When that commit has no saved scan, its nearest scanned ancestor is used. Missin
 snapshots fail closed.
 
 ```bash
-security-review-ci gate --project portal --new-only --diff-aware --branch-mode \
+security-review-ci gate --project portal --new-only --diff-aware \
   --new-code-period previous-version
 ```
 

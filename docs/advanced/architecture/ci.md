@@ -122,7 +122,6 @@ security-review-ci scan-codebase . --save --skip-if-saved \
 security-review-ci scan-deps uv.lock package-lock.json --save --require-database \
     --commit "$COMMIT" || deps=$?
 security-review-ci sarif -o security.sarif
-# Pull request: as is. Push to the main branch: add --branch-mode.
 security-review-ci gate --new-only --diff-aware
 exit "${deps:-0}"
 ```
@@ -141,8 +140,10 @@ exit "${deps:-0}"
    ([diff-aware New Code gate](#diff-aware-new-code-gate)). On a pull request, it reads the
    target branch from the variables of the platform and compares with the saved scan of the merge
    base, or of its nearest scanned ancestor: the push jobs of the main branch provide these
-   scans. On a push, `--branch-mode` compares with the previous commit, scanned by the previous
-   push job ([Standalone branch](#standalone-branch-new-code-and-overall-code)).
+   scans. On a push, without a pull request target, it judges the branch on its own (branch
+   mode): it compares with the commit the branch had before the push, scanned by the previous
+   push job ([Standalone branch](#standalone-branch-new-code-and-overall-code)). The same
+   command line therefore fits both jobs.
 
 The pipeline gives no `--fail-on`: the gate and the scans then follow the
 [security policy](../../review/policies.md) of the project, which the administrators set and change
@@ -180,12 +181,14 @@ Give `--project` only when the project of the Controller server is not named aft
 - The pull requests need a scan of the target branch: run the push job on the main branch before
   making the gate of the pull requests required. The first push job itself blocks, its previous
   commit having no scan; the next ones pass.
-- `--branch-mode` compares with `HEAD^`, without fallback. One push of one commit (merge commit
-  or squash of a pull request) keeps that commit scanned. A push of several commits (rebase
-  merge, direct push) or a cancelled job leaves it without a scan, and the gate blocks: pass
-  `--base-commit` with the commit before the push (GitHub `github.event.before`, GitLab
-  `CI_COMMIT_BEFORE_SHA`), or a `--new-code-period`, which falls back to the nearest scanned
-  ancestor.
+- On a push, the branch mode compares with the commit the branch had before the push, without
+  fallback. GitHub and GitLab give it (push event, `CI_COMMIT_BEFORE_SHA`): a push of several
+  commits (rebase merge, direct push) is then judged as a whole. The other platforms compare
+  with `HEAD^`: one push of one commit (merge commit or squash of a pull request) keeps it
+  scanned, a push of several commits does not. A cancelled job, or a shallow clone that lacks
+  the commit before the push (the gate then falls back to `HEAD^`), also leaves the baseline
+  without a scan, and the gate blocks: pass `--base-commit`, or a `--new-code-period`, which
+  falls back to the nearest scanned ancestor.
 - Keep the push job to the main and release branches: the first push of a feature branch has no
   scanned previous commit on that branch.
 - The gate needs `git` in the image of the job, and may fetch the target branch from `origin`
@@ -272,14 +275,22 @@ unchanged when `--diff-aware` is omitted.
 For a standalone branch pipeline, save a complete codebase scan for every commit and run:
 
 ```bash
-security-review-ci gate --new-only --diff-aware --branch-mode
+security-review-ci gate --new-only --diff-aware
 ```
 
-This compares `HEAD` with `HEAD^` on the same branch. The Controller server evaluates New Code
+Without a pull request target (no target variable, or a target equal to the branch), the gate
+judges the branch on its own, as `--branch-mode` does, and says so on stderr
+(`note: no pull request target: the New Code of branch <b> is judged against an earlier commit
+of the branch (--branch-mode)`); `--branch-mode` forces it, and is refused when a pull request
+target is detected. It compares `HEAD` with the commit the branch had before the push: GitLab
+`CI_COMMIT_BEFORE_SHA`, else the `before` field of the GitHub push event (a full commit SHA; the
+zeros of a new branch are ignored), and says so on stderr (`note: --base-commit not given,
+commit <sha> read from <source>`). Without them, or when the checkout lacks that commit, it
+compares with `HEAD^`. The Controller server evaluates New Code
 against the changed diff; add `--overall` to also evaluate Overall Code, every open finding in
 the head snapshot, in which case either failure blocks the gate. The exact previous-commit snapshot must already be saved on that branch. The checkout must retain
 full history (GitHub Actions: `fetch-depth: 0`; GitLab CI: `GIT_DEPTH: 0`).
-The baseline is the first parent by default. Choose another one with only one of:
+Choose another baseline with only one of:
 
 - `--base-branch main`: an explicit reference branch;
 - `--base-commit <sha>`: a given commit (full SHA), for example the one the remote already has
@@ -379,8 +390,7 @@ Each example stores the token as a secret of the platform, never in the file, an
             with:
               sarif_file: security.sarif
           - run: |
-              if [ "$GITHUB_EVENT_NAME" = push ]; then MODE=--branch-mode; fi
-              security-review-ci gate --new-only --diff-aware $MODE
+              security-review-ci gate --new-only --diff-aware
               exit "${DEPS:-0}"
     ```
 
@@ -417,8 +427,7 @@ Each example stores the token as a secret of the platform, never in the file, an
         - security-review-ci scan-deps uv.lock --save --require-database
             --commit "$COMMIT" || DEPS=$?
         - security-review-ci sarif -o security.sarif
-        - if [ -z "$CI_MERGE_REQUEST_IID" ]; then MODE=--branch-mode; fi
-        - security-review-ci gate --new-only --diff-aware $MODE
+        - security-review-ci gate --new-only --diff-aware
         - exit "${DEPS:-0}"
       artifacts:
         when: always
@@ -454,8 +463,7 @@ Each example stores the token as a secret of the platform, never in the file, an
                 security-review-ci scan-deps uv.lock --save --require-database \
                   --commit "$COMMIT" || DEPS=$?
                 security-review-ci sarif -o security.sarif
-                if [ -z "$CHANGE_TARGET" ]; then MODE=--branch-mode; fi
-                security-review-ci gate --new-only --diff-aware $MODE
+                security-review-ci gate --new-only --diff-aware
                 exit "${DEPS:-0}"
               '''
             }
@@ -500,8 +508,7 @@ Each example stores the token as a secret of the platform, never in the file, an
           security-review-ci scan-deps uv.lock --save --require-database \
             --commit "$COMMIT" || DEPS=$?
           security-review-ci sarif -o security.sarif
-          if [ -z "$SYSTEM_PULLREQUEST_TARGETBRANCH" ]; then MODE=--branch-mode; fi
-          security-review-ci gate --new-only --diff-aware $MODE
+          security-review-ci gate --new-only --diff-aware
           exit "${DEPS:-0}"
         env:
           SECREVIEW_CI_TOKEN: $(SECREVIEW_CI_TOKEN)   # a secret variable is never mapped implicitly
@@ -534,8 +541,7 @@ Each example stores the token as a secret of the platform, never in the file, an
               - security-review-ci scan-deps uv.lock --save --require-database
                   --commit "$COMMIT" || DEPS=$?
               - security-review-ci sarif -o security.sarif
-              - if [ -z "$BITBUCKET_PR_DESTINATION_BRANCH" ]; then MODE=--branch-mode; fi
-              - security-review-ci gate --new-only --diff-aware $MODE
+              - security-review-ci gate --new-only --diff-aware
               - exit "${DEPS:-0}"
             artifacts:
               - security.sarif
@@ -571,7 +577,7 @@ Each example stores the token as a secret of the platform, never in the file, an
                 --commit "$COMMIT" || DEPS=$?
               security-review-ci sarif -o security.sarif
               # CircleCI gives no target branch: name it
-              if [ -n "$CIRCLE_PULL_REQUEST" ]; then MODE="--base-branch main"; else MODE=--branch-mode; fi
+              if [ -n "$CIRCLE_PULL_REQUEST" ]; then MODE="--base-branch main"; fi
               security-review-ci gate --new-only --diff-aware $MODE
               exit "${DEPS:-0}"
           - store_artifacts:
