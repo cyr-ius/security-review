@@ -149,8 +149,10 @@ The pipeline gives no `--fail-on`: the gate and the scans then follow the
 in the web interface for every project at once, without touching the pipelines. `--fail-on` only
 adds a stricter threshold on top of the policy, for one pipeline.
 
-The exit code of a scan counts the matches above its own `--fail-on` (default: the
-[security policy](../../review/policies.md) of the project, else `high`), except those of an issue
+The exit code of a scan counts the matches that break the security policy of the project or
+reach its findings to fix (`fix_min_severity`); without a policy, the matches that reach the
+findings to fix of the projects without a policy (web interface or `SECREVIEW_FIX_MIN_SEVERITY`),
+else `high`. A `--fail-on` can only make this stricter. It leaves out the matches of an issue
 that a person accepted or marked as a false positive in the project, until that decision
 expires. `|| [ $? -eq 1 ]` lets a code scan that found something (code `1`) go on to the gate,
 which decides; an error (code `2`: Controller server unreachable, token refused...) still stops

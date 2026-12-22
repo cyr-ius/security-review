@@ -157,10 +157,12 @@ Le pipeline ne donne pas de `--fail-on` : la gate et les scans suivent alors la
 modifient dans l'interface web pour tous les projets à la fois, sans toucher aux pipelines.
 `--fail-on` ne fait qu'ajouter un seuil plus strict à la politique, pour un pipeline.
 
-Le code de sortie d'un scan compte les correspondances au-dessus de son propre `--fail-on` (par
-défaut : la [politique de sécurité](../../review/policies.md) du projet, sinon `high`), sauf celles
-d'un problème qu'une personne a accepté ou marqué comme faux positif dans le projet, jusqu'à
-l'expiration de cette décision. `|| [ $? -eq 1 ]` laisse un scan de code qui a trouvé quelque
+Le code de sortie d'un scan compte les correspondances qui enfreignent la politique de sécurité
+du projet ou atteignent ses findings à corriger (`fix_min_severity`) ; sans politique, celles qui
+atteignent les findings à corriger des projets sans politique (interface web ou
+`SECREVIEW_FIX_MIN_SEVERITY`), sinon `high`. Un `--fail-on` ne peut que durcir ce seuil. Il
+laisse de côté les correspondances d'un problème qu'une personne a accepté ou marqué comme faux
+positif dans le projet, jusqu'à l'expiration de cette décision. `|| [ $? -eq 1 ]` laisse un scan de code qui a trouvé quelque
 chose (code `1`) continuer jusqu'à la gate, qui décide ; une erreur (code `2` : serveur Controller
 injoignable, jeton refusé...) arrête toujours le job. `|| deps=$?` garde le code de sortie de
 `scan-deps` pour la fin du job, pour que le journal SARIF et la gate soient tout de même produits.
