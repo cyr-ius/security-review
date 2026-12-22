@@ -89,7 +89,7 @@ security-review-controller db prune --days 30    # another retention, for this r
 
 ## Retention of New Code evaluations
 
-Each run of the [diff-aware gate](../review/gate.md#classification-with-cross-file-taint-evidence)
+Each run of the [diff-aware gate](../review/gate.md#diff-aware-new-code-gate)
 stores its evaluation, shown in the report. The Controller server deletes the evaluations older
 than `SECREVIEW_NEW_CODE_RETENTION_DAYS` days (default `90`), at the start then every day; `0`
 disables the purge. An evaluation keeps at most 500 changed ranges, with their total

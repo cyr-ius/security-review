@@ -101,14 +101,16 @@ security-review-ci gate --project portal --new-only
 - `--base-branch` exige `--new-only`, et `--report-id` ne se combine ni avec `--branch` ni avec
   `--new-only` (code `2`).
 
-### Classification par preuves de taint inter-fichiers
+### Gate New Code tenant compte du diff
 
-`--new-only` historique compare les empreintes des findings. Pour tenir compte d'un chemin
-source→sink qui traverse plusieurs fichiers, `--diff-aware` compare les analyses complètes des
-commits exacts de merge-base et de tête ainsi que les localisations `source`, `intermediate` et
-`sink` enregistrées par OpenGrep. Un rapport de la dernière tête de la branche cible ne suffit pas,
-sauf si elle correspond exactement au merge-base ; sans scan du merge-base, l'ancêtre scanné le
-plus proche est utilisé. Voir la [configuration du pipeline diff-aware](../advanced/architecture/ci.md#gate-new-code-tenant-compte-du-diff) pour enregistrer les snapshots de base et de tête :
+`gate --new-only --diff-aware` ne juge que ce qu'apporte une modification ; c'est la forme
+qu'utilise le pipeline type. Elle compare les scans enregistrés de deux commits, le merge-base et la
+tête extraite, et classe chaque finding comme nouveau, existant ou indéterminé d'après les lignes
+modifiées et, pour un chemin source→sink, toutes les localisations enregistrées par OpenGrep
+(`source`, `intermediate`, `sink`), même dans plusieurs fichiers. Sans scan du merge-base, elle
+utilise l'ancêtre scanné le plus proche. Pour la mettre en place, voir
+[Initialiser un projet](../advanced/architecture/ci.md#initialiser-un-projet) et la
+[configuration du pipeline](../advanced/architecture/ci.md#gate-new-code-tenant-compte-du-diff) :
 
 ```bash
 # Chaque pipeline de branche doit d'abord enregistrer son scan complet
@@ -133,7 +135,7 @@ security-review-ci gate --project portal --new-only --diff-aware
 - Un chemin inchangé et comparable est existant. Sans chemin de taint, un finding dont l'empreinte
   figure dans le snapshot de base est existant si sa ligne détectée n'est modifiée d'aucun côté
   du diff, quoi qu'il change ailleurs ; si cette ligne a changé, il est indéterminé.
-- Un finding indéterminé n'est jamais assimilé à un finding historique : il est jugé comme un
+- Un finding indéterminé n'est jamais assimilé à un finding existant : il est jugé comme un
   nouveau et bloque au seuil de la politique (`--fail-on`). Les snapshots absents ou incomplets
   bloquent à eux seuls.
 - Le client résout la branche cible localement, depuis `origin`, puis peut la récupérer si le
@@ -146,8 +148,8 @@ security-review-ci gate --project portal --new-only --diff-aware
   `--no-dependencies` laisse les dépendances de côté ([dépendances dans la gate New Code](../advanced/architecture/ci.md#dependances-dans-la-gate-new-code)).
 - Chaque évaluation est enregistrée : la page du rapport l'affiche, et un agent la lit avec
   l'outil MCP `get_new_code_evaluation`.
-- Cette option ne modifie pas le comportement historique de `gate --new-only` sans
-  `--diff-aware`.
+- Sans `--diff-aware`, `--new-only` compare seulement les empreintes des findings, comme décrit
+  plus haut.
 
 Voir aussi [Analyse du code complet](analysis/scan-codebase.md) et
 [la documentation du client CI/CD](../advanced/architecture/ci.md).

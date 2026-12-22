@@ -24,7 +24,7 @@ in a temporary detached worktree (removed on exit) so that each scan is an
 [AGENTS.md](https://github.com/cyr-ius/security-review/blob/dev/AGENTS.md) (`--skip-if-saved`:
 a commit already scanned exactly, with the same exclusions, is not scanned again) (read from `.env`, the one of the main working tree when pushed from a linked worktree:
 `SECREVIEW_CONTROLLER_URL` and a `ci` token in `SECREVIEW_CI_TOKEN`), then runs the
-[diff-aware gate](../review/gate.md#classification-with-cross-file-taint-evidence) in branch
+[diff-aware gate](../review/gate.md#diff-aware-new-code-gate) in branch
 mode with `--base-commit`: every pushed commit is New Code, not only the last one. Skip it once
 with `SKIP=secreview-gate git push`. The gate judges the
 [dependencies](../advanced/architecture/ci.md#dependencies-in-the-new-code-gate) too, which needs

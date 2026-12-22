@@ -92,7 +92,7 @@ security-review-controller db prune --days 30    # une autre durée, pour cette 
 
 ## Conservation des évaluations New Code
 
-Chaque exécution de la [gate diff-aware](../review/gate.md#classification-par-preuves-de-taint-inter-fichiers)
+Chaque exécution de la [gate diff-aware](../review/gate.md#gate-new-code-tenant-compte-du-diff)
 enregistre son évaluation, affichée dans le rapport. Le serveur Controller supprime les
 évaluations de plus de `SECREVIEW_NEW_CODE_RETENTION_DAYS` jours (`90` par défaut), au démarrage
 puis chaque jour ; `0` désactive la purge. Une évaluation garde au plus 500 plages modifiées,

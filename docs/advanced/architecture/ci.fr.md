@@ -112,6 +112,50 @@ Les sessions web et les jetons `api` (dans les projets qu'ils lisent) et les jet
 peuvent aussi appeler les routes du gate, du SARIF et de la tendance ; les jetons `mcp`, non, personnels compris. Les scans, qui enregistrent
 des rapports, demandent un jeton `ci` ou `admin` (`403` sinon, sessions web comprises).
 
+## Initialiser un projet
+
+Les exemples plus bas font tourner le pipeline ; préparez chaque projet une fois avant sa première
+exécution :
+
+1. **Jeton** : créez un [jeton `ci`](#jeton-ci-et-projets-visibles) autorisé sur ce seul projet.
+   Cela crée aussi le projet s'il n'existe pas. Donnez-lui le nom du dépôt, sinon chaque commande a
+   besoin de `--project`.
+2. **Variables CI/CD** : rangez le jeton dans un secret de la plateforme (`SECREVIEW_CI_TOKEN`) et
+   renseignez `SECREVIEW_CONTROLLER_URL`.
+3. **Premier scan** : enregistrez un scan de la branche principale, **sans lancer la gate**
+   (ci-dessous).
+4. **Pipeline** : copiez l'[exemple de votre plateforme](#exemples-par-plateforme) et adaptez la
+   version du client, la branche principale, les fichiers de dépendances et les options `--exclude`.
+5. **Gate obligatoire** : quand un push sur la branche principale est passé, rendez le job
+   obligatoire sur les pull requests.
+
+Une fois pour tout le serveur Controller, un administrateur importe aussi la
+[base de vulnérabilités](../../review/analysis/dependencies.md#base-de-vulnerabilites-hors-ligne-format-osv)
+(sans elle, `--require-database` arrête le job avec le code `2`) et définit la
+[politique de sécurité](../../review/policies.md), qui décide de ce qui bloque.
+
+Le premier scan est la référence avec laquelle la gate New Code compare les premières
+modifications. Sans lui, le premier job de push enregistre ses scans mais bloque, et le suivant
+passe :
+
+```bash
+git switch main && git pull
+COMMIT="$(git rev-parse HEAD)"
+security-review-ci scan-codebase . --save --skip-if-saved \
+    --branch main --commit "$COMMIT" || [ $? -eq 1 ]
+security-review-ci scan-deps uv.lock package-lock.json --save --skip-if-saved --require-database \
+    --branch main --commit "$COMMIT" || [ $? -eq 1 ]
+```
+
+- Scannez un checkout propre, avec les mêmes options `--exclude` et les mêmes fichiers de
+  dépendances que le pipeline ([snapshots exacts](#snapshots-exacts)). Omettez `scan-deps` si le
+  projet n'a ni manifeste, ni lockfile, ni SBOM.
+- Les findings déjà présents dans le code sont enregistrés comme l'existant : ils s'affichent dans
+  l'interface web, où vous pouvez les trier, et ne bloquent pas les modifications suivantes.
+- Ajoutez ensuite le pipeline : son premier push sur la branche principale est jugé par rapport à
+  ce scan. Si d'autres commits sont arrivés entre-temps sur la branche principale, scannez d'abord
+  sa nouvelle tête.
+
 ## Pipeline type
 
 Avec de nombreux développeurs et un existant, jugez chaque modification sur le code qu'elle
@@ -183,13 +227,13 @@ Ne donnez `--project` que si le projet du serveur Controller ne porte pas le nom
 | Dépendance vulnérable apportée par la modification (dépendance ajoutée, nouvelle version touchée par un avis) | `gate --diff-aware` : la dimension `dependencies` de la politique de sécurité, ou `--fail-on` ajouté à celle-ci |
 | Avis publié depuis contre une dépendance inchangée, ou touchant encore une dépendance mise à jour | Rien par défaut, comme l'existant ; `--overall` le juge avec la politique (`max_age_days`) |
 | Scan de code ou de dépendances absent ou incomplet, fichier du diff ignoré ou non vérifié par le scan | La gate bloque (échec fermé) |
-| Revue de l'agent absente | `--require-review`, avec la [gate de tout le projet](#premier-pipeline-tout-le-projet) uniquement : il ne se combine pas encore avec `--diff-aware` |
+| Revue de l'agent absente | `--require-review`, avec la [gate de tout le projet](#gate-de-tout-le-projet) uniquement : il ne se combine pas encore avec `--diff-aware` |
 
 ### Mise en place et limites
 
-- Les pull requests ont besoin d'un scan de la branche cible : lancez le job de push sur la
-  branche principale avant de rendre obligatoire la gate des pull requests. Le premier job de
-  push bloque lui-même, son commit précédent n'ayant pas de scan ; les suivants passent.
+- Les pull requests et le premier job de push ont besoin d'un scan de la branche principale :
+  [initialisez le projet](#initialiser-un-projet) avant de rendre la gate obligatoire. Sinon le
+  premier job de push bloque, son commit précédent n'ayant pas de scan.
 - Sur un push, le mode branche compare avec le commit qu'avait la branche avant le push, sans
   repli. GitHub et GitLab le donnent (événement de push, `CI_COMMIT_BEFORE_SHA`) : un push de
   plusieurs commits (fusion par rebase, push direct) est alors jugé d'un bloc. Les autres
@@ -203,10 +247,11 @@ Ne donnez `--project` que si le projet du serveur Controller ne porte pas le nom
 - La gate a besoin de `git` dans l'image du job, et peut récupérer la branche cible depuis
   `origin` quand le checkout ne l'a pas.
 
-### Premier pipeline : tout le projet
+### Gate de tout le projet
 
-Pour un premier essai, un job sans l'historique Git ou une gate avec `--require-review`, la gate
-juge tous les findings ouverts du projet :
+Cette gate juge tous les findings ouverts du projet, existant compris. Utilisez-la pour un job sans
+l'historique Git, avec `--require-review`, ou pour un projet dont l'existant doit aussi bloquer ;
+elle n'est pas nécessaire pour [initialiser un projet](#initialiser-un-projet) :
 
 ```bash
 security-review-ci scan-codebase . --save --branch "$BRANCH" --commit "$COMMIT" || [ $? -eq 1 ]
@@ -224,16 +269,18 @@ findings qu'apporte la pull request, comparés par empreinte
 ([nouveaux findings seulement](../../review/gate.md#juger-une-pull-request-nouveaux-findings-seulement)),
 et `--require-review` la fait aussi échouer sans
 [revue de l'agent](../../review/gate.md#exiger-une-revue-de-lagent) sur la modification. Sans
-`|| [ $? -eq 1 ]`, les scans bloquent d'eux-mêmes, ce qui suffit pour un premier essai.
+`|| [ $? -eq 1 ]`, les scans bloquent d'eux-mêmes.
 
 ### Gate New Code tenant compte du diff
 
-Le mode facultatif `gate --new-only --diff-aware` classe les findings de code à partir du chemin
-de taint OpenGrep et des lignes modifiées entre le merge-base et le commit extrait. Contrairement
-au mode historique `--new-only`, qui compare les empreintes, il exige des **scans de code complets
-et enregistrés pour ces deux commits exacts**. Un scan de la dernière tête de la branche cible ne
-remplace pas celui du merge-base lorsque cette tête est plus récente que le point de divergence de
-la pull request.
+La gate New Code (`gate --new-only --diff-aware`) ne juge que ce qu'apporte une modification. Elle
+compare deux scans enregistrés, celui du merge-base (le point où la pull request a divergé de la
+branche cible) et celui du commit extrait, et classe chaque finding de code comme nouveau,
+existant ou indéterminé, d'après les lignes modifiées et le chemin de taint OpenGrep. Les
+[dépendances](#dependances-dans-la-gate-new-code) sont aussi comparées, d'après leurs versions.
+
+Les deux scans doivent être complets et porter chacun sur le commit exact : un scan de la dernière
+tête de la branche cible ne remplace pas celui du merge-base quand cette branche a avancé depuis.
 
 Si le merge-base lui-même n'a pas de scan enregistré, la gate envoie ses 200 premiers ancêtres
 (premier parent) au serveur Controller (`POST /api/v1/ci/gate/new-code/base`) et compare avec le
@@ -310,7 +357,8 @@ cible depuis une référence locale ou `origin`, et la récupère si nécessaire
 disposer d'un checkout Git et d'un accès au remote `origin`. `--diff-aware` exige `--new-only`
 et une branche cible (détectée dans les variables de pull request ou donnée avec
 `--base-branch`), et ne peut pas encore être combiné avec `--require-review`. Sans
-`--diff-aware`, le comportement historique de `--new-only` par empreintes reste inchangé.
+`--diff-aware`, `--new-only` compare seulement les empreintes des findings, sans tenir compte du
+diff ([nouveaux findings seulement](../../review/gate.md#juger-une-pull-request-nouveaux-findings-seulement)).
 
 ### Dépendances dans la gate New Code
 
@@ -357,8 +405,9 @@ alors que le code et prévient sur stderr (`warning: the controller does not com
 
 ### Branche autonome : New Code et Overall Code
 
-Dans le pipeline d'une branche autonome, enregistrez un scan complet pour chaque commit, puis
-exécutez :
+Dans le pipeline d'une branche autonome, enregistrez un scan complet du code pour chaque
+commit, ainsi qu'un scan des dépendances si le checkout contient un manifeste, un lockfile ou un
+SBOM ([dépendances](#dependances-dans-la-gate-new-code)), puis exécutez :
 
 ```bash
 security-review-ci gate --new-only --diff-aware
@@ -379,7 +428,8 @@ doit conserver tout l'historique (GitHub Actions : `fetch-depth: 0` ; GitLab CI 
 
 - `--base-branch main` : une branche de référence explicite ;
 - `--base-commit <sha>` : un commit donné (SHA complet), par exemple celui que le remote a déjà
-  dans un hook pre-push ; il doit avoir un scan complet enregistré ;
+  dans un hook pre-push ; il doit avoir les mêmes scans enregistrés, code et
+  dépendances ;
 - `--new-code-period previous-version` ou `days:N` : le dernier tag de version avant `HEAD`, ou
   la branche telle qu'elle était il y a `N` jours (le checkout doit avoir les tags et l'historique
   de la période) ; son ancêtre scanné le plus proche est utilisé s'il n'a pas de scan enregistré.
@@ -438,6 +488,7 @@ serveur Controller [normalise le nom](../../usage/projects.md) comme pour tout c
 
 Chaque exemple range le jeton dans un secret de la plateforme, jamais dans le fichier, et lance le
 [pipeline type](#pipeline-type) sur les pull requests et sur les pushs de la branche principale.
+[Initialisez d'abord le projet](#initialiser-un-projet).
 
 === "GitHub Actions"
 

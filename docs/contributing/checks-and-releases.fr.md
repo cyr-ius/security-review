@@ -25,7 +25,7 @@ worktree détaché temporaire (supprimé à la sortie) pour que chaque scan soit
 d'[AGENTS.md](https://github.com/cyr-ius/security-review/blob/dev/AGENTS.md) (`--skip-if-saved` :
 un commit déjà scanné exactement, avec les mêmes exclusions, ne l'est pas de nouveau) (lus dans `.env`, celui de l'arbre de travail principal pour un push depuis un worktree lié :
 `SECREVIEW_CONTROLLER_URL` et un jeton `ci` dans `SECREVIEW_CI_TOKEN`), puis lance la
-[gate diff-aware](../review/gate.md#classification-par-preuves-de-taint-inter-fichiers) en mode
+[gate diff-aware](../review/gate.md#gate-new-code-tenant-compte-du-diff) en mode
 branche avec `--base-commit` : tous les commits poussés sont du New Code, pas seulement le
 dernier. Pour la sauter une fois : `SKIP=secreview-gate git push`. La gate juge aussi les
 [dépendances](../advanced/architecture/ci.md#dependances-dans-la-gate-new-code), ce qui demande

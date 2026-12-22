@@ -106,6 +106,46 @@ Web sessions and `api` tokens (within the projects they read) and `admin` tokens
 the gate, SARIF and trend routes; `mcp` tokens may not, personal ones included. The scans, which store reports, need a `ci` or
 `admin` token (`403` otherwise, web sessions included).
 
+## Initialize a project
+
+The examples below run the pipeline; prepare each project once before its first run:
+
+1. **Token**: create a [`ci` token](#ci-token-and-visible-projects) allowed on this project only.
+   This also creates the project if it does not exist. Give it the name of the repository,
+   otherwise every command needs `--project`.
+2. **CI/CD variables**: store the token in a secret of the platform (`SECREVIEW_CI_TOKEN`) and set
+   `SECREVIEW_CONTROLLER_URL`.
+3. **First scan**: save a scan of the main branch, **without running the gate** (below).
+4. **Pipeline**: copy the [example of your platform](#examples-by-platform) and adapt the version
+   of the client, the main branch, the dependency files and the `--exclude` options.
+5. **Required gate**: once a push to the main branch has passed, make the job required on the
+   pull requests.
+
+Once for the whole Controller server, an administrator also imports the
+[advisory database](../../review/analysis/dependencies.md#offline-vulnerability-database-osv-format)
+(without it, `--require-database` stops the job with code `2`) and sets the
+[security policy](../../review/policies.md), which decides what blocks.
+
+The first scan is the baseline the New Code gate compares the first changes with. Without it, the
+first push job saves its scans but blocks, and the next one passes:
+
+```bash
+git switch main && git pull
+COMMIT="$(git rev-parse HEAD)"
+security-review-ci scan-codebase . --save --skip-if-saved \
+    --branch main --commit "$COMMIT" || [ $? -eq 1 ]
+security-review-ci scan-deps uv.lock package-lock.json --save --skip-if-saved --require-database \
+    --branch main --commit "$COMMIT" || [ $? -eq 1 ]
+```
+
+- Scan a clean checkout, with the same `--exclude` options and the same dependency files as the
+  pipeline ([exact snapshots](#exact-snapshots)). Leave `scan-deps` out when the project has no
+  manifest, lockfile or SBOM.
+- The findings already in the code are saved as the backlog: they show in the web interface,
+  where you can triage them, and do not block the next changes.
+- Then add the pipeline: its first push to the main branch is judged against this scan. When
+  other commits reached the main branch in between, scan its new head first.
+
 ## Typical pipeline
 
 With many developers and an existing backlog, judge each change on the code it brings
@@ -174,13 +214,13 @@ Give `--project` only when the project of the Controller server is not named aft
 | Vulnerable dependency brought by the change (added dependency, new version that an advisory affects) | `gate --diff-aware`: the `dependencies` dimension of the security policy, or `--fail-on` added to it |
 | Advisory published since against an unchanged dependency, or still affecting an upgraded one | Nothing by default, like the backlog; `--overall` judges it with the policy (`max_age_days`) |
 | Missing or incomplete code or dependency scan, file of the diff skipped or not checked by the scan | The gate blocks (fail closed) |
-| Missing agent review | `--require-review`, with the [whole project gate](#first-pipeline-the-whole-project) only: it cannot be combined with `--diff-aware` yet |
+| Missing agent review | `--require-review`, with the [whole project gate](#whole-project-gate) only: it cannot be combined with `--diff-aware` yet |
 
 ### Adoption and limits
 
-- The pull requests need a scan of the target branch: run the push job on the main branch before
-  making the gate of the pull requests required. The first push job itself blocks, its previous
-  commit having no scan; the next ones pass.
+- The pull requests and the first push job need a scan of the main branch:
+  [initialize the project](#initialize-a-project) before making the gate required. Otherwise the
+  first push job blocks, its previous commit having no scan.
 - On a push, the branch mode compares with the commit the branch had before the push, without
   fallback. GitHub and GitLab give it (push event, `CI_COMMIT_BEFORE_SHA`): a push of several
   commits (rebase merge, direct push) is then judged as a whole. The other platforms compare
@@ -194,10 +234,11 @@ Give `--project` only when the project of the Controller server is not named aft
 - The gate needs `git` in the image of the job, and may fetch the target branch from `origin`
   when the checkout lacks it.
 
-### First pipeline: the whole project
+### Whole project gate
 
-For a first test, a job without the Git history, or a gate with `--require-review`, the gate
-judges all the open findings of the project:
+This gate judges all the open findings of the project, backlog included. Use it for a job without
+the Git history, with `--require-review`, or for a project whose backlog must block too; it is not
+needed to [initialize a project](#initialize-a-project):
 
 ```bash
 security-review-ci scan-codebase . --save --branch "$BRANCH" --commit "$COMMIT" || [ $? -eq 1 ]
@@ -214,15 +255,18 @@ request, `--new-only` makes it fail only on the findings the pull request brings
 fingerprint ([new findings only](../../review/gate.md#judging-a-pull-request-new-findings-only)),
 and `--require-review` also makes it fail without an
 [agent review](../../review/gate.md#requiring-an-agent-review) of the change. Without
-`|| [ $? -eq 1 ]`, the scans block by themselves, which is enough for a first test.
+`|| [ $? -eq 1 ]`, the scans block by themselves.
 
 ### Diff-aware New Code gate
 
-The opt-in `gate --new-only --diff-aware` mode classifies code findings using the OpenGrep taint
-path and the changed lines between the merge base and the checked-out commit. Unlike the
-fingerprint-only `--new-only` mode, it needs **complete saved code scans for those two exact
-commits**. A scan of the current target-branch tip is not a substitute when that tip is newer
-than the merge base of the pull request.
+The New Code gate (`gate --new-only --diff-aware`) judges only what a change brings. It compares
+two saved scans, the one of the merge base (the point where the pull request diverged from the
+target branch) and the one of the checked-out commit, and classifies each code finding as new,
+existing or indeterminate, from the changed lines and the OpenGrep taint path. The
+[dependencies](#dependencies-in-the-new-code-gate) are compared too, by their versions.
+
+Both scans must be complete and each cover the exact commit: a scan of the latest head of the
+target branch does not replace the one of the merge base when that branch has moved on since.
 
 When the merge base itself has no saved scan, the gate sends its first 200 first-parent
 ancestors to the Controller server (`POST /api/v1/ci/gate/new-code/base`) and compares with the
@@ -294,8 +338,9 @@ The gate resolves the merge base and changed line ranges itself. It resolves the
 from the local ref or `origin`, fetching it when necessary; the runner therefore needs a Git
 checkout and access to the `origin` remote. `--diff-aware` requires `--new-only` and a target
 branch (detected from pull-request variables or supplied with `--base-branch`), and cannot be
-combined with `--require-review` yet. The ordinary fingerprint-only `--new-only` behavior is
-unchanged when `--diff-aware` is omitted.
+combined with `--require-review` yet. Without `--diff-aware`, `--new-only` only
+compares the fingerprints of the findings, whatever the diff
+([new findings only](../../review/gate.md#judging-a-pull-request-new-findings-only)).
 
 ### Dependencies in the New Code gate
 
@@ -341,7 +386,9 @@ version)`), without failing.
 
 ### Standalone branch: New Code and Overall Code
 
-For a standalone branch pipeline, save a complete codebase scan for every commit and run:
+For a standalone branch pipeline, save a complete codebase scan for every commit,
+and a dependency scan when the checkout has a manifest, a lockfile or an SBOM
+([dependencies](#dependencies-in-the-new-code-gate)), then run:
 
 ```bash
 security-review-ci gate --new-only --diff-aware
@@ -363,7 +410,7 @@ Choose another baseline with only one of:
 
 - `--base-branch main`: an explicit reference branch;
 - `--base-commit <sha>`: a given commit (full SHA), for example the one the remote already has
-  in a pre-push hook; it needs a complete saved scan;
+  in a pre-push hook; it needs the same saved scans, code and dependencies;
 - `--new-code-period previous-version` or `days:N`: the latest version tag before `HEAD`, or the
   branch as it was `N` days ago (the checkout needs the tags and the history of the period); its
   nearest scanned ancestor is used when it has no saved scan.
@@ -421,6 +468,7 @@ Controller server [normalizes the name](../../usage/projects.md) as it does for 
 
 Each example stores the token as a secret of the platform, never in the file, and runs the
 [typical pipeline](#typical-pipeline) on the pull requests and on the pushes to the main branch.
+[Initialize the project](#initialize-a-project) first.
 
 === "GitHub Actions"
 
