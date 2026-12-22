@@ -1258,6 +1258,12 @@ def _parser() -> argparse.ArgumentParser:
         "pre-push hook gives the commit the remote already has); needs a complete saved scan",
     )
     gate.add_argument(
+        "--new-code-period",
+        help="with --branch-mode, the New Code baseline: 'previous-version' (the latest tag "
+        "before HEAD) or 'days:N' (the branch as it was N days ago); its nearest scanned "
+        "ancestor is used when it has no saved scan",
+    )
+    gate.add_argument(
         "--overall",
         action="store_true",
         help="with --diff-aware, also fail on the open findings of the whole head snapshot "
@@ -1473,6 +1479,43 @@ def _diff_path(header: str, prefix: str) -> str | None:
     if not raw.startswith(prefix):
         raise ValueError("Git returned an unsupported diff header")
     return raw[len(prefix) :]
+
+
+_PERIOD_DAYS_RE = re.compile(r"days:([1-9][0-9]{0,3})")
+
+
+def new_code_period_commit(period: str) -> str:
+    """The baseline commit of a New Code period: ``previous-version`` (the latest tag reachable
+    from HEAD^, so a tag on HEAD itself is not its own baseline) or ``days:N`` (the last
+    first-parent commit of HEAD older than N days).
+
+    Raises:
+        ValueError: Unknown period, or no tag / no commit old enough in the history.
+    """
+
+    def git(*args: str) -> str:
+        try:
+            return subprocess.run(
+                ["git", *args], check=True, capture_output=True, text=True, timeout=30
+            ).stdout.strip()
+        except (OSError, subprocess.SubprocessError) as exc:
+            raise ValueError(f"Cannot resolve the New Code period with git: {exc}") from exc
+
+    if period == "previous-version":
+        try:
+            tag = git("describe", "--tags", "--abbrev=0", "HEAD^")
+        except ValueError as exc:
+            raise ValueError("No tag before HEAD: 'previous-version' needs a version tag") from exc
+        return git("rev-parse", "--verify", "--end-of-options", f"refs/tags/{tag}^{{commit}}")
+    match = _PERIOD_DAYS_RE.fullmatch(period)
+    if match is None:
+        raise ValueError("--new-code-period must be 'previous-version' or 'days:N' (1 to 9999)")
+    commit = git("rev-list", "-1", "--first-parent", f"--before={match.group(1)} days ago", "HEAD")
+    if not commit:
+        raise ValueError(
+            f"No commit older than {match.group(1)} days: use a checkout with complete history"
+        )
+    return commit
 
 
 # Ancestors of the merge base offered to the controller to find a saved base snapshot (its
@@ -1874,6 +1917,12 @@ def main(argv: list[str] | None = None, fetch: Fetch | None = None) -> int:
                 raise ValueError("--branch-mode needs --new-only")
             if args.overall and not args.diff_aware:
                 raise ValueError("--overall needs --diff-aware")
+            if args.new_code_period is not None and (
+                not args.branch_mode or args.base_branch or args.base_commit
+            ):
+                raise ValueError(
+                    "--new-code-period needs --branch-mode, without --base-branch or --base-commit"
+                )
             if args.base_commit is not None:
                 if not args.branch_mode or args.base_branch:
                     raise ValueError("--base-commit needs --branch-mode, without --base-branch")
@@ -1919,9 +1968,15 @@ def main(argv: list[str] | None = None, fetch: Fetch | None = None) -> int:
                                 "variables; give --base-branch or run on a standalone branch"
                             )
                         branch = str(branches["branch"])
-                        base_commit, head_commit, changed_ranges = diff_aware_context(
-                            args.base_commit or "HEAD^"
-                        )
+                        if args.new_code_period:
+                            period_commit = new_code_period_commit(args.new_code_period)
+                            base_commit, head_commit, changed_ranges = diff_aware_context(
+                                period_commit, lambda found: nearest_scanned(found, branch)
+                            )
+                        else:
+                            base_commit, head_commit, changed_ranges = diff_aware_context(
+                                args.base_commit or "HEAD^"
+                            )
                         base_branch = branch
                 else:
                     if not branches.get("base_branch"):

@@ -221,7 +221,9 @@ La comparaison porte sur `HEAD` et `HEAD^` de la même branche. Le serveur Contr
 Code sur le diff ; ajoutez `--overall` pour évaluer aussi Overall Code, tous les findings ouverts
 du snapshot de tête : l'échec de l'un des deux bloque alors la gate. Le snapshot exact du commit précédent doit déjà être enregistré sur cette branche. Le checkout
 doit conserver tout l'historique (GitHub Actions : `fetch-depth: 0` ; GitLab CI : `GIT_DEPTH: 0`). Par défaut, cette première version utilise le premier parent ; une branche de référence peut
-être fournie avec `--base-branch main`. Les références temporelles ne sont pas encore implémentées.
+être fournie avec `--base-branch main`, ou une période avec `--new-code-period previous-version` /
+`days:N` : le dernier tag de version ou la branche d'il y a `N` jours (le checkout doit avoir les tags
+et l'historique de la période).
 
 ### Branche du rapport
 

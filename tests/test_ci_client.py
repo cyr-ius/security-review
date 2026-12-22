@@ -5,11 +5,13 @@ import ast
 import importlib.util
 import io
 import json
+import os
 import re
 import shutil
 import subprocess
 import sys
 import tomllib
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import pytest
@@ -151,6 +153,61 @@ def test_branch_mode_compares_with_the_given_base_commit(monkeypatch):
     assert references == ["c" * 40]
     assert ci_client.main([*argv, "--branch-mode", "--base-commit", "HEAD~3", "--url", URL]) == 2
     assert ci_client.main([*argv, "--base-commit", "c" * 40, "--url", URL]) == 2
+
+
+def test_new_code_period_resolves_the_previous_version_and_a_number_of_days(tmp_path, monkeypatch):
+    """The baseline of a period is the latest tag before HEAD, or the branch N days ago."""
+
+    def git(*args: str, date: str | None = None) -> str:
+        env = {**os.environ, "GIT_COMMITTER_DATE": date, "GIT_AUTHOR_DATE": date} if date else None
+        return subprocess.run(
+            ["git", *args], cwd=tmp_path, check=True, capture_output=True, text=True, env=env
+        ).stdout.strip()
+
+    git("init", "-b", "main")
+    git("config", "user.name", "Test")
+    git("config", "user.email", "test@example.invalid")
+    now = datetime.now(UTC)
+    dates = {"old": now - timedelta(days=2000), "v1": now - timedelta(days=10)}
+    for name, date in ((name, moment.isoformat()) for name, moment in dates.items()):
+        (tmp_path / "app.py").write_text(f"{name}\n", encoding="utf-8")
+        git("add", ".")
+        git("commit", "-m", name, date=date)
+    old, version = git("rev-parse", "HEAD^"), git("rev-parse", "HEAD")
+    git("tag", "v1.0.0")
+    (tmp_path / "app.py").write_text("new\n", encoding="utf-8")
+    git("commit", "-am", "new")
+    git("tag", "v1.1.0")  # a tag on HEAD is not its own baseline
+    monkeypatch.chdir(tmp_path)
+
+    assert ci_client.new_code_period_commit("previous-version") == version
+    assert ci_client.new_code_period_commit("days:1000") == old
+    with pytest.raises(ValueError, match="No commit older"):
+        ci_client.new_code_period_commit("days:9999")
+    with pytest.raises(ValueError, match="must be"):
+        ci_client.new_code_period_commit("weeks:2")
+
+
+def test_branch_mode_with_a_new_code_period_uses_its_commit(monkeypatch):
+    """A period gives the baseline of the branch mode, with the scanned-ancestor fallback."""
+    monkeypatch.setenv(ci_client.TOKEN_VARIABLE, "test-token")
+    seen = {}
+
+    def context(reference, choose_base=None):
+        seen["reference"], seen["fallback"] = reference, choose_base is not None
+        return reference, "d" * 40, []
+
+    monkeypatch.setattr(ci_client, "new_code_period_commit", lambda period: "c" * 40)
+    monkeypatch.setattr(ci_client, "diff_aware_context", context)
+    monkeypatch.setattr(
+        ci_client, "call", lambda *args, **kwargs: ("", json.dumps({"passed": True}).encode())
+    )
+    argv = ["gate", "--project", "shop-api", "--branch", "main", "--new-only", "--diff-aware"]
+    argv += ["--branch-mode", "--url", URL]
+
+    assert ci_client.main([*argv, "--new-code-period", "days:30"]) == 0
+    assert seen == {"reference": "c" * 40, "fallback": True}
+    assert ci_client.main([*argv, "--new-code-period", "days:30", "--base-commit", "c" * 40]) == 2
 
 
 def test_print_verdict_includes_overall_code_violations(capsys):

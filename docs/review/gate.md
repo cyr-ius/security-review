@@ -143,7 +143,15 @@ both scopes pass. It is off by default, so that the existing backlog does not bl
 as its default baseline; pass `--base-branch main` to use an explicit reference branch instead,
 or `--base-commit SHA` to compare with a given commit of the same branch (a pre-push hook passes
 the commit the remote already has, so that every pushed commit is New Code).
-Time-based New Code periods are not implemented yet. Missing baseline snapshots fail closed.
+`--new-code-period` sets the baseline from a period instead: `previous-version` (the latest tag
+before `HEAD`, a tag on `HEAD` itself excluded) or `days:N` (the branch as it was `N` days ago).
+When that commit has no saved scan, its nearest scanned ancestor is used. Missing baseline
+snapshots fail closed.
+
+```bash
+security-review-ci gate --project portal --new-only --diff-aware --branch-mode \
+  --new-code-period previous-version
+```
 
 ## Requiring an agent review
 

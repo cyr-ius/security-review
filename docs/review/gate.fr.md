@@ -149,9 +149,17 @@ l'existant ne bloque pas chaque push. Par défaut, cette première
 version utilise le premier parent (`HEAD^`). Une branche de référence peut être fournie
 explicitement avec `--base-branch main`, ou un commit de la même branche avec
 `--base-commit SHA` (un hook pre-push donne le commit que le remote a déjà : tous les commits
-poussés sont alors du New Code). Les périodes New Code configurées en jours ne sont pas
-encore prises en charge. L'absence du snapshot
-de référence bloque la gate.
+poussés sont alors du New Code).
+
+`--new-code-period` fixe plutôt la référence d'après une période : `previous-version` (le dernier
+tag avant `HEAD`, un tag sur `HEAD` lui-même exclu) ou `days:N` (la branche telle qu'elle était il
+y a `N` jours). Si ce commit n'a pas de scan enregistré, son ancêtre scanné le plus proche est
+utilisé. L'absence du snapshot de référence bloque la gate.
+
+```bash
+security-review-ci gate --project portal --new-only --diff-aware --branch-mode \
+  --new-code-period previous-version
+```
 
 ## Exiger une revue de l'agent
 

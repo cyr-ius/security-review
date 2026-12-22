@@ -210,7 +210,8 @@ against the changed diff; add `--overall` to also evaluate Overall Code, every o
 the head snapshot, in which case either failure blocks the gate. The exact previous-commit snapshot must already be saved on that branch. The checkout must retain
 full history (GitHub Actions: `fetch-depth: 0`; GitLab CI: `GIT_DEPTH: 0`).
 This first iteration uses the first parent by default; pass `--base-branch main` to use an
-explicit reference branch. Time-based baselines are not implemented yet.
+explicit reference branch, or `--new-code-period previous-version` / `days:N` for the latest
+version tag or the branch `N` days ago (the checkout needs the tags and the history of the period).
 
 ### Branch of the report
 
