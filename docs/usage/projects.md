@@ -169,3 +169,8 @@ agent reports another one.
 - **`projects.autojoin` opens every project** whose autojoin is not blocked, and tells its
   holder which projects exist: block the autojoin of the sensitive projects.
 - **A name is normalized**: `My.App` and `my-app` are the same project.
+- **A known default branch also applies to past reviews**: once it is recorded, an earlier full
+  review of another branch no longer counts, so a request it had met, or the periodic review, can
+  fall due again. Existing projects keep counting every branch until then.
+- **The default branch is only reported by an MCP agent** (at each review it starts): pin it
+  yourself on a project that no agent reviews, such as one only scanned in CI/CD.

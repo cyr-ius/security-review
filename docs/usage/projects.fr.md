@@ -178,3 +178,9 @@ la branche est gardée jusqu'à ce que l'agent en signale une autre.
   et indique à son titulaire quels projets existent : bloquez l'adhésion automatique des projets
   sensibles.
 - **Un nom est normalisé** : `My.App` et `my-app` sont le même projet.
+- **Une branche par défaut connue s'applique aussi aux revues passées** : une fois enregistrée,
+  une revue complète antérieure d'une autre branche ne compte plus, et une demande qu'elle avait
+  satisfaite, ou la revue périodique, peut redevenir due. Jusque-là, les projets existants
+  continuent de compter toutes les branches.
+- **Seul un agent MCP signale la branche par défaut** (à chaque revue qu'il lance) : fixez-la
+  vous-même sur un projet qu'aucun agent ne relit, par exemple un projet seulement scanné en CI/CD.
