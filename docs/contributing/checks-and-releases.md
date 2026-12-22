@@ -18,7 +18,7 @@ before the first commit. CI checks the same files (`lint.yml`, **web** job). `.p
 the width to 100 columns, like ruff; lock files are listed in `.prettierignore`.
 
 `prek install` also installs a **pre-push** hook, `scripts/secreview-gate.sh`: it saves a
-`scan-codebase` of the commit the remote already has and of the pushed `HEAD` (read from `.env`:
+`scan-codebase` of the commit the remote already has and of the pushed `HEAD` (`--skip-if-saved`: a commit already scanned is not scanned again) (read from `.env`:
 `SECREVIEW_CONTROLLER_URL` and a `ci` token in `SECREVIEW_CI_TOKEN`), then runs the
 [diff-aware gate](../review/gate.md#classification-with-cross-file-taint-evidence) in branch
 mode with `--base-commit`: every pushed commit is New Code, not only the last one. Skip it once

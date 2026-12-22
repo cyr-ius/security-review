@@ -85,7 +85,7 @@ for commit in "$base_commit" "$head_commit"; do
   git archive "$commit" | tar -x -C "$tree_dir"
   scan_status=0
   if security-review-ci scan-codebase "$tree_dir" --no-git --project "$project" \
-    --branch "$branch" --commit "$commit" --save \
+    --branch "$branch" --commit "$commit" --save --skip-if-saved \
     --exclude tests/ --exclude src/security_review/rules/opengrep/ \
     --exclude src/security_review/rules/default_rules.toml; then
     :

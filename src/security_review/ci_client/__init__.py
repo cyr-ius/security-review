@@ -1305,6 +1305,12 @@ def _parser() -> argparse.ArgumentParser:
         "report of a merge request)",
     )
     code.add_argument("--output", "-o", help="file to write (default: standard output)")
+    code.add_argument(
+        "--skip-if-saved",
+        action="store_true",
+        help="with --save and a full --commit SHA, exit 0 without scanning when the controller "
+        "already has a saved scan of this commit on the branch (diff-aware baselines)",
+    )
     _add_report_options(code)
 
     deps = commands.add_parser(
@@ -1674,6 +1680,24 @@ def print_saved_line(result: dict, project: str) -> None:
 
 def _scan_code(args: argparse.Namespace, send: Callable[[str, dict], bytes]) -> int:
     """Run ``scan-codebase``: read the files, scan them on the controller, print the result."""
+    if args.skip_if_saved:
+        if not args.save or not re.fullmatch(r"[0-9a-fA-F]{40,64}", args.commit or ""):
+            raise ValueError("--skip-if-saved needs --save and a full --commit SHA")
+        found = _json(
+            send(
+                "gate/new-code/base",
+                {"project": args.project, "base_branch": args.branch, "candidates": [args.commit]},
+            ),
+            "gate/new-code/base",
+        )
+        if found.get("commit"):
+            print(
+                _clean(
+                    f"Commit {args.commit[:12]} already has a saved scan on {args.branch} "
+                    f"(report #{found.get('report_id')}): not scanned again"
+                )
+            )
+            return EXIT_PASSED
     sources = collect_sources(args.path, args.exclude, args.max_file_bytes, not args.no_git)
     payload = _report_fields(args) | {
         "root": args.path,

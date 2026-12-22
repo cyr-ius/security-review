@@ -13,6 +13,7 @@ import tomllib
 from pathlib import Path
 
 import pytest
+from sqlmodel import select
 from starlette.testclient import TestClient
 from test_advisories import osv
 
@@ -363,6 +364,40 @@ def test_diff_aware_gate_ignores_skipped_files_outside_the_diff(
     assert (result["base_complete"], result["head_complete"]) == (complete, complete)
     assert result["passed"] is complete
     assert result["skipped_changed_files"] == ([] if complete else ["big.py"])
+
+
+def test_scan_codebase_skips_a_commit_already_saved(controller, ci_token, tmp_path, monkeypatch):
+    """A pre-push hook does not scan again the baseline the Controller server already has."""
+    from security_review.storage.database import session_scope
+    from security_review.storage.models import SecurityReport
+
+    commit = "a" * 40
+    saved = services.save_report(
+        "shop-api",
+        "Code scan",
+        [],
+        branch="main",
+        commit_sha=commit,
+        review_type=ReviewType.SCAN_CODEBASE,
+    )
+    with session_scope() as session:
+        report = session.get(SecurityReport, saved["report_id"])
+        report.scan_summary = json.dumps({"files": 1, "with_matches": 0, "skipped": 0})
+        session.add(report)
+    (tmp_path / "app.py").write_text("print('ok')\n", encoding="utf-8")
+    argv = ["scan-codebase", str(tmp_path), "--no-git", "--project", "shop-api", "--save"]
+    argv += ["--branch", "main", "--skip-if-saved"]
+
+    def reports() -> int:
+        with session_scope() as session:
+            return len(session.exec(select(SecurityReport)).all())
+
+    before = reports()
+    assert run(controller, monkeypatch, [*argv, "--commit", commit], ci_token) == 0
+    assert reports() == before
+    assert run(controller, monkeypatch, [*argv, "--commit", "b" * 40], ci_token) == 0
+    assert reports() == before + 1
+    assert run(controller, monkeypatch, [*argv, "--commit", "HEAD"], ci_token) == 2
 
 
 def test_diff_aware_gate_classifies_changed_taint_path(controller, ci_token):
