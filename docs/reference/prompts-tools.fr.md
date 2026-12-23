@@ -25,6 +25,11 @@ pour `scan_codebase`. L'agent ne devine aucune métadonnée et ne réutilise pas
 autre checkout. Votre `AGENTS.md` n'a donc pas à le rappeler.
 `development-standards` n'enregistre rien.
 
+`security-review` choisit le scan d'après ce que vous donnez dans `code` : `scan_code` pour du
+code, `scan_diff` pour un diff, et `scan_changes` (sinon `scan_diff`) quand il est vide et que
+l'agent relit le changement de son dépôt de travail
+([scan d'un changement](../review/analysis/scan-codebase.md#scan-dun-changement-scan_changes-scan_diff)).
+
 `security-review` demande aussi, pour chaque endpoint HTTP exposé par le code, qui peut
 l'appeler, comment la propriété de l'objet est vérifiée, quels champs sont acceptés et renvoyés
 et quelles limites s'appliquent (OWASP API Security Top 10). Avec un `language` de
@@ -192,7 +197,7 @@ les hôtes qui ne la prennent pas en charge gardent les prompts, outils et resso
 - `files_reviewed` : les fichiers lus par l'agent (voir
   [couverture de la revue](#couverture-de-la-revue)).
 
-Un finding qui confirme une piste de `scan_code` garde le `rule_id` et le `title` de la piste
+Un finding qui confirme une piste d'un scan (`scan_code`, `scan_changes`, `scan_diff`...) garde le `rule_id` et le `title` de la piste
 (les prompts de revue et les instructions du serveur le demandent) : un finding de code est
 identifié par sa règle, son fichier et son titre, si bien que le rapport et les scans du pipeline
 nomment alors le même problème de la même façon. Une décision de triage s'y reporte, et la
@@ -283,7 +288,7 @@ qu'une personne distingue une revue sans problème d'une revue qui a sauté la c
 | Champ | Contenu |
 |---|---|
 | `checklist_results` | Chaque point de checklist parcouru, avec son résultat : `ok` (vérifié, rien trouvé), `issue` (signalé par un finding), `not_applicable`, `not_verifiable` (le code relu ne suffisait pas pour en juger) |
-| `scan_rules` | L'identifiant de règle de chaque piste renvoyée par `scan_code`, confirmée ou écartée : une règle interne (`PY-004`, sans tenir compte de la casse) ou une règle OpenGrep telle que `scan_code` la renvoie (`OPENGREP:<id>`, l'identifiant garde sa casse) |
+| `scan_rules` | L'identifiant de règle de chaque piste renvoyée par un scan (`scan_code`, `scan_changes`, `scan_diff`...), confirmée ou écartée : une règle interne (`PY-004`, sans tenir compte de la casse) ou une règle OpenGrep telle que `scan_code` la renvoie (`OPENGREP:<id>`, l'identifiant garde sa casse) |
 | `files_reviewed` | Le chemin de chaque fichier que l'agent a réellement lu, relatif à la racine du dépôt (prompt `codebase-review`) |
 
 Le serveur les contrôle avec les règles et checklists actives quand il enregistre le rapport :

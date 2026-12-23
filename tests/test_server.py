@@ -758,6 +758,24 @@ async def test_scan_codebase_gives_commands_with_a_ticket_from_the_controller(mo
     assert "--save" not in changes["scan_command"] and "scan_diff" in changes["note"]
 
 
+async def test_security_review_prompt_picks_the_scan_that_fits_the_code():
+    """The workspace, a pasted diff and pasted code are not scanned with the same tool."""
+    diff = "diff --git a/a.py b/a.py\n--- a/a.py\n+++ b/a.py\n@@ -1 +1 @@\n-a = 1\n+a = 2\n"
+    async with Client(mcp) as client:
+        texts = [
+            (await client.get_prompt("security-review", {"language": "python", "code": code}))
+            .messages[0]
+            .content.text.split("## Method")[1]
+            .split("3. If the code")[0]
+            for code in ("", diff, "a = 1\n")
+        ]
+    workspace, pasted_diff, pasted_code = texts
+    assert "`scan_changes`" in workspace and "never `scan_codebase`" in workspace
+    assert "`scan_diff` tool" in pasted_diff and "`scan_changes`" not in pasted_diff
+    assert "`scan_code` tool" in pasted_code and "`scan_diff`" not in pasted_code
+    assert not any("{" in text for text in texts)
+
+
 async def test_triage_prompt_sets_the_report_language():
     saved = services.save_report(project="demo", summary="Seeded", findings=[])
     async with Client(mcp) as client:

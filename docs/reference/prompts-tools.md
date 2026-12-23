@@ -23,6 +23,10 @@ until it is available. The supplied branch is used for the report and, for a dep
 for `scan_codebase`. The agent does not guess or reuse metadata from another checkout.
 `development-standards` saves nothing.
 
+`security-review` picks the scan from what you give in `code`: `scan_code` for code, `scan_diff`
+for a diff, and `scan_changes` (else `scan_diff`) when it is empty and the agent reviews the change
+of its workspace ([scan of a change](../review/analysis/scan-codebase.md#scan-of-a-change-scan_changes-scan_diff)).
+
 `security-review` also asks, for each HTTP endpoint the code exposes, who may call it, how
 object ownership is verified, which fields are accepted and returned and which limits apply
 (OWASP API Security Top 10). With a configuration `language`, it adds the `config` checklist,
@@ -186,7 +190,7 @@ prompts, tools and resources above.
   [scan started by the agent](../review/analysis/scan-codebase.md#scan-started-by-the-agent-scan_codebase));
 - `files_reviewed`: the files the agent read (see [review coverage](#review-coverage)).
 
-A finding that confirms a lead of `scan_code` keeps the `rule_id` and the `title` of the lead
+A finding that confirms a lead of a scan (`scan_code`, `scan_changes`, `scan_diff`...) keeps the `rule_id` and the `title` of the lead
 (the review prompts and the instructions of the server ask for it): a code finding is identified
 by its rule, file and title, so the report and the scans of the pipeline then name the same
 issue alike. A triage decision carries over to it, and the
@@ -276,7 +280,7 @@ tell a clean review from one that skipped the checklist:
 | Field | Content |
 |---|---|
 | `checklist_results` | Each checklist item walked through, with its outcome: `ok` (verified, nothing found), `issue` (reported as a finding), `not_applicable`, `not_verifiable` (the reviewed code was not enough to judge it) |
-| `scan_rules` | The rule id of every lead returned by `scan_code`, confirmed or dismissed: an internal rule (`PY-004`, case-insensitive) or an OpenGrep rule as `scan_code` returns it (`OPENGREP:<id>`, the id keeps its case) |
+| `scan_rules` | The rule id of every lead returned by a scan (`scan_code`, `scan_changes`, `scan_diff`...), confirmed or dismissed: an internal rule (`PY-004`, case-insensitive) or an OpenGrep rule as `scan_code` returns it (`OPENGREP:<id>`, the id keeps its case) |
 | `files_reviewed` | The path of every file the agent actually read, relative to the root of the repository (`codebase-review` prompt) |
 
 The server checks them against the active rules and checklists when it stores the report:

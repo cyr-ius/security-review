@@ -58,7 +58,9 @@ Chaque prompt de revue donne à l'agent la même méthode, en cinq étapes :
 
 1. **Comprendre le code.** L'agent repère les entrées (requêtes, fichiers, messages) et les
    points sensibles (SQL, commandes, HTML).
-2. **Lancer le scan.** L'agent appelle `scan_code`. Il reçoit des pistes. Il les vérifie une
+2. **Lancer le scan.** L'agent appelle le
+   [scan qui convient](analysis/scan-codebase.md#scan-dun-changement-scan_changes-scan_diff) :
+   `scan_code`, `scan_changes` ou `scan_diff`. Il reçoit des pistes. Il les vérifie une
    par une dans le code.
 3. **Parcourir les checklists.** L'agent vérifie chaque item. Il note le résultat : `ok`,
    `issue`, `not_applicable` ou `not_verifiable`.

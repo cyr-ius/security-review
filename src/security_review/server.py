@@ -915,7 +915,7 @@ def save_security_report(
         list[Annotated[str, Field(max_length=MAX_ITEM_ID_CHARS)]] | None,
         Field(
             max_length=MAX_SCAN_RULES,
-            description="Rule ids of every lead returned by scan_code, confirmed or dismissed",
+            description="Rule ids of every lead returned by a scan, confirmed or dismissed",
         ),
     ] = None,
     review_group: Annotated[

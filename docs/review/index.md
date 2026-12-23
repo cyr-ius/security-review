@@ -55,7 +55,9 @@ Every review prompt gives the agent the same method, in five steps:
 
 1. **Understand the code.** The agent finds the inputs (requests, files, messages) and the
    sensitive points (SQL, commands, HTML).
-2. **Run the scan.** The agent calls `scan_code`. It gets leads. It checks them one by one in
+2. **Run the scan.** The agent calls the
+   [scan that fits](analysis/scan-codebase.md#scan-of-a-change-scan_changes-scan_diff):
+   `scan_code`, `scan_changes` or `scan_diff`. It gets leads. It checks them one by one in
    the code.
 3. **Walk through the checklists.** The agent checks each item. It notes the outcome: `ok`,
    `issue`, `not_applicable` or `not_verifiable`.
