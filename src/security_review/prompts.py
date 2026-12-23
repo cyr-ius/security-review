@@ -3,7 +3,7 @@
 import re
 from fnmatch import translate
 
-from .config import FIX_SEVERITIES
+from .config import FIX_SEVERITIES, get_settings
 from .deps.dependencies import SUPPORTED_FILES
 from .rules import scanner
 from .rules.registry import ALWAYS_INCLUDED_DOMAINS, render_checklist_markdown
@@ -154,7 +154,7 @@ _SCAN_DIFF_STEP = (
 )
 _SCAN_WORKSPACE_STEP = """\
 Get quick leads with the lightest scan that fits, never `scan_codebase` (it scans the whole \
-repository): `scan_code` for one small file{hint}; for several or large files, `scan_changes` \
+repository): {scan_code}`scan_changes` \
 with the project and the branch when you can run shell commands, else `scan_diff` with the \
 output of `git diff -W <upstream or default branch>` (and `scan_code` on the new files git \
 does not track yet). `scan_changes` also follows the data from one file to another: when a \
@@ -164,6 +164,15 @@ _CONFIG_SCAN_HINT = " (use language `config`, `yaml` or `docker` for configurati
 _DIFF_RE = re.compile(r"^\+\+\+ .+\n@@ -\d", re.MULTILINE)
 
 
+def scan_code_choice(max_lines: int, hint: str = "") -> str:
+    """When to scan a change with scan_code rather than scan_changes or scan_diff: one file of at
+    most ``max_lines`` lines, empty with 0. By lines, not by changed lines: the model copies the
+    whole file into the call; one file only: scan_code follows no data between files."""
+    if not max_lines:
+        return ""
+    return f"`scan_code` for a change of one file of at most {max_lines} lines{hint}"
+
+
 def _method(review_type: str, code: str, config: bool) -> str:
     """Return the review method, telling which ``review_type`` to save the report with and how to
     scan the ``code`` of the prompt (a diff, code, or none: the workspace)."""
@@ -171,7 +180,12 @@ def _method(review_type: str, code: str, config: bool) -> str:
         step = _SCAN_DIFF_STEP
     else:
         step = _SCAN_CODE_STEP if code.strip() else _SCAN_WORKSPACE_STEP
-    step = step.replace("{hint}", _CONFIG_SCAN_HINT if config else "")
+    hint = _CONFIG_SCAN_HINT if config else ""
+    choice = scan_code_choice(get_settings().scan_code_max_lines, hint)
+    step = step.replace(
+        "{scan_code}", f"{choice}; for several files or a larger one, " * bool(choice)
+    )
+    step = step.replace("{hint}", hint)
     return _METHOD.replace("{scan_step}", step).replace("{review_type}", review_type)
 
 

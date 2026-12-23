@@ -557,6 +557,11 @@ class Settings(BaseSettings):
     # Hard limits to protect the server and the database
     max_content_chars: int = 200_000
     max_findings_per_report: int = 500
+    # MCP server only: guidance for the agent, not a limit (scan_code never refuses above it).
+    # Lines of the single file it scans with scan_code, which the model copies whole into the
+    # call; above, or with several files, it uses scan_changes or scan_diff. 0: scan_code only
+    # when they cannot scan the file
+    scan_code_max_lines: int = Field(default=300, ge=0)
     max_dependency_chars: int = 1_000_000
     max_list_limit: int = 100
     # MCP server only: size of the body of a request of an authenticated MCP client (413 above);

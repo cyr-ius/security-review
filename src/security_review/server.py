@@ -76,7 +76,7 @@ from .storage.project_names import ProjectName
 logger = logging.getLogger("security_review")
 
 # Some hosts cut the instructions after 4096 characters (Claude Code): keep them below 4000, the
-# most important rules first (checked by a test)
+# most important rules first (checked by a test). {scan_code} is filled by server_instructions
 INSTRUCTIONS = """\
 Security code-review server. Three moments, three depths:
 - While coding (required, even when nobody asks): when you change code, configuration or \
@@ -86,7 +86,7 @@ dependencies, review these changes before you say the task is done. Call `reques
 `cicd` when routes, configuration files or pipelines change, `auth` for sign-in, accounts or \
 roles, `llm` for code that calls a model or serves tools to one, `privacy` for personal data), \
 `scan_dependencies` on each changed manifest or lockfile, then `save_security_report`. To scan: \
-`scan_code` for one small file; for more, `scan_changes` when you can run shell commands, else \
+{scan_code}`scan_changes` when you can run shell commands, else \
 `scan_diff` with the output of `git diff`. Never call `scan_codebase` to review a change.
 - Before a push (you push, or the developer asks you to prepare it): call `scan_changes` (else \
 `scan_diff`), then review in depth the whole \
@@ -129,6 +129,14 @@ occurrences outside the change as separate findings that say so.
 `propose_opengrep_rule`; when its test fails, correct the rule and propose it again.
 """
 
+
+def server_instructions(scan_code_max_lines: int) -> str:
+    """Instructions of the server, with the size of the file to scan with scan_code
+    (SECREVIEW_SCAN_CODE_MAX_LINES; 0: scan_code is not offered first)."""
+    step = prompts.scan_code_choice(scan_code_max_lines)
+    return INSTRUCTIONS.replace("{scan_code}", f"{step}; else " if step else "")
+
+
 ENROLLMENT_INSTRUCTIONS = """\
 Security code-review server, enrollment mode: the client sends no bearer token, so no tool is \
 available. Tell the user to sign in to the web interface{where}, to create a personal MCP token \
@@ -157,7 +165,8 @@ def enrollment_instructions(web_url: str | None, personal_tokens: bool = True) -
 mcp = MCPServer(
     "security-review",
     title="Security Review",
-    instructions=INSTRUCTIONS,
+    # Those of the default settings: set_instructions gives the configured ones at startup
+    instructions=server_instructions(Settings.model_fields["scan_code_max_lines"].default),
     version=__version__,
     # The standards and checklists as Agent Skills, for the hosts that read skills (SEP-2640)
     extensions=[agent_skills.extension()],
@@ -170,6 +179,12 @@ enrollment_mcp = MCPServer(
     instructions=enrollment_instructions(None),
     version=__version__,
 )
+
+
+def set_instructions(settings: Settings) -> None:
+    """Apply the settings to the instructions of the server, before it runs (they are not read
+    when the module is imported). Low-level server: see set_enrollment_web_url."""
+    mcp._lowlevel_server.instructions = server_instructions(settings.scan_code_max_lines)
 
 
 def set_enrollment_web_url(web_url: str | None, personal_tokens: bool = True) -> None:
@@ -672,6 +687,12 @@ def _scan_fragment(
     return result, controller_error
 
 
+_SCAN_CODE_TOO_LONG = (
+    " This content is above the {max_lines} lines recommended for scan_code: do not scan it "
+    "again, but for the other files prefer scan_changes, else scan_diff, when they can run."
+)
+
+
 @mcp.tool(annotations=READ_ONLY)
 @_tool_errors
 def scan_code(
@@ -685,8 +706,10 @@ def scan_code(
 
     The scan is a first pass: every match must be confirmed by reading the code, and an
     empty result does not mean the code is safe. Excerpts have their secrets masked.
-    Use it on each file you change. Nothing is saved by the scan: once every file of the review
-    is scanned, save_security_report is required, once, even without any match.
+    Use it for a change of one small file (`scan_code_max_lines` of request_project): the whole
+    file is copied into the call. For several files or a larger one, call scan_changes, else
+    scan_diff. Nothing is saved by the scan: once every file of the review is scanned,
+    save_security_report is required, once, even without any match.
     `engines` tells which engines ran (the OpenGrep rules when the Controller server scans).
     """
     limit = get_settings().max_content_chars
@@ -694,9 +717,11 @@ def scan_code(
         raise ValueError(f"Content too large ({len(content)} chars); the limit is {limit}")
     language = scanner.normalize_language(language)
     result, controller_error = _scan_fragment(ctx, content, language)
+    lines = len(content.splitlines())
+    max_lines = get_settings().scan_code_max_lines
     return {
         "language": language,
-        "lines_scanned": len(content.splitlines()),
+        "lines_scanned": lines,
         "engines": result["engines"],
         "matches_count": len(result["matches"]),
         "matches": result["matches"],
@@ -714,6 +739,8 @@ def scan_code(
             "Suppressed lines carry an inline secreview:ignore marker: review them too. "
             "This scan is not saved: end the review with save_security_report (once for all "
             "the files, even when nothing was found)."
+            # The content is already sent: a reminder for the next files, never a refusal
+            + (_SCAN_CODE_TOO_LONG.format(max_lines=max_lines) if lines > max_lines else "")
         ),
     }
 
@@ -1554,7 +1581,9 @@ def request_project(
     With a project the token reaches, ``findings_to_fix`` tells when open findings reach the
     severity the administrators expect to be fixed, and ``codebase_review`` when a person asked
     for a review of the whole repository, or the periodic one is due: reminders for the agent to
-    offer the developer, never a condition of the current review. ``default_branch`` is
+    offer the developer, never a condition of the current review. ``scan_code_max_lines`` is the
+    size of the single changed file to scan with scan_code; above, or with several files, use
+    scan_changes, else scan_diff (0: always). ``default_branch`` is
     recorded on a project the token reaches, unless a person pinned another one.
     """
     branch = codebase_reviews.clean_default_branch(default_branch) if default_branch else None
@@ -1564,10 +1593,12 @@ def request_project(
     actor = audit.token_actor(label) if label is not None else None
 
     def reached(result: dict) -> dict:
-        """Record the default branch of a project the token reaches, then add the reminders."""
+        """Record the default branch of a project the token reaches, then add the size of the
+        file to scan with scan_code and the reminders."""
         if branch is not None:
             access_control.report_default_branch(result["project"], branch, actor)
-        return _with_reminders(result)
+        max_lines = get_settings().scan_code_max_lines
+        return _with_reminders(result | {"scan_code_max_lines": max_lines})
 
     if allowed is None:
         # A token of a user that reaches every project still creates the project
@@ -2035,6 +2066,7 @@ def _run_stdio(parser: argparse.ArgumentParser, settings: Settings) -> None:
         parser.error(str(exc))
     registry.reload()
     register_local_tools()
+    set_instructions(settings)
     mcp.run("stdio")
 
 
@@ -2072,6 +2104,7 @@ def serve(argv: list[str]) -> None:
     except SchemaError as exc:
         parser.error(str(exc))
     registry.reload()
+    set_instructions(settings)
 
     try:
         # Bearer tokens live in the database (hashes only)

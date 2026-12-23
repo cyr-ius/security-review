@@ -185,9 +185,16 @@ qui convient :
 
 | Outil | Quand | Ce qui quitte le poste | Flux de données entre fichiers |
 |---|---|---|---|
-| `scan_code` | un petit fichier | le fichier, recopié par le modèle dans l'appel | non |
-| `scan_changes` | plusieurs fichiers ou de gros fichiers, avant un push | les fichiers modifiés et ceux qui les entourent, envoyés par `security-review-ci` | oui |
+| `scan_code` | un seul fichier modifié, de 300 lignes au plus | le fichier, recopié par le modèle dans l'appel | non |
+| `scan_changes` | plusieurs fichiers ou un fichier plus long, avant un push | les fichiers modifiés et ceux qui les entourent, envoyés par `security-review-ci` | oui |
 | `scan_diff` | `security-review-ci` ne peut pas s'exécuter (pas de shell, pas de `uvx`) | la sortie de `git diff`, en un seul appel | non |
+
+La taille compte les lignes du fichier entier, et non les lignes modifiées : le modèle recopie le
+fichier dans l'appel. Elle se règle avec
+[`SECREVIEW_SCAN_CODE_MAX_LINES`](../../reference/configuration.md) (`0` : l'agent préfère toujours
+`scan_changes`, sinon `scan_diff`). C'est une consigne donnée à l'agent : `scan_code` scanne quand
+même un contenu plus long, avec un rappel dans sa réponse. Dès deux fichiers, `scan_changes` est
+préféré quelle que soit leur taille, car il suit les données de l'un à l'autre.
 
 **`scan_changes`** a les mêmes prérequis que `scan_codebase` (serveur MCP HTTP, délégation de
 `scan_code`) et renvoie une commande à exécuter à la racine du dépôt, avec un ticket à usage
