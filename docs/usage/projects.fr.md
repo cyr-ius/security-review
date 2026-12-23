@@ -140,6 +140,10 @@ tout le dépôt, pas seulement d'un diff :
 - **Demande périodique**, nombre de **jours** : de nouveau quand la dernière revue
   complète est plus ancienne que l'intervalle (aussitôt s'il n'y en a aucune).
 
+La [politique de sécurité](../review/policies.md#revue-complete-periodique) du projet peut aussi fixer
+un intervalle : le plus court s'applique, et la carte l'affiche avec son origine (**politique de
+sécurité** ou **projet**).
+
 Avec `findings.triage` sur le projet, depuis une session de l'interface web uniquement : un agent
 ne se la demande jamais lui-même et ne la retire pas. La carte, au-dessus des findings ouverts, est
 repliée : son bandeau affiche la dernière revue complète, la prochaine revue périodique et un drapeau

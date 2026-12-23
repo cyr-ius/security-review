@@ -1,7 +1,9 @@
 """Review of the whole repository asked of the MCP agent, per project.
 
 A person asks for it in the web interface, once (``Project.codebase_review_requested_at``) or
-every so many days (``Project.codebase_review_interval_days``); the MCP agent learns it from
+every so many days (``Project.codebase_review_interval_days``), or the security policy of the
+project does (``PolicyRules.codebase_review_interval_days``): the shorter interval applies, so
+that a project never loosens its policy without an override of it. The MCP agent learns it from
 ``request_project`` and offers the developer the ``codebase-review`` prompt. It is a reminder:
 the gate does not depend on it.
 
@@ -29,6 +31,7 @@ from ..storage.models import (
     as_utc,
     utcnow,
 )
+from . import policies
 
 # Longest interval between two codebase reviews, in days (ten years)
 MAX_INTERVAL_DAYS = 3650
@@ -102,9 +105,13 @@ def last_reviews(session: Session, projects: list[str] | None = None) -> dict[st
 
 
 def review_state(
-    row: Project, last_review: datetime | None, now: datetime | None = None
+    row: Project,
+    last_review: datetime | None,
+    policy_interval: int | None = None,
+    now: datetime | None = None,
 ) -> dict[str, Any]:
-    """Whether a codebase review of the project ``row`` is due, and why.
+    """Whether a codebase review of the project ``row`` is due, and why. ``policy_interval`` is
+    the interval set by its security policy (see policy_intervals).
 
     ``reasons`` lists ``requested`` (asked by a person after the latest codebase review) and
     ``interval`` (the latest codebase review is older than the interval, or there is none).
@@ -112,7 +119,9 @@ def review_state(
     now = now or utcnow()
     requested_at = row.codebase_review_requested_at
     requested_at = as_utc(requested_at) if requested_at else None
-    interval = row.codebase_review_interval_days
+    own = row.codebase_review_interval_days
+    # The shorter one applies: a project only makes its policy stricter
+    interval = min((days for days in (own, policy_interval) if days is not None), default=None)
     reasons = []
     # A request is met by a codebase review saved after it
     pending = requested_at is not None and (last_review is None or last_review < requested_at)
@@ -129,11 +138,23 @@ def review_state(
         "default_branch_pinned": row.default_branch_pinned,
         "requested": pending,
         "requested_at": requested_at.isoformat() if pending and requested_at else None,
-        "interval_days": interval,
+        "interval_days": own,
+        "policy_interval_days": policy_interval,
+        "effective_interval_days": interval,
         "last_review_at": last_review.isoformat() if last_review else None,
         "next_due_at": next_due_at.isoformat() if next_due_at else None,
         "due": bool(reasons),
         "reasons": reasons,
+    }
+
+
+def policy_intervals(session: Session, projects: list[str]) -> dict[str, int]:
+    """Days between two codebase reviews set by the security policy that judges each project
+    (its rules overridden for the project, if any); a project without any is left out."""
+    return {
+        name: rules.codebase_review_interval_days
+        for name, (_, rules) in policies.applied_policies(session, projects).items()
+        if rules.codebase_review_interval_days is not None
     }
 
 
@@ -142,19 +163,35 @@ def project_state(session: Session, project: str) -> dict[str, Any] | None:
     row = session.exec(select(Project).where(Project.name == project)).first()
     if row is None:
         return None
-    return review_state(row, last_reviews(session, [project]).get(project))
+    return row_state(session, row)
+
+
+def row_state(session: Session, row: Project) -> dict[str, Any]:
+    """review_state of a loaded project, with its latest review and its policy."""
+    return review_state(
+        row,
+        last_reviews(session, [row.name]).get(row.name),
+        policy_intervals(session, [row.name]).get(row.name),
+    )
 
 
 def due_projects(session: Session) -> set[str]:
     """Projects with a codebase review due (asked or periodic)."""
-    rows = session.exec(
-        select(Project).where(
-            col(Project.codebase_review_requested_at).is_not(None)
-            | col(Project.codebase_review_interval_days).is_not(None)
-        )
-    ).all()
+    known = session.exec(select(Project)).all()
+    by_policy = policy_intervals(session, [row.name for row in known])
+    rows = [
+        row
+        for row in known
+        if row.codebase_review_requested_at is not None
+        or row.codebase_review_interval_days is not None
+        or row.name in by_policy
+    ]
     if not rows:
         return set()
     last = last_reviews(session, [row.name for row in rows])
     now = utcnow()
-    return {row.name for row in rows if review_state(row, last.get(row.name), now)["due"]}
+    return {
+        row.name
+        for row in rows
+        if review_state(row, last.get(row.name), by_policy.get(row.name), now)["due"]
+    }

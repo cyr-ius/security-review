@@ -81,6 +81,20 @@
                 <dd class="d-inline ms-2 mb-0">{{ current.next_due_at | date: 'dd/MM/yyyy' }}</dd>
               </div>
             }
+            @if (current.effective_interval_days; as days) {
+              <div>
+                <dt class="d-inline">{{ 'project.codebaseReviewApplied' | t }}</dt>
+                <dd class="d-inline ms-2 mb-0">
+                  {{ 'policies.codebaseReviewEvery' | t: { days } }}
+                  <span class="badge text-bg-secondary ms-2">{{
+                    (days === current.policy_interval_days
+                      ? 'project.codebaseReviewFromPolicy'
+                      : 'project.codebaseReviewFromProject'
+                    ) | t
+                  }}</span>
+                </dd>
+              </div>
+            }
             <div>
               <dt class="d-inline">{{ 'project.defaultBranch' | t }}</dt>
               <dd class="d-inline ms-2 mb-0">
@@ -177,6 +191,10 @@
               ></span>
             }
           </form>
+
+          @if (current.policy_interval_days; as days) {
+            <div class="form-text">{{ 'project.codebaseReviewPolicyHelp' | t: { days } }}</div>
+          }
 
           <form
             class="d-flex flex-wrap align-items-center gap-2 mt-3"

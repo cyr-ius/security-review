@@ -7,7 +7,7 @@ from sqlmodel import select
 
 from security_review.auth import access_control
 from security_review.observability import audit
-from security_review.reports import codebase_review, services
+from security_review.reports import codebase_review, policies, services
 from security_review.storage.database import session_scope
 from security_review.storage.models import Project, ReviewType
 from security_review.storage.projects import ensure_project
@@ -88,6 +88,29 @@ def test_the_periodic_review_falls_due_after_the_interval():
 
     with pytest.raises(ValueError, match="interval_days"):
         access_control.set_codebase_review("billing", False, 0, "user:alice")
+
+
+def test_a_project_only_shortens_the_interval_of_its_policy():
+    """The policy (here the default one) makes the review of every project due; a project
+    shortens its interval but never lengthens it, unless its policy is overridden."""
+    with session_scope() as session:
+        for name in ("billing", "shop-api"):
+            ensure_project(session, name)
+    rules = policies.PolicyRules(codebase_review_interval_days=90)
+    policies.create_policy("Company", rules=rules, is_default=True)
+    with session_scope() as session:
+        assert codebase_review.due_projects(session) == {"billing", "shop-api"}
+    assert _state("billing")["reasons"] == ["interval"]
+
+    for own, applied in ((180, 90), (30, 30), (None, 90)):
+        state = access_control.set_codebase_review("billing", False, own, "user:alice")
+        assert (state["interval_days"], state["policy_interval_days"]) == (own, 90)
+        assert state["effective_interval_days"] == applied
+
+    policies.set_project_override("billing", policies.PolicyRules())
+    assert _state("billing")["effective_interval_days"] is None
+    with session_scope() as session:
+        assert codebase_review.due_projects(session) == {"shop-api"}
 
 
 def test_only_a_review_of_the_default_branch_meets_a_request():

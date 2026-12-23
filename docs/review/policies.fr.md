@@ -45,7 +45,8 @@ l'expiration de la décision, comme pour la gate elle-même.
     "blocked_categories": ["secret"],
     "blocked_cwes": ["CWE-89"],
     "blocked_rule_ids": [],
-    "fix_min_severity": "high"
+    "fix_min_severity": "high",
+    "codebase_review_interval_days": 90
   }
 }
 ```
@@ -53,7 +54,8 @@ l'expiration de la décision, comme pour la gate elle-même.
 Cette politique ne tolère aucun finding critique ou élevé dans le code, au plus dix findings
 moyens, aucun de plus de 90 jours, aucune dépendance vulnérable critique, aucune de sévérité
 élevée de plus de 30 jours, et bloque tout secret et toute injection SQL (CWE-89) ; après une
-revue, l'agent corrige les findings critiques et hauts.
+revue, l'agent corrige les findings critiques et hauts. Elle demande aussi une revue complète du code
+tous les 90 jours.
 
 ## Findings à corriger
 
@@ -72,6 +74,32 @@ politique : cette carte est grisée et inutilisée. Les prompts, `get_review_che
 `scan_code`, qui ne connaissent pas le projet, donnent la sévérité de la politique par défaut ;
 `request_project` donne celle de la politique du projet.
 
+## Revue complète périodique
+
+Une politique peut demander une [revue complète du code](../usage/projects.md#revue-complete-du-code)
+de ses projets tous les tant de jours (`codebase_review_interval_days` dans les règles, de 1 à 3650 ;
+vide : non périodique), au lieu de la régler sur chaque projet. Un intervalle réglé sur la page d'un
+projet ne peut que la rendre plus stricte : le plus court s'applique.
+
+| Politique | Projet | Intervalle appliqué |
+|---|---|---|
+| 90 jours | non réglé | 90 jours |
+| 90 jours | 30 jours | 30 jours |
+| 90 jours | 180 jours | 90 jours |
+| aucune | 30 jours | 30 jours |
+
+Pour l'allonger ou la retirer sur un projet, [surchargez sa politique](../usage/projects.md#politique-de-securite).
+Une surcharge copie toutes les règles : le projet ne suit plus les changements ultérieurs de sa politique.
+
+C'est un rappel à l'agent MCP : la [gate](gate.md) n'en dépend pas. Un projet jamais relu en entier
+est attendu dès l'enregistrement de la politique : avec une politique par défaut, cela peut faire
+beaucoup de projets d'un coup.
+
+!!! warning "Mettez à niveau les deux serveurs ensemble"
+    Une version qui ne connaît pas cette règle ne sait pas lire une politique enregistrée par une
+    version plus récente : sa gate bloque alors. Mettez à niveau le serveur MCP et le serveur
+    Controller ensemble, avant d'enregistrer une politique.
+
 ## Politique d'un projet
 
 La gate d'un projet applique sa propre politique, sinon la politique **par défaut**. Sans aucune
@@ -81,7 +109,7 @@ des findings critical ou high : limités ni par `max_open` ni par `max_age_days`
 ses findings à corriger.
 Supprimer une politique renvoie ses projets à la politique par défaut. Un projet peut aussi avoir
 sa politique [surchargée pour lui seul](../usage/projects.md#politique-de-securite) : ces règles
-jugent alors sa gate et fixent ses findings à corriger.
+jugent alors sa gate, fixent ses findings à corriger et l'intervalle de ses revues complètes.
 
 La gate et le verdict des scans de pipeline appliquent la politique : `security-review-ci gate`,
 `scan-codebase` et `scan-deps`, l'outil MCP `check_project_gate` et les éditeurs

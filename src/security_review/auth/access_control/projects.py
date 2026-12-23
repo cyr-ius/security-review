@@ -432,7 +432,8 @@ def set_codebase_review(
     """Ask the MCP agent for a review of the whole repository of ``project``: once
     (``requested``, met by the next codebase review) and/or every ``interval_days`` days after
     the latest one (None: never). Asking again while a request is pending keeps its date;
-    ``requested`` false withdraws it. A change is audited, a repeated one is not.
+    ``requested`` false withdraws it. The interval only shortens the one of the security policy
+    of the project, which applies otherwise. A change is audited, a repeated one is not.
 
     Raises:
         ValueError: Invalid name or interval.
@@ -445,8 +446,7 @@ def set_codebase_review(
         row = session.exec(select(Project).where(Project.name == cleaned)).first()
         if row is None:
             raise NotFoundError(f"Project '{cleaned}' not found")
-        last = codebase_review.last_reviews(session, [cleaned]).get(cleaned)
-        before = codebase_review.review_state(row, last)
+        before = codebase_review.row_state(session, row)
         if requested == before["requested"] and interval_days == row.codebase_review_interval_days:
             return before
         if requested != before["requested"]:
@@ -462,7 +462,7 @@ def set_codebase_review(
             cleaned,
             {"requested": requested, "interval_days": interval_days},
         )
-        return codebase_review.review_state(row, last)
+        return codebase_review.row_state(session, row)
 
 
 def report_default_branch(project: str, branch: str, actor: str | None = None) -> str | None:
@@ -512,8 +512,7 @@ def set_default_branch(
         target = cleaned_branch if pinned else row.default_branch
         if row.default_branch_pinned != pinned or row.default_branch != target:
             _change_default_branch(session, row, target, pinned, actor)
-        last = codebase_review.last_reviews(session, [cleaned]).get(cleaned)
-        return codebase_review.review_state(row, last)
+        return codebase_review.row_state(session, row)
 
 
 def _change_default_branch(

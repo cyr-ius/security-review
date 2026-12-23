@@ -137,6 +137,11 @@ export const projects = defineMessages({
     'project.codebaseReviewPeriodic': 'Periodic request',
     'project.codebaseReviewInterval': 'Every (days)',
     'project.codebaseReviewDays': 'days',
+    'project.codebaseReviewApplied': 'Applied interval',
+    'project.codebaseReviewFromPolicy': 'security policy',
+    'project.codebaseReviewFromProject': 'project',
+    'project.codebaseReviewPolicyHelp':
+      'The security policy of the project asks for a full review every {days} days: a longer interval set here has no effect.',
     'project.codebaseReviewSaved': 'Full codebase review settings saved.',
     'project.codebaseReviewSaveFailed': 'Could not save the full codebase review settings.',
     'project.codebaseReviewInvalid': 'The interval is a whole number of days, from 1 to 3650.',
@@ -335,6 +340,11 @@ export const projects = defineMessages({
     'project.codebaseReviewPeriodic': 'Demande périodique',
     'project.codebaseReviewInterval': 'Tous les (jours)',
     'project.codebaseReviewDays': 'jours',
+    'project.codebaseReviewApplied': 'Intervalle appliqué',
+    'project.codebaseReviewFromPolicy': 'politique de sécurité',
+    'project.codebaseReviewFromProject': 'projet',
+    'project.codebaseReviewPolicyHelp':
+      'La politique de sécurité du projet demande une revue complète tous les {days} jours : un intervalle plus long réglé ici n’a aucun effet.',
     'project.codebaseReviewSaved': 'Réglages de la revue complète enregistrés.',
     'project.codebaseReviewSaveFailed':
       'Impossible d’enregistrer les réglages de la revue complète.',
@@ -535,6 +545,11 @@ export const projects = defineMessages({
     'project.codebaseReviewPeriodic': 'Solicitud periódica',
     'project.codebaseReviewInterval': 'Cada (días)',
     'project.codebaseReviewDays': 'días',
+    'project.codebaseReviewApplied': 'Intervalo aplicado',
+    'project.codebaseReviewFromPolicy': 'política de seguridad',
+    'project.codebaseReviewFromProject': 'proyecto',
+    'project.codebaseReviewPolicyHelp':
+      'La política de seguridad del proyecto pide una revisión completa cada {days} días: un intervalo más largo fijado aquí no tiene efecto.',
     'project.codebaseReviewSaved': 'Ajustes de la revisión completa guardados.',
     'project.codebaseReviewSaveFailed':
       'No se pudieron guardar los ajustes de la revisión completa.',

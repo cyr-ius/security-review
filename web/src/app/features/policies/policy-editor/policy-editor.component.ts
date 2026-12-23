@@ -42,6 +42,8 @@ interface PolicyFormModel {
   blocked_rule_ids: string;
   /** '' gives no instruction. */
   fix_min_severity: Severity | '';
+  /** Days, as typed ('': no periodic full review). */
+  codebase_review_interval: string;
 }
 
 /** Same limits as the API (reports/policies.py). */
@@ -68,6 +70,7 @@ function emptyModel(): PolicyFormModel {
     blocked_cwes: '',
     blocked_rule_ids: '',
     fix_min_severity: '',
+    codebase_review_interval: '',
   };
 }
 
@@ -118,6 +121,9 @@ export class PolicyEditorComponent {
         });
       }
     }
+    pattern(path.codebase_review_interval, AGE_PATTERN, {
+      message: () => this.i18n.translate('policies.limitInvalid', { range: '1 – 3650' }),
+    });
     for (const list of [path.blocked_categories, path.blocked_cwes, path.blocked_rule_ids]) {
       maxLength(list, MAX_LIST_CHARS, {
         message: () => this.i18n.translate('policies.listInvalid'),
@@ -250,6 +256,7 @@ function toModel(rules: PolicyRules): PolicyFormModel {
     blocked_cwes: rules.blocked_cwes.join('\n'),
     blocked_rule_ids: rules.blocked_rule_ids.join('\n'),
     fix_min_severity: rules.fix_min_severity ?? '',
+    codebase_review_interval: rules.codebase_review_interval_days?.toString() ?? '',
   };
 }
 
@@ -276,6 +283,7 @@ function toPayload(model: PolicyFormModel): SecurityPolicyWrite {
       blocked_cwes: splitList(model.blocked_cwes),
       blocked_rule_ids: splitList(model.blocked_rule_ids),
       fix_min_severity: model.fix_min_severity || null,
+      codebase_review_interval_days: Number(model.codebase_review_interval.trim()) || null,
     },
   };
 }

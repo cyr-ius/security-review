@@ -191,6 +191,34 @@
 
           <fieldset class="col-12 policy-section">
             <legend class="h6 mb-1">
+              <i class="bi bi-folder-check me-1" aria-hidden="true"></i>
+              {{ 'policies.codebaseReview' | t }}
+            </legend>
+            <p id="policy-codebase-review-help" class="form-text mt-0 mb-2">
+              {{ 'policies.codebaseReviewHelp' | t }}
+            </p>
+            <div class="input-group input-group-sm policy-limit">
+              <input
+                id="policy-codebase-review"
+                class="form-control"
+                inputmode="numeric"
+                aria-describedby="policy-codebase-review-help policy-codebase-review-errors"
+                [attr.aria-label]="'policies.codebaseReviewInterval' | t"
+                [placeholder]="'policies.codebaseReviewNone' | t"
+                [formField]="policyForm.codebase_review_interval"
+                [class.is-invalid]="policyForm.codebase_review_interval().invalid()"
+              />
+              <span class="input-group-text">{{ 'policies.unitDays' | t }}</span>
+            </div>
+            <div id="policy-codebase-review-errors" aria-live="polite">
+              @for (err of policyForm.codebase_review_interval().errors(); track err.kind) {
+                <div class="invalid-feedback d-block">{{ err.message }}</div>
+              }
+            </div>
+          </fieldset>
+
+          <fieldset class="col-12 policy-section">
+            <legend class="h6 mb-1">
               <i class="bi bi-slash-circle me-1" aria-hidden="true"></i>
               {{ 'policies.blocked' | t }}
             </legend>
