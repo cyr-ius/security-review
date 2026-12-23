@@ -1,5 +1,21 @@
 # Changelog
 
+## [15.5.0](https://github.com/cyr-ius/security-review/compare/v15.4.2...v15.5.0) (2026-12-23)
+
+
+### Features
+
+* **mcp:** scan a change with its neighbours or from its git diff ([8d79386](https://github.com/cyr-ius/security-review/commit/8d793866bcd497ba671f04da09733d1c0e607fcd))
+* **mcp:** test a proposed OpenGrep rule and look for variants of an issue ([929230f](https://github.com/cyr-ius/security-review/commit/929230f992737046acea2e48931949875ea0efd6))
+* **prompts:** pick the scan that fits the change in security-review ([3d8b089](https://github.com/cyr-ius/security-review/commit/3d8b089344dea05cff9d977e0359c3a426e15842))
+
+
+### Bug Fixes
+
+* **auth:** bind the editor sign-in to its Controller server ([c0538ab](https://github.com/cyr-ius/security-review/commit/c0538abca0b7ed7621962456c9e2d7f5498b0d41))
+* **mcp:** scan changes with scan_code and keep scan_codebase for whole reviews ([b0d3cbe](https://github.com/cyr-ius/security-review/commit/b0d3cbe8872d552c5e09a99e0de1170fcb770acb))
+* **web:** leave the info findings out of the review button count ([23c54b1](https://github.com/cyr-ius/security-review/commit/23c54b18cf86b27f5565b06cbb3d5286e1bfb813))
+
 ## [15.4.2](https://github.com/cyr-ius/security-review/compare/v15.4.1...v15.4.2) (2026-12-23)
 
 
