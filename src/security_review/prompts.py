@@ -414,9 +414,10 @@ metadata). The returned command already carries the \
 supplied branch. Pass the same branch and commit to `save_security_report`. If that tool is not \
 available or fails, \
 and `security-review-ci` is set up (`SECREVIEW_CONTROLLER_URL` and a personal ci token in \
-`SECREVIEW_CI_TOKEN`), run `security-review-ci scan-deps . --project <name> --format json` with \
-the supplied `--branch` option and, on a clean working tree, the determined `--commit`. \
-Otherwise call the `scan_dependencies` tool for each file with its content and its file name.
+`SECREVIEW_CI_TOKEN`), run `security-review-ci scan-deps . --project <name> --save --format json` \
+with the supplied `--branch` option and, on a clean working tree, the determined `--commit`. \
+Otherwise call the `scan_dependencies` tool for each file with its content and its file name, \
+and say that no dependency scan was saved for the diff-aware gate.
 3. Read `vulnerability_check` first. If it is not `performed`, say clearly that vulnerable \
 versions could NOT be checked: never report "no vulnerability" in that case.
 4. Read `advisory_database`: report its age; a stale database means recent issues may be missing.

@@ -296,14 +296,16 @@ jamais sautée, et les findings de la base ne changent jamais le code de sortie 
 
 #### Snapshots exacts
 
-Un snapshot est le dernier rapport `scan-codebase` enregistré du projet, de la branche et du
-commit qui n'est pas marqué non exact. Avec `--save`, un `--commit` et des fichiers listés par
-git, `scan-codebase` enregistre dans le rapport si l'arbre scanné est **exactement** ce commit :
+Un snapshot est le dernier rapport `scan-codebase` (`scan-deps` pour les dépendances) enregistré
+du projet, de la branche et du commit qui n'est pas marqué non exact. Avec `--save`, un
+`--commit` et des fichiers listés par git, les deux commandes enregistrent dans le rapport si l'arbre scanné est **exactement** ce commit :
 `HEAD` est ce commit et `git status --porcelain` ne montre aucun changement sous le répertoire
 scanné (fichier modifié, indexé, ou non suivi et non ignoré). Sinon le rapport est marqué non
 exact et le client dit pourquoi sur stderr : la gate et `--skip-if-saved` l'ignorent et
 prennent le scan exact du commit (ou bloquent s'il n'y en a pas). Un rapport sans marque (client
-plus ancien, `--no-git`, ou fichiers parcourus hors d'un dépôt git) reste accepté.
+plus ancien, `--no-git`, ou fichiers parcourus hors d'un dépôt git) reste accepté. Un fichier
+donné par son nom à `scan-deps` doit seulement ne pas être modifié : un fichier non suivi, comme
+un SBOM généré par le pipeline, est accepté.
 
 Le checkout d'un pipeline est propre : scannez-le avant toute étape qui écrit des fichiers que
 git n'ignore pas (sortie de build, code généré). Pour scanner un autre commit, extrayez-le dans
