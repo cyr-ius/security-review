@@ -443,10 +443,13 @@ Choix faits pendant la réalisation de M4 :
 
 Choix faits à l'implémentation côté LSP (`ci_client/oauth.py`) :
 
-- **Secret conservé par le wrapper** : JSON compact `{"client_id":"...","refresh_token":"..."}`
+- **Secret conservé par le wrapper** : JSON compact
+  `{"issuer":"https://...","client_id":"...","refresh_token":"..."}`
   (`value` de `storeSecret` et `SECREVIEW_IDE_REFRESH_TOKEN`), avec `access_token` et `expires_at`
   (secondes epoch) quand `readSecret` vaut `true`, pour qu'un redémarrage se
-  rafraîchisse sans nouvel enregistrement. Chaque connexion enregistre un nouveau client (le port
+  rafraîchisse sans nouvel enregistrement. `issuer` est l'URL du serveur Controller qui a émis les
+  jetons : un serveur de langage réglé sur une autre URL ne les envoie pas et ne les efface pas. Un
+  secret sans `issuer` (version antérieure) est accepté, puis complété à la rotation suivante. Chaque connexion enregistre un nouveau client (le port
   de la boucle locale change).
 - **Connexion** : un écouteur à usage unique sur `127.0.0.1` (port éphémère, 5 minutes) prend le
   premier `GET /callback` ; un `state` incorrect met fin à la connexion. Si l'éditeur refuse

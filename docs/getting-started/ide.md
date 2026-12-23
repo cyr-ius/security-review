@@ -173,6 +173,10 @@ an extension, a plugin or a `security-review-ci` that does not yet share the ren
 (VS Code extension 1.0.1, IntelliJ plugin 0.9.0 and older), several windows or projects open at once
 sign each other out: use a personal `ci` token (**Clear token**, then **Set token**).
 
+The editor keeps one sign-in, tied to the Controller server that issued it: its tokens are never sent
+to another one. Signing in to a second Controller server replaces the first sign-in; sign in again
+to go back.
+
 ## What you see
 
 - **Status bar**: `secreview: 12 ✓` (open findings, gate passed) or `secreview: 12 ✗` (gate
