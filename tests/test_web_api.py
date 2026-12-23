@@ -1439,6 +1439,8 @@ def test_only_an_administrator_gives_or_takes_away_a_protected_permission(accoun
         # A deleted OIDC user may get users.manage again from the groups of its provider
         ("delete", "/api/v1/users/revoked/old-admin", None),
         ("put", "/api/v1/oidc/settings", {"admin_groups": "my-idp-group"}),
+        # The controller would send requests to a provider of its choice
+        ("post", "/api/v1/oidc/settings/test", OIDC_SETTINGS),
         (
             "put",
             "/api/v1/oidc/mappings",
@@ -1449,7 +1451,7 @@ def test_only_an_administrator_gives_or_takes_away_a_protected_permission(accoun
         assert response.status_code == 403, (method, url, response.text)
         assert "administrator" in response.json()["detail"]
     events = accounts.get("/api/v1/audit", headers=session_headers(accounts, "root")).json()
-    assert sum(event["action"] == "access.denied" for event in events["events"]) == 12
+    assert sum(event["action"] == "access.denied" for event in events["events"]) == 13
     assert login(accounts, "root", USER_PASSWORD).status_code == 200
 
     # It still manages the other roles and users

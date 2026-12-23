@@ -108,8 +108,8 @@ values of the claim that gave it are kept, with a warning in the logs and a
 permission of the whole Controller server (the `admin` role, an `admin` token or an `api` token
 of the `admin` role) gets `403` and an `access.denied` audit event when it creates, changes or
 deletes a role that holds one of them (`/roles`), gives or takes away such a role
-(`POST /users`, `PUT /users/{id}`, `PUT /oidc/mappings`), changes the OIDC settings
-(`PUT /oidc/settings`), or changes, deletes or resets the password of an account that holds one
+(`POST /users`, `PUT /users/{id}`, `PUT /oidc/mappings`), changes or tests the OIDC settings
+(`PUT /oidc/settings`, `POST /oidc/settings/test`), or changes, deletes or resets the password of an account that holds one
 of them (`PUT` and `DELETE /users/{id}`, `POST /users/{id}/password`), or lets a deleted OIDC
 account be created again (`DELETE /users/revoked/{username}`). The CLI, run by the operator of
 the server, is not limited.

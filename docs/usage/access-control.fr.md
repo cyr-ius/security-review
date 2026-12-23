@@ -87,7 +87,8 @@ détient toutes les permissions sur tout le serveur Controller (le rôle intégr
 - créer, modifier ou supprimer un rôle qui en contient une ;
 - donner ou retirer un tel rôle, à un compte ou dans une
   [correspondance OIDC](sso.md#correspondances-oidc) ;
-- modifier les [réglages OIDC](sso.md), qui décident qui reçoit quel rôle ;
+- modifier les [réglages OIDC](sso.md), qui décident qui reçoit quel rôle, ou les tester : le
+  serveur Controller contacte alors l'adresse donnée ;
 - modifier, supprimer ou réinitialiser le mot de passe d'un compte qui en détient une ;
 - permettre de recréer un compte OIDC supprimé, puisque les groupes du fournisseur d'identité
   peuvent lui en donner une.
