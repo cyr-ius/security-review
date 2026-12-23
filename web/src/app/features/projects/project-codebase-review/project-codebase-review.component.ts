@@ -9,6 +9,7 @@ import {
   maxLength,
   min,
   pattern,
+  readonly,
   required,
 } from '@angular/forms/signals';
 import { firstValueFrom } from 'rxjs';
@@ -83,9 +84,15 @@ export class ProjectCodebaseReviewComponent {
 
   readonly savingBranch = signal(false);
   private readonly defaultBranch = computed(() => this.state.value()?.default_branch ?? '');
-  /** Reset only when the stored branch changes, not when the other settings are saved. */
-  readonly branchModel = linkedSignal(() => ({ branch: this.defaultBranch() }));
+  /** A pinned branch is read-only until it is unpinned. */
+  readonly branchPinned = computed(() => this.state.value()?.default_branch_pinned ?? false);
+  /** Reset only when the stored branch or its pin changes, not when other settings are saved. */
+  readonly branchModel = linkedSignal(() => {
+    this.branchPinned();
+    return { branch: this.defaultBranch() };
+  });
   readonly branchForm = form(this.branchModel, (path) => {
+    readonly(path.branch, () => this.branchPinned());
     required(path.branch);
     maxLength(path.branch, MAX_BRANCH_CHARS);
     pattern(path.branch, BRANCH_PATTERN);
@@ -103,6 +110,10 @@ export class ProjectCodebaseReviewComponent {
 
   pinBranch(event: Event): void {
     event.preventDefault();
+    // Enter still submits the form when the field is read-only
+    if (this.branchPinned()) {
+      return;
+    }
     if (this.branchForm().invalid()) {
       this.message.set(null);
       this.error.set(msg('project.defaultBranchInvalid'));
