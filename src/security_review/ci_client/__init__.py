@@ -10,7 +10,9 @@ and opens no database: no database driver, no SQLModel, no database URL in the p
 ``scan-deps`` reads the dependency files given by the operator, or finds them in a directory
 the same way; both send the content to the
 controller, which scans it with its rules or its advisory database and stores the report with
-``--save``. Symbolic links are never followed: the content leaves the build agent.
+``--save``. ``scan-codebase --changed`` only sends the changed files and the files around them
+(see ``related``), for the review of a change. Symbolic links are never followed: the content
+leaves the build agent.
 
 ``report`` stores a whole review written by an agent that cannot call the MCP server (an Agent
 Skill exported by the controller): summary, findings, checklist results and scan leads, read
@@ -866,6 +868,8 @@ def print_code_text(result: dict) -> None:
                 f"{match['rule_id']} {match['title']}"
             )
             print(_clean(line))
+            if match.get("flow"):
+                print(_clean(f"    data flow: {' -> '.join(match['flow'])}"))
     for entry in result["skipped"]:
         print(_clean(f"skipped: {entry['file']} ({entry['reason']})"), file=sys.stderr)
     counts = ", ".join(f"{k}: {v}" for k, v in result["by_severity"].items() if v)
@@ -1484,6 +1488,18 @@ def _parser() -> argparse.ArgumentParser:
         "report of a merge request)",
     )
     code.add_argument("--output", "-o", help="file to write (default: standard output)")
+    code.add_argument(
+        "--changed",
+        action="store_true",
+        help="only scan the files changed since --since (committed or not), with the files they "
+        "import and those that import them as context for the data flows; never saved",
+    )
+    code.add_argument(
+        "--since",
+        metavar="REF",
+        help="with --changed, compare with the merge base of HEAD and this commit or branch "
+        "(default: the upstream of the branch, else the default branch of origin, else HEAD)",
+    )
     code.add_argument(
         "--skip-if-saved",
         action="store_true",
@@ -2212,6 +2228,68 @@ def _exact_mark(args: argparse.Namespace, targets: Sequence[Path]) -> dict[str, 
     return {"exact": reason is None}
 
 
+def changed_files(root: Path, since: str | None = None) -> tuple[set[str], str]:
+    """Files under ``root`` changed since the merge base of HEAD and ``since``, committed, staged,
+    modified or untracked (deleted ones excluded), and the reference compared with.
+
+    Raises:
+        ValueError: If git is unusable or ``since`` shares no history with HEAD.
+    """
+    defaults = ("@{upstream}", "origin/HEAD", "origin/main", "origin/master", "HEAD")
+    for ref in (since,) if since else defaults:
+        commit = _git_output(
+            root, "rev-parse", "--verify", "--quiet", "--end-of-options", f"{ref}^{{commit}}"
+        )
+        base = _git_output(root, "merge-base", "HEAD", commit.strip()) if commit else None
+        if base:
+            break
+    else:
+        raise ValueError(
+            f"--changed cannot compare HEAD with {since or 'a previous commit'}: it needs a git "
+            "repository with this commit in its history"
+        )
+    diff = ("diff", "--name-only", "-z", "--relative", "--no-ext-diff", "--diff-filter=d")
+    modified = _git_output(root, *diff, base.strip(), "--")
+    untracked = _git_output(root, "ls-files", "-z", "--others", "--exclude-standard")
+    if modified is None or untracked is None:
+        raise ValueError("--changed cannot list the changed files with git")
+    return {name for name in (modified + untracked).split("\0") if name}, ref
+
+
+def _changed_payload(args: argparse.Namespace) -> dict | None:
+    """Request of ``scan-codebase --changed``: the changed files, and their neighbours as context
+    (None: no changed file to scan).
+
+    Raises:
+        ValueError: If the options do not go together, or git cannot list the changes.
+    """
+    if args.save or args.with_base or args.skip_if_saved or args.no_git:
+        raise ValueError(
+            "--changed is never saved and needs git: no --save, --with-base, --skip-if-saved "
+            "nor --no-git"
+        )
+    from . import related  # loaded only here: the other commands do not need it
+
+    changed, since = changed_files(Path(args.path), args.since)
+    if not any(detect_language(name) and not _excluded(name, args.exclude) for name in changed):
+        print(_clean(f"No file to scan among the {len(changed)} changed since {since}"))
+        return None
+    payload = _code_payload(args)
+    context, truncated = related.related_files(payload["files"], changed, detect_language)
+    kept = changed | set(context)
+    payload["files"] = [entry for entry in payload["files"] if entry["path"] in kept]
+    payload["skipped"] = [entry for entry in payload["skipped"] if entry["file"] in changed]
+    print(
+        _clean(
+            f"note: {len(payload['files']) - len(context)} file(s) changed since {since} sent, "
+            f"with {len(context)} related file(s) as context"
+            + (" (limit reached: the nearest ones)" if truncated else "")
+        ),
+        file=sys.stderr,
+    )
+    return payload | {"context": context, "excluded": 0, "unsupported": 0}
+
+
 def _code_payload(args: argparse.Namespace) -> dict:
     """Read the files of ``scan-codebase`` and build its request."""
     sources = collect_sources(args.path, args.exclude, args.max_file_bytes, not args.no_git)
@@ -2238,6 +2316,11 @@ def _code_payload(args: argparse.Namespace) -> dict:
 
 def _scan_code(args: argparse.Namespace, send: Callable[[str, dict], bytes]) -> int:
     """Run ``scan-codebase``: read the files, scan them on the controller, print the result."""
+    if args.changed:
+        payload = _changed_payload(args)
+        return _print_code(args, send, payload) if payload else EXIT_PASSED
+    if args.since:
+        raise ValueError("--since needs --changed")
     _scan_base(args, send, "code")
     found = _saved_scan(args, send, "code")
     saved_excludes = found.get("excludes") if found else None
@@ -2257,7 +2340,14 @@ def _scan_code(args: argparse.Namespace, send: Callable[[str, dict], bytes]) -> 
     elif found:
         _print_skipped(args, found)
         return EXIT_PASSED
-    result = _json(send("scan/code", _code_payload(args)), "scan/code")
+    return _print_code(args, send, _code_payload(args))
+
+
+def _print_code(args: argparse.Namespace, send: Callable[[str, dict], bytes], payload: dict) -> int:
+    """Send a code scan and print its result in the format asked for."""
+    result = _json(send("scan/code", payload), "scan/code")
+    if payload.get("context") and not isinstance(result.get("context_files"), int):
+        raise ValueError("The controller is older than --changed: update it")
     if not isinstance(result.get("blocked"), bool):
         raise ValueError("Unexpected answer of scan/code: no 'blocked' field")
     code = EXIT_BLOCKED if result["blocked"] else EXIT_PASSED

@@ -179,6 +179,10 @@ renouvelés (extension VS Code 1.0.1, plugin IntelliJ 0.9.0 et antérieurs), plu
 projets ouverts en même temps se déconnectent entre eux : utilisez un jeton `ci`
 personnel (**Clear token**, puis **Set token**).
 
+L'éditeur garde une seule connexion, liée au serveur Controller qui l'a émise : ses jetons ne sont
+jamais envoyés à un autre. Se connecter à un second serveur Controller remplace la première
+connexion ; reconnectez-vous pour y revenir.
+
 ## Ce que vous voyez
 
 - **Barre d'état** : `secreview: 12 ✓` (findings ouverts, gate passé) ou `secreview: 12 ✗` (gate

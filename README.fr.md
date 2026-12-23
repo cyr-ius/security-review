@@ -113,7 +113,7 @@ Pour aller plus loin : [mise en service du serveur](https://cyr-ius.github.io/se
 | | |
 |---|---|
 | **Prompts** | `security-review`, `codebase-review`, `dependency-review`, `triage-report`, `development-standards` |
-| **Outils principaux** | `scan_code`, `scan_dependencies`, `scan_codebase`, `get_review_checklist`, `save_security_report`, `propose_finding_status`, `check_project_gate`, `export_sarif`, `export_findings_report` ([liste complète](https://cyr-ius.github.io/security-review/fr/reference/prompts-tools/)) |
+| **Outils principaux** | `scan_code`, `scan_changes`, `scan_diff`, `scan_dependencies`, `scan_codebase`, `get_review_checklist`, `save_security_report`, `propose_finding_status`, `check_project_gate`, `export_sarif`, `export_findings_report` ([liste complète](https://cyr-ius.github.io/security-review/fr/reference/prompts-tools/)) |
 | **Agent Skills** | Normes de développement et checklists servies comme skills par MCP, pour les hôtes qui les lisent ([détails](https://cyr-ius.github.io/security-review/fr/reference/prompts-tools/#agent-skills)) |
 | **Commandes** | `security-review-mcp` (serveur MCP), `security-review-controller` (serveur Controller et administration), `security-review-ci` (pipelines), `security-review-scan-engine` ([moteurs de scan](https://cyr-ius.github.io/security-review/fr/advanced/architecture/scan-engine/) facultatifs) — [référence CLI](https://cyr-ius.github.io/security-review/fr/reference/cli/) |
 

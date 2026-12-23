@@ -17,6 +17,7 @@ from security_review.config import Settings, get_settings
 from security_review.observability import audit
 from security_review.prompts import fenced, fix_severity_block
 from security_review.reports import services
+from security_review.rules import opengrep_proposals
 from security_review.server import (
     EnrollmentWebUrl,
     enrollment_mcp,
@@ -286,7 +287,12 @@ async def test_instructions_require_a_review_with_tools_that_exist():
         tools = {t.name for t in (await client.list_tools()).tools}
     # First rule, sent at connection whatever the repository: the review needs no AGENTS.md
     required = instructions.split("\n- ")[1]
-    assert required.startswith("Required, even when nobody asks")
+    assert required.startswith("While coding (required, even when nobody asks)")
+    # A change is scanned file by file, the whole repository only on request
+    assert "Never call `scan_codebase` to review a change" in required
+    assert "`scan_changes` or `scan_diff`, ends with `save_security_report`" in instructions
+    # Claude Code cuts the instructions after 4096 characters: the last rules would be lost
+    assert len(instructions) <= 4000
     # The tools of the required review are named and served
     named = set(re.findall(r"`([a-z]+(?:_[a-z]+)+)`", required))
     assert {"request_project", "scan_code", "save_security_report"} <= named <= tools
@@ -718,6 +724,11 @@ async def test_scan_codebase_gives_commands_with_a_ticket_from_the_controller(mo
                 )
             )
         )
+        changes = json.loads(
+            text_of(
+                await client.call_tool("scan_changes", {"project": "shop-api", "branch": "main"})
+            )
+        )
 
     assert local.is_error and "delegation of scan_code" in text_of(local)
     assert running[0] == 1
@@ -742,6 +753,37 @@ async def test_scan_codebase_gives_commands_with_a_ticket_from_the_controller(mo
     assert f"{pinned} scan-deps . --url" in result["scan_deps_command"]
     assert "--branch main" in result["scan_deps_command"]
     assert "scan_code_command" not in deps and "scan-deps . " in deps["scan_deps_command"]
+    # A change is scanned with its neighbours, never saved as a scan of the codebase
+    assert sent[3][3] == "code"
+    assert "scan-codebase . --changed" in changes["scan_command"]
+    assert "--save" not in changes["scan_command"] and "scan_diff" in changes["note"]
+
+
+async def test_security_review_prompt_picks_the_scan_that_fits_the_code():
+    """The workspace, a pasted diff and pasted code are not scanned with the same tool."""
+    diff = "diff --git a/a.py b/a.py\n--- a/a.py\n+++ b/a.py\n@@ -1 +1 @@\n-a = 1\n+a = 2\n"
+    async with Client(mcp) as client:
+        texts = [
+            (await client.get_prompt("security-review", {"language": "python", "code": code}))
+            .messages[0]
+            .content.text.split("## Method")[1]
+            .split("3. If the code")[0]
+            for code in ("", diff, "a = 1\n")
+        ]
+    workspace, pasted_diff, pasted_code = texts
+    assert "`scan_changes`" in workspace and "never `scan_codebase`" in workspace
+    assert "`scan_diff` tool" in pasted_diff and "`scan_changes`" not in pasted_diff
+    assert "`scan_code` tool" in pasted_code and "`scan_diff`" not in pasted_code
+    assert not any("{" in text for text in texts)
+
+
+@pytest.mark.parametrize("name", ["security-review", "codebase-review"])
+async def test_a_review_looks_for_the_variants_of_a_confirmed_issue(name):
+    async with Client(mcp) as client:
+        prompt = (await client.get_prompt(name, {})).messages[0].content.text
+    assert "look for its variants" in prompt
+    # Never mistaken for an issue the change introduces
+    assert ('"Outside the reviewed change"' in prompt) == (name == "security-review")
 
 
 async def test_triage_prompt_sets_the_report_language():
@@ -983,6 +1025,46 @@ async def test_agent_can_only_propose_an_opengrep_rule():
     assert refused.is_error and "must match" in text_of(refused)
     (event,) = audit.list_events(action="opengrep_rule.proposed")["events"]
     assert (event["actor"], event["project"]) == ("stdio", "demo")
+
+
+async def test_a_proposed_opengrep_rule_is_tested_by_the_controller_first(monkeypatch):
+    rule_id = "acme.python.eval"
+    args = {
+        "project": "demo",
+        "rule_id": rule_id,
+        "content": f"rules:\n  - id: {rule_id}\n    message: m\n    languages: [python]\n"
+        "    severity: ERROR\n    pattern: eval($X)\n",
+        "reason": "Dynamic evaluation missed by the scan rules",
+        "test_code": f"# ruleid: {rule_id}\neval(a)\n# ok: {rule_id}\nint(a)\n",
+    }
+    answers = [
+        {"status": "failed", "detail": "no match on the `ruleid:` line(s) 2"},
+        {"status": "passed", "detail": "2 cases"},
+        server.remote_scan.RemoteScanError("the controller cannot be reached"),
+    ]
+
+    def controller(url, authorization, *_):
+        assert (url, authorization) == ("https://sr.example", "Bearer agent-token")
+        answer = answers.pop(0)
+        if isinstance(answer, Exception):
+            raise answer
+        return answer
+
+    monkeypatch.setattr(server.remote_scan, "test_rule", controller)
+    monkeypatch.setattr(server, "_caller_authorization", lambda ctx: "Bearer agent-token")
+    app_settings.set_controller_url("https://sr.example", "admin")
+    app_settings.set_mcp_scan_delegation(True, "admin")
+    async with Client(mcp) as client:
+        failed = await client.call_tool("propose_opengrep_rule", args)
+        # Refused with the lines to correct: nothing waits for a person
+        assert failed.is_error and "line(s) 2" in text_of(failed)
+        assert opengrep_proposals.count_proposals() == 0
+        passed = json.loads(text_of(await client.call_tool("propose_opengrep_rule", args)))
+        untested = json.loads(text_of(await client.call_tool("propose_opengrep_rule", args)))
+    assert (passed["test_passed"], passed["test"]["status"]) == (True, "passed")
+    # Proposed again without a test: the previous result does not remain
+    assert (untested["id"], untested["test_passed"]) == (passed["id"], False)
+    assert "cannot be reached" in untested["test"]["detail"]
 
 
 # ── Project-restricted tokens (HTTP transport) ───────────────────────────────

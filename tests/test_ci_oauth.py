@@ -79,7 +79,8 @@ def test_refresh_rotates_secret_and_forgets_a_revoked_grant():
         clock,
     )
     assert provider.bearer() == "a1"
-    assert stored == ['{"client_id":"cid","refresh_token":"r2"}']
+    # The secret of an older version, without issuer, is completed at its rotation
+    assert stored == [f'{{"issuer":"{URL}","client_id":"cid","refresh_token":"r2"}}']
     assert seen[0][1]["refresh_token"] == ["r1"] and seen[0][1]["client_id"] == ["cid"]
     clock.now = 50  # inside the margin of expiry: renewed ahead of time, grant now refused
     assert provider.bearer() is None
@@ -130,3 +131,29 @@ def test_windows_sharing_a_vault_never_present_a_replaced_refresh_token():
     vault.append(None)
     clock.now = 7200
     assert second.bearer() is None and not second.signed_in
+
+
+def test_secret_of_another_controller_is_neither_sent_nor_erased():
+    """The vault holds one sign-in: a window set to another Controller server ignores it, from
+    the start or when it replaces its own, and its sign-out leaves it in place."""
+    clock = Clock()
+    seen: list = []
+    stored: list = []
+    other = oauth.dump_secret("https://other.test", "cid", "r1", "a1", 1e9 + 3600)
+    own = oauth.dump_secret(URL, "cid", "r2", "a2", 1e9 + 3600)
+    vault = [own]
+
+    def window(secret, read=None):
+        return oauth.OAuthTokenProvider(
+            URL, stored.append, secret, token_fetch([], seen), clock, read, clock=lambda: 1e9
+        )
+
+    started = window(other)
+    replaced = window(own, lambda: vault[-1])
+    assert replaced.bearer() == "a2"
+    vault.append(other)
+    replaced.sync()
+    for provider in (started, replaced):
+        assert not provider.signed_in and provider.bearer() is None
+        provider.sign_out()
+    assert seen == [] and stored == []

@@ -42,6 +42,7 @@ def _public(row: OpenGrepRuleProposal) -> dict[str, Any]:
         "content": row.content,
         "reason": row.reason,
         "test_code": row.test_code,
+        "test_passed": row.test_passed,
         "project": row.project,
         "status": RuleProposalStatus(row.status).value,
         "proposed_by": row.proposed_by,
@@ -62,9 +63,12 @@ def _check_text(value: str | None, name: str, minimum: int, maximum: int) -> str
     return redact_secrets(value)
 
 
-def _check_rule(rule_id: str, content: str) -> None:
+def check_rule(rule_id: str, content: str) -> dict[str, Any]:
     """Refuse a rule an agent may not propose: invalid id, reserved prefix, several rules, a
     secret or hidden characters (the rule is shown to a person, then run by OpenGrep).
+
+    Returns:
+        The parsed rule.
 
     Raises:
         ValueError: With the reason of the refusal.
@@ -73,11 +77,12 @@ def _check_rule(rule_id: str, content: str) -> None:
         raise ValueError("Use a rule id of 3 to 80 letters, digits, dots, underscores or hyphens")
     if rule_id.startswith(RESERVED_PREFIX):
         raise ValueError(f"Rule ids starting with '{RESERVED_PREFIX}' are reserved")
-    opengrep_rule_store.check_rule_file(rule_id, content)
+    rule = opengrep_rule_store.check_rule_file(rule_id, content)
     if redact_secrets(content) != content:
         raise ValueError("The rule looks like it holds a secret: remove it")
     if reveal_hidden_characters(content) != content:
         raise ValueError("The rule holds invisible characters: remove them")
+    return rule
 
 
 def _check_duplicate(session: Any, project: str, rule_id: str, content: str) -> None:
@@ -119,11 +124,13 @@ def propose_rule(
     test_code: str | None,
     proposed_by: str,
     actor: str | None = None,
+    test_passed: bool = False,
 ) -> dict[str, Any]:
     """Store an OpenGrep rule proposed by an agent, without installing it.
 
     A proposal with the id of a pending one of the same project replaces it. It is written to
-    the audit log (``actor``, default the token ``proposed_by``).
+    the audit log (``actor``, default the token ``proposed_by``). ``test_passed``: the Controller
+    server ran the rule on ``test_code`` without failure (see opengrep_rule_tests).
 
     Raises:
         ValueError: If the rule, the reason or the test code is invalid, if the rule duplicates
@@ -133,7 +140,7 @@ def propose_rule(
     """
     settings = get_settings()
     project = normalize_project(project)
-    _check_rule(rule_id, content)
+    check_rule(rule_id, content)
     checked_reason = _check_text(reason, "reason", MIN_STATUS_REASON_CHARS, MAX_STATUS_REASON_CHARS)
     checked_test = _check_text(test_code, "test code", 0, settings.max_content_chars)
     proposed_by = (proposed_by.strip() or "unknown")[:200]
@@ -163,6 +170,7 @@ def propose_rule(
         row.content = content
         row.reason = checked_reason or ""
         row.test_code = checked_test
+        row.test_passed = test_passed
         row.project = project
         row.proposed_by = proposed_by
         row.proposed_at = utcnow()
@@ -243,6 +251,8 @@ def approve_proposal(
         opengrep_rule_store.save_rule(row.rule_id, final, create=True, session=session)
         edited = final != row.content
         row.content = final
+        # The test ran on the proposed YAML, not on the one of the approver
+        row.test_passed = row.test_passed and not edited
         row.status = RuleProposalStatus.APPROVED
         row.decided_by = decided_by[:200]
         row.decided_at = utcnow()

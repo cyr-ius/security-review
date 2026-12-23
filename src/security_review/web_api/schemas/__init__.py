@@ -179,6 +179,8 @@ from .scans import (  # noqa: F401
     ReviewCoverage,
     ReviewReportRequest,
     ReviewReportSaved,
+    RuleTestRequest,
+    RuleTestResult,
     SavedReport,
     ScanFile,
     ScanRequest,

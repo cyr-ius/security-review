@@ -255,6 +255,9 @@ def _code_scan(
 ) -> dict:
     """Scan the files of a code scan request, store the report with ``save`` (authored by the
     ``owner`` of a personal token, else by the declared author)."""
+    if request.save and request.context:
+        # Not a snapshot of the codebase: the gate would take the other files as fixed
+        raise ValueError("A scan of the changed files only (context) cannot be saved")
     result = codescan.scan_files(
         [codescan.SourceFile(f.path, f.content) for f in request.files],
         [(s.file, s.reason) for s in request.skipped],
@@ -262,6 +265,7 @@ def _code_scan(
         request.root,
         request.excluded,
         request.unsupported,
+        request.context,
     )
     fields = {
         "repository": request.repository,

@@ -701,6 +701,8 @@ export interface OpenGrepRuleProposal {
   content: string;
   reason: string;
   test_code: string | null;
+  /** The rule passed its test code on the Controller server (false: not tested). */
+  test_passed: boolean;
   project: string;
   status: 'pending' | 'approved' | 'rejected';
   proposed_by: string;

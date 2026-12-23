@@ -201,6 +201,14 @@
             <dd class="col-sm-9">{{ current.proposed_by }}</dd>
             <dt class="col-sm-3">{{ 'opengrepRules.reason' | t }}</dt>
             <dd class="col-sm-9 text-break">{{ current.reason }}</dd>
+            <dt class="col-sm-3">{{ 'opengrepRules.test' | t }}</dt>
+            <dd class="col-sm-9">
+              @if (current.test_passed) {
+                <span class="badge text-bg-success">{{ 'opengrepRules.testPassed' | t }}</span>
+              } @else {
+                <span class="badge text-bg-secondary">{{ 'opengrepRules.untested' | t }}</span>
+              }
+            </dd>
           </dl>
           @if (current.test_code) {
             <div class="mb-3">

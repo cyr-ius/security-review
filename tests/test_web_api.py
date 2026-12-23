@@ -3513,9 +3513,7 @@ def test_scans_need_a_ci_or_admin_token(secured, web_sessions, ci_token):
     assert admin.status_code == 200
 
 
-def test_the_delegated_content_scan_is_the_only_route_of_an_mcp_token(
-    secured, web_sessions, ci_token
-):
+def test_the_delegated_scans_are_the_only_routes_of_an_mcp_token(secured, web_sessions, ci_token):
     body = {"content": "subprocess.run(cmd, shell=True)\n", "language": "py"}
     # Off by default: an mcp token cannot make the controller scan (and run OpenGrep)
     off = secured.post("/api/v1/scan/content", json=body, headers=auth("mcp"))
@@ -3532,6 +3530,16 @@ def test_the_delegated_content_scan_is_the_only_route_of_an_mcp_token(
         response = secured.post("/api/v1/scan/content", json=body, headers=auth(role))
         assert response.status_code == 403, role
     assert secured.post("/api/v1/scan/content", json=body).status_code == 401
+    # The same conditions protect the test of a proposed OpenGrep rule (OpenGrep is off here)
+    rule = {"rule_id": "acme.python.eval", "content": "rules: []", "test_code": "eval(x)"}
+    tested = secured.post("/api/v1/scan/rule-tests", json=rule, headers=auth("mcp"))
+    assert (tested.status_code, "not enabled" in tested.text) == (503, True)
+    for role in ("reader", "ci", "metrics"):
+        response = secured.post("/api/v1/scan/rule-tests", json=rule, headers=auth(role))
+        assert response.status_code == 403, role
+    app_settings.set_mcp_scan_delegation(False, "admin")
+    off = secured.post("/api/v1/scan/rule-tests", json=rule, headers=auth("mcp"))
+    assert off.status_code == 404
     # The token of the agent reaches nothing else of the Controller server
     assert secured.get("/api/v1/reports", headers=auth("mcp")).status_code == 403
 

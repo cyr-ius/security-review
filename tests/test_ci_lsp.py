@@ -728,7 +728,9 @@ def test_sign_in_uses_ide_routes_and_keeps_secret(tmp_path):
     # The secret is handed to the wrapper, compact JSON of the client and the refresh token
     assert secrets_sent(session)[0] == {
         "name": "refreshToken",
-        "value": json.dumps({"client_id": "cid", "refresh_token": REFRESH}, separators=(",", ":")),
+        "value": json.dumps(
+            {"issuer": URL, "client_id": "cid", "refresh_token": REFRESH}, separators=(",", ":")
+        ),
     }
     status = session.sent("secreview/status")[-1]
     assert status["authenticated"] and status["findings"] == 2 and status["error"] is None
@@ -748,7 +750,7 @@ def test_sign_in_uses_ide_routes_and_keeps_secret(tmp_path):
     }
     # The 401 renewed the grant once: the secret rotated, the retry used the new access token
     assert secrets_sent(session)[-1]["value"] == json.dumps(
-        {"client_id": "cid", "refresh_token": REFRESH_2}, separators=(",", ":")
+        {"issuer": URL, "client_id": "cid", "refresh_token": REFRESH_2}, separators=(",", ":")
     )
     assert session.auth[-1] == "Bearer sr_a2"
     # A Controller server without the route: no codebase review state, no error

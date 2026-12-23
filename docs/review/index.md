@@ -55,12 +55,15 @@ Every review prompt gives the agent the same method, in five steps:
 
 1. **Understand the code.** The agent finds the inputs (requests, files, messages) and the
    sensitive points (SQL, commands, HTML).
-2. **Run the scan.** The agent calls `scan_code`. It gets leads. It checks them one by one in
+2. **Run the scan.** The agent calls the
+   [scan that fits](analysis/scan-codebase.md#scan-of-a-change-scan_changes-scan_diff):
+   `scan_code`, `scan_changes` or `scan_diff`. It gets leads. It checks them one by one in
    the code.
 3. **Walk through the checklists.** The agent checks each item. It notes the outcome: `ok`,
    `issue`, `not_applicable` or `not_verifiable`.
 4. **Describe the vulnerabilities.** For each confirmed one, it gives the severity, the CWE,
-   the file, the line and a fix.
+   the file, the line and a fix. It also searches the rest of the repository for the same
+   mistake, and reports what is outside the change separately.
 5. **Save the report.** The agent calls `save_security_report` **once**. It also declares what
    it checked (the [coverage](../reference/prompts-tools.md#review-coverage)).
 
@@ -138,9 +141,10 @@ Its content and a full example: [The AGENTS.md file](../getting-started/agents-m
 | Moment | Check | Started by |
 |---|---|---|
 | Before coding | Standards (`development-standards`, `get_development_standards`) | The developer or the agent |
-| Review of a change | Rules (`scan_code`) + checklists of the language + `*` and `company` | The developer (prompt) or the agent (tools) |
+| While coding: review of a change | Rules (`scan_code`, `scan_changes` or `scan_diff` on the changed files) + checklists of the language + `*` and `company`, then a report | The developer (prompt) or the agent (tools) |
+| Before a push | [`scan_changes`](analysis/scan-codebase.md#scan-of-a-change-scan_changes-scan_diff), then in-depth review of the whole diff to push (flows across files, callers, authorization), then a report on the pushed commit | The agent, when it pushes or prepares the push |
 | Review of an API or a configuration | Rules + `api` checklist, or `config` and `cicd` | The developer (prompt) |
 | Review of the dependencies | OSV vulnerability database (`scan_dependencies`) + `dependencies` checklist | The developer (prompt) or the agent (tool) |
-| Review of the whole repository | Results of `security-review-ci scan-codebase` + every useful checklist | The developer (prompt) |
+| Review of the whole repository | Results of `security-review-ci scan-codebase` + every useful checklist | The developer (prompt), or the agent when [asked in the project](../usage/projects.md#full-codebase-review) |
 | CI pipeline | Rules on the whole repository (`scan-codebase`), dependencies (`scan-deps`), [gate](gate.md) | The pipeline, without an agent |
 | After the review | Triage, risk acceptance | A person, in the web interface |

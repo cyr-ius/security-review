@@ -31,8 +31,9 @@
     <a class="btn btn-sm btn-primary" [routerLink]="['/projects', project(), 'findings']">
       <i class="bi bi-shield-check" aria-hidden="true"></i>
       {{ 'project.reviewFindings' | t }}
-      @if (trend.value(); as data) {
-        <span class="badge text-bg-light ms-1">{{ data.summary.open_now_total }}</span>
+      @if (openFindings.hasValue()) {
+        <!-- Same count as the page it opens: the open risks, without the info observations -->
+        <span class="badge text-bg-light ms-1">{{ openFindings.value().total }}</span>
       }
     </a>
     <a

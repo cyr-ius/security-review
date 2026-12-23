@@ -91,7 +91,7 @@ other colors of the diagram are:
 | Color | Means |
 |---|---|
 | Blue | Scans sent by the pipelines (`security-review-ci`, codebase reviews) |
-| Orange | Fragments sent by `scan_code`, and the code scans of the agents (`scan_code`, `scan_codebase`) |
+| Orange | Fragments sent by `scan_code`, and the code scans of the agents (`scan_code`, `scan_diff`, `scan_changes`, `scan_codebase`) |
 | Aqua | Dependency scans (`scan_dependencies`, a codebase dependency scan) |
 | Violet | Reports and triage (`save_security_report`, `propose_finding_status`, `propose_opengrep_rule`, `request_project`) |
 | Grey | Reads (the other tools, the prompts and the resources) |

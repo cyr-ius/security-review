@@ -11,7 +11,8 @@ controller is taken (503 with Retry-After), the scan is retried a few times afte
 before that.
 
 The tool scan_codebase goes the same way to ``POST /api/v1/scan/tickets`` to get the
-single-use ticket of a codebase scan (see auth.scan_tickets), which it gives to the agent.
+single-use ticket of a codebase scan (see auth.scan_tickets), which it gives to the agent, and
+propose_opengrep_rule to ``POST /api/v1/scan/rule-tests`` to test its rule.
 """
 
 import http.client
@@ -24,12 +25,13 @@ import urllib.request
 from typing import Any
 
 from .. import __version__
-from ..http_server import CONTENT_SCAN_PATH, SCAN_TICKET_PATH
+from ..http_server import CONTENT_SCAN_PATH, RULE_TEST_PATH, SCAN_TICKET_PATH
 
 MAX_RESPONSE_BYTES = 8 * 1024 * 1024
 MAX_REFUSAL_BYTES = 4096
 MAX_REFUSAL_CHARS = 300
 ENGINES = frozenset({"rules", "opengrep"})
+MAX_TEST_DETAIL_CHARS = 2000
 # Review group of a ticket: its id, a uuid4 hex (see auth.scan_tickets)
 _GROUP = re.compile(r"[0-9a-f]{32}")
 logger = logging.getLogger("security_review")
@@ -186,6 +188,31 @@ def scan(
         "suppressed": _matches(document.get("suppressed")),
         "engines": engines,
     }
+
+
+def test_rule(
+    controller_url: str,
+    authorization: str,
+    rule_id: str,
+    content: str,
+    test_code: str,
+    timeout: int,
+) -> dict[str, str]:
+    """Have the controller run an OpenGrep rule on its test code (see opengrep_rule_tests), with
+    the ``authorization`` header of the caller.
+
+    Returns:
+        ``status`` (``passed``, ``failed`` or ``untested``) and ``detail``.
+
+    Raises:
+        RemoteScanError: If the controller cannot be reached, refuses or answers unexpectedly.
+    """
+    body = {"rule_id": rule_id, "content": content, "test_code": test_code}
+    document = _post(controller_url, RULE_TEST_PATH, authorization, body, timeout)
+    status, detail = document.get("status"), document.get("detail")
+    if status not in ("passed", "failed", "untested") or not isinstance(detail, str):
+        raise RemoteScanError("the controller sent an unexpected answer")
+    return {"status": status, "detail": detail[:MAX_TEST_DETAIL_CHARS]}
 
 
 def request_ticket(

@@ -8,7 +8,8 @@ server hands it over through ``secreview/storeSecret``).
 The windows of an editor share the vault of the wrapper, so one grant, whose refresh replaces
 both tokens. With a wrapper that lets the server read the vault (``secreview/readSecret``), the
 access token is kept there too, and a window reads the vault before it refreshes: it takes the
-tokens another window has just obtained instead of presenting a replaced one.
+tokens another window has just obtained instead of presenting a replaced one. The secret names
+the Controller server that issued it: a window set to another one neither sends nor erases it.
 
 Standard library and relative imports only, like the rest of the package.
 
@@ -323,12 +324,28 @@ def parse_access(value: str | None) -> tuple[str, float] | None:
     return access, expires
 
 
+def issued_elsewhere(value: str | None, issuer: str) -> bool:
+    """Whether a valid stored secret names another Controller server than ``issuer``. A secret
+    of an older version names none: it is accepted, and completed at its next rotation."""
+    if parse_secret(value) is None:
+        return False
+    return json.loads(value or "").get("issuer", issuer) != issuer
+
+
 def dump_secret(
-    client_id: str, refresh_token: str, access: str | None = None, expires_at: float = 0.0
+    issuer: str,
+    client_id: str,
+    refresh_token: str,
+    access: str | None = None,
+    expires_at: float = 0.0,
 ) -> str:
     """Encode the secret kept by the wrapper (compact JSON), with the access token when the
     windows of the editor share it."""
-    data: dict[str, object] = {"client_id": client_id, "refresh_token": refresh_token}
+    data: dict[str, object] = {
+        "issuer": issuer,
+        "client_id": client_id,
+        "refresh_token": refresh_token,
+    }
     if access:
         data |= {"access_token": access, "expires_at": int(expires_at)}
     return json.dumps(data, separators=(",", ":"))
@@ -371,6 +388,7 @@ class OAuthTokenProvider(TokenProvider):
         self._refresh_token: str | None = None
         self._access: str | None = None
         self._expires_at = 0.0
+        self._foreign = False  # the vault holds the sign-in of another Controller server
         self._adopt(secret)
 
     @property
@@ -417,14 +435,20 @@ class OAuthTokenProvider(TokenProvider):
             except VaultError:
                 return
             if value is None:
+                self._foreign = False
                 self._clear()
             else:
                 self._adopt(value)
 
     def _adopt(self, secret: str | None) -> None:
-        """Take the tokens of a stored secret (ignored when invalid)."""
+        """Take the tokens of a stored secret (ignored when invalid). The secret of another
+        Controller server replaced ours: signed out here, and its tokens are never sent."""
         parsed = parse_secret(secret)
         if parsed is None:
+            return
+        self._foreign = issued_elsewhere(secret, self._client.issuer)
+        if self._foreign:
+            self._clear()
             return
         if parsed != (self._client_id, self._refresh_token):
             self._client_id, self._refresh_token = parsed
@@ -466,6 +490,7 @@ class OAuthTokenProvider(TokenProvider):
 
     def _accept(self, client_id: str, answer: dict, previous_refresh: str | None) -> None:
         """Keep the tokens of a token answer and hand the new secret over."""
+        self._foreign = False
         self._client_id = client_id
         self._access = answer["access_token"]
         self._expires_at = self._now() + answer["expires_in"]
@@ -475,7 +500,7 @@ class OAuthTokenProvider(TokenProvider):
         if rotated and refresh:
             shared = self._access if self._read is not None else None
             expires_at = self._clock() + answer["expires_in"]
-            self._store(dump_secret(client_id, refresh, shared, expires_at))
+            self._store(dump_secret(self._client.issuer, client_id, refresh, shared, expires_at))
 
     def _clear(self) -> None:
         """Drop every token."""
@@ -483,9 +508,11 @@ class OAuthTokenProvider(TokenProvider):
         self._expires_at = 0.0
 
     def _forget(self) -> None:
-        """Drop every token and erase the stored secret."""
+        """Drop every token and erase the stored secret, unless another Controller server
+        issued it."""
         self._clear()
-        self._store(None)
+        if not self._foreign:
+            self._store(None)
 
     def sign_in(
         self,

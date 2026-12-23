@@ -21,6 +21,7 @@ from test_advisories import osv
 
 from security_review import ci_client, http_server, web_api
 from security_review.auth import token_store
+from security_review.ci_client import related
 from security_review.clients import skill_bundle
 from security_review.config import get_settings
 from security_review.deps import advisories, depscan
@@ -2398,3 +2399,107 @@ def test_guard_rules_are_those_of_the_package():
     assert [(r.id, r.title, r.pattern.pattern) for r in rules] == list(ci_client.GUARD_RULES)
     assert all(r.pattern.flags & re.IGNORECASE for r in rules)
     assert ci_client.GUARD_HIDDEN_CHARS.pattern == scanner._HIDDEN_CHARS_RE.pattern
+
+
+# ── scan-codebase --changed ──────────────────────────────────────────────────
+
+
+def test_changed_scan_sends_the_change_and_its_neighbours_only(
+    controller, ci_token, monkeypatch, capsys, tmp_path
+):
+    """The files that call the changed one or that it calls are sent as context, never the rest
+    of the repository; their own leads are not those of the change."""
+    root = tmp_path / "repo"
+    (root / "app").mkdir(parents=True)
+    shell = "import subprocess\nsubprocess.run(cmd, shell=True)\n"
+    tree = {
+        "app/routes.py": "from app.service import (\n    find,\n)\n",
+        "app/service.py": "from . import dao\n",
+        "app/dao.py": shell,
+        "app/unrelated.py": shell,
+        "app/other_route.py": "from app import unrelated\n",
+    }
+    for name, content in tree.items():
+        (root / name).write_text(content, encoding="utf-8")
+    git(root, "init", "--quiet", "--initial-branch", "main")
+    git(root, "add", ".")
+    git(root, "commit", "--quiet", "-m", "init")
+    sent = []
+    fetch = fetch_from(controller)
+
+    def record(method, url, headers, body):
+        sent.append(json.loads(body))
+        return fetch(method, url, headers, body)
+
+    argv = ["scan-codebase", str(root), "--changed", "--project", "shop-api", "--url", URL]
+    monkeypatch.setenv(ci_client.TOKEN_VARIABLE, ci_token)
+    assert ci_client.main(argv, record) == 0
+    assert sent == [] and "No file to scan" in capsys.readouterr().out
+
+    # One modified file and one new, untracked file
+    (root / "app/service.py").write_text("from . import dao\nx = 1\n", encoding="utf-8")
+    (root / "app/new.py").write_text(shell, encoding="utf-8")
+    assert ci_client.main(argv, record) == 1
+    out = capsys.readouterr().out
+    assert {f["path"] for f in sent[0]["files"]} == {
+        "app/service.py",
+        "app/new.py",
+        "app/routes.py",
+        "app/dao.py",
+    }
+    assert set(sent[0]["context"]) == {"app/routes.py", "app/dao.py"}
+    assert "app/new.py:2 [HIGH] PY-004" in out and "app/dao.py" not in out
+    # Never saved: neither by the client nor by the controller
+    assert ci_client.main([*argv, "--save"], record) == 2
+    assert "never saved" in capsys.readouterr().err
+    headers = {"Authorization": f"Bearer {ci_token}"}
+    saved = controller.post(
+        "/api/v1/ci/scan/code", json=sent[0] | {"save": True, "branch": "main"}, headers=headers
+    )
+    assert saved.status_code == 422
+    assert ci_client.main([*argv, "--since=--output=x"], record) == 2
+
+
+@pytest.mark.parametrize(
+    ("files", "changed", "expected"),
+    [
+        (
+            {
+                "src/a.component.ts": "import {\n  User,\n} from './user.service';\n",
+                "src/user.service.ts": "",
+                "src/a.component.html": "",
+                "src/a.component.spec.ts": "import { User } from './user.service';",
+            },
+            "src/user.service.ts",
+            {"src/a.component.ts"},
+        ),
+        (
+            {
+                "cmd/main.go": 'import (\n\t"fmt"\n\t"shop/store"\n)\n',
+                "store/db.go": "package store\n",
+                "store/query.go": "package store\n",
+            },
+            "store/db.go",
+            {"cmd/main.go", "store/query.go"},
+        ),
+        (
+            {"a/Ctl.java": "class Ctl { UserDao dao; }", "a/UserDao.java": "", "a/Other.java": ""},
+            "a/Ctl.java",
+            {"a/UserDao.java"},
+        ),
+        # A homonym is the one whose directory is imported
+        (
+            {
+                "app.py": "from billing.models import Bill\n",
+                "billing/models.py": "",
+                "users/models.py": "",
+            },
+            "app.py",
+            {"billing/models.py"},
+        ),
+    ],
+)
+def test_related_files_follow_the_imports_of_each_language(files, changed, expected):
+    entries = [{"path": path, "content": content} for path, content in files.items()]
+    found, truncated = related.related_files(entries, {changed}, ci_client.detect_language)
+    assert set(found) == expected and not truncated

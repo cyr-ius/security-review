@@ -4,6 +4,7 @@ from typing import Annotated, Any, Literal
 
 from pydantic import BaseModel, Field
 
+from ...rules.opengrep_rule_store import MAX_RULE_CHARS
 from ...storage.models import (
     MAX_AUTHOR_CHARS,
     MAX_BRANCH_CHARS,
@@ -31,6 +32,8 @@ MAX_SCAN_PATH_CHARS = 500
 MAX_SKIP_REASON_CHARS = 200
 # Most exclusion globs of a code scan recorded with its report
 MAX_SCAN_EXCLUDES = 100
+# Most context files of a scan of a change (the client sends far fewer: ci_client.related)
+MAX_SCAN_CONTEXT = 1000
 
 
 class ScanFile(BaseModel):
@@ -87,6 +90,11 @@ class CodeScanRequest(ScanRequest):
     # gate does not compare two snapshots scanned with different exclusions
     excludes: list[Annotated[str, Field(max_length=MAX_SCAN_PATH_CHARS)]] | None = Field(
         default=None, max_length=MAX_SCAN_EXCLUDES
+    )
+    # Paths of ``files`` sent only to follow the data flows (scan-codebase --changed): their
+    # matches are answered only when a flow goes through another file; never saved
+    context: list[Annotated[str, Field(max_length=MAX_SCAN_PATH_CHARS)]] = Field(
+        default=[], max_length=MAX_SCAN_CONTEXT
     )
     # Also answer the matches as a SARIF 2.1.0 log
     sarif: bool = False
@@ -186,6 +194,8 @@ class CodeMatch(BaseModel):
     line: int
     excerpt: str
     advice: str
+    # Data flow through several files (codebase scan with OpenGrep): its steps, "path:line"
+    flow: list[str] = []
 
 
 class ContentScanRequest(BaseModel):
@@ -195,6 +205,22 @@ class ContentScanRequest(BaseModel):
     # Bounded by SECREVIEW_MAX_CONTENT_CHARS once received
     content: str
     language: str = Field(min_length=1, max_length=40)
+
+
+class RuleTestRequest(BaseModel):
+    """OpenGrep rule an agent is about to propose, with its test code (propose_opengrep_rule)."""
+
+    rule_id: str = Field(min_length=3, max_length=80)
+    content: str = Field(min_length=1, max_length=MAX_RULE_CHARS)
+    # Bounded by SECREVIEW_MAX_CONTENT_CHARS once received
+    test_code: str
+
+
+class RuleTestResult(BaseModel):
+    """Outcome of the test of a proposed rule; ``detail`` names lines, never the code."""
+
+    status: Literal["passed", "failed", "untested"]
+    detail: str
 
 
 class ScanTicketRequest(BaseModel):
@@ -269,6 +295,8 @@ class CodeScanResult(ScanVerdict):
     files_scanned: int
     files_skipped: int
     files_unsupported: int
+    # Files only used to follow the data flows, counted apart from the scanned ones
+    context_files: int = 0
     lines_scanned: int
     matches_count: int
     suppressed_count: int

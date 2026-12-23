@@ -71,10 +71,12 @@ jeton valide (en stdio, à l'hôte local). Quand s'en servir pendant une revue :
 À la connexion, le serveur envoie des **instructions** que l'hôte montre au modèle. Leur
 première règle demande une revue de sécurité de toute modification de code, de configuration ou
 de dépendances avant que l'agent dise la tâche terminée, même sans demande et quel que soit le
-dépôt : projet nommé d'après le dépôt, `scan_code` sur chaque fichier modifié, les checklists de
+dépôt : projet nommé d'après le dépôt, `scan_code`, `scan_changes` ou `scan_diff` sur les fichiers modifiés, les checklists de
 leurs langages, `scan_dependencies` sur les manifestes modifiés, puis `save_security_report` une
-seule fois avec la branche et le commit. Les instructions du dépôt (`AGENTS.md`) peuvent ajouter
-des étapes, jamais la supprimer. Les autres règles indiquent quel prompt lance une revue,
+seule fois avec la branche et le commit, même si rien n'a été trouvé. Avant un push, elles
+demandent une revue approfondie de tout le diff à pousser, et elles réservent `scan_codebase` à
+une revue de tout le dépôt. Les instructions du dépôt (`AGENTS.md`) peuvent ajouter
+des étapes, jamais supprimer la revue. Les autres règles indiquent quel prompt lance une revue,
 `request_project` avant de relire, et `propose_finding_status` qui ne change jamais un statut.
 L'hôte décide de montrer les instructions, et le modèle peut encore les ignorer : seul le
 [gate](../../review/gate.md) du pipeline rend la revue obligatoire.
@@ -122,6 +124,8 @@ message de toute autre erreur lui est masqué.
 | `list_checklists` | lecture seule | aucun | Domaines (intégrés et internes) avec leur nombre d'éléments |
 | `get_review_checklist` | lecture seule | `domain` | La checklist en Markdown, suivie de la langue des rapports et des findings à corriger s'ils sont configurés |
 | `scan_code` | lecture seule | `content` (au plus `SECREVIEW_MAX_CONTENT_CHARS`), `language` (`python`, `java`, `typescript`, `javascript`, `angular`, `go`…) | `matches` (règle, ligne, extrait masqué), `suppressed` (lignes marquées `secreview:ignore`), compteurs, `engines` (`rules`, `opengrep` quand il est [délégué au serveur Controller](../../review/analysis/opengrep.md#scans-de-fragments-scan_code)), `controller_error`, `report_language`, `fix_min_severity` ; des pistes à vérifier, pas un SAST complet |
+| `scan_changes` | écriture | `project`, `branch` | `scan_command` (`security-review-ci scan-codebase . --changed`, ticket à usage unique sur l'entrée standard, jamais enregistré), `expires_at` ; demande la délégation de `scan_code` ([scan d'un changement](../../review/analysis/scan-codebase.md#scan-dun-changement-scan_changes-scan_diff)) |
+| `scan_diff` | lecture seule | `diff` (sortie de `git diff`, au plus `SECREVIEW_MAX_CONTENT_CHARS` et 50 fichiers) | `files` (`matches` et `suppressed` comme `scan_code`, avec `added`), `not_scanned`, `engines`, `controller_error`, `report_language`, `fix_min_severity` |
 | `scan_codebase` | écriture | `project`, `branch` (obligatoire pour tous les scopes), `scope` (`all` par défaut, `code` ou `deps`) | `scan_code_command` et `scan_deps_command` (selon `scope`) (`security-review-ci` lancé avec `uvx`, ticket à usage unique sur l'entrée standard), `expires_at` ; demande la délégation de `scan_code` ([scan lancé par l'agent](../../review/analysis/scan-codebase.md#scan-lance-par-lagent-scan_codebase)) |
 | `list_rules` | lecture seule | `language` (facultatif) | Règles actives, `disabled_rules`, `load_errors` des règles internes |
 | `reload_rules` | écriture | aucun | Relit aussitôt les règles en base (sinon en 5 secondes) ; refusé à un jeton restreint à des projets |
@@ -142,7 +146,7 @@ message de toute autre erreur lui est masqué.
 | `get_security_report` | lecture seule | `report_id`, `format` (`markdown` par défaut, ou `json`) | Le rapport et ses findings, sans son auteur |
 | `list_security_reports` | lecture seule | `project`, `risk_level`, `review_type`, `limit` (1 à 100, `20` par défaut), `offset` | Les rapports, du plus récent au plus ancien, sans leur auteur (`author` : obsolète, ignoré) |
 | `propose_finding_status` | écriture | `finding_id`, `status` (`fixed`, `accepted` ou `false_positive` ; jamais `accepted` pour un finding `info`), `reason` (10 à 1 000 caractères) | Le finding avec sa proposition ; son statut ne change pas tant qu'une personne n'a pas décidé ([statut d'un finding](../../reference/prompts-tools.md#statut-dun-finding)) |
-| `propose_opengrep_rule` | écriture | `project`, `rule_id`, `content` (une règle YAML, au plus 256 Kio), `reason` (10 à 1 000 caractères), `test_code` (au plus `SECREVIEW_MAX_CONTENT_CHARS`) | La proposition en attente et `next_steps` ; la règle n'est installée qu'après l'approbation d'une personne ([règles proposées par les agents](../../review/analysis/opengrep.md#regles-proposees-par-les-agents)) |
+| `propose_opengrep_rule` | écriture | `project`, `rule_id`, `content` (une règle YAML, au plus 256 Kio), `reason` (10 à 1 000 caractères), `test_code` (au plus `SECREVIEW_MAX_CONTENT_CHARS`) | La proposition en attente, `test` (`status` `passed` ou `untested`, `detail`) et `next_steps` ; refusée quand son [test](../../review/analysis/opengrep.md#test-dune-regle-proposee) échoue ; la règle n'est installée qu'après l'approbation d'une personne ([règles proposées par les agents](../../review/analysis/opengrep.md#regles-proposees-par-les-agents)) |
 
 **Posture, gate, exports et tendances**
 
@@ -192,7 +196,9 @@ sans argument, qui expliquent comment obtenir un jeton.
   [délégué au serveur Controller](../../review/analysis/opengrep.md#scans-de-fragments-scan_code)
   (`SECREVIEW_SCANCODE_DELEGATED` sur le serveur Controller, ou l'interrupteur de la page
   **Activité**), avec le jeton de l'agent, et `scan_codebase`, qui demande de la même façon un
-  [ticket de scan](../../review/analysis/scan-codebase.md#scan-lance-par-lagent-scan_codebase).
+  [ticket de scan](../../review/analysis/scan-codebase.md#scan-lance-par-lagent-scan_codebase),
+  et `propose_opengrep_rule` le
+  [test de sa règle](../../review/analysis/opengrep.md#test-dune-regle-proposee).
 - Ses outils **ne lisent jamais le disque** à partir d'un chemin donné par le client : ils
   travaillent sur le contenu transmis.
 - Toute entrée est bornée (`SECREVIEW_MAX_CONTENT_CHARS`, `SECREVIEW_MAX_FINDINGS_PER_REPORT`,

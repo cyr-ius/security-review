@@ -9,8 +9,11 @@ and its body is bounded by SECREVIEW_MAX_CONTENT_CHARS (see body_limit).
 
 The MCP tool scan_codebase asks here for a single-use ticket (``POST /api/v1/scan/tickets``,
 see auth.scan_tickets), with which ``security-review-ci`` sends the files of the workstation to
-the scans of one project. These two routes are the only ones an ``mcp`` token reaches (see
-http_server.BearerAuthMiddleware.role_allowed).
+the scans of one project.
+
+The MCP tool propose_opengrep_rule has its rule tested here (``POST /api/v1/scan/rule-tests``)
+before it stores the proposal, under the same conditions as the content scan. These three routes
+are the only ones an ``mcp`` token reaches (see http_server.BearerAuthMiddleware.role_allowed).
 """
 
 import logging
@@ -22,15 +25,28 @@ from .. import app_settings
 from ..auth import scan_tickets
 from ..config import get_settings
 from ..engines.opengrep import OpenGrepBusyError, OpenGrepError
-from ..http_server import CONTENT_SCAN_PATH, SCAN_TICKET_PATH
-from ..rules import codescan
+from ..http_server import CONTENT_SCAN_PATH, RULE_TEST_PATH, SCAN_TICKET_PATH
+from ..rules import codescan, opengrep_rule_tests
 from ..storage import server_instances
 from .deps import ContentScanIdentity, unprocessable
-from .schemas import ContentScanRequest, ContentScanResult, ScanTicketRequest, ScanTicketResult
+from .schemas import (
+    ContentScanRequest,
+    ContentScanResult,
+    RuleTestRequest,
+    RuleTestResult,
+    ScanTicketRequest,
+    ScanTicketResult,
+)
 
 logger = logging.getLogger("security_review.web")
 
 router = APIRouter(tags=["scan"])
+
+
+def _opengrep_unavailable(exc: OpenGrepError) -> HTTPException:
+    """503 with a generic message, never the output of OpenGrep; a busy engine can be retried."""
+    headers = {"Retry-After": "60"} if isinstance(exc, OpenGrepBusyError) else None
+    return HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, str(exc), headers)
 
 
 @router.post(CONTENT_SCAN_PATH)
@@ -52,9 +68,7 @@ async def scan_content(
     except ValueError as exc:
         raise unprocessable(exc) from exc
     except OpenGrepError as exc:
-        # Generic messages, never the output of OpenGrep; a busy engine can be retried
-        headers = {"Retry-After": "60"} if isinstance(exc, OpenGrepBusyError) else None
-        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, str(exc), headers) from exc
+        raise _opengrep_unavailable(exc) from exc
     logger.debug(
         "Content scan by %s: %d match(es) with %s",
         identity.client,
@@ -62,6 +76,25 @@ async def scan_content(
         ", ".join(result["engines"]),
     )
     return ContentScanResult.model_validate(result)
+
+
+@router.post(RULE_TEST_PATH)
+async def run_rule_test(body: RuleTestRequest, identity: ContentScanIdentity) -> RuleTestResult:
+    """Run an OpenGrep rule on its ``ruleid:`` and ``ok:`` cases for propose_opengrep_rule.
+
+    Nothing is stored nor installed. 404 while the delegation of scan_code is off; 503 when
+    OpenGrep cannot run: the rule is then proposed as not tested.
+    """
+    if not await run_in_threadpool(app_settings.mcp_scan_delegated):
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "The delegation of scan_code is off")
+    try:
+        result = await run_in_threadpool(
+            opengrep_rule_tests.run_test, body.rule_id, body.content, body.test_code
+        )
+    except OpenGrepError as exc:
+        raise _opengrep_unavailable(exc) from exc
+    logger.info("OpenGrep rule test by %s: %s", identity.client, result["status"])
+    return RuleTestResult.model_validate(result)
 
 
 @router.post(SCAN_TICKET_PATH, status_code=status.HTTP_201_CREATED)

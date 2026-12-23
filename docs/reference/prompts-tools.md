@@ -23,6 +23,17 @@ until it is available. The supplied branch is used for the report and, for a dep
 for `scan_codebase`. The agent does not guess or reuse metadata from another checkout.
 `development-standards` saves nothing.
 
+`security-review` picks the scan from what you give in `code`: `scan_code` for code, `scan_diff`
+for a diff, and `scan_changes` (else `scan_diff`) when it is empty and the agent reviews the change
+of its workspace ([scan of a change](../review/analysis/scan-codebase.md#scan-of-a-change-scan_changes-scan_diff)).
+
+For each confirmed issue of severity medium or above, `security-review` and `codebase-review` ask
+the agent to search the whole repository for its **variants** (the same dangerous call, the same
+missing check) and to read each occurrence before reporting it, about 20 per issue at most. In
+`security-review`, a variant outside the change is a separate finding whose description starts
+with "Outside the reviewed change" (in the report language), so that it is not read as introduced by the change; the agent
+proposes its fix instead of making it.
+
 `security-review` also asks, for each HTTP endpoint the code exposes, who may call it, how
 object ownership is verified, which fields are accepted and returned and which limits apply
 (OWASP API Security Top 10). With a configuration `language`, it adds the `config` checklist,
@@ -93,14 +104,16 @@ developer and offers to fix them once the current task is done, never without th
 | Tool | Role |
 |---|---|
 | `list_checklists` / `get_review_checklist` | Checklists by domain: `python`, `java`, `angular`, `node`, `go`, `csharp`, `rust`, `php`, `ruby`, `kotlin`, `terraform`, `api`, `config`, `cicd`, `dependencies` and internal domains; a scan language that is not a domain gives the checklists of its domains (`typescript` or `ts`: `angular` and `node`) |
-| `scan_code` | Quick line-by-line pattern scan (leads to check, **not** a full SAST; data flows are followed by OpenGrep during a scan of the codebase, or by `scan_code` when it is [delegated to the Controller server](../review/analysis/opengrep.md#fragment-scans-scan_code)). Masked excerpts, invisible characters shown as `<U+XXXX>` |
-| `scan_codebase` | Gives the agent the commands that have the Controller server scan the **whole repository** (`security-review-ci` run with `uvx`, single-use ticket), without the agent reading the files nor the developer creating a `ci` token; `branch` is required for every scope and is added to the returned commands; `scope` `deps` only gives the dependency scan (`dependency-review` prompt); its `review_group` links the reports of the scans and of the review; the agent adds `--commit` only on a clean working tree, since the scan of a modified tree is saved as [not exact](../advanced/architecture/ci.md#exact-snapshots); HTTP MCP server with the delegation of `scan_code` only ([scan started by the agent](../review/analysis/scan-codebase.md#scan-started-by-the-agent-scan_codebase)) |
+| `scan_code` | Quick line-by-line pattern scan (leads to check, **not** a full SAST; data flows are followed by OpenGrep during a scan of the codebase, or by `scan_code` when it is [delegated to the Controller server](../review/analysis/opengrep.md#fragment-scans-scan_code)). Masked excerpts, invisible characters shown as `<U+XXXX>`. Saves nothing: the review ends with `save_security_report`, once for all the files, even without any lead |
+| `scan_changes` | Gives the agent the command that scans the change under review: the changed files and the nearest files around them, to follow the data between files; never saved; HTTP MCP server with the delegation of `scan_code` only ([scan of a change](../review/analysis/scan-codebase.md#scan-of-a-change-scan_changes-scan_diff)) |
+| `scan_diff` | Scans the output of `git diff` in one call, when `security-review-ci` cannot run: leads with the line numbers of the files, `added` on the lines the change adds ([scan of a change](../review/analysis/scan-codebase.md#scan-of-a-change-scan_changes-scan_diff)) |
+| `scan_codebase` | Only for a review of the whole repository or of all its dependencies, never for a change. Gives the agent the commands that have the Controller server scan the **whole repository** (`security-review-ci` run with `uvx`, single-use ticket), without the agent reading the files nor the developer creating a `ci` token; `branch` is required for every scope and is added to the returned commands; `scope` `deps` only gives the dependency scan (`dependency-review` prompt); its `review_group` links the reports of the scans and of the review; the agent adds `--commit` only on a clean working tree, since the scan of a modified tree is saved as [not exact](../advanced/architecture/ci.md#exact-snapshots); HTTP MCP server with the delegation of `scan_code` only ([scan started by the agent](../review/analysis/scan-codebase.md#scan-started-by-the-agent-scan_codebase)) |
 | `save_security_report` | **Stores the report and its findings in the database**; also returns `codebase_review`, as `request_project` does, while a [full codebase review](../usage/projects.md#full-codebase-review) is still due |
 | `get_security_report` | Reads a report back (Markdown by default, or JSON) |
 | `list_security_reports` | List filtered by project / risk level / review type, with pagination |
 | `propose_finding_status` | **Proposes** `fixed`, `accepted` or `false_positive` with a reason; never changes the status ([status of a finding](#status-of-a-finding)) |
 | `decide_finding_status` | **Local mode (stdio) only**: applies a triage decision the developer stated in the conversation, once they confirm it in the host ([decision of the developer in local mode](#decision-of-the-developer-in-local-mode)) |
-| `propose_opengrep_rule` | **Proposes** an [OpenGrep rule](../review/analysis/opengrep.md#rules-proposed-by-agents) for a vulnerable pattern the scan missed; installed only once a person approves it |
+| `propose_opengrep_rule` | **Proposes** an [OpenGrep rule](../review/analysis/opengrep.md#rules-proposed-by-agents) for a vulnerable pattern the scan missed; [tested on its test code](../review/analysis/opengrep.md#test-of-a-proposed-rule) first, installed only once a person approves it |
 | `get_project_security_posture` | Open findings by severity, `info` observations counted apart (useful as a CI safeguard) |
 | `check_project_gate` | Gate of the **whole project**, existing findings included: `passed` is false while an **open** finding reaches the optional `fail_on` threshold or breaks the [security policy](../review/policies.md) of the project; returns `policy` and `violations`. For the verdict of a change, use `get_new_code_evaluation` |
 | `get_new_code_evaluation` | Latest New Code evaluation of the [diff-aware gate](../review/gate.md#diff-aware-new-code-gate) for a `branch` and its `head_commit` (full SHA): the verdict the pipeline applied and the classification of each open finding (`new`, `existing`, `indeterminate`) with its reason; when it blocked, the agent fixes the `new` and `indeterminate` findings first (the `existing` ones do not come from the change); a dependency finding (`kind` `dependency`) also names its package, version, advisory and the versions of the base; error when no evaluation exists |
@@ -184,7 +197,7 @@ prompts, tools and resources above.
   [scan started by the agent](../review/analysis/scan-codebase.md#scan-started-by-the-agent-scan_codebase));
 - `files_reviewed`: the files the agent read (see [review coverage](#review-coverage)).
 
-A finding that confirms a lead of `scan_code` keeps the `rule_id` and the `title` of the lead
+A finding that confirms a lead of a scan (`scan_code`, `scan_changes`, `scan_diff`...) keeps the `rule_id` and the `title` of the lead
 (the review prompts and the instructions of the server ask for it): a code finding is identified
 by its rule, file and title, so the report and the scans of the pipeline then name the same
 issue alike. A triage decision carries over to it, and the
@@ -274,7 +287,7 @@ tell a clean review from one that skipped the checklist:
 | Field | Content |
 |---|---|
 | `checklist_results` | Each checklist item walked through, with its outcome: `ok` (verified, nothing found), `issue` (reported as a finding), `not_applicable`, `not_verifiable` (the reviewed code was not enough to judge it) |
-| `scan_rules` | The rule id of every lead returned by `scan_code`, confirmed or dismissed: an internal rule (`PY-004`, case-insensitive) or an OpenGrep rule as `scan_code` returns it (`OPENGREP:<id>`, the id keeps its case) |
+| `scan_rules` | The rule id of every lead returned by a scan (`scan_code`, `scan_changes`, `scan_diff`...), confirmed or dismissed: an internal rule (`PY-004`, case-insensitive) or an OpenGrep rule as `scan_code` returns it (`OPENGREP:<id>`, the id keeps its case) |
 | `files_reviewed` | The path of every file the agent actually read, relative to the root of the repository (`codebase-review` prompt) |
 
 The server checks them against the active rules and checklists when it stores the report:

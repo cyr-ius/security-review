@@ -30,17 +30,17 @@ Do not pass `author`: the server records the user of the token as the author."""
 _COVERAGE_RULE = """\
 Pass in `checklist_results` every checklist item you walked through with its outcome (`ok`, \
 `issue`, `not_applicable`, `not_verifiable`), and in `scan_rules` the rule id of every lead \
-returned by `scan_code`, confirmed or dismissed."""
+returned by a scan (`scan_code`, `scan_changes`, `scan_diff`...), confirmed or dismissed."""
 
 # The fingerprint of a code finding is its rule, file and title (sarif.issue_fingerprint): a
 # finding that confirms a lead with the wording of the scan is the same issue as the one the
 # pipeline scans report, so the gate of a pull request (gate --new-only) knows it
 _LEAD_IDENTITY = """\
-When a finding confirms a lead of `scan_code`, give it the `rule_id` and the `title` of that \
-lead, unchanged (explain in `description`): the report and the scans of the pipeline then \
-name the same issue alike, so that a decision taken on it carries over and the gate of a pull \
-request does not count it as new. This title exception to report localization is mandatory \
-even when `report_language` is set."""
+When a finding confirms a lead of a scan, whatever the tool, give it the `rule_id` and the \
+`title` of that lead, unchanged (explain in `description`): the report and the scans of the \
+pipeline then name the same issue alike, so that a decision taken on it carries over and the \
+gate of a pull request does not count it as new. This title exception to report localization \
+is mandatory even when `report_language` is set."""
 
 # A report is only saved for a project the token reaches: checked before the review starts
 _PROJECT_CHECK = """\
@@ -71,7 +71,17 @@ _RULE_PROPOSAL = """\
 If a confirmed issue follows a vulnerable pattern that the scan did not report and that may \
 recur elsewhere, then, after saving the report, call `propose_opengrep_rule` with one OpenGrep \
 YAML rule that detects it, its reason and test code (`ruleid:` and `ok:` cases). It is not \
-installed until a person approves it. Do not propose a rule for a one-off issue."""
+installed until a person approves it. The server tests the rule on its test code when it can: if \
+the test fails, correct the rule and propose it again. Do not propose a rule for a one-off \
+issue."""
+
+# A confirmed issue is rarely alone: the same mistake is looked for where the review did not go
+_VARIANTS = """\
+For each confirmed issue of severity medium or above, look for its variants when you have access \
+to the repository: search all of it (`git grep` or your search tool) for the same mistake, that is \
+the same dangerous call, the same missing check or the same helper used the same way, then read \
+each occurrence before you report it. Stop after about 20 occurrences read for one issue and say \
+how many remain."""
 
 _BACKTICK_RUN_RE = re.compile(r"`{3,}")
 
@@ -92,8 +102,8 @@ _METHOD = f"""\
 1. Understand the code: entry points, trust boundaries, data flows from untrusted input \
 (requests, files, messages, environment) to sensitive sinks (queries, commands, file system, \
 HTML, deserialization, outbound requests).
-2. Call the `scan_code` tool on the code to get quick leads, then verify each lead by reading \
-the surrounding code. A match is a lead, not a finding. Lines hidden by an inline \
+2. {{scan_step}} Then verify each lead by reading the surrounding code. A match is a lead, \
+not a finding. Lines hidden by an inline \
 `secreview:ignore` marker are returned under `suppressed`: judge them yourself and report \
 any suppression that looks unjustified.
 3. If the code, diff or workspace includes dependency files (manifests, lockfiles or SBOMs: \
@@ -106,10 +116,13 @@ versions could NOT be checked. Walk through the `dependencies` checklist (call \
 `dependency`, the `advisory_id` as `rule_id`, `CWE-1395` and the manifest path as `file_path`.
 4. Walk through the checklist below, item by item. Report only issues you can point to \
 in the code you were given.
-5. For each confirmed issue, give: title, severity, CWE (and OWASP category when relevant), \
+5. {_VARIANTS} Report an occurrence outside the code or change under review as a finding of its \
+own whose description starts with "Outside the reviewed change" (in the report language): it was \
+there before, and must not be read as introduced by this change.
+6. For each confirmed issue, give: title, severity, CWE (and OWASP category when relevant), \
 file and line range, a short explanation of the impact and of how it can be reached, an \
 evidence excerpt, and a concrete fix (a code snippet when useful).
-6. Rate severity by exploitability and impact in context (critical, high, medium, low, info). \
+7. Rate severity by exploitability and impact in context (critical, high, medium, low, info). \
 Do not inflate severity: an issue that needs privileged access or is unreachable is lower.
 
 ## Rules
@@ -132,9 +145,34 @@ the review found nothing, and say what was covered. {_REPORT_REQUIRED}
 """
 
 
-def _method(review_type: str) -> str:
-    """Return the review method, telling which ``review_type`` to save the report with."""
-    return _METHOD.replace("{review_type}", review_type)
+# How to get the leads of a review: from the code of the prompt, its diff, or the workspace. The
+# whole repository is never scanned to review a change (scan_codebase is for codebase-review)
+_SCAN_CODE_STEP = "Call the `scan_code` tool on the code below to get quick leads{hint}."
+_SCAN_DIFF_STEP = (
+    "Call the `scan_diff` tool once with the diff below, unchanged, to get quick leads; the files "
+    "of the workspace give the code around it."
+)
+_SCAN_WORKSPACE_STEP = """\
+Get quick leads with the lightest scan that fits, never `scan_codebase` (it scans the whole \
+repository): `scan_code` for one small file{hint}; for several or large files, `scan_changes` \
+with the project and the branch when you can run shell commands, else `scan_diff` with the \
+output of `git diff -W <upstream or default branch>` (and `scan_code` on the new files git \
+does not track yet). `scan_changes` also follows the data from one file to another: when a \
+lead has a `data flow` line, read every file it names. In any case, read the callers of the \
+changed code and what it calls."""
+_CONFIG_SCAN_HINT = " (use language `config`, `yaml` or `docker` for configuration)"
+_DIFF_RE = re.compile(r"^\+\+\+ .+\n@@ -\d", re.MULTILINE)
+
+
+def _method(review_type: str, code: str, config: bool) -> str:
+    """Return the review method, telling which ``review_type`` to save the report with and how to
+    scan the ``code`` of the prompt (a diff, code, or none: the workspace)."""
+    if _DIFF_RE.search(code):
+        step = _SCAN_DIFF_STEP
+    else:
+        step = _SCAN_CODE_STEP if code.strip() else _SCAN_WORKSPACE_STEP
+    step = step.replace("{hint}", _CONFIG_SCAN_HINT if config else "")
+    return _METHOD.replace("{scan_step}", step).replace("{review_type}", review_type)
 
 
 _PIPELINE_HINTS = ("gitlab", "jenkins", "pipeline", "ci/cd", "cicd", "stages:")
@@ -258,7 +296,7 @@ def report_language_block(language: str) -> str:
     return (
         f"## Report language\nWrite your reply and every free-text field of the report (summary, "
         f"scope, finding titles, descriptions, impact, recommendations) in **{language}**, except "
-        "the title of a finding that confirms a lead returned by `scan_code`: keep that lead title "
+        "the title of a finding that confirms a lead returned by a scan: keep that lead title "
         "unchanged in every report language so it matches the pipeline scan and its fingerprint. "
         "Keep "
         "code, evidence excerpts, identifiers, file paths, rule ids, CWE and OWASP references, "
@@ -282,7 +320,9 @@ def fix_severity_block(severity: str) -> str:
         "project has tests, then call `propose_finding_status` with the finding id, status "
         "`fixed` and what you changed. Leave the less severe findings in the report without "
         "changing the code, unless the user asks. When a fix needs a decision you cannot take "
-        "(breaking change, design choice), do not make it: explain the options to the user."
+        "(breaking change, design choice), do not make it: explain the options to the user. The "
+        "same goes for a finding outside the reviewed change: propose its fix instead of widening "
+        "the change."
     )
 
 
@@ -318,7 +358,6 @@ _API_ENDPOINTS_BLOCK = (
     "how object ownership is verified, which fields are accepted and returned, and which limits "
     "apply (size, rate, pagination). Use the OWASP API Security Top 10 as the reference."
 )
-_CONFIG_SCAN_HINT = "`scan_code` (use language `config`, `yaml` or `docker` for configuration)"
 
 
 def build_security_review_prompt(
@@ -334,12 +373,11 @@ def build_security_review_prompt(
     langs = _words(language)
     subject = f"**{', '.join(langs)}** code" if langs else "code"
     domains = _language_domains(language)
-    method = _method("security-review")
+    method = _method("security-review", code, "config" in domains)
     if "config" in domains:
         # Configuration files (Dockerfile, YAML...): pipelines get the CI/CD checklist too
         if "cicd" not in domains and _looks_like_pipeline(language, code):
             domains.append("cicd")
-        method = method.replace("`scan_code`", _CONFIG_SCAN_HINT)
     sections = [
         f"You are a senior application security engineer performing a code review of "
         f"{subject}. Look for security vulnerabilities and insecure configuration "
@@ -482,9 +520,10 @@ deserialization, outbound requests, cryptography and secrets, then configuration
 4. **Trace.** For each entry point, follow untrusted data to the sensitive sinks across files: \
 issues that span several files are what a diff review misses.
 5. **Checklists.** Walk through the checklists below for the parts of the code they apply to.
-6. **Coverage.** Keep a list of the files and areas you actually read. A large codebase may not \
+6. **Variants.** {_VARIANTS}
+7. **Coverage.** Keep a list of the files and areas you actually read. A large codebase may not \
 fit in one session: say what remains instead of pretending it was covered.
-7. For each confirmed issue, give: title, severity, CWE (and OWASP category when relevant), \
+8. For each confirmed issue, give: title, severity, CWE (and OWASP category when relevant), \
 file and line range, impact and how it can be reached, an evidence excerpt and a concrete fix.
 
 ## Rules

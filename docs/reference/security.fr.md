@@ -128,9 +128,10 @@
   administrateur dans la page **Activité**), auditée et enregistrée en base, `scan_code` envoie son fragment au serveur Controller avec le
   jeton de l'agent, à cette URL uniquement, sans proxy ni redirection, réponse bornée, jeton jamais
   journalisé (voir [scans de fragments](../review/analysis/opengrep.md#scans-de-fragments-scan_code)) ;
-  `scan_codebase` demande de la même façon un ticket de scan (`POST /api/v1/scan/tickets`).
-  Un jeton `mcp` n'atteint que ces deux routes, et celle du scan répond `404` tant que la délégation
-  est désactivée. Le serveur Controller ne télécharge les avis OSV que si un administrateur l'active
+  `scan_codebase` demande de la même façon un ticket de scan (`POST /api/v1/scan/tickets`),
+  et `propose_opengrep_rule` le test de sa règle (`POST /api/v1/scan/rule-tests`).
+  Un jeton `mcp` n'atteint que ces trois routes, et celles du scan et du test répondent `404` tant
+  que la délégation est désactivée. Le serveur Controller ne télécharge les avis OSV que si un administrateur l'active
   (`SECREVIEW_OSV_AUTO_UPDATE`, la page **Base OSV**, auditée, ou `advisories update`) : uniquement depuis `SECREVIEW_OSV_URL`
   en HTTPS avec vérification du certificat, redirections limitées à HTTPS, taille bornée
   (`SECREVIEW_OSV_MAX_DOWNLOAD_MB`), proxy facultatif dont les identifiants ne sont jamais
@@ -226,7 +227,9 @@
   caractère invisible, motif masqué, propositions en attente bornées par
   `SECREVIEW_OPENGREP_MAX_PENDING_PROPOSALS`). Une personne connectée avec `rules.manage`
   l'approuve, ce qui la valide avec OpenGrep et ne remplace jamais une règle installée ; un jeton
-  Bearer ne peut pas décider ([règles proposées par les
+  Bearer ne peut pas décider. Le serveur Controller peut d'abord exécuter la règle sur son code de
+  test, avant que quiconque l'ait lue : modes `search` et `taint` uniquement, sans alias YAML, une à
+  la fois, dans les limites de temps et de mémoire d'un scan de fragment ([règles proposées par les
   agents](../review/analysis/opengrep.md#regles-proposees-par-les-agents)).
 - **Les agents ne ferment jamais un finding** : le serveur MCP n'offre que
   `propose_finding_status`, qui enregistre une proposition (motif masqué et borné, auteur tiré du
@@ -353,7 +356,7 @@
   jamais une session web ni un ticket de scan, un jeton personnel seulement sur les projets de
   `reports.write` de son utilisateur (qui en est l'auteur), et les bornes et le masquage des
   secrets de `save_security_report`.
-- **Tickets de scan** (`scan_codebase`, demande la délégation de `scan_code`) : le serveur
+- **Tickets de scan** (`scan_codebase` et `scan_changes`, demande la délégation de `scan_code`) : le serveur
   Controller n'émet un ticket qu'à un jeton `mcp` ou `admin` qui peut enregistrer des rapports
   sur le projet (`reports.write`), au plus 20 valides par jeton. Seule son empreinte SHA-256 est
   conservée ; il n'atteint que le scan du code et le scan des dépendances de son projet, **une

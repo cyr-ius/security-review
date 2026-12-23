@@ -25,6 +25,18 @@ pour `scan_codebase`. L'agent ne devine aucune métadonnée et ne réutilise pas
 autre checkout. Votre `AGENTS.md` n'a donc pas à le rappeler.
 `development-standards` n'enregistre rien.
 
+`security-review` choisit le scan d'après ce que vous donnez dans `code` : `scan_code` pour du
+code, `scan_diff` pour un diff, et `scan_changes` (sinon `scan_diff`) quand il est vide et que
+l'agent relit le changement de son dépôt de travail
+([scan d'un changement](../review/analysis/scan-codebase.md#scan-dun-changement-scan_changes-scan_diff)).
+
+Pour chaque problème confirmé de sévérité moyenne ou plus, `security-review` et `codebase-review`
+demandent à l'agent de chercher ses **variantes** dans tout le dépôt (le même appel dangereux, le
+même contrôle absent) et de lire chaque occurrence avant de la signaler, une vingtaine au plus par
+problème. Dans `security-review`, une variante hors du changement est un finding séparé dont la
+description commence par « Outside the reviewed change » (dans la langue du rapport), pour ne pas
+la croire introduite par le changement ; l'agent propose sa correction au lieu de la faire.
+
 `security-review` demande aussi, pour chaque endpoint HTTP exposé par le code, qui peut
 l'appeler, comment la propriété de l'objet est vérifiée, quels champs sont acceptés et renvoyés
 et quelles limites s'appliquent (OWASP API Security Top 10). Avec un `language` de
@@ -98,14 +110,16 @@ sans son accord.
 | Outil | Rôle |
 |---|---|
 | `list_checklists` / `get_review_checklist` | Checklists par domaine : `python`, `java`, `angular`, `node`, `go`, `csharp`, `rust`, `php`, `ruby`, `kotlin`, `terraform`, `api`, `config`, `cicd`, `dependencies` et domaines internes ; un langage du scan qui n'est pas un domaine donne les checklists de ses domaines (`typescript` ou `ts` : `angular` et `node`) |
-| `scan_code` | Scan rapide par motifs ligne par ligne (pistes à vérifier, **pas** un SAST complet ; les flux de données sont suivis par OpenGrep lors d'un scan du dépôt, ou par `scan_code` quand il est [délégué au serveur Controller](../review/analysis/opengrep.md#scans-de-fragments-scan_code)). Extraits masqués, caractères invisibles affichés en `<U+XXXX>` |
-| `scan_codebase` | Donne à l'agent les commandes qui font scanner **tout le dépôt** par le serveur Controller (`security-review-ci` lancé avec `uvx`, ticket à usage unique), sans que l'agent lise les fichiers ni que le développeur crée de jeton `ci` ; `branch` est obligatoire pour tous les scopes et est ajouté aux commandes renvoyées ; `scope` `deps` ne donne que le scan des dépendances (prompt `dependency-review`) ; son `review_group` lie les rapports des scans et de la revue ; l'agent n'ajoute `--commit` que sur un arbre de travail propre, car le scan d'un arbre modifié est enregistré comme [non exact](../advanced/architecture/ci.md#snapshots-exacts) ; serveur MCP HTTP avec la délégation de `scan_code` uniquement ([scan lancé par l'agent](../review/analysis/scan-codebase.md#scan-lance-par-lagent-scan_codebase)) |
+| `scan_code` | Scan rapide par motifs ligne par ligne (pistes à vérifier, **pas** un SAST complet ; les flux de données sont suivis par OpenGrep lors d'un scan du dépôt, ou par `scan_code` quand il est [délégué au serveur Controller](../review/analysis/opengrep.md#scans-de-fragments-scan_code)). Extraits masqués, caractères invisibles affichés en `<U+XXXX>`. N'enregistre rien : la revue se termine par `save_security_report`, une seule fois pour tous les fichiers, même sans piste |
+| `scan_changes` | Donne à l'agent la commande qui scanne le changement en cours de revue : les fichiers modifiés et les plus proches autour d'eux, pour suivre les données entre fichiers ; jamais enregistré ; serveur MCP HTTP avec la délégation de `scan_code` uniquement ([scan d'un changement](../review/analysis/scan-codebase.md#scan-dun-changement-scan_changes-scan_diff)) |
+| `scan_diff` | Scanne la sortie de `git diff` en un seul appel, quand `security-review-ci` ne peut pas s'exécuter : pistes avec les numéros de ligne des fichiers, `added` sur les lignes ajoutées ([scan d'un changement](../review/analysis/scan-codebase.md#scan-dun-changement-scan_changes-scan_diff)) |
+| `scan_codebase` | Réservé à une revue de tout le dépôt ou de toutes ses dépendances, jamais pour un changement. Donne à l'agent les commandes qui font scanner **tout le dépôt** par le serveur Controller (`security-review-ci` lancé avec `uvx`, ticket à usage unique), sans que l'agent lise les fichiers ni que le développeur crée de jeton `ci` ; `branch` est obligatoire pour tous les scopes et est ajouté aux commandes renvoyées ; `scope` `deps` ne donne que le scan des dépendances (prompt `dependency-review`) ; son `review_group` lie les rapports des scans et de la revue ; l'agent n'ajoute `--commit` que sur un arbre de travail propre, car le scan d'un arbre modifié est enregistré comme [non exact](../advanced/architecture/ci.md#snapshots-exacts) ; serveur MCP HTTP avec la délégation de `scan_code` uniquement ([scan lancé par l'agent](../review/analysis/scan-codebase.md#scan-lance-par-lagent-scan_codebase)) |
 | `save_security_report` | **Enregistre le rapport et ses findings en base** ; renvoie aussi `codebase_review`, comme `request_project`, tant qu'une [revue complète du code](../usage/projects.md#revue-complete-du-code) reste due |
 | `get_security_report` | Relit un rapport (Markdown par défaut, ou JSON) |
 | `list_security_reports` | Liste filtrable par projet / niveau de risque / type de revue, avec pagination |
 | `propose_finding_status` | **Propose** `fixed`, `accepted` ou `false_positive` avec un motif ; ne change jamais le statut ([statut d'un finding](#statut-dun-finding)) |
 | `decide_finding_status` | **Mode local (stdio) uniquement** : applique une décision de triage énoncée par le développeur dans la conversation, une fois qu'il l'a confirmée dans l'hôte ([décision du développeur en mode local](#decision-du-developpeur-en-mode-local)) |
-| `propose_opengrep_rule` | **Propose** une [règle OpenGrep](../review/analysis/opengrep.md#regles-proposees-par-les-agents) pour un motif vulnérable que le scan n'a pas relevé ; installée seulement après l'approbation d'une personne |
+| `propose_opengrep_rule` | **Propose** une [règle OpenGrep](../review/analysis/opengrep.md#regles-proposees-par-les-agents) pour un motif vulnérable que le scan n'a pas relevé ; d'abord [testée sur son code de test](../review/analysis/opengrep.md#test-dune-regle-proposee), installée seulement après l'approbation d'une personne |
 | `get_project_security_posture` | Findings ouverts par sévérité, observations `info` comptées à part (utile comme garde-fou CI) |
 | `check_project_gate` | Gate du **projet entier**, findings existants compris : `passed` est faux tant qu'un finding **ouvert** atteint le seuil facultatif `fail_on` ou enfreint la [politique de sécurité](../review/policies.md) du projet ; renvoie `policy` et `violations`. Pour le verdict d'un changement, utilisez `get_new_code_evaluation` |
 | `get_new_code_evaluation` | Dernière évaluation New Code de la [gate diff-aware](../review/gate.md#gate-new-code-tenant-compte-du-diff) pour une `branch` et son `head_commit` (SHA complet) : le verdict appliqué par le pipeline et la classification de chaque finding ouvert (`new`, `existing`, `indeterminate`) avec sa raison ; si elle a bloqué, l'agent corrige d'abord les findings `new` et `indeterminate` (les `existing` ne viennent pas du changement) ; un finding de dépendance (`kind` `dependency`) nomme aussi son paquet, sa version, son avis et les versions de la base ; erreur s'il n'y a pas d'évaluation |
@@ -190,7 +204,7 @@ les hôtes qui ne la prennent pas en charge gardent les prompts, outils et resso
 - `files_reviewed` : les fichiers lus par l'agent (voir
   [couverture de la revue](#couverture-de-la-revue)).
 
-Un finding qui confirme une piste de `scan_code` garde le `rule_id` et le `title` de la piste
+Un finding qui confirme une piste d'un scan (`scan_code`, `scan_changes`, `scan_diff`...) garde le `rule_id` et le `title` de la piste
 (les prompts de revue et les instructions du serveur le demandent) : un finding de code est
 identifié par sa règle, son fichier et son titre, si bien que le rapport et les scans du pipeline
 nomment alors le même problème de la même façon. Une décision de triage s'y reporte, et la
@@ -281,7 +295,7 @@ qu'une personne distingue une revue sans problème d'une revue qui a sauté la c
 | Champ | Contenu |
 |---|---|
 | `checklist_results` | Chaque point de checklist parcouru, avec son résultat : `ok` (vérifié, rien trouvé), `issue` (signalé par un finding), `not_applicable`, `not_verifiable` (le code relu ne suffisait pas pour en juger) |
-| `scan_rules` | L'identifiant de règle de chaque piste renvoyée par `scan_code`, confirmée ou écartée : une règle interne (`PY-004`, sans tenir compte de la casse) ou une règle OpenGrep telle que `scan_code` la renvoie (`OPENGREP:<id>`, l'identifiant garde sa casse) |
+| `scan_rules` | L'identifiant de règle de chaque piste renvoyée par un scan (`scan_code`, `scan_changes`, `scan_diff`...), confirmée ou écartée : une règle interne (`PY-004`, sans tenir compte de la casse) ou une règle OpenGrep telle que `scan_code` la renvoie (`OPENGREP:<id>`, l'identifiant garde sa casse) |
 | `files_reviewed` | Le chemin de chaque fichier que l'agent a réellement lu, relatif à la racine du dépôt (prompt `codebase-review`) |
 
 Le serveur les contrôle avec les règles et checklists actives quand il enregistre le rapport :

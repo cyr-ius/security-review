@@ -32,6 +32,7 @@ from security_review.engines.protocol import (
     ENGINE_ENROLL_PATH,
     ENGINE_TOKEN_PATH,
     EngineHeartbeat,
+    EngineMatch,
 )
 from security_review.http_server import Role
 from security_review.observability.audit import AuditAction
@@ -289,6 +290,26 @@ def test_an_unexpected_answer_of_the_engine_is_refused(engines, answer):
 
     with pytest.raises(remote.ScanEngineUnavailableError):
         codescan.scan_content("print(1)\n", "python")
+
+
+def test_the_data_flow_of_a_match_comes_back_from_the_engine():
+    """Lost, the diff-aware gate and scan-codebase --changed miss a flow between two files."""
+    evidence = {
+        "schema_version": 1,
+        "engine": "opengrep",
+        "trace": [{"path": "a.py", "line": 2, "role": "source"}],
+    }
+    match = {
+        "rule_id": "OPENGREP:x",
+        "title": "SQL",
+        "severity": "high",
+        "line": 3,
+        "excerpt": "",
+        "advice": "",
+        "analysis_evidence": evidence,
+    }
+    dumped = EngineMatch.model_validate(match).model_dump(mode="json", exclude_unset=True)
+    assert dumped == match
 
 
 def test_the_excerpts_of_the_engine_are_masked_again(engines):

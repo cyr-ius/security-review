@@ -1002,6 +1002,9 @@ class OpenGrepRuleProposal(SQLModel, table=True):
     reason: str = Field(max_length=MAX_STATUS_REASON_CHARS)
     # Code the rule should match (ruleid:) and not match (ok:), masked like the content
     test_code: str | None = Field(default=None)
+    # The Controller server ran this YAML on the test code and every case passed (False: not
+    # tested; a failed test refuses the proposal)
+    test_passed: bool = Field(default=False)
     project: str = Field(index=True, max_length=200)
     status: RuleProposalStatus = Field(
         default=RuleProposalStatus.PENDING, sa_type=String(20), index=True

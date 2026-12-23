@@ -438,10 +438,13 @@ Choices made while implementing M4:
 
 Choices made while implementing the LSP side (`ci_client/oauth.py`):
 
-- **Secret kept by the wrapper**: compact JSON `{"client_id":"...","refresh_token":"..."}`
+- **Secret kept by the wrapper**: compact JSON
+  `{"issuer":"https://...","client_id":"...","refresh_token":"..."}`
   (`storeSecret` `value`, and `SECREVIEW_IDE_REFRESH_TOKEN`), with `access_token` and `expires_at`
   (epoch seconds) when `readSecret` is `true`, so that a restart refreshes
-  without registering again. Each sign-in registers a new client (the loopback port changes).
+  without registering again. `issuer` is the URL of the Controller server that issued the tokens: a
+  language server set to another URL neither sends nor erases them. A secret without `issuer` (older version)
+  is accepted, and completed at the next rotation. Each sign-in registers a new client (the loopback port changes).
 - **Sign-in**: a one-shot listener on `127.0.0.1` (ephemeral port, 5 minutes) takes the first
   `GET /callback`; a wrong `state` ends the sign-in. If the editor refuses `window/showDocument`,
   the URL is shown with `window/showMessage`.

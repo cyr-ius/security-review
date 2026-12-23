@@ -70,10 +70,12 @@ token (in stdio, to the local host). When to use them in a review:
 At connection, the server sends **instructions** that the host shows the model. Their first
 rule asks for a security review of every change of code, configuration or dependencies before
 the agent says the task is done, even when nobody asks and whatever the repository: project named
-after the repository, `scan_code` on each changed file, the checklists of their languages,
+after the repository, `scan_code`, `scan_changes` or `scan_diff` on the changed files, the checklists of their languages,
 `scan_dependencies` on the changed manifests, then `save_security_report` once with the branch and
-the commit. The instructions of the repository (`AGENTS.md`) can add steps, never skip it. The
-other rules give which prompt starts a review, `request_project` before reviewing, and
+the commit, even when nothing was found. Before a push, they ask for an in-depth review of the
+whole diff to push, and they keep `scan_codebase` for a review of the whole repository. The
+instructions of the repository (`AGENTS.md`) can add steps, never skip the review. The other
+rules give which prompt starts a review, `request_project` before reviewing, and
 `propose_finding_status` that never changes a status. The host decides whether it shows the
 instructions, and the model can still skip them: only the [gate](../../review/gate.md) of the
 pipeline makes the review mandatory.
@@ -120,6 +122,8 @@ error is hidden from it.
 | `list_checklists` | read-only | none | Domains (built-in and internal) with their number of items |
 | `get_review_checklist` | read-only | `domain` | The checklist in Markdown, followed by the report language and the findings to fix when they are configured |
 | `scan_code` | read-only | `content` (at most `SECREVIEW_MAX_CONTENT_CHARS`), `language` (`python`, `java`, `typescript`, `javascript`, `angular`, `go`…) | `matches` (rule, line, masked excerpt), `suppressed` (lines marked `secreview:ignore`), counts, `engines` (`rules`, `opengrep` when [delegated to the Controller server](../../review/analysis/opengrep.md#fragment-scans-scan_code)), `controller_error`, `report_language`, `fix_min_severity`; leads to check, not a full SAST |
+| `scan_changes` | write | `project`, `branch` | `scan_command` (`security-review-ci scan-codebase . --changed`, single-use ticket on stdin, never saved), `expires_at`; needs the delegation of `scan_code` ([scan of a change](../../review/analysis/scan-codebase.md#scan-of-a-change-scan_changes-scan_diff)) |
+| `scan_diff` | read-only | `diff` (output of `git diff`, at most `SECREVIEW_MAX_CONTENT_CHARS` and 50 files) | `files` (`matches` and `suppressed` as `scan_code`, with `added`), `not_scanned`, `engines`, `controller_error`, `report_language`, `fix_min_severity` |
 | `scan_codebase` | write | `project`, `branch` (required for every scope), `scope` (`all` by default, `code` or `deps`) | `scan_code_command` and `scan_deps_command` (according to `scope`) (`security-review-ci` run with `uvx`, single-use ticket on stdin), `expires_at`; needs the delegation of `scan_code` ([scan started by the agent](../../review/analysis/scan-codebase.md#scan-started-by-the-agent-scan_codebase)) |
 | `list_rules` | read-only | `language` (optional) | Active rules, `disabled_rules`, `load_errors` of the internal rules |
 | `reload_rules` | write | none | Reads the rules of the database again at once (otherwise within 5 seconds); refused to a token restricted to projects |
@@ -140,7 +144,7 @@ error is hidden from it.
 | `get_security_report` | read-only | `report_id`, `format` (`markdown` by default, or `json`) | The report and its findings, without its author |
 | `list_security_reports` | read-only | `project`, `risk_level`, `review_type`, `limit` (1 to 100, `20` by default), `offset` | Reports, newest first, without their author (`author`: deprecated, ignored) |
 | `propose_finding_status` | write | `finding_id`, `status` (`fixed`, `accepted` or `false_positive`; never `accepted` for an `info` finding), `reason` (10 to 1,000 characters) | The finding with its proposal; its status does not change until a person decides ([status of a finding](../../reference/prompts-tools.md#status-of-a-finding)) |
-| `propose_opengrep_rule` | write | `project`, `rule_id`, `content` (one YAML rule, at most 256 KiB), `reason` (10 to 1,000 characters), `test_code` (at most `SECREVIEW_MAX_CONTENT_CHARS`) | The pending proposal and `next_steps`; the rule is installed only once a person approves it ([rules proposed by agents](../../review/analysis/opengrep.md#rules-proposed-by-agents)) |
+| `propose_opengrep_rule` | write | `project`, `rule_id`, `content` (one YAML rule, at most 256 KiB), `reason` (10 to 1,000 characters), `test_code` (at most `SECREVIEW_MAX_CONTENT_CHARS`) | The pending proposal, `test` (`status` `passed` or `untested`, `detail`) and `next_steps`; refused when its [test](../../review/analysis/opengrep.md#test-of-a-proposed-rule) fails; the rule is installed only once a person approves it ([rules proposed by agents](../../review/analysis/opengrep.md#rules-proposed-by-agents)) |
 
 **Posture, gate, exports and trends**
 
@@ -190,7 +194,9 @@ without argument, which explain how to get a token.
   [delegated to the Controller server](../../review/analysis/opengrep.md#fragment-scans-scan_code)
   (`SECREVIEW_SCANCODE_DELEGATED` on the Controller server, or the switch of the **Activity**
   page), with the token of the agent, and `scan_codebase`, which asks the same way for a
-  [scan ticket](../../review/analysis/scan-codebase.md#scan-started-by-the-agent-scan_codebase).
+  [scan ticket](../../review/analysis/scan-codebase.md#scan-started-by-the-agent-scan_codebase),
+  and `propose_opengrep_rule` for the
+  [test of its rule](../../review/analysis/opengrep.md#test-of-a-proposed-rule).
 - Its tools **never read the disk** from a path given by the client: they work on the content
   sent.
 - Every input is bounded (`SECREVIEW_MAX_CONTENT_CHARS`, `SECREVIEW_MAX_FINDINGS_PER_REPORT`,

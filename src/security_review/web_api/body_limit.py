@@ -9,7 +9,8 @@ protected route without a valid token is refused before its body is read.
 
 from .. import standards
 from ..config import get_settings
-from ..http_server import CONTENT_SCAN_PATH, IDE_SCAN_PATH
+from ..http_server import CONTENT_SCAN_PATH, IDE_SCAN_PATH, RULE_TEST_PATH
+from ..rules.opengrep_rule_store import MAX_RULE_CHARS
 
 # Body of any route of the controller, unless a prefix below gives another bound
 MAX_BODY_BYTES = 512 * 1024
@@ -29,6 +30,9 @@ def body_limit(path: str) -> tuple[int, str]:
     if path == CONTENT_SCAN_PATH:
         # A JSON string may escape each character on 6 bytes (\uXXXX)
         limit = 6 * get_settings().max_content_chars + MAX_BODY_BYTES
+        return limit, "SECREVIEW_MAX_CONTENT_CHARS)"
+    if path == RULE_TEST_PATH:
+        limit = 6 * (get_settings().max_content_chars + MAX_RULE_CHARS) + MAX_BODY_BYTES
         return limit, "SECREVIEW_MAX_CONTENT_CHARS)"
     if path == IDE_SCAN_PATH:
         # One file of an editor: SECREVIEW_MAX_SCAN_FILE_CHARS escaped, within the scan bound

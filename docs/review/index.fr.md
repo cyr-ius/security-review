@@ -58,12 +58,15 @@ Chaque prompt de revue donne à l'agent la même méthode, en cinq étapes :
 
 1. **Comprendre le code.** L'agent repère les entrées (requêtes, fichiers, messages) et les
    points sensibles (SQL, commandes, HTML).
-2. **Lancer le scan.** L'agent appelle `scan_code`. Il reçoit des pistes. Il les vérifie une
+2. **Lancer le scan.** L'agent appelle le
+   [scan qui convient](analysis/scan-codebase.md#scan-dun-changement-scan_changes-scan_diff) :
+   `scan_code`, `scan_changes` ou `scan_diff`. Il reçoit des pistes. Il les vérifie une
    par une dans le code.
 3. **Parcourir les checklists.** L'agent vérifie chaque item. Il note le résultat : `ok`,
    `issue`, `not_applicable` ou `not_verifiable`.
 4. **Décrire les failles.** Pour chaque faille confirmée, il donne la gravité, la CWE, le
-   fichier, la ligne et un correctif.
+   fichier, la ligne et un correctif. Il cherche aussi la même erreur dans le reste du dépôt,
+   et signale à part ce qui est hors du changement.
 5. **Enregistrer le rapport.** L'agent appelle `save_security_report` **une seule fois**. Il
    déclare aussi ce qu'il a vérifié (la [couverture](../reference/prompts-tools.md#couverture-de-la-revue)).
 
@@ -141,9 +144,10 @@ Son contenu et un exemple complet : [Le fichier AGENTS.md](../getting-started/ag
 | Moment | Contrôle | Déclenché par |
 |---|---|---|
 | Avant de coder | Normes (`development-standards`, `get_development_standards`) | Le développeur ou l'agent |
-| Revue d'un changement | Règles (`scan_code`) + checklists du langage + `*` et `company` | Le développeur (prompt) ou l'agent (outils) |
+| Pendant le code : revue d'un changement | Règles (`scan_code`, `scan_changes` ou `scan_diff` sur les fichiers modifiés) + checklists du langage + `*` et `company`, puis un rapport | Le développeur (prompt) ou l'agent (outils) |
+| Avant un push | [`scan_changes`](analysis/scan-codebase.md#scan-dun-changement-scan_changes-scan_diff), puis revue approfondie de tout le diff à pousser (flux entre fichiers, appelants, autorisations), puis un rapport sur le commit poussé | L'agent, quand il pousse ou prépare le push |
 | Revue d'une API ou d'une configuration | Règles + checklist `api`, ou `config` et `cicd` | Le développeur (prompt) |
 | Revue des dépendances | Base de vulnérabilités OSV (`scan_dependencies`) + checklist `dependencies` | Le développeur (prompt) ou l'agent (outil) |
-| Revue du dépôt complet | Résultats de `security-review-ci scan-codebase` + toutes les checklists utiles | Le développeur (prompt) |
+| Revue du dépôt complet | Résultats de `security-review-ci scan-codebase` + toutes les checklists utiles | Le développeur (prompt), ou l'agent quand elle est [demandée dans le projet](../usage/projects.md#revue-complete-du-code) |
 | Pipeline CI | Règles sur tout le dépôt (`scan-codebase`), dépendances (`scan-deps`), [gate](gate.md) | Le pipeline, sans agent |
 | Après la revue | Triage, acceptation d'un risque | Une personne, dans l'interface web |

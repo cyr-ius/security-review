@@ -122,8 +122,9 @@
   `scan_code` sends its fragment to the Controller server with the token of the agent, to that URL
   only, without proxy nor redirect, answer bounded, token never logged (see
   [fragment scans](../review/analysis/opengrep.md#fragment-scans-scan_code)); `scan_codebase`
-  asks the same way for a scan ticket (`POST /api/v1/scan/tickets`). An `mcp` token reaches
-  these two routes only, and the scan route answers `404` while the delegation is off. The Controller server only downloads the OSV advisories if an administrator enables it
+  asks the same way for a scan ticket (`POST /api/v1/scan/tickets`), and `propose_opengrep_rule` for
+  the test of its rule (`POST /api/v1/scan/rule-tests`). An `mcp` token reaches these three routes
+  only, and the scan and test routes answer `404` while the delegation is off. The Controller server only downloads the OSV advisories if an administrator enables it
   (`SECREVIEW_OSV_AUTO_UPDATE`, the **OSV database** page, audited, or `advisories update`): only from `SECREVIEW_OSV_URL` over
   HTTPS with certificate verification, redirects limited to HTTPS, bounded size
   (`SECREVIEW_OSV_MAX_DOWNLOAD_MB`), optional proxy whose credentials are never logged. The
@@ -213,7 +214,9 @@
   rule, reserved `secreview.` prefix refused, no secret nor invisible character, reason masked,
   pending proposals bounded by `SECREVIEW_OPENGREP_MAX_PENDING_PROPOSALS`). A person logged in
   with `rules.manage` approves it, which validates it with OpenGrep and never replaces an
-  installed rule; a bearer token cannot decide ([rules proposed by
+  installed rule; a bearer token cannot decide. The Controller server may first run the rule on
+  its test code, before anyone has read it: `search` and `taint` modes only, no YAML alias, one
+  at a time, within the time and memory limits of a fragment scan ([rules proposed by
   agents](../review/analysis/opengrep.md#rules-proposed-by-agents)).
 - **Agents never close a finding**: the MCP server only offers `propose_finding_status`, which
   stores a proposal (reason masked and bounded, author taken from the token) without changing
@@ -331,7 +334,7 @@
   report`) stores a review with the checks of a scan that saves: a `ci` or `admin` token, never
   a web session nor a scan ticket, a personal token only on the projects of `reports.write` of
   its user (who is the author), and the bounds and secret masking of `save_security_report`.
-- **Scan tickets** (`scan_codebase`, needs the delegation of `scan_code`): the Controller
+- **Scan tickets** (`scan_codebase` and `scan_changes`, needs the delegation of `scan_code`): the Controller
   server issues a ticket only to an `mcp` or `admin` token that may save reports on the project
   (`reports.write`), at most 20 valid ones per token. Only its SHA-256 digest is stored; it
   reaches the code scan and the dependency scan of its project only, **once each** (only the scan
