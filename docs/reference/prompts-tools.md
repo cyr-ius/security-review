@@ -27,6 +27,13 @@ for `scan_codebase`. The agent does not guess or reuse metadata from another che
 for a diff, and `scan_changes` (else `scan_diff`) when it is empty and the agent reviews the change
 of its workspace ([scan of a change](../review/analysis/scan-codebase.md#scan-of-a-change-scan_changes-scan_diff)).
 
+For each confirmed issue of severity medium or above, `security-review` and `codebase-review` ask
+the agent to search the whole repository for its **variants** (the same dangerous call, the same
+missing check) and to read each occurrence before reporting it, about 20 per issue at most. In
+`security-review`, a variant outside the change is a separate finding whose description starts
+with "Outside the reviewed change" (in the report language), so that it is not read as introduced by the change; the agent
+proposes its fix instead of making it.
+
 `security-review` also asks, for each HTTP endpoint the code exposes, who may call it, how
 object ownership is verified, which fields are accepted and returned and which limits apply
 (OWASP API Security Top 10). With a configuration `language`, it adds the `config` checklist,
@@ -106,7 +113,7 @@ developer and offers to fix them once the current task is done, never without th
 | `list_security_reports` | List filtered by project / risk level / review type, with pagination |
 | `propose_finding_status` | **Proposes** `fixed`, `accepted` or `false_positive` with a reason; never changes the status ([status of a finding](#status-of-a-finding)) |
 | `decide_finding_status` | **Local mode (stdio) only**: applies a triage decision the developer stated in the conversation, once they confirm it in the host ([decision of the developer in local mode](#decision-of-the-developer-in-local-mode)) |
-| `propose_opengrep_rule` | **Proposes** an [OpenGrep rule](../review/analysis/opengrep.md#rules-proposed-by-agents) for a vulnerable pattern the scan missed; installed only once a person approves it |
+| `propose_opengrep_rule` | **Proposes** an [OpenGrep rule](../review/analysis/opengrep.md#rules-proposed-by-agents) for a vulnerable pattern the scan missed; [tested on its test code](../review/analysis/opengrep.md#test-of-a-proposed-rule) first, installed only once a person approves it |
 | `get_project_security_posture` | Open findings by severity, `info` observations counted apart (useful as a CI safeguard) |
 | `check_project_gate` | Gate of the **whole project**, existing findings included: `passed` is false while an **open** finding reaches the optional `fail_on` threshold or breaks the [security policy](../review/policies.md) of the project; returns `policy` and `violations`. For the verdict of a change, use `get_new_code_evaluation` |
 | `get_new_code_evaluation` | Latest New Code evaluation of the [diff-aware gate](../review/gate.md#diff-aware-new-code-gate) for a `branch` and its `head_commit` (full SHA): the verdict the pipeline applied and the classification of each open finding (`new`, `existing`, `indeterminate`) with its reason; when it blocked, the agent fixes the `new` and `indeterminate` findings first (the `existing` ones do not come from the change); a dependency finding (`kind` `dependency`) also names its package, version, advisory and the versions of the base; error when no evaluation exists |

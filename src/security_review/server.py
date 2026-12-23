@@ -122,8 +122,10 @@ a push, call `get_new_code_evaluation` with the branch and the head commit, and 
 findings it classifies `new` and `indeterminate`. `check_project_gate` judges the whole project.
 - When the developer asks for a report of the findings, call `export_findings_report`: show it, \
 or write it yourself to `SECURITY_REPORT.md`.
+- When you confirm an issue, search the rest of the repository for the same pattern. Report the \
+occurrences outside the change as separate findings that say so.
 - When the scan rules missed a pattern that may recur, propose a rule with \
-`propose_opengrep_rule`.
+`propose_opengrep_rule`; when its test fails, correct the rule and propose it again.
 """
 
 ENROLLMENT_INSTRUCTIONS = """\
@@ -1078,6 +1080,47 @@ def propose_finding_status(
     return finding.model_dump(mode="json")
 
 
+def _test_proposed_rule(ctx: Context, rule_id: str, content: str, test_code: str) -> dict[str, str]:
+    """Test of a rule on its test code by the Controller server, before it is proposed.
+
+    ``untested`` when the Controller server cannot run it: the proposal is stored all the same.
+
+    Raises:
+        ValueError: If the rule is refused or its test fails, so that the agent corrects it.
+    """
+    opengrep_proposals.check_rule(rule_id, content)
+    settings = get_settings()
+    if len(test_code) > settings.max_content_chars:
+        raise ValueError(f"The test code exceeds {settings.max_content_chars} characters")
+    if not test_code.strip():
+        return {"status": "untested", "detail": "No test code"}
+    authorization = _caller_authorization(ctx)
+    controller_url = app_settings.mcp_scan_controller_url() if authorization else None
+    if not authorization or not controller_url:
+        return {
+            "status": "untested",
+            "detail": "The delegation of scan_code to the Controller server is off",
+        }
+    try:
+        result = remote_scan.test_rule(
+            controller_url,
+            authorization,
+            rule_id,
+            content,
+            test_code,
+            settings.mcp_scan_timeout_seconds,
+        )
+    except remote_scan.RemoteScanError as exc:
+        logger.warning("OpenGrep rule not tested: %s", exc)
+        return {"status": "untested", "detail": f"Not tested: {exc}"}
+    if result["status"] == "failed":
+        raise ValueError(
+            f"The rule failed its test and is not proposed. {result['detail']}. Correct the rule "
+            "or its test code, then propose it again"
+        )
+    return result
+
+
 @mcp.tool(annotations=WRITE)
 @_tool_errors
 def propose_opengrep_rule(
@@ -1129,6 +1172,9 @@ def propose_opengrep_rule(
     in the web interface. A proposal with the id of a pending one of the same project replaces
     it. A duplicate is refused: an installed rule id, or the same detection as an installed or
     default rule or as another pending proposal (the error names it).
+    The Controller server first runs the rule on `test_code`, when scan_code is delegated to it: a
+    rule that misses a `ruleid:` case or matches an `ok:` case is refused, correct it and propose
+    it again. `test` tells whether it was tested.
     """
     services.check_project_scope(_caller_projects(ctx), project)
     writable = _caller_write_projects(ctx)
@@ -1138,6 +1184,7 @@ def propose_opengrep_rule(
             "reports.write on the project"
         )
     client = _auth_state(ctx).get("auth_client")
+    test = _test_proposed_rule(ctx, rule_id, content, test_code)
     proposal = opengrep_proposals.propose_rule(
         project,
         rule_id,
@@ -1146,10 +1193,12 @@ def propose_opengrep_rule(
         test_code,
         client or "stdio",
         audit.token_actor(client) if client else "stdio",
+        test["status"] == "passed",
     )
     return proposal | {
+        "test": test,
         "next_steps": "A person reviews the rule in the web interface (OpenGrep rules page) "
-        "and approves or rejects it: it is not installed until then."
+        "and approves or rejects it: it is not installed until then.",
     }
 
 

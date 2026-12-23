@@ -30,6 +30,13 @@ code, `scan_diff` pour un diff, et `scan_changes` (sinon `scan_diff`) quand il e
 l'agent relit le changement de son dépôt de travail
 ([scan d'un changement](../review/analysis/scan-codebase.md#scan-dun-changement-scan_changes-scan_diff)).
 
+Pour chaque problème confirmé de sévérité moyenne ou plus, `security-review` et `codebase-review`
+demandent à l'agent de chercher ses **variantes** dans tout le dépôt (le même appel dangereux, le
+même contrôle absent) et de lire chaque occurrence avant de la signaler, une vingtaine au plus par
+problème. Dans `security-review`, une variante hors du changement est un finding séparé dont la
+description commence par « Outside the reviewed change » (dans la langue du rapport), pour ne pas
+la croire introduite par le changement ; l'agent propose sa correction au lieu de la faire.
+
 `security-review` demande aussi, pour chaque endpoint HTTP exposé par le code, qui peut
 l'appeler, comment la propriété de l'objet est vérifiée, quels champs sont acceptés et renvoyés
 et quelles limites s'appliquent (OWASP API Security Top 10). Avec un `language` de
@@ -112,7 +119,7 @@ sans son accord.
 | `list_security_reports` | Liste filtrable par projet / niveau de risque / type de revue, avec pagination |
 | `propose_finding_status` | **Propose** `fixed`, `accepted` ou `false_positive` avec un motif ; ne change jamais le statut ([statut d'un finding](#statut-dun-finding)) |
 | `decide_finding_status` | **Mode local (stdio) uniquement** : applique une décision de triage énoncée par le développeur dans la conversation, une fois qu'il l'a confirmée dans l'hôte ([décision du développeur en mode local](#decision-du-developpeur-en-mode-local)) |
-| `propose_opengrep_rule` | **Propose** une [règle OpenGrep](../review/analysis/opengrep.md#regles-proposees-par-les-agents) pour un motif vulnérable que le scan n'a pas relevé ; installée seulement après l'approbation d'une personne |
+| `propose_opengrep_rule` | **Propose** une [règle OpenGrep](../review/analysis/opengrep.md#regles-proposees-par-les-agents) pour un motif vulnérable que le scan n'a pas relevé ; d'abord [testée sur son code de test](../review/analysis/opengrep.md#test-dune-regle-proposee), installée seulement après l'approbation d'une personne |
 | `get_project_security_posture` | Findings ouverts par sévérité, observations `info` comptées à part (utile comme garde-fou CI) |
 | `check_project_gate` | Gate du **projet entier**, findings existants compris : `passed` est faux tant qu'un finding **ouvert** atteint le seuil facultatif `fail_on` ou enfreint la [politique de sécurité](../review/policies.md) du projet ; renvoie `policy` et `violations`. Pour le verdict d'un changement, utilisez `get_new_code_evaluation` |
 | `get_new_code_evaluation` | Dernière évaluation New Code de la [gate diff-aware](../review/gate.md#gate-new-code-tenant-compte-du-diff) pour une `branch` et son `head_commit` (SHA complet) : le verdict appliqué par le pipeline et la classification de chaque finding ouvert (`new`, `existing`, `indeterminate`) avec sa raison ; si elle a bloqué, l'agent corrige d'abord les findings `new` et `indeterminate` (les `existing` ne viennent pas du changement) ; un finding de dépendance (`kind` `dependency`) nomme aussi son paquet, sa version, son avis et les versions de la base ; erreur s'il n'y a pas d'évaluation |

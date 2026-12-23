@@ -146,7 +146,7 @@ message de toute autre erreur lui est masqué.
 | `get_security_report` | lecture seule | `report_id`, `format` (`markdown` par défaut, ou `json`) | Le rapport et ses findings, sans son auteur |
 | `list_security_reports` | lecture seule | `project`, `risk_level`, `review_type`, `limit` (1 à 100, `20` par défaut), `offset` | Les rapports, du plus récent au plus ancien, sans leur auteur (`author` : obsolète, ignoré) |
 | `propose_finding_status` | écriture | `finding_id`, `status` (`fixed`, `accepted` ou `false_positive` ; jamais `accepted` pour un finding `info`), `reason` (10 à 1 000 caractères) | Le finding avec sa proposition ; son statut ne change pas tant qu'une personne n'a pas décidé ([statut d'un finding](../../reference/prompts-tools.md#statut-dun-finding)) |
-| `propose_opengrep_rule` | écriture | `project`, `rule_id`, `content` (une règle YAML, au plus 256 Kio), `reason` (10 à 1 000 caractères), `test_code` (au plus `SECREVIEW_MAX_CONTENT_CHARS`) | La proposition en attente et `next_steps` ; la règle n'est installée qu'après l'approbation d'une personne ([règles proposées par les agents](../../review/analysis/opengrep.md#regles-proposees-par-les-agents)) |
+| `propose_opengrep_rule` | écriture | `project`, `rule_id`, `content` (une règle YAML, au plus 256 Kio), `reason` (10 à 1 000 caractères), `test_code` (au plus `SECREVIEW_MAX_CONTENT_CHARS`) | La proposition en attente, `test` (`status` `passed` ou `untested`, `detail`) et `next_steps` ; refusée quand son [test](../../review/analysis/opengrep.md#test-dune-regle-proposee) échoue ; la règle n'est installée qu'après l'approbation d'une personne ([règles proposées par les agents](../../review/analysis/opengrep.md#regles-proposees-par-les-agents)) |
 
 **Posture, gate, exports et tendances**
 
@@ -196,7 +196,9 @@ sans argument, qui expliquent comment obtenir un jeton.
   [délégué au serveur Controller](../../review/analysis/opengrep.md#scans-de-fragments-scan_code)
   (`SECREVIEW_SCANCODE_DELEGATED` sur le serveur Controller, ou l'interrupteur de la page
   **Activité**), avec le jeton de l'agent, et `scan_codebase`, qui demande de la même façon un
-  [ticket de scan](../../review/analysis/scan-codebase.md#scan-lance-par-lagent-scan_codebase).
+  [ticket de scan](../../review/analysis/scan-codebase.md#scan-lance-par-lagent-scan_codebase),
+  et `propose_opengrep_rule` le
+  [test de sa règle](../../review/analysis/opengrep.md#test-dune-regle-proposee).
 - Ses outils **ne lisent jamais le disque** à partir d'un chemin donné par le client : ils
   travaillent sur le contenu transmis.
 - Toute entrée est bornée (`SECREVIEW_MAX_CONTENT_CHARS`, `SECREVIEW_MAX_FINDINGS_PER_REPORT`,

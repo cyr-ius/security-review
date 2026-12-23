@@ -4,6 +4,7 @@ from typing import Annotated, Any, Literal
 
 from pydantic import BaseModel, Field
 
+from ...rules.opengrep_rule_store import MAX_RULE_CHARS
 from ...storage.models import (
     MAX_AUTHOR_CHARS,
     MAX_BRANCH_CHARS,
@@ -204,6 +205,22 @@ class ContentScanRequest(BaseModel):
     # Bounded by SECREVIEW_MAX_CONTENT_CHARS once received
     content: str
     language: str = Field(min_length=1, max_length=40)
+
+
+class RuleTestRequest(BaseModel):
+    """OpenGrep rule an agent is about to propose, with its test code (propose_opengrep_rule)."""
+
+    rule_id: str = Field(min_length=3, max_length=80)
+    content: str = Field(min_length=1, max_length=MAX_RULE_CHARS)
+    # Bounded by SECREVIEW_MAX_CONTENT_CHARS once received
+    test_code: str
+
+
+class RuleTestResult(BaseModel):
+    """Outcome of the test of a proposed rule; ``detail`` names lines, never the code."""
+
+    status: Literal["passed", "failed", "untested"]
+    detail: str
 
 
 class ScanTicketRequest(BaseModel):

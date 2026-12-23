@@ -36,8 +36,9 @@ changes (turn it on again for the new address: the tokens never follow a changed
 change is recorded in the audit log (`mcp_scan_delegation.changed`). When the variable is set, the
 deprecated: still read with a warning, it takes precedence.
 
-- The token of the agent is relayed as is: an `mcp` or `admin` token reaches this route only, not the
-  rest of the REST API.
+- The token of the agent is relayed as is: besides this route, an `mcp` token only reaches the
+  scan ticket and the [test of a proposed rule](#test-of-a-proposed-rule), not the rest of the
+  REST API.
 - Without a caller token (stdio, open server), or when the Controller server does not answer
   (unreachable, busy OpenGrep, `SECREVIEW_MCP_SCAN_TIMEOUT_SECONDS` exceeded), `scan_code` scans with
   the rules of the MCP server and gives the reason in `controller_error`. A busy OpenGrep (`503`
@@ -293,13 +294,43 @@ database, and the review prompts tell the agent to propose a rule only after sav
   proposal, the agent proposes it again with its identifier.
 - Pending proposals are listed at the top of the **OpenGrep rules** tab for the users with
   `rules.manage`; their number is shown next to **Rules** in the menu and on the tab while some
-  wait. **Review** opens one in the editor with its project, author, reason and test
-  code: the approver may correct the YAML (not its identifier), validate it with OpenGrep, then
+  wait. **Review** opens one in the editor with its project, author, reason, test
+  result (**Passed** or **Not tested**) and test code: the approver may correct the YAML (not its identifier), validate it with OpenGrep, then
   **Approve and install** it or **Reject** it with an optional reason.
 - Only a person logged in to the web interface decides: a bearer token, which an agent may
   hold, gets `403`. An approval validates the rule with `opengrep validate` and creates its file;
   it never replaces an installed rule (`409`). The proposal, the approval and the rejection are
   written to the [audit log](../../advanced/audit-log.md).
+
+### Test of a proposed rule
+
+Before it stores the proposal, the MCP server sends the rule and its test code to the
+Controller server (`POST /api/v1/scan/rule-tests`), which runs OpenGrep on them. A
+`ruleid: <id>` or `ok: <id>` comment applies to the next line of code:
+
+```python
+# ruleid: acme.python.unsafe-template
+render_template_string(request.args.get("t"))
+# ok: acme.python.unsafe-template
+render_template("page.html")
+```
+
+| Result | When | Effect |
+|---|---|---|
+| Passed | Every `ruleid:` line matches and no `ok:` line does | Proposal stored, shown as **Passed** |
+| Failed | A case fails, OpenGrep refuses the rule, or one of the two kinds of case is missing | **Proposal refused**: the agent gets the line numbers, corrects the rule and proposes it again |
+| Not tested | The test cannot run | Proposal stored, shown as **Not tested**; the reason is in `test` |
+
+- The test needs the [delegation of `scan_code`](#fragment-scans-scan_code) and OpenGrep on the
+  Controller server itself (`SECREVIEW_OPENGREP_ENABLED`): the scan engines do not run it. In
+  stdio, without test code, or when OpenGrep is busy, the rule is not tested.
+- No person has read the rule yet: only the `search` and `taint` modes run, without YAML
+  aliases, one rule at a time and within the limits of a fragment scan. The `paths` of the rule
+  are ignored. The route stores and installs nothing.
+- A passed test does not approve the rule: a person still decides. It covers the proposed YAML
+  only: a rule corrected by the approver is shown as not tested.
+
+### Routes
 
 | Route | Permission | Role |
 |---|---|---|

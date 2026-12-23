@@ -71,7 +71,17 @@ _RULE_PROPOSAL = """\
 If a confirmed issue follows a vulnerable pattern that the scan did not report and that may \
 recur elsewhere, then, after saving the report, call `propose_opengrep_rule` with one OpenGrep \
 YAML rule that detects it, its reason and test code (`ruleid:` and `ok:` cases). It is not \
-installed until a person approves it. Do not propose a rule for a one-off issue."""
+installed until a person approves it. The server tests the rule on its test code when it can: if \
+the test fails, correct the rule and propose it again. Do not propose a rule for a one-off \
+issue."""
+
+# A confirmed issue is rarely alone: the same mistake is looked for where the review did not go
+_VARIANTS = """\
+For each confirmed issue of severity medium or above, look for its variants when you have access \
+to the repository: search all of it (`git grep` or your search tool) for the same mistake, that is \
+the same dangerous call, the same missing check or the same helper used the same way, then read \
+each occurrence before you report it. Stop after about 20 occurrences read for one issue and say \
+how many remain."""
 
 _BACKTICK_RUN_RE = re.compile(r"`{3,}")
 
@@ -106,10 +116,13 @@ versions could NOT be checked. Walk through the `dependencies` checklist (call \
 `dependency`, the `advisory_id` as `rule_id`, `CWE-1395` and the manifest path as `file_path`.
 4. Walk through the checklist below, item by item. Report only issues you can point to \
 in the code you were given.
-5. For each confirmed issue, give: title, severity, CWE (and OWASP category when relevant), \
+5. {_VARIANTS} Report an occurrence outside the code or change under review as a finding of its \
+own whose description starts with "Outside the reviewed change" (in the report language): it was \
+there before, and must not be read as introduced by this change.
+6. For each confirmed issue, give: title, severity, CWE (and OWASP category when relevant), \
 file and line range, a short explanation of the impact and of how it can be reached, an \
 evidence excerpt, and a concrete fix (a code snippet when useful).
-6. Rate severity by exploitability and impact in context (critical, high, medium, low, info). \
+7. Rate severity by exploitability and impact in context (critical, high, medium, low, info). \
 Do not inflate severity: an issue that needs privileged access or is unreachable is lower.
 
 ## Rules
@@ -307,7 +320,9 @@ def fix_severity_block(severity: str) -> str:
         "project has tests, then call `propose_finding_status` with the finding id, status "
         "`fixed` and what you changed. Leave the less severe findings in the report without "
         "changing the code, unless the user asks. When a fix needs a decision you cannot take "
-        "(breaking change, design choice), do not make it: explain the options to the user."
+        "(breaking change, design choice), do not make it: explain the options to the user. The "
+        "same goes for a finding outside the reviewed change: propose its fix instead of widening "
+        "the change."
     )
 
 
@@ -505,9 +520,10 @@ deserialization, outbound requests, cryptography and secrets, then configuration
 4. **Trace.** For each entry point, follow untrusted data to the sensitive sinks across files: \
 issues that span several files are what a diff review misses.
 5. **Checklists.** Walk through the checklists below for the parts of the code they apply to.
-6. **Coverage.** Keep a list of the files and areas you actually read. A large codebase may not \
+6. **Variants.** {_VARIANTS}
+7. **Coverage.** Keep a list of the files and areas you actually read. A large codebase may not \
 fit in one session: say what remains instead of pretending it was covered.
-7. For each confirmed issue, give: title, severity, CWE (and OWASP category when relevant), \
+8. For each confirmed issue, give: title, severity, CWE (and OWASP category when relevant), \
 file and line range, impact and how it can be reached, an evidence excerpt and a concrete fix.
 
 ## Rules

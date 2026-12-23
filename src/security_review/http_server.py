@@ -98,14 +98,17 @@ IDE_ROUTE_ROLES = API_ROLES | {Role.IDE}
 # Roles accepted by the Prometheus endpoint of the controller
 METRICS_ROLES = frozenset({Role.METRICS, Role.ADMIN})
 
-# Scan of the scan_code tool, delegated by the MCP server with the token of its caller: the only
-# route of the controller an ``mcp`` token reaches (it reads and stores nothing)
+# Scan of the scan_code tool, delegated by the MCP server with the token of its caller (it
+# reads and stores nothing)
 CONTENT_SCAN_PATH = "/api/v1/scan/content"
 # Ticket of a codebase scan, asked for by the MCP server (scan_codebase) with the token of
-# its caller: the other route of the controller an ``mcp`` token reaches
+# its caller
 SCAN_TICKET_PATH = "/api/v1/scan/tickets"
+# Test of an OpenGrep rule on its test code before propose_opengrep_rule stores the proposal, with
+# the token of its caller (it reads and stores nothing)
+RULE_TEST_PATH = "/api/v1/scan/rule-tests"
 # Routes of the controller an ``mcp`` token reaches
-MCP_CONTROLLER_PATHS = frozenset({CONTENT_SCAN_PATH, SCAN_TICKET_PATH})
+MCP_CONTROLLER_PATHS = frozenset({CONTENT_SCAN_PATH, SCAN_TICKET_PATH, RULE_TEST_PATH})
 # The only routes a scan ticket reaches (see auth.scan_tickets): the scans of security-review-ci
 TICKET_PATHS = frozenset({"/api/v1/ci/scan/code", "/api/v1/ci/scan/deps"})
 # Pipeline routes of the controller, the only ones a ``ci`` token reaches
@@ -406,8 +409,9 @@ class BearerAuthMiddleware:
 
         A ``ci`` token only reaches the pipeline routes of the controller, a ``metrics`` token
         only its Prometheus endpoint, the access token of a scan engine only ENGINE_API_PREFIX,
-        an ``mcp`` token only the scan delegated by scan_code and the tickets of
-        scan_codebase, the OAuth token of an editor (``ide``) only IDE_PREFIX.
+        an ``mcp`` token only MCP_CONTROLLER_PATHS (scan of scan_code, tickets of
+        scan_codebase, test of a proposed OpenGrep rule), the OAuth token of an editor (``ide``)
+        only IDE_PREFIX.
         """
         if not self.web:
             return role in MCP_ROLES

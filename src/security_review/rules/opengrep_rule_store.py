@@ -30,6 +30,7 @@ import threading
 from collections.abc import Iterator
 from contextlib import contextmanager
 from pathlib import Path
+from typing import Any
 
 import yaml
 from sqlalchemy.exc import IntegrityError
@@ -69,8 +70,8 @@ class _StrictLoader(getattr(yaml, "CSafeLoader", yaml.SafeLoader)):  # type: ign
         return super().construct_mapping(node, deep=deep)
 
 
-def check_rule_file(rule_id: str, content: str) -> None:
-    """Require one rule whose id matches the managed file name.
+def check_rule_file(rule_id: str, content: str) -> dict[str, Any]:
+    """Require one rule whose id matches the managed file name, and return it parsed.
 
     The YAML is parsed, not searched line by line: a second rule whose id is not its first key,
     a rule in flow style or an id line inside a block scalar cannot get past the check.
@@ -89,6 +90,7 @@ def check_rule_file(rule_id: str, content: str) -> None:
         or rules[0].get("id") != rule_id
     ):
         raise ValueError("Each file must contain one rule and its YAML id must match the file id")
+    return rules[0]
 
 
 # Keys that do not change what a rule matches, ignored with their sub-tree by detection_signature
@@ -192,7 +194,7 @@ def validate_rule(rule_id: str, content: str) -> str:
     except OSError as exc:
         logger.warning("OpenGrep rule validation could not start: %s", type(exc).__name__)
         raise RuntimeError("Could not run OpenGrep rule validation") from exc
-    output = (result.stdout + "\n" + result.stderr).strip()[-4000:]
+    output = (result.stdout + "\n" + result.stderr).replace(f"{temporary}/", "").strip()[-4000:]
     if result.returncode != 0:
         raise ValueError(output or "OpenGrep rejected the YAML rule")
     return output or "Configuration is valid"

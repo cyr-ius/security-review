@@ -216,6 +216,8 @@ class OpenGrepRuleProposalPublic(BaseModel):
     content: str
     reason: str
     test_code: str | None
+    # The rule passed its test code on the Controller server (false: not tested)
+    test_passed: bool
     project: str
     status: RuleProposalStatus
     proposed_by: str

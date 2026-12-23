@@ -62,7 +62,8 @@ Every review prompt gives the agent the same method, in five steps:
 3. **Walk through the checklists.** The agent checks each item. It notes the outcome: `ok`,
    `issue`, `not_applicable` or `not_verifiable`.
 4. **Describe the vulnerabilities.** For each confirmed one, it gives the severity, the CWE,
-   the file, the line and a fix.
+   the file, the line and a fix. It also searches the rest of the repository for the same
+   mistake, and reports what is outside the change separately.
 5. **Save the report.** The agent calls `save_security_report` **once**. It also declares what
    it checked (the [coverage](../reference/prompts-tools.md#review-coverage)).
 

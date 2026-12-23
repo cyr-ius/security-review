@@ -38,8 +38,9 @@ et se désactive quand l'adresse change (réactivez-le pour la nouvelle adresse 
 suivent jamais une adresse modifiée). Chaque changement est enregistré dans le journal d'audit (`mcp_scan_delegation.changed`). Quand
 variable du serveur MCP, est obsolète : encore lue avec un avertissement, elle est prioritaire.
 
-- Le jeton de l'agent est relayé tel quel : un jeton `mcp` ou `admin` n'atteint que cette route, pas
-  le reste de l'API REST.
+- Le jeton de l'agent est relayé tel quel : en plus de cette route, un jeton `mcp` n'atteint que
+  le ticket de scan et le [test d'une règle proposée](#test-dune-regle-proposee), pas le reste de
+  l'API REST.
 - Sans jeton d'appelant (stdio, serveur ouvert), ou quand le serveur Controller ne répond pas
   (injoignable, OpenGrep occupé, `SECREVIEW_MCP_SCAN_TIMEOUT_SECONDS` dépassé), `scan_code` scanne avec
   les règles du serveur MCP et en donne la raison dans `controller_error`. Un OpenGrep occupé (`503`
@@ -310,13 +311,44 @@ proposer une règle qu'après avoir enregistré le rapport.
 - Les propositions en attente sont listées en haut de l'onglet **Règles OpenGrep** pour les
   utilisateurs disposant de `rules.manage` ; tant qu'il y en a, leur nombre s'affiche à côté de
   **Règles** dans le menu et sur l'onglet. **Examiner** en ouvre une dans l'éditeur avec son
-  projet, son auteur, son motif et son code de test : l'approbateur peut corriger le YAML (pas
+  projet, son auteur, son motif, le résultat de son test (**Réussi** ou **Non testée**) et son
+  code de test : l'approbateur peut corriger le YAML (pas
   son identifiant), le valider avec OpenGrep, puis l'**Approuver et installer** ou la
   **Rejeter** avec un motif facultatif.
 - Seule une personne connectée à l'interface web décide : un jeton Bearer, qu'un agent peut
   détenir, reçoit `403`. Une approbation valide la règle avec `opengrep validate` et crée son
   fichier ; elle ne remplace jamais une règle installée (`409`). La proposition, l'approbation
   et le rejet sont inscrits au [journal d'audit](../../advanced/audit-log.md).
+
+### Test d'une règle proposée
+
+Avant d'enregistrer la proposition, le serveur MCP envoie la règle et son code de test au
+serveur Controller (`POST /api/v1/scan/rule-tests`), qui les fait analyser par OpenGrep. Un
+commentaire `ruleid: <id>` ou `ok: <id>` s'applique à la ligne de code suivante :
+
+```python
+# ruleid: acme.python.unsafe-template
+render_template_string(request.args.get("t"))
+# ok: acme.python.unsafe-template
+render_template("page.html")
+```
+
+| Résultat | Quand | Effet |
+|---|---|---|
+| Réussi | Chaque ligne `ruleid:` est détectée et aucune ligne `ok:` ne l'est | Proposition enregistrée, affichée **Réussi** |
+| Échoué | Un cas échoue, OpenGrep refuse la règle, ou l'une des deux sortes de cas manque | **Proposition refusée** : l'agent reçoit les numéros de ligne, corrige la règle et la propose de nouveau |
+| Non testée | Le test ne peut pas s'exécuter | Proposition enregistrée, affichée **Non testée** ; la raison est dans `test` |
+
+- Le test exige la [délégation de `scan_code`](#scans-de-fragments-scan_code) et OpenGrep sur le
+  serveur Controller lui-même (`SECREVIEW_OPENGREP_ENABLED`) : les moteurs de scan ne l'exécutent
+  pas. En stdio, sans code de test, ou quand OpenGrep est occupé, la règle n'est pas testée.
+- Personne n'a encore lu la règle : seuls les modes `search` et `taint` s'exécutent, sans alias
+  YAML, une règle à la fois et dans les limites d'un scan de fragment. Les `paths` de la règle
+  sont ignorés. La route n'enregistre et n'installe rien.
+- Un test réussi n'approuve pas la règle : une personne décide toujours. Il ne porte que sur le
+  YAML proposé : une règle corrigée par l'approbateur est affichée comme non testée.
+
+### Routes
 
 | Route | Permission | Rôle |
 |---|---|---|

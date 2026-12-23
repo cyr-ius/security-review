@@ -144,7 +144,7 @@ error is hidden from it.
 | `get_security_report` | read-only | `report_id`, `format` (`markdown` by default, or `json`) | The report and its findings, without its author |
 | `list_security_reports` | read-only | `project`, `risk_level`, `review_type`, `limit` (1 to 100, `20` by default), `offset` | Reports, newest first, without their author (`author`: deprecated, ignored) |
 | `propose_finding_status` | write | `finding_id`, `status` (`fixed`, `accepted` or `false_positive`; never `accepted` for an `info` finding), `reason` (10 to 1,000 characters) | The finding with its proposal; its status does not change until a person decides ([status of a finding](../../reference/prompts-tools.md#status-of-a-finding)) |
-| `propose_opengrep_rule` | write | `project`, `rule_id`, `content` (one YAML rule, at most 256 KiB), `reason` (10 to 1,000 characters), `test_code` (at most `SECREVIEW_MAX_CONTENT_CHARS`) | The pending proposal and `next_steps`; the rule is installed only once a person approves it ([rules proposed by agents](../../review/analysis/opengrep.md#rules-proposed-by-agents)) |
+| `propose_opengrep_rule` | write | `project`, `rule_id`, `content` (one YAML rule, at most 256 KiB), `reason` (10 to 1,000 characters), `test_code` (at most `SECREVIEW_MAX_CONTENT_CHARS`) | The pending proposal, `test` (`status` `passed` or `untested`, `detail`) and `next_steps`; refused when its [test](../../review/analysis/opengrep.md#test-of-a-proposed-rule) fails; the rule is installed only once a person approves it ([rules proposed by agents](../../review/analysis/opengrep.md#rules-proposed-by-agents)) |
 
 **Posture, gate, exports and trends**
 
@@ -194,7 +194,9 @@ without argument, which explain how to get a token.
   [delegated to the Controller server](../../review/analysis/opengrep.md#fragment-scans-scan_code)
   (`SECREVIEW_SCANCODE_DELEGATED` on the Controller server, or the switch of the **Activity**
   page), with the token of the agent, and `scan_codebase`, which asks the same way for a
-  [scan ticket](../../review/analysis/scan-codebase.md#scan-started-by-the-agent-scan_codebase).
+  [scan ticket](../../review/analysis/scan-codebase.md#scan-started-by-the-agent-scan_codebase),
+  and `propose_opengrep_rule` for the
+  [test of its rule](../../review/analysis/opengrep.md#test-of-a-proposed-rule).
 - Its tools **never read the disk** from a path given by the client: they work on the content
   sent.
 - Every input is bounded (`SECREVIEW_MAX_CONTENT_CHARS`, `SECREVIEW_MAX_FINDINGS_PER_REPORT`,

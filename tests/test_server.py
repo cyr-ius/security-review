@@ -17,6 +17,7 @@ from security_review.config import Settings, get_settings
 from security_review.observability import audit
 from security_review.prompts import fenced, fix_severity_block
 from security_review.reports import services
+from security_review.rules import opengrep_proposals
 from security_review.server import (
     EnrollmentWebUrl,
     enrollment_mcp,
@@ -776,6 +777,15 @@ async def test_security_review_prompt_picks_the_scan_that_fits_the_code():
     assert not any("{" in text for text in texts)
 
 
+@pytest.mark.parametrize("name", ["security-review", "codebase-review"])
+async def test_a_review_looks_for_the_variants_of_a_confirmed_issue(name):
+    async with Client(mcp) as client:
+        prompt = (await client.get_prompt(name, {})).messages[0].content.text
+    assert "look for its variants" in prompt
+    # Never mistaken for an issue the change introduces
+    assert ('"Outside the reviewed change"' in prompt) == (name == "security-review")
+
+
 async def test_triage_prompt_sets_the_report_language():
     saved = services.save_report(project="demo", summary="Seeded", findings=[])
     async with Client(mcp) as client:
@@ -1015,6 +1025,46 @@ async def test_agent_can_only_propose_an_opengrep_rule():
     assert refused.is_error and "must match" in text_of(refused)
     (event,) = audit.list_events(action="opengrep_rule.proposed")["events"]
     assert (event["actor"], event["project"]) == ("stdio", "demo")
+
+
+async def test_a_proposed_opengrep_rule_is_tested_by_the_controller_first(monkeypatch):
+    rule_id = "acme.python.eval"
+    args = {
+        "project": "demo",
+        "rule_id": rule_id,
+        "content": f"rules:\n  - id: {rule_id}\n    message: m\n    languages: [python]\n"
+        "    severity: ERROR\n    pattern: eval($X)\n",
+        "reason": "Dynamic evaluation missed by the scan rules",
+        "test_code": f"# ruleid: {rule_id}\neval(a)\n# ok: {rule_id}\nint(a)\n",
+    }
+    answers = [
+        {"status": "failed", "detail": "no match on the `ruleid:` line(s) 2"},
+        {"status": "passed", "detail": "2 cases"},
+        server.remote_scan.RemoteScanError("the controller cannot be reached"),
+    ]
+
+    def controller(url, authorization, *_):
+        assert (url, authorization) == ("https://sr.example", "Bearer agent-token")
+        answer = answers.pop(0)
+        if isinstance(answer, Exception):
+            raise answer
+        return answer
+
+    monkeypatch.setattr(server.remote_scan, "test_rule", controller)
+    monkeypatch.setattr(server, "_caller_authorization", lambda ctx: "Bearer agent-token")
+    app_settings.set_controller_url("https://sr.example", "admin")
+    app_settings.set_mcp_scan_delegation(True, "admin")
+    async with Client(mcp) as client:
+        failed = await client.call_tool("propose_opengrep_rule", args)
+        # Refused with the lines to correct: nothing waits for a person
+        assert failed.is_error and "line(s) 2" in text_of(failed)
+        assert opengrep_proposals.count_proposals() == 0
+        passed = json.loads(text_of(await client.call_tool("propose_opengrep_rule", args)))
+        untested = json.loads(text_of(await client.call_tool("propose_opengrep_rule", args)))
+    assert (passed["test_passed"], passed["test"]["status"]) == (True, "passed")
+    # Proposed again without a test: the previous result does not remain
+    assert (untested["id"], untested["test_passed"]) == (passed["id"], False)
+    assert "cannot be reached" in untested["test"]["detail"]
 
 
 # ── Project-restricted tokens (HTTP transport) ───────────────────────────────
