@@ -471,7 +471,7 @@ commit, and is saved as not exact. Do not guess detached or unavailable metadata
 Pass the same values to `save_security_report`. If that tool is not \
 available or fails, and `security-review-ci` is set up (`SECREVIEW_CONTROLLER_URL` and a \
 personal ci token in `SECREVIEW_CI_TOKEN`), run \
-`security-review-ci scan-codebase . --project <name> --format summary` yourself with the \
+`security-review-ci scan-codebase . --project <name> --save --format summary` yourself with the \
 supplied \
 `--branch` and, on a clean working tree, the determined `--commit`, or ask the user \
 to run it and paste the output. As a last resort, call `scan_code` file by file on the files \
