@@ -258,6 +258,13 @@ def checklist_domains_of(domain: str) -> list[str]:
     return [key]
 
 
+# When to fetch the domains that no language or file type selects
+_DOMAIN_HINTS = {
+    "auth": "sign-in, accounts, sessions, roles or service accounts",
+    "llm": "calls to a language model, agents, RAG, or an MCP server or client",
+}
+
+
 def _checklists(domains: list[str]) -> str:
     """Render the checklists of the domains, then the ones of every review (all languages,
     company), then name the other available checklists (other languages, internal domains) so
@@ -268,10 +275,16 @@ def _checklists(domains: list[str]) -> str:
     sections = [render_checklist_markdown(d) for d in included]
     if others:
         names = ", ".join(f"`{d}`" for d in others)
+        hints = "".join(
+            f"\n- `{d}`: when the code handles {_DOMAIN_HINTS[d]}."
+            for d in others
+            if d in _DOMAIN_HINTS
+        )
         sections.append(
             f"### Other checklists\nNot included above: {names}. Call `get_review_checklist` "
             "for each one that applies to the code you review (its languages, frameworks, "
             "configuration or business domain) and walk through it too."
+            f"{hints}"
         )
     return "\n\n".join(x for x in sections if x)
 

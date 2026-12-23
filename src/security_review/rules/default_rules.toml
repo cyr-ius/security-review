@@ -2476,6 +2476,27 @@ what_to_look_for = "Tokens, passwords, API keys, session cookies or Authorizatio
 cwe = "CWE-532"
 
 [[checklist]]
+domain = "*"
+id = "GEN-03"
+title = "Fail closed"
+what_to_look_for = "Security checks that let the operation through when they fail: exception caught around an authorization, signature or validation check and execution continues; access granted when the policy service, session store or rate limiter is unreachable; missing configuration, unknown role or unexpected value treated as allowed. Deny by default, and undo a partially completed operation."
+cwe = "CWE-636"
+
+[[checklist]]
+domain = "*"
+id = "GEN-04"
+title = "Tenant isolation"
+what_to_look_for = "In an application that serves several tenants, customers or organizations: queries, caches, search indexes, file paths, background jobs, exports or logs not scoped by tenant; tenant read from a request parameter or header instead of the authenticated identity; cache keys without the tenant; administration or support paths that cross tenants without an explicit check. Not applicable to a single-tenant application."
+cwe = "CWE-863"
+
+[[checklist]]
+domain = "*"
+id = "GEN-05"
+title = "Audit trail of sensitive actions"
+what_to_look_for = "Sensitive actions of the application (sign-in failures, changes of rights or credentials, exports, deletions, approvals, payments) that leave no audit event; events without the actor, the target, the time and the result; refused attempts not recorded; events that a user can alter or delete, or forge through unescaped input. Record the event with the change itself, without any secret."
+cwe = "CWE-778"
+
+[[checklist]]
 domain = "python"
 id = "PY-01"
 title = "Injection (SQL / command / template)"
@@ -3097,6 +3118,118 @@ id = "API-17"
 title = "File upload"
 what_to_look_for = "Extension or Content-Type taken from the client without checking the content; uploaded files stored under the web root or served inline from the application origin; client file names used on disk; no limit on size, file count or archive expansion."
 cwe = "CWE-434"
+
+[[checklist]]
+domain = "auth"
+id = "AUTH-01"
+title = "Password reset and account recovery"
+what_to_look_for = "Reset tokens that are predictable, stored in clear text, reusable, long-lived or not bound to one account; account to change taken from the request instead of the token; token leaked through logs, the Referer header or the response; earlier tokens still valid after a new request or a password change; recovery through security questions or a support process weaker than the sign-in."
+cwe = "CWE-640"
+
+[[checklist]]
+domain = "auth"
+id = "AUTH-02"
+title = "Change of e-mail address and credentials"
+what_to_look_for = "E-mail address, phone number, password or recovery method changed without recent re-authentication; new address active before its owner confirms it; former address not notified; confirmation link usable from another account; address compared without consistent normalization, so that two accounts can claim the same one."
+cwe = "CWE-306"
+
+[[checklist]]
+domain = "auth"
+id = "AUTH-03"
+title = "MFA and its bypasses"
+what_to_look_for = "Second factor checked only by the front end, or skipped by another path (API, mobile, password reset, SSO, remembered device); full session issued before the second factor; codes without an attempt limit, reusable or not bound to the session; enrollment, removal or recovery codes accessible without re-authentication; recovery codes stored in clear text; privileged accounts without MFA."
+cwe = "CWE-288"
+
+[[checklist]]
+domain = "auth"
+id = "AUTH-04"
+title = "Account enumeration"
+what_to_look_for = "Sign-in, sign-up, password reset, invitation or e-mail change that reveals whether an account exists, through the message, the status code, the response size or the time taken (password hash computed only for known accounts, e-mail sent synchronously); lockout state shown only for existing accounts."
+cwe = "CWE-204"
+
+[[checklist]]
+domain = "auth"
+id = "AUTH-05"
+title = "Session rotation and revocation"
+what_to_look_for = "Session identifier not renewed at sign-in or when privileges change (fixation); sign-out that only clears the cookie; sessions, refresh tokens and API tokens still valid after a password change, an MFA reset, a role removal or the deactivation of the account; no idle or absolute expiry; refresh tokens not rotated, or reuse not detected."
+cwe = "CWE-613"
+
+[[checklist]]
+domain = "auth"
+id = "AUTH-06"
+title = "SSO account linking"
+what_to_look_for = "External identity attached to an existing account by e-mail address alone, or without email_verified; account keyed on a changeable claim (email, preferred_username) instead of issuer and subject; linking without re-authentication of the local account or without CSRF protection; any tenant of a multi-tenant provider accepted; local sign-in still open to an account disabled at the provider."
+cwe = "CWE-290"
+
+[[checklist]]
+domain = "auth"
+id = "AUTH-07"
+title = "Privilege escalation"
+what_to_look_for = "Users able to change their own role, groups or permissions, or to grant rights they do not hold; invitations, tokens or impersonation that give more rights than their creator has; roles read from a client-controlled value or an unmapped identity provider claim; first-administrator or setup path still reachable after installation; rights cached after their removal."
+cwe = "CWE-269"
+
+[[checklist]]
+domain = "auth"
+id = "AUTH-08"
+title = "Service accounts and machine identities"
+what_to_look_for = "Service accounts shared between applications or people, able to sign in interactively, or with administrator rights by default; static keys without expiry, rotation or owner; keys stored in clear text on the server instead of a hash; calls between services trusted because of the network or an identity header; accounts and keys that outlive the service or the person who created them."
+cwe = "CWE-266"
+
+[[checklist]]
+domain = "llm"
+id = "LLM-01"
+title = "Direct and indirect prompt injection"
+what_to_look_for = "User input, or content the model reads (web pages, documents, e-mails, tickets, code, tool results), concatenated into the system prompt or mixed with the instructions without a clear separation; a security decision that relies only on instructions in the prompt; stored content that reaches the model of another user. Assume an injection can succeed: enforce permissions in code, outside the model."
+cwe = "CWE-1427"
+
+[[checklist]]
+domain = "llm"
+id = "LLM-02"
+title = "Model output used without validation"
+what_to_look_for = "Model output passed to eval, a shell, SQL, a template, a file path, a URL to fetch or innerHTML; Markdown rendered with remote images or links that can carry data out; structured output used without a schema check; generated code or package names executed or installed without review. Treat the output as untrusted user input."
+cwe = "CWE-1426"
+
+[[checklist]]
+domain = "llm"
+id = "LLM-03"
+title = "Excessive agency of tools and agents"
+what_to_look_for = "Agents given more tools or rights than the task needs (generic shell, SQL or HTTP tool, write access when reading is enough); tools that run with a shared privileged account instead of the rights of the user; irreversible or costly actions (deletion, payment, message sent, deployment) without a confirmation enforced by the application; tool arguments chosen by the model and not checked on the server side."
+cwe = "CWE-250"
+
+[[checklist]]
+domain = "llm"
+id = "LLM-04"
+title = "MCP servers and clients"
+what_to_look_for = "MCP tools without per-tool authorization, or wrongly declared read-only; token of the client relayed to another service, or accepted without checking that it was issued for this server (audience); local HTTP server without authentication or Origin check (DNS rebinding); third-party servers not pinned or reviewed, whose tool names, descriptions or results can change and steer the agent; local paths or URLs taken from tool arguments without restriction."
+cwe = "CWE-441"
+
+[[checklist]]
+domain = "llm"
+id = "LLM-05"
+title = "Isolation of retrieval (RAG) and memory"
+what_to_look_for = "Vector search, embeddings, conversation history or agent memory not filtered by the rights of the current user before the content reaches the model; filtering left to the prompt or done after generation; access rights of the source documents lost at indexing or not refreshed after a revocation or deletion; documents or memories that anyone can write to a shared index (poisoning)."
+cwe = "CWE-862"
+
+[[checklist]]
+domain = "llm"
+id = "LLM-06"
+title = "Sensitive data sent to the model provider"
+what_to_look_for = "Secrets, personal data or confidential documents sent to a model provider without need, minimization or masking; retention, training use and region of the provider not checked; full prompts and answers kept in logs, traces or evaluation tools; secrets or access rules placed in the system prompt, which must be considered public."
+cwe = "CWE-201"
+
+[[checklist]]
+domain = "llm"
+id = "LLM-07"
+title = "Cost and loop limits"
+what_to_look_for = "No limit on input size, output tokens, requests or spending per user; agent loops without a maximum number of steps, tool calls or time; retries or agents calling each other without a bound; no timeout or cancellation on model calls; model endpoint usable without authentication, or provider key exposed to the browser."
+cwe = "CWE-770"
+
+[[checklist]]
+domain = "llm"
+id = "LLM-08"
+title = "Provenance of models and datasets"
+what_to_look_for = "Models, adapters, tokenizers or datasets downloaded without a pinned revision and a checksum, or from an unverified publisher; formats that execute code at load time (pickle, torch.load without weights_only, trust_remote_code=True) instead of safetensors; training or fine-tuning data collected from users without control."
+cwe = "CWE-494"
 
 [[checklist]]
 domain = "config"

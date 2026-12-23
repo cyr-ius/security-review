@@ -45,6 +45,8 @@ language: the agent picks the standards and the checklists from the files it cha
 2. Call `list_checklists`, then `get_review_checklist` for:
    - the language of each changed file and `*`;
    - `api` if routes or endpoints change;
+   - `auth` if sign-in, accounts, sessions or roles change;
+   - `llm` if code that calls a language model, an agent or an MCP server changes;
    - `config` if a Dockerfile, a YAML or configuration file changes;
    - `cicd` if a CI/CD pipeline changes.
 3. If a manifest, a lockfile or an SBOM changes, call `scan_dependencies` on each one

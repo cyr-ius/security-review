@@ -83,7 +83,8 @@ Security code-review server. Three moments, three depths:
 dependencies, review these changes before you say the task is done. Call `request_project` \
 (below), scan the changed files and check each lead in the code, \
 `get_review_checklist` for the language of each changed file and `*` (and `api`, `config`, \
-`cicd` when routes, configuration files or pipelines change), `scan_dependencies` on each \
+`cicd` when routes, configuration files or pipelines change, `auth` for sign-in, accounts or \
+roles, `llm` for code that calls a model or serves tools to one), `scan_dependencies` on each \
 changed manifest or lockfile, then `save_security_report`. To scan: `scan_code` for one small \
 file; for more, `scan_changes` when you can run shell commands, else `scan_diff` with the output \
 of `git diff`. Never call `scan_codebase` to review a change.

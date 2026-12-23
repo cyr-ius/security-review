@@ -16,11 +16,13 @@ at first start, for these domains:
 
 | Domain | Examples of points |
 |---|---|
-| `*` | Points that apply to every language: information disclosure through output, logs, errors or API responses; secrets kept out of logs (tokens, passwords, URLs with credentials) and masked before storage and in returned excerpts |
+| `*` | Points that apply to every language: information disclosure through output, logs, errors or API responses; secrets kept out of logs (tokens, passwords, URLs with credentials) and masked before storage and in returned excerpts; checks that fail closed; tenant isolation; audit trail of sensitive actions |
 | `python`, `java`, `go`, `csharp`, `rust`, `php`, `ruby`, `kotlin` | Language and framework pitfalls |
 | `terraform` | Network exposure, IAM, storage encryption, secrets in variables and state, audit logging |
 | `angular`, `node` | Front end, and TypeScript and JavaScript back end |
 | `api` | Validation of OAuth/OIDC tokens, webhooks, sensitive business flows, HTTP desync, CRLF injection, file upload |
+| `auth` | Password reset, e-mail change, MFA and its bypasses, account enumeration, session revocation, SSO account linking, privilege escalation, service accounts |
+| `llm` | Direct and indirect prompt injection, unchecked model output, excessive rights of tools and agents, MCP servers, RAG isolation, data sent to the provider, cost limits, model provenance |
 | `config` | Kubernetes hardening, RBAC, proxy headers, WAF, encrypted connections to back-end services (LDAPS...), instructions for AI assistants |
 | `cicd` | Secrets and script injection in pipelines, runner isolation, security gates |
 | `dependencies` | Known vulnerable versions, lockfile integrity, dependency confusion, install-time code |
@@ -47,7 +49,9 @@ example in a `+++ b/web/package-lock.json` header.
 
 The `*` and `company` checklists are added to every prompt. The other domains, internal ones included, are
 named at the end of the checklists: the agent fetches with `get_review_checklist` those that
-apply to the code it reviews. Without a prompt, the agent calls `list_checklists` then
+apply to the code it reviews. For `auth` and `llm`, which no language selects, the prompt says when to
+fetch them: `auth` when the code handles sign-in, accounts, sessions, roles or service accounts, `llm` when it calls
+a language model or handles agents, RAG or MCP. Without a prompt, the agent calls `list_checklists` then
 `get_review_checklist` itself (see [How a review works](index.md#how-the-system-picks-the-checklists)).
 Hosts that read skills over MCP also find each checklist as an
 [Agent Skill](../reference/prompts-tools.md#agent-skills) (`skill://secreview/<domain>-checklist/SKILL.md`).
