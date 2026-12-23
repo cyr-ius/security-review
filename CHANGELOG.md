@@ -1,5 +1,18 @@
 # Changelog
 
+## [15.4.2](https://github.com/cyr-ius/security-review/compare/v15.4.1...v15.4.2) (2026-12-23)
+
+
+### Bug Fixes
+
+* **auth:** share the editor sign-in between its windows ([57e2f65](https://github.com/cyr-ius/security-review/commit/57e2f65073f464a0a5ff8162ea6ee59839b6a2f6))
+* **web:** make a pinned default branch read-only ([d54bd80](https://github.com/cyr-ius/security-review/commit/d54bd80ec03d11934227f57f1f4e03a7cbf0f40d))
+
+
+### Documentation
+
+* **ide:** describe the sign-in shared by the IntelliJ projects ([26f1ae0](https://github.com/cyr-ius/security-review/commit/26f1ae0938d589f83f1de5a91718fbecb6aaf112))
+
 ## [15.4.1](https://github.com/cyr-ius/security-review/compare/v15.4.0...v15.4.1) (2026-12-23)
 
 
