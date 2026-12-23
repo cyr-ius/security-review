@@ -173,9 +173,10 @@ notification propose la revue une fois par session. Elle n'est lue qu'avec la co
   **Security Review: Clear token** le supprime.
 
 La connexion est liée à l'éditeur, pas au projet : VS Code la garde sur votre ordinateur et la
-partage entre ses fenêtres, dev containers compris. Avec une extension ou un `security-review-ci` qui
-ne partage pas encore les jetons renouvelés entre fenêtres (extension 1.0.1 et antérieures),
-plusieurs fenêtres ouvertes en même temps se déconnectent entre elles : utilisez un jeton `ci`
+partage entre ses fenêtres, dev containers compris ; IntelliJ la partage entre ses projets ouverts.
+Avec une extension, un plugin ou un `security-review-ci` qui ne partage pas encore les jetons
+renouvelés (extension VS Code 1.0.1, plugin IntelliJ 0.9.0 et antérieurs), plusieurs fenêtres ou
+projets ouverts en même temps se déconnectent entre eux : utilisez un jeton `ci`
 personnel (**Clear token**, puis **Set token**).
 
 ## Ce que vous voyez
