@@ -1,7 +1,8 @@
 # Tests
 
 The tests run with pytest, without network access, on an in-memory SQLite database, in
-parallel (pytest-xdist, one worker per CPU; `-n0` runs them serially to debug).
+parallel (pytest-xdist, 4 workers; `-n0` runs them serially to debug). Do not start several runs at
+once: they add up their workers and can exhaust the memory of the machine.
 
 ```bash
 uv run pytest tests/test_scanner.py -k python   # target the tests of the changed module first

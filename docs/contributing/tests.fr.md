@@ -1,7 +1,8 @@
 # Tests
 
 Les tests tournent avec pytest, sans accès réseau, sur une base SQLite en mémoire, en parallèle
-(pytest-xdist, un worker par CPU ; `-n0` les lance en série pour déboguer).
+(pytest-xdist, 4 workers ; `-n0` les lance en série pour déboguer). Ne lancez pas plusieurs exécutions
+à la fois : leurs workers s'additionnent et peuvent épuiser la mémoire de la machine.
 
 ```bash
 uv run pytest tests/test_scanner.py -k python   # d'abord les tests du module modifié
