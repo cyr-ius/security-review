@@ -34,7 +34,7 @@ Détail des règles : [Règles](rules.md).
 ### Les checklists : le regard de l'expert
 
 - Une checklist couvre un **domaine** : `python`, `java`, `go`, `csharp`, `rust`, `angular`,
-  `node`, `api`, `auth`, `llm`, `config`, `cicd`, `dependencies`.
+  `node`, `api`, `auth`, `llm`, `privacy`, `config`, `cicd`, `dependencies`.
 - Chaque item dit quoi chercher. Exemple : « chaque requête est filtrée par le tenant du
   jeton ».
 - Les checklists couvrent ce qu'un motif ne voit pas : la logique métier, les droits, les flux

@@ -3120,6 +3120,34 @@ what_to_look_for = "Extension or Content-Type taken from the client without chec
 cwe = "CWE-434"
 
 [[checklist]]
+domain = "api"
+id = "API-18"
+title = "WebSocket and server-sent events"
+what_to_look_for = "Handshake accepted without authentication or without checking the Origin header when cookies authenticate it (cross-site WebSocket hijacking); authorization checked at connection only, not for each message, channel or subscription; connection kept open after the session expires or is revoked; token in the URL; no limit on message size, message rate or connections per user; events broadcast to users without the right to read them."
+cwe = "CWE-1385"
+
+[[checklist]]
+domain = "api"
+id = "API-19"
+title = "GraphQL"
+what_to_look_for = "No limit on query depth, complexity, aliases or batched operations (including to bypass the rate limit of a sign-in); authorization done on the root query but not on nested objects and fields, or on global node ids; introspection, playground or field suggestions open in production without need; mutations accepted over GET or without CSRF protection; resolvers that build queries from arguments."
+cwe = "CWE-770"
+
+[[checklist]]
+domain = "api"
+id = "API-20"
+title = "gRPC"
+what_to_look_for = "Services exposed without TLS or without per-method authorization (interceptor missing on streaming calls or on some services); identity read from client-supplied metadata without verification; server reflection or debug services reachable in production; no maximum message size, deadline or stream limit; HTTP gateway that exposes internal methods; protobuf fields used without validation."
+cwe = "CWE-306"
+
+[[checklist]]
+domain = "api"
+id = "API-21"
+title = "Message queues and events"
+what_to_look_for = "Consumers that trust message content (identity, role, tenant, price) without validating its schema and origin; unsafe deserialization of messages; topics or queues that any client can publish to or read; handlers that are not idempotent although messages can be delivered twice or replayed; no retry limit or dead-letter queue, so that one bad message blocks processing; sensitive data in messages or dead-letter queues without need."
+cwe = "CWE-345"
+
+[[checklist]]
 domain = "auth"
 id = "AUTH-01"
 title = "Password reset and account recovery"
@@ -3230,6 +3258,62 @@ id = "LLM-08"
 title = "Provenance of models and datasets"
 what_to_look_for = "Models, adapters, tokenizers or datasets downloaded without a pinned revision and a checksum, or from an unverified publisher; formats that execute code at load time (pickle, torch.load without weights_only, trust_remote_code=True) instead of safetensors; training or fine-tuning data collected from users without control."
 cwe = "CWE-494"
+
+[[checklist]]
+domain = "privacy"
+id = "PRIV-01"
+title = "Data minimization"
+what_to_look_for = "Personal data collected, stored or returned without a need for the feature: whole profiles copied where an identifier is enough, optional fields made mandatory, precise location or birth date where an approximate value is enough, SELECT * or complete objects passed between services, free-text fields that invite sensitive details."
+cwe = "CWE-359"
+
+[[checklist]]
+domain = "privacy"
+id = "PRIV-02"
+title = "Retention and deletion"
+what_to_look_for = "Personal data kept without a retention period or a purge job; account deletion that only sets a flag, or that leaves copies in files, caches, search indexes, analytics, exports or at processors; no plan for the data restored from a backup after its deletion; inactive accounts kept forever."
+cwe = "CWE-212"
+
+[[checklist]]
+domain = "privacy"
+id = "PRIV-03"
+title = "Access, export and erasure requests"
+what_to_look_for = "No way to export, correct or erase the data of a person; export or erasure started without re-checking the identity of the requester; export that contains data of other people, or is served through a guessable or non-expiring link; erasure that misses some tables or services, or that destroys records the law requires to keep."
+cwe = "CWE-359"
+
+[[checklist]]
+domain = "privacy"
+id = "PRIV-04"
+title = "Consent and purpose"
+what_to_look_for = "Trackers, non-essential cookies, advertising or analytics SDKs loaded before consent, or still active after a refusal or a withdrawal; choices preselected; consent not recorded with its date, version and purpose; data collected for one purpose reused for another (marketing, profiling, model training) without a new basis."
+cwe = "CWE-359"
+
+[[checklist]]
+domain = "privacy"
+id = "PRIV-05"
+title = "Sharing with third parties"
+what_to_look_for = "Personal data sent to third-party services (analytics, error tracking, support, e-mail, CDN, session replay) without need or masking; URLs, page titles or form content captured by third-party scripts; new processor or transfer to another country introduced by the change without being pointed out for a legal check."
+cwe = "CWE-201"
+
+[[checklist]]
+domain = "privacy"
+id = "PRIV-06"
+title = "Personal data in logs, URLs and telemetry"
+what_to_look_for = "Names, e-mail addresses, phone numbers, IP addresses, health or payment data written to logs, traces, metrics labels, crash reports or notifications; personal data in URLs, where it reaches browser history, proxies and the Referer header; request or response bodies logged as a whole. Log a technical identifier, and mask or truncate the rest."
+cwe = "CWE-532"
+
+[[checklist]]
+domain = "privacy"
+id = "PRIV-07"
+title = "Protection of sensitive personal data"
+what_to_look_for = "Health, biometric, religious, political, criminal or financial data, identity documents, or data about children stored without encryption, stricter access rights and a record of who read them; bulk reading or export possible for any employee account; such data cached by the browser or a shared cache."
+cwe = "CWE-311"
+
+[[checklist]]
+domain = "privacy"
+id = "PRIV-08"
+title = "Test data and pseudonymization"
+what_to_look_for = "Production data copied to test, demo or development environments, fixtures or bug reports; data called anonymous but still linkable to a person (unsalted hash of an e-mail address or phone number, stable identifier, rare combinations of attributes); pseudonymization key stored next to the data; statistics on groups small enough to identify someone."
+cwe = "CWE-1230"
 
 [[checklist]]
 domain = "config"

@@ -87,12 +87,17 @@ async def test_security_review_prompt_embeds_code_and_checklist():
         ),
         # No language: no default checklist, the agent picks from the named ones
         ("security-review", {"language": ""}, {"API-01", "`python`"}, {"PY-01"}),
-        # auth and llm: no language selects them, the prompt tells when to fetch them
+        # auth, llm and privacy: no language selects them, the prompt tells when to fetch them
         (
             "security-review",
             {"language": "python"},
-            {"GEN-03", "- `auth`: when the code", "- `llm`: when the code"},
-            {"AUTH-01", "LLM-01"},
+            {
+                "GEN-03",
+                "- `auth`: when the code",
+                "- `llm`: when the code",
+                "- `privacy`: when the code",
+            },
+            {"AUTH-01", "LLM-01", "PRIV-01"},
         ),
         ("codebase-review", {"languages": "java"}, {"JV-01", "CFG-01", "CI-01"}, {"PY-01"}),
         # Only a known language labels the code fence: free text cannot break out of it

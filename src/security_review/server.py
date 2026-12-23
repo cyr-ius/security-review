@@ -84,10 +84,10 @@ dependencies, review these changes before you say the task is done. Call `reques
 (below), scan the changed files and check each lead in the code, \
 `get_review_checklist` for the language of each changed file and `*` (and `api`, `config`, \
 `cicd` when routes, configuration files or pipelines change, `auth` for sign-in, accounts or \
-roles, `llm` for code that calls a model or serves tools to one), `scan_dependencies` on each \
-changed manifest or lockfile, then `save_security_report`. To scan: `scan_code` for one small \
-file; for more, `scan_changes` when you can run shell commands, else `scan_diff` with the output \
-of `git diff`. Never call `scan_codebase` to review a change.
+roles, `llm` for code that calls a model or serves tools to one, `privacy` for personal data), \
+`scan_dependencies` on each changed manifest or lockfile, then `save_security_report`. To scan: \
+`scan_code` for one small file; for more, `scan_changes` when you can run shell commands, else \
+`scan_diff` with the output of `git diff`. Never call `scan_codebase` to review a change.
 - Before a push (you push, or the developer asks you to prepare it): call `scan_changes` (else \
 `scan_diff`), then review in depth the whole \
 diff to push, all its commits together (`git diff @{upstream}...HEAD`, or against the default \

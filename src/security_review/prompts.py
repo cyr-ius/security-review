@@ -262,6 +262,7 @@ def checklist_domains_of(domain: str) -> list[str]:
 _DOMAIN_HINTS = {
     "auth": "sign-in, accounts, sessions, roles or service accounts",
     "llm": "calls to a language model, agents, RAG, or an MCP server or client",
+    "privacy": "personal data (collection, storage, export, deletion, sharing or tracking)",
 }
 
 

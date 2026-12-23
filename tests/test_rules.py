@@ -177,7 +177,7 @@ def test_default_rules_file_is_valid_and_complete():
     # The review prompts rely on these checklist domains
     domains = {"python", "java", "angular", "api", "config", "cicd", "dependencies"}
     domains |= {"go", "csharp", "rust", "node", "php", "ruby", "kotlin", "terraform", "*"}
-    domains |= {"auth", "llm"}
+    domains |= {"auth", "llm", "privacy"}
     assert domains <= set(defaults.checklist)
     # Added to every review: secrets kept out of logs and masked before storage
     shared = {item.id: item.what_to_look_for for item in defaults.checklist["*"]}

@@ -31,7 +31,7 @@ Rule details: [Rules](rules.md).
 ### Checklists: the expert's eye
 
 - A checklist covers a **domain**: `python`, `java`, `go`, `csharp`, `rust`, `angular`, `node`,
-  `api`, `auth`, `llm`, `config`, `cicd`, `dependencies`.
+  `api`, `auth`, `llm`, `privacy`, `config`, `cicd`, `dependencies`.
 - Each item says what to look for. Example: "every query is filtered by the tenant of the
   token".
 - Checklists cover what a pattern cannot see: business logic, access rights, flows across
