@@ -1,5 +1,14 @@
 # Changelog
 
+## [15.4.1](https://github.com/cyr-ius/security-review/compare/v15.4.0...v15.4.1) (2026-12-23)
+
+
+### Bug Fixes
+
+* **ci:** mark the dependency scan of a modified tree as not exact ([62e2d4b](https://github.com/cyr-ius/security-review/commit/62e2d4bafa19fafcf64d7ed0fe10f1078494cbbb))
+* **mcp:** save the fallback scan of the codebase-review prompt ([c5b29df](https://github.com/cyr-ius/security-review/commit/c5b29df1de4ef3e882e04f2d0d122e8b09cd154d))
+* **oidc:** reserve the test of the OIDC settings for administrators ([8b94886](https://github.com/cyr-ius/security-review/commit/8b94886bbe17909847bdfc3eb82f5b7145284718))
+
 ## [15.4.0](https://github.com/cyr-ius/security-review/compare/v15.3.0...v15.4.0) (2026-12-22)
 
 
