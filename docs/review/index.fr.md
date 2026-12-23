@@ -141,8 +141,8 @@ Son contenu et un exemple complet : [Le fichier AGENTS.md](../getting-started/ag
 | Moment | Contrôle | Déclenché par |
 |---|---|---|
 | Avant de coder | Normes (`development-standards`, `get_development_standards`) | Le développeur ou l'agent |
-| Pendant le code : revue d'un changement | Règles (`scan_code` sur chaque fichier modifié) + checklists du langage + `*` et `company`, puis un rapport | Le développeur (prompt) ou l'agent (outils) |
-| Avant un push | Revue approfondie de tout le diff à pousser (flux entre fichiers, appelants, autorisations), puis un rapport sur le commit poussé | L'agent, quand il pousse ou prépare le push |
+| Pendant le code : revue d'un changement | Règles (`scan_code`, `scan_changes` ou `scan_diff` sur les fichiers modifiés) + checklists du langage + `*` et `company`, puis un rapport | Le développeur (prompt) ou l'agent (outils) |
+| Avant un push | [`scan_changes`](analysis/scan-codebase.md#scan-dun-changement-scan_changes-scan_diff), puis revue approfondie de tout le diff à pousser (flux entre fichiers, appelants, autorisations), puis un rapport sur le commit poussé | L'agent, quand il pousse ou prépare le push |
 | Revue d'une API ou d'une configuration | Règles + checklist `api`, ou `config` et `cicd` | Le développeur (prompt) |
 | Revue des dépendances | Base de vulnérabilités OSV (`scan_dependencies`) + checklist `dependencies` | Le développeur (prompt) ou l'agent (outil) |
 | Revue du dépôt complet | Résultats de `security-review-ci scan-codebase` + toutes les checklists utiles | Le développeur (prompt), ou l'agent quand elle est [demandée dans le projet](../usage/projects.md#revue-complete-du-code) |

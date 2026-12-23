@@ -70,7 +70,7 @@ token (in stdio, to the local host). When to use them in a review:
 At connection, the server sends **instructions** that the host shows the model. Their first
 rule asks for a security review of every change of code, configuration or dependencies before
 the agent says the task is done, even when nobody asks and whatever the repository: project named
-after the repository, `scan_code` on each changed file, the checklists of their languages,
+after the repository, `scan_code`, `scan_changes` or `scan_diff` on the changed files, the checklists of their languages,
 `scan_dependencies` on the changed manifests, then `save_security_report` once with the branch and
 the commit, even when nothing was found. Before a push, they ask for an in-depth review of the
 whole diff to push, and they keep `scan_codebase` for a review of the whole repository. The
@@ -122,6 +122,8 @@ error is hidden from it.
 | `list_checklists` | read-only | none | Domains (built-in and internal) with their number of items |
 | `get_review_checklist` | read-only | `domain` | The checklist in Markdown, followed by the report language and the findings to fix when they are configured |
 | `scan_code` | read-only | `content` (at most `SECREVIEW_MAX_CONTENT_CHARS`), `language` (`python`, `java`, `typescript`, `javascript`, `angular`, `go`…) | `matches` (rule, line, masked excerpt), `suppressed` (lines marked `secreview:ignore`), counts, `engines` (`rules`, `opengrep` when [delegated to the Controller server](../../review/analysis/opengrep.md#fragment-scans-scan_code)), `controller_error`, `report_language`, `fix_min_severity`; leads to check, not a full SAST |
+| `scan_changes` | write | `project`, `branch` | `scan_command` (`security-review-ci scan-codebase . --changed`, single-use ticket on stdin, never saved), `expires_at`; needs the delegation of `scan_code` ([scan of a change](../../review/analysis/scan-codebase.md#scan-of-a-change-scan_changes-scan_diff)) |
+| `scan_diff` | read-only | `diff` (output of `git diff`, at most `SECREVIEW_MAX_CONTENT_CHARS` and 50 files) | `files` (`matches` and `suppressed` as `scan_code`, with `added`), `not_scanned`, `engines`, `controller_error`, `report_language`, `fix_min_severity` |
 | `scan_codebase` | write | `project`, `branch` (required for every scope), `scope` (`all` by default, `code` or `deps`) | `scan_code_command` and `scan_deps_command` (according to `scope`) (`security-review-ci` run with `uvx`, single-use ticket on stdin), `expires_at`; needs the delegation of `scan_code` ([scan started by the agent](../../review/analysis/scan-codebase.md#scan-started-by-the-agent-scan_codebase)) |
 | `list_rules` | read-only | `language` (optional) | Active rules, `disabled_rules`, `load_errors` of the internal rules |
 | `reload_rules` | write | none | Reads the rules of the database again at once (otherwise within 5 seconds); refused to a token restricted to projects |

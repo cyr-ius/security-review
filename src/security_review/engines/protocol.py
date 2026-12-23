@@ -75,6 +75,22 @@ class EngineRequest(BaseModel):
     sources: list[EngineSource]
 
 
+class EngineFlowStep(BaseModel):
+    """A location of a data flow (path label of a scanned file)."""
+
+    path: str = Field(min_length=1, max_length=MAX_ENGINE_PATH_CHARS)
+    line: int = Field(ge=1)
+    role: Literal["source", "intermediate", "sink"]
+
+
+class EngineEvidence(BaseModel):
+    """Data flow of an OpenGrep match (see opengrep._dataflow_evidence)."""
+
+    schema_version: Literal[1]
+    engine: Literal["opengrep"]
+    trace: list[EngineFlowStep] = Field(min_length=1, max_length=128)
+
+
 class EngineMatch(BaseModel):
     """A match of a rule or of an OpenGrep rule (secrets masked in the excerpt)."""
 
@@ -88,6 +104,7 @@ class EngineMatch(BaseModel):
     # OpenGrep only
     line_end: int | None = Field(default=None, ge=1)
     description: str | None = None
+    analysis_evidence: EngineEvidence | None = None
 
 
 class EngineFile(BaseModel):

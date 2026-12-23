@@ -71,7 +71,7 @@ jeton valide (en stdio, à l'hôte local). Quand s'en servir pendant une revue :
 À la connexion, le serveur envoie des **instructions** que l'hôte montre au modèle. Leur
 première règle demande une revue de sécurité de toute modification de code, de configuration ou
 de dépendances avant que l'agent dise la tâche terminée, même sans demande et quel que soit le
-dépôt : projet nommé d'après le dépôt, `scan_code` sur chaque fichier modifié, les checklists de
+dépôt : projet nommé d'après le dépôt, `scan_code`, `scan_changes` ou `scan_diff` sur les fichiers modifiés, les checklists de
 leurs langages, `scan_dependencies` sur les manifestes modifiés, puis `save_security_report` une
 seule fois avec la branche et le commit, même si rien n'a été trouvé. Avant un push, elles
 demandent une revue approfondie de tout le diff à pousser, et elles réservent `scan_codebase` à
@@ -124,6 +124,8 @@ message de toute autre erreur lui est masqué.
 | `list_checklists` | lecture seule | aucun | Domaines (intégrés et internes) avec leur nombre d'éléments |
 | `get_review_checklist` | lecture seule | `domain` | La checklist en Markdown, suivie de la langue des rapports et des findings à corriger s'ils sont configurés |
 | `scan_code` | lecture seule | `content` (au plus `SECREVIEW_MAX_CONTENT_CHARS`), `language` (`python`, `java`, `typescript`, `javascript`, `angular`, `go`…) | `matches` (règle, ligne, extrait masqué), `suppressed` (lignes marquées `secreview:ignore`), compteurs, `engines` (`rules`, `opengrep` quand il est [délégué au serveur Controller](../../review/analysis/opengrep.md#scans-de-fragments-scan_code)), `controller_error`, `report_language`, `fix_min_severity` ; des pistes à vérifier, pas un SAST complet |
+| `scan_changes` | écriture | `project`, `branch` | `scan_command` (`security-review-ci scan-codebase . --changed`, ticket à usage unique sur l'entrée standard, jamais enregistré), `expires_at` ; demande la délégation de `scan_code` ([scan d'un changement](../../review/analysis/scan-codebase.md#scan-dun-changement-scan_changes-scan_diff)) |
+| `scan_diff` | lecture seule | `diff` (sortie de `git diff`, au plus `SECREVIEW_MAX_CONTENT_CHARS` et 50 fichiers) | `files` (`matches` et `suppressed` comme `scan_code`, avec `added`), `not_scanned`, `engines`, `controller_error`, `report_language`, `fix_min_severity` |
 | `scan_codebase` | écriture | `project`, `branch` (obligatoire pour tous les scopes), `scope` (`all` par défaut, `code` ou `deps`) | `scan_code_command` et `scan_deps_command` (selon `scope`) (`security-review-ci` lancé avec `uvx`, ticket à usage unique sur l'entrée standard), `expires_at` ; demande la délégation de `scan_code` ([scan lancé par l'agent](../../review/analysis/scan-codebase.md#scan-lance-par-lagent-scan_codebase)) |
 | `list_rules` | lecture seule | `language` (facultatif) | Règles actives, `disabled_rules`, `load_errors` des règles internes |
 | `reload_rules` | écriture | aucun | Relit aussitôt les règles en base (sinon en 5 secondes) ; refusé à un jeton restreint à des projets |

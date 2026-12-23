@@ -125,7 +125,7 @@ for the dependencies: `scan_codebase` with `scope` `deps`, else `security-review
 ### Scan started by the agent (`scan_codebase`)
 
 This tool is only for a review of the whole repository or of all its dependencies. To review a
-change, before a push included, the agent calls `scan_code` on each changed file.
+change, before a push included, see [Scan of a change](#scan-of-a-change-scan_changes-scan_diff).
 
 With the HTTP MCP server and the [delegation of `scan_code`](opengrep.md#fragment-scans-scan_code)
 turned on (`SECREVIEW_SCANCODE_DELEGATED`, or the switch of the
@@ -173,6 +173,45 @@ others under **Related reports** (for example the `scan-codebase`, the `dependen
 `codebase-review` of one review). The server keeps a `review_group` declared by the agent only
 when a ticket or a report of the same project has it; otherwise it saves the report without it,
 with a warning.
+
+### Scan of a change (`scan_changes`, `scan_diff`)
+
+To review a change, the agent never scans the whole repository. It uses the lightest tool that
+fits:
+
+| Tool | When | What leaves the workstation | Data flow between files |
+|---|---|---|---|
+| `scan_code` | one small file | the file, copied by the model into the call | no |
+| `scan_changes` | several or large files, before a push | the changed files and the files around them, sent by `security-review-ci` | yes |
+| `scan_diff` | `security-review-ci` cannot run (no shell, no `uvx`) | the output of `git diff`, in one call | no |
+
+**`scan_changes`** needs the same setup as `scan_codebase` (HTTP MCP server, delegation of
+`scan_code`) and returns one command to run at the root of the repository, with a single-use
+ticket. It runs `security-review-ci scan-codebase . --changed`, which you can also run yourself
+with a `ci` token:
+
+```bash
+security-review-ci scan-codebase . --changed                  # since the upstream of the branch
+security-review-ci scan-codebase . --changed --since main     # since the merge base with main
+```
+
+- It takes the files changed since the merge base with the upstream of the branch (else the
+  default branch of `origin`, else `HEAD`): committed, modified and new files.
+- It reads the imports on the workstation and adds the nearest files that the changed ones import
+  or that import them (two levels, at most 30 files and 300,000 characters, tests excluded). They
+  only serve to follow the data: a lead of an unchanged file is reported only when the data goes
+  through a changed one. The steps of the flow are printed under the lead.
+- The result is never saved (`--save` is refused): it is not a snapshot of the repository for the
+  gate. Only the report of the agent is.
+- The imports are recognized by name in Python, TypeScript/JavaScript, Java, Kotlin, Go, C#, PHP,
+  Ruby and Rust. A link they do not show (dependency injection by a string, reflection) or beyond
+  the bounds is missed: the scan of the whole repository by the pipeline covers it.
+
+**`scan_diff`** takes the output of `git diff -W <base>` (`-W` shows whole functions). The server
+rebuilds the new lines of each file, scans them like a fragment, and gives the line numbers of the
+file; `added` tells whether a lead is on a line the change adds. It works in every mode, local
+(stdio) included, on at most 50 files and `SECREVIEW_MAX_CONTENT_CHARS` characters. New files not
+yet added to git are not in the diff: the agent calls `scan_code` on them.
 
 ### What `codebase-review` does
 

@@ -40,8 +40,8 @@ language: the agent picks the standards and the checklists from the files it cha
 - Do not copy the standards here: the server provides them up to date.
 
 ## Before saying a task is done
-1. Call `scan_code` on each changed file, never `scan_codebase` for a change. Check each lead
-   in the code.
+1. Scan the changed files: `scan_code` for one small file, else `scan_changes`, or `scan_diff`
+   when its command cannot run. Never `scan_codebase` for a change. Check each lead in the code.
 2. Call `list_checklists`, then `get_review_checklist` for:
    - the language of each changed file and `*`;
    - `api` if routes or endpoints change;
@@ -49,7 +49,7 @@ language: the agent picks the standards and the checklists from the files it cha
    - `cicd` if a CI/CD pipeline changes.
 3. If a manifest, a lockfile or an SBOM changes, call `scan_dependencies` on each one
    and walk through the `dependencies` checklist.
-4. Always end with `save_security_report`, once for all the files, even when `scan_code` found
+4. Always end with `save_security_report`, once for all the files, even when the scan found
    nothing: project `<project-name>`,
    `review_type` `security-review`, branch and commit, `checklist_results` and `scan_rules` filled in.
 5. Fix the findings of the severity given by `get_review_checklist` or `scan_code`
@@ -58,7 +58,7 @@ language: the agent picks the standards and the checklists from the files it cha
 6. Never change a status. Use `propose_finding_status` with a reason.
 
 ## Before a push
-- Review in depth the whole diff to push, all its commits together: data flows across files,
+- Call `scan_changes` (else `scan_diff`), then review in depth the whole diff to push, all its commits together: data flows across files,
   callers of the changed code, authorization, checklists. Save the report on the commit to push.
 - Skip it only if a saved report already covers this whole diff in depth on this commit.
 - Call `scan_codebase` only for a review of the whole repository, asked for by the developer

@@ -142,6 +142,7 @@ l'utiliser.
 | Moteur de scan, masquage des secrets ; `scan_code` délégué au contrôleur (client du serveur MCP, route du contrôleur) | `rules/scanner.py` ; `rules/remote_scan.py`, `web_api/scan_routes.py`, `rules/codescan.py` (`scan_content`) |
 | Règles et checklists par défaut (copiées en base au premier lancement) ; règles OpenGrep par défaut (une par fichier, copiées en base par `security-review-controller opengrep install` ou au démarrage du contrôleur, OpenGrep présent ou non, sans toucher une règle modifiée ou supprimée) et leur gestion (table `OpenGrepRule`, copiée par chaque processus dans `SECREVIEW_OPENGREP_RULES_DIR`, un cache, pour OpenGrep : `engines/opengrep_snapshots.py`) ; règles OpenGrep proposées par un agent (`propose_opengrep_rule`), approuvées ou rejetées par une personne | `rules/default_rules.toml` ; `rules/opengrep/<langage>/*.yaml`, `rules/opengrep_rule_store.py`, `engines/opengrep.py` ; `rules/opengrep_proposals.py` |
 | Moteurs de scan facultatifs (`security-review-scan-engine`) : règles et OpenGrep d'un scan de code exécutés hors du contrôleur ; scan local, répartition (local ou moteurs, repli), client des moteurs, protocole, processus du moteur ; enrôlement des moteurs et leurs jetons OAuth (contrôleur), routes REST des règles et page **Activité**, client du contrôleur et copie des règles sur le moteur (aucune base), mise à jour avant chaque scan | `engines/local.py`, `engines/backend.py`, `engines/remote.py`, `engines/protocol.py`, `engines/worker.py` ; `engines/enrollment.py`, `auth/engine_clients.py`, `web_api/engine_routes.py`, `engines/controller_client.py`, `engines/rule_sync.py` |
+| Scan d'un changement : fichiers modifiés et leurs voisins choisis par le client (`scan-codebase --changed`, outil `scan_changes`, jamais enregistré) ; secours sans client, sortie de `git diff` (outil `scan_diff`) | `ci_client/related.py`, `rules/codescan.py` (`context`) ; `rules/diff_scan.py` |
 | Règles en base (amorçage, packs TOML), registre actif | `rules/rules_loader.py`, `rules/rule_store.py`, `rules/registry.py`, `rules/checklists.py` |
 | CLI : `CONTROLLER_COMMANDS` (`db`, `advisories`, `rules`, `opengrep`, `token`, `user`, `role`, `project`, `audit`) ; client de pipeline `security-review-ci`, seul à exécuter `gate`, `sarif`, `trend`, `scan-codebase` et `scan-deps` (jeton `ci`, bibliothèque standard uniquement, aussi publié seul sur PyPI par `scripts/build_ci_client.py` : n'importe rien du paquet, lit ses variables dans l'environnement ; il liste les fichiers, le contrôleur les scanne : `rules/codescan.py`, `deps/depscan.py`, `web_api/ci_routes.py`) ; sa commande `guard`, hook de l'agent avant un appel d'outil, analyse hors ligne les fichiers lus avec une copie des règles `AI-*` (gardée identique par un test) | `cli.py` (`CONTROLLER_COMMANDS`), `rules/codescan.py`, `ci_client.py` ; téléchargement public du client par le contrôleur pour `uv --find-links` (`/api/ci-client/`, activé par défaut) : `clients/ci_wheel.py`, `web_api/ci_client_routes.py` |
 | Dépendances et avis OSV (téléchargement facultatif par le contrôleur : `deps/advisory_sync.py`) ; proxy sortant du contrôleur (OSV et OIDC) | `deps/dependencies.py`, `deps/depscan.py`, `deps/advisories.py`, `deps/advisory_sync.py`, `deps/versions.py` ; `proxy.py` |
@@ -241,7 +242,7 @@ C'est un outil de sécurité : un écart ici est un bug bloquant.
   page **Activité**, enregistré en base), qui relaie le jeton de l'appelant
   à `POST /api/v1/scan/content` (qui ne lit ni n'enregistre rien), sans proxy ni redirection,
   réponse bornée, jeton jamais journalisé, et revient aux règles locales en cas d'échec ; par le
-  même chemin, `scan_codebase` demande à `POST /api/v1/scan/tickets` un ticket de scan à
+  même chemin, `scan_codebase` et `scan_changes` demandent à `POST /api/v1/scan/tickets` un ticket de scan à
   usage unique (`auth/scan_tickets.py` : empreinte seule, scans `ci/scan/code` et `ci/scan/deps`
   du projet une fois chacun, droits du demandeur relus à chaque usage, durée courte) que l'agent
   passe à `security-review-ci` sur l'entrée standard. Ce sont les deux seules routes du contrôleur
@@ -350,7 +351,8 @@ est connecté et répond** (ses prompts et outils apparaissent dans votre sessio
 sécurité des changements est **systématique** avant de déclarer une tâche terminée ou d'ouvrir
 une PR, quelle que soit la taille du changement :
 
-1. Appelez `scan_code` sur chaque fichier modifié, jamais `scan_codebase` pour un changement.
+1. Scannez les fichiers modifiés : `scan_code` pour un petit fichier, sinon `scan_changes`, ou
+   `scan_diff` si sa commande ne peut pas s'exécuter. Jamais `scan_codebase` pour un changement.
    Vérifiez chaque piste dans le code.
 2. Appelez `list_checklists`, puis `get_review_checklist` pour :
    - le langage de chaque fichier modifié et `*` ;
@@ -360,13 +362,13 @@ une PR, quelle que soit la taille du changement :
 3. Si un manifeste, un lockfile ou un SBOM change, appelez `scan_dependencies` sur chacun
    et parcourez la checklist `dependencies`.
 4. Terminez toujours par `save_security_report`, une seule fois pour tous les fichiers, même si
-   `scan_code` n'a rien trouvé : projet `<nom-du-projet>`,
+   le scan n'a rien trouvé : projet `<nom-du-projet>`,
    `review_type` `security-review`, branche et commit, `checklist_results` et `scan_rules` remplis.
 5. Corrigez les findings de la sévérité donnée par `get_review_checklist` ou `scan_code`
    (`fix_min_severity`). Proposez-les ensuite comme `fixed`.
 6. Ne changez jamais un statut. Utilisez `propose_finding_status` avec un motif.
 
-Avant un push, relisez en profondeur tout le diff à pousser, tous ses commits ensemble (flux
+Avant un push, appelez `scan_changes` (sinon `scan_diff`), puis relisez en profondeur tout le diff à pousser, tous ses commits ensemble (flux
 entre fichiers, appelants, autorisations, checklists), et enregistrez le rapport sur le commit à
 pousser, sauf si un rapport couvre déjà tout ce diff en profondeur sur ce commit.
 `scan_codebase` est réservé à une revue de tout le dépôt, demandée par le développeur ou par

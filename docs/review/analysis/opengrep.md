@@ -118,8 +118,8 @@ A codebase scan (`scan_codebase`, `scan-codebase`) follows a value from one file
 request parameter read in a route, passed to a service, then used in a query of the data access
 layer. The match is reported on the dangerous call, in the file where it is. A
 [`scan_code` fragment](#fragment-scans-scan_code) and the scan of a file saved in the IDE hold one
-file: they never use it. A scan of the changed files only does not see the files they call: the
-cross-file analysis pays off on the whole repository.
+file: they never use it. The [scan of a change](scan-codebase.md#scan-of-a-change-scan_changes-scan_diff)
+(`scan_changes`, `scan-codebase --changed`) uses it on the changed files and the files around them.
 
 Only the taint rules whose options set `taint_interfile: true` are concerned: every default taint
 rule does. Add the option to your own rules to include them:

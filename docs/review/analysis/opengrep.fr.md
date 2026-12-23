@@ -123,9 +123,10 @@ Un scan du dépôt (`scan_codebase`, `scan-codebase`) suit une valeur d'un fichi
 paramètre de requête lu dans une route, passé à un service, puis utilisé dans une requête de la
 couche d'accès aux données. Le résultat est signalé sur l'appel dangereux, dans le fichier où il
 se trouve. Un [fragment de `scan_code`](#scans-de-fragments-scan_code) et le scan d'un fichier
-enregistré dans l'IDE ne portent que sur un fichier : ils ne l'utilisent jamais. Un scan des seuls
-fichiers modifiés ne voit pas les fichiers qu'ils appellent : l'analyse entre fichiers vaut sur le
-dépôt entier.
+enregistré dans l'IDE ne portent que sur un fichier : ils ne l'utilisent jamais. Le
+[scan d'un changement](scan-codebase.md#scan-dun-changement-scan_changes-scan_diff)
+(`scan_changes`, `scan-codebase --changed`) l'utilise sur les fichiers modifiés et ceux qui les
+entourent.
 
 Seules les règles de propagation dont les options définissent `taint_interfile: true` sont
 concernées : c'est le cas de toutes les règles de propagation par défaut. Ajoutez l'option à vos

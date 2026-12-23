@@ -7,7 +7,7 @@ paths are only labels, and the language of each file is detected again from its 
 Like ``scan_code``, the matches are leads to verify, not confirmed vulnerabilities.
 """
 
-from collections.abc import Sequence
+from collections.abc import Collection, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
 
@@ -30,6 +30,8 @@ from . import scanner
 # Files not scanned listed in the scope of a stored report
 MAX_SKIPPED_IN_SCOPE = 50
 REVIEWER = "security-review-ci scan-codebase"
+# Steps of a data flow shown with a match
+MAX_FLOW_STEPS = 20
 
 
 @dataclass(frozen=True)
@@ -40,6 +42,39 @@ class SourceFile:
     content: str
 
 
+def _trace(match: dict) -> list[dict]:
+    """Locations of the data flow of an OpenGrep match (empty without one)."""
+    return (match.get("analysis_evidence") or {}).get("trace") or []
+
+
+def _show_flows(files: list[dict]) -> None:
+    """Add to each match the steps of a data flow that goes through several files."""
+    for entry in files:
+        for match in entry["matches"]:
+            steps = _trace(match)
+            if len({step["path"] for step in steps}) > 1:
+                labels = dict.fromkeys(f"{step['path']}:{step['line']}" for step in steps)
+                match["flow"] = list(labels)[:MAX_FLOW_STEPS]
+
+
+def _without_context(files: list[dict], context: Collection[str]) -> list[dict]:
+    """The scanned files, and among the ``context`` ones only the matches whose data flow goes
+    through a file that is not one of them."""
+    kept = []
+    for entry in files:
+        if entry["file"] in context:
+            matches = [
+                match
+                for match in entry["matches"]
+                if any(step["path"] not in context for step in _trace(match))
+            ]
+            if not matches:
+                continue
+            entry = entry | {"matches": matches, "suppressed": []}
+        kept.append(entry)
+    return kept
+
+
 def scan_files(
     files: Sequence[SourceFile],
     skipped: Sequence[tuple[str, str]] = (),
@@ -47,6 +82,7 @@ def scan_files(
     root: str = ".",
     excluded: int = 0,
     unsupported: int = 0,
+    context: Collection[str] = (),
 ) -> dict:
     """Scan the files sent by the client with the active rules.
 
@@ -57,6 +93,7 @@ def scan_files(
         root: Scanned directory, as given to the client (only shown in the report).
         excluded: Files skipped by an exclusion glob of the client (counted only).
         unsupported: Files of a type the scan does not support, counted by the client.
+        context: Paths of the files only sent to follow the data flows of the others.
 
     Returns:
         The matches per file, the suppressed matches, the files skipped with their reason,
@@ -94,6 +131,11 @@ def scan_files(
         }
         for source, entry in zip(sources, scanned["files"], strict=True)
     ]
+    _show_flows(results)
+    context = frozenset(context)
+    own = [entry for entry in results if entry["file"] not in context]
+    context_files = len(results) - len(own)
+    results = _without_context(results, context)
 
     by_severity = {s.value: 0 for s in Severity}
     for entry in results:
@@ -102,10 +144,11 @@ def scan_files(
     return {
         "root": root,
         "listing": listing,
-        "files_scanned": len(results),
+        "files_scanned": len(own),
+        "context_files": context_files,
         "files_skipped": len(not_scanned) + excluded,
         "files_unsupported": unsupported,
-        "lines_scanned": sum(f["lines"] for f in results),
+        "lines_scanned": sum(f["lines"] for f in own),
         "matches_count": sum(len(f["matches"]) for f in results),
         "suppressed_count": sum(len(f["suppressed"]) for f in results),
         "by_severity": by_severity,

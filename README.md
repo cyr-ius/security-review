@@ -111,7 +111,7 @@ Next steps: [deploying the server](https://cyr-ius.github.io/security-review/get
 | | |
 |---|---|
 | **Prompts** | `security-review`, `codebase-review`, `dependency-review`, `triage-report`, `development-standards` |
-| **Main tools** | `scan_code`, `scan_dependencies`, `scan_codebase`, `get_review_checklist`, `save_security_report`, `propose_finding_status`, `check_project_gate`, `export_sarif`, `export_findings_report` ([full list](https://cyr-ius.github.io/security-review/reference/prompts-tools/)) |
+| **Main tools** | `scan_code`, `scan_changes`, `scan_diff`, `scan_dependencies`, `scan_codebase`, `get_review_checklist`, `save_security_report`, `propose_finding_status`, `check_project_gate`, `export_sarif`, `export_findings_report` ([full list](https://cyr-ius.github.io/security-review/reference/prompts-tools/)) |
 | **Agent Skills** | Development standards and checklists served as skills over MCP, for the hosts that read them ([details](https://cyr-ius.github.io/security-review/reference/prompts-tools/#agent-skills)) |
 | **Commands** | `security-review-mcp` (MCP server), `security-review-controller` (Controller server and administration), `security-review-ci` (pipelines), `security-review-scan-engine` (optional [scan engines](https://cyr-ius.github.io/security-review/advanced/architecture/scan-engine/)) — [CLI reference](https://cyr-ius.github.io/security-review/reference/cli/) |
 

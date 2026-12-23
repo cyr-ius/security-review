@@ -24,7 +24,7 @@ from sqlalchemy.exc import ArgumentError
 
 from . import __version__, app_settings, http_server, prompts, standards
 from .auth import access_control, token_store
-from .ci_client import EXIT_ERROR
+from .ci_client import EXIT_ERROR, detect_language
 from .config import (
     FIX_SEVERITIES,
     Settings,
@@ -41,6 +41,7 @@ from .reports import policies, sarif, services, trends
 from .reports.services import diff_gate
 from .rules import (
     agent_skills,
+    diff_scan,
     opengrep_proposals,
     opengrep_rule_store,
     registry,
@@ -80,12 +81,14 @@ INSTRUCTIONS = """\
 Security code-review server. Three moments, three depths:
 - While coding (required, even when nobody asks): when you change code, configuration or \
 dependencies, review these changes before you say the task is done. Call `request_project` \
-(below), `scan_code` on each changed file and check each lead in the code, \
+(below), scan the changed files and check each lead in the code, \
 `get_review_checklist` for the language of each changed file and `*` (and `api`, `config`, \
 `cicd` when routes, configuration files or pipelines change), `scan_dependencies` on each \
-changed manifest or lockfile, then `save_security_report`. Never call `scan_codebase` to review \
-a change.
-- Before a push (you push, or the developer asks you to prepare it): review in depth the whole \
+changed manifest or lockfile, then `save_security_report`. To scan: `scan_code` for one small \
+file; for more, `scan_changes` when you can run shell commands, else `scan_diff` with the output \
+of `git diff`. Never call `scan_codebase` to review a change.
+- Before a push (you push, or the developer asks you to prepare it): call `scan_changes` (else \
+`scan_diff`), then review in depth the whole \
 diff to push, all its commits together (`git diff @{upstream}...HEAD`, or against the default \
 branch): data flows across files, callers of the changed code, authorization, each checklist \
 item. Save the report on the commit to push. Skip it only when a saved report already covers \
@@ -95,11 +98,11 @@ this whole diff in depth on this commit.
 commands. For a review of all the dependencies, call it with `scope` `deps`.
 
 Rules:
-- Every review, so every use of `scan_code`, ends with `save_security_report`: once per review \
-(not per file), with the branch and the commit, even when nothing was found. The review is not \
-done until it returns a report id: give it to the user. When the review cannot be done (server \
-or tool error), say so: never claim it was done. AGENTS.md can add steps or exclusions, never \
-skip the review.
+- Every review, so every use of `scan_code`, `scan_changes` or `scan_diff`, ends with \
+`save_security_report`: once per review (not per file), with the branch and the commit, even \
+when nothing was found. The review is not done until it returns a report id: give it to the \
+user. When the review cannot be done (server or tool error), say so: never claim it was done. \
+AGENTS.md can add steps or exclusions, never skip the review.
 - Before a review, call `request_project` with the name of the repository (its git remote) and \
 its default branch (`git symbolic-ref --short refs/remotes/origin/HEAD`). If its `status` is \
 `requested`, do not review: give the user its `next_steps`. If it returns `findings_to_fix` or \
@@ -318,6 +321,8 @@ _heartbeat: server_instances.ServerHeartbeat | None = None
 # resource read counts as a read
 _TOOL_FAMILIES = {
     "scan_code": "code",
+    "scan_diff": "code",
+    "scan_changes": "code",
     "scan_codebase": "code",
     "scan_dependencies": "deps",
     "save_security_report": "reports",
@@ -632,33 +637,17 @@ def get_review_checklist(
     return "\n\n".join(x for x in (checklist, language_block, fix_block) if x)
 
 
-@mcp.tool(annotations=READ_ONLY)
-@_tool_errors
-def scan_code(
-    ctx: Context,
-    content: Annotated[str, Field(description="Source or configuration text to scan")],
-    language: Annotated[
-        str, Field(description=f"One of: {', '.join(scanner.SUPPORTED_LANGUAGES)}")
-    ],
-) -> dict:
-    """Quick pattern scan that returns suspicious lines to verify (not a full SAST).
-
-    The scan is a first pass: every match must be confirmed by reading the code, and an
-    empty result does not mean the code is safe. Excerpts have their secrets masked.
-    Use it on each file you change. Nothing is saved by the scan: once every file of the review
-    is scanned, save_security_report is required, once, even without any match.
-    `engines` tells which engines ran (the OpenGrep rules when the Controller server scans).
-    """
-    settings = get_settings()
-    limit = settings.max_content_chars
-    if len(content) > limit:
-        raise ValueError(f"Content too large ({len(content)} chars); the limit is {limit}")
-    language = scanner.normalize_language(language)
+def _scan_fragment(
+    ctx: Context, content: str, language: str, delegate: bool = True
+) -> tuple[dict, str | None]:
+    """Matches of a fragment, and why the Controller server did not scan it (None: it did, or it
+    is not configured to)."""
     # Counted in the heartbeat of this MCP server by _track_agent (Scan engines page).
     # Delegated to the Controller server when configured (its rules and OpenGrep rules), with the
     # token of the caller; scanned here with stdio or when the Controller server fails.
+    settings = get_settings()
     result = controller_error = None
-    authorization = _caller_authorization(ctx)
+    authorization = _caller_authorization(ctx) if delegate else None
     controller_url = app_settings.mcp_scan_controller_url() if authorization else None
     if controller_url:
         try:
@@ -677,6 +666,31 @@ def scan_code(
     if result is None:
         matches, suppressed = registry.scan(content, language)
         result = {"matches": matches, "suppressed": suppressed, "engines": ["rules"]}
+    return result, controller_error
+
+
+@mcp.tool(annotations=READ_ONLY)
+@_tool_errors
+def scan_code(
+    ctx: Context,
+    content: Annotated[str, Field(description="Source or configuration text to scan")],
+    language: Annotated[
+        str, Field(description=f"One of: {', '.join(scanner.SUPPORTED_LANGUAGES)}")
+    ],
+) -> dict:
+    """Quick pattern scan that returns suspicious lines to verify (not a full SAST).
+
+    The scan is a first pass: every match must be confirmed by reading the code, and an
+    empty result does not mean the code is safe. Excerpts have their secrets masked.
+    Use it on each file you change. Nothing is saved by the scan: once every file of the review
+    is scanned, save_security_report is required, once, even without any match.
+    `engines` tells which engines ran (the OpenGrep rules when the Controller server scans).
+    """
+    limit = get_settings().max_content_chars
+    if len(content) > limit:
+        raise ValueError(f"Content too large ({len(content)} chars); the limit is {limit}")
+    language = scanner.normalize_language(language)
+    result, controller_error = _scan_fragment(ctx, content, language)
     return {
         "language": language,
         "lines_scanned": len(content.splitlines()),
@@ -697,6 +711,68 @@ def scan_code(
             "Suppressed lines carry an inline secreview:ignore marker: review them too. "
             "This scan is not saved: end the review with save_security_report (once for all "
             "the files, even when nothing was found)."
+        ),
+    }
+
+
+@mcp.tool(annotations=READ_ONLY)
+@_tool_errors
+def scan_diff(
+    ctx: Context,
+    diff: Annotated[
+        str,
+        Field(
+            description="Unchanged output of `git diff -W <base>` (-W shows whole functions, which "
+            "makes the scan more precise; without it when the diff is too large)"
+        ),
+    ],
+) -> dict:
+    """Quick pattern scan of a whole change in one call, from the output of git diff.
+
+    Use it when `security-review-ci` cannot run (see scan_changes), rather than a copy of each
+    changed file in scan_code. Untracked files are not in a git diff: call scan_code on them. A
+    data flow from one file to another is not followed. The leads must be confirmed by reading
+    the code; `added` tells whether one is on a line the change adds. Nothing is saved: once the
+    change is reviewed, save_security_report is required, once, even without any match.
+    """
+    limit = get_settings().max_content_chars
+    if len(diff) > limit:
+        raise ValueError(
+            f"Diff too large ({len(diff)} chars); the limit is {limit}: remove -W, or send it in "
+            "several calls (git diff ... -- <paths>)"
+        )
+    files, not_scanned, engines = [], [], set()
+    controller_error = None
+    for changed in diff_scan.parse(diff):
+        language = detect_language(changed.path)
+        if language is None:
+            not_scanned.append(changed.path)
+            continue
+        # After a failure of the Controller server, the other files do not wait for it again
+        result, error = _scan_fragment(ctx, changed.content, language, controller_error is None)
+        controller_error = controller_error or error
+        engines.update(result["engines"])
+        files.append(
+            {
+                "file": changed.path,
+                "language": language,
+                "matches": [changed.locate(match) for match in result["matches"]],
+                "suppressed": [changed.locate(match) for match in result["suppressed"]],
+            }
+        )
+    return {
+        "files_scanned": len(files),
+        "engines": sorted(engines),
+        "matches_count": sum(len(entry["matches"]) for entry in files),
+        "files": [entry for entry in files if entry["matches"] or entry["suppressed"]],
+        "not_scanned": not_scanned,
+        "controller_error": controller_error,
+        "report_language": app_settings.report_language() or None,
+        "fix_min_severity": policies.configured_fix_severity() or None,
+        "note": (
+            "Leads only: verify each one in context. No match does not mean safe: only the lines "
+            "of the diff were scanned. This scan is not saved: end the review with "
+            "save_security_report (once for the whole change, even when nothing was found)."
         ),
     }
 
@@ -1471,6 +1547,7 @@ def _ci_command(
     ticket: str,
     scan: str,
     branch: str = "",
+    save: bool = True,
 ) -> str:
     """Shell command that runs ``security-review-ci`` with uvx (nothing to install) and gives it
     the ticket on stdin (never as an argument: it would show in the process list).
@@ -1482,17 +1559,99 @@ def _ci_command(
         if not _SHELL_SAFE.fullmatch(value):
             raise ValueError(
                 "The URL of the Controller server or the ticket holds characters unsafe in a "
-                "shell command: review the files with scan_code instead"
+                "shell command: review the files with scan_code or scan_diff instead"
             )
     source = f"--no-index --find-links {controller_url}/api/ci-client/ " if download else ""
     version = __version__ if __version__ != "0.0.0" else "latest"
     command = (
         f"echo '{ticket}' | uvx {source}security-review-ci@{version} {scan} "
-        f"--url {controller_url} --project {project} --save --token-stdin"
+        f"--url {controller_url} --project {project} {'--save ' if save else ''}--token-stdin"
     )
     if branch:
         command += f" --branch {branch}"
     return command
+
+
+def _scan_ticket(
+    ctx: Context, project: str, branch: str, scope: Literal["all", "code", "deps"]
+) -> tuple[dict, tuple[str, bool, str, str]]:
+    """Single-use ticket of the Controller server for the scans of ``scope``, and the first
+    arguments of ``_ci_command``.
+
+    Raises:
+        ValueError: If the caller may not save reports on the project, the branch is missing or
+            unsafe in a shell, or the Controller server gives no ticket.
+    """
+    settings = get_settings()
+    allowed = _caller_write_projects(ctx)
+    if allowed is not None and project not in allowed:
+        raise ValueError(
+            f"This token cannot save reports on project {project!r}: call request_project first"
+        )
+    authorization = _caller_authorization(ctx)
+    controller_url = app_settings.mcp_scan_controller_url() if authorization else None
+    if not controller_url:
+        raise ValueError(
+            "The codebase scan needs the HTTP MCP server with the delegation of scan_code "
+            "turned on: review the files with scan_code or scan_diff instead"
+        )
+    branch = branch.strip()
+    if not branch:
+        raise ValueError("Pass the branch name (branch) for a codebase scan")
+    if branch:
+        if branch.startswith("-") or not _SHELL_SAFE.fullmatch(branch):
+            raise ValueError("The branch name holds characters unsafe in a shell command")
+    try:
+        ticket = remote_scan.request_ticket(
+            controller_url, authorization, project, settings.mcp_scan_timeout_seconds, scope
+        )
+    except remote_scan.RemoteScanError as exc:
+        raise ValueError(f"The Controller server gave no scan ticket: {exc}") from None
+    public_url = (ticket["controller_url"] or app_settings.controller_url() or "").rstrip("/")
+    if not public_url:
+        raise ValueError(
+            "The public URL of the Controller server is unknown (SECREVIEW_PUBLIC_URL): "
+            "review the files with scan_code or scan_diff instead"
+        )
+    logger.info(
+        "Scan ticket of %s given to %s", ticket["project"], _auth_state(ctx).get("auth_client")
+    )
+    return ticket, (public_url, ticket["client_download"], ticket["project"], ticket["ticket"])
+
+
+@mcp.tool(annotations=WRITE)
+@_tool_errors
+def scan_changes(
+    ctx: Context,
+    project: ProjectArg,
+    branch: Annotated[str, Field(description="Branch under review")],
+) -> dict:
+    """Get the command that scans the change under review on the Controller server: run it in a
+    shell at the root of the repository.
+
+    `security-review-ci` (run with uvx, nothing to install) sends the files changed since the
+    upstream of the branch, committed or not, and only the files around them (those they import
+    and those that import them), to follow the data from one file to another. You copy no file
+    into a tool call: prefer it to scan_code for several or large files, and before a push. When
+    the command cannot run (no shell, no uvx, no access), call scan_diff instead. Nothing is
+    saved: save_security_report is required once the change is reviewed. Needs the HTTP MCP
+    server with the delegation of scan_code turned on.
+    """
+    ticket, args = _scan_ticket(ctx, project, branch, "code")
+    scan = "scan-codebase . --changed --format text"
+    return {
+        "project": ticket["project"],
+        "expires_at": ticket["expires_at"],
+        "scan_command": _ci_command(*args, scan, branch.strip(), save=False),
+        "note": (
+            "Run the command at the root of the repository. You may add --since REF (default: the "
+            "upstream of the branch, else the default branch) and --exclude GLOB (repeatable). It "
+            "prints leads to verify in the code; exit code 1 only means that some reach the "
+            "threshold. If it cannot run, call scan_diff with the output of `git diff -W "
+            "<base>`. The ticket works once, until expires_at. This scan is not saved: end the "
+            "review with save_security_report, even when nothing was found."
+        ),
+    }
 
 
 @mcp.tool(annotations=WRITE)
@@ -1520,7 +1679,7 @@ def scan_codebase(
 
     Only for a review of the whole repository or of all its dependencies, asked for by the
     developer or by request_project (codebase_review). To review a change, before a push
-    included, call scan_code on each changed file instead.
+    included, call scan_changes, scan_diff or scan_code instead.
 
     The files go from the workstation to the Controller server through `security-review-ci`
     (run with uvx, nothing to install), with a single-use ticket valid a few minutes: one code
@@ -1530,41 +1689,8 @@ def scan_codebase(
     manifests and lockfiles itself and prints the vulnerable packages. Needs the HTTP MCP
     server with the delegation of scan_code turned on.
     """
-    settings = get_settings()
-    allowed = _caller_write_projects(ctx)
-    if allowed is not None and project not in allowed:
-        raise ValueError(
-            f"This token cannot save reports on project {project!r}: call request_project first"
-        )
-    authorization = _caller_authorization(ctx)
-    controller_url = app_settings.mcp_scan_controller_url() if authorization else None
-    if not controller_url:
-        raise ValueError(
-            "The codebase scan needs the HTTP MCP server with the delegation of scan_code "
-            "turned on: review the files with scan_code instead"
-        )
+    ticket, args = _scan_ticket(ctx, project, branch, scope)
     branch = branch.strip()
-    if not branch:
-        raise ValueError("Pass the branch name (branch) for a codebase scan")
-    if branch:
-        if branch.startswith("-") or not _SHELL_SAFE.fullmatch(branch):
-            raise ValueError("The branch name holds characters unsafe in a shell command")
-    try:
-        ticket = remote_scan.request_ticket(
-            controller_url, authorization, project, settings.mcp_scan_timeout_seconds, scope
-        )
-    except remote_scan.RemoteScanError as exc:
-        raise ValueError(f"The Controller server gave no scan ticket: {exc}") from None
-    public_url = (ticket["controller_url"] or app_settings.controller_url() or "").rstrip("/")
-    if not public_url:
-        raise ValueError(
-            "The public URL of the Controller server is unknown (SECREVIEW_PUBLIC_URL): "
-            "review the files with scan_code instead"
-        )
-    logger.info(
-        "Scan ticket of %s given to %s", ticket["project"], _auth_state(ctx).get("auth_client")
-    )
-    args = (public_url, ticket["client_download"], ticket["project"], ticket["ticket"])
     result: dict = {"project": ticket["project"], "expires_at": ticket["expires_at"]}
     if ticket["review_group"]:
         result["review_group"] = ticket["review_group"]

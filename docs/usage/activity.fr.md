@@ -100,7 +100,7 @@ autres couleurs du diagramme sont :
 | Couleur | Signification |
 |---|---|
 | Bleu | Scans envoyés par les pipelines (`security-review-ci`, revues du dépôt) |
-| Orange | Fragments envoyés par `scan_code`, et les scans de code des agents (`scan_code`, `scan_codebase`) |
+| Orange | Fragments envoyés par `scan_code`, et les scans de code des agents (`scan_code`, `scan_diff`, `scan_changes`, `scan_codebase`) |
 | Aqua | Scans de dépendances (`scan_dependencies`, scan des dépendances du dépôt) |
 | Violet | Rapports et triage (`save_security_report`, `propose_finding_status`, `propose_opengrep_rule`, `request_project`) |
 | Gris | Lectures (les autres outils, les prompts et les ressources) |

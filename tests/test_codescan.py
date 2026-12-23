@@ -185,3 +185,47 @@ async def test_codebase_review_prompt_rejects_huge_scan_results(monkeypatch):
     async with Client(mcp) as client:
         with pytest.raises(Exception, match="too large"):
             await client.get_prompt("codebase-review", {"scan_results": "x" * 11})
+
+
+def test_context_files_only_report_the_flows_of_the_changed_files(monkeypatch):
+    """scan-codebase --changed: a lead of an unchanged file is reported only when the data comes
+    from (or goes through) a changed one."""
+
+    def step(path: str, line: int, role: str) -> dict:
+        return {"path": path, "line": line, "role": role}
+
+    def scan(sources):
+        def match(line, *trace):
+            return {
+                "rule_id": "OPENGREP:secreview.python.taint-sql",
+                "title": "SQL",
+                "severity": "high",
+                "cwe": "CWE-89",
+                "line": line,
+                "excerpt": "",
+                "advice": "",
+                "analysis_evidence": {"trace": list(trace)},
+            }
+
+        crossing = match(5, step("route.py", 7, "source"), step("dao.py", 5, "sink"))
+        inside = match(9, step("dao.py", 8, "source"), step("dao.py", 9, "sink"))
+        matches = {"dao.py": [crossing, inside]}
+        return {
+            "files": [
+                {"matches": matches.get(s.path, []), "suppressed": [], "truncated": False}
+                for s in sources
+            ],
+            "engines": ["rules", "opengrep"],
+        }
+
+    monkeypatch.setattr(codescan.backend, "scan", scan)
+    files = [SourceFile("route.py", "x\n"), SourceFile("dao.py", "x\n"), SourceFile("a.py", "x\n")]
+
+    result = codescan.scan_files(files, context=["dao.py", "a.py"])
+
+    assert [entry["file"] for entry in result["files"]] == ["route.py", "dao.py"]
+    [lead] = result["files"][1]["matches"]
+    assert lead["flow"] == ["route.py:7", "dao.py:5"]
+    # The verdict and the counts are those of the change, not of its context
+    assert (result["matches_count"], result["by_severity"]["high"]) == (1, 1)
+    assert (result["files_scanned"], result["context_files"]) == (1, 2)

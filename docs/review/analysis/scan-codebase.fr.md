@@ -129,7 +129,8 @@ pour les dépendances : `scan_codebase` avec `scope` `deps`, sinon `security-rev
 ### Scan lancé par l'agent (`scan_codebase`)
 
 Cet outil est réservé à une revue de tout le dépôt ou de toutes ses dépendances. Pour relire un
-changement, y compris avant un push, l'agent appelle `scan_code` sur chaque fichier modifié.
+changement, y compris avant un push, voir
+[Scan d'un changement](#scan-dun-changement-scan_changes-scan_diff).
 
 Avec le serveur MCP HTTP et la [délégation de `scan_code`](opengrep.md#scans-de-fragments-scan_code)
 activée (`SECREVIEW_SCANCODE_DELEGATED`, ou l'interrupteur de la page
@@ -176,6 +177,48 @@ autres sous **Rapports liés** (par exemple le `scan-codebase`, le `dependency-s
 `codebase-review` d'une même revue). Le serveur ne garde un `review_group` déclaré par l'agent
 que si un ticket ou un rapport du même projet le porte ; sinon il enregistre le rapport sans
 lui, avec un avertissement.
+
+### Scan d'un changement (`scan_changes`, `scan_diff`)
+
+Pour relire un changement, l'agent ne scanne jamais tout le dépôt. Il prend l'outil le plus léger
+qui convient :
+
+| Outil | Quand | Ce qui quitte le poste | Flux de données entre fichiers |
+|---|---|---|---|
+| `scan_code` | un petit fichier | le fichier, recopié par le modèle dans l'appel | non |
+| `scan_changes` | plusieurs fichiers ou de gros fichiers, avant un push | les fichiers modifiés et ceux qui les entourent, envoyés par `security-review-ci` | oui |
+| `scan_diff` | `security-review-ci` ne peut pas s'exécuter (pas de shell, pas de `uvx`) | la sortie de `git diff`, en un seul appel | non |
+
+**`scan_changes`** a les mêmes prérequis que `scan_codebase` (serveur MCP HTTP, délégation de
+`scan_code`) et renvoie une commande à exécuter à la racine du dépôt, avec un ticket à usage
+unique. Elle lance `security-review-ci scan-codebase . --changed`, que vous pouvez aussi lancer
+vous-même avec un jeton `ci` :
+
+```bash
+security-review-ci scan-codebase . --changed                  # depuis l'upstream de la branche
+security-review-ci scan-codebase . --changed --since main     # depuis la base commune avec main
+```
+
+- Elle prend les fichiers modifiés depuis la base commune avec l'upstream de la branche (sinon la
+  branche par défaut d'`origin`, sinon `HEAD`) : fichiers commités, modifiés et nouveaux.
+- Elle lit les imports sur le poste et ajoute les fichiers les plus proches que les fichiers
+  modifiés importent ou qui les importent (deux niveaux, au plus 30 fichiers et 300 000
+  caractères, tests exclus). Ils ne servent qu'à suivre les données : une piste dans un fichier
+  non modifié n'est signalée que si les données passent par un fichier modifié. Les étapes du flux
+  sont affichées sous la piste.
+- Le résultat n'est jamais enregistré (`--save` est refusé) : ce n'est pas un snapshot du dépôt
+  pour la gate. Seul le rapport de l'agent l'est.
+- Les imports sont reconnus par leur nom en Python, TypeScript/JavaScript, Java, Kotlin, Go, C#,
+  PHP, Ruby et Rust. Un lien qu'ils ne montrent pas (injection de dépendance par une chaîne,
+  réflexion) ou au-delà des plafonds est manqué : le scan de tout le dépôt par le pipeline le
+  couvre.
+
+**`scan_diff`** prend la sortie de `git diff -W <base>` (`-W` montre les fonctions entières). Le
+serveur reconstruit les nouvelles lignes de chaque fichier, les scanne comme un fragment et donne
+les numéros de ligne du fichier ; `added` dit si une piste est sur une ligne ajoutée par le
+changement. Il fonctionne dans tous les modes, y compris local (stdio), sur au plus 50 fichiers et
+`SECREVIEW_MAX_CONTENT_CHARS` caractères. Les nouveaux fichiers pas encore ajoutés à git ne sont
+pas dans le diff : l'agent appelle `scan_code` sur eux.
 
 ### Ce que fait `codebase-review`
 

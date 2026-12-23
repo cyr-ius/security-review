@@ -289,7 +289,7 @@ async def test_instructions_require_a_review_with_tools_that_exist():
     assert required.startswith("While coding (required, even when nobody asks)")
     # A change is scanned file by file, the whole repository only on request
     assert "Never call `scan_codebase` to review a change" in required
-    assert "every use of `scan_code`, ends with `save_security_report`" in instructions
+    assert "`scan_changes` or `scan_diff`, ends with `save_security_report`" in instructions
     # Claude Code cuts the instructions after 4096 characters: the last rules would be lost
     assert len(instructions) <= 4000
     # The tools of the required review are named and served
@@ -723,6 +723,11 @@ async def test_scan_codebase_gives_commands_with_a_ticket_from_the_controller(mo
                 )
             )
         )
+        changes = json.loads(
+            text_of(
+                await client.call_tool("scan_changes", {"project": "shop-api", "branch": "main"})
+            )
+        )
 
     assert local.is_error and "delegation of scan_code" in text_of(local)
     assert running[0] == 1
@@ -747,6 +752,10 @@ async def test_scan_codebase_gives_commands_with_a_ticket_from_the_controller(mo
     assert f"{pinned} scan-deps . --url" in result["scan_deps_command"]
     assert "--branch main" in result["scan_deps_command"]
     assert "scan_code_command" not in deps and "scan-deps . " in deps["scan_deps_command"]
+    # A change is scanned with its neighbours, never saved as a scan of the codebase
+    assert sent[3][3] == "code"
+    assert "scan-codebase . --changed" in changes["scan_command"]
+    assert "--save" not in changes["scan_command"] and "scan_diff" in changes["note"]
 
 
 async def test_triage_prompt_sets_the_report_language():

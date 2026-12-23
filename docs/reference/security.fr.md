@@ -353,7 +353,7 @@
   jamais une session web ni un ticket de scan, un jeton personnel seulement sur les projets de
   `reports.write` de son utilisateur (qui en est l'auteur), et les bornes et le masquage des
   secrets de `save_security_report`.
-- **Tickets de scan** (`scan_codebase`, demande la délégation de `scan_code`) : le serveur
+- **Tickets de scan** (`scan_codebase` et `scan_changes`, demande la délégation de `scan_code`) : le serveur
   Controller n'émet un ticket qu'à un jeton `mcp` ou `admin` qui peut enregistrer des rapports
   sur le projet (`reports.write`), au plus 20 valides par jeton. Seule son empreinte SHA-256 est
   conservée ; il n'atteint que le scan du code et le scan des dépendances de son projet, **une
