@@ -124,7 +124,9 @@ refusé (`403`) avec `SECREVIEW_PERSONAL_TOKENS_ENABLED=false`, comme créer un 
 
 Seules les empreintes SHA-256 des jetons sont conservées. Un jeton de rafraîchissement déjà
 remplacé et présenté à nouveau (une copie, peut-être volée) révoque toute l'autorisation :
-l'hôte doit se reconnecter.
+l'hôte doit se reconnecter. Seule exception, pour la [portée `ide`](#editeurs-portee-ide), dont les
+fenêtres partagent une autorisation : dans les 10 secondes qui suivent un rafraîchissement, le jeton
+remplacé est refusé sans révoquer l'autorisation (il ne donne jamais de jeton).
 
 ## Éditeurs (portée `ide`)
 

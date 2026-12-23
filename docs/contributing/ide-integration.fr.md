@@ -118,6 +118,7 @@ L'enveloppe transmet au serveur, dans `initializationOptions` :
 | `minSeverity` | Sévérité minimale affichée | `low` |
 | `refreshMinutes` | Intervalle de rafraîchissement des findings | `10` |
 | `fallbackBranch` | Branches de base séparées par des virgules, dont la branche courante hérite les findings (la première qui a des rapports) | trouvée dans l'historique git parmi les branches des rapports (jeton `ci` : branche par défaut du dépôt, `git symbolic-ref refs/remotes/origin/HEAD`) |
+| `readSecret` | `true` quand l'enveloppe répond à `secreview/readSecret` (coffre partagé par ses fenêtres) | `false` |
 
 Le jeton n'est **jamais** une option LSP ni un argument de commande : l'enveloppe le passe dans
 la variable d'environnement `SECREVIEW_CI_TOKEN` au lancement du processus (voir
@@ -327,7 +328,17 @@ l'extrait dans un bloc de code, comment corriger et le lien vers sa page. Le tex
 
 **Requête du serveur `secreview/storeSecret`** (M4) : `{"name": "refreshToken", "value": "..."}`,
 ou `"value": null` pour l'effacer. L'enveloppe le garde dans son coffre et le repasse dans
-`SECREVIEW_IDE_REFRESH_TOKEN` au lancement suivant. Elle répond `null`.
+`SECREVIEW_IDE_REFRESH_TOKEN` au lancement suivant. Elle répond `null` une fois le coffre écrit.
+
+**Requête du serveur `secreview/readSecret`** : `{"name": "refreshToken"}`. L'enveloppe répond la
+valeur présente dans son coffre à cet instant, ou `null`. Envoyée seulement quand `readSecret` vaut
+`true` : toutes les fenêtres de l'éditeur partagent une autorisation, dont le rafraîchissement
+remplace les deux jetons ; le serveur lit donc le coffre avant de rafraîchir et après un refus.
+
+**Notification de l'enveloppe `secreview/secretChanged`** : `{}`, quand la valeur du coffre change
+(VS Code : `secrets.onDidChange`), quelle que soit la fenêtre. Le serveur relit le coffre et
+recharge les findings si l'utilisateur s'est connecté ou déconnecté. La valeur n'est jamais dans
+la notification.
 
 ## Changements côté serveur Controller
 
@@ -433,7 +444,8 @@ Choix faits pendant la réalisation de M4 :
 Choix faits à l'implémentation côté LSP (`ci_client/oauth.py`) :
 
 - **Secret conservé par le wrapper** : JSON compact `{"client_id":"...","refresh_token":"..."}`
-  (`value` de `storeSecret` et `SECREVIEW_IDE_REFRESH_TOKEN`), pour qu'un redémarrage se
+  (`value` de `storeSecret` et `SECREVIEW_IDE_REFRESH_TOKEN`), avec `access_token` et `expires_at`
+  (secondes epoch) quand `readSecret` vaut `true`, pour qu'un redémarrage se
   rafraîchisse sans nouvel enregistrement. Chaque connexion enregistre un nouveau client (le port
   de la boucle locale change).
 - **Connexion** : un écouteur à usage unique sur `127.0.0.1` (port éphémère, 5 minutes) prend le

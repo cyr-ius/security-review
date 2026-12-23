@@ -118,6 +118,7 @@ The wrapper passes the following to the server, in `initializationOptions`:
 | `minSeverity` | Minimum severity displayed | `low` |
 | `refreshMinutes` | Refresh interval of the findings | `10` |
 | `fallbackBranch` | Comma-separated base branches whose findings the current branch inherits (the first one with reports) | found in the git history among the branches of the reports (`ci` token: default branch of the repository, `git symbolic-ref refs/remotes/origin/HEAD`) |
+| `readSecret` | `true` when the wrapper answers `secreview/readSecret` (vault shared by its windows) | `false` |
 
 The token is **never** an LSP option or a command argument: the wrapper passes it in the
 `SECREVIEW_CI_TOKEN` environment variable when it starts the process (see
@@ -322,7 +323,16 @@ nor HTML of its own.
 
 **Server request `secreview/storeSecret`** (M4): `{"name": "refreshToken", "value": "..."}`,
 or `"value": null` to erase it. The wrapper keeps it in its vault and passes it again in
-`SECREVIEW_IDE_REFRESH_TOKEN` at the next startup. It answers `null`.
+`SECREVIEW_IDE_REFRESH_TOKEN` at the next startup. It answers `null` once the vault is written.
+
+**Server request `secreview/readSecret`**: `{"name": "refreshToken"}`. The wrapper answers the
+value now in its vault, or `null`. Sent only when `readSecret` is `true`: every window of the
+editor shares one grant, whose refresh replaces both tokens, so the server reads the vault before
+it refreshes and after a refusal.
+
+**Wrapper notification `secreview/secretChanged`**: `{}`, when the value of the vault changes
+(VS Code: `secrets.onDidChange`), whatever the window. The server reads the vault again and
+reloads the findings if the user signed in or out. The value is never in the notification.
 
 ## Changes to the Controller server
 
@@ -429,7 +439,8 @@ Choices made while implementing M4:
 Choices made while implementing the LSP side (`ci_client/oauth.py`):
 
 - **Secret kept by the wrapper**: compact JSON `{"client_id":"...","refresh_token":"..."}`
-  (`storeSecret` `value`, and `SECREVIEW_IDE_REFRESH_TOKEN`), so that a restart refreshes
+  (`storeSecret` `value`, and `SECREVIEW_IDE_REFRESH_TOKEN`), with `access_token` and `expires_at`
+  (epoch seconds) when `readSecret` is `true`, so that a restart refreshes
   without registering again. Each sign-in registers a new client (the loopback port changes).
 - **Sign-in**: a one-shot listener on `127.0.0.1` (ephemeral port, 5 minutes) takes the first
   `GET /callback`; a wrong `state` ends the sign-in. If the editor refuses `window/showDocument`,

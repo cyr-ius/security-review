@@ -35,8 +35,10 @@ security-review-ci) with a second scope, ``ide``: a client registers with ``scop
 is stored on the request and the grant, and the resource must match it.
 
 Each refresh replaces both tokens; a replaced refresh token presented again revokes the grant
-(it may have been stolen). The user sees and revokes its grants in My account; deleting the
-user deletes them.
+(it may have been stolen). The windows of an editor share one ``ide`` grant and may refresh it at
+the same moment: within IDE_REUSE_GRACE of the refresh, the replaced token is refused without
+revoking the grant, and never gives a token. The user sees and revokes its grants in My account;
+deleting the user deletes them.
 
 Every registration, decision and revocation is written to the audit log. The MCP server never
 imports this module.
@@ -96,6 +98,9 @@ CONSENT_PATH = "/ui/oauth/authorize"
 # Time to log in and approve a request, then to exchange its code
 REQUEST_TTL = timedelta(minutes=10)
 CODE_TTL = timedelta(seconds=60)
+# An ide refresh token replaced this recently is refused without revoking its grant: another
+# window of the editor has just refreshed it
+IDE_REUSE_GRACE = timedelta(seconds=10)
 # A client nobody approved within this time is deleted at the next registration
 UNAPPROVED_CLIENT_TTL = timedelta(days=1)
 # Pending requests at once (/authorize is public): beyond, a request is refused until some expire
@@ -449,7 +454,7 @@ class OAuthProvider:
         self, client: OAuthClientInformationFull, refresh_token: str
     ) -> RefreshToken | None:
         """Return the refresh token of a grant of this client, or None. A replaced refresh
-        token revokes its grant."""
+        token revokes its grant (ide scope: once IDE_REUSE_GRACE is over)."""
         return await anyio.to_thread.run_sync(self._load_refresh, client.client_id, refresh_token)
 
     def _load_refresh(self, client_id: str, token: str) -> RefreshToken | None:
@@ -466,6 +471,12 @@ class OAuthProvider:
             if grant is None or grant.client_id != client_id:
                 return None
             if not hmac.compare_digest(grant.refresh_token_hash, hashed):
+                if (
+                    grant.scope == IDE_SCOPE
+                    and grant.rotated_at is not None
+                    and utcnow() - as_utc(grant.rotated_at) < IDE_REUSE_GRACE
+                ):
+                    return None
                 logger.warning("Replaced OAuth refresh token reused: grant %s revoked", grant.id)
                 _revoke(session, grant, AuditAction.OAUTH_REFRESH_REUSED, audit.ANONYMOUS_ACTOR)
                 return None
@@ -516,6 +527,7 @@ class OAuthProvider:
                     refresh_token_hash=digest(refresh),
                     refresh_expires_at=refresh_expiry,
                     previous_refresh_hash=hashed,
+                    rotated_at=utcnow(),
                 )
             )
             if changed.rowcount != 1:

@@ -67,7 +67,8 @@
   codes sont à usage
   unique (60 secondes), seules les empreintes SHA-256 des jetons sont conservées, un
   rafraîchissement remplace les deux jetons et un jeton de rafraîchissement réutilisé révoque
-  l'autorisation. Autoriser un client exige une session web et est refusé, comme toute
+  l'autorisation (portée `ide` : seulement refusé, sans révocation, dans les 10 secondes qui
+  suivent un rafraîchissement, car les fenêtres d'un éditeur partagent l'autorisation). Autoriser un client exige une session web et est refusé, comme toute
   autorisation et tout jeton `mcp` ou `ci` personnel, avec `SECREVIEW_PERSONAL_TOKENS_ENABLED=false` ; un jeton
   agit comme un jeton `mcp` personnel de son utilisateur, sur le serveur MCP seulement, et est
   supprimé avec l'utilisateur ; une autorisation ne vaut que pour l'URL du point d'accès MCP

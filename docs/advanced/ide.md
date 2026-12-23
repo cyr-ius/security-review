@@ -17,7 +17,8 @@ with an LSP client can use it.
 
 The token is never an option or an argument. The editor gives the other settings in the
 `initializationOptions` of `initialize`: `controllerUrl`, `project`, `scanOnSave`, `minSeverity`,
-`refreshMinutes`, `fallbackBranch` (same meaning as the [settings](../getting-started/ide.md#settings)).
+`refreshMinutes`, `fallbackBranch` (same meaning as the [settings](../getting-started/ide.md#settings)),
+and `readSecret: true` when it answers `secreview/readSecret`.
 The answer carries `serverInfo` with the version of the client.
 
 ## What it offers
@@ -32,6 +33,11 @@ The answer carries `serverInfo` with the version of the client.
   of other branches left out (`hiddenFindings`), gate, authentication and last error, for the status
   bar.
 - Request `secreview/storeSecret`: the server asks the editor to keep the refresh token in its vault.
+- Request `secreview/readSecret` (with `readSecret: true`): the server asks for the secret as it is
+  now in the vault. The windows of the editor share one sign-in: the access token is then kept in
+  the vault too, and a window takes the tokens another one has renewed.
+- Notification `secreview/secretChanged`, from the editor: the vault changed (sign-in, sign-out or
+  renewal in another window); the server reads it again.
 
 ## Which findings are shown
 

@@ -552,3 +552,15 @@ def test_an_editor_logs_in_with_the_ide_scope_and_reaches_only_the_ide_routes(
     monkeypatch.setattr(get_settings(), "mcp_oauth_enabled", True)
     app_settings.sync_mcp_oauth()
     assert token_store.DatabaseTokenStore().lookup(hash_token(tokens["access_token"])) is not None
+    # Two windows of the editor refresh the shared grant at once: the late one is refused without
+    # a token nor a revocation; past the grace period, the replaced token revokes the grant
+    refresh = {"grant_type": "refresh_token", "client_id": client_id}
+    renewed = token(controller, refresh_token=tokens["refresh_token"], **refresh).json()
+    current = hash_token(renewed["access_token"])
+    late = token(controller, refresh_token=tokens["refresh_token"], **refresh)
+    assert (late.status_code, late.json()["error"]) == (400, "invalid_grant")
+    assert token_store.DatabaseTokenStore().lookup(current) is not None
+    monkeypatch.setattr(oauth_server, "IDE_REUSE_GRACE", timedelta(0))
+    late = token(controller, refresh_token=tokens["refresh_token"], **refresh)
+    assert late.status_code == 400
+    assert token_store.DatabaseTokenStore().lookup(current) is None

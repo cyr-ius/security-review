@@ -3,8 +3,14 @@
 The Controller server is the authorization server: dynamic registration of a public client,
 authorization code with PKCE ``S256`` returned to a one-shot listener on the loopback, access
 token kept in memory, refresh token with rotation kept by the editor wrapper (the language
-server hands it over through ``secreview/storeSecret``). Standard library and relative imports
-only, like the rest of the package.
+server hands it over through ``secreview/storeSecret``).
+
+The windows of an editor share the vault of the wrapper, so one grant, whose refresh replaces
+both tokens. With a wrapper that lets the server read the vault (``secreview/readSecret``), the
+access token is kept there too, and a window reads the vault before it refreshes: it takes the
+tokens another window has just obtained instead of presenting a replaced one.
+
+Standard library and relative imports only, like the rest of the package.
 
 Nothing secret is ever logged, printed or put in an error message: tokens, codes, PKCE verifier
 and the stored secret stay in variables and request bodies.
@@ -47,6 +53,10 @@ _CALLBACK_PAGE = (
 )
 # Errors a controller answers to a refresh that will never work again
 _FATAL_REFRESH_ERRORS = frozenset({"invalid_grant", "invalid_client", "unauthorized_client"})
+# After a refused refresh, times (seconds) to wait for the tokens of the window that won the race
+_RACE_WAITS = (0.0, 0.5, 1.5)
+# Bound of the remaining life read from the vault (the longest the Controller server allows)
+_MAX_SHARED_SECONDS = 86400.0
 _SAFE_ERRORS = frozenset(
     {"access_denied", "invalid_scope", "invalid_target", "invalid_request", "server_error"}
 )
@@ -300,11 +310,32 @@ def parse_secret(value: str | None) -> tuple[str, str] | None:
     return None
 
 
-def dump_secret(client_id: str, refresh_token: str) -> str:
-    """Encode the secret kept by the wrapper (compact JSON)."""
-    return json.dumps(
-        {"client_id": client_id, "refresh_token": refresh_token}, separators=(",", ":")
-    )
+def parse_access(value: str | None) -> tuple[str, float] | None:
+    """Access token shared in the stored secret and its expiry (epoch seconds), if any."""
+    if parse_secret(value) is None:
+        return None
+    data = json.loads(value or "")
+    access, expires = data.get("access_token"), data.get("expires_at")
+    if not isinstance(access, str) or not 0 < len(access) <= MAX_TOKEN_CHARS:
+        return None
+    if not isinstance(expires, (int, float)) or isinstance(expires, bool):
+        return None
+    return access, expires
+
+
+def dump_secret(
+    client_id: str, refresh_token: str, access: str | None = None, expires_at: float = 0.0
+) -> str:
+    """Encode the secret kept by the wrapper (compact JSON), with the access token when the
+    windows of the editor share it."""
+    data: dict[str, object] = {"client_id": client_id, "refresh_token": refresh_token}
+    if access:
+        data |= {"access_token": access, "expires_at": int(expires_at)}
+    return json.dumps(data, separators=(",", ":"))
+
+
+class VaultError(Exception):
+    """The wrapper did not give the secret (no answer, error)."""
 
 
 class OAuthTokenProvider(TokenProvider):
@@ -312,6 +343,8 @@ class OAuthTokenProvider(TokenProvider):
 
     ``store`` receives the secret to keep (see ``dump_secret``) after every rotation of the
     refresh token, and None when the grant is gone (sign-out, revocation, refresh refused).
+    ``read``, when the wrapper supports it, returns the secret as it is now in the vault shared
+    by the windows (None: signed out) or raises ``VaultError``.
     """
 
     def __init__(
@@ -321,19 +354,24 @@ class OAuthTokenProvider(TokenProvider):
         secret: str | None = None,
         fetch: Fetch | None = None,
         now: Callable[[], float] = time.monotonic,
+        read: Callable[[], str | None] | None = None,
+        wait: Callable[[float], None] = time.sleep,
+        clock: Callable[[], float] = time.time,
     ) -> None:
         """Create the provider; ``secret`` is the value stored by a previous session."""
         self._client = OAuthClient(controller_url, fetch)
         self._store = store
         self._now = now
+        self._read = read
+        self._wait = wait
+        self._clock = clock
+        self._refused: str | None = None  # access token the controller answered 401 to
         self._lock = threading.RLock()
         self._client_id: str | None = None
         self._refresh_token: str | None = None
         self._access: str | None = None
         self._expires_at = 0.0
-        parsed = parse_secret(secret)
-        if parsed:
-            self._client_id, self._refresh_token = parsed
+        self._adopt(secret)
 
     @property
     def signed_in(self) -> bool:
@@ -345,7 +383,10 @@ class OAuthTokenProvider(TokenProvider):
         with self._lock:
             if self._refresh_token is None:
                 return None
-            if self._access and self._now() < self._expires_at - EXPIRY_MARGIN_SECONDS:
+            if self._fresh():
+                return self._access
+            self.sync()  # another window may have renewed it, or signed out
+            if self._fresh():
                 return self._access
             self._renew()
             if self._access and self._now() < self._expires_at:
@@ -357,13 +398,45 @@ class OAuthTokenProvider(TokenProvider):
         with self._lock:
             if self._access != token:
                 return self.bearer()  # already renewed by another call
-            self._access, self._expires_at = None, 0.0
+            self._access, self._expires_at, self._refused = None, 0.0, token
             new = self.bearer()
             return new if new != token else None
 
+    def _fresh(self) -> bool:
+        """Whether the access token is held and far enough from its expiry."""
+        return bool(self._access) and self._now() < self._expires_at - EXPIRY_MARGIN_SECONDS
+
+    def sync(self) -> None:
+        """Take the tokens of the vault shared by the windows, or forget ours when another
+        window signed out. Nothing changes when the vault cannot be read."""
+        with self._lock:
+            if self._read is None:
+                return
+            try:
+                value = self._read()
+            except VaultError:
+                return
+            if value is None:
+                self._clear()
+            else:
+                self._adopt(value)
+
+    def _adopt(self, secret: str | None) -> None:
+        """Take the tokens of a stored secret (ignored when invalid)."""
+        parsed = parse_secret(secret)
+        if parsed is None:
+            return
+        if parsed != (self._client_id, self._refresh_token):
+            self._client_id, self._refresh_token = parsed
+            self._access, self._expires_at = None, 0.0
+        shared = parse_access(secret)
+        if shared and shared[0] not in (self._access, self._refused):
+            left = min(shared[1] - self._clock(), _MAX_SHARED_SECONDS)
+            self._access, self._expires_at = shared[0], self._now() + left
+
     def _renew(self) -> None:
         """Refresh the access token (the refresh token rotates). A network failure keeps the
-        grant; a refusal of the grant forgets it."""
+        grant; a refusal of the grant forgets it, unless another window has just refreshed it."""
         client_id, refresh = self._client_id, self._refresh_token
         if not client_id or not refresh:
             return
@@ -373,9 +446,23 @@ class OAuthTokenProvider(TokenProvider):
             )
         except OAuthError as exc:
             if exc.status in (400, 401) and exc.code in _FATAL_REFRESH_ERRORS:
-                self._forget()
+                if not self._renewed_elsewhere(refresh):
+                    self._forget()
             return
         self._accept(client_id, answer, refresh)
+
+    def _renewed_elsewhere(self, refused: str) -> bool:
+        """Whether the vault now holds something else than the ``refused`` refresh token: the
+        window that won the race stores its tokens right after the answer it got."""
+        if self._read is None:
+            return False
+        for delay in _RACE_WAITS:
+            if delay:
+                self._wait(delay)
+            self.sync()
+            if self._refresh_token != refused:
+                return True
+        return False
 
     def _accept(self, client_id: str, answer: dict, previous_refresh: str | None) -> None:
         """Keep the tokens of a token answer and hand the new secret over."""
@@ -386,12 +473,18 @@ class OAuthTokenProvider(TokenProvider):
         rotated = refresh != self._refresh_token
         self._refresh_token = refresh
         if rotated and refresh:
-            self._store(dump_secret(client_id, refresh))
+            shared = self._access if self._read is not None else None
+            expires_at = self._clock() + answer["expires_in"]
+            self._store(dump_secret(client_id, refresh, shared, expires_at))
+
+    def _clear(self) -> None:
+        """Drop every token."""
+        self._client_id = self._refresh_token = self._access = None
+        self._expires_at = 0.0
 
     def _forget(self) -> None:
         """Drop every token and erase the stored secret."""
-        self._client_id = self._refresh_token = self._access = None
-        self._expires_at = 0.0
+        self._clear()
         self._store(None)
 
     def sign_in(
@@ -428,6 +521,7 @@ class OAuthTokenProvider(TokenProvider):
         if not answer["refresh_token"]:
             raise OAuthError("The token answer has no refresh token")
         with self._lock:
+            self.sync()  # the current grant, to revoke it
             old_client, old_refresh = self._client_id, self._refresh_token
             self._refresh_token = None  # the new grant always hands its secret over
             self._accept(client_id, answer, None)
@@ -440,6 +534,7 @@ class OAuthTokenProvider(TokenProvider):
     def sign_out(self) -> None:
         """Revoke the grant (best effort) and forget it."""
         with self._lock:
+            self.sync()  # another window may have replaced the token to revoke
             client_id, refresh = self._client_id, self._refresh_token
             if client_id and refresh:
                 try:
