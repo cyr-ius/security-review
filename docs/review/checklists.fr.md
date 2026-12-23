@@ -18,7 +18,7 @@ premier démarrage, pour ces domaines :
 |---|---|
 | `*` | Points valables pour tous les langages : divulgation d'informations par les sorties, les journaux, les erreurs ou les réponses d'API ; secrets absents des journaux (jetons, mots de passe, URL avec identifiants) et masqués avant stockage et dans les extraits renvoyés ; contrôles qui échouent en mode fermé ; isolation entre tenants ; traçabilité des actions sensibles |
 | `python`, `java`, `go`, `csharp`, `rust`, `php`, `ruby`, `kotlin` | Pièges du langage et des frameworks |
-| `terraform` | Exposition réseau, IAM, chiffrement du stockage, secrets dans les variables et l'état, journaux d'audit |
+| `terraform` | Exposition réseau, IAM, chiffrement du stockage, secrets dans les variables et l'état, journaux d'audit, modules et providers, provisioners, restauration, plan et apply dans le pipeline |
 | `angular`, `node` | Front-end, et backend TypeScript et JavaScript |
 | `api` | Validation des jetons OAuth/OIDC, webhooks, flux métier sensibles, désynchronisation HTTP, injection CRLF, upload de fichiers, WebSocket et server-sent events, GraphQL, gRPC, files de messages |
 | `auth` | Réinitialisation du mot de passe, changement d'e-mail, MFA et ses contournements, énumération de comptes, révocation des sessions, liaison de comptes SSO, élévation de privilèges, comptes de service |

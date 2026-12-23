@@ -3597,6 +3597,34 @@ title = "Configuration exposed"
 what_to_look_for = "display_errors on in production, phpinfo() reachable, .env or composer files served by the web server, expose_php on, framework debug mode (APP_DEBUG=true) in production."
 cwe = "CWE-209"
 
+[[checklist]]
+domain = "php"
+id = "PHP-07"
+title = "Access control"
+what_to_look_for = "Laravel or Symfony routes without the auth middleware, policy, voter or #[IsGranted]; Model::find($id) without checking the owner; scripts reachable directly that skip the front controller and its checks; header('Location: ...') not followed by exit, so that the protected code still runs; WordPress AJAX or REST handlers without current_user_can or with a permission_callback that returns true."
+cwe = "CWE-862"
+
+[[checklist]]
+domain = "php"
+id = "PHP-08"
+title = "Mass assignment and input binding"
+what_to_look_for = "Eloquent models with $guarded = [] or forceFill, create($request->all()) instead of validated(); role, owner or price fields in $fillable; Symfony forms with allow_extra_fields or bound directly to entities with sensitive fields; extract() or parse_str() on request data that overwrites variables; arrays accepted where a string is expected."
+cwe = "CWE-915"
+
+[[checklist]]
+domain = "php"
+id = "PHP-09"
+title = "CSRF, redirects and mail headers"
+what_to_look_for = "State-changing forms without a CSRF token, broad exclusions of the CSRF middleware, actions performed by GET; WordPress actions without wp_verify_nonce; redirects to a request value without an allow-list; request data in the headers or additional parameters of mail()."
+cwe = "CWE-352"
+
+[[checklist]]
+domain = "php"
+id = "PHP-10"
+title = "Outgoing requests, TLS and XML"
+what_to_look_for = "cURL, Guzzle or file_get_contents on a user-supplied URL without an allow-list, or following redirects to internal addresses; CURLOPT_SSL_VERIFYPEER or verify set to false, CURLOPT_SSL_VERIFYHOST set to 0; XML parsed with LIBXML_NOENT or LIBXML_DTDLOAD on untrusted data; no timeout."
+cwe = "CWE-918"
+
 # ── Ruby / Rails ─────────────────────────────────────────────────────────────
 
 [[checklist]]
@@ -3641,6 +3669,34 @@ title = "Authorization"
 what_to_look_for = "Records loaded with Model.find(params[:id]) instead of current_user.records.find (IDOR), Pundit/CanCan checks missing on some actions (verify_authorized), admin namespaces without a before_action."
 cwe = "CWE-639"
 
+[[checklist]]
+domain = "ruby"
+id = "RB-07"
+title = "Outgoing requests and TLS"
+what_to_look_for = "Net::HTTP, Faraday, HTTParty or URI.open on a user-supplied URL without an allow-list or a check of the resolved address; redirects followed to internal addresses; OpenSSL::SSL::VERIFY_NONE or verify: false; no open and read timeout."
+cwe = "CWE-918"
+
+[[checklist]]
+domain = "ruby"
+id = "RB-08"
+title = "Cryptography, secrets and logs"
+what_to_look_for = "rand or Random for tokens instead of SecureRandom; MD5 or SHA-1 for passwords instead of has_secure_password (bcrypt) or argon2; tokens compared with == instead of ActiveSupport::SecurityUtils.secure_compare; master.key, secret_key_base or credentials committed in clear text; sensitive parameters missing from filter_parameters."
+cwe = "CWE-327"
+
+[[checklist]]
+domain = "ruby"
+id = "RB-09"
+title = "Regular expressions and validation"
+what_to_look_for = "Validations with ^ and $, which match each line, instead of \\A and \\z; nested quantifiers on user input without Regexp.timeout (ReDoS); parameters that can be an array or a hash where a string is expected; to_sym on many untrusted values; uniqueness checked by the model without a unique index in the database."
+cwe = "CWE-625"
+
+[[checklist]]
+domain = "ruby"
+id = "RB-10"
+title = "Rails configuration and mounted engines"
+what_to_look_for = "Sidekiq::Web, PgHero, Flipper, GraphiQL or other engines mounted without authentication; web-console, consider_all_requests_local or the development environment in production; force_ssl off; config.hosts cleared; Action Cable with disable_request_forgery_protection or a connection that identifies no user."
+cwe = "CWE-489"
+
 # ── Kotlin / Android ─────────────────────────────────────────────────────────
 
 [[checklist]]
@@ -3678,6 +3734,48 @@ title = "Data storage and cryptography"
 what_to_look_for = "Secrets in SharedPreferences or files instead of the Android Keystore / EncryptedSharedPreferences, MODE_WORLD_READABLE, logs with personal data, ECB or static IVs, android:allowBackup on apps holding secrets."
 cwe = "CWE-312"
 
+[[checklist]]
+domain = "kotlin"
+id = "KT-06"
+title = "Server routes (Ktor, Spring)"
+what_to_look_for = "Ktor routes declared outside authenticate { }, or authenticated without checking the role or the owner of the object; JWT validate block that accepts any payload; CORS plugin with anyHost and allowCredentials; session cookies neither signed nor encrypted (SessionTransportTransformer); Spring annotations without effect because the Kotlin class or method is final (kotlin-spring plugin missing)."
+cwe = "CWE-862"
+
+[[checklist]]
+domain = "kotlin"
+id = "KT-07"
+title = "Deserialization of untrusted data"
+what_to_look_for = "getSerializableExtra or getParcelableExtra without the expected class on intents from other applications; ObjectInputStream, or Jackson with default typing, on untrusted data; polymorphic kotlinx.serialization that accepts more types than expected; non-null properties filled with null by Gson, so that a check is skipped."
+cwe = "CWE-502"
+
+[[checklist]]
+domain = "kotlin"
+id = "KT-08"
+title = "Coroutines and shared state"
+what_to_look_for = "Mutable state shared between coroutines without Mutex or confinement; check then act on a balance, quota or one-time code across a suspension point; security context, tenant or transaction held in a ThreadLocal and lost or mixed after a dispatcher change; CancellationException or a security exception swallowed by runCatching; GlobalScope work that outlives the sign-out."
+cwe = "CWE-362"
+
+[[checklist]]
+domain = "kotlin"
+id = "KT-09"
+title = "Files shared between applications"
+what_to_look_for = "FileProvider paths that expose the root or the whole storage (root-path, path of '.'); ContentProvider openFile that builds a path from the URI without checking the canonical path; URI permissions granted wider or longer than needed; file name of another application (OpenableColumns.DISPLAY_NAME) used on disk; archives extracted without checking the entry names; sensitive files on external storage."
+cwe = "CWE-22"
+
+[[checklist]]
+domain = "kotlin"
+id = "KT-10"
+title = "Release build and embedded secrets"
+what_to_look_for = "API keys or secrets in BuildConfig, strings.xml, gradle.properties or native code: anyone can extract them from the APK; android:debuggable or WebView debugging enabled in release; debug menus, test endpoints or verbose logs shipped; signing keys or their passwords in the repository; security that relies only on obfuscation or root detection."
+cwe = "CWE-798"
+
+[[checklist]]
+domain = "kotlin"
+id = "KT-11"
+title = "Local authentication and sensitive screens"
+what_to_look_for = "BiometricPrompt result used as a simple boolean instead of unlocking a Keystore key (CryptoObject); Keystore keys without setUserAuthenticationRequired for sensitive operations; screens with secrets without FLAG_SECURE; confirmation buttons without protection against overlays (filterTouchesWhenObscured); passwords or tokens copied to the clipboard or shown in notifications."
+cwe = "CWE-287"
+
 # ── Terraform ────────────────────────────────────────────────────────────────
 
 [[checklist]]
@@ -3714,3 +3812,38 @@ id = "TF-05"
 title = "Logging and metadata"
 what_to_look_for = "Audit trails disabled or single-region, log file validation off, IMDSv1 allowed (http_tokens optional), TLS not enforced or obsolete minimum versions."
 cwe = "CWE-778"
+
+[[checklist]]
+domain = "terraform"
+id = "TF-06"
+title = "Modules and providers"
+what_to_look_for = "Modules from a registry without an exact version, or from Git without a tag or a commit (ref on a branch); providers without a version constraint; .terraform.lock.hcl not committed or without the hashes of the platforms used; modules or providers from an unknown publisher: they run with the credentials of the deployment."
+cwe = "CWE-829"
+
+[[checklist]]
+domain = "terraform"
+id = "TF-07"
+title = "Code run by Terraform"
+what_to_look_for = "local-exec or remote-exec provisioners, external data sources or user_data templates built with unquoted variables; scripts downloaded and run at start-up; secrets passed on the command line or in user_data, readable from the instance metadata; provisioner connections that do not check the host key."
+cwe = "CWE-78"
+
+[[checklist]]
+domain = "terraform"
+id = "TF-08"
+title = "Destruction and recovery"
+what_to_look_for = "Databases, buckets, keys or state storage without deletion_protection or prevent_destroy; skip_final_snapshot, force_destroy or a zero-day backup retention outside test environments; short deletion window on encryption keys; changes in the plan that replace a resource holding data; ignore_changes that hides a drift of a security setting."
+cwe = "CWE-693"
+
+[[checklist]]
+domain = "terraform"
+id = "TF-09"
+title = "Plan and apply in the pipeline"
+what_to_look_for = "Plan run with production credentials on code from an untrusted merge request (a plan already runs providers and external data sources); apply without approval, or on another plan than the reviewed one; saved plan files, which hold secrets in clear text, kept as readable artifacts; one administrator role shared by all environments; one state for production and test."
+cwe = "CWE-285"
+
+[[checklist]]
+domain = "terraform"
+id = "TF-10"
+title = "Managed clusters, functions and workloads"
+what_to_look_for = "Kubernetes API endpoint of a managed cluster open to the Internet; nodes, functions or containers with a role wider than their need, or the default service account of the cloud project; function URLs or API gateway routes with authorization NONE; registries, queues, topics or snapshots shared publicly or with any account."
+cwe = "CWE-668"

@@ -18,7 +18,7 @@ at first start, for these domains:
 |---|---|
 | `*` | Points that apply to every language: information disclosure through output, logs, errors or API responses; secrets kept out of logs (tokens, passwords, URLs with credentials) and masked before storage and in returned excerpts; checks that fail closed; tenant isolation; audit trail of sensitive actions |
 | `python`, `java`, `go`, `csharp`, `rust`, `php`, `ruby`, `kotlin` | Language and framework pitfalls |
-| `terraform` | Network exposure, IAM, storage encryption, secrets in variables and state, audit logging |
+| `terraform` | Network exposure, IAM, storage encryption, secrets in variables and state, audit logging, modules and providers, provisioners, recovery, plan and apply in the pipeline |
 | `angular`, `node` | Front end, and TypeScript and JavaScript back end |
 | `api` | Validation of OAuth/OIDC tokens, webhooks, sensitive business flows, HTTP desync, CRLF injection, file upload, WebSocket and server-sent events, GraphQL, gRPC, message queues |
 | `auth` | Password reset, e-mail change, MFA and its bypasses, account enumeration, session revocation, SSO account linking, privilege escalation, service accounts |
