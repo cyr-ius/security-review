@@ -84,7 +84,9 @@ enregistrée ou `null`, `env`, `env_set` : la variable est définie et prioritai
 un secret défini vaut `***`), `PUT` modifie les champs envoyés (`null` supprime la valeur
 enregistrée, un champ absent est inchangé, un champ dont la variable est définie est refusé
 avec `422`) et
-`POST /api/v1/oidc/settings/test` teste le fournisseur sans rien enregistrer :
+`POST /api/v1/oidc/settings/test` teste le fournisseur sans rien enregistrer. `PUT` et le test
+sont réservés à un [administrateur](../usage/access-control.md#permissions-protegees) (`403`
+sinon) :
 
 ```bash
 curl -X PUT https://secreview.example.com/api/v1/oidc/settings \

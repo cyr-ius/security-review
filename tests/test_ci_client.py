@@ -724,6 +724,56 @@ def test_scan_of_a_modified_tree_is_no_snapshot_of_head(
     assert found == {"commit": commit, "report_id": exact_id, "excludes": ["tests"]}
 
 
+def test_dependency_scan_of_a_modified_tree_is_no_snapshot(
+    controller, ci_token, tmp_path, monkeypatch, capsys
+):
+    """scan-deps marks a modified manifest too, given by name or found in its directory; an
+    untracked file given by name (a generated SBOM) does not make the scan inexact."""
+    git(tmp_path, "init", "-q", "-b", "main")
+    manifest = tmp_path / "requirements.txt"
+    manifest.write_text("requests==2.32.0\n", encoding="utf-8")
+    git(tmp_path, "add", "requirements.txt")
+    identity = ["-c", "user.name=T", "-c", "user.email=t@example.invalid"]
+    git(tmp_path, *identity, "commit", "-qm", "init")
+    commit = ci_client._git_output(tmp_path, "rev-parse", "HEAD").strip()
+    generated = tmp_path / "requirements-generated.txt"
+
+    def scan(target: Path) -> None:
+        argv = ["scan-deps", str(target), "--project", "shop-api", "--save"]
+        argv += ["--branch", "main", "--commit", commit]
+        assert run(controller, monkeypatch, argv, ci_token) in (0, 1)
+
+    scan(tmp_path)
+    generated.write_text("requests==2.32.0\n", encoding="utf-8")
+    scan(generated)
+    assert "not exact" not in capsys.readouterr().err
+    scan(tmp_path)
+    generated.unlink()
+    manifest.write_text("requests==2.0.0\n", encoding="utf-8")
+    scan(manifest)
+    assert capsys.readouterr().err.count("report marked not exact") == 2
+
+    with session_scope() as session:
+        rows = session.exec(
+            select(SecurityReport)
+            .where(SecurityReport.review_type == ReviewType.DEPENDENCY_SCAN)
+            .order_by(SecurityReport.id)
+        ).all()
+        assert [json.loads(row.scan_summary)["exact"] for row in rows] == [True, True, False, False]
+        exact_id = rows[1].id
+    found = controller.post(
+        "/api/v1/ci/gate/new-code/base",
+        headers={"Authorization": f"Bearer {ci_token}"},
+        json={
+            "project": "shop-api",
+            "base_branch": "main",
+            "candidates": [commit],
+            "scans": ["deps"],
+        },
+    ).json()
+    assert found["report_id"] == exact_id
+
+
 @pytest.mark.parametrize(
     ("base_excludes", "matches"),
     [(None, True), (["./tests/"], True), ([], False)],

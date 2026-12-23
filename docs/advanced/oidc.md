@@ -82,7 +82,9 @@ Through the API (`/api/v1/oidc/settings`, `users.manage` permission): `GET` desc
 `value` or `null`, `env`, `env_set`: the variable is set and takes precedence, `effective`; a
 set secret reads `***`), `PUT` changes the sent fields (`null` deletes the stored value, a
 missing field is unchanged, a field whose variable is set is refused with `422`) and
-`POST /api/v1/oidc/settings/test` tests the provider without storing anything:
+`POST /api/v1/oidc/settings/test` tests the provider without storing anything. `PUT` and the
+test are reserved for an [administrator](../usage/access-control.md#protected-permissions) (`403`
+otherwise):
 
 ```bash
 curl -X PUT https://secreview.example.com/api/v1/oidc/settings \

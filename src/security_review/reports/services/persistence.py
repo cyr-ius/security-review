@@ -366,7 +366,7 @@ def save_report(
         files_reviewed: Files the agent declares it read (at most MAX_FILES_REVIEWED). With a
             review group whose code scan is saved, the files with leads that it neither read
             nor cited in a finding are stored as ``unreviewed_leads``.
-        snapshot_exact: For a code scan, whether the client checked that the scanned tree is
+        snapshot_exact: For a scan, whether the client checked that the scanned tree is
             exactly ``commit_sha`` (None: not checked); stored in the scan summary, read by the
             diff-aware gate.
         scan_excludes: For a code scan, the exclusion globs the client was given (None: not

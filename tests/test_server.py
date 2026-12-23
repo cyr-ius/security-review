@@ -206,6 +206,8 @@ async def test_whole_repository_prompts_send_the_files_with_the_pipeline_client(
     assert "`git branch --show-current`" not in text
     assert "`git rev-parse HEAD`" in text
     assert "--branch" in text and "--commit" in text
+    # The diff-aware gate compares saved scans only
+    assert f"{command} . --project <name> --save" in text
     # A scan of a modified tree is no snapshot of HEAD: --commit only on a clean tree
     assert "only when the working tree is clean (`git status --porcelain`" in text
 

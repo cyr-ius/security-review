@@ -65,6 +65,10 @@ class ScanRequest(BaseModel):
     # Username of the developer, declared by the client (not authenticated); the user of a
     # personal token is the author instead
     author: str | None = Field(default=None, max_length=MAX_AUTHOR_CHARS)
+    # The scanned tree is exactly commit_sha: a clean git tree whose HEAD is that commit (None:
+    # not checked, as an older client or a scan without git). The diff-aware gate ignores a
+    # report marked false
+    exact: bool | None = None
 
 
 class CodeScanRequest(ScanRequest):
@@ -79,10 +83,6 @@ class CodeScanRequest(ScanRequest):
     # Files skipped by an exclusion glob, and files of an unsupported type (counted only)
     excluded: int = Field(default=0, ge=0)
     unsupported: int = Field(default=0, ge=0)
-    # The scanned tree is exactly commit_sha: a clean git tree whose HEAD is that commit (None:
-    # not checked, as an older client or a scan without git). The diff-aware gate ignores a
-    # report marked false
-    exact: bool | None = None
     # Exclusion globs given to the client (None: not sent by an older client); the diff-aware
     # gate does not compare two snapshots scanned with different exclusions
     excludes: list[Annotated[str, Field(max_length=MAX_SCAN_PATH_CHARS)]] | None = Field(

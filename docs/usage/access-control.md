@@ -86,7 +86,8 @@ holds every permission of the whole Controller server (the built-in `admin` role
 - create, change or delete a role that holds one of them;
 - give or take away such a role, to an account or in an
   [OIDC mapping](sso.md#oidc-mappings);
-- change the [OIDC settings](sso.md), which decide who gets which role;
+- change the [OIDC settings](sso.md), which decide who gets which role, or test them: the
+  Controller server then contacts the address given;
 - change, delete or reset the password of an account that holds one of them;
 - let a deleted OIDC account be created again, since the groups of the identity provider may give
   it one of them.

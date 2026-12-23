@@ -304,6 +304,7 @@ def _dependency_scan(
             author=owner or request.author,
             submitted_by=client,
             review_group=group,
+            exact=request.exact,
         )
     verdict = _verdict([f for r in results for f in depscan.to_findings(r)], request)
     slim = [{k: v for k, v in r.items() if k not in ("components", "inventory")} for r in results]

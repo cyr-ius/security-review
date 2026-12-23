@@ -567,10 +567,17 @@ def _git_output(root: Path, *args: str) -> str | None:
     return completed.stdout.decode("utf-8", errors="replace")
 
 
-def snapshot_inexact_reason(root: Path, commit: str) -> str | None:
-    """Why the tree of ``root`` is not exactly ``commit`` (None: it is): HEAD must be that
-    commit and the tree clean (no modified, staged nor untracked file under ``root``). Only
-    such a scan is a snapshot of the commit for the diff-aware gate."""
+def snapshot_inexact_reason(target: Path, commit: str) -> str | None:
+    """Why ``target`` is not exactly ``commit`` (None: it is): HEAD must be that commit and the
+    tree clean (no modified, staged nor untracked file under a directory). Only such a scan is
+    a snapshot of the commit for the diff-aware gate.
+
+    A file given by the operator only has to be unmodified: an untracked one (an SBOM the
+    pipeline generated from the commit) is accepted."""
+    if target.is_dir():
+        root, pathspec, untracked = target, ".", "normal"
+    else:
+        root, pathspec, untracked = target.parent, f":(literal){target.name}", "no"
     head = _git_output(root, "rev-parse", "--verify", "--quiet", "HEAD")
     wanted = _git_output(
         root, "rev-parse", "--verify", "--quiet", "--end-of-options", f"{commit}^{{commit}}"
@@ -579,7 +586,9 @@ def snapshot_inexact_reason(root: Path, commit: str) -> str | None:
         return f"git cannot resolve HEAD or the commit {commit[:12]}"
     if head.strip() != wanted.strip():
         return f"HEAD {head.strip()[:12]} is not the commit {commit[:12]}"
-    status = _git_output(root, "status", "--porcelain", "--untracked-files=normal", "--", ".")
+    status = _git_output(
+        root, "status", "--porcelain", f"--untracked-files={untracked}", "--", pathspec
+    )
     if status is None:
         return "git status failed"
     if status.strip():
@@ -2118,7 +2127,7 @@ def _base_payload(args: argparse.Namespace, scan: str, tree: Path) -> dict | Non
     ]
     if not targets:
         return None
-    return _deps_payload(args, read_dependency_files([str(t) for t in targets], args.exclude))
+    return _deps_payload(args, [str(target) for target in targets])
 
 
 def _scan_base(args: argparse.Namespace, send: Callable[[str, dict], bytes], scan: str) -> None:
@@ -2187,23 +2196,28 @@ def _scan_base(args: argparse.Namespace, send: Callable[[str, dict], bytes], sca
         args.skip_if_saved = False
 
 
+def _exact_mark(args: argparse.Namespace, targets: Sequence[Path]) -> dict[str, bool]:
+    """Mark whether a saved scan of ``targets`` is a snapshot of ``--commit``: a modified tree
+    saved under the SHA of HEAD would make the diff-aware gate compare the wrong content."""
+    reasons = (snapshot_inexact_reason(target, args.commit) for target in targets)
+    reason = next((reason for reason in reasons if reason), None)
+    if reason:
+        print(
+            _clean(
+                f"note: report marked not exact ({reason}): the diff-aware gate will not "
+                f"use it as the scan of {args.commit[:12]}"
+            ),
+            file=sys.stderr,
+        )
+    return {"exact": reason is None}
+
+
 def _code_payload(args: argparse.Namespace) -> dict:
     """Read the files of ``scan-codebase`` and build its request."""
     sources = collect_sources(args.path, args.exclude, args.max_file_bytes, not args.no_git)
     snapshot: dict[str, object] = {}
     if args.save and args.commit and sources["listing"] == "git":
-        # Mark whether the report is a snapshot of the commit: a modified tree saved under the
-        # SHA of HEAD would make the diff-aware gate compare the wrong code
-        reason = snapshot_inexact_reason(Path(args.path), args.commit)
-        snapshot["exact"] = reason is None
-        if reason:
-            print(
-                _clean(
-                    f"note: report marked not exact ({reason}): the diff-aware gate will not "
-                    f"use it as the scan of {args.commit[:12]}"
-                ),
-                file=sys.stderr,
-            )
+        snapshot |= _exact_mark(args, [Path(args.path)])
     if args.save and len(args.exclude) <= MAX_RECORDED_EXCLUDES:
         # Beyond the bound of the controller, the globs are not recorded (as an older client)
         snapshot["excludes"] = args.exclude
@@ -2267,9 +2281,25 @@ def _scan_code(args: argparse.Namespace, send: Callable[[str, dict], bytes]) -> 
     return code
 
 
-def _deps_payload(args: argparse.Namespace, files: list[dict]) -> dict:
-    """Build the request of ``scan-deps``."""
-    return _report_fields(args) | {"files": files, "require_database": args.require_database}
+def _deps_payload(args: argparse.Namespace, targets: list[str]) -> dict:
+    """Read the dependency files of ``scan-deps`` and build its request."""
+    files = read_dependency_files(targets, args.exclude, not args.no_git)
+    snapshot: dict[str, bool] = {}
+    if args.save and args.commit and not args.no_git:
+        # As for the code, a target outside a git repository is not checked
+        paths = [Path(target) for target in targets]
+        in_git = [
+            path
+            for path in paths
+            if _git_output(path if path.is_dir() else path.parent, "rev-parse", "--git-dir")
+        ]
+        if in_git:
+            snapshot = _exact_mark(args, in_git)
+    return (
+        _report_fields(args)
+        | snapshot
+        | {"files": files, "require_database": args.require_database}
+    )
 
 
 def _scan_deps(args: argparse.Namespace, send: Callable[[str, dict], bytes]) -> int:
@@ -2279,8 +2309,7 @@ def _scan_deps(args: argparse.Namespace, send: Callable[[str, dict], bytes]) -> 
     if found:
         _print_skipped(args, found)
         return EXIT_PASSED
-    files = read_dependency_files(args.files, args.exclude, not args.no_git)
-    result = _json(send("scan/deps", _deps_payload(args, files)), "scan/deps")
+    result = _json(send("scan/deps", _deps_payload(args, args.files)), "scan/deps")
     if not isinstance(result.get("blocked"), bool) or not isinstance(result.get("files"), list):
         raise ValueError("Unexpected answer of scan/deps: no 'blocked' or 'files' field")
     warn_unchecked(result["files"])

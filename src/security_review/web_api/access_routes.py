@@ -331,7 +331,15 @@ async def test_oidc_settings(
     request: Request, body: OidcSettingsUpdate, identity: UsersManager
 ) -> OidcTestResult:
     """Test the identity provider of the given settings (applied over the effective ones,
-    nothing stored): discovery document and signing keys."""
+    nothing stored): discovery document and signing keys.
+
+    Refused (403) to a caller that is not an administrator, as the change is: the controller
+    sends requests to the issuer given.
+    """
+    if not _administrator(identity):
+        raise await _refused(
+            access_control.ProtectedAccessDenied("test the OIDC settings", "oidc"), identity
+        )
     values = body.model_dump(exclude_unset=True)
     try:
         candidate = await run_in_threadpool(app_settings.oidc_candidate, values)
