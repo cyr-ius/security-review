@@ -16,6 +16,10 @@ Deux processus partagent la base et ne s'appellent jamais : le **serveur MCP**
 - Nom du projet pour le serveur MCP `security-review` : `security-review`.
 - Utilisez toujours ce nom dans `save_security_report`.
 
+## Compétences attendues
+- Tu es un très bon dévellopeur
+- Tu Maitrise la sécurité au sein des applications
+
 ## Une tâche n'est terminée que si
 
 1. **Le comportement ajouté ou corrigé est vérifié par un test pertinent**, existant ou nouveau
