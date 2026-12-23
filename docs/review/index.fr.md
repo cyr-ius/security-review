@@ -141,9 +141,10 @@ Son contenu et un exemple complet : [Le fichier AGENTS.md](../getting-started/ag
 | Moment | Contrôle | Déclenché par |
 |---|---|---|
 | Avant de coder | Normes (`development-standards`, `get_development_standards`) | Le développeur ou l'agent |
-| Revue d'un changement | Règles (`scan_code`) + checklists du langage + `*` et `company` | Le développeur (prompt) ou l'agent (outils) |
+| Pendant le code : revue d'un changement | Règles (`scan_code` sur chaque fichier modifié) + checklists du langage + `*` et `company`, puis un rapport | Le développeur (prompt) ou l'agent (outils) |
+| Avant un push | Revue approfondie de tout le diff à pousser (flux entre fichiers, appelants, autorisations), puis un rapport sur le commit poussé | L'agent, quand il pousse ou prépare le push |
 | Revue d'une API ou d'une configuration | Règles + checklist `api`, ou `config` et `cicd` | Le développeur (prompt) |
 | Revue des dépendances | Base de vulnérabilités OSV (`scan_dependencies`) + checklist `dependencies` | Le développeur (prompt) ou l'agent (outil) |
-| Revue du dépôt complet | Résultats de `security-review-ci scan-codebase` + toutes les checklists utiles | Le développeur (prompt) |
+| Revue du dépôt complet | Résultats de `security-review-ci scan-codebase` + toutes les checklists utiles | Le développeur (prompt), ou l'agent quand elle est [demandée dans le projet](../usage/projects.md#revue-complete-du-code) |
 | Pipeline CI | Règles sur tout le dépôt (`scan-codebase`), dépendances (`scan-deps`), [gate](gate.md) | Le pipeline, sans agent |
 | Après la revue | Triage, acceptation d'un risque | Une personne, dans l'interface web |

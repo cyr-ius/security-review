@@ -73,8 +73,10 @@ première règle demande une revue de sécurité de toute modification de code, 
 de dépendances avant que l'agent dise la tâche terminée, même sans demande et quel que soit le
 dépôt : projet nommé d'après le dépôt, `scan_code` sur chaque fichier modifié, les checklists de
 leurs langages, `scan_dependencies` sur les manifestes modifiés, puis `save_security_report` une
-seule fois avec la branche et le commit. Les instructions du dépôt (`AGENTS.md`) peuvent ajouter
-des étapes, jamais la supprimer. Les autres règles indiquent quel prompt lance une revue,
+seule fois avec la branche et le commit, même si rien n'a été trouvé. Avant un push, elles
+demandent une revue approfondie de tout le diff à pousser, et elles réservent `scan_codebase` à
+une revue de tout le dépôt. Les instructions du dépôt (`AGENTS.md`) peuvent ajouter
+des étapes, jamais supprimer la revue. Les autres règles indiquent quel prompt lance une revue,
 `request_project` avant de relire, et `propose_finding_status` qui ne change jamais un statut.
 L'hôte décide de montrer les instructions, et le modèle peut encore les ignorer : seul le
 [gate](../../review/gate.md) du pipeline rend la revue obligatoire.

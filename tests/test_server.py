@@ -286,7 +286,12 @@ async def test_instructions_require_a_review_with_tools_that_exist():
         tools = {t.name for t in (await client.list_tools()).tools}
     # First rule, sent at connection whatever the repository: the review needs no AGENTS.md
     required = instructions.split("\n- ")[1]
-    assert required.startswith("Required, even when nobody asks")
+    assert required.startswith("While coding (required, even when nobody asks)")
+    # A change is scanned file by file, the whole repository only on request
+    assert "Never call `scan_codebase` to review a change" in required
+    assert "every use of `scan_code`, ends with `save_security_report`" in instructions
+    # Claude Code cuts the instructions after 4096 characters: the last rules would be lost
+    assert len(instructions) <= 4000
     # The tools of the required review are named and served
     named = set(re.findall(r"`([a-z]+(?:_[a-z]+)+)`", required))
     assert {"request_project", "scan_code", "save_security_report"} <= named <= tools

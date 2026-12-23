@@ -138,9 +138,10 @@ Its content and a full example: [The AGENTS.md file](../getting-started/agents-m
 | Moment | Check | Started by |
 |---|---|---|
 | Before coding | Standards (`development-standards`, `get_development_standards`) | The developer or the agent |
-| Review of a change | Rules (`scan_code`) + checklists of the language + `*` and `company` | The developer (prompt) or the agent (tools) |
+| While coding: review of a change | Rules (`scan_code` on each changed file) + checklists of the language + `*` and `company`, then a report | The developer (prompt) or the agent (tools) |
+| Before a push | In-depth review of the whole diff to push (flows across files, callers, authorization), then a report on the pushed commit | The agent, when it pushes or prepares the push |
 | Review of an API or a configuration | Rules + `api` checklist, or `config` and `cicd` | The developer (prompt) |
 | Review of the dependencies | OSV vulnerability database (`scan_dependencies`) + `dependencies` checklist | The developer (prompt) or the agent (tool) |
-| Review of the whole repository | Results of `security-review-ci scan-codebase` + every useful checklist | The developer (prompt) |
+| Review of the whole repository | Results of `security-review-ci scan-codebase` + every useful checklist | The developer (prompt), or the agent when [asked in the project](../usage/projects.md#full-codebase-review) |
 | CI pipeline | Rules on the whole repository (`scan-codebase`), dependencies (`scan-deps`), [gate](gate.md) | The pipeline, without an agent |
 | After the review | Triage, risk acceptance | A person, in the web interface |

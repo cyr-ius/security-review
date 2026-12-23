@@ -128,6 +128,9 @@ pour les dépendances : `scan_codebase` avec `scope` `deps`, sinon `security-rev
 
 ### Scan lancé par l'agent (`scan_codebase`)
 
+Cet outil est réservé à une revue de tout le dépôt ou de toutes ses dépendances. Pour relire un
+changement, y compris avant un push, l'agent appelle `scan_code` sur chaque fichier modifié.
+
 Avec le serveur MCP HTTP et la [délégation de `scan_code`](opengrep.md#scans-de-fragments-scan_code)
 activée (`SECREVIEW_SCANCODE_DELEGATED`, ou l'interrupteur de la page
 [**Activité**](../../usage/activity.md), qui couvre les deux outils), l'agent fait scanner tout le dépôt par le serveur Controller **sans lire les fichiers**,

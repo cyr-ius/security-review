@@ -72,8 +72,10 @@ rule asks for a security review of every change of code, configuration or depend
 the agent says the task is done, even when nobody asks and whatever the repository: project named
 after the repository, `scan_code` on each changed file, the checklists of their languages,
 `scan_dependencies` on the changed manifests, then `save_security_report` once with the branch and
-the commit. The instructions of the repository (`AGENTS.md`) can add steps, never skip it. The
-other rules give which prompt starts a review, `request_project` before reviewing, and
+the commit, even when nothing was found. Before a push, they ask for an in-depth review of the
+whole diff to push, and they keep `scan_codebase` for a review of the whole repository. The
+instructions of the repository (`AGENTS.md`) can add steps, never skip the review. The other
+rules give which prompt starts a review, `request_project` before reviewing, and
 `propose_finding_status` that never changes a status. The host decides whether it shows the
 instructions, and the model can still skip them: only the [gate](../../review/gate.md) of the
 pipeline makes the review mandatory.

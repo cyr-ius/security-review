@@ -40,7 +40,8 @@ modifie.
 - Ne recopiez pas les normes ici : le serveur les fournit à jour.
 
 ## Avant de déclarer une tâche terminée
-1. Appelez `scan_code` sur chaque fichier modifié. Vérifiez chaque piste dans le code.
+1. Appelez `scan_code` sur chaque fichier modifié, jamais `scan_codebase` pour un changement.
+   Vérifiez chaque piste dans le code.
 2. Appelez `list_checklists`, puis `get_review_checklist` pour :
    - le langage de chaque fichier modifié et `*` ;
    - `api` si des routes ou des endpoints changent ;
@@ -48,12 +49,22 @@ modifie.
    - `cicd` si un pipeline CI/CD change.
 3. Si un manifeste, un lockfile ou un SBOM change, appelez `scan_dependencies` sur chacun
    et parcourez la checklist `dependencies`.
-4. Appelez `save_security_report` une seule fois : projet `<nom-du-projet>`,
+4. Terminez toujours par `save_security_report`, une seule fois pour tous les fichiers, même si
+   `scan_code` n'a rien trouvé : projet `<nom-du-projet>`,
    `review_type` `security-review`, branche et commit, `checklist_results` et `scan_rules` remplis.
 5. Corrigez les findings de la sévérité donnée par `get_review_checklist` ou `scan_code`
    (`fix_min_severity`) ; si aucune n'est donnée, les `critical` et `high`. Proposez-les
    ensuite comme `fixed`.
 6. Ne changez jamais un statut. Utilisez `propose_finding_status` avec un motif.
+
+## Avant un push
+- Relisez en profondeur tout le diff à pousser, tous ses commits ensemble : flux de données
+  entre fichiers, appelants du code modifié, autorisations, checklists. Enregistrez le rapport
+  sur le commit à pousser.
+- Ne sautez cette revue que si un rapport enregistré couvre déjà tout ce diff en profondeur sur
+  ce commit.
+- N'appelez `scan_codebase` que pour une revue de tout le dépôt, demandée par le développeur ou
+  par `request_project`.
 
 Si le serveur `security-review` ne répond pas, dites-le. Ne prétendez pas avoir fait la revue.
 

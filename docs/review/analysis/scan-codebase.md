@@ -124,6 +124,9 @@ for the dependencies: `scan_codebase` with `scope` `deps`, else `security-review
 
 ### Scan started by the agent (`scan_codebase`)
 
+This tool is only for a review of the whole repository or of all its dependencies. To review a
+change, before a push included, the agent calls `scan_code` on each changed file.
+
 With the HTTP MCP server and the [delegation of `scan_code`](opengrep.md#fragment-scans-scan_code)
 turned on (`SECREVIEW_SCANCODE_DELEGATED`, or the switch of the
 [**Activity**](../../usage/activity.md) page, which covers both tools), the agent scans the whole repository on the Controller server **without reading the
