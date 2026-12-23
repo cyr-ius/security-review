@@ -727,7 +727,8 @@ class OAuthGrant(SQLModel, table=True):
     """Tokens of an OAuth client approved by a web user (SHA-256 digests only).
 
     They act as a personal ``mcp`` token of the user. Each refresh replaces both tokens;
-    ``previous_refresh_hash`` keeps the replaced refresh token, whose reuse revokes the grant.
+    ``previous_refresh_hash`` keeps the replaced refresh token, whose reuse revokes the grant
+    (``ide`` scope: only once ``rotated_at`` is older than oauth_server.IDE_REUSE_GRACE).
     """
 
     id: str = Field(primary_key=True, max_length=64)
@@ -738,6 +739,8 @@ class OAuthGrant(SQLModel, table=True):
     refresh_token_hash: str = Field(unique=True, index=True, max_length=64)
     refresh_expires_at: datetime = Field(index=True)
     previous_refresh_hash: str | None = Field(default=None, index=True, max_length=64)
+    # When the refresh token was last replaced (None: never)
+    rotated_at: datetime | None = Field(default=None)
     resource: str | None = Field(default=None, max_length=500)
     # Scope of its tokens: ``mcp`` (personal mcp identity) or ``ide`` (ide role)
     scope: str = Field(default="mcp", max_length=20)

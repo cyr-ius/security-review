@@ -53,7 +53,7 @@ exists exactly when the change was committed.
 | `oauth.client_registered` | An MCP client registers itself for the [OAuth login](mcp-oauth.md) (actor `anonymous`, client name) |
 | `oauth.grant_approved` / `oauth.grant_denied` | A web user approves or denies an MCP client on the **Connect an MCP client** page |
 | `oauth.grant_revoked` | An OAuth grant is revoked: in **My account**, on the **MCP clients** page (one or all), by the client (`/revoke`), or with its user |
-| `oauth.refresh_reused` | A refresh token already replaced is presented again: the grant is revoked |
+| `oauth.refresh_reused` | A refresh token already replaced is presented again: the grant is revoked (`ide` scope: not recorded in the 10 seconds after the refresh) |
 | `mcp_oauth.changed` | The [OAuth login](mcp-oauth.md) is turned on or off, or its MCP endpoint changed, in the web interface |
 | `opengrep_rule.proposed` | An agent proposes an OpenGrep rule with `propose_opengrep_rule` (never installed by it), or replaces its pending proposal (`replaced`) |
 | `scan_engine.enrolled` / `scan_engine.revoked` / `scan_engine.left` / `scan_engine.expired` | A [scan engine](architecture/scan-engine.md#administration) enrolls with the shared secret (the actor is `engine:<name>`), is revoked by an administrator, leaves the Controller server when it stops (actor `engine:<name>`), or is deleted after `SECREVIEW_SCAN_ENGINE_RETENTION_DAYS` without being seen (actor `system`) |

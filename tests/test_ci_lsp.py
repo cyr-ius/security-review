@@ -935,3 +935,43 @@ def test_unknown_project_is_reported_with_the_name_used(tmp_path):
     status = session.sent("secreview/status")[-1]
     assert "Project 'shop' not found" in status["error"]
     assert "project option" in status["error"] and status["gate"] is None
+
+
+class Vault(io.BytesIO):
+    """Output of the server that plays an editor whose windows share one vault."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.value: str | None = None
+        self.session: Session | None = None
+
+    def write(self, data) -> int:
+        written = super().write(data)
+        message = json.loads(data.split(b"\r\n\r\n", 1)[1])
+        method = message.get("method")
+        if method == "secreview/storeSecret":
+            self.value = message["params"]["value"]
+        if method in ("secreview/storeSecret", "secreview/readSecret"):
+            result = self.value if method == "secreview/readSecret" else None
+            self.session.server._dispatch({"id": message["id"], "result": result})
+        return written
+
+
+def test_a_window_follows_the_sign_in_of_another_window(tmp_path):
+    """``secretChanged`` makes a signed-out window use the sign-in found in the shared vault,
+    then follow the sign-out; the secret never leaves the vault requests."""
+    out = Vault()
+    session = out.session = Session(
+        tmp_path, oauth_controller([]), {}, options={"readSecret": True}, token=None, out=out
+    )
+    session.start()
+    assert session.sent("secreview/status")[-1]["authenticated"] is False
+    out.value = json.dumps({"client_id": "cid", "refresh_token": REFRESH})
+    session.send("secreview/secretChanged", {})
+    assert session.sent("secreview/status")[-1]["authenticated"] is True
+    assert json.loads(out.value)["access_token"] == "sr_a2"
+    holders = [m for m in parse(out.getvalue()) if "sr_a2" in json.dumps(m)]
+    assert {m.get("method") for m in holders} == {"secreview/storeSecret"}
+    out.value = None
+    session.send("secreview/secretChanged", {})
+    assert session.sent("secreview/status")[-1]["authenticated"] is False

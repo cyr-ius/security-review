@@ -17,7 +17,8 @@ par `window/logMessage` et stderr). Il lit son environnement au démarrage :
 
 Le jeton n'est jamais une option ni un argument. L'éditeur donne les autres réglages dans les
 `initializationOptions` de `initialize` : `controllerUrl`, `project`, `scanOnSave`, `minSeverity`,
-`refreshMinutes`, `fallbackBranch` (même sens que les [réglages](../getting-started/ide.md#reglages)).
+`refreshMinutes`, `fallbackBranch` (même sens que les [réglages](../getting-started/ide.md#reglages)),
+et `readSecret: true` quand il répond à `secreview/readSecret`.
 La réponse porte `serverInfo` avec la version du client.
 
 ## Ce qu'il offre
@@ -35,6 +36,12 @@ La réponse porte `serverInfo` avec la version du client.
   authentification et dernière erreur, pour la barre d'état.
 - Requête `secreview/storeSecret` : le serveur demande à l'éditeur de garder le jeton de
   rafraîchissement dans son coffre.
+- Requête `secreview/readSecret` (avec `readSecret: true`) : le serveur demande le secret tel qu'il
+  est à cet instant dans le coffre. Les fenêtres de l'éditeur partagent une seule connexion : le
+  jeton d'accès est alors gardé lui aussi dans le coffre, et une fenêtre reprend les jetons qu'une
+  autre a renouvelés.
+- Notification `secreview/secretChanged`, envoyée par l'éditeur : le coffre a changé (connexion,
+  déconnexion ou renouvellement dans une autre fenêtre) ; le serveur le relit.
 
 ## Findings affichés
 

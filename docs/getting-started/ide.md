@@ -167,6 +167,12 @@ review once per session. It is read with the OAuth sign-in only.
   keeps it in `SecretStorage`, IntelliJ in its password safe. **Security Review: Clear token**
   removes it.
 
+The sign-in belongs to the editor, not to the project: VS Code keeps it on your computer and shares
+it between its windows, dev containers included; IntelliJ shares it between its open projects. With
+an extension, a plugin or a `security-review-ci` that does not yet share the renewed tokens
+(VS Code extension 1.0.1, IntelliJ plugin 0.9.0 and older), several windows or projects open at once
+sign each other out: use a personal `ci` token (**Clear token**, then **Set token**).
+
 ## What you see
 
 - **Status bar**: `secreview: 12 ✓` (open findings, gate passed) or `secreview: 12 ✗` (gate

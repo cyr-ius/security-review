@@ -44,7 +44,7 @@ from . import (
     repository_name,
     urllib_fetch,
 )
-from .oauth import OAuthError, OAuthTokenProvider, TokenProvider
+from .oauth import OAuthError, OAuthTokenProvider, TokenProvider, VaultError, parse_secret
 
 # Bound of one incoming message (the content of a file is at most a few MiB)
 MAX_MESSAGE_BYTES = 16 * 1024 * 1024
@@ -78,6 +78,8 @@ _COMMIT = re.compile(r"[0-9a-fA-F]{7,64}")
 _BRANCH_NAME = re.compile(r"[\w][\w./+@-]*")
 SIGN_IN_REQUEST = "secreview-signin-open"
 SECRET_NAME = "refreshToken"
+# Longest wait for the answer of the editor to a request on its vault
+VAULT_TIMEOUT_SECONDS = 10.0
 IDE_SECRET_VARIABLE = "SECREVIEW_IDE_REFRESH_TOKEN"
 
 COMMANDS = (
@@ -322,7 +324,11 @@ class LspServer:
         self._env = dict(os.environ) if environ is None else environ
         self._ci_tokens = tokens or EnvTokenProvider(self._env)
         self._oauth: OAuthTokenProvider | None = None  # the ``ide`` OAuth sign-in, when active
+        # The editor lets the server read its vault, shared by its windows (``readSecret``)
+        self._vault_readable = False
         self._secret_requests = 0
+        # Requests on the vault waiting for their answer: event, then the answer
+        self._vault_answers: dict[str, tuple[threading.Event, list[dict]]] = {}
         self._signing_in = False
         self._sign_in_url = ""
         self._timer = timer
@@ -444,7 +450,13 @@ class LspServer:
             self._notification(method, params)
 
     def _response(self, message: dict) -> None:
-        """A client that refuses ``window/showDocument`` gets the sign-in URL as a message."""
+        """Hand over the answer of a request on the vault; a client that refuses
+        ``window/showDocument`` gets the sign-in URL as a message."""
+        request_id = message.get("id")
+        if isinstance(request_id, str) and (waiting := self._vault_answers.get(request_id)):
+            waiting[1].append(message)
+            waiting[0].set()
+            return
         if message.get("id") != SIGN_IN_REQUEST:
             return
         result = message.get("result")
@@ -525,6 +537,8 @@ class LspServer:
                 for c in changes
             ):
                 self._spawn(self.refresh)
+        elif method == "secreview/secretChanged":
+            self._spawn(self._secret_changed)
 
     # ── Initialization ──────────────────────────────────────────────────────
 
@@ -540,6 +554,7 @@ class LspServer:
         self._controller_url = (
             url.strip() if isinstance(url, str) and url.strip() else self._env.get(URL_VARIABLE, "")
         )
+        self._vault_readable = options.get("readSecret") is True
         self._oauth = self._restore_oauth()
         severity = options.get("minSeverity")
         self._min_severity = severity if severity in SEVERITIES else "low"
@@ -951,6 +966,8 @@ class LspServer:
 
     def _use_ide(self) -> bool:
         """Whether the ``ide`` OAuth token is available (else the ``ci`` token is used)."""
+        if self._oauth is None or not self._oauth.signed_in:
+            self._join_sign_in()
         return self._oauth is not None and self._oauth.bearer() is not None
 
     def _base_branch(
@@ -1777,25 +1794,95 @@ class LspServer:
         if not secret.strip() or not self._controller_url:
             return None
         try:
-            return OAuthTokenProvider(
-                self._controller_url, self._store_secret, secret, self._fetch, self._now
-            )
+            return self._oauth_provider(secret)
         except ValueError:
             return None  # invalid controller URL: reported by the first request
 
+    def _oauth_provider(self, secret: str | None) -> OAuthTokenProvider:
+        """Provider of the ``ide`` tokens, over the vault of the editor."""
+        return OAuthTokenProvider(
+            self._controller_url,
+            self._store_secret,
+            secret,
+            self._fetch,
+            self._now,
+            self._read_secret if self._vault_readable else None,
+        )
+
+    def _join_sign_in(self) -> None:
+        """Use the sign-in made in another window of the editor, if any."""
+        if not self._vault_readable or not self._controller_url:
+            return
+        try:
+            secret = self._read_secret()
+            if parse_secret(secret):
+                self._oauth = self._oauth_provider(secret)
+        except VaultError, ValueError:
+            return
+
+    def _secret_changed(self) -> None:
+        """``secreview/secretChanged``: a window of the editor signed in or out, or renewed the
+        tokens. Read the vault, and the findings again when the sign-in state changed."""
+        if not self._vault_readable:
+            return
+        provider = self._oauth
+        before = provider is not None and provider.signed_in
+        if provider is not None and before:
+            provider.sync()
+        else:
+            self._join_sign_in()
+        if before != (self._oauth is not None and self._oauth.signed_in):
+            self.refresh()
+
     def _store_secret(self, value: str | None) -> None:
         """Ask the wrapper to keep (or erase, with None) the secret of the sign-in. The secret
-        goes in the request only: it is never logged."""
+        goes in the request only: it is never logged. When the vault is shared, wait until it is
+        written, so that a later read never gives the previous value."""
+        try:
+            self._ask_vault(
+                "secreview/storeSecret",
+                {"name": SECRET_NAME, "value": value},
+                wait=self._vault_readable,
+            )
+        except VaultError as exc:
+            self._log(f"The sign-in may not be kept: {exc}", 2)
+
+    def _read_secret(self) -> str | None:
+        """Secret of the sign-in now in the vault of the editor, None when signed out.
+
+        Raises:
+            VaultError: The editor did not answer, or not with a secret.
+        """
+        value = self._ask_vault("secreview/readSecret", {"name": SECRET_NAME}, wait=True)
+        if value is not None and not isinstance(value, str):
+            raise VaultError("unexpected answer of the editor")
+        return value or None
+
+    def _ask_vault(self, method: str, params: dict, wait: bool) -> object:
+        """Send a request on the vault to the editor and, with ``wait``, return its result.
+        Never called by the reader loop, which receives the answer.
+
+        Raises:
+            VaultError: The editor refused or did not answer in time (never with a secret).
+        """
+        done = threading.Event()
+        answers: list[dict] = []
         with self._lock:
             self._secret_requests += 1
             request_id = f"secreview-secret-{self._secret_requests}"
-        self._send(
-            {
-                "id": request_id,
-                "method": "secreview/storeSecret",
-                "params": {"name": SECRET_NAME, "value": value},
-            }
-        )
+            if wait:
+                self._vault_answers[request_id] = (done, answers)
+        self._send({"id": request_id, "method": method, "params": params})
+        if not wait:
+            return None
+        try:
+            if not done.wait(VAULT_TIMEOUT_SECONDS):
+                raise VaultError("the editor did not answer")
+        finally:
+            self._vault_answers.pop(request_id, None)
+        if "result" not in answers[0]:
+            raise VaultError("the editor refused the request")
+        return answers[0]["result"]
 
     def _open_sign_in(self, url: str) -> None:
         """Show the authorization URL in the browser of the user."""
@@ -1819,9 +1906,7 @@ class LspServer:
             provider = self._oauth
             if provider is None:
                 try:
-                    provider = OAuthTokenProvider(
-                        self._controller_url, self._store_secret, None, self._fetch, self._now
-                    )
+                    provider = self._oauth_provider(None)
                 except ValueError as exc:
                     self._show(f"Sign-in impossible: {exc}", 1)
                     return

@@ -196,15 +196,7 @@
               [class.is-invalid]="branchForm.branch().dirty() && branchForm.branch().invalid()"
               [formField]="branchForm.branch"
             />
-            <button
-              type="submit"
-              class="btn btn-sm btn-outline-primary"
-              [disabled]="savingBranch()"
-            >
-              <i class="bi bi-pin-angle" aria-hidden="true"></i>
-              {{ 'project.defaultBranchPin' | t }}
-            </button>
-            @if (current.default_branch_pinned) {
+            @if (branchPinned()) {
               <button
                 type="button"
                 class="btn btn-sm btn-outline-secondary"
@@ -212,6 +204,15 @@
                 (click)="saveBranch(null)"
               >
                 {{ 'project.defaultBranchUnpin' | t }}
+              </button>
+            } @else {
+              <button
+                type="submit"
+                class="btn btn-sm btn-outline-primary"
+                [disabled]="savingBranch()"
+              >
+                <i class="bi bi-pin-angle" aria-hidden="true"></i>
+                {{ 'project.defaultBranchPin' | t }}
               </button>
             }
             @if (savingBranch()) {

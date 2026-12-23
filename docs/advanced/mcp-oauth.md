@@ -120,7 +120,9 @@ Approving a client needs a web session (a Bearer token never approves a client),
 | Refresh token | `SECREVIEW_MCP_OAUTH_REFRESH_DAYS` (30 days) | each refresh issues a new pair and extends it; when `SECREVIEW_TOKEN_MAX_DAYS` is set, the whole grant ends that many days after the approval, and the client logs in again |
 
 Only the SHA-256 digests of the tokens are stored. A refresh token already replaced and
-presented again (a copy, maybe stolen) revokes the whole grant: the host must log in again.
+presented again (a copy, maybe stolen) revokes the whole grant: the host must log in again. Only exception, for the
+[`ide` scope](#editors-ide-scope), whose windows share one grant: in the 10 seconds after a refresh,
+the replaced token is refused without revoking the grant (it never gives a token).
 
 ## Editors (`ide` scope)
 

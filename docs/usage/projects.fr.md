@@ -166,7 +166,8 @@ là, toute branche compte.
 La carte **Revue complète du code** affiche la branche et indique si l'agent l'a signalée ou si une
 personne l'a fixée. Avec `findings.triage` sur le projet, depuis une session de l'interface web
 uniquement, vous pouvez fixer une autre branche, que l'agent ne modifie alors plus, ou la libérer :
-la branche est gardée jusqu'à ce que l'agent en signale une autre.
+la branche est gardée jusqu'à ce que l'agent en signale une autre. Une branche fixée est en lecture
+seule : libérez-la d'abord pour en fixer une autre.
 
 ## Points d'attention
 

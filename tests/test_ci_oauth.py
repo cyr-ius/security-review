@@ -85,3 +85,48 @@ def test_refresh_rotates_secret_and_forgets_a_revoked_grant():
     assert provider.bearer() is None
     assert stored[-1] is None and not provider.signed_in
     assert provider.bearer() is None and len(seen) == 2
+
+
+def test_windows_sharing_a_vault_never_present_a_replaced_refresh_token():
+    """Two windows on one grant: the second takes the tokens of the first; when both refresh at
+    once, the refused one waits for the tokens of the other instead of erasing the vault."""
+    clock = Clock()
+    vault: list = [json.dumps({"client_id": "cid", "refresh_token": "r1"})]
+    state = {"n": 1}
+    presented: list = []
+
+    def fetch(method, url, headers, body):
+        refresh = parse_qs(body.decode())["refresh_token"][0]
+        presented.append(refresh)
+        if refresh != f"r{state['n']}":
+            return 400, "application/json", b'{"error": "invalid_grant"}', None
+        state["n"] += 1
+        answer = {
+            "access_token": f"a{state['n']}",
+            "refresh_token": f"r{state['n']}",
+            "expires_in": 3600,
+        }
+        return 200, "application/json", json.dumps(answer).encode(), None
+
+    def window(read=lambda: vault[-1], wait=lambda delay: None):
+        return oauth.OAuthTokenProvider(
+            URL, vault.append, vault[-1], fetch, clock, read, wait, lambda: 1e9 + clock.now
+        )
+
+    first, second = window(), window()
+    assert first.bearer() == "a2" and second.bearer() == "a2"
+    # A refresh in one window invalidates the access token of the other, which takes the new one
+    assert first.rejected("a2") == "a3" and second.rejected("a2") == "a3"
+    assert presented == ["r1", "r2"]
+    # Race: the vault still holds the old tokens when the late window reads it, until it waits
+    before = vault[-1]
+    late = window(lambda: before if not waited else vault[-1], lambda delay: waited.append(delay))
+    waited: list = []
+    clock.now = 3600
+    assert first.bearer() == "a4"
+    assert late.bearer() == "a4" and waited
+    assert None not in vault
+    # A sign-out in one window signs the other out
+    vault.append(None)
+    clock.now = 7200
+    assert second.bearer() is None and not second.signed_in

@@ -158,7 +158,7 @@ branch meets the request; until then, any branch counts.
 The **Full codebase review** card shows the branch and whether the agent reported it or a person
 pinned it. With `findings.triage` on the project, from a session of the web interface only, you can
 pin another branch, which the agent then never changes, or unpin it: the branch is kept until the
-agent reports another one.
+agent reports another one. A pinned branch is read-only: unpin it first to pin another one.
 
 ## Points to watch
 
