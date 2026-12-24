@@ -198,6 +198,7 @@
     <app-table-controls
       idPrefix="users"
       [search]="tableSearch()"
+      [searchPlaceholder]="'users.search' | t"
       [multiFilters]="tableFilters()"
       (searchChange)="tableSearch.set($event)"
       (multiFilterChange)="onUserTableFilter($event)"
@@ -357,6 +358,7 @@
     <app-table-controls
       idPrefix="revoked-users"
       [search]="revokedSearch()"
+      [searchPlaceholder]="'users.revokedSearch' | t"
       [multiFilters]="revokedFilters()"
       (searchChange)="revokedSearch.set($event)"
       (multiFilterChange)="onRevokedFilter($event)"

@@ -9,14 +9,9 @@
   gap: 0.5rem;
 }
 
-/* No gap before the search when the page projects nothing */
+/* No gap before the filters when the page projects nothing */
 .lead-content:empty {
   display: none;
-}
-
-.search {
-  width: 20rem;
-  max-width: 100%;
 }
 
 .filter {
@@ -26,16 +21,6 @@
 }
 
 /* On the line of the tabs: the fields give up some width, a long label is truncated */
-.compact .search {
-  width: 15rem;
-}
-
-@media (min-width: 2300px) {
-  .compact .search {
-    width: 22rem;
-  }
-}
-
 .compact .filter {
   min-width: 0;
   max-width: 9.25rem;

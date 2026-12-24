@@ -23,11 +23,19 @@ Une page manque ? Vous n'avez pas sa permission : demandez-la à un administrate
   **Référentiel** (règles, checklists, normes, base OSV) et **Administration**. Vous ne voyez que les
   pages permis par vos permissions. **Findings** affiche le nombre de findings ouverts dans les
   projets que vous lisez et, avec un sablier, les acceptations de risque expirées ou bientôt expirées.
-- Le **champ de recherche** au milieu de la barre du haut (Ctrl+K, ⌘K sur Mac) cherche dans les
-  findings et les rapports de vos projets, et propose les projets dont le nom contient le texte
-  (ouvrir le projet, ses findings ou ses rapports). Pendant la saisie, la liste affiche les
-  premiers findings ouverts (5) et les derniers rapports (3) trouvés, avec le nombre de findings
-  correspondants ; Entrée ouvre la première suggestion :
+- Le **champ de recherche** au milieu de la barre du haut est le seul, et s'adapte à la page. Sur une
+  page qui a une liste (findings, rapports, règles, projets, utilisateurs...), Ctrl+K (⌘K sur Mac)
+  cherche dans cette page : le texte filtre la liste. La loupe au-dessus de la liste mène aussi au
+  champ, et se colore tant qu'un texte filtre la liste ; sur une page à plusieurs listes, chaque loupe cherche
+  dans la sienne. Ctrl+Maj+K (⌘⇧K) cherche sur tout le site ; si
+  votre navigateur garde ce raccourci pour lui, appuyez une seconde fois sur Ctrl+K ou cliquez sur
+  **Page** dans le champ, qui affiche alors **Tout le site**. Le champ revient à la page quand vous
+  le quittez. Sur une page sans liste, il cherche toujours sur tout le site.
+
+    La recherche sur tout le site porte sur les findings et les rapports de vos projets, et propose
+    les projets dont le nom contient le texte (ouvrir le projet, ses findings ou ses rapports).
+    Pendant la saisie, la liste affiche les premiers findings ouverts (5) et les derniers rapports
+    (3) trouvés, avec le nombre de findings correspondants ; Entrée ouvre la première suggestion :
 
     | Saisie | Pour |
     |---|---|

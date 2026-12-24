@@ -253,10 +253,11 @@
       @if (advisories.error()) {
         <div class="alert alert-danger" role="alert">{{ 'settings.historyError' | t }}</div>
       } @else if ((advisories.value()?.updates ?? []).length) {
-        <!-- The next automatic update at the left end of the line of the search -->
+        <!-- The next automatic update at the left end of the line of the filters -->
         <app-table-controls
           idPrefix="advisory-history"
           [search]="historySearch()"
+          [searchPlaceholder]="'settings.historySearch' | t"
           [multiFilters]="historyFilters()"
           (searchChange)="historySearch.set($event)"
           (multiFilterChange)="onHistoryFilter($event)"

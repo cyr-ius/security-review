@@ -51,10 +51,12 @@ est ouvert sur le poste local et le port 4200 est redirigé automatiquement.
   coquille de l'application est `layout/`.
 - **Templates** : liaisons de l'hôte dans `host: {}` (pas de `@HostListener`) ; un message qui
   explique pourquoi un champ est invalide lui est relié par `aria-describedby`.
-- **Tableaux** : `app-table-controls` porte la recherche et les filtres, sur une ligne au-dessus du
-  tableau, alignés à droite : le contenu qu'il encadre (compteur), le petit champ de recherche, puis
-  les filtres ; un élément marqué `control`, filtre géré par la page elle-même, suit la recherche,
-  et un élément marqué `heading`, comme le titre de la liste, se place à gauche de la ligne. Chaque filtre est à choix multiples
+- **Tableaux** : `app-table-controls` porte les filtres, sur une ligne au-dessus du tableau, alignés
+  à droite : le contenu qu'il encadre (compteur), une loupe, puis les filtres. Il n'a pas de
+  champ de recherche : la loupe mène à celui de la barre du haut, auquel il relie son `search` tant qu'il est affiché
+  (`PageSearchService`), une page n'en ajoute donc jamais ; quand une page affiche plusieurs listes,
+  la loupe choisit celle où chercher : donnez à chacune un `searchPlaceholder` qui la nomme. Un élément marqué `control`, filtre géré par la page
+  elle-même, précède les filtres, et un élément marqué `heading`, comme le titre de la liste, se place à gauche de la ligne. Chaque filtre est à choix multiples
   (`TableControlMultiFilter`, rien de coché : pas de filtre), avec un bouton tout / rien
   sélectionner dans son menu, et un champ de recherche au-delà de 5 options ; `knownValues` et `matchesFilter` gardent ses
   valeurs et testent une ligne. Pas d'en-tête de carte pour le compteur, ni d'autre ligne de

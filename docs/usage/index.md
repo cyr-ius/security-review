@@ -22,11 +22,19 @@ A page is missing? You do not hold its permission: ask an administrator (see
   checklists, standards, OSV database) and **Administration**. You only see the pages your
   permissions allow. **Findings** shows the number of open findings in the projects you read and,
   with an hourglass, the risk acceptances expired or about to expire.
-- The **search field** in the middle of the top bar (Ctrl+K, ⌘K on a Mac) searches the
-  findings and the reports in your projects, and offers the projects whose name contains the
-  text (open the project, its findings or its reports). While you type, the list shows the first
-  open findings (5) and the latest reports (3) found, with the number of matching findings;
-  Enter opens the first suggestion:
+- The **search field** in the middle of the top bar is the only one, and adapts to the page. On a
+  page with a list (findings, reports, rules, projects, users...), Ctrl+K (⌘K on a Mac) searches
+  this page: the text filters the list. The magnifier above the list leads to the field too, and is
+  highlighted while a text filters the list; on a page with several lists, each magnifier searches its
+  own. Ctrl+Shift+K (⌘⇧K) searches the whole site; if your browser
+  keeps this shortcut for itself, press Ctrl+K a second time or click **Page** in the field, which
+  then shows **Whole site**. The field goes back to the page when you leave it. On a page without a
+  list, it always searches the whole site.
+
+    The search of the whole site looks in the findings and the reports in your projects, and offers
+    the projects whose name contains the text (open the project, its findings or its reports). While
+    you type, the list shows the first open findings (5) and the latest reports (3) found, with the
+    number of matching findings; Enter opens the first suggestion:
 
     | Type | To |
     |---|---|
