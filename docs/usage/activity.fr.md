@@ -1,8 +1,8 @@
 # Activité
 
 La page **Activité** (permission `settings.manage`) montre ce qui tourne en ce moment et se
-recharge toutes les 2 secondes tant qu'elle est visible. Elle a trois sections : le diagramme
-d'activité, la délégation des scans de code et les moteurs de scan, après une alerte quand aucun
+recharge toutes les 2 secondes tant qu'elle est visible. Elle a quatre sections : le diagramme
+d'activité, la délégation des scans de code, les scans lancés par les agents et les moteurs de scan, après une alerte quand aucun
 moteur de scan n'est en ligne.
 
 ![Diagramme d'activité : agents, pipelines, serveurs MCP, serveurs Controller et moteurs de scan](../assets/screenshots/activity-diagram.png)
@@ -121,6 +121,27 @@ permet à `scan_codebase` de lui demander un
 [ticket de scan](../review/analysis/scan-codebase.md#scan-lance-par-lagent-scan_codebase).
 Il est verrouillé tant que `SECREVIEW_SCANCODE_DELEGATED` est définie, et exige une adresse du
 serveur Controller connue.
+
+## Scans lancés par les agents
+
+Deux réglages choisissent les scans que le serveur MCP propose aux agents :
+
+- **Les agents peuvent exécuter security-review-ci sur les postes** (activé par défaut) :
+  désactivez-le quand les postes ne peuvent pas l'exécuter. `scan_changes` et `scan_codebase` sont
+  retirés, et les agents scannent un changement avec `scan_code` ou `scan_diff`
+  ([ce qui change](../review/analysis/scan-codebase.md#postes-sans-security-review-ci)) ;
+- **Plus grand fichier scanné avec scan_code (lignes)** (300 par défaut) : taille du seul fichier
+  modifié qu'un agent scanne avec `scan_code`
+  ([scan d'un changement](../review/analysis/scan-codebase.md#scan-dun-changement-scan_changes-scan_diff)).
+
+Un changement s'applique sans redémarrage, à la prochaine connexion, au prochain prompt ou appel
+d'outil. Un agent déjà connecté garde ses instructions et sa liste d'outils jusqu'à ce qu'il se
+reconnecte ; un outil retiré répond alors par une erreur qui le renvoie vers `scan_diff`. Chaque
+changement est enregistré dans le [journal d'audit](audit-metrics.md) (`agent_scans.changed`).
+
+`SECREVIEW_AGENT_CI_CLIENT_ENABLED` et `SECREVIEW_SCAN_CODE_MAX_LINES` l'emportent sur la page.
+Définissez-les sur les deux serveurs : définies sur le seul serveur MCP, elles s'appliquent mais la
+page ne le montre pas.
 
 ## Moteurs de scan
 

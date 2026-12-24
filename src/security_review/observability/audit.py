@@ -99,6 +99,9 @@ class AuditAction(StrEnum):
     # Fallback of the scan engines (refuse or local) changed on the Activity page (see
     # app_settings.set_scan_engine_fallback)
     SCAN_ENGINE_FALLBACK_CHANGED = "scan_engine_fallback.changed"
+    # Scans offered to the agents by the MCP server changed on the Activity page (see
+    # app_settings.set_agent_scans)
+    AGENT_SCANS_CHANGED = "agent_scans.changed"
     # OSV download of the controller turned on or off, or its interval changed, in the web
     # interface (see app_settings.set_osv_download)
     OSV_DOWNLOAD_CHANGED = "osv_download.changed"

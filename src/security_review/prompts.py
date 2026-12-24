@@ -3,7 +3,8 @@
 import re
 from fnmatch import translate
 
-from .config import FIX_SEVERITIES, get_settings
+from . import app_settings
+from .config import FIX_SEVERITIES
 from .deps.dependencies import SUPPORTED_FILES
 from .rules import scanner
 from .rules.registry import ALWAYS_INCLUDED_DOMAINS, render_checklist_markdown
@@ -160,7 +161,7 @@ output of `git diff -W <upstream or default branch>` (and `scan_code` on the new
 does not track yet). `scan_changes` also follows the data from one file to another: when a \
 lead has a `data flow` line, read every file it names. In any case, read the callers of the \
 changed code and what it calls."""
-# Without security-review-ci on the workstations (SECREVIEW_AGENT_CI_CLIENT_ENABLED=false)
+# Without security-review-ci on the workstations (app_settings.agent_scans)
 _SCAN_WORKSPACE_STEP_NO_CLIENT = """\
 Get quick leads with the lightest scan that fits: {scan_code}`scan_diff` with the output of \
 `git diff -W <upstream or default branch>` (and `scan_code` on the new files git does not track \
@@ -182,16 +183,17 @@ def scan_code_choice(max_lines: int, hint: str = "") -> str:
 def _method(review_type: str, code: str, config: bool) -> str:
     """Return the review method, telling which ``review_type`` to save the report with and how to
     scan the ``code`` of the prompt (a diff, code, or none: the workspace)."""
+    ci_client, max_lines = app_settings.agent_scans()
     if _DIFF_RE.search(code):
         step = _SCAN_DIFF_STEP
     elif code.strip():
         step = _SCAN_CODE_STEP
-    elif get_settings().agent_ci_client_enabled:
+    elif ci_client:
         step = _SCAN_WORKSPACE_STEP
     else:
         step = _SCAN_WORKSPACE_STEP_NO_CLIENT
     hint = _CONFIG_SCAN_HINT if config else ""
-    choice = scan_code_choice(get_settings().scan_code_max_lines, hint)
+    choice = scan_code_choice(max_lines, hint)
     step = step.replace(
         "{scan_code}", f"{choice}; for several files or a larger one, " * bool(choice)
     )
@@ -496,7 +498,7 @@ def build_dependency_review_prompt(
     scope = ecosystem.strip() or (
         "PyPI, npm, Maven, Go, crates.io, NuGet, Packagist, RubyGems, Pub and Hex"
     )
-    client = get_settings().agent_ci_client_enabled
+    client, _ = app_settings.agent_scans()
     sections = [
         f"You are a senior application security engineer reviewing the **dependencies** ({scope}) "
         "of a project: known vulnerabilities and supply-chain hygiene.",
@@ -623,7 +625,7 @@ def build_codebase_review_prompt(
     langs = _words(languages)
     checklists = _checklists([*_language_domains(languages), "api", "config", "cicd"])
     results = scan_results.strip()
-    client = get_settings().agent_ci_client_enabled
+    client, _ = app_settings.agent_scans()
     scope = f" ({', '.join(langs)})" if langs else ""
     sections = [
         "You are a senior application security engineer performing a security review of a "

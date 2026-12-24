@@ -89,6 +89,31 @@ def test_controller_url_set_on_the_controller_is_copied_for_the_mcp_server(monke
     ]
 
 
+def test_agent_scans_are_stored_audited_and_yield_to_their_variables(monkeypatch):
+    assert app_settings.agent_scans(make_settings()) == (True, 300)
+    app_settings.set_agent_scans({"ci_client_enabled": False}, "user:alice", make_settings())
+    app_settings.set_agent_scans({"scan_code_max_lines": 0}, "user:alice", make_settings())
+    app_settings.set_agent_scans({"scan_code_max_lines": 0}, "user:alice", make_settings())
+    assert app_settings.agent_scans(make_settings()) == (False, 0)
+    for value in (-1, app_settings.MAX_SCAN_CODE_LINES + 1, True):
+        with pytest.raises(ValueError, match="not valid"):
+            app_settings.set_agent_scans({"scan_code_max_lines": value}, "a", make_settings())
+
+    monkeypatch.setenv("SECREVIEW_AGENT_CI_CLIENT_ENABLED", "true")
+    assert app_settings.agent_scans(make_settings()) == (True, 0)
+    with pytest.raises(ValueError, match="SECREVIEW_AGENT_CI_CLIENT_ENABLED is set"):
+        app_settings.set_agent_scans({"ci_client_enabled": False}, "a", make_settings())
+    # The stored value a variable hides can still be removed
+    app_settings.set_agent_scans({"ci_client_enabled": None}, "user:alice", make_settings())
+    # A repeated change is not audited
+    events = audit.list_events(action="agent_scans.changed")["events"]
+    assert [e["details"] for e in events] == [
+        {"ci_client_enabled": None},
+        {"scan_code_max_lines": 0},
+        {"ci_client_enabled": False},
+    ]
+
+
 def test_scan_delegation_needs_the_controller_url_and_is_audited():
     with pytest.raises(ValueError, match="public URL of the controller"):
         app_settings.set_mcp_scan_delegation(True, "user:alice")

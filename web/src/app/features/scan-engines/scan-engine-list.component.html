@@ -92,6 +92,67 @@
       </div>
     </section>
   }
+  @if (settings.value()?.agent_scans; as scans) {
+    <section class="card card-body mb-3" aria-labelledby="agent-scans-title">
+      <h2 id="agent-scans-title" class="h6">
+        <i class="bi bi-robot me-2" aria-hidden="true"></i>{{ 'scanEngines.agentScansTitle' | t }}
+      </h2>
+      <div class="form-check form-switch mb-3">
+        <input
+          id="agent-ci-client"
+          class="form-check-input"
+          type="checkbox"
+          role="switch"
+          aria-describedby="agent-ci-client-help"
+          [checked]="scans.ci_client_enabled.effective"
+          [disabled]="busy() || scans.ci_client_enabled.env_set"
+          (change)="setCiClient($event)"
+        />
+        <label class="form-check-label" for="agent-ci-client">{{
+          'scanEngines.agentScansClient' | t
+        }}</label>
+        <div id="agent-ci-client-help" class="form-text">
+          {{ 'scanEngines.agentScansClientHelp' | t }}
+          @if (scans.ci_client_enabled.env_set) {
+            {{
+              'scanEngines.fallbackLocked' | t: { variable: 'SECREVIEW_AGENT_CI_CLIENT_ENABLED' }
+            }}
+          }
+        </div>
+      </div>
+      <form (submit)="saveLines($event)" novalidate>
+        <label class="form-label small mb-1" for="scan-code-lines">{{
+          'scanEngines.agentScansLines' | t
+        }}</label>
+        <div class="d-flex flex-wrap gap-2">
+          <div>
+            <input
+              id="scan-code-lines"
+              class="form-control form-control-sm"
+              type="number"
+              step="1"
+              aria-describedby="scan-code-lines-help"
+              [formField]="linesForm.lines"
+            />
+          </div>
+          <button
+            type="submit"
+            class="btn btn-sm btn-primary"
+            [disabled]="busy() || scans.scan_code_max_lines.env_set"
+          >
+            <i class="bi bi-check-lg" aria-hidden="true"></i>
+            {{ 'common.save' | t }}
+          </button>
+        </div>
+        <div id="scan-code-lines-help" class="form-text">
+          {{ 'scanEngines.agentScansLinesHelp' | t }}
+          @if (scans.scan_code_max_lines.env_set) {
+            {{ 'scanEngines.fallbackLocked' | t: { variable: 'SECREVIEW_SCAN_CODE_MAX_LINES' } }}
+          }
+        </div>
+      </form>
+    </section>
+  }
   <section class="card card-body" aria-labelledby="scan-engines-list-title">
     <h2 id="scan-engines-list-title" class="h6">
       <i class="bi bi-cpu me-2" aria-hidden="true"></i>{{ 'scanEngines.title' | t }}

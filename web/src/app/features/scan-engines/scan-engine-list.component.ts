@@ -1,6 +1,7 @@
 import { DatePipe } from '@angular/common';
-import { Component, DestroyRef, inject, signal } from '@angular/core';
+import { Component, DestroyRef, inject, linkedSignal, signal } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
+import { FormField, disabled, form, max, min, required } from '@angular/forms/signals';
 import { RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { I18nService, Message, msg } from '../../core/i18n/i18n.service';
@@ -14,12 +15,16 @@ import { scanEngineOutage } from '../../shared/utils/scan-engine-outage';
 import { describeError } from '../settings/settings-page';
 import { ScanEngineFlowComponent } from './scan-engine-flow/scan-engine-flow.component';
 
+/** Most lines accepted by the server (app_settings.MAX_SCAN_CODE_LINES). */
+const MAX_SCAN_CODE_LINES = 100_000;
+
 /** Frequent refresh keeps short-running scans visible in the activity diagram. */
 const REFRESH_MS = 2_000;
 
 /**
  * Activity page (settings.manage): the activity diagram of the agents, pipelines, MCP and
- * Controller servers and scan engines, then the engines enrolled with the shared secret, with
+ * Controller servers and scan engines, the delegation of the code scans and the scans offered to
+ * the agents, then the engines enrolled with the shared secret, with
  * their version, address and last activity, each one revocable (its access token stops working).
  * It links to the audit log, out of the menu for its users. The page reloads itself while it is
  * visible.
@@ -28,6 +33,7 @@ const REFRESH_MS = 2_000;
   selector: 'app-scan-engine-list',
   imports: [
     DatePipe,
+    FormField,
     HelpLinkComponent,
     RefreshButtonComponent,
     RouterLink,
@@ -59,8 +65,23 @@ export class ScanEngineListComponent {
   /** The Audit log button: the page is out of the menu for those who can open this one. */
   readonly canReadAudit = inject(AuthService).can('audit.read');
 
-  /** Stored settings: the delegation of scan_code and the Controller server address it needs. */
+  /** Stored settings: the delegation of scan_code, the Controller server address it needs and the
+   * scans offered to the agents. */
   readonly settings = rxResource({ stream: () => this.api.appSettings() });
+
+  /** Largest file scanned with scan_code, filled with the effective value each time it is loaded. */
+  readonly linesModel = linkedSignal(() => ({
+    lines: this.settings.value()?.agent_scans.scan_code_max_lines.effective ?? 0,
+  }));
+  readonly linesForm = form(this.linesModel, (path) => {
+    required(path.lines);
+    min(path.lines, 0);
+    max(path.lines, MAX_SCAN_CODE_LINES);
+    disabled(
+      path.lines,
+      () => this.settings.value()?.agent_scans.scan_code_max_lines.env_set ?? false,
+    );
+  });
 
   readonly engineList = signal<ScanEngineList | null>(null);
   /** The engines are on but none is active (see scanEngineOutage). */
@@ -153,6 +174,47 @@ export class ScanEngineListComponent {
     } finally {
       this.busy.set(false);
       this.settings.reload();
+    }
+  }
+
+  /** Let the agents run security-review-ci on the workstations, or stop. */
+  async setCiClient(event: Event): Promise<void> {
+    const input = event.target as HTMLInputElement;
+    const enabled = input.checked;
+    if (!(await this.saveAgentScans({ ci_client_enabled: enabled }))) {
+      // The switch shows the stored state again
+      input.checked = !enabled;
+    }
+  }
+
+  async saveLines(event: Event): Promise<void> {
+    event.preventDefault();
+    const lines = Number(this.linesModel().lines);
+    if (this.linesForm().invalid() || !Number.isInteger(lines)) {
+      this.message.set(null);
+      this.error.set(msg('scanEngines.agentScansLinesInvalid', { max: MAX_SCAN_CODE_LINES }));
+      return;
+    }
+    await this.saveAgentScans({ scan_code_max_lines: lines });
+  }
+
+  /** Save the scans offered to the agents; false when the server refused them. */
+  private async saveAgentScans(
+    values: Parameters<ApiService['setAgentScans']>[0],
+  ): Promise<boolean> {
+    this.busy.set(true);
+    this.error.set(null);
+    this.message.set(null);
+    try {
+      await firstValueFrom(this.api.setAgentScans(values));
+      this.message.set(msg('scanEngines.agentScansSaved'));
+      this.settings.reload();
+      return true;
+    } catch (error: unknown) {
+      this.error.set(describeError(error));
+      return false;
+    } finally {
+      this.busy.set(false);
     }
   }
 

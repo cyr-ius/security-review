@@ -796,8 +796,6 @@ async def test_scan_code_max_lines_guides_the_agent_without_refusing(
     """The configured size reaches the agent by the instructions, the prompt and request_project;
     a longer content is still scanned, with a reminder."""
     monkeypatch.setattr(get_settings(), "scan_code_max_lines", max_lines)
-    monkeypatch.setattr(mcp._lowlevel_server, "instructions", None)  # restored after the test
-    server.apply_settings(get_settings())
     services.save_report("shop-api", "Review", [])
     async with Client(mcp) as client:
         instructions = client.instructions or ""
@@ -821,15 +819,14 @@ async def test_scan_code_max_lines_guides_the_agent_without_refusing(
     assert ("prefer scan_changes" in short["note"]) != offered
 
 
-async def test_without_the_ci_client_no_agent_is_sent_to_it(monkeypatch):
+async def test_without_the_ci_client_no_agent_is_sent_to_it():
     """Workstations that cannot run security-review-ci: its tools are gone, and nothing the agent
     reads names them; a request that only scan_codebase meets is not repeated forever."""
-    monkeypatch.setattr(get_settings(), "agent_ci_client_enabled", False)
-    monkeypatch.setattr(get_settings(), "scan_code_max_lines", 1)
-    monkeypatch.setattr(mcp._lowlevel_server, "instructions", None)  # restored after the test
-    tools = mcp._tool_manager._tools
-    monkeypatch.setattr(mcp._tool_manager, "_tools", dict(tools))
-    server.apply_settings(get_settings())
+    async with Client(mcp) as client:
+        tools = {t.name for t in (await client.list_tools()).tools}
+    # Chosen in the web interface: applied to the next connection, without a restart
+    scans = {"ci_client_enabled": False, "scan_code_max_lines": 1}
+    app_settings.set_agent_scans(scans, "user:alice")
     services.save_report("shop-api", "Review", [])
     access_control.set_codebase_review("shop-api", True, None, "user:alice")
     async with Client(mcp) as client:
@@ -842,7 +839,10 @@ async def test_without_the_ci_client_no_agent_is_sent_to_it(monkeypatch):
         project = json.loads(
             text_of(await client.call_tool("request_project", {"project": "shop-api"}))
         )
-    assert set(tools) - served == set(server.CI_CLIENT_TOOLS)
+        # An agent connected before the change calls a tool it still knows
+        refused = await client.call_tool("scan_changes", {"project": "shop-api", "branch": "main"})
+    assert tools - served == set(server.CI_CLIENT_TOOLS)
+    assert refused.is_error and "scan_diff instead" in text_of(refused)
     # The gate rule of the instructions keeps the name of the client: the pipelines run it
     used = r"scan_changes`|scan_codebase|prefer scan_changes|security-review-ci scan|uvx"
     assert [re.findall(used, text) for text in texts] == [[]] * len(texts)

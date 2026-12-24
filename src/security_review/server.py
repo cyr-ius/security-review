@@ -12,6 +12,7 @@ from collections.abc import Callable, Mapping
 from datetime import UTC, date, datetime
 from typing import Annotated, Any, Literal
 
+import anyio.to_thread
 from mcp.server.elicitation import AcceptedElicitation, ElicitationResult
 from mcp.server.mcpserver import Context, MCPServer
 from mcp.server.mcpserver.exceptions import ResourceError, ResourceNotFoundError, ToolError
@@ -151,7 +152,7 @@ _NO_CLIENT_SCANS = {
 def server_instructions(scan_code_max_lines: int, ci_client: bool = True) -> str:
     """Instructions of the server, with the size of the file to scan with scan_code
     (SECREVIEW_SCAN_CODE_MAX_LINES; 0: scan_code is not offered first) and the scans the agent
-    can run (``ci_client``: SECREVIEW_AGENT_CI_CLIENT_ENABLED)."""
+    can run (``ci_client``), see app_settings.agent_scans."""
     step = prompts.scan_code_choice(scan_code_max_lines)
     text = INSTRUCTIONS.replace("{scan_code}", f"{step}; else " if step else "")
     for name, scans in (_CLIENT_SCANS if ci_client else _NO_CLIENT_SCANS).items():
@@ -187,7 +188,7 @@ def enrollment_instructions(web_url: str | None, personal_tokens: bool = True) -
 mcp = MCPServer(
     "security-review",
     title="Security Review",
-    # Those of the default settings: apply_settings gives the configured ones at startup
+    # Those of the default settings: _offer_agent_scans gives the configured ones
     instructions=server_instructions(Settings.model_fields["scan_code_max_lines"].default),
     version=__version__,
     # The standards and checklists as Agent Skills, for the hosts that read skills (SEP-2640)
@@ -203,16 +204,22 @@ enrollment_mcp = MCPServer(
 )
 
 
-def apply_settings(settings: Settings) -> None:
-    """Apply the settings to the instructions and the tools of the server, once, before it runs
-    (they are not read when the module is imported). Low-level server: see
-    set_enrollment_web_url."""
-    mcp._lowlevel_server.instructions = server_instructions(
-        settings.scan_code_max_lines, settings.agent_ci_client_enabled
-    )
-    if not settings.agent_ci_client_enabled:
-        for name in CI_CLIENT_TOOLS:
-            mcp.remove_tool(name)
+async def _offer_agent_scans(ctx: Any, call_next: Callable[[Any], Any]) -> Any:
+    """Middleware of every inbound message: give the instructions and the list of tools the scans
+    the agents may run (app_settings.agent_scans), read at each request so that a change in the
+    web interface needs no restart. Only the answer of the request changes, never the server."""
+    result = await call_next(ctx)
+    if ctx.method not in ("initialize", "server/discover", "tools/list"):
+        return result
+    ci_client, max_lines = await anyio.to_thread.run_sync(app_settings.agent_scans)
+    if ctx.method != "tools/list":
+        return {**result, "instructions": server_instructions(max_lines, ci_client)}
+    if ci_client:
+        return result
+    return {**result, "tools": [t for t in result["tools"] if t["name"] not in CI_CLIENT_TOOLS]}
+
+
+mcp.middleware.append(_offer_agent_scans)
 
 
 def set_enrollment_web_url(web_url: str | None, personal_tokens: bool = True) -> None:
@@ -746,7 +753,7 @@ def scan_code(
     language = scanner.normalize_language(language)
     result, controller_error = _scan_fragment(ctx, content, language)
     lines = len(content.splitlines())
-    max_lines = get_settings().scan_code_max_lines
+    ci_client, max_lines = app_settings.agent_scans()
     return {
         "language": language,
         "lines_scanned": lines,
@@ -772,7 +779,7 @@ def scan_code(
                 _SCAN_CODE_TOO_LONG.format(
                     max_lines=max_lines,
                     scans="scan_changes, else scan_diff, when they can run"
-                    if get_settings().agent_ci_client_enabled
+                    if ci_client
                     else "scan_diff",
                 )
                 if lines > max_lines
@@ -1434,7 +1441,7 @@ def scan_dependencies(
     if len(content) > limit:
         advice = (
             "run `security-review-ci scan-deps <file> --project <name>` instead"
-            if get_settings().agent_ci_client_enabled
+            if app_settings.agent_scans()[0]
             else "say in the report that its dependencies were not checked"
         )
         raise ValueError(
@@ -1587,7 +1594,7 @@ def _with_codebase_review(result: dict) -> dict:
     """Add ``codebase_review`` to the result of request_project when a review of the whole
     repository of a project the token reaches is due (see reports.codebase_review). Never
     without scan_codebase: only its scan meets the request, the reminder would not stop."""
-    if not get_settings().agent_ci_client_enabled:
+    if not app_settings.agent_scans()[0]:
         return result
     with session_scope() as session:
         due = codebase_reviews.project_state(session, result["project"])
@@ -1641,7 +1648,7 @@ def request_project(
         file to scan with scan_code and the reminders."""
         if branch is not None:
             access_control.report_default_branch(result["project"], branch, actor)
-        max_lines = get_settings().scan_code_max_lines
+        _, max_lines = app_settings.agent_scans()
         return _with_reminders(result | {"scan_code_max_lines": max_lines})
 
     if allowed is None:
@@ -1708,6 +1715,12 @@ def _scan_ticket(
             unsafe in a shell, or the Controller server gives no ticket.
     """
     settings = get_settings()
+    if not app_settings.agent_scans()[0]:
+        # An agent connected before the change still has the tool
+        raise ValueError(
+            "The administrators turned off security-review-ci on the workstations: scan the change "
+            "with scan_code or scan_diff instead"
+        )
     allowed = _caller_write_projects(ctx)
     if allowed is not None and project not in allowed:
         raise ValueError(
@@ -2110,7 +2123,6 @@ def _run_stdio(parser: argparse.ArgumentParser, settings: Settings) -> None:
         parser.error(str(exc))
     registry.reload()
     register_local_tools()
-    apply_settings(settings)
     mcp.run("stdio")
 
 
@@ -2148,7 +2160,6 @@ def serve(argv: list[str]) -> None:
     except SchemaError as exc:
         parser.error(str(exc))
     registry.reload()
-    apply_settings(settings)
 
     try:
         # Bearer tokens live in the database (hashes only)

@@ -106,7 +106,7 @@ together. The changes go to the form, which still saves or cancels them.
 | Page | What for |
 |---|---|
 | **General** | Report language, Controller server address and outgoing proxy (OSV download and OIDC login); while the address is unknown, a banner at the top of every page links to it |
-| **Activity** | What runs now, the delegation of `scan_code` and `scan_codebase` to the Controller server, and the scan engines with their revocation (`settings.manage`): see [Activity](#activity) |
+| **Activity** | What runs now, the delegation of `scan_code` and `scan_codebase` to the Controller server, the scans run by the agents, and the scan engines with their revocation (`settings.manage`): see [Activity](#activity) |
 | **Users** | One tab each: **Accounts**, with their roles and their projects ([user accounts](user-accounts.md)), **Roles** ([roles and permissions](access-control.md)) and **OIDC sign-in**, the company login ([OIDC login](sso.md)) (`users.manage`) |
 | **Tokens** | The tokens of the agents and the pipelines ([tokens](tokens.md)) |
 | **MCP clients** | The MCP clients that log in through the browser ([OAuth login](../advanced/mcp-oauth.md#administration)): turning the login on or off, registered clients and approved accesses, revocation (`tokens.manage`) |
@@ -116,7 +116,7 @@ together. The changes go to the form, which still saves or cancels them.
 ### Activity
 
 The **Activity** page (`settings.manage`) shows what runs now: the activity diagram, the
-delegation of the code scans and the scan engines. See [Activity](activity.md).
+delegation of the code scans, the scans run by the agents and the scan engines. See [Activity](activity.md).
 
 ## Points to watch
 

@@ -54,6 +54,16 @@ export const scanEngines = defineMessages({
     'scanEngines.delegationOn': 'scan_code and scan_codebase delegated to the Controller server.',
     'scanEngines.delegationOff':
       'scan_code scanned by the MCP server only, scan_codebase unavailable.',
+    'scanEngines.agentScansTitle': 'Scans run by the agents',
+    'scanEngines.agentScansClient': 'The agents can run security-review-ci on the workstations',
+    'scanEngines.agentScansClientHelp':
+      'Turn it off when the workstations cannot run it (uvx): scan_changes and scan_codebase are withdrawn, and the agents scan a change with scan_code or scan_diff. The pipelines are not affected.',
+    'scanEngines.agentScansLines': 'Largest file scanned with scan_code (lines)',
+    'scanEngines.agentScansLinesHelp':
+      'For a change of a single file. Above, or with several files, the agent uses scan_changes or scan_diff. 0: always.',
+    'scanEngines.agentScansLinesInvalid': 'Enter a whole number of lines from 0 to {max}.',
+    'scanEngines.agentScansSaved':
+      'Scans of the agents saved. The agents already connected must reconnect to see the change in full.',
     'scanEngines.flowTitle': 'Activity diagram',
     'scanEngines.flowLabel':
       'Current activity: {codebase} pipeline scans and {fragments} agent fragments in progress, through {mcp} active MCP servers and {controllers} active Controller server processes, to {active} active engines out of {total}.',
@@ -159,6 +169,16 @@ export const scanEngines = defineMessages({
     'scanEngines.delegationOn': 'scan_code et scan_codebase délégués au serveur Controller.',
     'scanEngines.delegationOff':
       'scan_code analysé par le serveur MCP seul, scan_codebase indisponible.',
+    'scanEngines.agentScansTitle': 'Scans lancés par les agents',
+    'scanEngines.agentScansClient': 'Les agents peuvent exécuter security-review-ci sur les postes',
+    'scanEngines.agentScansClientHelp':
+      'Désactivez-le si les postes ne peuvent pas l’exécuter (uvx) : scan_changes et scan_codebase sont retirés, et les agents scannent un changement avec scan_code ou scan_diff. Les pipelines ne sont pas concernés.',
+    'scanEngines.agentScansLines': 'Plus grand fichier scanné avec scan_code (lignes)',
+    'scanEngines.agentScansLinesHelp':
+      'Pour un changement d’un seul fichier. Au-delà, ou avec plusieurs fichiers, l’agent utilise scan_changes ou scan_diff. 0 : toujours.',
+    'scanEngines.agentScansLinesInvalid': 'Saisissez un nombre entier de lignes, de 0 à {max}.',
+    'scanEngines.agentScansSaved':
+      'Scans des agents enregistrés. Les agents déjà connectés doivent se reconnecter pour voir tout le changement.',
     'scanEngines.flowTitle': 'Diagramme d’activité',
     'scanEngines.flowLabel':
       'Activité en cours : {codebase} scans de pipeline et {fragments} fragments d’agents, par {mcp} serveurs MCP actifs et {controllers} instances actives du serveur Controller, vers {active} moteurs actifs sur {total}.',
@@ -266,6 +286,16 @@ export const scanEngines = defineMessages({
     'scanEngines.delegationOn': 'scan_code y scan_codebase delegados en el servidor Controller.',
     'scanEngines.delegationOff':
       'scan_code analizado solo por el servidor MCP, scan_codebase no disponible.',
+    'scanEngines.agentScansTitle': 'Escaneos ejecutados por los agentes',
+    'scanEngines.agentScansClient': 'Los agentes pueden ejecutar security-review-ci en los puestos',
+    'scanEngines.agentScansClientHelp':
+      'Desactívelo si los puestos no pueden ejecutarlo (uvx): se retiran scan_changes y scan_codebase, y los agentes escanean un cambio con scan_code o scan_diff. Los pipelines no se ven afectados.',
+    'scanEngines.agentScansLines': 'Archivo más grande escaneado con scan_code (líneas)',
+    'scanEngines.agentScansLinesHelp':
+      'Para un cambio de un solo archivo. Por encima, o con varios archivos, el agente usa scan_changes o scan_diff. 0: siempre.',
+    'scanEngines.agentScansLinesInvalid': 'Introduzca un número entero de líneas, de 0 a {max}.',
+    'scanEngines.agentScansSaved':
+      'Escaneos de los agentes guardados. Los agentes ya conectados deben volver a conectarse para ver todo el cambio.',
     'scanEngines.flowTitle': 'Diagrama de actividad',
     'scanEngines.flowLabel':
       'Actividad actual: {codebase} escaneos de pipelines y {fragments} fragmentos de agentes en curso, por {mcp} servidores MCP activos y {controllers} instancias activas del servidor Controller, hacia {active} motores activos de {total}.',

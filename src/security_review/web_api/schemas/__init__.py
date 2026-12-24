@@ -194,6 +194,9 @@ from .settings import (  # noqa: F401
     AdvisoryOverview,
     AdvisoryUpdate,
     AdvisoryUpdateStarted,
+    AgentCiClientSetting,
+    AgentScansSettings,
+    AgentScansUpdate,
     AppSettings,
     AuditSyslogSettings,
     AuditSyslogUpdate,
@@ -220,6 +223,7 @@ from .settings import (  # noqa: F401
     ProxyValue,
     ReportLanguageSetting,
     ReportLanguageUpdate,
+    ScanCodeMaxLinesSetting,
     SyslogEffective,
     SyslogValue,
 )

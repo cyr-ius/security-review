@@ -2027,6 +2027,7 @@ def test_project_triager_only_changes_findings_of_its_project(secured, reports):
         ("put", "/api/v1/settings/report-language"),
         ("put", "/api/v1/settings/controller-url"),
         ("put", "/api/v1/settings/mcp-scan-delegation"),
+        ("put", "/api/v1/settings/agent-scans"),
         ("put", "/api/v1/settings/proxy"),
         ("get", "/api/v1/settings/audit-syslog"),
         ("put", "/api/v1/settings/audit-syslog"),
@@ -2080,6 +2081,22 @@ def test_admin_sets_the_fix_severity(client, monkeypatch):
         "env_set": True,
         "effective": "critical",
     }
+
+
+def test_admin_chooses_the_scans_of_the_agents(client):
+    url = "/api/v1/settings/agent-scans"
+    client.put(url, json={"scan_code_max_lines": 50})
+    scans = client.put(url, json={"ci_client_enabled": False}).json()["agent_scans"]
+
+    assert scans["ci_client_enabled"] == {
+        "value": False,
+        "env": True,
+        "env_set": False,
+        "effective": False,
+    }
+    # The field left out is unchanged
+    assert scans["scan_code_max_lines"]["effective"] == 50
+    assert client.put(url, json={"scan_code_max_lines": -1}).status_code == 422
 
 
 def test_admin_sets_the_controller_url(client):

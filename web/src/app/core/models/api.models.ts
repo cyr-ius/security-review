@@ -426,6 +426,7 @@ export type AuditAction =
   | 'controller_url.changed'
   | 'mcp_scan_delegation.changed'
   | 'scan_engine_fallback.changed'
+  | 'agent_scans.changed'
   | 'osv_download.changed'
   | 'osv_ecosystems.changed'
   | 'finding.exported'
@@ -492,6 +493,7 @@ export const AUDIT_ACTIONS: readonly AuditAction[] = [
   'controller_url.changed',
   'mcp_scan_delegation.changed',
   'scan_engine_fallback.changed',
+  'agent_scans.changed',
   'osv_download.changed',
   'osv_ecosystems.changed',
   'finding.exported',
@@ -1384,6 +1386,23 @@ export interface AppSettings {
     url: string | null;
     /** SECREVIEW_SCANCODE_DELEGATED is set: the web interface cannot change it. */
     env_set: boolean;
+  };
+  /** Scans the MCP server offers to the agents (env_set: the variable takes precedence). */
+  agent_scans: {
+    /** SECREVIEW_AGENT_CI_CLIENT_ENABLED: the agents may run security-review-ci (uvx). */
+    ci_client_enabled: {
+      value: boolean | null;
+      env: boolean;
+      env_set: boolean;
+      effective: boolean;
+    };
+    /** SECREVIEW_SCAN_CODE_MAX_LINES: lines of the single file scanned with scan_code. */
+    scan_code_max_lines: {
+      value: number | null;
+      env: number;
+      env_set: boolean;
+      effective: number;
+    };
   };
   /** Proxy of the outgoing connections of the controller (OSV download, OIDC provider). */
   proxy: {

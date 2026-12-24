@@ -557,14 +557,16 @@ class Settings(BaseSettings):
     # Hard limits to protect the server and the database
     max_content_chars: int = 200_000
     max_findings_per_report: int = 500
-    # MCP server only: guidance for the agent, not a limit (scan_code never refuses above it).
+    # MCP server: guidance for the agent, not a limit (scan_code never refuses above it).
+    # Unset, the value chosen in the web interface applies (see app_settings.agent_scans).
     # Lines of the single file it scans with scan_code, which the model copies whole into the
     # call; above, or with several files, it uses scan_changes or scan_diff. 0: scan_code only
     # when they cannot scan the file
     scan_code_max_lines: int = Field(default=300, ge=0)
-    # MCP server only: let the agents run security-review-ci on the workstation (scan_changes,
-    # scan_codebase). false when the workstations cannot run it: both tools are removed, and a
-    # change is scanned with scan_code or scan_diff. The pipelines keep the client
+    # MCP server: let the agents run security-review-ci on the workstation (scan_changes,
+    # scan_codebase). false when the workstations cannot run it: both tools are hidden, and a
+    # change is scanned with scan_code or scan_diff. The pipelines keep the client. Unset, the
+    # value chosen in the web interface applies (see app_settings.agent_scans)
     agent_ci_client_enabled: bool = True
     max_dependency_chars: int = 1_000_000
     max_list_limit: int = 100
