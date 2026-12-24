@@ -37,7 +37,7 @@ import {
 import { TableSort } from '../../shared/utils/table-sort';
 import { compareTableText, filterAndSortRows } from '../../shared/utils/table-utils';
 import { OpenGrepRuleSummary, summarizeRule } from './opengrep-rule-summary';
-import { TabWithHeaderActions } from '../../shared/utils/tab-header';
+import { TabWithHeader } from '../../shared/utils/tab-header';
 
 /** Bounds of the API: rule id (rules.opengrep_rule_store.RULE_ID), YAML file, rejection reason. */
 const RULE_ID_PATTERN = /^[a-zA-Z0-9][a-zA-Z0-9._-]{2,79}$/;
@@ -91,9 +91,11 @@ const RULE_SEVERITIES: readonly Severity[] = SEVERITIES.filter((severity) =>
   templateUrl: './opengrep-rule-list.component.html',
   styleUrl: './opengrep-rule-list.component.css',
 })
-export class OpenGrepRuleListComponent implements TabWithHeaderActions {
+export class OpenGrepRuleListComponent implements TabWithHeader {
   /** Its buttons, shown by the Rules page on the line of its title. */
   readonly headerActions = viewChild<TemplateRef<unknown>>('headerActions');
+  /** Its search and filters, shown by the Rules page on the line of its tabs. */
+  readonly controls = viewChild<TemplateRef<unknown>>('controls');
 
   private readonly api = inject(ApiService);
   private readonly auth = inject(AuthService);

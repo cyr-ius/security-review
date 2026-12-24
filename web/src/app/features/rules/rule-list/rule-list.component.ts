@@ -45,7 +45,7 @@ import { SortHeaderComponent } from '../../../shared/components/sort-header/sort
 import { ruleSearchText } from '../../../shared/utils/reference-search';
 import { TableSort } from '../../../shared/utils/table-sort';
 import { compareTableText, filterAndSortRows, idSearch } from '../../../shared/utils/table-utils';
-import { TabWithHeaderActions } from '../../../shared/utils/tab-header';
+import { TabWithHeader } from '../../../shared/utils/tab-header';
 
 interface RuleFormModel {
   id: string;
@@ -89,9 +89,11 @@ const RULE_ORIGINS: readonly RuleOrigin[] = ['builtin', 'custom'];
   templateUrl: './rule-list.component.html',
   styleUrl: './rule-list.component.css',
 })
-export class RuleListComponent implements TabWithHeaderActions {
+export class RuleListComponent implements TabWithHeader {
   /** Its buttons, shown by the Rules page on the line of its title. */
   readonly headerActions = viewChild<TemplateRef<unknown>>('headerActions');
+  /** Its search and filters, shown by the Rules page on the line of its tabs. */
+  readonly controls = viewChild<TemplateRef<unknown>>('controls');
 
   private readonly api = inject(ApiService);
   private readonly auth = inject(AuthService);

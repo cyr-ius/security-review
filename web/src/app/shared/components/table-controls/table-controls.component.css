@@ -2,6 +2,18 @@
   display: block;
 }
 
+.lead-content {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+/* No gap before the search when the page projects nothing */
+.lead-content:empty {
+  display: none;
+}
+
 .search {
   width: 20rem;
   max-width: 100%;

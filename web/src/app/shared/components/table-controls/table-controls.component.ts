@@ -26,8 +26,9 @@ const FILTER_SEARCH_FROM = 5;
 
 /**
  * Search and filter controls shared by collection tables (columns sort: SortHeaderComponent), on
- * one line: the projected content (count, selection) on the left, the search and the filters on
- * the right. An element marked ``control`` (a filter the page handles itself) follows the search.
+ * one line: the projected content (count) right before the search, then the filters. An element
+ * marked ``control`` (a filter the page handles itself) follows the search, one marked ``heading``
+ * (title of the list) goes to the left end of the line.
  */
 @Component({
   selector: 'app-table-controls',
@@ -41,7 +42,7 @@ export class TableControlsComponent {
   /** Placeholder and accessible name of the search field (empty: "Search"). */
   readonly searchPlaceholder = input('');
   readonly multiFilters = input<TableControlMultiFilter[]>([]);
-  /** Narrow fields without the projected content, to share a line with other elements. */
+  /** Narrow fields without a bottom margin, to share a line with other elements. */
   readonly compact = input(false);
   readonly searchFrom = FILTER_SEARCH_FROM;
 

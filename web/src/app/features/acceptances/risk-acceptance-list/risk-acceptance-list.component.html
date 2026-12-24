@@ -1,8 +1,5 @@
 <!-- Placed by the Findings page: on the line of its title, then on the line of its tabs -->
 <ng-template #headerActions>
-  <span class="text-body-secondary small" aria-live="polite">
-    {{ 'acceptances.count' | t: { shown: visible().length, total: total() - removedCount() } }}
-  </span>
   <app-refresh-button [loading]="firstPage.isLoading()" (refresh)="refresh()" />
 </ng-template>
 <ng-template #controls>
@@ -15,6 +12,9 @@
     (searchChange)="onSearch($event)"
     (multiFilterChange)="onFilter($event)"
   >
+    <span aria-live="polite">
+      {{ 'acceptances.count' | t: { shown: visible().length, total: total() - removedCount() } }}
+    </span>
   </app-table-controls>
 </ng-template>
 

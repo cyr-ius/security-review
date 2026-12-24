@@ -1,4 +1,5 @@
-<!-- Title and subtitle are given by the Rules page, which shows these buttons on their line -->
+<!-- Title and subtitle are given by the Rules page, which shows these buttons on their line
+     and the filters on the line of its tabs -->
 <ng-template #headerActions>
   <div class="d-flex flex-wrap gap-2">
     <app-refresh-button [loading]="catalog.isLoading()" (refresh)="reload()" />
@@ -9,6 +10,23 @@
       </button>
     }
   </div>
+</ng-template>
+<ng-template #controls>
+  <app-table-controls
+    [compact]="true"
+    idPrefix="opengrep-rules"
+    [search]="search()"
+    [searchPlaceholder]="'opengrepRules.search' | t"
+    [multiFilters]="filters()"
+    (searchChange)="search.set($event)"
+    (multiFilterChange)="onTableFilter($event)"
+  >
+    <span aria-live="polite">
+      @if (catalog.hasValue()) {
+        {{ 'opengrepRules.count' | t: { count: visibleRules().length } }}
+      }
+    </span>
+  </app-table-controls>
 </ng-template>
 
 <!-- While the editor is open, its messages are shown in it -->
@@ -61,18 +79,6 @@
       </div>
     </section>
   }
-  <app-table-controls
-    idPrefix="opengrep-rules"
-    [search]="search()"
-    [searchPlaceholder]="'opengrepRules.search' | t"
-    [multiFilters]="filters()"
-    (searchChange)="search.set($event)"
-    (multiFilterChange)="onTableFilter($event)"
-  >
-    <span aria-live="polite">{{
-      'opengrepRules.count' | t: { count: visibleRules().length }
-    }}</span>
-  </app-table-controls>
   <div class="card">
     @if (visibleRules().length > 0) {
       <div class="table-responsive">

@@ -1,5 +1,5 @@
 import { NgTemplateOutlet } from '@angular/common';
-import { Component, TemplateRef, computed, inject, signal } from '@angular/core';
+import { Component, computed, inject, signal } from '@angular/core';
 import { rxResource, toSignal } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { filter, map } from 'rxjs';
@@ -9,7 +9,7 @@ import { ApiService } from '../../../core/services/api.service';
 import { AuthService } from '../../../core/services/auth.service';
 import { PendingCountsService } from '../../../core/services/pending-counts.service';
 import { HelpLinkComponent } from '../../../shared/components/help-link/help-link.component';
-import { hasHeaderActions } from '../../../shared/utils/tab-header';
+import { TabWithHeader, hasTabHeader } from '../../../shared/utils/tab-header';
 
 /**
  * Rules page: one title and subtitle, then the pattern rules and the OpenGrep rules, one tab
@@ -41,11 +41,11 @@ export class RulesPageComponent {
     { initialValue: this.router.url },
   );
 
-  /** Buttons of the open tab, shown on the line of the title. */
-  readonly headerActions = signal<(() => TemplateRef<unknown> | undefined) | null>(null);
+  /** The open tab, whose buttons and filters are placed in the header of the page. */
+  readonly openTab = signal<TabWithHeader | null>(null);
 
   onActivate(component: object): void {
-    this.headerActions.set(hasHeaderActions(component) ? component.headerActions : null);
+    this.openTab.set(hasTabHeader(component) ? component : null);
   }
 
   /** The help link opens the documentation of the open tab. */

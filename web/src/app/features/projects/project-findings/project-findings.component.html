@@ -1,13 +1,5 @@
 <!-- Placed by the Findings page: on the line of its title, then on the line of its tabs -->
 <ng-template #headerActions>
-  <span class="text-body-secondary small" aria-live="polite">
-    @if (firstPage.value()) {
-      {{ 'projectFindings.count' | t: { shown: findings().length, total: total() } }}
-      @if (triagedCount() > 0) {
-        · {{ 'projectFindings.triaged' | t: { count: triagedCount() } }}
-      }
-    }
-  </span>
   <app-refresh-button [loading]="firstPage.isLoading()" (refresh)="refresh()" />
 </ng-template>
 <ng-template #controls>
@@ -20,6 +12,14 @@
     (searchChange)="onSearch($event)"
     (multiFilterChange)="onFilter($event)"
   >
+    <span aria-live="polite">
+      @if (firstPage.value()) {
+        {{ 'projectFindings.count' | t: { shown: findings().length, total: total() } }}
+        @if (triagedCount() > 0) {
+          · {{ 'projectFindings.triaged' | t: { count: triagedCount() } }}
+        }
+      }
+    </span>
   </app-table-controls>
 </ng-template>
 
