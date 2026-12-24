@@ -32,17 +32,23 @@ def fresh_cache():
 
 
 class FakeOpener:
-    """Opener that answers ``body`` (bytes) or raises ``error``, and records the requests."""
+    """Opener that answers ``body`` (bytes) or raises ``error``, and records the requests.
 
-    def __init__(self, body: bytes = b"", error: Exception | None = None) -> None:
+    The security advisories are answered apart, with ``advisories``.
+    """
+
+    def __init__(self, body: bytes, error: Exception | None, advisories: bytes) -> None:
         self.body = body
         self.error = error
+        self.advisories = advisories
         self.requests: list = []
 
     def open(self, request, timeout):
         self.requests.append((request, timeout))
         if self.error is not None:
             raise self.error
+        if request.full_url == update_check.ADVISORIES_URL:
+            return io.BytesIO(self.advisories)
         return io.BytesIO(self.body)
 
 
@@ -51,9 +57,11 @@ def github(monkeypatch):
     """Replace the HTTPS opener; returns a function taking the fake answer."""
     openers: list[FakeOpener] = []
 
-    def _answer(document=None, body: bytes | None = None, error: Exception | None = None):
+    def _answer(
+        document=None, body: bytes | None = None, error: Exception | None = None, advisories=()
+    ):
         raw = body if body is not None else json.dumps(document).encode()
-        opener = FakeOpener(raw, error)
+        opener = FakeOpener(raw, error, json.dumps(advisories).encode())
         openers.append(opener)
         monkeypatch.setattr(update_check, "_opener", lambda settings: opener)
         return opener
@@ -84,12 +92,53 @@ def test_a_newer_release_is_reported_and_cached(github):
     assert first["latest"] == "99.1.0" and first["update_available"] is True
     assert first["release_url"].endswith("/releases/tag/v99.1.0")
     assert first["current"] == __version__ and first["error"] is None
-    assert second == first and len(opener.requests) == 1
+    assert second == first and len(opener.requests) == 2  # the release, then the advisories
     request, timeout = opener.requests[0]
     assert request.full_url == update_check.LATEST_RELEASE_URL and timeout == 10
     # Once the cache expires, GitHub is asked again
     update_check.check(make_settings(), now=update_check.CACHE_SECONDS + 1)
-    assert len(opener.requests) == 2
+    assert len(opener.requests) == 4
+
+
+def advisory(severity="high", affected=f"<= {__version__}", ghsa="GHSA-aaaa-bbbb-cccc", **values):
+    """A published advisory, as GitHub describes it."""
+    package = {"ecosystem": "pip", "name": values.pop("package", "security-review")}
+    return {
+        "ghsa_id": ghsa,
+        "html_url": "https://evil.example.com/",
+        "severity": severity,
+        "withdrawn_at": None,
+        "vulnerabilities": [{"package": package, "vulnerable_version_range": affected}],
+    } | values
+
+
+@pytest.mark.parametrize(
+    ("advisories", "expected"),
+    [
+        ([advisory()], ("high", "/GHSA-aaaa-bbbb-cccc")),
+        ([advisory(affected=">= 1.0.0, < 99.0.0")], ("high", "/GHSA-aaaa-bbbb-cccc")),
+        # Several advisories: the worst severity and the list of the advisories
+        ([advisory(), advisory("critical", ghsa="GHSA-dddd-eeee-ffff")], ("critical", "")),
+        ([advisory("medium")], None),
+        ([advisory(affected="< 1.0.0")], None),  # already fixed in the running version
+        ([advisory(affected="<= 99.0.0")], None),  # not fixed yet: updating would not help
+        ([advisory(affected="all versions")], None),
+        ([advisory(withdrawn_at="2026-12-24T00:00:00Z")], None),
+        ([advisory(package="security-review-ci")], None),
+        ([advisory(ghsa="../../evil")], None),
+        ({"message": "Not Found"}, None),  # the release is still reported
+    ],
+)
+def test_an_urgent_fixed_vulnerability_is_a_security_update(github, advisories, expected):
+    github({"tag_name": "v99.0.0"}, advisories=advisories)
+
+    status = update_check.check(make_settings())
+
+    assert (status["latest"], status["error"]) == ("99.0.0", None)
+    found = status["security_update"]
+    assert (found and (found["severity"], found["advisory_url"])) == (
+        expected and (expected[0], update_check.ADVISORIES_PAGE + expected[1])
+    )
 
 
 def test_the_running_version_is_not_an_update(github):

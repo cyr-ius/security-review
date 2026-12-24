@@ -293,6 +293,7 @@ def test_about_update_is_disabled_by_default(secured, web_sessions, monkeypatch)
         "latest": None,
         "update_available": False,
         "release_url": None,
+        "security_update": None,
         "checked_at": None,
         "error": None,
     }
@@ -310,12 +311,17 @@ def test_about_update_reports_a_newer_release_through_the_proxy(secured, web_ses
         return "99.0.0", update_check.RELEASES_PAGE + "tag/v99.0.0"
 
     monkeypatch.setattr(update_check, "fetch_latest", fake_fetch)
+    urgent = {"severity": "high", "advisory_url": update_check.ADVISORIES_PAGE}
+    monkeypatch.setattr(update_check, "fetch_security_update", lambda settings, latest: urgent)
 
     status = secured.get("/api/v1/about/update", headers=auth("reader")).json()
+    as_manager = secured.get("/api/v1/about/update", headers=auth("admin")).json()
     update_check.clear_cache()
 
     assert (status["latest"], status["update_available"]) == ("99.0.0", True)
     assert status["release_url"].endswith("/tag/v99.0.0")
+    # Only the administrators learn that this server is vulnerable
+    assert (status["security_update"], as_manager["security_update"]) == (None, urgent)
     assert used == ["http://proxy.internal:3128"]  # the proxy set in the web interface
 
 

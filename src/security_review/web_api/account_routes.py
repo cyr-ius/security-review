@@ -15,8 +15,10 @@ from ..storage.models import Severity
 from .auth_routes import LOGIN_HEADERS, open_session
 from .deps import (
     CurrentIdentity,
+    Permission,
     actor_of,
     client_address,
+    has_permission,
     unprocessable,
     web_user_id,
 )
@@ -73,13 +75,17 @@ async def about(request: Request) -> About:
 
 
 @router.get("/about/update")
-async def about_update() -> UpdateStatus:
+async def about_update(identity: CurrentIdentity) -> UpdateStatus:
     """Latest release on GitHub against the running version (any web user).
 
     Disabled by default (SECREVIEW_UPDATE_CHECK_ENABLED); the answer of GitHub is cached.
+    ``security_update`` tells that this server is vulnerable: only settings.manage reads it.
     """
     settings = app_settings.effective_settings(get_settings())
-    return UpdateStatus(**await run_in_threadpool(update_check.check, settings))
+    result = await run_in_threadpool(update_check.check, settings)
+    if not has_permission(identity, Permission.SETTINGS_MANAGE):
+        result["security_update"] = None
+    return UpdateStatus(**result)
 
 
 @router.get("/me")

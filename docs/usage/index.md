@@ -56,6 +56,11 @@ A page is missing? You do not hold its permission: ask an administrator (see
   logo) and theme (automatic, light, dark). The language only changes the interface: the language
   of the reports is set in **Activity**. Your account keeps the theme for every browser; the
   browser remembers the language and the visual identity, which the login page also offers.
+- A yellow banner at the top of every page asks the administrators (`settings.manage`) to update
+  quickly when a newer version fixes a critical or high vulnerability of the running one, with links
+  to the version and the security advisory. It needs
+  [`SECREVIEW_UPDATE_CHECK_ENABLED=true`](../reference/configuration.md) and disappears once the
+  server is updated.
 - Click a column header to sort a table; the browser remembers the sort.
 - **Projects**, **Findings**, **Reports** and **Audit log** read their data again when you come
   back to the browser tab, so that the reviews saved meanwhile show up (not after **Load more**,

@@ -64,8 +64,8 @@ The MCP server runs none of them.
 ## Outgoing connections
 
 The Controller server is the only process that may connect outside, and every connection is **off by
-default**: the OSV download, the [OIDC](../oidc.md) provider, the search for a newer release on the
-**About** page (`SECREVIEW_UPDATE_CHECK_ENABLED`), the syslog server and the connectors. They
+default**: the OSV download, the [OIDC](../oidc.md) provider, the search for a newer release and
+its security advisories (`SECREVIEW_UPDATE_CHECK_ENABLED`), the syslog server and the connectors. They
 use HTTPS (syslog: UDP, TCP or TLS), through the outgoing proxy (`HTTPS_PROXY`, `NO_PROXY`,
 or the **Settings** page). See [Security and limits](../../reference/security.md).
 

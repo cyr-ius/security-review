@@ -258,6 +258,8 @@ export interface UpdateStatus {
   latest: string | null;
   update_available: boolean;
   release_url: string | null;
+  /** The latest release fixes a critical or high vulnerability of this version (settings.manage). */
+  security_update: { severity: 'critical' | 'high'; advisory_url: string } | null;
   checked_at: string | null;
   /** Why the latest release is unknown while enabled. */
   error: 'unreachable' | 'invalid' | null;

@@ -65,7 +65,7 @@ Le serveur MCP n'en exécute aucune.
 
 Le serveur Controller est le seul processus qui peut se connecter à l'extérieur, et chaque connexion est
 **désactivée par défaut** : le téléchargement OSV, le fournisseur [OIDC](../oidc.md), la recherche
-d'une nouvelle version sur la page **À propos** (`SECREVIEW_UPDATE_CHECK_ENABLED`), le serveur
+d'une nouvelle version et de ses avis de sécurité (`SECREVIEW_UPDATE_CHECK_ENABLED`), le serveur
 syslog et les connecteurs. Elles passent en HTTPS (syslog : UDP, TCP ou TLS), par le proxy
 sortant (`HTTPS_PROXY`, `NO_PROXY`, ou la page **Paramètres**). Voir
 [Sécurité et limites](../../reference/security.md).

@@ -83,7 +83,7 @@ Lues par `security-review-controller` uniquement.
 | `SECREVIEW_WEB_UI_DIR` | — | Dossier d'une autre build de l'interface web |
 | `SECREVIEW_SWAGGER_ENABLED` | `false` | Servir la documentation Swagger (`/api/docs`) et le schéma OpenAPI (`/api/openapi.json`), depuis les fichiers de la build de l'interface web |
 | `SECREVIEW_CI_CLIENT_DOWNLOAD_ENABLED` | `true` | Servir le client de pipeline sur `/api/ci-client/` (public), pour que les développeurs l'installent avec `uv --find-links`, sans PyPI ([depuis le serveur Controller](../advanced/architecture/ci.md#depuis-le-serveur-controller)) |
-| `SECREVIEW_UPDATE_CHECK_ENABLED` | `false` | La page **À propos** cherche une nouvelle version sur GitHub (HTTPS, par le proxy sortant, mise en cache 6 heures, voir la [sécurité](security.md#securite-du-serveur-lui-meme)) |
+| `SECREVIEW_UPDATE_CHECK_ENABLED` | `false` | La page **À propos** cherche une nouvelle version sur GitHub, et un bandeau demande aux administrateurs de mettre à jour quand elle corrige une vulnérabilité critique ou haute (HTTPS, par le proxy sortant, mise en cache 6 heures, voir la [sécurité](security.md#securite-du-serveur-lui-meme)) |
 
 ### Limitation des requêtes
 

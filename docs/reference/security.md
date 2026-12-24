@@ -151,7 +151,11 @@
   outgoing proxy, redirects limited to HTTPS, answer bounded to 512 KiB, 10 second timeout, at
   most one request per Controller server process every 6 hours (15 minutes after a failure); only the
   version and the link of the release are kept (a link outside the releases of the repository
-  is replaced), and the page only gets a short error code. Once a
+  is replaced), and the page only gets a short error code. When this release is newer, the
+  published security advisories of the repository are read under the same conditions (answer
+  bounded to 4 MiB): a `critical` or `high` one that affects the running version and not the
+  latest release shows a banner, only to the users with `settings.manage`. Nothing about the
+  server is sent, apart from its version in the `User-Agent`. Once a
   connector is switched on on the **Connectors** page (every one off by default, all locked
   off by `SECREVIEW_CONNECTORS_ENABLED=false`), the Controller server sends the findings through it
   (tickets in the configured Jira, ServiceNow, GitHub and GitLab, records of a third-party connector): HTTPS

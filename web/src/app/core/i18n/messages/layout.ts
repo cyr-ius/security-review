@@ -39,6 +39,12 @@ export const layout = defineMessages({
     'layout.controllerUrlMissing':
       'The public address of the Controller server is not set: the MCP server cannot give the web interface to the clients without a token, and the connectors cannot link to it.',
     'layout.controllerUrlSet': 'Set the address',
+    'layout.securityUpdateCritical':
+      'A critical vulnerability affects this version ({current}). Update to version {version} quickly.',
+    'layout.securityUpdateHigh':
+      'A high severity vulnerability affects this version ({current}). Update to version {version} quickly.',
+    'layout.securityUpdateRelease': 'See version {version}',
+    'layout.securityUpdateAdvisory': 'Read the security advisory',
     'layout.search': 'Search the findings and the reports',
     'layout.searchPlaceholder': 'Search... (#report:12, #finding:34, *)',
     'layout.searchShortcut': 'Ctrl K',
@@ -113,6 +119,12 @@ export const layout = defineMessages({
     'layout.controllerUrlMissing':
       'L’adresse publique du serveur Controller n’est pas définie : le serveur MCP ne peut pas donner l’interface web aux clients sans jeton, ni les connecteurs y renvoyer.',
     'layout.controllerUrlSet': 'Définir l’adresse',
+    'layout.securityUpdateCritical':
+      'Une vulnérabilité critique touche cette version ({current}). Mettez rapidement à jour vers la version {version}.',
+    'layout.securityUpdateHigh':
+      'Une vulnérabilité de sévérité haute touche cette version ({current}). Mettez rapidement à jour vers la version {version}.',
+    'layout.securityUpdateRelease': 'Voir la version {version}',
+    'layout.securityUpdateAdvisory': 'Lire l’avis de sécurité',
     'layout.search': 'Rechercher dans les findings et les rapports',
     'layout.searchPlaceholder': 'Rechercher... (#report:12, #finding:34, *)',
     'layout.searchShortcut': 'Ctrl K',
@@ -188,6 +200,12 @@ export const layout = defineMessages({
     'layout.controllerUrlMissing':
       'La dirección pública del servidor Controller no está definida: el servidor MCP no puede dar la interfaz web a los clientes sin token, ni los conectores enlazar con ella.',
     'layout.controllerUrlSet': 'Definir la dirección',
+    'layout.securityUpdateCritical':
+      'Una vulnerabilidad crítica afecta a esta versión ({current}). Actualice pronto a la versión {version}.',
+    'layout.securityUpdateHigh':
+      'Una vulnerabilidad de severidad alta afecta a esta versión ({current}). Actualice pronto a la versión {version}.',
+    'layout.securityUpdateRelease': 'Ver la versión {version}',
+    'layout.securityUpdateAdvisory': 'Leer el aviso de seguridad',
     'layout.search': 'Buscar en los hallazgos y los informes',
     'layout.searchPlaceholder': 'Buscar... (#report:12, #finding:34, *)',
     'layout.searchShortcut': 'Ctrl K',

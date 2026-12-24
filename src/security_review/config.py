@@ -530,9 +530,10 @@ class Settings(BaseSettings):
     # "admin". false: /metrics answers 404.
     metrics_enabled: bool = True
 
-    # Controller only: the About page searches GitHub for a newer release (latest release of
-    # the repository, HTTPS, through the outgoing proxy, cached 6 hours). Disabled by default: an
-    # outgoing connection.
+    # Controller only: the About page searches GitHub for a newer release (latest release and
+    # published security advisories of the repository, HTTPS, through the outgoing proxy, cached
+    # 6 hours); a banner asks the administrators to update when it fixes a critical or high
+    # vulnerability. Disabled by default: an outgoing connection.
     update_check_enabled: bool = False
 
     # Controller only: send findings to external systems through connectors (see connectors):

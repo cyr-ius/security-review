@@ -59,6 +59,11 @@ Une page manque ? Vous n'avez pas sa permission : demandez-la à un administrate
   celle des rapports se règle dans **Activité**. Votre compte garde le thème pour tous vos
   navigateurs ; le navigateur retient la langue et l'identité visuelle, que la page de connexion
   propose aussi.
+- Un bandeau jaune en haut de chaque page demande aux administrateurs (`settings.manage`) de mettre
+  à jour rapidement quand une nouvelle version corrige une vulnérabilité critique ou haute de la
+  version en service, avec des liens vers la version et l'avis de sécurité. Il exige
+  [`SECREVIEW_UPDATE_CHECK_ENABLED=true`](../reference/configuration.md) et disparaît une fois le
+  serveur mis à jour.
 - Cliquez sur l'en-tête d'une colonne pour trier un tableau ; le navigateur mémorise le tri.
 - **Projets**, **Findings**, **Rapports** et **Journal d'audit** relisent leurs données quand vous
   revenez sur l'onglet du navigateur, pour afficher les revues enregistrées entre-temps (pas après
