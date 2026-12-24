@@ -220,9 +220,12 @@
   <app-project-members [project]="project()" />
 }
 
-<app-project-codebase-review [project]="project()" />
+<app-project-codebase-review #codebaseReviewCard [project]="project()" />
 
-<app-project-policy [project]="project()" (changed)="gateCard.reload()" />
+<app-project-policy
+  [project]="project()"
+  (changed)="gateCard.reload(); codebaseReviewCard.reload()"
+/>
 
 <div class="card mb-4">
   <div class="card-header d-flex flex-wrap align-items-baseline gap-2">

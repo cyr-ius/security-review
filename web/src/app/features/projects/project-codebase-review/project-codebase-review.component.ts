@@ -84,6 +84,11 @@ export class ProjectCodebaseReviewComponent {
     this.expanded.update((expanded) => !expanded);
   }
 
+  /** Load the state again: the policy of the project, which sets the interval, changed. */
+  reload(): void {
+    this.state.reload();
+  }
+
   pinBranch(event: Event): void {
     event.preventDefault();
     // Enter still submits the form when the field is read-only
