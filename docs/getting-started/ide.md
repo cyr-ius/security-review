@@ -188,16 +188,17 @@ to go back.
   refreshes in IntelliJ. `secreview: !` means the last
   refresh failed, `secreview: not started` that the language server could not start.
   With `security-review-ci` 14.5.0 or later, the text separates the code findings from the
-  vulnerable dependencies (`secreview: 8 · deps 4 ✓`), counting every open finding of the branch
-  (also below **Minimum severity** and in files missing locally); the tooltip gives them by
-  severity.
+  vulnerable dependencies (`secreview: 8 · deps 4 ✓`), counting the open findings of the branch
+  from **Minimum severity** up (also in files missing locally); the tooltip gives them by
+  severity. The Security Review view still lists those below.
   When the pipeline or the pre-push hook evaluated the checked-out commit with the
   [diff-aware gate](../review/gate.md#diff-aware-new-code-gate), the text adds
   its verdict after the gate (`secreview: 12 ✗ · NC ✓`: the project gate blocks, the New Code of
   the commit passes) and the tooltip gives its new, existing and indeterminate findings. It needs
   the browser sign-in, a `security-review-ci` and an extension recent enough to send and show it.
 - **Security Review view** (VS Code: in the Explorer; IntelliJ: **Security Review** tool window):
-  the open findings of the branch in two groups, **Code** and **Dependencies**, then by severity.
+  all the open findings of the branch, whatever **Minimum severity**, in two groups, **Code** and
+  **Dependencies**, then by severity.
   A finding opens its file at its line, or its page in the web interface when the file is missing
   locally. Buttons refresh, start a dependency review and open the
   [findings report](#findings-report). It needs `security-review-ci` 14.5.0 or later.

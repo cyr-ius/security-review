@@ -283,15 +283,15 @@ pour le `HEAD` extrait (`ide/new-code`) : la gate qu'appliquent un hook pre-push
 request, que `gate` (la gate historique des rapports enregistrés) peut contredire. Il n'est lu
 qu'avec le jeton OAuth, et vaut `null` sinon, sur un `HEAD` détaché, quand `HEAD` n'a pas été
 évalué ou avec un serveur Controller plus ancien.
-`summary` compte **tous** les findings ouverts de la branche affichée, par groupe et par sévérité,
-quel que soit `minSeverity` et même quand le fichier manque en local : `dependency` pour les
+`summary` compte les findings ouverts de la branche affichée à partir de `minSeverity`, par groupe
+et par sévérité, même quand le fichier manque en local : `dependency` pour les
 findings de catégorie `dependency` (dépendances vulnérables), `code` pour toutes les autres
 catégories. Il vaut `null` quand le rafraîchissement a échoué. `findings` reste le nombre de
 diagnostics affichés. Les diagnostics des findings `dependency` ont la source
 `secreview (dependency)`, les autres `secreview`.
 
 **Requête du client `secreview/findings`** (sans paramètre) : les findings ouverts lus au dernier
-rafraîchissement, pour une vue de l'enveloppe. Du plus grave au moins grave, 5000 au plus quel que soit le jeton (le résumé de `secreview/status` les compte toujours tous) :
+rafraîchissement, quel que soit `minSeverity`, pour une vue de l'enveloppe. Du plus grave au moins grave, 5000 au plus quel que soit le jeton (le résumé de `secreview/status` n'est pas plafonné, mais écarte ceux sous `minSeverity`) :
 
 ```json
 {

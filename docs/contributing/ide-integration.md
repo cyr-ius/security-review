@@ -279,14 +279,14 @@ for the checked-out `HEAD` (`ide/new-code`): the gate a pre-push hook or a pull 
 which `gate` (the historical gate of the stored reports) may contradict. It is read with the OAuth
 token only, and is `null` otherwise, on a detached `HEAD`, when `HEAD` was not evaluated or with an
 older Controller server.
-`summary` counts **every** open finding of the shown branch by group and severity, whatever
-`minSeverity` and even when the file is missing locally: `dependency` for the findings of category
+`summary` counts the open findings of the shown branch from `minSeverity` up, by group and
+severity, even when the file is missing locally: `dependency` for the findings of category
 `dependency` (vulnerable dependencies), `code` for every other category. It is `null` when the
 refresh failed. `findings` stays the count of the diagnostics shown. The diagnostics of the
 `dependency` findings have the source `secreview (dependency)`, the others `secreview`.
 
 **Client request `secreview/findings`** (no parameter): the open findings read by the last
-refresh, for a view of the wrapper. Worst first, at most 5000 whatever the token (the summary of `secreview/status` still counts them all):
+refresh, whatever `minSeverity`, for a view of the wrapper. Worst first, at most 5000 whatever the token (the summary of `secreview/status` is not capped, but leaves out those below `minSeverity`):
 
 ```json
 {
