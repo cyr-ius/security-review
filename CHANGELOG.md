@@ -1,5 +1,27 @@
 # Changelog
 
+## [15.7.0](https://github.com/cyr-ius/security-review/compare/v15.6.0...v15.7.0) (2026-12-24)
+
+
+### Features
+
+* **web:** browse the projects and triage the findings with the keyboard ([47c25f6](https://github.com/cyr-ius/security-review/commit/47c25f6328c130feca0caf6eafdd4869b83c72dc))
+* **web:** gather the findings and the risk acceptances in one page ([7c6982f](https://github.com/cyr-ius/security-review/commit/7c6982faba5640d4e6f91a71c5c76d3ac03f46cf))
+* **web:** scroll the long lists in their table instead of the page ([bf1516e](https://github.com/cyr-ius/security-review/commit/bf1516e76a08820591f918cccd68c6f008237041))
+* **web:** search the lists from the field of the top bar ([c2c99e7](https://github.com/cyr-ius/security-review/commit/c2c99e7b9f0be19f5c3dc8c14675714aa4f184fc))
+* **web:** set the periodic codebase review only in the security policy ([eaeeb78](https://github.com/cyr-ius/security-review/commit/eaeeb78e90e5eef2ef93cffdc7e36f0c2666ee79))
+* **web:** show the count of a list next to its search ([8a1137c](https://github.com/cyr-ius/security-review/commit/8a1137cada3f0102e27dfdc943599f0ce123c00c))
+* **web:** show the security gate first among the cards of a project ([c5cd68a](https://github.com/cyr-ius/security-review/commit/c5cd68afb4b7e2ee7ce43ad4325234f002c15535))
+
+
+### Bug Fixes
+
+* **lsp:** apply the minimum severity to the status bar count ([3055859](https://github.com/cyr-ius/security-review/commit/3055859fccbe6e680e09631e3ca0452eac501e44))
+* **policies:** count the projects that follow the default policy ([c57898b](https://github.com/cyr-ius/security-review/commit/c57898b305a4ce0db1a56f7bf5d4fb44586b2647))
+* **rules:** reduce the false positives of the Python log injection rule ([52fcceb](https://github.com/cyr-ius/security-review/commit/52fccebc5356285bb85563fe1a0bfe943df7b416))
+* **web:** drop the misleading note about the default policy of a project ([690399f](https://github.com/cyr-ius/security-review/commit/690399f423cd2aede37559c30de3028d5fc98e68))
+* **web:** refresh the codebase review card when the policy of the project changes ([126bc85](https://github.com/cyr-ius/security-review/commit/126bc856e82bcac3bbb09e064f428722e26fb168))
+
 ## [15.6.0](https://github.com/cyr-ius/security-review/compare/v15.5.0...v15.6.0) (2026-12-24)
 
 
