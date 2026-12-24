@@ -1,4 +1,4 @@
-import { Component, computed, inject, input, signal } from '@angular/core';
+import { Component, computed, inject, input } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { SEVERITY_META } from '../../../core/constants/labels';
 import { MessageKey } from '../../../core/i18n/messages';
@@ -17,11 +17,16 @@ const RULE_LABELS: Record<PolicyViolation['rule'], MessageKey> = {
   blocked_rule: 'projects.gateRule.blocked_rule',
 };
 
-/** Security gate of one project: passed or blocked, by which policy, and each broken rule. */
+/**
+ * Security gate of one project: passed or blocked, by which policy, and each broken rule. The
+ * card fills the height of its row.
+ */
 @Component({
   selector: 'app-project-gate',
   imports: [SeverityBadgeComponent, TranslatePipe],
   templateUrl: './project-gate.component.html',
+  styleUrl: './project-gate.component.css',
+  host: { class: 'd-block h-100' },
 })
 export class ProjectGateComponent {
   private readonly api = inject(ApiService);
@@ -37,13 +42,6 @@ export class ProjectGateComponent {
 
   /** Whether the gate passes (null while loading or after an error), for the page title. */
   readonly passed = computed(() => (this.gate.hasValue() ? this.gate.value().passed : null));
-
-  /** Folded at first, like the other cards of the project page: the header gives the state. */
-  readonly expanded = signal(false);
-
-  toggle(): void {
-    this.expanded.update((expanded) => !expanded);
-  }
 
   /** Reload after a change elsewhere on the page (policy, triage). */
   reload(): void {

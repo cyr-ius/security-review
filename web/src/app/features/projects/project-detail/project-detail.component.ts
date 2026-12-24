@@ -1,5 +1,5 @@
 import { DatePipe, DecimalPipe } from '@angular/common';
-import { Component, computed, inject, input, signal } from '@angular/core';
+import { Component, computed, inject, input, linkedSignal, signal } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { Router, RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
@@ -16,7 +16,7 @@ import { ProjectMembersComponent } from '../project-members/project-members.comp
 import { RefreshButtonComponent } from '../../../shared/components/refresh-button/refresh-button.component';
 import { SeverityBadgeComponent } from '../../../shared/components/severity-badge/severity-badge.component';
 import { SeverityCountsComponent } from '../../../shared/components/severity-counts/severity-counts.component';
-import { CwePieComponent } from '../../../shared/components/cwe-pie/cwe-pie.component';
+import { CweCount, CwePieComponent } from '../../../shared/components/cwe-pie/cwe-pie.component';
 import { TrendChartComponent } from '../../../shared/components/trend-chart/trend-chart.component';
 import { PackageGroup, groupByPackage, packageSearch } from '../../../shared/utils/package-groups';
 
@@ -33,6 +33,13 @@ const WINDOWS: readonly TrendWindow[] = [
   { days: 180, granularity: 'week', label: 'project.window180' },
   { days: 365, granularity: 'month', label: 'project.window365' },
 ];
+
+/** Most frequent CWEs of the open findings, shown next to the gate. */
+interface OpenCwes {
+  project: string;
+  cwes: CweCount[];
+  total: number;
+}
 
 /** A row of the open findings: a finding (member of an unfolded package or not) or a package. */
 type OpenRow =
@@ -85,6 +92,29 @@ export class ProjectDetailComponent {
     params: () => ({ project: this.project(), window: this.window() }),
     stream: ({ params }) =>
       this.api.trend(params.project, params.window.days, params.window.granularity),
+  });
+
+  /**
+   * CWEs shown next to the gate (null: none). They do not depend on the window of the trend: kept
+   * while another one loads, so that the gate does not change width.
+   */
+  readonly openCwes = linkedSignal<
+    { project: string; trend: Trend | null; loading: boolean },
+    OpenCwes | null
+  >({
+    source: () => ({
+      project: this.project(),
+      trend: this.trend.hasValue() ? this.trend.value() : null,
+      loading: this.trend.isLoading(),
+    }),
+    computation: ({ project, trend, loading }, previous) => {
+      if (!trend) {
+        const shown = previous?.value;
+        return loading && shown?.project === project ? shown : null;
+      }
+      const { top_open_cwes: cwes, open_now_total: total } = trend.summary;
+      return cwes.length > 0 ? { project, cwes, total } : null;
+    },
   });
 
   /** Worst open findings of the project, across all its reports. */

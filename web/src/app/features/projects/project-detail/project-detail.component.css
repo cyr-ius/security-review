@@ -47,3 +47,33 @@
   height: 0.75rem;
   border-radius: 50%;
 }
+
+/* The buttons do not make the header of the trend taller than those of its row */
+.trend-col .card-header .btn-group {
+  margin-block: -0.25rem;
+}
+
+/* 1080p or wider: gate, trend, period and CWEs on one row; the gate takes the room left */
+@media (min-width: 1920px) {
+  .trend-col {
+    width: 33.3333%;
+  }
+
+  .period-col {
+    width: 16.6667%;
+  }
+
+  .loading-col {
+    width: 50%;
+  }
+
+  .cwe-col {
+    width: 25%;
+  }
+
+  .gate-col {
+    flex: 1 0 0;
+    width: auto;
+    min-width: 0;
+  }
+}
