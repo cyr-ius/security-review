@@ -75,6 +75,7 @@ from .findings import (  # noqa: F401
     FindingCommentCreate,
     FindingSeverityUpdate,
     FindingStatusUpdate,
+    FindingViewCounts,
     GateResult,
     PendingProject,
     PendingProjectApproved,

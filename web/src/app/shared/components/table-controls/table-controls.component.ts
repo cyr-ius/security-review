@@ -41,6 +41,8 @@ export class TableControlsComponent {
   /** Placeholder and accessible name of the search field (empty: "Search"). */
   readonly searchPlaceholder = input('');
   readonly multiFilters = input<TableControlMultiFilter[]>([]);
+  /** Narrow fields without the projected content, to share a line with other elements. */
+  readonly compact = input(false);
   readonly searchFrom = FILTER_SEARCH_FROM;
 
   readonly searchChange = output<string>();

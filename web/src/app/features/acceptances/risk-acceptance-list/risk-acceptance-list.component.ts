@@ -1,21 +1,36 @@
 import { DatePipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, computed, inject, input, linkedSignal, signal } from '@angular/core';
+import {
+  Component,
+  DestroyRef,
+  TemplateRef,
+  computed,
+  inject,
+  input,
+  linkedSignal,
+  output,
+  signal,
+  viewChild,
+} from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { SEVERITY_META } from '../../../core/constants/labels';
+import { MessageKey } from '../../../core/i18n/messages';
 import { I18nService, Message, msg } from '../../../core/i18n/i18n.service';
 import { TranslatePipe } from '../../../core/i18n/translate.pipe';
-import { HelpLinkComponent } from '../../../shared/components/help-link/help-link.component';
 import {
+  ACCEPTANCE_STATES,
+  AcceptanceState,
   Finding,
   RiskAcceptance,
+  RiskAcceptanceQuery,
   SEVERITIES,
   SEVERITY_RANK,
   Severity,
 } from '../../../core/models/api.models';
 import { ApiService } from '../../../core/services/api.service';
+import { PendingCountsService } from '../../../core/services/pending-counts.service';
 import { AuthService } from '../../../core/services/auth.service';
 import { RefreshButtonComponent } from '../../../shared/components/refresh-button/refresh-button.component';
 import { SeverityBadgeComponent } from '../../../shared/components/severity-badge/severity-badge.component';
@@ -29,22 +44,29 @@ import { TableSort } from '../../../shared/utils/table-sort';
 import { filterAndSortRows } from '../../../shared/utils/table-utils';
 import { RiskAcceptanceDetailComponent } from '../risk-acceptance-detail/risk-acceptance-detail.component';
 
+/** Pause after the last key stroke before the search reloads the list. */
+const SEARCH_DELAY_MS = 300;
+
+/** An acceptance expires soon within this delay (DISMISSAL_EXPIRY_WARNING of the server). */
+const EXPIRY_WARNING_MS = 14 * 24 * 3600 * 1000;
+
 /** Acceptances loaded per request (the server caps it with SECREVIEW_MAX_LIST_LIMIT). */
 const PAGE_SIZE = 100;
 
 type SortKey = 'severity' | 'title' | 'project' | 'approver' | 'accepted' | 'expires' | 'comments';
-type AcceptanceState = 'active' | 'expired';
-const STATES: readonly AcceptanceState[] = ['active', 'expired'];
+
+/** Whether an acceptance has an expiry date. */
+type ExpiryFilter = 'dated' | 'undated';
+const EXPIRY_FILTERS: readonly ExpiryFilter[] = ['dated', 'undated'];
 
 /**
- * Every risk acceptance of a project (or of every project, at /risk-acceptances), expired ones
- * included: a triager reads and adds comments, changes the expiry date or removes the
- * acceptance in the details of a row.
+ * List of the Findings page, view "Accepted risks": every risk acceptance of a project (or of
+ * every project), nearest expiry first, expired ones included. A triager reads and adds comments,
+ * changes the expiry date or removes the acceptance in the details of a row.
  */
 @Component({
   selector: 'app-risk-acceptance-list',
   imports: [
-    HelpLinkComponent,
     DatePipe,
     RouterLink,
     RefreshButtonComponent,
@@ -60,29 +82,46 @@ const STATES: readonly AcceptanceState[] = ['active', 'expired'];
 export class RiskAcceptanceListComponent {
   private readonly api = inject(ApiService);
   private readonly i18n = inject(I18nService);
+  private readonly pendingCounts = inject(PendingCountsService);
   readonly auth = inject(AuthService);
 
-  /** Route parameter :project (undefined at /risk-acceptances: every project in the scope). */
+  /** Count and refresh button, then search and filters: placed by the page above the list. */
+  readonly headerActions = viewChild<TemplateRef<unknown>>('headerActions');
+  readonly controls = viewChild<TemplateRef<unknown>>('controls');
+
+  /** The project of the page (undefined at /findings: every project in the scope). */
   readonly project = input<string>();
 
-  readonly severityMeta = SEVERITY_META;
+  /** Projects listed (empty: every project in the scope) and the filter that chooses them. */
+  readonly projects = input<readonly string[]>([]);
+  readonly projectControl = input<TableControlMultiFilter | null>(null);
+  readonly projectFilterChange = output<string[]>();
 
-  /** Projects chosen in the filter at /risk-acceptances (none: every project in the scope). */
-  readonly projectFilter = signal<string[]>([]);
-  /** Projects the acceptances are read from: the route project, else the filter. */
-  readonly queriedProjects = computed(() => {
-    const project = this.project();
-    return project ? [project] : this.projectFilter();
-  });
+  readonly stateFilter = signal<AcceptanceState[]>([]);
+  readonly severityFilter = signal<Severity[]>([]);
+  /** With or without an expiry date (none or both: every acceptance); only those to renew first. */
+  readonly expiryFilter = signal<ExpiryFilter[]>(['dated']);
 
-  /** Options of the project filter (only at /risk-acceptances). */
-  readonly projects = rxResource({
-    params: () => (this.project() ? undefined : true),
-    stream: () => this.api.projects(),
-  });
+  /** Text typed in the search field, and the search applied once typing pauses. */
+  readonly search = signal('');
+  private readonly appliedSearch = signal('');
+  private searchTimer?: ReturnType<typeof setTimeout>;
+
+  /** Acceptances asked to the server, which applies every filter, from ``offset``. */
+  private query(offset: number): RiskAcceptanceQuery {
+    return {
+      project: this.projects(),
+      state: this.stateFilter(),
+      severity: this.severityFilter(),
+      search: this.appliedSearch() || undefined,
+      dated: this.expiryFilter().length === 1 ? this.expiryFilter()[0] === 'dated' : undefined,
+      limit: PAGE_SIZE,
+      offset,
+    };
+  }
 
   readonly firstPage = rxResource({
-    params: () => ({ project: this.queriedProjects(), limit: PAGE_SIZE, offset: 0 }),
+    params: () => this.query(0),
     stream: ({ params }) => this.api.riskAcceptances(params),
   });
 
@@ -92,7 +131,10 @@ export class RiskAcceptanceListComponent {
   );
   readonly total = computed(() => this.firstPage.value()?.total ?? 0);
   /** Acceptances removed on this page (they left the list on the server). */
-  readonly removedCount = signal(0);
+  readonly removedCount = linkedSignal<unknown, number>({
+    source: () => this.firstPage.value(),
+    computation: () => 0,
+  });
   readonly hasMore = computed(() => this.acceptances().length + this.removedCount() < this.total());
   readonly loadingMore = signal(false);
   readonly loadMoreFailed = signal(false);
@@ -106,9 +148,6 @@ export class RiskAcceptanceListComponent {
     return error instanceof HttpErrorResponse && error.status === 404;
   });
 
-  readonly search = signal('');
-  readonly stateFilter = signal<AcceptanceState[]>([]);
-  readonly severityFilter = signal<Severity[]>([]);
   readonly sort = new TableSort<SortKey>(
     'risk-acceptances',
     ['severity', 'title', 'project', 'approver', 'accepted', 'expires', 'comments'],
@@ -116,14 +155,25 @@ export class RiskAcceptanceListComponent {
     'asc',
   );
   readonly filters = computed<TableControlMultiFilter[]>(() => [
-    ...(this.project() ? [] : [this.projectFilterControl()]),
+    ...(this.projectControl() ? [this.projectControl()!] : []),
+    {
+      key: 'expiry',
+      label: this.i18n.translate('acceptances.expiryFilter'),
+      allLabel: this.i18n.translate('acceptances.expiryAny'),
+      values: this.expiryFilter(),
+      options: [
+        { value: 'dated', label: this.i18n.translate('acceptances.dated') },
+        { value: 'undated', label: this.i18n.translate('acceptances.undated') },
+      ],
+    },
     {
       key: 'state',
       label: this.i18n.translate('acceptances.state'),
-      allLabel: this.i18n.translate('common.all'),
+      allLabel: this.i18n.translate('acceptances.allStates'),
       values: this.stateFilter(),
       options: [
         { value: 'active', label: this.i18n.translate('acceptances.active') },
+        { value: 'expiring', label: this.i18n.translate('acceptances.expiringSoon') },
         { value: 'expired', label: this.i18n.translate('acceptances.expired') },
       ],
     },
@@ -139,50 +189,56 @@ export class RiskAcceptanceListComponent {
     },
   ]);
 
-  /** The project filter is applied by the server: paging goes over the chosen projects only. */
-  private projectFilterControl(): TableControlMultiFilter {
-    const known = (this.projects.value() ?? []).map((p) => p.project);
-    // Keep a chosen project in the options even if the list has not loaded yet
-    const names = [...new Set([...known, ...this.projectFilter()])].sort((a, b) =>
-      a.localeCompare(b),
-    );
-    return {
-      key: 'project',
-      label: this.i18n.translate('reportTable.project'),
-      allLabel: this.i18n.translate('reports.allProjects'),
-      values: this.projectFilter(),
-      options: names.map((name) => ({ value: name, label: name })),
-    };
-  }
+  /** A filter is applied: an empty list does not mean that no risk is accepted. */
+  readonly filtered = computed(
+    () =>
+      !!this.appliedSearch() ||
+      this.stateFilter().length > 0 ||
+      this.severityFilter().length > 0 ||
+      (!this.project() && this.projects().length > 0),
+  );
 
+  /** The acceptances without an expiry date are left out: the page says so. */
+  readonly onlyDated = computed(() => this.expiryFilter().join() === 'dated');
+
+  /** Shown when the list is empty without any filter but the expiry date. */
+  readonly emptyMessage = computed<MessageKey>(() => {
+    if (this.expiryFilter().length !== 1) {
+      return 'acceptances.none';
+    }
+    return this.expiryFilter()[0] === 'dated' ? 'acceptances.noneDated' : 'acceptances.noneUndated';
+  });
+
+  /** Sorted acceptances. */
   readonly visible = computed(() => {
-    const states = this.stateFilter();
-    const severities = this.severityFilter();
-    const rows = this.acceptances().filter(
-      (row) =>
-        (!states.length || states.includes(row.expired ? 'expired' : 'active')) &&
-        (!severities.length || severities.includes(row.severity)),
-    );
     const key = this.sort.key();
     return filterAndSortRows(
-      rows,
-      this.search(),
+      this.acceptances(),
+      '',
       this.sort.direction(),
-      (row) =>
-        [row.title, row.project, row.rule_id, row.file_path, row.status_approver, row.status_reason]
-          .filter(Boolean)
-          .join(' '),
+      () => '',
       (a, b) => compare(a, b, key),
     );
   });
 
+  constructor() {
+    inject(DestroyRef).onDestroy(() => clearTimeout(this.searchTimer));
+  }
+
+  /** Keep the typed text and search it once typing pauses. */
+  onSearch(value: string): void {
+    this.search.set(value);
+    clearTimeout(this.searchTimer);
+    this.searchTimer = setTimeout(() => this.appliedSearch.set(value.trim()), SEARCH_DELAY_MS);
+  }
+
   onFilter(change: TableControlMultiFilterChange): void {
     if (change.key === 'project') {
-      this.removedCount.set(0);
-      this.selectedId.set(null);
-      this.projectFilter.set([...change.values]);
+      this.projectFilterChange.emit([...change.values]);
+    } else if (change.key === 'expiry') {
+      this.expiryFilter.set(EXPIRY_FILTERS.filter((value) => change.values.includes(value)));
     } else if (change.key === 'state') {
-      this.stateFilter.set(STATES.filter((state) => change.values.includes(state)));
+      this.stateFilter.set(ACCEPTANCE_STATES.filter((state) => change.values.includes(state)));
     } else if (change.key === 'severity') {
       this.severityFilter.set(SEVERITIES.filter((severity) => change.values.includes(severity)));
     }
@@ -190,8 +246,8 @@ export class RiskAcceptanceListComponent {
 
   refresh(): void {
     this.notice.set(null);
-    this.removedCount.set(0);
     this.firstPage.reload();
+    this.pendingCounts.changed();
   }
 
   toggle(id: number): void {
@@ -219,12 +275,8 @@ export class RiskAcceptanceListComponent {
     this.loadMoreFailed.set(false);
     try {
       const page = await firstValueFrom(
-        this.api.riskAcceptances({
-          project: this.queriedProjects(),
-          limit: PAGE_SIZE,
-          // Removed acceptances left the list on the server
-          offset: this.acceptances().length + this.removedCount(),
-        }),
+        // The removed acceptances left the list on the server as on the page
+        this.api.riskAcceptances(this.query(this.acceptances().length)),
       );
       const known = new Set(this.acceptances().map((row) => row.id));
       this.acceptances.update((all) => [
@@ -240,11 +292,14 @@ export class RiskAcceptanceListComponent {
 
   /** Keep the new expiry date of an acceptance. */
   onChanged(updated: Finding): void {
-    const expired =
-      !!updated.status_expires_at && new Date(updated.status_expires_at).getTime() <= Date.now();
+    const left = updated.status_expires_at
+      ? new Date(updated.status_expires_at).getTime() - Date.now()
+      : Infinity;
+    const state = { expired: left <= 0, expiring_soon: left > 0 && left <= EXPIRY_WARNING_MS };
     this.acceptances.update((all) =>
-      all.map((row) => (row.id === updated.id ? { ...row, ...updated, expired } : row)),
+      all.map((row) => (row.id === updated.id ? { ...row, ...updated, ...state } : row)),
     );
+    this.pendingCounts.changed();
   }
 
   /** Drop a removed acceptance from the list. */
@@ -253,6 +308,7 @@ export class RiskAcceptanceListComponent {
     this.removedCount.update((count) => count + 1);
     this.selectedId.set(null);
     this.notice.set(msg('acceptances.removed', { id: removed.id }));
+    this.pendingCounts.changed();
   }
 
   /** Count the comment added to an acceptance. */

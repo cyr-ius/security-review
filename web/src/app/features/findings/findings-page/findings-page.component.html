@@ -1,0 +1,99 @@
+<!-- Only for one project: the way back to it (the page of every project is not under Projects) -->
+@if (project(); as name) {
+  <nav [attr.aria-label]="'common.breadcrumb' | t">
+    <ol class="breadcrumb">
+      <li class="breadcrumb-item">
+        <a routerLink="/projects">{{ 'layout.projects' | t }}</a>
+      </li>
+      <li class="breadcrumb-item">
+        <a [routerLink]="['/projects', name]">{{ name }}</a>
+      </li>
+      <li class="breadcrumb-item active" aria-current="page">
+        {{ 'projectFindings.title' | t }}
+      </li>
+    </ol>
+  </nav>
+}
+
+<div class="d-flex flex-wrap justify-content-between align-items-end gap-2 mb-3">
+  <div>
+    <h1 class="h3 mb-0 text-break">
+      @if (project(); as name) {
+        {{ 'projectFindings.heading' | t: { project: name } }}
+      } @else {
+        {{ 'projectFindings.title' | t }}
+      }
+      <app-help-link [topic]="tab().view === 'acceptances' ? 'acceptances' : 'triage'" />
+    </h1>
+    <p class="text-body-secondary mb-0">{{ tab().subtitle | t }}</p>
+  </div>
+  <div class="d-flex align-items-center gap-2 ms-auto">
+    <ng-container [ngTemplateOutlet]="list()?.headerActions() ?? null" />
+  </div>
+</div>
+
+<!-- The filters go under the tabs when the line is too short for both -->
+<div class="d-flex flex-wrap align-items-end column-gap-3 row-gap-2 mb-3">
+  <nav class="nav nav-tabs flex-grow-1" [attr.aria-label]="'projectFindings.views' | t">
+    @for (item of tabs; track item.view) {
+      <a
+        class="nav-link"
+        [class.active]="item === tab()"
+        [attr.aria-current]="item === tab() ? 'page' : null"
+        [routerLink]="[]"
+        [queryParams]="item.view === 'todo' ? {} : { view: item.view }"
+      >
+        <i [class]="'bi ' + item.icon" aria-hidden="true"></i>
+        {{ item.label | t }}
+        @if (counts(); as loaded) {
+          @if (item.view === 'acceptances') {
+            <!-- The colour follows the nearest expiry date -->
+            @let expiry =
+              'projectFindings.acceptancesExpiry'
+                | t
+                  : {
+                      count: loaded.acceptances,
+                      expired: loaded.acceptances_expired,
+                      soon: loaded.acceptances_due - loaded.acceptances_expired,
+                    };
+            <span
+              class="badge rounded-pill ms-1"
+              [class]="acceptancesColor(loaded)"
+              [title]="expiry"
+            >
+              <span aria-hidden="true">{{ loaded.acceptances }}</span>
+              <span class="visually-hidden">{{ expiry }}</span>
+            </span>
+          } @else {
+            <span class="badge rounded-pill text-bg-secondary ms-1">{{ loaded[item.count] }}</span>
+          }
+        }
+      </a>
+    }
+  </nav>
+  <div class="ms-auto pb-1">
+    <ng-container [ngTemplateOutlet]="list()?.controls() ?? null" />
+  </div>
+</div>
+
+@let current = tab().view;
+@if (current === 'acceptances') {
+  <app-risk-acceptance-list
+    [project]="project()"
+    [projects]="projects()"
+    [projectControl]="projectControl()"
+    (projectFilterChange)="projectFilter.set($event)"
+  />
+} @else {
+  <app-project-findings
+    [view]="current"
+    [project]="project()"
+    [projects]="projects()"
+    [projectControl]="projectControl()"
+    [status]="status()"
+    [severity]="severity()"
+    [dimension]="dimension()"
+    [search]="search()"
+    (projectFilterChange)="projectFilter.set($event)"
+  />
+}

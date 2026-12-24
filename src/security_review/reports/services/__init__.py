@@ -26,6 +26,7 @@ from .exports import (  # noqa: F401
 from .findings import (  # noqa: F401
     MAX_PROJECT_BRANCHES,
     add_finding_comment,
+    finding_view_counts,
     findings_to_fix,
     fixed_on_branch,
     get_project_finding,

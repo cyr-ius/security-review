@@ -1,4 +1,4 @@
-import { DatePipe } from '@angular/common';
+import { DatePipe, NgTemplateOutlet } from '@angular/common';
 import { Component, computed, inject, input, linkedSignal, output, signal } from '@angular/core';
 import { FormField, form, maxLength, required, validate } from '@angular/forms/signals';
 import { SEVERITY_META, STATUS_META, findingStatusMeta } from '../../../core/constants/labels';
@@ -64,7 +64,14 @@ function isoDay(days: number): string {
  */
 @Component({
   selector: 'app-finding-card',
-  imports: [DatePipe, FormField, SeverityBadgeComponent, StatusBadgeComponent, TranslatePipe],
+  imports: [
+    DatePipe,
+    FormField,
+    NgTemplateOutlet,
+    SeverityBadgeComponent,
+    StatusBadgeComponent,
+    TranslatePipe,
+  ],
   templateUrl: './finding-card.component.html',
   styleUrl: './finding-card.component.css',
 })
@@ -88,6 +95,8 @@ export class FindingCardComponent {
   readonly systemNamesByKind = input<ReadonlyMap<string, string>>(new Map());
   /** The finding is the one a link points to (anchor ``#finding-<id>``). */
   readonly highlighted = input(false);
+  /** Details under the row of a table that already shows the title, severity and place. */
+  readonly embedded = input(false);
   /** Show a checkbox to pick the finding for a bulk decision (only when it can be triaged). */
   readonly selectable = input(false);
   /** The finding is picked for a bulk decision. */

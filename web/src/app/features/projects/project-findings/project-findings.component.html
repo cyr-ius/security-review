@@ -1,104 +1,37 @@
-<!-- Only for one project: the way back to it (the pages of every project are not under Projects) -->
-@if (project(); as name) {
-  <nav [attr.aria-label]="'common.breadcrumb' | t">
-    <ol class="breadcrumb">
-      <li class="breadcrumb-item">
-        <a routerLink="/projects">{{ 'layout.projects' | t }}</a>
-      </li>
-      <li class="breadcrumb-item">
-        <a [routerLink]="['/projects', name]">{{ name }}</a>
-      </li>
-      <li class="breadcrumb-item active" aria-current="page">
-        {{ 'projectFindings.title' | t }}
-      </li>
-    </ol>
-  </nav>
-}
-
-<div class="d-flex flex-wrap justify-content-between align-items-end gap-2 mb-3">
-  <div>
-    @if (project(); as name) {
-      <h1 class="h3 mb-0 text-break">
-        {{ 'projectFindings.heading' | t: { project: name } }} <app-help-link topic="triage" />
-      </h1>
-      <p class="text-body-secondary mb-0">{{ 'projectFindings.subtitle' | t }}</p>
-    } @else {
-      <h1 class="h3 mb-0">
-        {{ 'projectFindings.headingAll' | t }} <app-help-link topic="triage" />
-      </h1>
-      <p class="text-body-secondary mb-0">{{ 'projectFindings.subtitleAll' | t }}</p>
+<!-- Placed by the Findings page: on the line of its title, then on the line of its tabs -->
+<ng-template #headerActions>
+  <span class="text-body-secondary small" aria-live="polite">
+    @if (firstPage.value()) {
+      {{ 'projectFindings.count' | t: { shown: findings().length, total: total() } }}
+      @if (triagedCount() > 0) {
+        · {{ 'projectFindings.triaged' | t: { count: triagedCount() } }}
+      }
     }
-  </div>
-  <div class="d-flex align-items-center gap-3">
-    <span class="text-body-secondary small" aria-live="polite">
-      @if (firstPage.value()) {
-        {{ 'projectFindings.count' | t: { shown: findings().length, total: total() } }}
-        @if (triagedCount() > 0) {
-          · {{ 'projectFindings.triaged' | t: { count: triagedCount() } }}
-        }
-      }
-    </span>
-    <app-refresh-button [loading]="firstPage.isLoading()" (refresh)="firstPage.reload()" />
-  </div>
-</div>
+  </span>
+  <app-refresh-button [loading]="firstPage.isLoading()" (refresh)="refresh()" />
+</ng-template>
+<ng-template #controls>
+  <app-table-controls
+    [compact]="true"
+    idPrefix="findings"
+    [search]="searchInput()"
+    [searchPlaceholder]="'projectFindings.search' | t"
+    [multiFilters]="filters()"
+    (searchChange)="onSearch($event)"
+    (multiFilterChange)="onFilter($event)"
+  >
+  </app-table-controls>
+</ng-template>
 
-<!-- Findings of the code and vulnerabilities of the dependencies (SCA): fixed in different ways -->
-<nav class="nav nav-tabs mb-3" [attr.aria-label]="'projectFindings.tabs' | t">
-  @for (tab of dimensionTabs(); track tab.label) {
-    <button
-      type="button"
-      class="nav-link"
-      [class.active]="dimensionFilter() === tab.value"
-      [attr.aria-current]="dimensionFilter() === tab.value ? 'page' : null"
-      [attr.id]="'findings-tab-' + (tab.value ?? 'all')"
-      (click)="dimensionFilter.set(tab.value)"
-    >
-      <i [class]="'bi ' + tab.icon" aria-hidden="true"></i>
-      {{ tab.label | t }}
-      @if (tab.count !== null) {
-        <span class="badge rounded-pill text-bg-secondary ms-1">{{ tab.count }}</span>
-      }
-    </button>
-  }
-</nav>
-
-<app-table-controls
-  idPrefix="findings"
-  [search]="searchInput()"
-  [searchPlaceholder]="'projectFindings.search' | t"
-  [multiFilters]="filters()"
-  (searchChange)="onSearch($event)"
-  (multiFilterChange)="onFilter($event)"
->
-  @if (auth.canTriage() && triageable().length) {
-    <div class="form-check mb-0">
-      <input
-        type="checkbox"
-        class="form-check-input"
-        id="findings-select-all"
-        [checked]="allSelected()"
-        [indeterminate]="selectedFindings().length > 0 && !allSelected()"
-        (change)="selectAll($event)"
-      />
-      <label class="form-check-label text-body" for="findings-select-all">{{
-        'projectFindings.bulkSelectAll' | t
-      }}</label>
-    </div>
-  }
-  <div class="form-check form-switch mb-0">
-    <input
-      type="checkbox"
-      role="switch"
-      class="form-check-input"
-      id="findings-proposed-only"
-      [checked]="proposedOnly()"
-      (change)="toggleProposed($event)"
-    />
-    <label class="form-check-label text-body" for="findings-proposed-only">{{
-      'projectFindings.proposedOnly' | t
-    }}</label>
-  </div>
-</app-table-controls>
+<!-- A search or a filter also matches the other kind of findings, listed in its own view -->
+@if (!defaultFilters() && elsewhere(); as other) {
+  <p class="small text-body-secondary mb-2">
+    <a [routerLink]="[]" [queryParams]="elsewhereParams()">{{
+      (other.view === 'todo' ? 'projectFindings.alsoInCode' : 'projectFindings.alsoInDependencies')
+        | t: { count: other.count }
+    }}</a>
+  </p>
+}
 
 @if (triageError(); as message) {
   <div class="alert alert-danger alert-dismissible py-2" role="alert">
@@ -130,198 +63,340 @@
     {{ 'projectFindings.loadError' | t }}
   </div>
 } @else if (firstPage.hasValue()) {
-  <!-- Each finding is its own card; the advisories of one vulnerable package are grouped -->
-  <ng-template #card let-row>
-    @let finding = asFinding(row);
-    <app-finding-card
-      [finding]="finding"
-      [canTriage]="auth.canTriage()"
-      [permanentAcceptance]="auth.permanentAcceptance()"
-      [riskAcceptanceMinSeverity]="auth.riskAcceptanceMinSeverity()"
-      [saving]="triage.saving() === finding.id"
-      [exportKinds]="exportKinds().get(finding.project) ?? noKinds"
-      [exporting]="exports.sending() === finding.id"
-      [systemNamesByKind]="systemNames()"
-      [selectable]="auth.canTriage()"
-      [selected]="selectedIds().has(finding.id)"
-      (selectedChange)="select(finding, $event)"
-      (decided)="decide(finding, $event)"
-      (proposalRejected)="decide(finding, null)"
-      (exportRequested)="exportFinding(finding, $event)"
+  <!-- A finding is one row, which unfolds its card; the advisories of one package are grouped -->
+  <ng-template #row let-context let-member="member">
+    @let finding = asFinding(context);
+    @let expanded = isUnfolded(finding.id);
+    <tr
+      class="summary-row"
+      [class.table-active]="expanded"
+      [class.package-member]="member"
+      (click)="onRowClick(finding.id, $event)"
     >
-      @if (!project()) {
-        <a [routerLink]="['/projects', finding.project]" class="text-break">
-          <i class="bi bi-folder" aria-hidden="true"></i> {{ finding.project }}
-        </a>
-      }
-      <a [routerLink]="['/reports', finding.report_id]">
-        <i class="bi bi-file-earmark-text" aria-hidden="true"></i>
-        {{ 'report.title' | t: { id: finding.report_id } }}
-      </a>
-      <span>{{ finding.report_created_at | date: 'dd/MM/yyyy' }}</span>
-      @if (finding.review_type; as reviewType) {
-        <span [attr.title]="'report.reviewType' | t">
-          <i class="bi {{ reviewTypeMeta[reviewType].icon }}" aria-hidden="true"></i>
-          {{ reviewTypeMeta[reviewType].label | t }}
-        </span>
-      }
-      @if (finding.branch) {
-        <span><i class="bi bi-diagram-2" aria-hidden="true"></i> {{ finding.branch }}</span>
-      }
-      @if (finding.commit_sha) {
-        <code>{{ finding.commit_sha.slice(0, 12) }}</code>
-      }
-    </app-finding-card>
-  </ng-template>
-  @for (entry of entries(); track entry.key) {
-    @if (entry.kind === 'package') {
-      @let group = entry.group;
-      <div class="card package-group mb-3">
-        @let expanded = expandedGroups().has(group.key);
-        <!-- A click on the header folds the group; only the box picks its advisories -->
-        <div
-          class="card-header package-header d-flex flex-wrap align-items-center gap-2"
-          [class.border-bottom-0]="!expanded && !group.proposal"
-          (click)="onGroupHeaderClick(group.key, $event)"
-        >
-          <button
-            type="button"
-            class="btn btn-sm btn-link p-0 text-decoration-none"
-            [attr.aria-expanded]="expanded"
-            [attr.aria-label]="'packageGroup.toggle' | t: { component: group.component }"
-            (click)="toggleGroup(group.key)"
-          >
-            <i
-              class="bi"
-              [class.bi-chevron-down]="expanded"
-              [class.bi-chevron-right]="!expanded"
-              aria-hidden="true"
-            ></i>
-          </button>
-          @if (auth.canTriage() && groupTriageable(group).length) {
+      @if (auth.canTriage()) {
+        <td class="pick-col">
+          @if (finding.superseded_by === null) {
             <input
               type="checkbox"
-              class="form-check-input mt-0"
-              [checked]="groupSelected(group)"
-              [indeterminate]="groupPartlySelected(group)"
-              [attr.aria-label]="'packageGroup.select' | t: { component: group.component }"
-              (change)="selectGroup(group, $event)"
+              class="form-check-input"
+              [checked]="selectedIds().has(finding.id)"
+              [attr.aria-label]="'projectFindings.bulkPick' | t: { id: finding.id }"
+              (change)="select(finding, $event)"
             />
           }
-          <app-severity-badge [severity]="group.severity" />
-          <span class="fw-semibold me-auto text-break">
-            {{ 'packageGroup.title' | t: { component: group.component } }}
-          </span>
-          @if (!project()) {
-            <a [routerLink]="['/projects', group.findings[0].project]" class="small text-break">
-              <i class="bi bi-folder" aria-hidden="true"></i> {{ group.findings[0].project }}
-            </a>
-          }
-          @if (group.filePath) {
-            <code class="small">{{ group.filePath }}</code>
-          }
-          <span class="badge bg-body-secondary text-body border">
-            {{ 'packageGroup.advisories' | t: { count: group.findings.length } }}
-          </span>
-          @if (group.open) {
-            <span class="small text-body-secondary">
-              {{ 'packageGroup.open' | t: { count: group.open } }}
+        </td>
+      }
+      <td class="text-nowrap"><app-severity-badge [severity]="finding.severity" /></td>
+      <td>
+        <div class="d-flex flex-wrap align-items-center column-gap-2">
+          <span class="fw-semibold text-break">{{ finding.title }}</span>
+          @if (finding.status !== 'open') {
+            <app-status-badge [status]="finding.status" [severity]="finding.severity" />
+          } @else if (isExpired(finding)) {
+            <span class="badge text-bg-danger">
+              <i class="bi bi-hourglass-bottom" aria-hidden="true"></i>
+              {{ 'projectFindings.decisionExpired' | t }}
             </span>
           }
-          @if (group.proposals) {
-            <span
-              class="small text-body-secondary"
-              [title]="'packageGroup.proposals' | t: { count: group.proposals }"
-            >
-              <i class="bi bi-robot" aria-hidden="true"></i> {{ group.proposals }}
+          @if (finding.proposed_status; as proposed) {
+            <span class="badge proposed">
+              <i class="bi bi-robot" aria-hidden="true"></i>
+              {{ 'projectFindings.proposedStatus' | t: { status: statusMeta[proposed].label | t } }}
             </span>
           }
         </div>
-        @if (expanded) {
-          <div class="card-body pb-0">
-            @for (finding of group.findings; track finding.id) {
-              <ng-container *ngTemplateOutlet="card; context: { $implicit: finding }" />
+      </td>
+      @if (!project()) {
+        <td class="project-col">
+          <a [routerLink]="['/projects', finding.project]" class="text-break">{{
+            finding.project
+          }}</a>
+        </td>
+      }
+      <td class="small text-break">
+        @if (finding.file_path) {
+          <code>{{ finding.file_path }}{{ lines(finding) }}</code>
+        }
+      </td>
+      <td class="text-nowrap">{{ finding.report_created_at | date: 'dd/MM/yyyy' }}</td>
+      <td class="disclosure-col text-end">
+        <button
+          type="button"
+          class="btn btn-sm disclosure"
+          [class.open]="expanded"
+          [attr.aria-expanded]="expanded"
+          [attr.aria-label]="'acceptances.details' | t: { id: finding.id }"
+          (click)="toggleRow(finding.id)"
+        >
+          <i class="bi bi-chevron-down" aria-hidden="true"></i>
+        </button>
+      </td>
+    </tr>
+    @if (expanded) {
+      <tr class="details">
+        <td [attr.colspan]="columns()" class="p-3">
+          <app-finding-card
+            [finding]="finding"
+            [embedded]="true"
+            [canTriage]="auth.canTriage()"
+            [permanentAcceptance]="auth.permanentAcceptance()"
+            [riskAcceptanceMinSeverity]="auth.riskAcceptanceMinSeverity()"
+            [saving]="triage.saving() === finding.id"
+            [exportKinds]="exportKinds().get(finding.project) ?? noKinds"
+            [exporting]="exports.sending() === finding.id"
+            [systemNamesByKind]="systemNames()"
+            (decided)="decide(finding, $event)"
+            (proposalRejected)="decide(finding, null)"
+            (exportRequested)="exportFinding(finding, $event)"
+          >
+            <a [routerLink]="['/reports', finding.report_id]">
+              <i class="bi bi-file-earmark-text" aria-hidden="true"></i>
+              {{ 'report.title' | t: { id: finding.report_id } }}
+            </a>
+
+            @if (finding.review_type; as reviewType) {
+              <span [attr.title]="'report.reviewType' | t">
+                <i class="bi {{ reviewTypeMeta[reviewType].icon }}" aria-hidden="true"></i>
+                {{ reviewTypeMeta[reviewType].label | t }}
+              </span>
             }
-          </div>
-        }
-        <!-- The same proposal on every advisory: shown and decided once, like on a finding card -->
-        @if (group.proposal; as proposal) {
-          <div class="card-body">
-            <div class="proposal small" role="note">
-              <div class="fw-semibold">
-                <i class="bi bi-robot" aria-hidden="true"></i>
-                {{
-                  'packageGroup.proposalBy'
-                    | t
-                      : {
-                          by: proposal.by ?? '',
-                          status: statusMeta[proposal.status].label | t,
-                          date: (proposal.at | date: 'dd/MM/yyyy') ?? '',
-                          count: group.findings.length,
-                        }
-                }}
-              </div>
-              <div class="text-body-secondary">{{ 'report.proposalUntrusted' | t }}</div>
-              @if (proposal.reason) {
-                <div class="prewrap mt-1">{{ proposal.reason }}</div>
+            @if (finding.branch) {
+              <span><i class="bi bi-diagram-2" aria-hidden="true"></i> {{ finding.branch }}</span>
+            }
+            @if (finding.commit_sha) {
+              <code>{{ finding.commit_sha.slice(0, 12) }}</code>
+            }
+          </app-finding-card>
+        </td>
+      </tr>
+    }
+  </ng-template>
+  <div class="card">
+    @if (entries().length) {
+      <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+          <thead class="align-middle">
+            <tr>
+              @if (auth.canTriage()) {
+                <th scope="col" class="pick-col">
+                  <input
+                    type="checkbox"
+                    class="form-check-input"
+                    id="findings-select-all"
+                    [checked]="allSelected()"
+                    [indeterminate]="selectedFindings().length > 0 && !allSelected()"
+                    [disabled]="!triageable().length"
+                    [title]="'projectFindings.bulkSelectAll' | t"
+                    [attr.aria-label]="'projectFindings.bulkSelectAll' | t"
+                    (change)="selectAll($event)"
+                  />
+                </th>
               }
-              @if (auth.canTriage() && groupTriageable(group).length) {
-                @if (groupDecisionKey() === group.key) {
-                  <div class="mt-2">
-                    <app-bulk-triage
-                      [findings]="groupTriageable(group)"
-                      [initialStatus]="proposal.status"
-                      [idPrefix]="'group-' + $index"
-                      [permanentAcceptance]="auth.permanentAcceptance()"
-                      [riskAcceptanceMinSeverity]="auth.riskAcceptanceMinSeverity()"
-                      [saving]="savingAny()"
-                      (decided)="decideGroup(group, $event)"
-                      [cancellable]="true"
-                      (cancelled)="groupDecisionKey.set(null)"
+              <th scope="col" [appSortHeader]="sort" sortKey="severity">
+                {{ 'project.colSeverity' | t }}
+              </th>
+              <th scope="col" [appSortHeader]="sort" sortKey="title">
+                {{ 'project.colFinding' | t }}
+              </th>
+              @if (!project()) {
+                <th scope="col" [appSortHeader]="sort" sortKey="project">
+                  {{ 'reportTable.project' | t }}
+                </th>
+              }
+              <th scope="col" [appSortHeader]="sort" sortKey="location">
+                {{ 'project.colLocation' | t }}
+              </th>
+              <th scope="col" [appSortHeader]="sort" sortKey="reported">
+                {{ 'projectFindings.colReported' | t }}
+              </th>
+              <th scope="col" class="disclosure-col text-end">
+                @let label =
+                  (allExpanded() ? 'projectFindings.collapseAll' : 'projectFindings.expandAll') | t;
+                <button
+                  type="button"
+                  class="btn btn-sm disclosure"
+                  id="findings-expand-all"
+                  [title]="label"
+                  [attr.aria-label]="label"
+                  (click)="toggleAll()"
+                >
+                  <i
+                    class="bi"
+                    [class.bi-chevron-expand]="!allExpanded()"
+                    [class.bi-chevron-contract]="allExpanded()"
+                    aria-hidden="true"
+                  ></i>
+                </button>
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (entry of entries(); track entry.key) {
+              @if (entry.kind === 'package') {
+                @let group = entry.group;
+                @let open = isUnfolded(group.key);
+                <tr class="summary-row" (click)="onRowClick(group.key, $event)">
+                  @if (auth.canTriage()) {
+                    <td class="pick-col">
+                      @if (groupTriageable(group).length) {
+                        <input
+                          type="checkbox"
+                          class="form-check-input"
+                          [checked]="groupSelected(group)"
+                          [indeterminate]="groupPartlySelected(group)"
+                          [attr.aria-label]="
+                            'packageGroup.select' | t: { component: group.component }
+                          "
+                          (change)="selectGroup(group, $event)"
+                        />
+                      }
+                    </td>
+                  }
+                  <td class="text-nowrap"><app-severity-badge [severity]="group.severity" /></td>
+                  <td>
+                    <div class="d-flex flex-wrap align-items-center column-gap-2">
+                      <span class="fw-semibold text-break">
+                        {{ 'packageGroup.title' | t: { component: group.component } }}
+                      </span>
+                      <span class="small text-body-secondary">{{
+                        'packageGroup.advisories' | t: { count: group.findings.length }
+                      }}</span>
+                      @if (group.open) {
+                        <span class="small text-body-secondary">{{
+                          'packageGroup.open' | t: { count: group.open }
+                        }}</span>
+                      }
+                      @if (group.proposals) {
+                        <span class="badge proposed">
+                          <i class="bi bi-robot" aria-hidden="true"></i>
+                          {{ 'packageGroup.proposals' | t: { count: group.proposals } }}
+                        </span>
+                      }
+                    </div>
+                  </td>
+                  @if (!project()) {
+                    <td>
+                      <a
+                        [routerLink]="['/projects', group.findings[0].project]"
+                        class="text-break"
+                        >{{ group.findings[0].project }}</a
+                      >
+                    </td>
+                  }
+                  <td class="small text-break">
+                    @if (group.filePath) {
+                      <code>{{ group.filePath }}</code>
+                    }
+                  </td>
+                  <td class="text-nowrap">
+                    {{ group.findings[0].report_created_at | date: 'dd/MM/yyyy' }}
+                  </td>
+                  <td class="disclosure-col text-end">
+                    <button
+                      type="button"
+                      class="btn btn-sm disclosure"
+                      [class.open]="open"
+                      [attr.aria-expanded]="open"
+                      [attr.aria-label]="'packageGroup.toggle' | t: { component: group.component }"
+                      (click)="toggleRow(group.key)"
+                    >
+                      <i class="bi bi-chevron-down" aria-hidden="true"></i>
+                    </button>
+                  </td>
+                </tr>
+                @if (open) {
+                  <!-- The same proposal on every advisory: shown and decided once -->
+                  @if (group.proposal; as proposal) {
+                    <tr class="details">
+                      <td [attr.colspan]="columns()" class="p-3">
+                        <div class="proposal small" role="note">
+                          <div class="fw-semibold">
+                            <i class="bi bi-robot" aria-hidden="true"></i>
+                            {{
+                              'packageGroup.proposalBy'
+                                | t
+                                  : {
+                                      by: proposal.by ?? '',
+                                      status: statusMeta[proposal.status].label | t,
+                                      date: (proposal.at | date: 'dd/MM/yyyy') ?? '',
+                                      count: group.findings.length,
+                                    }
+                            }}
+                          </div>
+                          <div class="text-body-secondary">
+                            {{ 'report.proposalUntrusted' | t }}
+                          </div>
+                          @if (proposal.reason) {
+                            <div class="prewrap mt-1">{{ proposal.reason }}</div>
+                          }
+                          @if (auth.canTriage() && groupTriageable(group).length) {
+                            @if (groupDecisionKey() === group.key) {
+                              <div class="mt-2">
+                                <app-bulk-triage
+                                  [findings]="groupTriageable(group)"
+                                  [initialStatus]="proposal.status"
+                                  [idPrefix]="'group-' + $index"
+                                  [permanentAcceptance]="auth.permanentAcceptance()"
+                                  [riskAcceptanceMinSeverity]="auth.riskAcceptanceMinSeverity()"
+                                  [saving]="savingAny()"
+                                  (decided)="decideGroup(group, $event)"
+                                  [cancellable]="true"
+                                  (cancelled)="groupDecisionKey.set(null)"
+                                />
+                              </div>
+                            } @else {
+                              <div class="d-flex gap-2 mt-2">
+                                <button
+                                  type="button"
+                                  class="btn btn-sm btn-outline-primary"
+                                  [disabled]="savingAny()"
+                                  (click)="applyGroupProposal(group)"
+                                >
+                                  {{
+                                    'packageGroup.proposalApply'
+                                      | t: { count: groupTriageable(group).length }
+                                  }}
+                                </button>
+                                <button
+                                  type="button"
+                                  class="btn btn-sm btn-outline-secondary"
+                                  [disabled]="savingAny()"
+                                  (click)="rejectGroupProposal(group)"
+                                >
+                                  {{
+                                    'packageGroup.proposalReject'
+                                      | t: { count: groupTriageable(group).length }
+                                  }}
+                                </button>
+                              </div>
+                            }
+                          }
+                        </div>
+                      </td>
+                    </tr>
+                  }
+                  @for (finding of group.findings; track finding.id) {
+                    <ng-container
+                      *ngTemplateOutlet="row; context: { $implicit: finding, member: true }"
                     />
-                  </div>
-                } @else {
-                  <div class="d-flex gap-2 mt-2">
-                    <button
-                      type="button"
-                      class="btn btn-sm btn-outline-primary"
-                      [disabled]="savingAny()"
-                      (click)="applyGroupProposal(group)"
-                    >
-                      {{
-                        'packageGroup.proposalApply' | t: { count: groupTriageable(group).length }
-                      }}
-                    </button>
-                    <button
-                      type="button"
-                      class="btn btn-sm btn-outline-secondary"
-                      [disabled]="savingAny()"
-                      (click)="rejectGroupProposal(group)"
-                    >
-                      {{
-                        'packageGroup.proposalReject' | t: { count: groupTriageable(group).length }
-                      }}
-                    </button>
-                  </div>
+                  }
                 }
+              } @else {
+                <ng-container
+                  *ngTemplateOutlet="row; context: { $implicit: entry.finding, member: false }"
+                />
               }
-            </div>
-          </div>
-        }
+            }
+          </tbody>
+        </table>
       </div>
     } @else {
-      <ng-container *ngTemplateOutlet="card; context: { $implicit: entry.finding }" />
+      <p class="card-body text-body-secondary text-center my-4">
+        <i class="bi bi-check2-circle" aria-hidden="true"></i>
+        {{ (defaultFilters() ? emptyMessage() : 'report.noneFiltered') | t }}
+      </p>
     }
-  } @empty {
-    <div class="card">
-      <div class="card-body">
-        <p class="text-body-secondary text-center my-4">
-          <i class="bi bi-check2-circle" aria-hidden="true"></i>
-          {{ (defaultFilters() ? 'projectFindings.none' : 'report.noneFiltered') | t }}
-        </p>
-      </div>
-    </div>
-  }
+  </div>
 
   @if (hasMore()) {
     <div class="text-center my-3">

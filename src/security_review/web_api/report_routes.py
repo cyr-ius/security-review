@@ -20,6 +20,7 @@ from ..storage.models import (
     DISMISSED_STATUSES,
     MAX_AUTHOR_CHARS,
     MAX_BRANCH_CHARS,
+    AcceptanceState,
     FindingCommentPublic,
     FindingDimension,
     FindingPublic,
@@ -56,6 +57,7 @@ from .schemas import (
     FindingCommentCreate,
     FindingSeverityUpdate,
     FindingStatusUpdate,
+    FindingViewCounts,
     GateResult,
     Granularity,
     Identity,
@@ -82,8 +84,12 @@ logger = logging.getLogger("security_review.web")
 router = APIRouter(tags=["reports"])
 
 ProjectQuery = Annotated[ProjectName, Query()]
-# Projects a report list can be filtered by at once
+# Projects a list can be filtered by at once
 MAX_FILTER_PROJECTS = 50
+ProjectsFilter = Annotated[
+    list[Annotated[str, StringConstraints(max_length=MAX_RAW_PROJECT_CHARS)]] | None,
+    Query(max_length=MAX_FILTER_PROJECTS),
+]
 TrendDays = Annotated[int, Query(ge=1, le=1095)]
 EnrollmentIdPath = Annotated[int, Path(ge=1)]
 
@@ -425,7 +431,7 @@ async def posture(project: ProjectQuery, identity: CurrentIdentity) -> ProjectPo
 @router.get("/findings")
 async def project_findings(
     identity: CurrentIdentity,
-    project: Annotated[ProjectName | None, Query()] = None,
+    project: ProjectsFilter = None,
     finding_status: Annotated[
         list[FindingStatusFilter] | None,
         Query(alias="status", max_length=len(FindingStatusFilter)),
@@ -435,27 +441,34 @@ async def project_findings(
     search: Annotated[str | None, Query(max_length=200)] = None,
     report_id: Annotated[int | None, Query(ge=1, le=2**53 - 1)] = None,
     proposed: Annotated[bool, Query()] = False,
+    proposed_status: Annotated[
+        list[FindingStatus] | None, Query(max_length=len(FindingStatus))
+    ] = None,
     dimension: Annotated[FindingDimension | None, Query()] = None,
+    sort_by: Literal["severity", "title", "project", "location", "reported"] = "severity",
+    sort_direction: Literal["asc", "desc"] = "desc",
     limit: Annotated[int, Query(ge=1)] = 100,
     offset: Annotated[int, Query(ge=0)] = 0,
 ) -> ProjectFindingPage:
     """Findings of a project across all its reports (open by default), worst first.
 
     Gives an expert the whole list to review; without ``project``, lists the findings of every
-    project in the scope of the caller. ``open`` keeps the open risks, ``unread`` the open
+    project in the scope of the caller (``project`` may be repeated, any of the values
+    matches). ``open`` keeps the open risks, ``unread`` the open
     ``info`` findings (observations). ``status``, ``severity`` and ``review_type`` may be
     repeated (any of the values matches); ``search`` keeps the findings whose title, rule, CWE,
     file, description, project, branch or token label contains it (and the author of the report
     for a manager of the users or of the tokens); ``report_id`` keeps the findings of one
-    report and ``proposed`` those carrying a status proposed by an agent. ``dimension`` keeps
+    report and ``proposed`` those carrying a status proposed by an agent (``proposed_status``,
+    which may be repeated: that status). ``dimension`` keeps
     the findings of the code or of the dependencies (SCA); ``dimension_totals`` counts both, for
-    the tabs of the page. limit is capped by SECREVIEW_MAX_LIST_LIMIT.
+    the filter of the page. ``sort_by`` and ``sort_direction`` order the list. limit is
+    capped by SECREVIEW_MAX_LIST_LIMIT.
     """
-    if project is not None:
-        scoped_project(identity, project)
+    names = [scoped_project(identity, name) for name in project or []]
     return await run_in_threadpool(
         services.list_project_findings,
-        project,
+        names,
         finding_status,
         severity,
         limit,
@@ -467,7 +480,20 @@ async def project_findings(
         proposed,
         sees_authors(identity),
         dimension=dimension,
+        sort_by=sort_by,
+        sort_direction=sort_direction,
+        proposed_status=proposed_status,
     )
+
+
+@router.get("/finding-counts")
+async def finding_counts(
+    identity: CurrentIdentity, project: ProjectsFilter = None
+) -> FindingViewCounts:
+    """Count what waits for a person in the projects of the caller (or in ``project``, which
+    may be repeated): open risks, proposals of the agents, risk acceptances and those to renew."""
+    names = [scoped_project(identity, name) for name in project or []]
+    return await run_in_threadpool(services.finding_view_counts, names, identity.projects)
 
 
 @router.get("/findings/{finding_id}")
@@ -479,19 +505,30 @@ async def project_finding(finding_id: int, identity: CurrentIdentity) -> Project
 @router.get("/risk-acceptances")
 async def risk_acceptances(
     identity: CurrentIdentity,
-    project: Annotated[
-        list[Annotated[str, StringConstraints(max_length=MAX_RAW_PROJECT_CHARS)]] | None,
-        Query(max_length=MAX_FILTER_PROJECTS),
-    ] = None,
+    project: ProjectsFilter = None,
+    state: Annotated[list[AcceptanceState] | None, Query(max_length=len(AcceptanceState))] = None,
+    severity: Annotated[list[Severity] | None, Query(max_length=len(Severity))] = None,
+    search: Annotated[str | None, Query(max_length=200)] = None,
+    dated: Annotated[bool | None, Query()] = None,
     limit: Annotated[int, Query(ge=1)] = 100,
     offset: Annotated[int, Query(ge=0)] = 0,
 ) -> RiskAcceptancePage:
     """Accepted risks of a project (or of every project in the scope of the caller), expired
     ones included, nearest expiry first. ``project`` may be repeated (any of the values
-    matches). limit is capped by SECREVIEW_MAX_LIST_LIMIT."""
+    matches), as ``state`` and ``severity``; ``search`` keeps the acceptances whose title, rule,
+    file, project, approver or reason contains it and ``dated`` those with (true) or without
+    (false) an expiry date. limit is capped by SECREVIEW_MAX_LIST_LIMIT."""
     names = [scoped_project(identity, name) for name in project or [] if name]
     return await run_in_threadpool(
-        services.list_risk_acceptances, names, identity.projects, limit, offset
+        services.list_risk_acceptances,
+        names,
+        identity.projects,
+        limit,
+        offset,
+        state,
+        severity,
+        search,
+        dated,
     )
 
 

@@ -291,6 +291,33 @@ def test_list_project_findings_across_reports(monkeypatch, triage):
     assert (every["project"], every["total"]) == (None, 3)
     assert {f["project"] for f in every["findings"]} == {"shop", "other"}
     assert services.list_project_findings(None, projects=["other"])["total"] == 1
+    # Sorted on every finding, not on one page: equal values stay worst first
+    titles = [
+        services.list_project_findings(
+            "shop", limit=1, offset=offset, sort_by="title", sort_direction=direction
+        )["findings"][0]["title"]
+        for direction in ("asc", "desc")
+        for offset in (0, 1)
+    ]
+    assert titles == ["RCE", high["title"], high["title"], "RCE"]
+    by_project = services.list_project_findings(None, sort_by="project", sort_direction="desc")
+    assert [(f["project"], f["severity"]) for f in by_project["findings"]] == [
+        ("shop", "critical"),
+        ("shop", "high"),
+        ("other", "critical"),
+    ]
+    # Several projects: any of them matches, never beyond the scope of the caller
+    assert services.list_project_findings(["Shop", "other"])["total"] == 3
+    assert services.list_project_findings(["shop", "other"], projects=["other"])["total"] == 1
+    assert services.finding_view_counts("shop", projects=["shop"]) == {
+        "code": 2,
+        "dependencies": 0,
+        "proposed": 0,
+        "acceptances": 1,
+        "acceptances_expired": 0,
+        "acceptances_due": 0,
+    }
+    assert services.finding_view_counts("shop", projects=["other"])["code"] == 0
 
     assert services.list_project_findings("shop", projects=["other"])["total"] == 0
     # Search: title, project or branch, case-insensitive; LIKE wildcards match literally

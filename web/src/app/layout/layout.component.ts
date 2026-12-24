@@ -6,7 +6,7 @@ import { ROLE_META } from '../core/constants/labels';
 import { I18nService } from '../core/i18n/i18n.service';
 import { TranslatePipe } from '../core/i18n/translate.pipe';
 import { MessageKey } from '../core/i18n/messages';
-import { Permission } from '../core/models/api.models';
+import { Permission, acceptancesColor } from '../core/models/api.models';
 import { ApiService } from '../core/services/api.service';
 import { AuthService } from '../core/services/auth.service';
 import { ControllerUrlService } from '../core/services/controller-url.service';
@@ -86,12 +86,6 @@ export class LayoutComponent {
       icon: 'bi-shield-check',
       permission: 'reports.read',
       badgeTitle: 'layout.openFindings',
-    },
-    {
-      path: '/risk-acceptances',
-      label: 'acceptances.title',
-      icon: 'bi-shield-exclamation',
-      permission: 'reports.read',
     },
   ];
 
@@ -193,12 +187,13 @@ export class LayoutComponent {
     { initialValue: -1 },
   );
 
-  /** Open findings in the scope of the user, shown on the Findings entry (one row loaded). */
-  private readonly openFindings = rxResource({
-    params: () => (this.auth.can('reports.read') ? { navigation: this.navigations() } : undefined),
-    stream: () =>
-      // No status: the open risks, the unread observations left out
-      this.api.projectFindings({ status: [], severity: [], reviewType: [], limit: 1, offset: 0 }),
+  /** Open findings and acceptances to renew in the scope of the user (Findings entry). */
+  private readonly findingCounts = rxResource({
+    params: () =>
+      this.auth.can('reports.read')
+        ? { navigation: this.navigations(), changes: this.pendingCounts.version() }
+        : undefined,
+    stream: () => this.api.findingCounts(),
   });
 
   /** OpenGrep rules proposed by agents and waiting for a decision (only rules.manage decides). */
@@ -259,7 +254,8 @@ export class LayoutComponent {
   /** Number shown next to an entry of the sidebar (null: no badge). */
   badge(item: NavItem): number | null {
     if (item.path === '/findings') {
-      return this.openFindings.hasValue() ? this.openFindings.value().total : null;
+      const counts = this.findingCounts.hasValue() ? this.findingCounts.value() : null;
+      return counts && counts.code + counts.dependencies;
     }
     if (item.path === '/projects' && this.pendingProjects.hasValue()) {
       // Shown only while requests wait for a decision
@@ -271,6 +267,18 @@ export class LayoutComponent {
     }
     return null;
   }
+
+  /** Risk acceptances expired or about to expire, next to the Findings entry (0: nothing shown). */
+  acceptancesDue(item: NavItem): number {
+    return item.path === '/findings' && this.findingCounts.hasValue()
+      ? this.findingCounts.value().acceptances_due
+      : 0;
+  }
+
+  /** Colour of that badge: red once an acceptance has expired. */
+  readonly acceptancesColor = computed(() =>
+    this.findingCounts.hasValue() ? acceptancesColor(this.findingCounts.value()) : '',
+  );
 
   /** Entries of the Référentiel section the current user may open. */
   readonly referenceNav = computed(() => this.allowed(this.referenceItems));

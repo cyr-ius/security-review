@@ -67,10 +67,23 @@
               >
                 <i class="bi" [class]="item.icon" aria-hidden="true"></i>
                 <span class="nav-label" [class.visually-hidden]="rail()">{{ item.label | t }}</span>
+                @if (acceptancesDue(item); as due) {
+                  @let dueText = 'projectFindings.acceptancesDue' | t: { count: due };
+                  <span
+                    class="badge rounded-pill ms-auto"
+                    [class]="acceptancesColor()"
+                    [class.visually-hidden]="rail()"
+                    [title]="dueText"
+                  >
+                    <i class="bi bi-hourglass-split text-reset" aria-hidden="true"></i> {{ due }}
+                    <span class="visually-hidden">{{ dueText }}</span>
+                  </span>
+                }
                 @let count = badge(item);
                 @if (count !== null) {
                   <span
-                    class="badge rounded-pill text-bg-secondary ms-auto"
+                    class="badge rounded-pill text-bg-secondary"
+                    [class.ms-auto]="!acceptancesDue(item)"
                     [class.visually-hidden]="rail()"
                     [title]="item.badgeTitle! | t: { count }"
                   >

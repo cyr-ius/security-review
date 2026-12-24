@@ -73,7 +73,23 @@ catégorie `dependency`, sans tenir compte de la casse ni des espaces, ou `depen
 ou `sca` enregistrés par un rapport antérieur à leur normalisation, que le gate compte aussi
 comme dépendances) ; sans lui, les deux sont listés. `dimension_totals` compte les findings de chaque dimension qui répondent aux autres
 filtres (statut, sévérité, recherche...), quelle que soit `dimension` : ce sont les nombres
-affichés sur les onglets de la page **Findings à revoir**.
+affichés dans le filtre de type de la page **Findings**. `project` peut être répété (l'un des projets
+suffit ; `project` vaut alors `null` dans la réponse).
+`sort_by` (`severity` par défaut, `title`, `project`, `location` ou `reported`) et
+`sort_direction` (`desc` par défaut, ou `asc`) trient la liste. `proposed=true` garde les findings dont un agent
+propose un statut, et `proposed_status` (`fixed`, `accepted`, `false_positive`, peut être répété)
+ceux qui portent cette proposition.
+
+```bash
+curl -H "Authorization: Bearer $TOKEN" \
+  "https://secreview.example.com/api/v1/finding-counts?project=shop-api"
+# {"code": 12, "dependencies": 4, "proposed": 3, "acceptances": 5, "acceptances_expired": 0, "acceptances_due": 1}
+```
+
+`GET /api/v1/finding-counts` compte ce qui attend une personne : risques ouverts du code et des
+dépendances, findings avec une
+proposition, risques acceptés avec une date d'expiration et, parmi eux, ceux qui ont expiré, puis ceux qui ont expiré ou expirent dans les 14 jours.
+`project` peut être répété ; sans lui, tous les projets que l'appelant peut lire sont comptés.
 
 ## Finding signalé de nouveau
 
@@ -128,8 +144,12 @@ curl -X PATCH -H "Authorization: Bearer $SESSION" -H "Content-Type: application/
 
 `GET /api/v1/risk-acceptances` accepte `limit` (plafonné par `SECREVIEW_MAX_LIST_LIMIT`) et
 `offset` ; `project` peut être répété (l'un des projets suffit ; `project` vaut alors `null`
-dans la réponse) ; sans `project`, il liste tous les projets que l'appelant peut lire. La page s'ouvre
-aussi à l'adresse `/ui/risk-acceptances`.
+dans la réponse) ; sans `project`, il liste tous les projets que l'appelant peut lire. `state`
+(`active`, `expiring`, `expired`) et `severity` peuvent aussi être répétés, et `search` cherche dans le
+titre, la règle, le fichier, le projet, l'approbateur et le motif ; `dated=true` ou `dated=false` garde
+celles avec ou sans date d'expiration ; `total` compte les acceptations qui
+répondent aux filtres. La vue s'ouvre à l'adresse `/ui/findings?view=acceptances` (l'ancienne adresse
+`/ui/risk-acceptances` y mène).
 
 Aucune route de l'API ne modifie ni ne supprime un commentaire. Toute personne qui lit le projet
 voit les commentaires ; chacun est inscrit au journal d'audit (`finding.commented`). Accepter un

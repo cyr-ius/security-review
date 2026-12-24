@@ -26,6 +26,7 @@ import {
   FindingComment,
   FindingDecision,
   FindingSeverityChange,
+  FindingViewCounts,
   Identity,
   KnownProject,
   LoginSession,
@@ -675,10 +676,9 @@ export class ApiService {
         status: [...query.status],
         severity: [...query.severity],
         review_type: [...query.reviewType],
+        proposed_status: [...(query.proposedStatus ?? [])],
+        project: projectNames(query.project),
       });
-    if (query.project) {
-      params = params.set('project', query.project);
-    }
     if (query.search) {
       params = params.set('search', query.search);
     }
@@ -691,7 +691,16 @@ export class ApiService {
     if (query.dimension) {
       params = params.set('dimension', query.dimension);
     }
+    if (query.sortBy && query.sortDirection) {
+      params = params.set('sort_by', query.sortBy).set('sort_direction', query.sortDirection);
+    }
     return this.http.get<ProjectFindingPage>(`${API_URL}/findings`, { params });
+  }
+
+  /** What waits for a person in ``project`` (omitted or empty: every project of the caller). */
+  findingCounts(project?: string | readonly string[]): Observable<FindingViewCounts> {
+    const params = new HttpParams().appendAll({ project: projectNames(project) });
+    return this.http.get<FindingViewCounts>(`${API_URL}/finding-counts`, { params });
   }
 
   /** One finding with the context of its report (404 outside the scope of the caller). */
@@ -721,10 +730,20 @@ export class ApiService {
 
   /** Accepted risks of a project (or of every project), expired ones included. */
   riskAcceptances(query: RiskAcceptanceQuery): Observable<RiskAcceptancePage> {
-    let params = new HttpParams().set('limit', query.limit).set('offset', query.offset);
-    const projects = typeof query.project === 'string' ? [query.project] : (query.project ?? []);
-    for (const project of projects) {
-      params = params.append('project', project);
+    // Repeated parameters: any of the values matches
+    let params = new HttpParams()
+      .set('limit', query.limit)
+      .set('offset', query.offset)
+      .appendAll({
+        project: projectNames(query.project),
+        state: [...query.state],
+        severity: [...query.severity],
+      });
+    if (query.search) {
+      params = params.set('search', query.search);
+    }
+    if (query.dated !== undefined) {
+      params = params.set('dated', query.dated);
     }
     return this.http.get<RiskAcceptancePage>(`${API_URL}/risk-acceptances`, { params });
   }
@@ -1012,4 +1031,9 @@ export function saveBlob(blob: Blob, filename: string): void {
   link.download = filename;
   link.click();
   URL.revokeObjectURL(url);
+}
+
+/** Projects of a filter given as one name, several or none. */
+function projectNames(project?: string | readonly string[]): string[] {
+  return typeof project === 'string' ? [project] : [...(project ?? [])];
 }

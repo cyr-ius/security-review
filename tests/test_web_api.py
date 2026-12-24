@@ -418,6 +418,11 @@ def test_project_findings(client, reports):
         "/api/v1/findings", params={"project": "shop-api", "search": "weak HASH"}
     ).json()
     assert [f["title"] for f in searched["findings"]] == ["Weak hash"]
+    lowest = {"project": "shop-api", "status": ["open", "false_positive"], "sort_direction": "asc"}
+    ordered = client.get("/api/v1/findings", params=lowest).json()["findings"]
+    assert [f["severity"] for f in ordered] == ["low", "high"]
+    unknown = {"project": "shop-api", "sort_by": "description"}
+    assert client.get("/api/v1/findings", params=unknown).status_code == 422
     too_long = {"project": "shop-api", "search": "x" * 201}
     assert client.get("/api/v1/findings", params=too_long).status_code == 422
 
@@ -2533,15 +2538,16 @@ def test_triager_rejects_an_agent_proposal(secured, web_sessions, reports):
     services.propose_finding_status(finding_id, FindingStatus.FIXED, "The query is bound", "ci")
     url = f"/api/v1/findings/{finding_id}/proposal"
 
-    def proposals() -> dict[int, str | None]:
+    def proposals(**filters) -> dict[int, str | None]:
         """Proposals of the open findings of the project, as listed on its page."""
-        page = secured.get(
-            "/api/v1/findings", params={"project": report.project}, headers=auth("reader")
-        ).json()
+        params = {"project": report.project, **filters}
+        page = secured.get("/api/v1/findings", params=params, headers=auth("reader")).json()
         return {item["id"]: item["proposed_status"] for item in page["findings"]}
 
     # The project page flags the pending proposal
     assert proposals()[finding_id] == "fixed"
+    assert list(proposals(proposed_status=["fixed", "accepted"])) == [finding_id]
+    assert proposals(proposed_status="false_positive") == {}
     assert secured.delete(url, headers=auth("reader")).status_code == 403
     response = secured.delete(url, headers=auth("triager"))
     assert response.status_code == 200
@@ -2622,6 +2628,43 @@ def test_risk_acceptances_and_their_append_only_comments(secured, web_sessions, 
         "/api/v1/risk-acceptances", params={"project": "billing"}, headers=auth("reader")
     ).json()
     assert (page["project"], page["total"]) == ("billing", 0)
+
+    # The filters apply to every acceptance, not to the page loaded
+    def found(**params):
+        response = secured.get("/api/v1/risk-acceptances", params=params, headers=auth("reader"))
+        return response.json()["total"]
+
+    assert (found(state="active"), found(state="expiring"), found(state="expired")) == (1, 0, 0)
+    assert (found(search="internal TOOL"), found(search="other"), found(severity="info")) == (
+        1,
+        0,
+        0,
+    )
+    counts = secured.get("/api/v1/finding-counts", headers=auth("reader")).json()
+    assert (counts["acceptances"], counts["acceptances_due"]) == (1, 0)
+    services.update_finding_status(
+        finding_id,
+        FindingStatus.ACCEPTED,
+        "triager",
+        "Internal tool only",
+        datetime.now(UTC) + timedelta(days=3),
+    )
+    assert (found(state="active"), found(state="expiring")) == (1, 1)
+    counts = secured.get("/api/v1/finding-counts", headers=auth("reader")).json()
+    assert (counts["acceptances"], counts["acceptances_due"]) == (1, 1)
+    # Only the acceptances with an expiry date are counted, the expired ones included
+    for expires_at, expected in (
+        (datetime.now(UTC) - timedelta(days=1), (1, 1, 1)),
+        (None, (0, 0, 0)),
+    ):
+        with session_scope() as session:
+            stored = session.get(Finding, finding_id)
+            stored.status_expires_at = expires_at
+            session.add(stored)
+        counts = secured.get("/api/v1/finding-counts", headers=auth("reader")).json()
+        names = ("acceptances", "acceptances_expired", "acceptances_due")
+        assert tuple(counts[name] for name in names) == expected
+        assert (found(dated=True), found(dated=False)) == (expected[0], 1 - expected[0])
     url = f"/api/v1/findings/{finding_id}/comments"
 
     # Only a person logged in with the triage permission comments, never a bearer token

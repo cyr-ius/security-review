@@ -223,6 +223,20 @@ class ProjectFindingPage(BaseModel):
     findings: list[ProjectFinding]
 
 
+class FindingViewCounts(BaseModel):
+    """What waits for a person in the scope of the caller: a count per view of the Findings
+    page. ``code`` and ``dependencies`` (SCA) are open risks. ``acceptances`` are the
+    accepted risks with an expiry date, of which ``acceptances_expired`` have expired and
+    ``acceptances_due`` have expired or expire soon."""
+
+    code: int
+    dependencies: int
+    proposed: int
+    acceptances: int
+    acceptances_expired: int
+    acceptances_due: int
+
+
 class RiskAcceptance(ProjectFinding):
     """An accepted risk: the finding, the context of its report, whether the acceptance has
     expired (the finding counts as open again) or expires soon, and its number of comments."""
@@ -234,7 +248,7 @@ class RiskAcceptance(ProjectFinding):
 
 class RiskAcceptancePage(BaseModel):
     """One page of the accepted risks of a project, or of every project in the scope of the
-    caller (``project`` None; ``total`` counts every acceptance)."""
+    caller (``project`` None; ``total`` counts every matching acceptance)."""
 
     project: str | None
     total: int

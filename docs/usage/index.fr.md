@@ -19,10 +19,10 @@ Une page manque ? Vous n'avez pas sa permission : demandez-la à un administrate
 ## Se repérer
 
 - La **barre latérale** regroupe les pages en quatre sections : **Supervision** (projets),
-  **Revue** (findings et acceptations de risque, avec `reports.read`),
+  **Revue** (findings, propositions et risques acceptés, avec `reports.read`),
   **Référentiel** (règles, checklists, normes, base OSV) et **Administration**. Vous ne voyez que les
   pages permis par vos permissions. **Findings** affiche le nombre de findings ouverts dans les
-  projets que vous lisez.
+  projets que vous lisez et, avec un sablier, les acceptations de risque expirées ou bientôt expirées.
 - Le **champ de recherche** au milieu de la barre du haut (Ctrl+K, ⌘K sur Mac) cherche dans les
   findings et les rapports de vos projets, et propose les projets dont le nom contient le texte
   (ouvrir le projet, ses findings ou ses rapports). Pendant la saisie, la liste affiche les
@@ -88,12 +88,11 @@ Une page manque ? Vous n'avez pas sa permission : demandez-la à un administrate
 | **Projets** | Tous les projets avec leurs findings ouverts par sévérité : une case ouvre les findings ouverts de cette sévérité dans tous les projets, un chiffre du tableau ceux du projet, le nombre de rapports ses rapports. Le point de départ : ouvrir un projet, valider les **Projets en attente** demandés par les agents |
 | **Projet** | Findings ouverts par sévérité (une case ouvre ceux du projet), gate de sécurité, tendance, CWE les plus fréquentes en camembert étiqueté, findings ouverts les plus graves (les [avis d'une même dépendance vulnérable](../review/analysis/dependencies.md#lire-le-resultat) repliés sur une ligne) et le plus ancien, export SARIF, **Tous les rapports** du projet |
 
-**Revue** : **Findings** et **Acceptations de risque** pour les utilisateurs qui ont `reports.read` (sur les projets qu'ils lisent) ; **Rapports** pour tout utilisateur (sur les projets qu'il lit), ouvert depuis le champ de recherche (`#report:*`) ou **Tous les rapports** d'un projet
+**Revue** : **Findings** pour les utilisateurs qui ont `reports.read` (sur les projets qu'ils lisent) ; **Rapports** pour tout utilisateur (sur les projets qu'il lit), ouvert depuis le champ de recherche (`#report:*`) ou **Tous les rapports** d'un projet
 
 | Page | À quoi elle sert |
 |---|---|
-| **Findings** (**Findings à revoir**) | Tous les findings ouverts d'un projet ou de tous les projets, une seule fois chacun, du plus grave au moins grave : c'est là que se fait le triage (un finding s'ouvre aussi à l'adresse [`/ui/findings/<id>`](triage.md#ouvrir-un-finding-directement)). Le champ de recherche (titre, règle, CWE, chemin du fichier, description, projet, branche, jeton du rapport, et son auteur pour qui gère les utilisateurs ou les jetons, `#report:<n°>` pour les findings d'un rapport, comme dans la recherche générale, `#R<n°>` pour la même chose, `#F<n°>` seul pour un seul finding, `#PY-004` seul pour les findings d'une règle, un `*` final pour les numéros ou identifiants qui commencent ainsi (`#F1*`, `#AI*`), et les filtres `project:`, `sev:`, `status:` (qui remplace le filtre de statut), `date:` et `author:`, comme y mènent les findings listés sur la page d'un projet) restreint la liste ; les onglets **Tous**, **Code** et **Dépendances (SCA)** [séparent les findings du code des vulnérabilités des dépendances](triage.md#code-et-dependances) ; les filtres de statut, de sévérité et de type de revue acceptent plusieurs valeurs ; **Possède une proposition** garde les findings dont un agent propose un statut. Les [avis d'une même dépendance vulnérable](../review/analysis/dependencies.md#lire-le-resultat) sont repliés dans une carte, dont la case les sélectionne tous pour une décision groupée ; quand un agent propose le même statut avec le même motif pour tous, la carte affiche cette proposition, appliquée ou rejetée en une fois pour tout le groupe |
-| **Acceptations de risque** | Les risques acceptés, avec leur date d'expiration, filtrés par projet, par état et par sévérité (plusieurs valeurs chacun) |
+| **Findings** | Les findings d'un projet ou de tous les projets, une seule fois chacun, en [quatre vues](triage.md#la-page-findings) : **Code** (les findings ouverts du code, du plus grave au moins grave), **Dépendances (SCA)** (ceux des dépendances), **Propositions** (un statut proposé par un agent) et **Risques acceptés** (avec leur date d'expiration). C'est là que se fait le triage : cliquez sur une ligne pour replier ou déplier ses détails (un finding s'ouvre aussi à l'adresse [`/ui/findings/<id>`](triage.md#ouvrir-un-finding-directement)). Le champ de recherche (titre, règle, CWE, chemin du fichier, description, projet, branche, jeton du rapport, et son auteur pour qui gère les utilisateurs ou les jetons, `#report:<n°>` pour les findings d'un rapport, comme dans la recherche générale, `#R<n°>` pour la même chose, `#F<n°>` seul pour un seul finding, `#PY-004` seul pour les findings d'une règle, un `*` final pour les numéros ou identifiants qui commencent ainsi (`#F1*`, `#AI*`), et les filtres `project:`, `sev:`, `status:` (qui remplace le filtre de statut), `date:` et `author:`, comme y mènent les findings listés sur la page d'un projet) restreint la liste ; les onglets [séparent les findings du code des vulnérabilités des dépendances](triage.md#code-et-dependances) ; les filtres de projet, de statut, de sévérité et de type de revue acceptent plusieurs valeurs. Les [avis d'une même dépendance vulnérable](../review/analysis/dependencies.md#lire-le-resultat) sont repliés dans une ligne, dont la case les sélectionne tous pour une décision groupée ; quand un agent propose le même statut avec le même motif pour tous, la ligne dépliée affiche cette proposition, appliquée ou rejetée en une fois pour tout le groupe |
 | **Rapports**, **Rapport** | Toutes les revues enregistrées, filtrées par un ou plusieurs projets et niveaux de risque (la recherche comprend aussi `#R12`, `#R1*`, `project:`, `sev:`, `date:` et `author:`), et le détail de chacune : résumé, [couverture de la revue](../reference/prompts-tools.md#couverture-de-la-revue), rapports liés d'une revue du code complet, fichiers scannés d'un scan de [code](../review/analysis/scan-codebase.md) ou de [dépendances](../review/analysis/dependencies.md), évaluation New Code de la [gate diff-aware](../review/gate.md#gate-new-code-tenant-compte-du-diff) pour le commit du rapport (verdict, classification de chaque finding, merge-base d'un repli, fichiers du diff ignorés par un scan), findings (recherche par texte, filtres de sévérité et de statut, avis d'une même dépendance vulnérable regroupés), téléchargement Markdown et SARIF |
 
 **Référentiel**, modifié par les administrateurs (**Exporter** et **Importer** échangent les règles, checklists et normes en fichiers TOML)
@@ -133,10 +132,10 @@ d'activité, la délégation des scans de code, les réglages des agents et les 
 
 - **Un agent ne ferme jamais un finding.** Une icône de robot clignotante dans la colonne
   **Proposition** signale un statut proposé par un agent : une personne qui a la permission de
-  triage l'applique ou le rejette. Sur la ligne d'une dépendance vulnérable, l'icône ouvre sa
-  carte dans **Findings à revoir**.
+  triage l'applique ou le rejette. Sur la ligne d'une dépendance vulnérable, l'icône l'ouvre
+  dans la page **Findings**.
 - **Un risque accepté expire.** Passé sa date, le finding compte de nouveau comme ouvert (gate,
-  tendances) : consultez régulièrement **Acceptations de risque**.
+  tendances) : consultez régulièrement la vue **Risques acceptés** de **Findings**.
 - **Le secret d'un jeton n'est affiché qu'une fois.** Copiez-le tout de suite. S'il est perdu ou
   divulgué, **Renouvelez**-le (l'ancien secret peut rester valable pendant un délai de grâce) ou
   révoquez-le.

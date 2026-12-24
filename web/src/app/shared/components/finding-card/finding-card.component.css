@@ -9,8 +9,23 @@
 
 /* The severity stripe repeats the badge, which carries icon and name */
 .finding {
-  border-left: 4px solid var(--sev-color);
   scroll-margin-top: 1rem;
+}
+
+.finding.card {
+  border-left: 4px solid var(--sev-color);
+}
+
+/* Under its row, the finding is not a card of its own: no frame, no header band */
+.embedded > .card-header {
+  padding: 0;
+  margin-bottom: 0.75rem;
+  border: 0;
+  background: none;
+}
+
+.embedded > .card-body {
+  padding: 0;
 }
 
 /* The finding a link points to */

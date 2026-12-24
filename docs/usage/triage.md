@@ -19,8 +19,7 @@ Worth knowing:
   applying it.
     - **Apply** takes the proposal over (the form opens for an acceptance or a false positive).
     - **Reject** removes the proposal.
-    - On the **Findings to review** page, **With a proposal only** lists the findings waiting
-      for such a check.
+    - On the **Findings** page, the **Proposals** view lists the findings waiting for this check.
 - **Low-severity findings** (`low` by default) are accepted by a plain validation,
   with no reason and no date.
 - **An `info` finding is an observation, not a risk**: it cannot be accepted. Mark it
@@ -49,10 +48,28 @@ actions). It needs `reports.read`; an unknown finding and one outside your proje
 message, so the address reveals nothing. When you are not signed in, you come back to the address after
 logging in. The [editors](../getting-started/ide.md) and the links of the reports use it.
 
+## The Findings page
+
+The page has four views, for one project or for every project you read. Each tab shows its count:
+
+| View | Lists |
+|---|---|
+| **Code** | The open findings of the code, worst first, expired acceptances included; the status filter shows the past decisions |
+| **Dependencies (SCA)** | The open [vulnerabilities of the dependencies](#code-and-dependencies), which the first view does not list |
+| **Proposals** | The findings an agent proposed a status for, whatever their status; a filter keeps one proposal (**Fixed**, **False positive**...) |
+| **Accepted risks** | The [risk acceptances](#risk-acceptances), nearest expiry first |
+
+A finding is one row, with its details and the triage actions under it. They are unfolded for the
+findings of the code and folded for the dependencies: click the row to fold or unfold them; the
+button of the last column header does it for all of them. Click a column header to sort the whole
+list, the findings not loaded yet included. The
+**Project** filter is kept from one view to another. A link opens a view with `?view=dependencies`,
+`?view=proposals` or `?view=acceptances`.
+
 ## Several findings at once
 
-On the **Findings to review** page, a triager ticks the findings to decide on (a click on the header of a card ticks it too, or
-**Select**, which ticks every loaded finding), then chooses a **New status** and clicks **Apply to N
+On the **Findings** page, a triager ticks the findings to decide on (the box of the header
+ticks every finding shown), then chooses a **New status** and clicks **Apply to N
 finding(s)**. The bar asks what a single decision asks: a **Reason** and an **Expiry date** to
 accept a risk when one of the findings needs them, an optional **Reason** for a false positive. It refuses to accept a selection that holds an
 `info` finding, and to mark as **Read** a selection that holds a risk.
@@ -61,12 +78,14 @@ changes and the message names it. Each finding gets its own entry in the audit l
 
 ## Code and dependencies
 
-The **Findings to review** page has three tabs: **All**, **Code** and **Dependencies (SCA)**,
-each with the number of findings that match the other filters. **Dependencies (SCA)** lists the
+The **Dependencies (SCA)** tab of the **Findings** page lists the vulnerabilities of the dependencies
+alone. **Code** lists the findings of the code alone; when a search or a filter also matches
+findings of the other tab, a link opens them. In **Proposals**, the type filter offers both, each with
+the number of findings that match the other filters. **Dependencies (SCA)** lists the
 findings of category `dependency` (the [dependency analysis](../review/analysis/dependencies.md)
 and the dependency reviews), fixed by upgrading a package; **Code** lists every other finding,
 fixed in the code. The gate follows the same split for the
-[rules of a policy](../review/gate.md). A link can open a tab with `?dimension=code` or
+[rules of a policy](../review/gate.md). A link opens a tab with `?dimension=code` or
 `?dimension=dependencies`.
 
 ## Finding reported again
@@ -106,9 +125,14 @@ the escalation. To close a finding judged less serious, accept the risk.
 
 ## Risk acceptances
 
-The **Risk acceptances** page lists the accepted risks, expired ones included, nearest
-expiry first: this is where you renew them, before or after their end. An acceptance that
-expires within 14 days shows **Expires soon**.
+The **Accepted risks** view of the **Findings** page lists the accepted risks, expired ones
+included, nearest expiry first: this is where you renew them, before or after their end. An
+acceptance that expires within 14 days shows **Expires soon**. The tab counts
+the acceptances with an expiry date, in the colour of the nearest one: grey beyond 14 days, yellow
+within 14 days, red once expired. An hourglass in the sidebar counts those expired or about to
+expire, in the same colours. The list opens on the acceptances with an expiry date; **Show all**,
+above the table, or the **Expiry date** filter shows the others. The project, expiry date, state
+and severity filters and the search apply to every acceptance.
 
 - **Comments**: the history of the acceptance, oldest first. The reason is the first comment.
   A comment **can be neither edited nor deleted**, and stays with the finding even when the

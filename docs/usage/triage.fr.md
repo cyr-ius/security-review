@@ -21,8 +21,8 @@ Pour utiliser l'API REST, voir [Triage par l'API REST](../advanced/reports/triag
     - **Appliquer** reprend la proposition (le formulaire s'ouvre pour une acceptation ou un faux
       positif).
     - **Rejeter** supprime la proposition.
-    - Sur la page **Findings à revoir**, **Possède une proposition** liste les findings
-      qui attendent cette vérification.
+    - Sur la page **Findings**, la vue **Propositions** liste les findings qui attendent cette
+      vérification.
 - **Les findings peu graves** (`low` par défaut) s'acceptent par une simple
   validation, sans motif ni date.
 - **Un finding `info` est une observation, pas un risque** : il ne peut pas être accepté.
@@ -54,10 +54,29 @@ donnent le même message, l'adresse ne révèle donc rien. Si vous n'êtes pas c
 l'adresse après la connexion. Les [éditeurs](../getting-started/ide.md) et les liens des rapports
 l'utilisent.
 
+## La page Findings
+
+La page a quatre vues, pour un projet ou pour tous les projets que vous lisez. Chaque onglet
+affiche son nombre :
+
+| Vue | Contenu |
+|---|---|
+| **Code** | Les findings ouverts du code, du plus grave au moins grave, acceptations expirées comprises ; le filtre de statut montre les décisions passées |
+| **Dépendances (SCA)** | Les [vulnérabilités des dépendances](#code-et-dependances) ouvertes, que la première vue ne liste pas |
+| **Propositions** | Les findings dont un agent propose un statut, quel que soit leur statut actuel ; un filtre garde un type de proposition (**Corrigé**, **Faux positif**...) |
+| **Risques acceptés** | Les [acceptations de risque](#acceptations-de-risque), de l'expiration la plus proche à la plus lointaine |
+
+Un finding tient sur une ligne, avec ses détails et les actions de triage dessous. Ils sont
+dépliés pour les findings du code et repliés pour les dépendances : cliquez sur la ligne pour les
+replier ou les déplier ; le bouton de l'en-tête de la dernière colonne le fait pour tous.
+Cliquez sur un en-tête de colonne pour trier toute la liste, y compris les findings pas encore
+chargés. Le filtre **Projet** est conservé d'une vue à l'autre. Un lien ouvre une vue avec
+`?view=dependencies`, `?view=proposals` ou `?view=acceptances`.
+
 ## Plusieurs findings à la fois
 
-Sur la page **Findings à revoir**, un trieur coche les findings à traiter (un clic sur l'en-tête d'une carte la coche aussi, ou
-**Sélectionner**, qui coche tous les findings chargés), choisit un **Nouveau statut** puis clique sur
+Sur la page **Findings**, un trieur coche les findings à traiter (la case de l'en-tête coche tous
+les findings affichés), choisit un **Nouveau statut** puis clique sur
 **Appliquer à N finding(s)**. La barre demande ce que demande une décision unique : un
 **Motif** et une **Date d'expiration** pour accepter un risque quand l'un des findings les
 exige, un **Motif** facultatif pour un faux positif. Elle refuse d'accepter une sélection qui
@@ -67,12 +86,14 @@ Chaque finding a sa propre entrée au journal d'audit.
 
 ## Code et dépendances
 
-La page **Findings à revoir** a trois onglets : **Tous**, **Code** et **Dépendances (SCA)**,
-chacun avec le nombre de findings qui répondent aux autres filtres. **Dépendances (SCA)** liste
+L'onglet **Dépendances (SCA)** de la page **Findings** ne liste que les vulnérabilités des
+dépendances. **Code** ne liste que les findings du code ; quand une recherche ou un filtre
+correspond aussi à des findings de l'autre onglet, un lien les ouvre. Dans **Propositions**, le
+filtre de type propose les deux, chacun avec le nombre de findings qui répondent aux autres filtres. **Dépendances (SCA)** liste
 les findings de catégorie `dependency` (l'[analyse des dépendances](../review/analysis/dependencies.md)
 et les revues de dépendances), corrigés en mettant un paquet à jour ; **Code** liste tous les
 autres findings, corrigés dans le code. Le gate suit la même séparation pour les
-[règles d'une politique](../review/gate.md). Un lien peut ouvrir un onglet avec
+[règles d'une politique](../review/gate.md). Un lien ouvre un onglet avec
 `?dimension=code` ou `?dimension=dependencies`.
 
 ## Finding signalé de nouveau
@@ -112,9 +133,15 @@ annuler la hausse. Pour clore un finding jugé moins grave, acceptez le risque.
 
 ## Acceptations de risque
 
-La page **Acceptations de risque** liste les risques acceptés, y compris expirés, de
-l'expiration la plus proche à la plus lointaine : c'est là qu'on les renouvelle, avant ou après
-leur fin. Une acceptation qui expire dans les 14 jours affiche **Expire bientôt**.
+La vue **Risques acceptés** de la page **Findings** liste les risques acceptés, y compris expirés,
+de l'expiration la plus proche à la plus lointaine : c'est là qu'on les renouvelle, avant ou après
+leur fin. Une acceptation qui expire dans les 14 jours affiche **Expire bientôt**. L'onglet
+compte les acceptations qui ont une date d'expiration, dans la couleur de la plus proche : gris
+au-delà de 14 jours, jaune dans les 14 jours, rouge une fois expirée. Un sablier, dans la barre
+latérale, compte celles expirées ou bientôt expirées, dans les mêmes couleurs. La liste s'ouvre sur les
+acceptations qui ont une date d'expiration ; **Tout afficher**, au-dessus du tableau, ou le filtre
+**Date d'expiration** montre les autres. Les filtres de projet, de date d'expiration, d'état et de
+sévérité et la recherche portent sur toutes les acceptations.
 
 - **Commentaires** : l'historique de l'acceptation, du plus ancien au plus récent. Le motif est
   le premier commentaire. Un commentaire **ne peut être ni modifié ni supprimé**, et reste
