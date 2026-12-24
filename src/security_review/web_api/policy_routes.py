@@ -37,7 +37,7 @@ PolicyId = Annotated[int, Path(ge=1)]
 
 @router.get("/policies")
 async def list_policies(identity: PoliciesManager) -> list[SecurityPolicy]:
-    """List the security policies, the default one first, with the projects given each."""
+    """List the security policies, the default one first, with the projects each judges."""
     return await run_in_threadpool(policies.list_policies)
 
 

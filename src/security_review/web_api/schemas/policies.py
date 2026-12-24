@@ -47,7 +47,7 @@ class UnblockedSeverity(BaseModel):
 
 
 class SecurityPolicy(BaseModel):
-    """A security policy, with the projects given it."""
+    """A security policy, with the projects it judges."""
 
     id: int
     name: str
@@ -56,6 +56,7 @@ class SecurityPolicy(BaseModel):
     rules: PolicyRules
     # Critical or high findings this policy lets stay open (see policies.unblocked_severities)
     unblocked: list[UnblockedSeverity]
+    # Projects given the policy and, for the default one, those given none
     projects: list[str]
     created_at: str
     created_by: str | None

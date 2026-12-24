@@ -147,6 +147,26 @@ def test_a_single_policy_is_the_default_one():
         session.add(SecurityPolicy(name="Concurrent", is_default=True))
 
 
+def test_a_policy_lists_the_projects_it_judges():
+    """The default policy also counts the projects given none, and only while it is the default."""
+    for project in ("shop", "blog"):
+        services.save_report(project, "review", [])
+    base = policies.create_policy("Base", rules(), is_default=True)
+    own = policies.create_policy("Own", rules())
+    policies.set_project_policy("shop", own["id"])
+
+    assert base["projects"] == ["blog", "shop"]
+    assert {row["name"]: row["projects"] for row in policies.list_policies()} == {
+        "Base": ["blog"],
+        "Own": ["shop"],
+    }
+    assert policies.update_policy(own["id"], "Own", rules(), is_default=True)["projects"] == [
+        "blog",
+        "shop",
+    ]
+    assert policies.get_policy(base["id"])["projects"] == []
+
+
 def test_a_policy_whose_rules_cannot_be_read_blocks_the_gate():
     policy = policies.create_policy("Broken", rules(), is_default=True)
     services.save_report("shop", "review", [finding(Severity.INFO)])

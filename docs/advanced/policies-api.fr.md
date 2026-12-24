@@ -48,7 +48,8 @@ curl -X POST https://secreview.example.com/api/v1/policies \
 }'
 ```
 
-Une politique renvoyée par l'API contient aussi `unblocked`, les findings critical ou high
+Une politique renvoyée par l'API contient aussi `projects`, les projets qu'elle juge (ceux à qui
+elle est attribuée et, pour la politique par défaut, ceux qui n'en ont aucune), et `unblocked`, les findings critical ou high
 qu'elle laisse ouverts sans faire échouer sa gate (voir
 [Politique d'un projet](../review/policies.md#politique-dun-projet)), par exemple
 `[{"dimension": "dependencies", "severity": "high"}]` ; `[]` quand elle n'en laisse passer

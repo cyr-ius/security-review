@@ -68,6 +68,8 @@ export const policies = defineMessages({
     'policies.deleteOf': 'Delete the policy {policy}',
     'policies.confirmDelete':
       'Delete the policy “{policy}”? Its {count} projects fall back to the default policy.',
+    'policies.confirmDeleteDefault':
+      'Delete the default policy “{policy}”? The {count} projects it applies to will have no policy: their gate falls back to the severity threshold.',
     'policies.created': 'Policy “{policy}” created.',
     'policies.saved': 'Policy “{policy}” saved.',
     'policies.deleted': 'Policy “{policy}” deleted.',
@@ -163,6 +165,8 @@ export const policies = defineMessages({
     'policies.deleteOf': 'Supprimer la politique {policy}',
     'policies.confirmDelete':
       'Supprimer la politique « {policy} » ? Ses {count} projets reviennent à la politique par défaut.',
+    'policies.confirmDeleteDefault':
+      'Supprimer la politique par défaut « {policy} » ? Les {count} projets auxquels elle s’applique n’auront plus de politique : leur gate revient au seuil de sévérité.',
     'policies.created': 'Politique « {policy} » créée.',
     'policies.saved': 'Politique « {policy} » enregistrée.',
     'policies.deleted': 'Politique « {policy} » supprimée.',
@@ -260,6 +264,8 @@ export const policies = defineMessages({
     'policies.deleteOf': 'Eliminar la política {policy}',
     'policies.confirmDelete':
       '¿Eliminar la política «{policy}»? Sus {count} proyectos vuelven a la política predeterminada.',
+    'policies.confirmDeleteDefault':
+      '¿Eliminar la política predeterminada «{policy}»? Los {count} proyectos a los que se aplica se quedarán sin política: su gate vuelve al umbral de severidad.',
     'policies.created': 'Política «{policy}» creada.',
     'policies.saved': 'Política «{policy}» guardada.',
     'policies.deleted': 'Política «{policy}» eliminada.',

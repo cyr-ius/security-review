@@ -117,7 +117,8 @@ export class PolicyListComponent {
   }
 
   async remove(policy: SecurityPolicy): Promise<void> {
-    const question = this.i18n.translate('policies.confirmDelete', {
+    const key = policy.is_default ? 'policies.confirmDeleteDefault' : 'policies.confirmDelete';
+    const question = this.i18n.translate(key, {
       policy: policy.name,
       count: policy.projects.length,
     });

@@ -313,7 +313,7 @@ def _rules_of(row: SecurityPolicy, fail_closed: bool = False) -> PolicyRules:
 
 
 def _public(row: SecurityPolicy, projects: Iterable[str] = ()) -> dict[str, Any]:
-    """A policy as the REST API returns it, with the projects given it."""
+    """A policy as the REST API returns it, with the projects it judges."""
     rules = _rules_of(row)
     return {
         "id": row.id,
@@ -362,6 +362,17 @@ def _projects_of(session: Session, policy_ids: list[int]) -> dict[int, list[str]
     found: dict[int, list[str]] = {}
     for policy_id, name in rows:
         found.setdefault(policy_id, []).append(name)
+    return found
+
+
+def _judged_projects(session: Session, rows: Sequence[SecurityPolicy]) -> dict[int, list[str]]:
+    """Names of the projects each policy judges: those given it and, for the default policy,
+    those given none."""
+    found = _projects_of(session, [row.id for row in rows if row.id is not None])
+    default = next((row.id for row in rows if row.is_default), None)
+    if default is not None:
+        followers = session.exec(select(Project.name).where(col(Project.policy_id).is_(None)))
+        found.setdefault(default, []).extend(followers.all())
     return found
 
 
@@ -438,23 +449,23 @@ def _drop_overrides(session: Session, policy_id: int | None) -> list[str]:
 
 
 def list_policies() -> list[dict[str, Any]]:
-    """Every policy, the default one first, then by name, with the projects given it."""
+    """Every policy, the default one first, then by name, with the projects it judges."""
     with session_scope() as session:
         rows = session.exec(select(SecurityPolicy)).all()
-        projects = _projects_of(session, [row.id for row in rows if row.id is not None])
+        projects = _judged_projects(session, rows)
         rows = sorted(rows, key=lambda row: (not row.is_default, row.name.lower()))
         return [_public(row, projects.get(row.id or 0, [])) for row in rows]
 
 
 def get_policy(policy_id: int) -> dict[str, Any]:
-    """One policy with the projects given it.
+    """One policy with the projects it judges.
 
     Raises:
         NotFoundError: Unknown policy.
     """
     with session_scope() as session:
         row = _row(session, policy_id)
-        return _public(row, _projects_of(session, [policy_id]).get(policy_id, []))
+        return _public(row, _judged_projects(session, [row]).get(policy_id, []))
 
 
 def create_policy(
@@ -501,7 +512,7 @@ def create_policy(
                 "overrides_dropped": dropped,
             },
         )
-        return _public(row)
+        return _public(row, _judged_projects(session, [row]).get(row.id or 0, []))
 
 
 def update_policy(
@@ -547,7 +558,7 @@ def update_policy(
                 "overrides_dropped": dropped,
             },
         )
-        return _public(row, _projects_of(session, [policy_id]).get(policy_id, []))
+        return _public(row, _judged_projects(session, [row]).get(policy_id, []))
 
 
 def delete_policy(policy_id: int, actor: str | None = None) -> None:
