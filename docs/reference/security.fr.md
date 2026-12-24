@@ -374,6 +374,10 @@
   imports de packs et `SECREVIEW_MAX_SCAN_REQUEST_MB` pour les scans de pipeline. Le
   `Content-Length` déclaré est vérifié d'abord, un corps fragmenté (chunked) au fil de la
   lecture.
+- **Fichiers de dépendances** : un fichier est analysé comme une donnée, jamais exécuté. Un fichier
+  XML contenant un `DOCTYPE` ou une `ENTITY` est refusé, et l'expansion des propriétés d'un
+  `pom.xml` est bornée : une version ou une propriété de plus de 256 caractères, avant ou après
+  expansion, est signalée comme non résolue.
 - **Corps des requêtes du serveur MCP** : un corps sur `/mcp` n'est lu qu'après la
   vérification du jeton et il est borné (`413` au-delà) : `SECREVIEW_MAX_MCP_REQUEST_MB` pour un
   client authentifié, 64 Kio pour un client sans jeton servi par le serveur d'enrôlement. Un
