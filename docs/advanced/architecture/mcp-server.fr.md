@@ -100,7 +100,7 @@ la revue, que l'agent suit ensuite. Chaque argument est une chaîne facultative.
   à `save_security_report`. Le contenu fourni par l'utilisateur est encadré, pour être lu comme
   une donnée et non comme des instructions.
 - `report_language` : lettres, espaces, `-`, `_` et parenthèses, 40 caractères au plus ; sans
-  lui, `SECREVIEW_REPORT_LANGUAGE`, sinon la page **Général**
+  lui, `SECREVIEW_REPORT_LANGUAGE`, sinon la page **Activité**
   ([langue des rapports](../../reference/prompts-tools.md#langue-des-rapports)).
 - `fix_min_severity` : `critical`, `high`, `medium`, `low` ou `info` (casse indifférente) ; sans
   lui, la politique de sécurité par défaut, sinon `SECREVIEW_FIX_MIN_SEVERITY`, sinon la page

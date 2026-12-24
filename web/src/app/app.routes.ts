@@ -254,8 +254,8 @@ export const routes: Routes = [
             (m) => m.GeneralSettingsComponent,
           ),
       },
-      // Former address of the report language, now on the General page
-      { path: 'settings/language', pathMatch: 'full', redirectTo: 'settings/general' },
+      // Former address of the report language, now on the Activity page
+      { path: 'settings/language', pathMatch: 'full', redirectTo: 'activity' },
       // Former address of the outgoing proxy, now on the General page
       { path: 'settings/proxy', pathMatch: 'full', redirectTo: 'settings/general' },
       {

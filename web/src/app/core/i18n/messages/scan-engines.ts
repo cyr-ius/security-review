@@ -54,7 +54,7 @@ export const scanEngines = defineMessages({
     'scanEngines.delegationOn': 'scan_code and scan_codebase delegated to the Controller server.',
     'scanEngines.delegationOff':
       'scan_code scanned by the MCP server only, scan_codebase unavailable.',
-    'scanEngines.agentScansTitle': 'Scans run by the agents',
+    'scanEngines.agentSettingsTitle': 'Settings of the agents',
     'scanEngines.agentScansClient': 'The agents can run security-review-ci on the workstations',
     'scanEngines.agentScansClientHelp':
       'Turn it off when the workstations cannot run it (uvx): scan_changes and scan_codebase are withdrawn, and the agents scan a change with scan_code or scan_diff. The pipelines are not affected.',
@@ -169,7 +169,7 @@ export const scanEngines = defineMessages({
     'scanEngines.delegationOn': 'scan_code et scan_codebase délégués au serveur Controller.',
     'scanEngines.delegationOff':
       'scan_code analysé par le serveur MCP seul, scan_codebase indisponible.',
-    'scanEngines.agentScansTitle': 'Scans lancés par les agents',
+    'scanEngines.agentSettingsTitle': 'Réglages des agents',
     'scanEngines.agentScansClient': 'Les agents peuvent exécuter security-review-ci sur les postes',
     'scanEngines.agentScansClientHelp':
       'Désactivez-le si les postes ne peuvent pas l’exécuter (uvx) : scan_changes et scan_codebase sont retirés, et les agents scannent un changement avec scan_code ou scan_diff. Les pipelines ne sont pas concernés.',
@@ -286,7 +286,7 @@ export const scanEngines = defineMessages({
     'scanEngines.delegationOn': 'scan_code y scan_codebase delegados en el servidor Controller.',
     'scanEngines.delegationOff':
       'scan_code analizado solo por el servidor MCP, scan_codebase no disponible.',
-    'scanEngines.agentScansTitle': 'Escaneos ejecutados por los agentes',
+    'scanEngines.agentSettingsTitle': 'Ajustes de los agentes',
     'scanEngines.agentScansClient': 'Los agentes pueden ejecutar security-review-ci en los puestos',
     'scanEngines.agentScansClientHelp':
       'Desactívelo si los puestos no pueden ejecutarlo (uvx): se retiran scan_changes y scan_codebase, y los agentes escanean un cambio con scan_code o scan_diff. Los pipelines no se ven afectados.',

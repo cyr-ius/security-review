@@ -98,7 +98,7 @@ review, which the agent then follows. Every argument is an optional string.
   `save_security_report`. The content given by the user is fenced, so that it is read as data,
   not as instructions.
 - `report_language`: letters, spaces, `-`, `_` and parentheses, 40 characters at most;
-  without it, `SECREVIEW_REPORT_LANGUAGE`, else the **General** page
+  without it, `SECREVIEW_REPORT_LANGUAGE`, else the **Activity** page
   ([report language](../../reference/prompts-tools.md#report-language)).
 - `fix_min_severity`: `critical`, `high`, `medium`, `low` or `info` (any case); without it,
   the default security policy, else `SECREVIEW_FIX_MIN_SEVERITY`, else the **Security

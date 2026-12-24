@@ -1,0 +1,157 @@
+<section id="agent-settings" class="card card-body mb-3" aria-labelledby="agent-settings-title">
+  <h2 id="agent-settings-title" class="h6">
+    <i class="bi bi-robot me-2" aria-hidden="true"></i>{{ 'scanEngines.agentSettingsTitle' | t }}
+  </h2>
+  @if (error(); as text) {
+    <div class="alert alert-danger py-2" role="alert">{{ text | t }}</div>
+  }
+  @if (message(); as text) {
+    <div class="alert alert-success py-2" role="status">{{ text | t }}</div>
+  }
+  @if (settings.error()) {
+    <div class="alert alert-danger mb-0" role="alert">{{ 'settings.loadError' | t }}</div>
+  } @else if (settings.value(); as current) {
+    <div class="form-check form-switch mb-3">
+      <input
+        id="agent-ci-client"
+        class="form-check-input"
+        type="checkbox"
+        role="switch"
+        aria-describedby="agent-ci-client-help"
+        [checked]="current.agent_scans.ci_client_enabled.effective"
+        [disabled]="busy() || current.agent_scans.ci_client_enabled.env_set"
+        (change)="setCiClient($event)"
+      />
+      <label class="form-check-label" for="agent-ci-client">{{
+        'scanEngines.agentScansClient' | t
+      }}</label>
+      <div id="agent-ci-client-help" class="form-text">
+        {{ 'scanEngines.agentScansClientHelp' | t }}
+        @if (current.agent_scans.ci_client_enabled.env_set) {
+          {{ 'scanEngines.fallbackLocked' | t: { variable: 'SECREVIEW_AGENT_CI_CLIENT_ENABLED' } }}
+        }
+      </div>
+    </div>
+    <form (submit)="saveLines($event)" novalidate>
+      <label class="form-label small mb-1" for="scan-code-lines">{{
+        'scanEngines.agentScansLines' | t
+      }}</label>
+      <div class="d-flex flex-wrap gap-2">
+        <div>
+          <input
+            id="scan-code-lines"
+            class="form-control form-control-sm"
+            type="number"
+            step="1"
+            aria-describedby="scan-code-lines-help"
+            [formField]="linesForm.lines"
+          />
+        </div>
+        <button
+          type="submit"
+          class="btn btn-sm btn-primary"
+          [disabled]="busy() || current.agent_scans.scan_code_max_lines.env_set"
+        >
+          <i class="bi bi-check-lg" aria-hidden="true"></i>
+          {{ 'common.save' | t }}
+        </button>
+      </div>
+      <div id="scan-code-lines-help" class="form-text">
+        {{ 'scanEngines.agentScansLinesHelp' | t }}
+        @if (current.agent_scans.scan_code_max_lines.env_set) {
+          {{ 'scanEngines.fallbackLocked' | t: { variable: 'SECREVIEW_SCAN_CODE_MAX_LINES' } }}
+        }
+      </div>
+    </form>
+    <div class="border-top mt-3 pt-3">
+      <h3 id="language-title" class="h6">
+        <i class="bi bi-translate me-2" aria-hidden="true"></i>{{ 'settings.languageTitle' | t }}
+      </h3>
+      <p id="language-help" class="text-body-secondary small">
+        {{ 'settings.languageHelpBefore' | t }} <code>report_language</code
+        >{{ 'settings.languageHelpAfter' | t }}
+      </p>
+      <p class="mb-3">
+        {{ 'settings.languageApplied' | t }}
+        <strong>{{ current.report_language.effective || ('settings.languageByAgent' | t) }}</strong>
+      </p>
+      @if (current.report_language.env_set) {
+        <div class="alert alert-info py-2 mb-0" role="status">
+          <span class="badge text-bg-secondary">
+            <i class="bi bi-lock" aria-hidden="true"></i>
+            {{ 'settings.variable' | t }}
+          </span>
+          <span class="ms-1">
+            {{ 'settings.languageLockedHelp' | t: { variable: 'SECREVIEW_REPORT_LANGUAGE' } }}
+          </span>
+          @if (current.report_language.value !== null) {
+            <span class="text-body-secondary ms-1">{{ 'settings.languageStoredIgnored' | t }}</span>
+            <button
+              type="button"
+              class="btn btn-link btn-sm p-0 ms-1 align-baseline"
+              [disabled]="busy()"
+              [attr.aria-label]="
+                'settings.languageDeleteStored' | t: { variable: 'SECREVIEW_REPORT_LANGUAGE' }
+              "
+              (click)="deleteStoredLanguage()"
+            >
+              {{ 'common.delete' | t }}
+            </button>
+          }
+        </div>
+      } @else {
+        <form class="row g-2 align-items-end" (submit)="saveLanguage($event)" novalidate>
+          <div class="col-md-5">
+            <label for="language-mode" class="form-label small mb-1">{{
+              'settings.source' | t
+            }}</label>
+            <select
+              id="language-mode"
+              class="form-select form-select-sm"
+              [formField]="languageForm.mode"
+              (change)="languageModeChanged()"
+            >
+              <option value="agent">{{ 'settings.languageAgent' | t }}</option>
+              <option value="custom">{{ 'settings.languageCustom' | t }}</option>
+            </select>
+          </div>
+          @if (languageMode() === 'custom') {
+            <div class="col-md-4">
+              <label for="language-value" class="form-label small mb-1">{{
+                'common.language' | t
+              }}</label>
+              <input
+                id="language-value"
+                class="form-control form-control-sm"
+                list="language-suggestions"
+                autocomplete="off"
+                placeholder="French, fr, pt-BR…"
+                aria-describedby="language-value-error"
+                [class.is-invalid]="!languageValid()"
+                [formField]="languageForm.language"
+              />
+              <datalist id="language-suggestions">
+                @for (name of languageSuggestions; track name) {
+                  <option [value]="name"></option>
+                }
+              </datalist>
+              <div id="language-value-error" class="invalid-feedback">
+                {{ 'settings.languagePattern' | t }}
+              </div>
+            </div>
+            <div class="col-md-3">
+              <button
+                type="submit"
+                class="btn btn-sm btn-primary"
+                [disabled]="busy() || !languageValid()"
+              >
+                <i class="bi bi-check-lg" aria-hidden="true"></i>
+                {{ 'common.save' | t }}
+              </button>
+            </div>
+          }
+        </form>
+      }
+    </div>
+  }
+</section>

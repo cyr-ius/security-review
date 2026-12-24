@@ -55,12 +55,12 @@ when the code names such a file. For a review of the dependencies alone, use `de
 stored report (summary, scope, titles, descriptions, recommendations), for example `French`,
 `fr` or `pt-BR`. Without this argument, the prompt uses
 [`SECREVIEW_REPORT_LANGUAGE`](configuration.md#mcp-server) when it is set, else the language
-chosen by an administrator on the [**General**](../usage/index.md#pages) page of the
+chosen by an administrator on the [**Activity**](../usage/activity.md#settings-of-the-agents) page of the
 web interface; if none is set, the agent chooses (usually the language of the conversation).
 
 An agent that reviews **without a prompt**, with the tools only (a common case: an MCP prompt is
 a command started by the user, the agent cannot call it itself), gets the same configured
-language (variable, else **General** page) in the results of `get_review_checklist`
+language (variable, else **Activity** page) in the results of `get_review_checklist`
 ("Report language" section) and of `scan_code` (`report_language` field, `null` if the agent
 chooses).
 

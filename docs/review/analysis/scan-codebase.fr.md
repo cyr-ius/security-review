@@ -191,7 +191,7 @@ qui convient :
 
 La taille compte les lignes du fichier entier, et non les lignes modifiées : le modèle recopie le
 fichier dans l'appel. Elle se règle dans la page
-[**Activité**](../../usage/activity.md#scans-lances-par-les-agents) ou avec
+[**Activité**](../../usage/activity.md#reglages-des-agents) ou avec
 [`SECREVIEW_SCAN_CODE_MAX_LINES`](../../reference/configuration.md) (`0` : l'agent préfère toujours
 `scan_changes`, sinon `scan_diff`). C'est une consigne donnée à l'agent : `scan_code` scanne quand
 même un contenu plus long, avec un rappel dans sa réponse. Dès deux fichiers, `scan_changes` est
@@ -234,7 +234,7 @@ pas dans le diff : l'agent appelle `scan_code` sur eux.
 s'exécuter, l'agent se rabat de lui-même sur `scan_diff`. Si aucun poste ne peut l'exécuter (pas
 d'`uv`, une politique qui interdit les paquets téléchargés, un serveur Controller injoignable),
 désactivez **Les agents peuvent exécuter security-review-ci sur les postes** dans la page
-[**Activité**](../../usage/activity.md#scans-lances-par-les-agents), ou définissez
+[**Activité**](../../usage/activity.md#reglages-des-agents), ou définissez
 `SECREVIEW_AGENT_CI_CLIENT_ENABLED=false` :
 
 - les deux outils sont retirés, et les instructions et les prompts n'y envoient plus l'agent ;

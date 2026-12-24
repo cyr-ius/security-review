@@ -54,7 +54,7 @@ A page is missing? You do not hold its permission: ask an administrator (see
   at the right of the top bar, opens **My account** and **Log out**. **My account** holds the password, the personal tokens and the **Display** card: language (English,
   French, Spanish), visual identity (**Cobalt**, the default, or **Classic**: palette, fonts and
   logo) and theme (automatic, light, dark). The language only changes the interface: the language
-  of the reports is set in **General**. Your account keeps the theme for every browser; the
+  of the reports is set in **Activity**. Your account keeps the theme for every browser; the
   browser remembers the language and the visual identity, which the login page also offers.
 - Click a column header to sort a table; the browser remembers the sort.
 - **Projects**, **Findings**, **Reports** and **Audit log** read their data again when you come
@@ -105,8 +105,8 @@ together. The changes go to the form, which still saves or cancels them.
 
 | Page | What for |
 |---|---|
-| **General** | Report language, Controller server address and outgoing proxy (OSV download and OIDC login); while the address is unknown, a banner at the top of every page links to it |
-| **Activity** | What runs now, the delegation of `scan_code` and `scan_codebase` to the Controller server, the scans run by the agents, and the scan engines with their revocation (`settings.manage`): see [Activity](#activity) |
+| **General** | Controller server address and outgoing proxy (OSV download and OIDC login); while the address is unknown, a banner at the top of every page links to it |
+| **Activity** | What runs now, the delegation of `scan_code` and `scan_codebase` to the Controller server, the settings of the agents, and the scan engines with their revocation (`settings.manage`): see [Activity](#activity) |
 | **Users** | One tab each: **Accounts**, with their roles and their projects ([user accounts](user-accounts.md)), **Roles** ([roles and permissions](access-control.md)) and **OIDC sign-in**, the company login ([OIDC login](sso.md)) (`users.manage`) |
 | **Tokens** | The tokens of the agents and the pipelines ([tokens](tokens.md)) |
 | **MCP clients** | The MCP clients that log in through the browser ([OAuth login](../advanced/mcp-oauth.md#administration)): turning the login on or off, registered clients and approved accesses, revocation (`tokens.manage`) |
@@ -116,7 +116,7 @@ together. The changes go to the form, which still saves or cancels them.
 ### Activity
 
 The **Activity** page (`settings.manage`) shows what runs now: the activity diagram, the
-delegation of the code scans, the scans run by the agents and the scan engines. See [Activity](activity.md).
+delegation of the code scans, the settings of the agents and the scan engines. See [Activity](activity.md).
 
 ## Points to watch
 

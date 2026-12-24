@@ -284,10 +284,10 @@ WARNING security_review.web: Failed web login of alice from 10.0.0.12
 
 ## Réglages enregistrés en base
 
-Les pages **Général** (langue des rapports, findings à corriger, adresse du serveur Controller, proxy sortant), **Base OSV** (écosystèmes téléchargés) et l'onglet **Connexion OIDC** de la page **Utilisateurs** de l'[interface web](../../usage/index.md)
+Les pages **Général** (adresse du serveur Controller, proxy sortant), **Activité** (délégation des scans de code, réglages des agents), **Base OSV** (écosystèmes téléchargés) et l'onglet **Connexion OIDC** de la page **Utilisateurs** de l'[interface web](../../usage/index.md)
 enregistrent des réglages en base, partagés par le serveur MCP et le serveur Controller (permission
-`settings.manage` ; les anciennes adresses `/ui/settings`, `/ui/settings/language` et
-`/ui/settings/proxy` ouvrent **Général**). **Une variable d'environnement définie (environnement ou fichier `.env`, non vide)
+`settings.manage` ; les anciennes adresses `/ui/settings` et `/ui/settings/proxy`
+ouvrent **Général**, `/ui/settings/language` ouvre **Activité**). **Une variable d'environnement définie (environnement ou fichier `.env`, non vide)
 est toujours prioritaire** : son champ est alors verrouillé et affiche la variable, et une valeur
 enregistrée avant que la variable soit définie est signalée comme ignorée, avec un bouton
 **Supprimer**. Un changement s'applique sans redémarrage : le serveur MCP lit l'adresse du
@@ -300,7 +300,7 @@ OSV, le proxy aussi à la prochaine connexion OIDC. **Utiliser l'adresse actuell
 | `GET /api/v1/settings` | Pour chaque réglage : la valeur enregistrée `value`, la variable `env`, `env_set` (la variable est définie et prioritaire) et la valeur effective |
 | `PUT /api/v1/settings/controller-url` | `value` (`null` la supprime) |
 | `PUT /api/v1/settings/mcp-scan-delegation` | `enabled` : délègue `scan_code` du serveur MCP à l'adresse du serveur Controller (`422` tant que l'adresse est inconnue ou que `SECREVIEW_SCANCODE_DELEGATED` est définie ; audité, `mcp_scan_delegation.changed`) |
-| `PUT /api/v1/settings/agent-scans` | `ci_client_enabled` (booléen) et `scan_code_max_lines` (`0` à `100000`), chacun facultatif, `null` supprime la valeur enregistrée : [scans lancés par les agents](../../usage/activity.md#scans-lances-par-les-agents) (`422` quand la variable d'un champ donné est définie ; audité, `agent_scans.changed`) |
+| `PUT /api/v1/settings/agent-scans` | `ci_client_enabled` (booléen) et `scan_code_max_lines` (`0` à `100000`), chacun facultatif, `null` supprime la valeur enregistrée : [scans lancés par les agents](../../usage/activity.md#reglages-des-agents) (`422` quand la variable d'un champ donné est définie ; audité, `agent_scans.changed`) |
 | `PUT /api/v1/settings/proxy` | `url` et `no_proxy` : `null` supprime la valeur enregistrée, `"url": ""` force la connexion directe, un champ absent est inchangé. Les mots de passe ne sont jamais réaffichés (`***`) : renvoyer `***` conserve celui enregistré |
 | `PUT /api/v1/settings/osv-download` | `enabled` (booléen) et `update_interval_hours` (`1` à `8760`), chacun facultatif : active ou désactive le téléchargement OSV et règle son intervalle, appliqués sous 15 minutes (`422` quand la variable d'un champ donné est définie ou que les paramètres du téléchargement sont invalides ; audité, `osv_download.changed`) |
 | `PUT /api/v1/settings/osv-ecosystems` | `ecosystems` : liste des écosystèmes à télécharger, parmi `supported` de `GET /api/v1/settings` (`422` pour une liste vide ou un écosystème inconnu) ; `null` la supprime (`SECREVIEW_OSV_ECOSYSTEMS` ou sa valeur par défaut s'applique de nouveau) |

@@ -9,18 +9,6 @@ import { HelpLinkComponent } from '../../../shared/components/help-link/help-lin
 import { AppSettings, ProxyUpdate } from '../../../core/models/api.models';
 import { SettingsPage } from '../settings-page';
 
-/** How the report language is chosen in the form (without SECREVIEW_REPORT_LANGUAGE). */
-type LanguageMode = 'agent' | 'custom';
-
-/** Same rule as the server: a language name or code, nothing that could carry instructions. */
-const LANGUAGE_PATTERN = /^[\p{L} \-_()]{0,40}$/u;
-
-/** Fields of the report language form. */
-interface LanguageFormModel {
-  mode: LanguageMode;
-  language: string;
-}
-
 /** Longest URL accepted by the server (config.CONTROLLER_URL_MAX_CHARS). */
 const MAX_CONTROLLER_URL_CHARS = 500;
 
@@ -82,13 +70,12 @@ interface ProxyFormModel {
 type ProxyField = 'url' | 'no_proxy';
 
 /**
- * Administrator page: general settings. The language of the review reports, the public URL of
- * the controller (the findings the agent must fix are on the Security policies page) (the MCP server gives its web interface to the agents without a valid token,
- * the connectors link to it, the Activity page may delegate scan_code to it) and the proxy of the
- * outgoing connections of the controller (OSV download and OIDC provider).
- * SECREVIEW_REPORT_LANGUAGE, SECREVIEW_PUBLIC_URL,
- * HTTPS_PROXY / HTTP_PROXY and NO_PROXY, when set, take precedence: their field then only shows
- * them.
+ * Administrator page: general settings. The public URL of the controller (the MCP server gives its
+ * web interface to the agents without a valid token, the connectors link to it, the Activity page
+ * may delegate scan_code to it) and the proxy of the outgoing connections of the controller (OSV
+ * download and OIDC provider). SECREVIEW_PUBLIC_URL, HTTPS_PROXY / HTTP_PROXY and NO_PROXY, when
+ * set, take precedence: their field then only shows them. The report language is on the Activity
+ * page, the findings the agent must fix on the Security policies page.
  */
 @Component({
   selector: 'app-general-settings',
@@ -97,63 +84,6 @@ type ProxyField = 'url' | 'no_proxy';
   styleUrl: '../settings.css',
 })
 export class GeneralSettingsComponent extends SettingsPage {
-  /** Filled with the stored value each time it is loaded, then edited by the form. */
-  readonly languageModel = linkedSignal<LanguageFormModel>(() => {
-    const stored = this.settings.value()?.report_language.value;
-    return { mode: stored ? 'custom' : 'agent', language: stored ?? '' };
-  });
-  readonly languageForm = form(this.languageModel, (path) => {
-    validate(path.language, ({ value, valueOf }) =>
-      valueOf(path.mode) === 'custom' && !LANGUAGE_PATTERN.test(value().trim())
-        ? { kind: 'pattern', message: this.i18n.translate('settings.languagePattern') }
-        : undefined,
-    );
-  });
-  readonly languageMode = computed(() => this.languageModel().mode);
-
-  readonly languageSuggestions = [
-    'French',
-    'English',
-    'German',
-    'Spanish',
-    'Italian',
-    'Portuguese',
-  ];
-
-  readonly languageValid = computed(() => this.languageForm().valid());
-
-  async saveLanguage(event: Event): Promise<void> {
-    event.preventDefault();
-    const { mode, language } = this.languageModel();
-    const value = mode === 'agent' ? null : language.trim();
-    if (mode === 'custom' && (!value || !this.languageValid())) {
-      this.error.set(msg('settings.languageMissing'));
-      return;
-    }
-    await this.run(
-      () => firstValueFrom(this.api.setReportLanguage(value)),
-      msg('settings.languageSaved'),
-    );
-  }
-
-  /** "Chosen by the agent" needs nothing else: it is saved at once, a custom language on submit. */
-  async languageModeChanged(): Promise<void> {
-    if (this.languageMode() === 'agent') {
-      await this.run(
-        () => firstValueFrom(this.api.setReportLanguage(null)),
-        msg('settings.languageSaved'),
-      );
-    }
-  }
-
-  /** Delete the stored value that SECREVIEW_REPORT_LANGUAGE hides. */
-  async deleteStoredLanguage(): Promise<void> {
-    await this.run(
-      () => firstValueFrom(this.api.setReportLanguage(null)),
-      msg('settings.storedDeleted'),
-    );
-  }
-
   /** Delete the stored value that SECREVIEW_PUBLIC_URL hides. */
   async deleteStoredControllerUrl(): Promise<void> {
     await this.run(

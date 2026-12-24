@@ -186,7 +186,7 @@ fits:
 | `scan_diff` | `security-review-ci` cannot run (no shell, no `uvx`) | the output of `git diff`, in one call | no |
 
 The size counts the lines of the whole file, not the changed ones: the model copies the file into
-the call. Set it on the [**Activity**](../../usage/activity.md#scans-run-by-the-agents) page or with
+the call. Set it on the [**Activity**](../../usage/activity.md#settings-of-the-agents) page or with
 [`SECREVIEW_SCAN_CODE_MAX_LINES`](../../reference/configuration.md) (`0`: the
 agent always prefers `scan_changes`, else `scan_diff`). It is guidance given to the agent:
 `scan_code` still scans a longer content, with a reminder in its answer. From two files on,
@@ -226,7 +226,7 @@ yet added to git are not in the diff: the agent calls `scan_code` on them.
 falls back to `scan_diff` by itself. If no workstation can run it (no `uv`, a policy that forbids
 downloaded packages, a Controller server out of reach), turn off **The agents can run
 security-review-ci on the workstations** on the
-[**Activity**](../../usage/activity.md#scans-run-by-the-agents) page, or set
+[**Activity**](../../usage/activity.md#settings-of-the-agents) page, or set
 `SECREVIEW_AGENT_CI_CLIENT_ENABLED=false`:
 
 - both tools are withdrawn, and the instructions and the prompts no longer send the agent to them;

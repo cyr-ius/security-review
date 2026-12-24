@@ -61,13 +61,13 @@ dépendances, utilisez `dependency-review`.
 enregistré (résumé, périmètre, titres, descriptions, recommandations), par exemple `French`,
 `fr` ou `pt-BR`. Sans cet argument, le prompt reprend
 [`SECREVIEW_REPORT_LANGUAGE`](configuration.md#serveur-mcp) quand elle est définie, sinon la
-langue choisie par un administrateur dans la page [**Général**](../usage/index.md#pages)
+langue choisie par un administrateur dans la page [**Activité**](../usage/activity.md#reglages-des-agents)
 de l'interface web ; si aucune n'est définie, l'agent choisit (en général la langue de la
 conversation).
 
 Un agent qui fait la revue **sans prompt**, avec les seuls outils (cas courant : un prompt MCP
 est une commande lancée par l'utilisateur, l'agent ne peut pas l'appeler lui-même), reçoit la
-même langue configurée (variable, sinon page **Général**) dans les résultats de
+même langue configurée (variable, sinon page **Activité**) dans les résultats de
 `get_review_checklist` (section « Report language ») et de `scan_code` (champ
 `report_language`, `null` si l'agent choisit).
 
