@@ -65,6 +65,8 @@ Une page manque ? Vous n'avez pas sa permission : demandez-la à un administrate
   [`SECREVIEW_UPDATE_CHECK_ENABLED=true`](../reference/configuration.md) et disparaît une fois le
   serveur mis à jour.
 - Cliquez sur l'en-tête d'une colonne pour trier un tableau ; le navigateur mémorise le tri.
+- Une longue liste défile dans son tableau : le titre, les filtres, les en-têtes de colonne et
+  **Afficher plus** restent visibles. Dans une petite fenêtre, c'est la page entière qui défile.
 - **Projets**, **Findings**, **Rapports** et **Journal d'audit** relisent leurs données quand vous
   revenez sur l'onglet du navigateur, pour afficher les revues enregistrées entre-temps (pas après
   **Afficher plus**, ni sur **Findings** une fois un finding trié sur la page : **Actualiser** le

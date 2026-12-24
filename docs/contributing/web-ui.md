@@ -61,7 +61,10 @@ local workstation and port 4200 is forwarded automatically.
   add a card header for the count, and no other search or filter row; the sort is chosen on the
   column headers (`<th [appSortHeader]="sort" sortKey="name">`), with a `TableSort` named after
   the table (`shared/utils/table-sort.ts`) that the browser remembers under
-  `secreview.sort.<name>`.
+  `secreview.sort.<name>`. The main table of a page scrolls inside itself, with
+  `table-scroll` next to `table-responsive` (it takes the height left in the window), or
+  `table-scroll-capped` under a form (at most the height of the window); both are in
+  `styles.css`.
 - **Refresh**: a page that follows outside activity (reviews, findings, audit events) calls
   `reloadOnReturn` (`shared/utils/reload-on-return.ts`) to read its data again when the browser
   tab becomes visible, with a condition that skips it when the reload would drop rows the user

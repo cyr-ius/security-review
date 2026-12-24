@@ -63,6 +63,8 @@ A page is missing? You do not hold its permission: ask an administrator (see
   [`SECREVIEW_UPDATE_CHECK_ENABLED=true`](../reference/configuration.md) and disappears once the
   server is updated.
 - Click a column header to sort a table; the browser remembers the sort.
+- A long list scrolls in its table: the title, the filters, the column headers and **Load more**
+  stay in view. In a small window, the whole page scrolls.
 - **Projects**, **Findings**, **Reports** and **Audit log** read their data again when you come
   back to the browser tab, so that the reviews saved meanwhile show up (not after **Load more**,
   nor on **Findings** once a finding was triaged on the page: **Refresh** does it then). The

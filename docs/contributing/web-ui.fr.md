@@ -62,7 +62,10 @@ est ouvert sur le poste local et le port 4200 est redirigé automatiquement.
   filtres ; le tri se choisit sur les
   en-têtes de colonne (`<th [appSortHeader]="sort" sortKey="name">`), avec un `TableSort` nommé
   d'après le tableau (`shared/utils/table-sort.ts`) que le navigateur mémorise sous
-  `secreview.sort.<nom>`.
+  `secreview.sort.<nom>`. Le tableau principal d'une page défile en lui-même, avec
+  `table-scroll` à côté de `table-responsive` (il prend la hauteur restante de la fenêtre), ou
+  `table-scroll-capped` sous un formulaire (au plus la hauteur de la fenêtre) ; les deux sont dans
+  `styles.css`.
 - **Actualisation** : une page qui suit une activité extérieure (revues, findings, événements
   d'audit) appelle `reloadOnReturn` (`shared/utils/reload-on-return.ts`) pour relire ses données
   quand l'onglet du navigateur redevient visible, avec une condition qui l'évite quand la

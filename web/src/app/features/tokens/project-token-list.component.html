@@ -168,7 +168,7 @@
       <span aria-live="polite">{{ 'tokens.count' | t: { count: visibleTokens().length } }}</span>
     </app-table-controls>
     @if (visibleTokens().length) {
-      <div class="table-responsive">
+      <div class="table-responsive table-scroll-capped">
         <table class="table table-hover align-middle">
           <thead>
             <tr>
