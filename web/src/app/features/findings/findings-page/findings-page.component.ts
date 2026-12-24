@@ -19,6 +19,7 @@ import { ApiService } from '../../../core/services/api.service';
 import { PendingCountsService } from '../../../core/services/pending-counts.service';
 import { HelpLinkComponent } from '../../../shared/components/help-link/help-link.component';
 import { TableControlMultiFilter } from '../../../shared/components/table-controls/table-controls.component';
+import { hasDraft } from '../../../shared/utils/page-keys';
 import { RiskAcceptanceListComponent } from '../../acceptances/risk-acceptance-list/risk-acceptance-list.component';
 import { ProjectFindingsComponent } from '../../projects/project-findings/project-findings.component';
 
@@ -84,6 +85,7 @@ export class FindingsPageComponent {
   private readonly api = inject(ApiService);
   private readonly i18n = inject(I18nService);
   private readonly pendingCounts = inject(PendingCountsService);
+  private readonly router = inject(Router);
 
   readonly tabs = VIEWS;
   readonly acceptancesColor = acceptancesColor;
@@ -113,18 +115,31 @@ export class FindingsPageComponent {
   readonly list = computed(() => this.findingList() ?? this.acceptanceList());
 
   constructor() {
-    const router = inject(Router);
     // A link to a finding (?search=#F12) does not tell its kind: open the view that lists it
     effect(() => {
       const list = this.findingList();
       if (!this.view() && list?.onlyElsewhere()) {
-        void router.navigate([], {
+        void this.router.navigate([], {
           queryParams: { view: list.elsewhere()?.view },
           queryParamsHandling: 'merge',
           replaceUrl: true,
         });
       }
     });
+  }
+
+  /**
+   * The left and right arrows, on a tab, open the previous and next view; the focus follows. Not
+   * while a text is being written, which would be lost.
+   */
+  onTabKey(event: Event, step: 1 | -1): void {
+    const tab = VIEWS.indexOf(this.tab()) + step;
+    const links = (event.currentTarget as HTMLElement).querySelectorAll<HTMLElement>('a');
+    event.preventDefault();
+    if (VIEWS[tab] && !hasDraft()) {
+      links[tab].focus();
+      links[tab].click();
+    }
   }
 
   /** Projects chosen in the filter at /findings (none: every project in the scope). */

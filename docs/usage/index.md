@@ -22,6 +22,8 @@ A page is missing? You do not hold its permission: ask an administrator (see
   checklists, standards, OSV database) and **Administration**. You only see the pages your
   permissions allow. **Findings** shows the number of open findings in the projects you read and,
   with an hourglass, the risk acceptances expired or about to expire.
+- **Backspace** goes up the breadcrumb: from a finding to the findings of its project, then to the
+  project, then to the projects. It does nothing while you type or fill in a form.
 - The **search field** in the middle of the top bar is the only one, and adapts to the page. On a
   page with a list (findings, reports, rules, projects, users...), Ctrl+K (⌘K on a Mac) searches
   this page: the text filters the list. The magnifier above the list leads to the field too, and is
@@ -91,8 +93,8 @@ A page is missing? You do not hold its permission: ask an administrator (see
 
 | Page | What for |
 |---|---|
-| **Projects** | Every project with its open findings by severity: a tile opens the open findings of that severity in every project, a count of the table those of the project, the number of reports its reports. The starting point: open a project, approve the **Pending projects** requested by the agents |
-| **Project** | Open findings by severity (a tile opens those of the project), security gate, trend, most frequent CWEs as a labeled pie, worst and oldest open findings (the [advisories of one vulnerable dependency](../review/analysis/dependencies.md#reading-the-result) folded in one row), SARIF export, **All reports** of the project |
+| **Projects** | Every project with its open findings by severity: a tile opens the open findings of that severity in every project, a count of the table those of the project, the number of reports its reports. The up and down arrows move from one project to the next, also from the search field, and Enter opens the highlighted one. The starting point: open a project, approve the **Pending projects** requested by the agents |
+| **Project** | Open findings by severity (a tile opens those of the project), security gate, trend, most frequent CWEs as a labeled pie, worst and oldest open findings (the [advisories of one vulnerable dependency](../review/analysis/dependencies.md#reading-the-result) folded in one row), SARIF export, **All reports** of the project. When the page opens, Enter goes to **Review open findings** |
 
 **Review**: **Findings** for the users holding `reports.read` (on the projects they read); **Reports** for every user (on the projects they read), opened from the search field (`#report:*`) or **All reports** of a project
 

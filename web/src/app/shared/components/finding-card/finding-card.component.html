@@ -83,6 +83,7 @@
     @if (triageable()) {
       <button
         type="button"
+        data-triage-control
         class="btn btn-sm btn-outline-danger"
         [disabled]="saving() || severityOpen()"
         (click)="openSeverity()"
@@ -91,13 +92,14 @@
         {{ 'report.severityRaise' | t }}
       </button>
       <select
+        data-triage-control
         class="form-select form-select-sm status-select"
         [attr.aria-label]="'report.findingStatus' | t: { id: finding().id }"
         [disabled]="saving()"
         (change)="changeStatus($event)"
       >
         @for (status of statuses(); track status) {
-          <option [value]="status" [selected]="status === finding().status">
+          <option [value]="status" [selected]="status === shownStatus()">
             {{ statusLabel(status) | t }}
           </option>
         }
@@ -210,6 +212,7 @@
             'report.severityNew' | t
           }}</label>
           <select
+            #severityField
             class="form-select form-select-sm status-select"
             [id]="'severity-' + finding().id"
             [attr.aria-describedby]="'severity-help-' + finding().id"
@@ -303,6 +306,7 @@
             'report.dismissReason' | t
           }}</label>
           <textarea
+            #reasonField
             class="form-control form-control-sm"
             [id]="'reason-' + finding().id"
             rows="3"

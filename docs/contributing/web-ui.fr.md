@@ -67,7 +67,11 @@ est ouvert sur le poste local et le port 4200 est redirigé automatiquement.
   `secreview.sort.<nom>`. Le tableau principal d'une page défile en lui-même, avec
   `table-scroll` à côté de `table-responsive` (il prend la hauteur restante de la fenêtre), ou
   `table-scroll-capped` sous un formulaire (au plus la hauteur de la fenêtre) ; les deux sont dans
-  `styles.css`.
+  `styles.css`. Pour parcourir ses lignes avec les flèches haut et bas, mettez `appRowNavigation`
+  (`shared/directives/row-navigation.directive.ts`) sur la `<table>` et `data-row-link` sur le
+  lien ou le bouton qui ouvre chaque ligne (la barre d'espace coche sa case, s'il y en a une) ; un
+  seul tableau de ce type par page. Une touche qui agit sur toute la page se teste avec `isPageKey`
+  (`shared/utils/page-keys.ts`).
 - **Actualisation** : une page qui suit une activité extérieure (revues, findings, événements
   d'audit) appelle `reloadOnReturn` (`shared/utils/reload-on-return.ts`) pour relire ses données
   quand l'onglet du navigateur redevient visible, avec une condition qui l'évite quand la

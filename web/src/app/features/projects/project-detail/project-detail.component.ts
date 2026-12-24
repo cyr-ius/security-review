@@ -1,5 +1,15 @@
 import { DatePipe, DecimalPipe } from '@angular/common';
-import { Component, computed, inject, input, linkedSignal, signal } from '@angular/core';
+import {
+  Component,
+  ElementRef,
+  afterRenderEffect,
+  computed,
+  inject,
+  input,
+  linkedSignal,
+  signal,
+  viewChild,
+} from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { Router, RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
@@ -81,6 +91,17 @@ export class ProjectDetailComponent {
 
   /** Route parameter :project */
   readonly project = input.required<string>();
+
+  private readonly reviewLink = viewChild<ElementRef<HTMLAnchorElement>>('reviewLink');
+
+  constructor() {
+    // Enter, right after a project is opened, goes on to its open findings (after the render: a
+    // link takes the focus only once it has its address)
+    afterRenderEffect(() => {
+      this.project();
+      this.reviewLink()?.nativeElement.focus({ preventScroll: true });
+    });
+  }
 
   readonly statusMeta = STATUS_META;
   readonly windows = WINDOWS;

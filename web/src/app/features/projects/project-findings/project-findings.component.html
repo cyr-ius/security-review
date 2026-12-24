@@ -122,18 +122,24 @@
       <td class="disclosure-col text-end">
         <button
           type="button"
+          data-row-link
           class="btn btn-sm disclosure"
           [class.open]="expanded"
           [attr.aria-expanded]="expanded"
           [attr.aria-label]="'acceptances.details' | t: { id: finding.id }"
           (click)="toggleRow(finding.id)"
+          (keydown.arrowright)="toTriage(finding, $event)"
         >
           <i class="bi bi-chevron-down" aria-hidden="true"></i>
         </button>
       </td>
     </tr>
     @if (expanded) {
-      <tr class="details">
+      <tr
+        class="details"
+        (keydown.arrowright)="onTriageKey($event, 1)"
+        (keydown.arrowleft)="onTriageKey($event, -1)"
+      >
         <td [attr.colspan]="columns()" class="p-3">
           <app-finding-card
             [finding]="finding"
@@ -174,7 +180,7 @@
   <div class="card">
     @if (entries().length) {
       <div class="table-responsive table-scroll">
-        <table class="table table-hover align-middle mb-0">
+        <table class="table table-hover align-middle mb-0" appRowNavigation>
           <thead class="align-middle">
             <tr>
               @if (auth.canTriage()) {
@@ -294,6 +300,7 @@
                   <td class="disclosure-col text-end">
                     <button
                       type="button"
+                      data-row-link
                       class="btn btn-sm disclosure"
                       [class.open]="open"
                       [attr.aria-expanded]="open"

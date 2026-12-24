@@ -66,6 +66,17 @@ list, the findings not loaded yet included. The
 **Project** filter is kept from one view to another. A link opens a view with `?view=dependencies`,
 `?view=proposals` or `?view=acceptances`.
 
+The page can be used with the keyboard alone:
+
+| Key | Effect |
+|---|---|
+| Up, Down | Previous or next row, also from the search field for the first one; Up, from the first row, goes to the open tab |
+| Enter | Fold or unfold the row |
+| Space | Tick or untick the row, for a decision on [several findings](#several-findings-at-once); ticking a row folds it and unticking it unfolds it, with the mouse too |
+| Right, Left | On a row, go to **Raise the severity** of its finding (unfolded if needed), then to its status, and back |
+| Right, Left | On a tab, open the next or previous view (not while a text is being written) |
+| Backspace | Back to the project |
+
 ## Several findings at once
 
 On the **Findings** page, a triager ticks the findings to decide on (the box of the header

@@ -393,6 +393,12 @@ input[type='search']::-webkit-search-cancel-button {
   --bs-table-active-bg: rgba(var(--app-accent-rgb), 0.08);
 }
 
+/* Row reached with the arrows (RowNavigationDirective) */
+.row-navigation > tbody > tr:has([data-row-link]:focus-visible) > * {
+  /* Darker than an unfolded row (table-active) */
+  --bs-table-bg-state: rgba(var(--app-accent-rgb), 0.18);
+}
+
 .table > thead th {
   font-size: 0.75rem;
   font-weight: 600;
@@ -466,6 +472,8 @@ code {
   .table-scroll {
     min-height: 0;
     overflow: auto;
+    /* A row reached with the keyboard is not hidden by the sticky headers */
+    scroll-padding-top: 4rem;
   }
 
   /* A long table keeps a few rows in view */

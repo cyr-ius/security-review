@@ -67,7 +67,10 @@ local workstation and port 4200 is forwarded automatically.
   `secreview.sort.<name>`. The main table of a page scrolls inside itself, with
   `table-scroll` next to `table-responsive` (it takes the height left in the window), or
   `table-scroll-capped` under a form (at most the height of the window); both are in
-  `styles.css`.
+  `styles.css`. To browse its rows with the up and down arrows, put `appRowNavigation`
+  (`shared/directives/row-navigation.directive.ts`) on the `<table>` and `data-row-link` on the
+  link or button that opens each row (the space bar ticks its box, if any); one such table per
+  page. A key that acts on the whole page is tested with `isPageKey` (`shared/utils/page-keys.ts`).
 - **Refresh**: a page that follows outside activity (reviews, findings, audit events) calls
   `reloadOnReturn` (`shared/utils/reload-on-return.ts`) to read its data again when the browser
   tab becomes visible, with a condition that skips it when the reload would drop rows the user

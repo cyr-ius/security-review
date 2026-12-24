@@ -32,6 +32,7 @@ import {
 import { ApiService } from '../../../core/services/api.service';
 import { PendingCountsService } from '../../../core/services/pending-counts.service';
 import { AuthService } from '../../../core/services/auth.service';
+import { RowNavigationDirective } from '../../../shared/directives/row-navigation.directive';
 import { RefreshButtonComponent } from '../../../shared/components/refresh-button/refresh-button.component';
 import { SeverityBadgeComponent } from '../../../shared/components/severity-badge/severity-badge.component';
 import { SortHeaderComponent } from '../../../shared/components/sort-header/sort-header.component';
@@ -67,6 +68,7 @@ const EXPIRY_FILTERS: readonly ExpiryFilter[] = ['dated', 'undated'];
 @Component({
   selector: 'app-risk-acceptance-list',
   imports: [
+    RowNavigationDirective,
     DatePipe,
     RouterLink,
     RefreshButtonComponent,

@@ -3,7 +3,9 @@ import { HttpErrorResponse } from '@angular/common/http';
 import {
   Component,
   DestroyRef,
+  Injector,
   TemplateRef,
+  afterNextRender,
   computed,
   inject,
   input,
@@ -59,6 +61,7 @@ import {
   TableControlsComponent,
 } from '../../../shared/components/table-controls/table-controls.component';
 import { RefreshButtonComponent } from '../../../shared/components/refresh-button/refresh-button.component';
+import { RowNavigationDirective } from '../../../shared/directives/row-navigation.directive';
 import { BulkTriageComponent } from './bulk-triage/bulk-triage.component';
 import { reloadOnReturn } from '../../../shared/utils/reload-on-return';
 import { reportSearch } from '../../../layout/global-search/search-query';
@@ -109,6 +112,7 @@ const DEFAULT_STATUSES: Record<FindingsListView, readonly FindingStatusFilter[]>
     FindingCardComponent,
     NgTemplateOutlet,
     RefreshButtonComponent,
+    RowNavigationDirective,
     SeverityBadgeComponent,
     SortHeaderComponent,
     StatusBadgeComponent,
@@ -122,6 +126,7 @@ export class ProjectFindingsComponent {
   private readonly api = inject(ApiService);
   private readonly i18n = inject(I18nService);
   private readonly pendingCounts = inject(PendingCountsService);
+  private readonly injector = inject(Injector);
   readonly auth = inject(AuthService);
   readonly triage = inject(TriageService);
   readonly exports = inject(ExportService);
@@ -507,7 +512,7 @@ export class ProjectFindingsComponent {
     }
   }
 
-  /** Pick or leave a finding for a bulk decision. */
+  /** Pick or leave a finding for a bulk decision; its row folds once picked, unfolds once left. */
   select(finding: Finding, event: Event): void {
     const picked = (event.target as HTMLInputElement).checked;
     this.selectedIds.update((ids) => {
@@ -519,6 +524,7 @@ export class ProjectFindingsComponent {
       }
       return next;
     });
+    this.setUnfolded(finding.id, !picked);
   }
 
   /** Findings of a group a decision applies to (a finding reported again is triaged on its latest). */
@@ -540,7 +546,7 @@ export class ProjectFindingsComponent {
     );
   }
 
-  /** Pick or leave every finding of a group for a bulk decision. */
+  /** Pick or leave every finding of a group for a bulk decision; its row folds or unfolds too. */
   selectGroup(group: PackageGroup<ProjectFinding>, event: Event): void {
     const picked = (event.target as HTMLInputElement).checked;
     this.selectedIds.update((ids) => {
@@ -554,6 +560,11 @@ export class ProjectFindingsComponent {
       }
       return next;
     });
+    this.setUnfolded(group.key, !picked);
+  }
+
+  private setUnfolded(row: number | string, unfolded: boolean): void {
+    this.chosenRows.update((rows) => new Map(rows).set(row, unfolded));
   }
 
   /** The finding (id) or the package (key) is unfolded. */
@@ -562,8 +573,7 @@ export class ProjectFindingsComponent {
   }
 
   toggleRow(row: number | string): void {
-    const unfolded = !this.isUnfolded(row);
-    this.chosenRows.update((rows) => new Map(rows).set(row, unfolded));
+    this.setUnfolded(row, !this.isUnfolded(row));
   }
 
   /** Every loaded finding, and every package, is unfolded. */
@@ -597,6 +607,44 @@ export class ProjectFindingsComponent {
   onRowClick(row: number | string, event: MouseEvent): void {
     if (this.isRowClick(event)) {
       this.toggleRow(row);
+    }
+  }
+
+  /**
+   * The right arrow, on a row, goes to the triage of its finding, unfolded first if needed: the
+   * button that raises the severity, then the status (``onTriageKey``).
+   */
+  toTriage(finding: ProjectFinding, event: Event): void {
+    if (!this.auth.canTriage() || finding.superseded_by !== null) {
+      return;
+    }
+    event.preventDefault();
+    const row = (event.target as HTMLElement).closest('tr');
+    const focus = () => triageControls(row?.nextElementSibling)[0]?.focus();
+    if (this.isUnfolded(finding.id)) {
+      focus();
+    } else {
+      this.toggleRow(finding.id);
+      afterNextRender(focus, { injector: this.injector });
+    }
+  }
+
+  /**
+   * The left and right arrows go from one triage control of a finding to the other, and back to its
+   * row. On the status, the browser would use them to change it, which saves a decision.
+   */
+  onTriageKey(event: Event, step: 1 | -1): void {
+    const details = event.currentTarget as HTMLElement;
+    const controls = triageControls(details);
+    const index = controls.indexOf(event.target as HTMLElement);
+    if (index < 0) {
+      return;
+    }
+    event.preventDefault();
+    if (index + step < 0) {
+      details.previousElementSibling?.querySelector<HTMLElement>('[data-row-link]')?.focus();
+    } else {
+      controls[index + step]?.focus();
     }
   }
 
@@ -720,6 +768,13 @@ export class ProjectFindingsComponent {
     this.triageError.set(null);
     this.findings.update((all) => all.map((f) => (f.id === updated.id ? { ...f, ...updated } : f)));
   }
+}
+
+/** Controls of the triage of a finding card that can be used, in their order. */
+function triageControls(details: Element | null | undefined): HTMLElement[] {
+  return Array.from(
+    details?.querySelectorAll<HTMLElement>('[data-triage-control]:not(:disabled)') ?? [],
+  );
 }
 
 /** Known values of a query parameter given once or repeated, in their usual order. */

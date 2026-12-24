@@ -59,7 +59,7 @@
   <div class="card">
     @if (visible().length > 0) {
       <div class="table-responsive table-scroll">
-        <table class="table table-hover align-middle mb-0">
+        <table class="table table-hover align-middle mb-0" appRowNavigation>
           <thead>
             <tr>
               <th scope="col" [appSortHeader]="sort" sortKey="severity">
@@ -135,6 +135,7 @@
                 <td class="disclosure-col text-end">
                   <button
                     type="button"
+                    data-row-link
                     class="btn btn-sm disclosure"
                     [class.open]="selectedId() === row.id"
                     [attr.aria-expanded]="selectedId() === row.id"

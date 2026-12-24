@@ -23,6 +23,8 @@ Une page manque ? Vous n'avez pas sa permission : demandez-la à un administrate
   **Référentiel** (règles, checklists, normes, base OSV) et **Administration**. Vous ne voyez que les
   pages permis par vos permissions. **Findings** affiche le nombre de findings ouverts dans les
   projets que vous lisez et, avec un sablier, les acceptations de risque expirées ou bientôt expirées.
+- **Retour arrière** remonte le fil d'Ariane : d'un finding aux findings de son projet, puis au
+  projet, puis aux projets. La touche ne fait rien pendant une saisie ou dans un formulaire.
 - Le **champ de recherche** au milieu de la barre du haut est le seul, et s'adapte à la page. Sur une
   page qui a une liste (findings, rapports, règles, projets, utilisateurs...), Ctrl+K (⌘K sur Mac)
   cherche dans cette page : le texte filtre la liste. La loupe au-dessus de la liste mène aussi au
@@ -95,8 +97,8 @@ Une page manque ? Vous n'avez pas sa permission : demandez-la à un administrate
 
 | Page | À quoi elle sert |
 |---|---|
-| **Projets** | Tous les projets avec leurs findings ouverts par sévérité : une case ouvre les findings ouverts de cette sévérité dans tous les projets, un chiffre du tableau ceux du projet, le nombre de rapports ses rapports. Le point de départ : ouvrir un projet, valider les **Projets en attente** demandés par les agents |
-| **Projet** | Findings ouverts par sévérité (une case ouvre ceux du projet), gate de sécurité, tendance, CWE les plus fréquentes en camembert étiqueté, findings ouverts les plus graves (les [avis d'une même dépendance vulnérable](../review/analysis/dependencies.md#lire-le-resultat) repliés sur une ligne) et le plus ancien, export SARIF, **Tous les rapports** du projet |
+| **Projets** | Tous les projets avec leurs findings ouverts par sévérité : une case ouvre les findings ouverts de cette sévérité dans tous les projets, un chiffre du tableau ceux du projet, le nombre de rapports ses rapports. Les flèches haut et bas passent d'un projet à l'autre, y compris depuis le champ de recherche, et Entrée ouvre celui qui est en surbrillance. Le point de départ : ouvrir un projet, valider les **Projets en attente** demandés par les agents |
+| **Projet** | Findings ouverts par sévérité (une case ouvre ceux du projet), gate de sécurité, tendance, CWE les plus fréquentes en camembert étiqueté, findings ouverts les plus graves (les [avis d'une même dépendance vulnérable](../review/analysis/dependencies.md#lire-le-resultat) repliés sur une ligne) et le plus ancien, export SARIF, **Tous les rapports** du projet. À l'ouverture de la page, Entrée mène à **Revoir les findings ouverts** |
 
 **Revue** : **Findings** pour les utilisateurs qui ont `reports.read` (sur les projets qu'ils lisent) ; **Rapports** pour tout utilisateur (sur les projets qu'il lit), ouvert depuis le champ de recherche (`#report:*`) ou **Tous les rapports** d'un projet
 

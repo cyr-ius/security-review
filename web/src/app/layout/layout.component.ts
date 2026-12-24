@@ -13,6 +13,7 @@ import { ControllerUrlService } from '../core/services/controller-url.service';
 import { PendingCountsService } from '../core/services/pending-counts.service';
 import { ThemeService } from '../core/services/theme.service';
 import { BrandMarkComponent } from '../shared/components/brand-mark/brand-mark.component';
+import { hasDraft, isPageKey } from '../shared/utils/page-keys';
 import { describeGrants } from '../shared/utils/permission-utils';
 import { scanEngineOutage } from '../shared/utils/scan-engine-outage';
 import { GlobalSearchComponent } from './global-search/global-search.component';
@@ -57,8 +58,11 @@ interface NavItem {
   ],
   templateUrl: './layout.component.html',
   styleUrl: './layout.component.css',
-  // Escape closes the menu, wherever the focus is
-  host: { '(document:keydown.escape)': 'onEscape()' },
+  // Escape closes the menu and Backspace goes up the breadcrumb, wherever the focus is
+  host: {
+    '(document:keydown.escape)': 'onEscape()',
+    '(document:keydown.backspace)': 'onBackspace($event)',
+  },
 })
 export class LayoutComponent {
   readonly auth = inject(AuthService);
@@ -347,6 +351,24 @@ export class LayoutComponent {
   onEscape(): void {
     this.closeMenu();
     this.userMenuOpen.set(false);
+  }
+
+  /**
+   * Open the parent page, the last link of the breadcrumb. Never while the user types or fills in a
+   * form (a text already written would be lost), nor again while the key is held down.
+   */
+  onBackspace(event: Event): void {
+    const key = event as KeyboardEvent;
+    const inForm = event.target instanceof Element && event.target.closest('form');
+    if (key.repeat || inForm || !isPageKey(key) || hasDraft()) {
+      return;
+    }
+    const parents = document.querySelectorAll<HTMLAnchorElement>('.breadcrumb a[href]');
+    const parent = parents[parents.length - 1];
+    if (parent) {
+      event.preventDefault();
+      parent.click();
+    }
   }
 
   /** Close the user menu of the top bar when the focus leaves it. */

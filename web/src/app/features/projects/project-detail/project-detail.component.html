@@ -28,7 +28,11 @@
     }
   </h1>
   <div class="d-flex flex-wrap gap-2">
-    <a class="btn btn-sm btn-primary" [routerLink]="['/projects', project(), 'findings']">
+    <a
+      #reviewLink
+      class="btn btn-sm btn-primary"
+      [routerLink]="['/projects', project(), 'findings']"
+    >
       <i class="bi bi-shield-check" aria-hidden="true"></i>
       {{ 'project.reviewFindings' | t }}
       @if (openFindings.hasValue()) {

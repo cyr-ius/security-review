@@ -73,6 +73,17 @@ Cliquez sur un en-tête de colonne pour trier toute la liste, y compris les find
 chargés. Le filtre **Projet** est conservé d'une vue à l'autre. Un lien ouvre une vue avec
 `?view=dependencies`, `?view=proposals` ou `?view=acceptances`.
 
+La page s'utilise entièrement au clavier :
+
+| Touche | Effet |
+|---|---|
+| Haut, Bas | Ligne précédente ou suivante, aussi depuis le champ de recherche pour la première ; Haut, depuis la première ligne, va sur l'onglet ouvert |
+| Entrée | Replier ou déplier la ligne |
+| Espace | Cocher ou décocher la ligne, pour une décision sur [plusieurs findings](#plusieurs-findings-a-la-fois) ; cocher une ligne la replie et la décocher la déplie, à la souris aussi |
+| Droite, Gauche | Sur une ligne, aller à **Relever la criticité** de son finding (déplié si besoin), puis à son statut, et en revenir |
+| Droite, Gauche | Sur un onglet, ouvrir la vue suivante ou précédente (pas pendant la rédaction d'un texte) |
+| Retour arrière | Revenir au projet |
+
 ## Plusieurs findings à la fois
 
 Sur la page **Findings**, un trieur coche les findings à traiter (la case de l'en-tête coche tous

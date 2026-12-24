@@ -34,6 +34,7 @@ import {
   matchesFilter,
   TableControlsComponent,
 } from '../../../shared/components/table-controls/table-controls.component';
+import { RowNavigationDirective } from '../../../shared/directives/row-navigation.directive';
 import { TableSort } from '../../../shared/utils/table-sort';
 import { filterAndSortRows } from '../../../shared/utils/table-utils';
 import { reloadOnReturn } from '../../../shared/utils/reload-on-return';
@@ -53,6 +54,7 @@ const MAX_PROJECT_CHARS = 200;
     SeverityBadgeComponent,
     SeverityCountsComponent,
     RefreshButtonComponent,
+    RowNavigationDirective,
     SortHeaderComponent,
     TableControlsComponent,
     TranslatePipe,
