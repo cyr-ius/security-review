@@ -7,4 +7,4 @@ from importlib.metadata import PackageNotFoundError, version
 try:
     __version__ = version("security-review")
 except PackageNotFoundError:  # sources used without being installed
-    __version__ = "15.5.0"
+    __version__ = "15.6.0"

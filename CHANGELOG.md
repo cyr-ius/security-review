@@ -1,5 +1,31 @@
 # Changelog
 
+## [15.6.0](https://github.com/cyr-ius/security-review/compare/v15.5.0...v15.6.0) (2026-12-24)
+
+
+### Features
+
+* **checklists:** add the auth and llm checklists and three shared items ([62597e3](https://github.com/cyr-ius/security-review/commit/62597e37afef2a439c9e10b47d88235f672e8bd8))
+* **checklists:** add the privacy checklist and four api items ([d48355d](https://github.com/cyr-ius/security-review/commit/d48355ddb03c455f8ee1957888d6e94ed16b3452))
+* **checklists:** complete the kotlin, php, ruby and terraform checklists ([2ab1a43](https://github.com/cyr-ius/security-review/commit/2ab1a4309bb67a42eb40f24c7ca9814b8637bae5))
+* **policies:** set the interval of the full codebase review in a policy ([c6c9e37](https://github.com/cyr-ius/security-review/commit/c6c9e3761032fc1d1bda5ac951b89171f817387b))
+* **scan:** set the size of the file an agent scans with scan_code ([72662cf](https://github.com/cyr-ius/security-review/commit/72662cf7fe03d2ead16a87c7a95eef87526cd466))
+* **server:** let the agents work without security-review-ci ([17e6a3d](https://github.com/cyr-ius/security-review/commit/17e6a3d2d298e7b3596c199582aea18d2dcc114a))
+* **web:** ask the administrators to install an urgent security update ([a156ffb](https://github.com/cyr-ius/security-review/commit/a156ffbdb53fd05b669c1baa212982eaa6bdb367))
+* **web:** choose the scans of the agents on the Activity page ([9640b13](https://github.com/cyr-ius/security-review/commit/9640b1307229dbe06612b01cd58271e9534aae9a))
+* **web:** move the report language to the settings of the agents ([a8e1ed3](https://github.com/cyr-ius/security-review/commit/a8e1ed3360bdf8e14c15b40e90b463367f3ded97))
+
+
+### Bug Fixes
+
+* **deps:** bound the expansion of pom.xml properties ([5ce4b3d](https://github.com/cyr-ius/security-review/commit/5ce4b3dfaf25b9b713b9a676b6c89fa8ff6f2309))
+
+
+### Documentation
+
+* **agents:** fix two typos in the expected skills ([2e0d3e4](https://github.com/cyr-ius/security-review/commit/2e0d3e4d9161de8d541a2fb05abcfa48647d9ad5))
+* **agents:** state the skills expected of the agents ([cc5fcbf](https://github.com/cyr-ius/security-review/commit/cc5fcbf9b8db4efafecebceac51dec2fb5d04968))
+
 ## [15.5.0](https://github.com/cyr-ius/security-review/compare/v15.4.2...v15.5.0) (2026-12-23)
 
 
