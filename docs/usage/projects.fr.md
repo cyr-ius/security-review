@@ -155,7 +155,8 @@ Au début de sa revue suivante, `request_project` prévient l'agent (`save_secur
 prompt `codebase-review` une fois sa tâche terminée, sur la [branche par défaut](#branche-par-defaut). Seule une revue complète passée par le
 serveur Controller satisfait la demande : un rapport `codebase-review` lié (`review_group`) au
 scan de code de [`scan_codebase`](../review/analysis/scan-codebase.md), lancé après la demande (un rapport qui réutilise le `review_group` d'une revue plus ancienne ne compte pas). C'est un rappel : le
-[gate](../review/gate.md) n'en dépend pas.
+[gate](../review/gate.md) n'en dépend pas. Il n'est pas envoyé quand les postes
+[ne peuvent pas exécuter `security-review-ci`](../review/analysis/scan-codebase.md#postes-sans-security-review-ci).
 
 ### Branche par défaut
 

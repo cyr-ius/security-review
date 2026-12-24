@@ -562,6 +562,10 @@ class Settings(BaseSettings):
     # call; above, or with several files, it uses scan_changes or scan_diff. 0: scan_code only
     # when they cannot scan the file
     scan_code_max_lines: int = Field(default=300, ge=0)
+    # MCP server only: let the agents run security-review-ci on the workstation (scan_changes,
+    # scan_codebase). false when the workstations cannot run it: both tools are removed, and a
+    # change is scanned with scan_code or scan_diff. The pipelines keep the client
+    agent_ci_client_enabled: bool = True
     max_dependency_chars: int = 1_000_000
     max_list_limit: int = 100
     # MCP server only: size of the body of a request of an authenticated MCP client (413 above);

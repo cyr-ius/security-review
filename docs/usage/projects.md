@@ -148,7 +148,8 @@ At the start of its next review, `request_project` tells the agent (and so does 
 the `codebase-review` prompt once its task is done, on the [default branch](#default-branch). Only a full review that went through the
 Controller server meets the request: a `codebase-review` report linked (`review_group`) to the
 code scan of [`scan_codebase`](../review/analysis/scan-codebase.md), run after the request (a report that reuses the `review_group` of an older review does not count). It is a reminder: the
-[gate](../review/gate.md) does not depend on it.
+[gate](../review/gate.md) does not depend on it. It is not sent when the workstations
+[cannot run `security-review-ci`](../review/analysis/scan-codebase.md#workstations-without-security-review-ci).
 
 ### Default branch
 

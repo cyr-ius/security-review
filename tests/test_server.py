@@ -797,7 +797,7 @@ async def test_scan_code_max_lines_guides_the_agent_without_refusing(
     a longer content is still scanned, with a reminder."""
     monkeypatch.setattr(get_settings(), "scan_code_max_lines", max_lines)
     monkeypatch.setattr(mcp._lowlevel_server, "instructions", None)  # restored after the test
-    server.set_instructions(get_settings())
+    server.apply_settings(get_settings())
     services.save_report("shop-api", "Review", [])
     async with Client(mcp) as client:
         instructions = client.instructions or ""
@@ -819,6 +819,36 @@ async def test_scan_code_max_lines_guides_the_agent_without_refusing(
     assert project["scan_code_max_lines"] == max_lines
     assert long["lines_scanned"] == 3 and "prefer scan_changes" in long["note"]
     assert ("prefer scan_changes" in short["note"]) != offered
+
+
+async def test_without_the_ci_client_no_agent_is_sent_to_it(monkeypatch):
+    """Workstations that cannot run security-review-ci: its tools are gone, and nothing the agent
+    reads names them; a request that only scan_codebase meets is not repeated forever."""
+    monkeypatch.setattr(get_settings(), "agent_ci_client_enabled", False)
+    monkeypatch.setattr(get_settings(), "scan_code_max_lines", 1)
+    monkeypatch.setattr(mcp._lowlevel_server, "instructions", None)  # restored after the test
+    tools = mcp._tool_manager._tools
+    monkeypatch.setattr(mcp._tool_manager, "_tools", dict(tools))
+    server.apply_settings(get_settings())
+    services.save_report("shop-api", "Review", [])
+    access_control.set_codebase_review("shop-api", True, None, "user:alice")
+    async with Client(mcp) as client:
+        served = {t.name for t in (await client.list_tools()).tools}
+        texts = [client.instructions or ""]
+        for name in ("security-review", "codebase-review", "dependency-review"):
+            texts.append((await client.get_prompt(name, {})).messages[0].content.text)
+        scan = {"content": "a = 1\n" * 2, "language": "python"}
+        texts.append(text_of(await client.call_tool("scan_code", scan)))
+        project = json.loads(
+            text_of(await client.call_tool("request_project", {"project": "shop-api"}))
+        )
+    assert set(tools) - served == set(server.CI_CLIENT_TOOLS)
+    # The gate rule of the instructions keeps the name of the client: the pipelines run it
+    used = r"scan_changes`|scan_codebase|prefer scan_changes|security-review-ci scan|uvx"
+    assert [re.findall(used, text) for text in texts] == [[]] * len(texts)
+    assert "`scan_diff`" in texts[0] and "`scan_diff`" in texts[1] and "scan_diff" in texts[4]
+    assert not re.search(r"\{(scan|leads|review_group)", "".join(texts))
+    assert "codebase_review" not in project
 
 
 @pytest.mark.parametrize("name", ["security-review", "codebase-review"])

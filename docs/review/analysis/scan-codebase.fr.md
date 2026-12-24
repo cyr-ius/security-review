@@ -227,6 +227,27 @@ changement. Il fonctionne dans tous les modes, y compris local (stdio), sur au p
 `SECREVIEW_MAX_CONTENT_CHARS` caractères. Les nouveaux fichiers pas encore ajoutés à git ne sont
 pas dans le diff : l'agent appelle `scan_code` sur eux.
 
+### Postes sans `security-review-ci`
+
+`scan_changes` et `scan_codebase` ont besoin de `uvx` sur le poste. Quand il ne peut pas
+s'exécuter, l'agent se rabat de lui-même sur `scan_diff`. Si aucun poste ne peut l'exécuter (pas
+d'`uv`, une politique qui interdit les paquets téléchargés, un serveur Controller injoignable),
+définissez `SECREVIEW_AGENT_CI_CLIENT_ENABLED=false` sur le serveur MCP et redémarrez-le :
+
+- les deux outils sont retirés, et les instructions et les prompts n'y envoient plus l'agent ;
+- un changement est scanné avec `scan_code` (un seul petit fichier) ou `scan_diff`, qui n'a besoin
+  que de `git` : le scan ne suit plus les données d'un fichier à l'autre ;
+- `codebase-review` scanne les fichiers qu'il lit avec `scan_code`, et `dependency-review` appelle
+  `scan_dependencies` sur chaque fichier : aucun scan du dépôt n'est enregistré ;
+- `request_project` ne rappelle plus à l'agent une
+  [revue complète du code](../../usage/projects.md#revue-complete-du-code), que seul un scan de
+  `scan_codebase` peut satisfaire : l'interface web continue d'afficher la revue comme due. N'en
+  demandez pas dans ce mode.
+
+Les pipelines ne sont pas concernés : gardez-y `security-review-ci scan-codebase` (mode 1), qui
+scanne tout le dépôt et suit les données entre fichiers. Ce paramètre guide les agents, ce n'est
+pas un contrôle d'accès : les routes du serveur Controller ne changent pas.
+
 ### Ce que fait `codebase-review`
 
 Le prompt ne lit lui-même aucun fichier : il donne une **méthode** à l'agent, et c'est l'agent
