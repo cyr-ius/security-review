@@ -51,12 +51,12 @@ droits dans **Utilisateurs** ou dans la correspondance.
 
 La colonne **Gate** de la page **Projets** indique si la [gate](../review/gate.md) de chaque
 projet est réussie ou bloquée, avec le nombre de findings bloquants ; elle se trie et se filtre.
-Sur la page d'un projet, la carte **Gate de sécurité** nomme la politique qui la juge (sans politique : la
+Sur la page d'un projet, la carte **Gate de sécurité** montre l'état, nomme la politique qui la juge (sans politique : la
 sévérité à partir de laquelle elle bloque, choisie dans la carte **Findings à corriger sans
 politique** de la page **Politiques de sécurité**) et liste
 chaque règle enfreinte par ses findings ouverts (trop de findings ouverts, délai de correction
-dépassé, catégorie, CWE ou règle bloquée) ; repliée au départ, elle montre l'état dans son en-tête,
-et un point vert (réussie) ou rouge (bloquée) à côté du nom du projet le rappelle. C'est la gate
+dépassé, catégorie, CWE ou règle bloquée) ;
+un point vert (réussie) ou rouge (bloquée) à côté du nom du projet le rappelle. C'est la gate
 qu'obtient le pipeline sans `--fail-on`.
 
 ## Politique de sécurité
@@ -132,23 +132,23 @@ gardent leur accès : retirez-les de ses [membres](#membres) si nécessaire.
 
 ## Revue complète du code
 
-Sur la page d'un projet, la carte **Revue complète du code** demande à l'agent MCP une revue de
-tout le dépôt, pas seulement d'un diff :
+Sur la page d'un projet, la carte **Revue complète du code** affiche la dernière revue complète du
+dépôt, la prochaine et l'intervalle appliqué. **Demander une revue complète exceptionnelle** demande
+à l'agent MCP une revue de tout le dépôt, pas seulement d'un diff, par exemple après un incident ou
+une nouvelle règle.
 
-- **Demander une revue complète exceptionnelle** : une fois, par exemple après un incident ou une
-  nouvelle règle ;
-- **Demande périodique**, nombre de **jours** : de nouveau quand la dernière revue
-  complète est plus ancienne que l'intervalle (aussitôt s'il n'y en a aucune).
-
-La [politique de sécurité](../review/policies.md#revue-complete-periodique) du projet peut aussi fixer
-un intervalle : le plus court s'applique, et la carte l'affiche avec son origine (**politique de
-sécurité** ou **projet**).
+La revue périodique se règle dans la
+[politique de sécurité](../review/policies.md#revue-complete-periodique) du projet ;
+[surchargez la politique](#politique-de-securite) pour la changer sur ce seul projet. Un intervalle
+réglé sur le projet lui-même, par une version antérieure ou par l'[API](../advanced/access-control-api.md#revue-complete-du-code-dun-projet),
+s'applique encore quand il est plus court : la carte l'affiche avec son origine (**politique de
+sécurité** ou **projet**) et un bouton pour le retirer.
 
 Avec `findings.triage` sur le projet, depuis une session de l'interface web uniquement : un agent
 ne se la demande jamais lui-même et ne la retire pas. La carte, au-dessus des findings ouverts, est
 repliée : son bandeau affiche la dernière revue complète, la prochaine revue périodique et un drapeau
-tant qu'une demande est en attente ; dépliez-la pour voir pourquoi une revue est attendue et changer
-les réglages. La page **Projets** affiche une icône d'horloge à côté du projet ; son
+tant qu'une demande est en attente ; dépliez-la pour voir pourquoi une revue est attendue et en
+demander une. La page **Projets** affiche une icône d'horloge à côté du projet ; son
 infobulle l'explique.
 
 Au début de sa revue suivante, `request_project` prévient l'agent (`save_security_report` aussi, pour un agent qui n'a pas appelé `request_project`), qui propose au développeur le

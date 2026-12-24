@@ -73,7 +73,23 @@ category `dependency`, case and spaces aside, or `dependencies`, `deps` or `sca`
 report older than their normalization, which the gate counts as dependencies too); without it,
 both are listed. `dimension_totals`
 counts the matching findings of each dimension with the other filters (status, severity,
-search...), whatever `dimension`: the counts of the tabs of the **Findings to review** page.
+search...), whatever `dimension`: the counts of the type filter of the **Findings** page.
+`project` may be repeated (any of the projects matches; `project` in the answer is then `null`).
+`sort_by` (`severity` by default, `title`, `project`, `location` or `reported`) and
+`sort_direction` (`desc` by default, or `asc`) order the list. `proposed=true` keeps the findings with a status
+proposed by an agent, and `proposed_status` (`fixed`, `accepted`, `false_positive`, may be repeated)
+those with that proposal.
+
+```bash
+curl -H "Authorization: Bearer $TOKEN" \
+  "https://secreview.example.com/api/v1/finding-counts?project=shop-api"
+# {"code": 12, "dependencies": 4, "proposed": 3, "acceptances": 5, "acceptances_expired": 0, "acceptances_due": 1}
+```
+
+`GET /api/v1/finding-counts` counts what waits for a person: open risks of the code and of the
+dependencies, findings with a proposal,
+accepted risks with an expiry date and, among them, those expired, then those expired or that expire within 14 days. `project` may be
+repeated; without it, every project the caller can read is counted.
 
 ## Finding reported again
 
@@ -127,8 +143,11 @@ curl -X PATCH -H "Authorization: Bearer $SESSION" -H "Content-Type: application/
 
 `GET /api/v1/risk-acceptances` takes `limit` (capped by `SECREVIEW_MAX_LIST_LIMIT`) and
 `offset`; `project` may be repeated (any of the projects matches; `project` in the answer is
-then `null`); without `project`, it lists every project the caller can read. The page is also
-reached at `/ui/risk-acceptances`.
+then `null`); without `project`, it lists every project the caller can read. `state`
+(`active`, `expiring`, `expired`) and `severity` may be repeated too, and `search` looks in the title,
+rule, file, project, approver and reason; `dated=true` or `dated=false` keeps those with or without an
+expiry date; `total` counts the acceptances that match. The view opens at
+`/ui/findings?view=acceptances` (the former address `/ui/risk-acceptances` leads to it).
 
 No route of the API edits or deletes a comment. Anyone who reads the project sees the comments;
 each one is written to the audit log (`finding.commented`). Accepting a risk, or accepting it

@@ -11,7 +11,7 @@ import {
 import { TranslatePipe } from '../../../core/i18n/translate.pipe';
 
 /** Horizontal room kept on each side of the pie for the labels (leader line and text). */
-const LABEL_ROOM = 84;
+const LABEL_ROOM = 96;
 const MIN_RADIUS = 36;
 const MAX_RADIUS = 110;
 /** Vertical room above and below the pie, for the labels of the top and bottom slices. */

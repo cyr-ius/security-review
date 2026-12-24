@@ -17,6 +17,7 @@ from ...storage.models import (
     DEPENDENCY_ALIASES,
     MAX_COMMENT_CHARS,
     SEVERITY_RANK,
+    AcceptanceState,
     Finding,
     FindingComment,
     FindingCommentPublic,
@@ -39,6 +40,8 @@ from .core import (
     _branch_filter,
     _check_current,
     _current,
+    _expired_dismissal,
+    _expiring_dismissal,
     _lineage_filter,
     _status_is,
     _values,
@@ -227,8 +230,14 @@ def _is_dependency() -> ColumnElement[bool]:
     return func.lower(func.trim(col(Finding.category))).in_(sorted(DEPENDENCY_ALIASES))
 
 
+def _project_names(project: str | Collection[str] | None) -> list[str]:
+    """Normalized names of a project filter given as one name or several (empty: no filter)."""
+    names = [project] if isinstance(project, str) else list(project or [])
+    return sorted({normalize_project(name) for name in names})
+
+
 def list_project_findings(
-    project: str | None,
+    project: str | Collection[str] | None,
     status: FindingStatusFilter | Collection[FindingStatusFilter] | None = FindingStatusFilter.OPEN,
     severity: Severity | Collection[Severity] | None = None,
     limit: int = 100,
@@ -244,8 +253,12 @@ def list_project_findings(
     dimension: FindingDimension | None = None,
     unbranched: UnbranchedReports = UnbranchedReports.EXCLUDE,
     base_branch: str | None = None,
+    sort_by: str = "severity",
+    sort_direction: str = "desc",
+    proposed_status: FindingStatus | Collection[FindingStatus] | None = None,
 ) -> dict:
-    """List the findings of a project (or of every project) across all reports, for a review.
+    """List the findings of a project, of several (any of them matches) or of every project,
+    across all reports, for a review.
 
     An issue reported again by a later report is listed once (its latest occurrence).
     Worst severity first, then newest report first. ``limit`` is capped by
@@ -254,7 +267,7 @@ def list_project_findings(
     keeps only the findings of the reports of that type. ``status``, ``severity`` and
     ``review_type`` take one value or several (any of them matches; no status: open). The
     ``open`` status keeps the open risks and ``unread`` the open ``info`` findings. ``project``
-    None lists every project;
+    None (or empty) lists every project;
     ``projects`` (the scope of a restricted caller) keeps only the findings of these projects.
     ``search`` keeps the findings whose title, rule, CWE, file, description, project or branch
     contains it (case-insensitive, first 200 characters); ``#F12`` alone keeps the finding 12 (the
@@ -272,11 +285,15 @@ def list_project_findings(
     status proposed by an agent; ``branch`` keeps the findings of the reports of that branch and
     ``file_path`` those of that file (exact path), for an editor; ``unbranched`` adds the reports
     stored without a branch to those of ``branch``, or keeps them alone (see _branch_filter).
-    ``base_branch`` (project only) keeps instead the issues known on ``branch`` or on that
+    ``base_branch`` (one project only) keeps instead the issues known on ``branch`` or on that
     branch, whatever the branch of their latest occurrence (see _lineage_filter).
     ``dimension`` keeps the findings of the code or of the dependencies (category
     ``dependency``); ``dimension_totals`` counts the matching findings of each dimension, the
     ``dimension`` filter aside, for the tabs of a list.
+    ``sort_by`` (``severity``, ``title``, ``project``, ``location`` or ``reported``) and
+    ``sort_direction`` (``asc`` or ``desc``) order the list; equal values stay worst first, then
+    newest first, and the findings without a file come last.
+    ``proposed_status`` (one value or several) keeps the findings an agent proposed that status for.
     """
     settings = get_settings()
     limit = max(1, min(limit, settings.max_list_limit))
@@ -284,12 +301,14 @@ def list_project_findings(
     # "status:accepted" typed in the search replaces the status filter (the page keeps "open")
     statuses = _typed_statuses(search) or _values(status) or [FindingStatusFilter.OPEN]
     now = utcnow()
+    names = _project_names(project)
+    single = names[0] if len(names) == 1 else None
     filters = [_current()]
     # "#F12" names one finding: shown whatever its status (a link opens it there)
     if not any(_EXACT_FINDING.fullmatch(word) for word in (search or "")[:200].split()):
         filters.append(or_(*(_status_filter(s, now) for s in statuses)))
-    if project is not None:
-        filters.append(SecurityReport.project == normalize_project(project))
+    if names:
+        filters.append(col(SecurityReport.project).in_(names))
     if projects is not None:
         filters.append(col(SecurityReport.project).in_(list(projects)))
     if severities := _values(severity):
@@ -298,10 +317,12 @@ def list_project_findings(
         filters.append(col(SecurityReport.review_type).in_(types))
     if report_id is not None:
         filters.append(Finding.report_id == report_id)
+    if proposed_statuses := _values(proposed_status):
+        filters.append(col(Finding.proposed_status).in_(proposed_statuses))
     if proposed:
         filters.append(col(Finding.proposed_status).is_not(None))
-    if base_branch and project is not None:
-        filters.append(_lineage_filter(normalize_project(project), branch, base_branch, unbranched))
+    if base_branch and single is not None:
+        filters.append(_lineage_filter(single, branch, base_branch, unbranched))
     elif (by_branch := _branch_filter(branch, unbranched)) is not None:
         filters.append(by_branch)
     if file_path is not None:
@@ -339,6 +360,27 @@ def list_project_findings(
         filters.append(or_(*(col(column).ilike(pattern, escape="\\") for column in searched)))
     rank = case(*((Finding.severity == s, r) for s, r in SEVERITY_RANK.items()), else_=0)
 
+    sort_columns: dict[str, list[ColumnElement]] = {
+        "severity": [rank],
+        "title": [func.lower(col(Finding.title))],
+        "project": [col(SecurityReport.project)],
+        "location": [
+            func.lower(col(Finding.file_path)),
+            func.coalesce(col(Finding.line_start), 0),
+        ],
+        "reported": [col(SecurityReport.created_at)],
+    }
+    if sort_by not in sort_columns or sort_direction not in ("asc", "desc"):
+        raise ValueError("Unknown sort of the findings")
+    order: list[ColumnElement] = [
+        column.desc() if sort_direction == "desc" else column.asc()
+        for column in sort_columns[sort_by]
+    ]
+    if sort_by == "location":
+        order.insert(0, case((col(Finding.file_path).is_(None), 1), else_=0))
+    # Always unique at the end: a page never repeats or skips a finding
+    order += [rank.desc(), col(SecurityReport.created_at).desc(), col(Finding.id).desc()]
+
     dependency = _is_dependency()
     with session_scope() as session:
         counted = session.exec(
@@ -363,13 +405,13 @@ def list_project_findings(
             select(Finding, SecurityReport)
             .join(SecurityReport, col(SecurityReport.id) == col(Finding.report_id))
             .where(*filters)
-            .order_by(rank.desc(), col(SecurityReport.created_at).desc(), col(Finding.id).desc())
+            .order_by(*order)
             .offset(offset)
             .limit(limit)
         ).all()
         findings = [_project_finding(finding, report) for finding, report in rows]
     return {
-        "project": project,
+        "project": single,
         "total": total,
         "dimension_totals": totals,
         "findings": findings,
@@ -514,11 +556,54 @@ def get_project_finding(finding_id: int, projects: Collection[str] | None = None
         return _project_finding(*row)
 
 
+def finding_view_counts(
+    project: str | Collection[str] | None = None, projects: Collection[str] | None = None
+) -> dict[str, int]:
+    """Count what waits for a person: the open risks of the ``code`` and of the
+    ``dependencies`` (SCA), as the default list of findings counts them, the findings with a
+    ``proposed`` status, the risk ``acceptances`` with an expiry date and, among them,
+    ``acceptances_expired`` and ``acceptances_due``, expired or that expire within
+    DISMISSAL_EXPIRY_WARNING.
+
+    ``project`` and ``projects`` filter as in list_project_findings.
+    """
+    now = utcnow()
+    is_open = _status_filter(FindingStatusFilter.OPEN, now)
+    accepted = Finding.status == FindingStatus.ACCEPTED
+    counted = {
+        "code": and_(is_open, ~_is_dependency()),
+        "dependencies": and_(is_open, _is_dependency()),
+        "proposed": col(Finding.proposed_status).is_not(None),
+        "acceptances": and_(accepted, col(Finding.status_expires_at).is_not(None)),
+        "acceptances_expired": and_(accepted, _expired_dismissal(now)),
+        "acceptances_due": and_(accepted, or_(_expired_dismissal(now), _expiring_dismissal(now))),
+    }
+    filters = [_current()]
+    if names := _project_names(project):
+        filters.append(col(SecurityReport.project).in_(names))
+    if projects is not None:
+        filters.append(col(SecurityReport.project).in_(list(projects)))
+    with session_scope() as session:
+        return {
+            name: session.exec(
+                select(func.count())
+                .select_from(Finding)
+                .join(SecurityReport, col(SecurityReport.id) == col(Finding.report_id))
+                .where(condition, *filters)
+            ).one()
+            for name, condition in counted.items()
+        }
+
+
 def list_risk_acceptances(
     project: str | Collection[str] | None,
     projects: Collection[str] | None = None,
     limit: int | None = None,
     offset: int = 0,
+    state: AcceptanceState | Collection[AcceptanceState] | None = None,
+    severity: Severity | Collection[Severity] | None = None,
+    search: str | None = None,
+    dated: bool | None = None,
 ) -> dict:
     """List the accepted risks of a project, of several (any of them matches) or of every
     project, expired ones included.
@@ -526,27 +611,56 @@ def list_risk_acceptances(
     Nearest expiry first, the acceptances without expiry date last. Each acceptance carries the
     context of its report, ``expired`` (it counts as open again), ``expiring_soon`` (it expires
     within DISMISSAL_EXPIRY_WARNING) and its number of comments.
-    ``limit`` is capped by SECREVIEW_MAX_LIST_LIMIT; ``total`` counts every acceptance, for
-    paging.
+    ``limit`` is capped by SECREVIEW_MAX_LIST_LIMIT; ``total`` counts every matching
+    acceptance, for paging.
+    ``state`` and ``severity`` take one value or several (any of them matches). ``search`` keeps
+    the acceptances whose title, rule, file, project, approver or reason contains it
+    (case-insensitive, first 200 characters); ``#F12``, ``#R7`` and ``#PY-004`` read as in
+    list_project_findings. ``dated`` keeps the acceptances with an expiry date (True) or without
+    one (False).
     ``projects`` (the scope of a restricted caller) keeps only the acceptances of these projects.
     """
     settings = get_settings()
     limit = max(1, min(limit or settings.max_list_limit, settings.max_list_limit))
     offset = max(0, offset)
+    now = utcnow()
     filters = [Finding.status == FindingStatus.ACCEPTED, _current()]
-    names = [project] if isinstance(project, str) else list(project or [])
-    names = sorted({normalize_project(name) for name in names})
+    names = _project_names(project)
     if names:
         filters.append(col(SecurityReport.project).in_(names))
     if projects is not None:
         filters.append(col(SecurityReport.project).in_(list(projects)))
+    if dated is not None:
+        expires_at = col(Finding.status_expires_at)
+        filters.append(expires_at.is_not(None) if dated else expires_at.is_(None))
+    if states := _values(state):
+        conditions = {
+            AcceptanceState.ACTIVE: ~_expired_dismissal(now),
+            AcceptanceState.EXPIRING: _expiring_dismissal(now),
+            AcceptanceState.EXPIRED: _expired_dismissal(now),
+        }
+        filters.append(or_(*(conditions[AcceptanceState(value)] for value in states)))
+    if severities := _values(severity):
+        filters.append(col(Finding.severity).in_(severities))
+    by_id, text = _split_search(search or "", _search_word)
+    filters.extend(by_id)
+    if text:
+        pattern = _contains_pattern(text)
+        searched = [
+            Finding.title,
+            Finding.rule_id,
+            Finding.file_path,
+            SecurityReport.project,
+            Finding.status_approver,
+            Finding.status_reason,
+        ]
+        filters.append(or_(*(col(column).ilike(pattern, escape="\\") for column in searched)))
     comments = (
         select(func.count())
         .select_from(FindingComment)
         .where(FindingComment.finding_id == Finding.id)
         .scalar_subquery()
     )
-    now = utcnow()
     with session_scope() as session:
         total = session.exec(
             select(func.count())

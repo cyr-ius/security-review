@@ -57,8 +57,8 @@ export const routes: Routes = [
         canActivate: [permissionGuard('reports.read')],
         title: 'projectFindings.title',
         loadComponent: () =>
-          import('./features/projects/project-findings/project-findings.component').then(
-            (m) => m.ProjectFindingsComponent,
+          import('./features/findings/findings-page/findings-page.component').then(
+            (m) => m.FindingsPageComponent,
           ),
       },
       {
@@ -74,26 +74,21 @@ export const routes: Routes = [
         path: 'projects/:project/findings',
         title: 'projectFindings.title',
         loadComponent: () =>
-          import('./features/projects/project-findings/project-findings.component').then(
-            (m) => m.ProjectFindingsComponent,
+          import('./features/findings/findings-page/findings-page.component').then(
+            (m) => m.FindingsPageComponent,
           ),
       },
+      // Former addresses of the risk acceptances, now a view of the findings
+      // (absolute: a relative redirect drops the query parameters)
       {
         path: 'risk-acceptances',
-        canActivate: [permissionGuard('reports.read')],
-        title: 'acceptances.title',
-        loadComponent: () =>
-          import('./features/acceptances/risk-acceptance-list/risk-acceptance-list.component').then(
-            (m) => m.RiskAcceptanceListComponent,
-          ),
+        pathMatch: 'full',
+        redirectTo: '/findings?view=acceptances',
       },
       {
         path: 'projects/:project/risk-acceptances',
-        title: 'acceptances.title',
-        loadComponent: () =>
-          import('./features/acceptances/risk-acceptance-list/risk-acceptance-list.component').then(
-            (m) => m.RiskAcceptanceListComponent,
-          ),
+        pathMatch: 'full',
+        redirectTo: '/projects/:project/findings?view=acceptances',
       },
       {
         path: 'reports',

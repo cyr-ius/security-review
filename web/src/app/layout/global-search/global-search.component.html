@@ -7,23 +7,45 @@
         <i class="bi bi-search" aria-hidden="true"></i>
       }
     </span>
+    @if (page.current()) {
+      <!-- mousedown keeps the focus in the field, whose blur goes back to the page -->
+      <button
+        type="button"
+        class="btn scope"
+        [class.site]="siteScope()"
+        [attr.aria-label]="(siteScope() ? 'layout.searchToPage' : 'layout.searchToSite') | t"
+        [title]="(siteScope() ? 'layout.searchToPage' : 'layout.searchToSite') | t"
+        (mousedown)="$event.preventDefault()"
+        (click)="focusScope(!siteScope())"
+      >
+        <i
+          class="bi"
+          [class]="siteScope() ? 'bi-globe2' : 'bi-file-earmark-text'"
+          aria-hidden="true"
+        ></i>
+        <span class="d-none d-lg-inline">{{
+          (siteScope() ? 'layout.searchScopeSite' : 'layout.searchScopePage') | t
+        }}</span>
+      </button>
+    }
     <input
       #field
       id="global-search"
       type="search"
       class="form-control"
-      role="combobox"
+      [attr.role]="siteScope() ? 'combobox' : null"
       autocomplete="off"
-      aria-autocomplete="list"
-      aria-controls="global-search-list"
-      [attr.aria-expanded]="open()"
+      [attr.aria-autocomplete]="siteScope() ? 'list' : null"
+      [attr.aria-controls]="siteScope() ? 'global-search-list' : null"
+      [attr.aria-expanded]="siteScope() ? open() : null"
       [attr.aria-activedescendant]="
         open() && suggestions().length ? 'global-search-option-' + active() : null
       "
-      [attr.maxlength]="maxLength"
-      [placeholder]="'layout.searchPlaceholder' | t"
-      [attr.aria-label]="'layout.search' | t"
-      [value]="query()"
+      [attr.maxlength]="siteScope() ? maxLength : maxPageLength"
+      [placeholder]="pagePlaceholder() ?? ('layout.searchPlaceholder' | t)"
+      [attr.aria-label]="pagePlaceholder() ?? ('layout.search' | t)"
+      [title]="pagePlaceholder() ?? ''"
+      [value]="text()"
       (input)="onInput($event)"
       (keydown)="onKeydown($event)"
       (focus)="onFocus()"
@@ -31,7 +53,7 @@
     <button
       type="button"
       class="btn search-clear"
-      [hidden]="!query()"
+      [hidden]="!text()"
       [attr.aria-label]="'common.clearSearch' | t"
       [title]="'common.clearSearch' | t"
       (click)="clear()"
@@ -39,7 +61,9 @@
       <i class="bi bi-x-lg" aria-hidden="true"></i>
     </button>
     <span class="input-group-text shortcut d-none d-xl-inline-flex" aria-hidden="true">
-      {{ 'layout.searchShortcut' | t }}
+      {{
+        (page.current() && siteScope() ? 'layout.searchSiteShortcut' : 'layout.searchShortcut') | t
+      }}
     </span>
   </div>
 

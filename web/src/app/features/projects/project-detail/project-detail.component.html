@@ -28,7 +28,11 @@
     }
   </h1>
   <div class="d-flex flex-wrap gap-2">
-    <a class="btn btn-sm btn-primary" [routerLink]="['/projects', project(), 'findings']">
+    <a
+      #reviewLink
+      class="btn btn-sm btn-primary"
+      [routerLink]="['/projects', project(), 'findings']"
+    >
       <i class="bi bi-shield-check" aria-hidden="true"></i>
       {{ 'project.reviewFindings' | t }}
       @if (openFindings.hasValue()) {
@@ -38,7 +42,8 @@
     </a>
     <a
       class="btn btn-sm btn-outline-secondary"
-      [routerLink]="['/projects', project(), 'risk-acceptances']"
+      [routerLink]="['/projects', project(), 'findings']"
+      [queryParams]="{ view: 'acceptances' }"
     >
       <i class="bi bi-shield-exclamation" aria-hidden="true"></i>
       {{ 'acceptances.title' | t }}
@@ -83,10 +88,16 @@
       [link]="['/projects', project(), 'findings']"
     />
   </section>
+}
 
-  @let hasCwes = data.summary.top_open_cwes.length > 0;
-  <div class="row g-3 mb-4">
-    <div class="col-12" [class.col-xl-6]="hasCwes" [class.col-lg-8]="!hasCwes">
+<!-- One row on a 1080p or wider screen, two below. The gate is outside the trend: it stays when
+the trend is loading or cannot be loaded -->
+<div class="row g-3 mb-4">
+  <div class="col-12 gate-col" [class.col-lg-5]="!trend.error()">
+    <app-project-gate #gateCard [project]="project()" />
+  </div>
+  @if (trend.hasValue() && trend.value(); as data) {
+    <div class="col-12 col-lg-7 trend-col">
       <div class="card h-100">
         <div class="card-header d-flex flex-wrap align-items-center gap-2">
           <span class="fw-semibold"
@@ -125,12 +136,7 @@
       </div>
     </div>
 
-    <div
-      class="col-12"
-      [class.col-md-6]="hasCwes"
-      [class.col-xl-3]="hasCwes"
-      [class.col-lg-4]="!hasCwes"
-    >
+    <div class="col-12 period-col" [class.col-lg-6]="openCwes()">
       <div class="card h-100">
         <div class="card-header fw-semibold">
           <i class="bi bi-calendar-range me-2" aria-hidden="true"></i>{{ 'project.overPeriod' | t }}
@@ -189,40 +195,36 @@
         }
       </div>
     </div>
-
-    @if (hasCwes) {
-      <div class="col-12 col-md-6 col-xl-3">
-        <div class="card h-100">
-          <div class="card-header fw-semibold">
-            <i class="bi bi-bug me-2" aria-hidden="true"></i>{{ 'project.topCwes' | t }}
-          </div>
-          <div class="card-body d-flex flex-column">
-            <app-cwe-pie
-              class="flex-grow-1"
-              [cwes]="data.summary.top_open_cwes"
-              [total]="data.summary.open_now_total"
-            />
-          </div>
+  } @else if (!trend.error()) {
+    <div class="col-12 col-lg-7 loading-col text-center py-5">
+      <span class="spinner-border text-secondary" aria-hidden="true"></span>
+      <span class="visually-hidden">{{ 'common.loading' | t }}</span>
+    </div>
+  }
+  @if (openCwes(); as open) {
+    <div class="col-12 col-lg-6 cwe-col">
+      <div class="card h-100">
+        <div class="card-header fw-semibold">
+          <i class="bi bi-bug me-2" aria-hidden="true"></i>{{ 'project.topCwes' | t }}
+        </div>
+        <div class="card-body d-flex flex-column">
+          <app-cwe-pie class="flex-grow-1" [cwes]="open.cwes" [total]="open.total" />
         </div>
       </div>
-    }
-  </div>
-} @else {
-  <div class="text-center my-5">
-    <span class="spinner-border text-secondary" aria-hidden="true"></span>
-    <span class="visually-hidden">{{ 'common.loading' | t }}</span>
-  </div>
-}
-
-<app-project-gate #gateCard [project]="project()" />
+    </div>
+  }
+</div>
 
 @if (auth.can('users.manage')) {
   <app-project-members [project]="project()" />
 }
 
-<app-project-codebase-review [project]="project()" />
+<app-project-codebase-review #codebaseReviewCard [project]="project()" />
 
-<app-project-policy [project]="project()" (changed)="gateCard.reload()" />
+<app-project-policy
+  [project]="project()"
+  (changed)="gateCard.reload(); codebaseReviewCard.reload()"
+/>
 
 <div class="card mb-4">
   <div class="card-header d-flex flex-wrap align-items-baseline gap-2">

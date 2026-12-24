@@ -145,8 +145,8 @@
   </app-table-controls>
   <div class="card">
     @if (visible().length > 0) {
-      <div class="table-responsive">
-        <table class="table table-hover align-middle mb-0">
+      <div class="table-responsive table-scroll">
+        <table class="table table-hover align-middle mb-0" appRowNavigation>
           <thead>
             <tr>
               <th scope="col" [appSortHeader]="sort" sortKey="name">
@@ -176,7 +176,11 @@
             @for (project of visible(); track project.project) {
               <tr>
                 <td>
-                  <a class="fw-semibold" [routerLink]="['/projects', project.project]">
+                  <a
+                    class="fw-semibold"
+                    data-row-link
+                    [routerLink]="['/projects', project.project]"
+                  >
                     {{ project.project }}
                   </a>
                   @if (project.autojoin_blocked) {

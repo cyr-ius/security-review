@@ -1,5 +1,17 @@
-import { DatePipe } from '@angular/common';
-import { Component, computed, inject, input, linkedSignal, output, signal } from '@angular/core';
+import { DatePipe, NgTemplateOutlet } from '@angular/common';
+import {
+  Component,
+  ElementRef,
+  Injector,
+  afterNextRender,
+  computed,
+  inject,
+  input,
+  linkedSignal,
+  output,
+  signal,
+  viewChild,
+} from '@angular/core';
 import { FormField, form, maxLength, required, validate } from '@angular/forms/signals';
 import { SEVERITY_META, STATUS_META, findingStatusMeta } from '../../../core/constants/labels';
 import { I18nService } from '../../../core/i18n/i18n.service';
@@ -64,12 +76,22 @@ function isoDay(days: number): string {
  */
 @Component({
   selector: 'app-finding-card',
-  imports: [DatePipe, FormField, SeverityBadgeComponent, StatusBadgeComponent, TranslatePipe],
+  imports: [
+    DatePipe,
+    FormField,
+    NgTemplateOutlet,
+    SeverityBadgeComponent,
+    StatusBadgeComponent,
+    TranslatePipe,
+  ],
   templateUrl: './finding-card.component.html',
   styleUrl: './finding-card.component.css',
 })
 export class FindingCardComponent {
   private readonly i18n = inject(I18nService);
+  private readonly injector = inject(Injector);
+  private readonly reasonField = viewChild<ElementRef<HTMLTextAreaElement>>('reasonField');
+  private readonly severityField = viewChild<ElementRef<HTMLSelectElement>>('severityField');
 
   readonly finding = input.required<Finding>();
   /** The user may record triage decisions (findings.triage). */
@@ -88,6 +110,8 @@ export class FindingCardComponent {
   readonly systemNamesByKind = input<ReadonlyMap<string, string>>(new Map());
   /** The finding is the one a link points to (anchor ``#finding-<id>``). */
   readonly highlighted = input(false);
+  /** Details under the row of a table that already shows the title, severity and place. */
+  readonly embedded = input(false);
   /** Show a checkbox to pick the finding for a bulk decision (only when it can be triaged). */
   readonly selectable = input(false);
   /** The finding is picked for a bulk decision. */
@@ -272,6 +296,9 @@ export class FindingCardComponent {
     return id ? `https://cwe.mitre.org/data/definitions/${id}.html` : null;
   });
 
+  /** Status shown by the select: the one of the open form, else the stored one. */
+  readonly shownStatus = computed(() => this.pendingStatus() ?? this.finding().status);
+
   /**
    * Status select: open, fixed and a plain acceptance are saved at once, a dismissal opens the
    * form.
@@ -280,19 +307,21 @@ export class FindingCardComponent {
     const finding = this.finding();
     const select = event.target as HTMLSelectElement;
     const status = select.value as FindingStatus;
-    // The select keeps showing the stored status until a decision is saved
+    // The stored status is shown until a decision is saved, or its form is open (shownStatus)
     select.value = finding.status;
+    this.pendingStatus.set(null);
     if (status === finding.status) {
       return;
     }
     this.decide(status);
   }
 
-  /** Open the reason and expiry form for an acceptance or a false positive. */
+  /** Open the reason and expiry form for an acceptance or a false positive, ready to type. */
   openDismissal(status: FindingStatus): void {
     this.dismissalForm().reset(newDismissal());
     this.severityOpen.set(false);
     this.pendingStatus.set(status);
+    afterNextRender(() => this.reasonField()?.nativeElement.focus(), { injector: this.injector });
   }
 
   cancelDismissal(): void {
@@ -318,6 +347,10 @@ export class FindingCardComponent {
     this.severityForm().reset({ severity: higher.at(-1) ?? current, reason: '' });
     this.pendingStatus.set(null);
     this.severityOpen.set(true);
+    // The button that opened the form is now disabled: the focus would be lost
+    afterNextRender(() => this.severityField()?.nativeElement.focus(), {
+      injector: this.injector,
+    });
   }
 
   cancelSeverity(): void {

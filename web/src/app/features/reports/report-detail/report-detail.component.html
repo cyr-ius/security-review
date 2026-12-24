@@ -547,7 +547,10 @@
     (searchChange)="searchInput.set($event)"
     (multiFilterChange)="onFilter($event)"
   >
-    <h2 class="h5 mb-0 text-body">{{ 'report.findings' | t }}</h2>
+    <h2 heading class="h5 mb-0 me-auto">{{ 'report.findings' | t }}</h2>
+    <span aria-live="polite">{{
+      'projectFindings.count' | t: { shown: visibleFindings().length, total: findings().length }
+    }}</span>
   </app-table-controls>
 
   @if (triageError(); as message) {

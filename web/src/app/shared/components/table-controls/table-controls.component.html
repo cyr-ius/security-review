@@ -1,40 +1,32 @@
 <!--
-  The projected content (count, selection) on the left, the search and the filters on the right;
-  an element marked "control" (a filter the page handles itself) comes right after the search.
+  On the right: the projected content (count), a magnifier that leads to the search of the top bar
+  (PageSearchService), then the filters. An element marked "control" (a filter the page
+  handles itself) comes before the filters, one marked "heading" (title of the list) at the left
+  end of the line.
 -->
 <div
-  class="d-flex flex-wrap align-items-center gap-2 mb-3"
+  class="d-flex flex-wrap justify-content-end align-items-center gap-2"
+  [class.mb-3]="!compact()"
+  [class.compact]="compact()"
   role="group"
   [attr.aria-label]="'common.tableControls' | t"
 >
-  <div class="me-auto d-flex flex-wrap align-items-center gap-2 small text-body-secondary">
+  <ng-content select="[heading]" />
+
+  <div class="lead-content small text-body-secondary">
     <ng-content />
   </div>
 
-  <div class="input-group input-group-sm search">
-    <span class="input-group-text"><i class="bi bi-search" aria-hidden="true"></i></span>
-    <input
-      #field
-      [id]="idPrefix() + '-search'"
-      type="search"
-      class="form-control"
-      maxlength="200"
-      [placeholder]="searchPlaceholder() || ('common.search' | t)"
-      [attr.aria-label]="searchPlaceholder() || ('common.search' | t)"
-      [value]="search()"
-      (input)="onSearch($event)"
-    />
-    <button
-      type="button"
-      class="btn search-clear"
-      [hidden]="!search()"
-      [attr.aria-label]="'common.clearSearch' | t"
-      [title]="'common.clearSearch' | t"
-      (click)="clearSearch(field)"
-    >
-      <i class="bi bi-x-lg" aria-hidden="true"></i>
-    </button>
-  </div>
+  <button
+    type="button"
+    class="btn btn-sm"
+    [class]="search() ? 'btn-primary' : 'btn-outline-secondary'"
+    [attr.aria-label]="searchPlaceholder() || ('layout.searchToPage' | t)"
+    [title]="search() || searchPlaceholder() || ('layout.searchToPage' | t)"
+    (click)="focusSearch()"
+  >
+    <i class="bi bi-search" aria-hidden="true"></i>
+  </button>
 
   <ng-content select="[control]" />
 

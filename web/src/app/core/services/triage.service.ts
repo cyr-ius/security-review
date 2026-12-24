@@ -4,6 +4,7 @@ import { Observable, firstValueFrom } from 'rxjs';
 import { Message, msg } from '../i18n/i18n.service';
 import { Finding, FindingDecision, FindingSeverityChange } from '../models/api.models';
 import { ApiService } from './api.service';
+import { PendingCountsService } from './pending-counts.service';
 
 /** Saved finding, or why the decision was refused. */
 export type TriageResult = { finding: Finding } | { error: Message };
@@ -21,6 +22,7 @@ export type TriageChange = FindingDecision | FindingSeverityChange;
 @Injectable({ providedIn: 'root' })
 export class TriageService {
   private readonly api = inject(ApiService);
+  private readonly pendingCounts = inject(PendingCountsService);
 
   /** Id of the finding whose decision is being saved (null: none). */
   private readonly savingId = signal<number | null>(null);
@@ -38,7 +40,9 @@ export class TriageService {
     this.savingManyState.set(true);
     try {
       const ids = findings.map((f) => f.id);
-      return { findings: await firstValueFrom(this.api.updateFindingsStatus(ids, decision)) };
+      const saved = await firstValueFrom(this.api.updateFindingsStatus(ids, decision));
+      this.pendingCounts.changed();
+      return { findings: saved };
     } catch (err: unknown) {
       return { error: bulkRefusal(err) };
     } finally {
@@ -59,7 +63,9 @@ export class TriageService {
     }
     this.savingId.set(finding.id);
     try {
-      return { finding: await firstValueFrom(request) };
+      const saved = await firstValueFrom(request);
+      this.pendingCounts.changed();
+      return { finding: saved };
     } catch (err: unknown) {
       return { error: refusal(err, finding.id, severity) };
     } finally {

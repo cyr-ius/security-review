@@ -46,7 +46,7 @@ export class ProjectPolicyComponent {
   private readonly editor = viewChild.required(PolicyEditorComponent);
 
   readonly project = input.required<string>();
-  /** Emitted once the policy of the project changed: the gate is judged anew. */
+  /** Emitted once the policy of the project changed: the gate and the codebase review follow it. */
   readonly changed = output<void>();
 
   readonly state = rxResource({

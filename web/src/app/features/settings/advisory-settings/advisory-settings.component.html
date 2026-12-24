@@ -253,24 +253,27 @@
       @if (advisories.error()) {
         <div class="alert alert-danger" role="alert">{{ 'settings.historyError' | t }}</div>
       } @else if ((advisories.value()?.updates ?? []).length) {
-        <!-- The next automatic update on the left of the search, where other lists give a count -->
+        <!-- The next automatic update at the left end of the line of the filters -->
         <app-table-controls
           idPrefix="advisory-history"
           [search]="historySearch()"
+          [searchPlaceholder]="'settings.historySearch' | t"
           [multiFilters]="historyFilters()"
           (searchChange)="historySearch.set($event)"
           (multiFilterChange)="onHistoryFilter($event)"
         >
-          @let next = nextUpdate();
-          @if (next.kind === 'off') {
-            <span>{{ 'settings.nextUpdateOff' | t }}</span>
-          } @else if (next.kind === 'soon') {
-            <span>{{ 'settings.nextUpdateSoon' | t }}</span>
-          } @else {
-            <span>{{
-              'settings.nextUpdate' | t: { date: (next.at | date: 'dd/MM/yyyy HH:mm') ?? '' }
-            }}</span>
-          }
+          <div heading class="me-auto small text-body-secondary">
+            @let next = nextUpdate();
+            @if (next.kind === 'off') {
+              <span>{{ 'settings.nextUpdateOff' | t }}</span>
+            } @else if (next.kind === 'soon') {
+              <span>{{ 'settings.nextUpdateSoon' | t }}</span>
+            } @else {
+              <span>{{
+                'settings.nextUpdate' | t: { date: (next.at | date: 'dd/MM/yyyy HH:mm') ?? '' }
+              }}</span>
+            }
+          </div>
         </app-table-controls>
         @if (visibleUpdates().length) {
           <div class="table-responsive">

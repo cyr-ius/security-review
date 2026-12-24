@@ -47,7 +47,8 @@ curl -X POST https://secreview.example.com/api/v1/policies \
 }'
 ```
 
-A policy returned by the API also holds `unblocked`, the critical or high findings it lets stay
+A policy returned by the API also holds `projects`, the projects it judges (those given it and,
+for the default policy, those given none), and `unblocked`, the critical or high findings it lets stay
 open without failing its gate (see [Policy of a project](../review/policies.md#policy-of-a-project)),
 for example `[{"dimension": "dependencies", "severity": "high"}]`; `[]` when it lets none
 through, as the policy above, whose findings to fix are `high`. The database holds one default policy at most: a concurrent change

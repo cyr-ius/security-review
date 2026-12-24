@@ -16,6 +16,7 @@
         class="form-select form-select-sm"
         [id]="idPrefix() + '-status'"
         [formField]="bulkForm.status"
+        (change)="focusReason()"
       >
         @for (status of statuses; track status) {
           <option [value]="status">{{ statusMeta[status].label | t }}</option>
@@ -56,6 +57,7 @@
         'report.dismissReason' | t
       }}</label>
       <textarea
+        #reasonField
         class="form-control form-control-sm"
         [id]="idPrefix() + '-reason'"
         rows="2"

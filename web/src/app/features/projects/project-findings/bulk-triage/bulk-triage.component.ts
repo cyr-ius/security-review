@@ -1,4 +1,15 @@
-import { Component, computed, inject, input, linkedSignal, output } from '@angular/core';
+import {
+  Component,
+  ElementRef,
+  Injector,
+  afterNextRender,
+  computed,
+  inject,
+  input,
+  linkedSignal,
+  output,
+  viewChild,
+} from '@angular/core';
 import { FormField, form, maxLength, required, validate } from '@angular/forms/signals';
 import { STATUS_META } from '../../../../core/constants/labels';
 import { I18nService } from '../../../../core/i18n/i18n.service';
@@ -59,6 +70,8 @@ function newModel(status: FindingStatus = 'fixed'): BulkFormModel {
 })
 export class BulkTriageComponent {
   private readonly i18n = inject(I18nService);
+  private readonly injector = inject(Injector);
+  private readonly reasonField = viewChild<ElementRef<HTMLTextAreaElement>>('reasonField');
 
   /** Selected findings. */
   readonly findings = input.required<readonly Finding[]>();
@@ -139,6 +152,11 @@ export class BulkTriageComponent {
   /** Only a formal acceptance has an expiry date. */
   readonly expiryAsked = computed(() => this.formalAcceptance());
   readonly withoutExpiry = computed(() => this.permanentAcceptance() && this.model().noExpiry);
+
+  /** Once a status is chosen, go to the reason if this status asks for one. */
+  focusReason(): void {
+    afterNextRender(() => this.reasonField()?.nativeElement.focus(), { injector: this.injector });
+  }
 
   submit(event: Event): void {
     event.preventDefault();

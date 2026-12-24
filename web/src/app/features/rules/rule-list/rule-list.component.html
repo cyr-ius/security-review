@@ -1,4 +1,5 @@
-<!-- Title and subtitle are given by the Rules page, which shows these buttons on their line -->
+<!-- Title and subtitle are given by the Rules page, which shows these buttons on their line
+     and the filters on the line of its tabs -->
 <ng-template #headerActions>
   <div class="d-flex flex-wrap gap-2">
     <!-- Export / Import then New, at the same place as on the Checklists and Standards pages -->
@@ -46,6 +47,22 @@
     }
   </div>
 </ng-template>
+<ng-template #controls>
+  <app-table-controls
+    [compact]="true"
+    idPrefix="rules"
+    [search]="search()"
+    [multiFilters]="filters()"
+    (searchChange)="search.set($event)"
+    (multiFilterChange)="onTableFilter($event)"
+  >
+    <span aria-live="polite">
+      @if (catalog.hasValue()) {
+        {{ 'rules.count' | t: { count: visibleRules().length } }}
+      }
+    </span>
+  </app-table-controls>
+</ng-template>
 
 @if (error(); as message) {
   <div class="alert alert-danger py-2" role="alert">
@@ -69,18 +86,9 @@
     <div class="alert alert-warning py-2" role="status">{{ issue }}</div>
   }
 
-  <app-table-controls
-    idPrefix="rules"
-    [search]="search()"
-    [multiFilters]="filters()"
-    (searchChange)="search.set($event)"
-    (multiFilterChange)="onTableFilter($event)"
-  >
-    <span aria-live="polite">{{ 'rules.count' | t: { count: visibleRules().length } }}</span>
-  </app-table-controls>
   <div class="card">
     @if (visibleRules().length > 0) {
-      <div class="table-responsive">
+      <div class="table-responsive table-scroll">
         <table class="table table-hover align-middle mb-0">
           <thead>
             <tr>

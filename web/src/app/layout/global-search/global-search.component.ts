@@ -12,12 +12,13 @@ import {
 import { rxResource } from '@angular/core/rxjs-interop';
 import { Params, Router } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
-import { MessageParams } from '../../core/i18n/i18n.service';
+import { I18nService, MessageParams } from '../../core/i18n/i18n.service';
 import { MessageKey } from '../../core/i18n/messages';
 import { TranslatePipe } from '../../core/i18n/translate.pipe';
 import { FINDING_STATUS_FILTERS } from '../../core/models/api.models';
 import { ApiService } from '../../core/services/api.service';
 import { AuthService } from '../../core/services/auth.service';
+import { PageSearchService } from '../../core/services/page-search.service';
 import { SeverityBadgeComponent } from '../../shared/components/severity-badge/severity-badge.component';
 import {
   MAX_SEARCH_CHARS,
@@ -42,6 +43,9 @@ import {
   referenceMatches,
   ruleSearchText,
 } from '../../shared/utils/reference-search';
+
+/** Characters of a search of the page (those the API accepts). */
+const MAX_PAGE_SEARCH_CHARS = 200;
 
 /** Pause after the last key stroke before the findings and reports found are loaded. */
 const PREVIEW_DELAY_MS = 300;
@@ -76,12 +80,15 @@ const SYNTAX: readonly { example: string; label: MessageKey }[] = [
 ];
 
 /**
- * Search field of the top bar: plain text searches the findings and the reports (the first ones
+ * Search field of the top bar. On a page with a list it filters this list (Ctrl+K, ⌘K);
+ * Ctrl+Shift+K, Ctrl+K again or the button of the field search the whole site, until the field loses
+ * the focus. On any other page it always searches the whole site.
+ *
+ * Search of the whole site: plain text searches the findings and the reports (the first ones
  * found are listed under the field) and offers the projects whose name contains it,
  * ``#R<n>`` / ``#report:<n>`` and ``#F<n>`` / ``#finding:<n>`` open one of them
  * (``xss #R<n>`` searches the report, ``#R*`` / ``#F*`` list them), ``#<n>`` offers both, ``#PY-004`` a rule or a
- * checklist item, ``project:``, ``severity:`` and ``status:`` filter, ``*`` lists them all. Ctrl+K (⌘K)
- * focuses it.
+ * checklist item, ``project:``, ``severity:`` and ``status:`` filter, ``*`` lists them all.
  */
 @Component({
   selector: 'app-global-search',
@@ -94,12 +101,30 @@ export class GlobalSearchComponent {
   private readonly api = inject(ApiService);
   private readonly auth = inject(AuthService);
   private readonly router = inject(Router);
+  private readonly i18n = inject(I18nService);
+  readonly page = inject(PageSearchService);
 
   private readonly field = viewChild.required<ElementRef<HTMLInputElement>>('field');
 
   readonly maxLength = MAX_SEARCH_CHARS + 100;
+  readonly maxPageLength = MAX_PAGE_SEARCH_CHARS;
   readonly syntax = SYNTAX;
   readonly sectionTitles = SECTION_TITLES;
+
+  /** The whole site was asked for while the page has its own search. */
+  private readonly siteWanted = signal(false);
+  /** The field searches the whole site, not the page. */
+  readonly siteScope = computed(() => this.siteWanted() || !this.page.current());
+  /** Text of the field: the search of the page or the one of the whole site. */
+  readonly text = computed(() =>
+    this.siteScope() ? this.query() : (this.page.current()?.value() ?? ''),
+  );
+  /** Placeholder of the search of the page, null for the whole site. */
+  readonly pagePlaceholder = computed(() =>
+    this.siteScope()
+      ? null
+      : this.page.current()?.placeholder() || this.i18n.translate('layout.searchPage'),
+  );
 
   readonly query = signal('');
   /** The query once typing pauses: the findings and reports found are loaded for it. */
@@ -288,24 +313,53 @@ export class GlobalSearchComponent {
   );
 
   constructor() {
-    inject(DestroyRef).onDestroy(() => clearTimeout(this.previewTimer));
+    this.page.connectField(() => this.focusScope(false));
+    inject(DestroyRef).onDestroy(() => {
+      clearTimeout(this.previewTimer);
+      this.page.connectField(null);
+    });
   }
 
   onFocus(): void {
-    this.wanted.set(true);
-    this.open.set(true);
+    if (this.siteScope()) {
+      // Kept until the blur: a list that loads meanwhile does not take the text being typed
+      this.siteWanted.set(true);
+      this.wanted.set(true);
+      this.open.set(true);
+    }
   }
 
-  /** Close the list when the focus leaves the field and its list. */
+  /** Focus the field to search the whole site, or the page when it has a list. */
+  focusScope(site: boolean): void {
+    const field = this.field().nativeElement;
+    this.siteWanted.set(site);
+    this.open.set(false);
+    this.error.set(null);
+    // The binding does not write a value it already wrote, even once the user typed another one
+    field.value = this.text();
+    field.focus();
+    field.select();
+    this.onFocus();
+  }
+
+  /** Close the list and go back to the page when the focus leaves the field and its list. */
   onFocusOut(event: FocusEvent): void {
     const next = event.relatedTarget as Node | null;
     if (!next || !(event.currentTarget as HTMLElement).contains(next)) {
       this.open.set(false);
+      // Still the active element when only the window lost the focus: the scope is kept
+      if (document.activeElement !== this.field().nativeElement) {
+        this.siteWanted.set(false);
+      }
     }
   }
 
   onInput(event: Event): void {
     const value = (event.target as HTMLInputElement).value;
+    if (!this.siteScope()) {
+      this.page.current()?.change(value);
+      return;
+    }
     this.query.set(value);
     this.activeIndex.set(0);
     this.error.set(null);
@@ -314,8 +368,14 @@ export class GlobalSearchComponent {
     this.previewTimer = setTimeout(() => this.settled.set(value), PREVIEW_DELAY_MS);
   }
 
-  /** Empty the field and give it the focus back, with the syntax reminder shown. */
+  /** Empty the field and give it the focus back (whole site: with the syntax reminder shown). */
   clear(): void {
+    if (!this.siteScope()) {
+      this.field().nativeElement.value = '';
+      this.page.current()?.change('');
+      this.field().nativeElement.focus();
+      return;
+    }
     clearTimeout(this.previewTimer);
     this.query.set('');
     this.settled.set('');
@@ -330,6 +390,9 @@ export class GlobalSearchComponent {
   }
 
   onKeydown(event: KeyboardEvent): void {
+    if (!this.siteScope()) {
+      return;
+    }
     const count = this.suggestions().length;
     switch (event.key) {
       case 'ArrowDown':
@@ -359,13 +422,18 @@ export class GlobalSearchComponent {
     }
   }
 
-  /** Ctrl+K or ⌘K focuses the field, wherever the focus is. */
+  /**
+   * Ctrl+K (⌘K) searches the page, Ctrl+Shift+K the whole site, wherever the focus is. Some browsers
+   * keep Ctrl+Shift+K for themselves: Ctrl+K again, in the field, switches too.
+   */
   onShortcut(event: KeyboardEvent): void {
     if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
       event.preventDefault();
-      this.field().nativeElement.focus();
-      this.field().nativeElement.select();
-      this.onFocus();
+      if (event.repeat) {
+        return;
+      }
+      const focused = document.activeElement === this.field().nativeElement;
+      this.focusScope(event.shiftKey || (focused && !this.siteScope()));
     }
   }
 

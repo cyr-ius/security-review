@@ -5,9 +5,7 @@ import {
   FormField,
   disabled,
   form,
-  max,
   maxLength,
-  min,
   pattern,
   readonly,
   required,
@@ -19,31 +17,20 @@ import { CodebaseReviewState } from '../../../core/models/api.models';
 import { ApiService } from '../../../core/services/api.service';
 import { AuthService } from '../../../core/services/auth.service';
 
-/** Longest interval between two codebase reviews (reports.codebase_review.MAX_INTERVAL_DAYS). */
-const MAX_INTERVAL_DAYS = 3650;
-/** Interval offered when the periodic review is turned on. */
-const DEFAULT_INTERVAL_DAYS = 90;
 /** Longest branch name (storage.models.MAX_BRANCH_CHARS). */
 const MAX_BRANCH_CHARS = 200;
 /** Branch names accepted by the Controller server. */
 const BRANCH_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._\/-]*$/;
 
 /** Settings of the form from the stored state. */
-function settingsOf(state: CodebaseReviewState | undefined): {
-  requested: boolean;
-  periodic: boolean;
-  interval: number;
-} {
-  return {
-    requested: state?.requested ?? false,
-    periodic: state?.interval_days != null,
-    interval: state?.interval_days ?? DEFAULT_INTERVAL_DAYS,
-  };
+function settingsOf(state: CodebaseReviewState | undefined): { requested: boolean } {
+  return { requested: state?.requested ?? false };
 }
 
 /**
  * Review of the whole repository asked of the MCP agent on one project: its state for every
- * reader, and the request (once and/or periodic) for a holder of findings.triage on the project.
+ * reader, and the one-off request for a holder of findings.triage on the project. The periodic
+ * review is set by the security policy: an interval once set on the project can only be removed.
  */
 @Component({
   selector: 'app-project-codebase-review',
@@ -68,18 +55,13 @@ export class ProjectCodebaseReviewComponent {
   /** Folded by default: the header already gives the latest and next reviews. */
   readonly expanded = signal(false);
   readonly saving = signal(false);
-  /** Number of saves sent, so that only the answer of the latest one is shown. */
-  private calls = 0;
   readonly error = signal<Message | null>(null);
   readonly message = signal<Message | null>(null);
 
   /** Filled with the stored settings each time they are loaded, then edited by the form. */
   readonly model = linkedSignal(() => settingsOf(this.state.value()));
   readonly settingsForm = form(this.model, (path) => {
-    required(path.interval);
-    min(path.interval, 1);
-    max(path.interval, MAX_INTERVAL_DAYS);
-    disabled(path.interval, ({ valueOf }) => !valueOf(path.periodic));
+    disabled(path.requested, () => this.saving());
   });
 
   readonly savingBranch = signal(false);
@@ -102,10 +84,9 @@ export class ProjectCodebaseReviewComponent {
     this.expanded.update((expanded) => !expanded);
   }
 
-  /** Enter in the interval field saves it, as leaving the field does. */
-  submit(event: Event): void {
-    event.preventDefault();
-    void this.save();
+  /** Load the state again: the policy of the project, which sets the interval, changed. */
+  reload(): void {
+    this.state.reload();
   }
 
   pinBranch(event: Event): void {
@@ -139,39 +120,33 @@ export class ProjectCodebaseReviewComponent {
     }
   }
 
-  /** Save the settings as soon as a box is ticked or the interval is changed: no save button. */
+  /** Save the request as soon as its box is ticked: no save button. */
   async save(): Promise<void> {
     // Read the model once every listener of the change event ran, formField included
     await Promise.resolve();
-    const { requested, periodic, interval } = this.model();
-    const days = Number(interval);
-    this.message.set(null);
-    if (periodic && (this.settingsForm.interval().invalid() || !Number.isInteger(days))) {
-      this.error.set(msg('project.codebaseReviewInvalid'));
-      return;
-    }
-    const call = ++this.calls;
+    await this.store(this.model().requested, this.state.value()?.interval_days ?? null);
+  }
+
+  /** Remove the interval set on the project: only its security policy applies from then on. */
+  async removeInterval(): Promise<void> {
+    await this.store(this.model().requested, null);
+  }
+
+  private async store(requested: boolean, intervalDays: number | null): Promise<void> {
     this.saving.set(true);
     this.error.set(null);
+    this.message.set(null);
     try {
-      const saved = await firstValueFrom(
-        this.api.setCodebaseReview(this.project(), requested, periodic ? days : null),
+      this.state.set(
+        await firstValueFrom(this.api.setCodebaseReview(this.project(), requested, intervalDays)),
       );
-      // A later change already sent the newer settings: its answer wins
-      if (call === this.calls) {
-        this.state.set(saved);
-        this.message.set(msg('project.codebaseReviewSaved'));
-      }
+      this.message.set(msg('project.codebaseReviewSaved'));
     } catch {
-      if (call === this.calls) {
-        // Back to the stored settings: the form never shows what was not saved
-        this.model.set(settingsOf(this.state.value()));
-        this.error.set(msg('project.codebaseReviewSaveFailed'));
-      }
+      // Back to the stored settings: the form never shows what was not saved
+      this.model.set(settingsOf(this.state.value()));
+      this.error.set(msg('project.codebaseReviewSaveFailed'));
     } finally {
-      if (call === this.calls) {
-        this.saving.set(false);
-      }
+      this.saving.set(false);
     }
   }
 }

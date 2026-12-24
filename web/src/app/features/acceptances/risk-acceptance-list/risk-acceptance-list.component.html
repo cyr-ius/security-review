@@ -1,31 +1,22 @@
-<!-- Only for one project: the way back to it (the pages of every project are not under Projects) -->
-@if (project(); as name) {
-  <nav [attr.aria-label]="'common.breadcrumb' | t">
-    <ol class="breadcrumb">
-      <li class="breadcrumb-item">
-        <a routerLink="/projects">{{ 'layout.projects' | t }}</a>
-      </li>
-      <li class="breadcrumb-item">
-        <a [routerLink]="['/projects', name]">{{ name }}</a>
-      </li>
-      <li class="breadcrumb-item active" aria-current="page">{{ 'acceptances.title' | t }}</li>
-    </ol>
-  </nav>
-}
-
-<div class="d-flex flex-wrap justify-content-between align-items-end gap-2 mb-3">
-  <div>
-    @if (project(); as name) {
-      <h1 class="h3 mb-0 text-break">
-        {{ 'acceptances.heading' | t: { project: name } }} <app-help-link topic="acceptances" />
-      </h1>
-    } @else {
-      <h1 class="h3 mb-0">{{ 'acceptances.title' | t }} <app-help-link topic="acceptances" /></h1>
-    }
-    <p class="text-body-secondary mb-0">{{ 'acceptances.subtitle' | t }}</p>
-  </div>
+<!-- Placed by the Findings page: on the line of its title, then on the line of its tabs -->
+<ng-template #headerActions>
   <app-refresh-button [loading]="firstPage.isLoading()" (refresh)="refresh()" />
-</div>
+</ng-template>
+<ng-template #controls>
+  <app-table-controls
+    [compact]="true"
+    idPrefix="risk-acceptances"
+    [search]="search()"
+    [multiFilters]="filters()"
+    [searchPlaceholder]="'acceptances.search' | t"
+    (searchChange)="onSearch($event)"
+    (multiFilterChange)="onFilter($event)"
+  >
+    <span aria-live="polite">
+      {{ 'acceptances.count' | t: { shown: visible().length, total: total() - removedCount() } }}
+    </span>
+  </app-table-controls>
+</ng-template>
 
 @if (notice(); as message) {
   <div class="alert alert-success alert-dismissible py-2" role="status">
@@ -41,168 +32,163 @@
 
 @if (forbidden()) {
   <div class="alert alert-warning" role="alert">{{ 'projectFindings.notFound' | t }}</div>
+} @else if (firstPage.error()) {
+  <div class="alert alert-danger" role="alert">
+    <i class="bi bi-exclamation-triangle" aria-hidden="true"></i>
+    {{ 'acceptances.loadError' | t }}
+  </div>
+} @else if (firstPage.isLoading() && !firstPage.hasValue()) {
+  <div class="text-center my-5">
+    <span class="spinner-border text-secondary" aria-hidden="true"></span>
+    <span class="visually-hidden">{{ 'common.loading' | t }}</span>
+  </div>
 } @else {
-  <app-table-controls
-    idPrefix="risk-acceptances"
-    [search]="search()"
-    [multiFilters]="filters()"
-    (searchChange)="search.set($event)"
-    (multiFilterChange)="onFilter($event)"
-  >
-    <span aria-live="polite">
-      {{ 'acceptances.count' | t: { shown: visible().length, total: total() - removedCount() } }}
-    </span>
-  </app-table-controls>
-
-  @if (firstPage.error()) {
-    <div class="alert alert-danger" role="alert">
-      <i class="bi bi-exclamation-triangle" aria-hidden="true"></i>
-      {{ 'acceptances.loadError' | t }}
-    </div>
-  } @else if (firstPage.isLoading() && !firstPage.hasValue()) {
-    <div class="text-center my-5">
-      <span class="spinner-border text-secondary" aria-hidden="true"></span>
-      <span class="visually-hidden">{{ 'common.loading' | t }}</span>
-    </div>
-  } @else {
-    <div class="card">
-      @if (visible().length > 0) {
-        <div class="table-responsive">
-          <table class="table table-hover align-middle mb-0">
-            <thead>
-              <tr>
-                <th scope="col" [appSortHeader]="sort" sortKey="severity">
-                  {{ 'rules.severity' | t }}
+  @if (onlyDated()) {
+    <p class="small text-body-secondary mb-2">
+      {{ 'acceptances.onlyDated' | t }}
+      <button
+        type="button"
+        class="btn btn-link btn-sm p-0 align-baseline"
+        id="risk-acceptances-show-all"
+        (click)="expiryFilter.set([])"
+      >
+        {{ 'acceptances.showAll' | t }}
+      </button>
+    </p>
+  }
+  <div class="card">
+    @if (visible().length > 0) {
+      <div class="table-responsive table-scroll">
+        <table class="table table-hover align-middle mb-0" appRowNavigation>
+          <thead>
+            <tr>
+              <th scope="col" [appSortHeader]="sort" sortKey="severity">
+                {{ 'rules.severity' | t }}
+              </th>
+              <th scope="col" [appSortHeader]="sort" sortKey="title">
+                {{ 'acceptances.finding' | t }}
+              </th>
+              @if (!project()) {
+                <th scope="col" [appSortHeader]="sort" sortKey="project">
+                  {{ 'reportTable.project' | t }}
                 </th>
-                <th scope="col" [appSortHeader]="sort" sortKey="title">
-                  {{ 'acceptances.finding' | t }}
-                </th>
+              }
+              <th scope="col" [appSortHeader]="sort" sortKey="approver">
+                {{ 'acceptances.approver' | t }}
+              </th>
+              <th scope="col" [appSortHeader]="sort" sortKey="accepted">
+                {{ 'acceptances.acceptedOn' | t }}
+              </th>
+              <th scope="col" [appSortHeader]="sort" sortKey="expires">
+                {{ 'acceptances.expiresOn' | t }}
+              </th>
+              <th scope="col" class="text-end" [appSortHeader]="sort" sortKey="comments">
+                {{ 'acceptances.comments' | t }}
+              </th>
+              <th scope="col" class="disclosure-col">
+                <span class="visually-hidden">{{ 'common.actions' | t }}</span>
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (row of visible(); track row.id) {
+              <tr
+                class="summary-row"
+                [class.table-active]="selectedId() === row.id"
+                (click)="onRowClick($event, row.id)"
+              >
+                <td><app-severity-badge [severity]="row.severity" /></td>
+                <td>
+                  <div class="fw-semibold">{{ row.title }}</div>
+                </td>
                 @if (!project()) {
-                  <th scope="col" [appSortHeader]="sort" sortKey="project">
-                    {{ 'reportTable.project' | t }}
-                  </th>
-                }
-                <th scope="col" [appSortHeader]="sort" sortKey="approver">
-                  {{ 'acceptances.approver' | t }}
-                </th>
-                <th scope="col" [appSortHeader]="sort" sortKey="accepted">
-                  {{ 'acceptances.acceptedOn' | t }}
-                </th>
-                <th scope="col" [appSortHeader]="sort" sortKey="expires">
-                  {{ 'acceptances.expiresOn' | t }}
-                </th>
-                <th scope="col" class="text-end" [appSortHeader]="sort" sortKey="comments">
-                  {{ 'acceptances.comments' | t }}
-                </th>
-                <th scope="col" class="disclosure-col">
-                  <span class="visually-hidden">{{ 'common.actions' | t }}</span>
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              @for (row of visible(); track row.id) {
-                <tr
-                  class="summary-row"
-                  [class.table-active]="selectedId() === row.id"
-                  (click)="onRowClick($event, row.id)"
-                >
-                  <td><app-severity-badge [severity]="row.severity" /></td>
                   <td>
-                    <div class="fw-semibold">{{ row.title }}</div>
-                    @if (row.file_path) {
-                      <div class="small text-body-secondary text-break">
-                        <code>{{ row.file_path }}</code>
-                      </div>
-                    }
+                    <a [routerLink]="['/projects', row.project]" class="text-break">{{
+                      row.project
+                    }}</a>
                   </td>
-                  @if (!project()) {
-                    <td>
-                      <a [routerLink]="['/projects', row.project]" class="text-break">{{
-                        row.project
-                      }}</a>
-                    </td>
+                }
+                <td class="text-break">{{ row.status_approver }}</td>
+                <td class="text-nowrap">{{ row.status_changed_at | date: 'dd/MM/yyyy' }}</td>
+                <td class="text-nowrap">
+                  @if (row.status_expires_at) {
+                    {{ row.status_expires_at | date: 'dd/MM/yyyy' }}
+                    @if (row.expired) {
+                      <span class="badge text-bg-danger ms-1">
+                        <i class="bi bi-hourglass-bottom" aria-hidden="true"></i>
+                        {{ 'acceptances.expired' | t }}
+                      </span>
+                    } @else if (row.expiring_soon) {
+                      <span
+                        class="badge text-bg-warning ms-1"
+                        [title]="'acceptances.expiringSoonHelp' | t"
+                      >
+                        <i class="bi bi-hourglass-split" aria-hidden="true"></i>
+                        {{ 'acceptances.expiringSoon' | t }}
+                      </span>
+                    }
+                  } @else {
+                    <span class="text-body-secondary">{{ 'acceptances.noExpiry' | t }}</span>
                   }
-                  <td class="text-break">{{ row.status_approver }}</td>
-                  <td class="text-nowrap">{{ row.status_changed_at | date: 'dd/MM/yyyy' }}</td>
-                  <td class="text-nowrap">
-                    @if (row.status_expires_at) {
-                      {{ row.status_expires_at | date: 'dd/MM/yyyy' }}
-                      @if (row.expired) {
-                        <span class="badge text-bg-warning ms-1">
-                          <i class="bi bi-hourglass-bottom" aria-hidden="true"></i>
-                          {{ 'acceptances.expired' | t }}
-                        </span>
-                      } @else if (row.expiring_soon) {
-                        <span
-                          class="badge text-bg-info ms-1"
-                          [title]="'acceptances.expiringSoonHelp' | t"
-                        >
-                          <i class="bi bi-hourglass-split" aria-hidden="true"></i>
-                          {{ 'acceptances.expiringSoon' | t }}
-                        </span>
-                      }
-                    } @else {
-                      <span class="text-body-secondary">{{ 'acceptances.noExpiry' | t }}</span>
-                    }
-                  </td>
-                  <td class="text-end">{{ row.comments_total }}</td>
-                  <td class="disclosure-col text-end">
-                    <button
-                      type="button"
-                      class="btn btn-sm disclosure"
-                      [class.open]="selectedId() === row.id"
-                      [attr.aria-expanded]="selectedId() === row.id"
-                      [attr.aria-controls]="'acceptance-' + row.id"
-                      [attr.aria-label]="'acceptances.details' | t: { id: row.id }"
-                      (click)="toggle(row.id)"
-                    >
-                      <i class="bi bi-chevron-down" aria-hidden="true"></i>
-                    </button>
+                </td>
+                <td class="text-end">{{ row.comments_total }}</td>
+                <td class="disclosure-col text-end">
+                  <button
+                    type="button"
+                    data-row-link
+                    class="btn btn-sm disclosure"
+                    [class.open]="selectedId() === row.id"
+                    [attr.aria-expanded]="selectedId() === row.id"
+                    [attr.aria-controls]="'acceptance-' + row.id"
+                    [attr.aria-label]="'acceptances.details' | t: { id: row.id }"
+                    (click)="toggle(row.id)"
+                  >
+                    <i class="bi bi-chevron-down" aria-hidden="true"></i>
+                  </button>
+                </td>
+              </tr>
+              @if (selectedId() === row.id) {
+                <tr class="details" [id]="'acceptance-' + row.id">
+                  <td [attr.colspan]="project() ? 7 : 8" class="p-0">
+                    <app-risk-acceptance-detail
+                      [acceptance]="row"
+                      [canTriage]="auth.canTriage()"
+                      [permanentAcceptance]="auth.permanentAcceptance()"
+                      [riskAcceptanceMinSeverity]="auth.riskAcceptanceMinSeverity()"
+                      (changed)="onChanged($event)"
+                      (removed)="onRemoved($event)"
+                      (commented)="onCommented(row.id)"
+                    />
                   </td>
                 </tr>
-                @if (selectedId() === row.id) {
-                  <tr class="details" [id]="'acceptance-' + row.id">
-                    <td [attr.colspan]="project() ? 7 : 8" class="p-0">
-                      <app-risk-acceptance-detail
-                        [acceptance]="row"
-                        [canTriage]="auth.canTriage()"
-                        [permanentAcceptance]="auth.permanentAcceptance()"
-                        [riskAcceptanceMinSeverity]="auth.riskAcceptanceMinSeverity()"
-                        (changed)="onChanged($event)"
-                        (removed)="onRemoved($event)"
-                        (commented)="onCommented(row.id)"
-                      />
-                    </td>
-                  </tr>
-                }
               }
-            </tbody>
-          </table>
-        </div>
-      } @else if (acceptances().length) {
-        <p class="text-body-secondary text-center my-4">{{ 'common.noMatches' | t }}</p>
-      } @else {
-        <p class="text-body-secondary text-center my-4">
-          <i class="bi bi-inbox" aria-hidden="true"></i>
-          {{ 'acceptances.none' | t }}
-        </p>
+            }
+          </tbody>
+        </table>
+      </div>
+    } @else if (filtered()) {
+      <p class="text-body-secondary text-center my-4">{{ 'common.noMatches' | t }}</p>
+    } @else {
+      <p class="text-body-secondary text-center my-4">
+        <i class="bi bi-inbox" aria-hidden="true"></i>
+        {{ emptyMessage() | t }}
+      </p>
+    }
+  </div>
+
+  @if (hasMore()) {
+    <div class="text-center my-3">
+      <button
+        type="button"
+        class="btn btn-sm btn-outline-secondary"
+        (click)="loadMore()"
+        [disabled]="loadingMore()"
+      >
+        {{ 'projectFindings.loadMore' | t }}
+      </button>
+      @if (loadMoreFailed()) {
+        <p class="text-danger small mt-2 mb-0">{{ 'acceptances.loadError' | t }}</p>
       }
     </div>
-
-    @if (hasMore()) {
-      <div class="text-center my-3">
-        <button
-          type="button"
-          class="btn btn-sm btn-outline-secondary"
-          (click)="loadMore()"
-          [disabled]="loadingMore()"
-        >
-          {{ 'projectFindings.loadMore' | t }}
-        </button>
-        @if (loadMoreFailed()) {
-          <p class="text-danger small mt-2 mb-0">{{ 'acceptances.loadError' | t }}</p>
-        }
-      </div>
-    }
   }
 }

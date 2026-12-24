@@ -1,6 +1,91 @@
-/* Advisories of one vulnerable package: a header that folds their finding cards */
-.package-header {
+/*
+ * The open row and its panel read as one block: an accent bar on the left and the panel on the
+ * card surface rather than a grey band. The second shadow keeps Bootstrap's row tint.
+ */
+.table-active > td:first-child {
+  box-shadow:
+    inset 3px 0 0 var(--app-accent),
+    inset 0 0 0 9999px var(--bs-table-bg-state, var(--bs-table-bg-type, var(--bs-table-accent-bg)));
+}
+
+.details > td {
+  background-color: var(--app-surface);
+  box-shadow: inset 3px 0 0 var(--app-accent);
+}
+
+/* The whole row folds or unfolds its panel; its last button stays for the keyboard */
+.summary-row {
   cursor: pointer;
+}
+
+/* Fold / unfold control: a quiet round button at the end of the row, its chevron turns when open */
+.disclosure-col {
+  width: 1%;
+  white-space: nowrap;
+}
+
+.disclosure {
+  --bs-btn-padding-x: 0;
+  --bs-btn-padding-y: 0;
+  width: 2rem;
+  height: 2rem;
+  border-radius: 50%;
+  color: var(--bs-secondary-color);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* The round button is taller than the labels: it must not stretch the header */
+thead .disclosure {
+  margin-block: -0.5rem;
+  /* Optical alignment with the capitals of the labels */
+  position: relative;
+  top: -2px;
+}
+
+.disclosure:hover,
+.summary-row:hover .disclosure {
+  color: var(--bs-emphasis-color);
+  background-color: var(--bs-tertiary-bg);
+}
+
+.disclosure .bi {
+  transition: transform 0.2s ease;
+}
+
+.disclosure.open {
+  color: var(--app-accent);
+}
+
+.disclosure.open .bi {
+  transform: rotate(180deg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .disclosure .bi {
+    transition: none;
+  }
+}
+
+.pick-col {
+  width: 1%;
+}
+
+/* Most project names stay on one line */
+.project-col {
+  min-width: 11rem;
+}
+
+/* Advisories of one vulnerable package, unfolded under their row */
+.package-member > td:first-child {
+  padding-left: 1.5rem;
+}
+
+.badge.proposed {
+  color: var(--bs-warning-text-emphasis);
+  background: var(--bs-warning-bg-subtle);
+  border: 1px dashed var(--bs-warning-border-subtle);
 }
 
 /* An agent proposal is untrusted input: set apart as on a finding card */

@@ -377,3 +377,54 @@ rules:
                   metavariable: $CHARS
                   # The line feed alone: replacing "\r\n" leaves a lone "\n"
                   regex: ^[rRuU]?["'](\\n|\n)["']$
+          # A boolean or a number cannot hold a line break. The type of a model declared in
+          # another file is unknown here: the name of the attribute tells it
+          - patterns:
+              - pattern: $MODEL.$FIELD
+              - metavariable-regex:
+                  metavariable: $FIELD
+                  regex: ^(enabled|disabled|(is|has)_\w+|\w+_(enabled|disabled|seconds|minutes|hours|days|count))$
+          # The same for a model declared in the file, from the type of its field
+          - patterns:
+              - pattern-either:
+                  - pattern-inside: |
+                      class $MODEL(..., BaseModel, ...):
+                        ...
+                        $FIELD: $KIND
+                        ...
+                      ...
+                  - pattern-inside: |
+                      class $MODEL(..., BaseModel, ...):
+                        ...
+                        $FIELD: $KIND = $VALUE
+                        ...
+                      ...
+              - metavariable-regex:
+                  metavariable: $KIND
+                  regex: ^(bool|int|float|Decimal|UUID|date|datetime|Literal\[.*\])( *\| *None)?$
+              - pattern-either:
+                  - pattern-inside: |
+                      def $F(..., $BODY: $MODEL, ...): ...
+                  - pattern-inside: |
+                      async def $F(..., $BODY: $MODEL, ...): ...
+              - pattern: $BODY.$FIELD
+          # The keys of a dumped model are the names of its fields, written in the code
+          - pattern: sorted($MODEL.model_dump(...))
+          - pattern: list($MODEL.model_dump(...))
+          - pattern: $MODEL.model_dump(...).keys()
+          - patterns:
+              - pattern-inside: |
+                  $FIELDS = $MODEL.model_dump(...)
+                  ...
+              - pattern-either:
+                  - pattern: sorted($FIELDS)
+                  - pattern: list($FIELDS)
+                  - pattern: $FIELDS.keys()
+                  - pattern: $SEPARATOR.join($FIELDS)
+          # A dict logged whole shows the repr() of its values; one of its values does not
+          - patterns:
+              - pattern-inside: |
+                  $FIELDS = $MODEL.model_dump(...)
+                  ...
+              - pattern-inside: $LOGGER.$METHOD($FMT, ..., $FIELDS, ...)
+              - pattern: $FIELDS

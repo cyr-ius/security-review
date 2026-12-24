@@ -71,6 +71,13 @@ export function openFindingsQuery(severity: Severity): {
   return severity === 'info' ? { severity, status: 'unread' } : { severity };
 }
 
+/** Statuses an agent may propose. */
+export const PROPOSABLE_STATUSES: readonly FindingStatus[] = [
+  'fixed',
+  'accepted',
+  'false_positive',
+];
+
 export const FINDING_STATUSES: readonly FindingStatus[] = [
   'open',
   'fixed',
@@ -1101,10 +1108,36 @@ export interface ProjectFinding extends Finding {
 export interface ProjectFindingPage {
   project: string | null;
   total: number;
-  /** Matching findings of each dimension, the dimension filter aside (counts of the tabs). */
+  /** Matching findings of each dimension, the dimension filter aside (counts of that filter). */
   dimension_totals: Record<FindingDimension, number>;
   findings: ProjectFinding[];
 }
+
+/** GET /api/v1/finding-counts: what waits for a person, by view of the Findings page. */
+export interface FindingViewCounts {
+  /** Open risks of the code (the info observations left out). */
+  code: number;
+  /** Open risks of the dependencies (SCA). */
+  dependencies: number;
+  proposed: number;
+  /** Accepted risks with an expiry date, the expired ones included. */
+  acceptances: number;
+  acceptances_expired: number;
+  /** Accepted risks expired, or that expire within 14 days. */
+  acceptances_due: number;
+}
+
+/** Badge colour of the accepted risks, after their nearest expiry: past, within 14 days, later. */
+export function acceptancesColor(counts: FindingViewCounts): string {
+  if (counts.acceptances_expired) {
+    return 'text-bg-danger';
+  }
+  return counts.acceptances_due ? 'text-bg-warning' : 'text-bg-secondary';
+}
+
+/** State of a risk acceptance (``active``: in force, those that expire soon included). */
+export type AcceptanceState = 'active' | 'expiring' | 'expired';
+export const ACCEPTANCE_STATES: readonly AcceptanceState[] = ['active', 'expiring', 'expired'];
 
 /** An accepted risk of GET /api/v1/risk-acceptances (an expired one counts as open again). */
 export interface RiskAcceptance extends ProjectFinding {
@@ -1128,6 +1161,14 @@ export interface RiskAcceptancePage {
 export interface RiskAcceptanceQuery {
   /** Omitted or empty: the acceptances of every project in the scope of the caller. */
   project?: string | readonly string[];
+  /** Any of these states (empty: every state). */
+  state: readonly AcceptanceState[];
+  /** Any of these severities (empty: every severity). */
+  severity: readonly Severity[];
+  /** Text in the title, rule, file, project, approver or reason (omitted: no search). */
+  search?: string;
+  /** With (true) or without (false) an expiry date (omitted: both). */
+  dated?: boolean;
   limit: number;
   offset: number;
 }
@@ -1141,10 +1182,13 @@ export interface FindingComment {
   created_at: string;
 }
 
+/** Columns GET /api/v1/findings can be sorted by. */
+export type FindingSortKey = 'severity' | 'title' | 'project' | 'location' | 'reported';
+
 /** Query of GET /api/v1/findings. */
 export interface ProjectFindingQuery {
-  /** Omitted: the findings of every project in the scope of the caller. */
-  project?: string;
+  /** Omitted or empty: the findings of every project in the scope of the caller. */
+  project?: string | readonly string[];
   /** Any of these statuses (empty: open, the open risks). */
   status: readonly FindingStatusFilter[];
   /** Any of these severities (empty: every severity). */
@@ -1157,8 +1201,13 @@ export interface ProjectFindingQuery {
   reportId?: number;
   /** The findings with a status proposed by an agent only. */
   proposed?: boolean;
+  /** Any of these proposed statuses (omitted or empty: every one). */
+  proposedStatus?: readonly FindingStatus[];
   /** The findings of the code or of the dependencies only (omitted: both). */
   dimension?: FindingDimension;
+  /** Order of the whole list (omitted: worst first). */
+  sortBy?: FindingSortKey;
+  sortDirection?: 'asc' | 'desc';
   limit: number;
   offset: number;
 }

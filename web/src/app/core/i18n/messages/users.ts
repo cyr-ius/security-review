@@ -49,6 +49,8 @@ export const users = defineMessages({
     'users.resetPasswordOf': 'Reset the password of {user}',
     'users.resetPassword': 'Reset the password',
     'users.empty': 'No users.',
+    'users.search': 'Search the accounts',
+    'users.revokedSearch': 'Search the deleted OIDC accounts',
     'users.revokedTitle': 'Deleted OIDC accounts',
     'users.revokedHelp':
       'An OIDC login never creates these accounts again, even with automatic creation. Create the account again above, or allow it again so that it is created at its next login.',
@@ -130,6 +132,8 @@ export const users = defineMessages({
     'users.resetPasswordOf': 'Réinitialiser le mot de passe de {user}',
     'users.resetPassword': 'Réinitialiser le mot de passe',
     'users.empty': 'Aucun utilisateur.',
+    'users.search': 'Rechercher dans les comptes',
+    'users.revokedSearch': 'Rechercher dans les comptes OIDC supprimés',
     'users.revokedTitle': 'Comptes OIDC supprimés',
     'users.revokedHelp':
       "Une connexion OIDC ne recrée jamais ces comptes, même avec la création automatique. Recréez le compte ci-dessus, ou autorisez-le à nouveau pour qu'il soit recréé à sa prochaine connexion.",
@@ -214,6 +218,8 @@ export const users = defineMessages({
     'users.resetPasswordOf': 'Restablecer la contraseña de {user}',
     'users.resetPassword': 'Restablecer la contraseña',
     'users.empty': 'No hay usuarios.',
+    'users.search': 'Buscar en las cuentas',
+    'users.revokedSearch': 'Buscar en las cuentas OIDC eliminadas',
     'users.revokedTitle': 'Cuentas OIDC eliminadas',
     'users.revokedHelp':
       'Un inicio de sesión OIDC nunca vuelve a crear estas cuentas, ni siquiera con la creación automática. Vuelva a crear la cuenta arriba, o autorícela de nuevo para que se cree en su próximo inicio de sesión.',

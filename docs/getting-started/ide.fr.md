@@ -194,9 +194,9 @@ connexion ; reconnectez-vous pour y revenir.
   VS Code, rafraîchit dans IntelliJ. `secreview: !` indique
   que le dernier rafraîchissement a échoué, `secreview: not started` que le serveur de langage n'a
   pas pu démarrer. Avec `security-review-ci` 14.5.0 ou plus récent, le texte sépare les findings du
-  code des dépendances vulnérables (`secreview: 8 · deps 4 ✓`), en comptant tous les findings
-  ouverts de la branche (y compris sous **Minimum severity** et dans des fichiers absents en
-  local) ; l'infobulle les donne par sévérité.
+  code des dépendances vulnérables (`secreview: 8 · deps 4 ✓`), en comptant les findings
+  ouverts de la branche à partir de **Minimum severity** (y compris dans des fichiers absents en
+  local) ; l'infobulle les donne par sévérité. La vue Security Review liste aussi ceux en dessous.
   Quand le pipeline ou le hook pre-push a évalué le commit extrait avec la
   [gate diff-aware](../review/gate.md#gate-new-code-tenant-compte-du-diff), le texte
   ajoute son verdict après le gate (`secreview: 12 ✗ · NC ✓` : le gate du projet bloque, le New
@@ -204,8 +204,8 @@ connexion ; reconnectez-vous pour y revenir.
   faut la connexion par le navigateur, ainsi qu'un `security-review-ci` et une extension assez
   récents pour l'envoyer et l'afficher.
 - **Vue Security Review** (VS Code : dans l'Explorateur ; IntelliJ : fenêtre d'outil
-  **Security Review**) : les findings ouverts de la branche en deux groupes, **Code** et
-  **Dependencies**, puis par sévérité. Un finding ouvre son fichier à sa ligne, ou sa page dans
+  **Security Review**) : tous les findings ouverts de la branche, quelle que soit
+  **Minimum severity**, en deux groupes, **Code** et **Dependencies**, puis par sévérité. Un finding ouvre son fichier à sa ligne, ou sa page dans
   l'interface web quand le fichier manque en local. Des boutons rafraîchissent, lancent une revue
   des dépendances et ouvrent le [rapport des findings](#rapport-des-findings). Elle demande
   `security-review-ci` 14.5.0 ou plus récent.

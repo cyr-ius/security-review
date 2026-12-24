@@ -18,14 +18,25 @@ A page is missing? You do not hold its permission: ask an administrator (see
 ## Finding your way
 
 - The **sidebar** groups the pages in four sections: **Supervision** (projects),
-  **Review** (findings and risk acceptances, with `reports.read`), **Reference** (rules,
+  **Review** (findings, proposals and accepted risks, with `reports.read`), **Reference** (rules,
   checklists, standards, OSV database) and **Administration**. You only see the pages your
-  permissions allow. **Findings** shows the number of open findings in the projects you read.
-- The **search field** in the middle of the top bar (Ctrl+K, ⌘K on a Mac) searches the
-  findings and the reports in your projects, and offers the projects whose name contains the
-  text (open the project, its findings or its reports). While you type, the list shows the first
-  open findings (5) and the latest reports (3) found, with the number of matching findings;
-  Enter opens the first suggestion:
+  permissions allow. **Findings** shows the number of open findings in the projects you read and,
+  with an hourglass, the risk acceptances expired or about to expire.
+- **Backspace** goes up the breadcrumb: from a finding to the findings of its project, then to the
+  project, then to the projects. It does nothing while you type or fill in a form.
+- The **search field** in the middle of the top bar is the only one, and adapts to the page. On a
+  page with a list (findings, reports, rules, projects, users...), Ctrl+K (⌘K on a Mac) searches
+  this page: the text filters the list. The magnifier above the list leads to the field too, and is
+  highlighted while a text filters the list; on a page with several lists, each magnifier searches its
+  own. Ctrl+Shift+K (⌘⇧K) searches the whole site; if your browser
+  keeps this shortcut for itself, press Ctrl+K a second time or click **Page** in the field, which
+  then shows **Whole site**. The field goes back to the page when you leave it. On a page without a
+  list, it always searches the whole site.
+
+    The search of the whole site looks in the findings and the reports in your projects, and offers
+    the projects whose name contains the text (open the project, its findings or its reports). While
+    you type, the list shows the first open findings (5) and the latest reports (3) found, with the
+    number of matching findings; Enter opens the first suggestion:
 
     | Type | To |
     |---|---|
@@ -62,6 +73,8 @@ A page is missing? You do not hold its permission: ask an administrator (see
   [`SECREVIEW_UPDATE_CHECK_ENABLED=true`](../reference/configuration.md) and disappears once the
   server is updated.
 - Click a column header to sort a table; the browser remembers the sort.
+- A long list scrolls in its table: the title, the filters, the column headers and **Load more**
+  stay in view. In a small window, the whole page scrolls.
 - **Projects**, **Findings**, **Reports** and **Audit log** read their data again when you come
   back to the browser tab, so that the reviews saved meanwhile show up (not after **Load more**,
   nor on **Findings** once a finding was triaged on the page: **Refresh** does it then). The
@@ -80,15 +93,14 @@ A page is missing? You do not hold its permission: ask an administrator (see
 
 | Page | What for |
 |---|---|
-| **Projects** | Every project with its open findings by severity: a tile opens the open findings of that severity in every project, a count of the table those of the project, the number of reports its reports. The starting point: open a project, approve the **Pending projects** requested by the agents |
-| **Project** | Open findings by severity (a tile opens those of the project), trend, most frequent CWEs as a labeled pie, worst and oldest open findings (the [advisories of one vulnerable dependency](../review/analysis/dependencies.md#reading-the-result) folded in one row), SARIF export, **All reports** of the project |
+| **Projects** | Every project with its open findings by severity: a tile opens the open findings of that severity in every project, a count of the table those of the project, the number of reports its reports. The up and down arrows move from one project to the next, also from the search field, and Enter opens the highlighted one. The starting point: open a project, approve the **Pending projects** requested by the agents |
+| **Project** | Open findings by severity (a tile opens those of the project), security gate, trend, most frequent CWEs as a labeled pie, worst and oldest open findings (the [advisories of one vulnerable dependency](../review/analysis/dependencies.md#reading-the-result) folded in one row), SARIF export, **All reports** of the project. When the page opens, Enter goes to **Review open findings** |
 
-**Review**: **Findings** and **Risk acceptances** for the users holding `reports.read` (on the projects they read); **Reports** for every user (on the projects they read), opened from the search field (`#report:*`) or **All reports** of a project
+**Review**: **Findings** for the users holding `reports.read` (on the projects they read); **Reports** for every user (on the projects they read), opened from the search field (`#report:*`) or **All reports** of a project
 
 | Page | What for |
 |---|---|
-| **Findings** (**Findings to review**) | Every open finding of a project or of every project, once each, worst first: this is where you triage (a finding also opens at [`/ui/findings/<id>`](triage.md#opening-a-finding-directly)). The search field (title, rule, CWE, file path, description, project, branch, token of the report, and its author for a manager of the users or tokens, `#report:<number>` for the findings of one report, as in the global search, `#R<number>` for the same, `#F<number>` alone for one finding, `#PY-004` alone for the findings of one rule, a `*` at the end for the numbers or ids starting so (`#F1*`, `#AI*`), and the filters `project:`, `sev:`, `status:` (which replaces the status filter), `date:` and `author:`, as the findings listed on the page of a project link to it) narrows the list; the tabs **All**, **Code** and **Dependencies (SCA)** [separate the code findings from the dependency vulnerabilities](triage.md#code-and-dependencies); the status, severity and review type filters accept several values; **With a proposal only** keeps the findings an agent proposed a status for. The [advisories of one vulnerable dependency](../review/analysis/dependencies.md#reading-the-result) are folded in one card, whose box selects them all for a bulk decision; when an agent proposes the same status with the same reason for all of them, the card shows that proposal, applied or rejected once for the whole group |
-| **Risk acceptances** | The accepted risks, with their expiry date, filtered by project, state and severity (several values each) |
+| **Findings** | The findings of a project or of every project, once each, in [four views](triage.md#the-findings-page): **Code** (the open ones of the code, worst first), **Dependencies (SCA)** (the open ones of the dependencies), **Proposals** (a status proposed by an agent) and **Accepted risks** (with their expiry date). This is where you triage: click a row to fold or unfold its details (a finding also opens at [`/ui/findings/<id>`](triage.md#opening-a-finding-directly)). The search field (title, rule, CWE, file path, description, project, branch, token of the report, and its author for a manager of the users or tokens, `#report:<number>` for the findings of one report, as in the global search, `#R<number>` for the same, `#F<number>` alone for one finding, `#PY-004` alone for the findings of one rule, a `*` at the end for the numbers or ids starting so (`#F1*`, `#AI*`), and the filters `project:`, `sev:`, `status:` (which replaces the status filter), `date:` and `author:`, as the findings listed on the page of a project link to it) narrows the list; the tabs [separate the code findings from the dependency vulnerabilities](triage.md#code-and-dependencies); the project, status, severity and review type filters accept several values. The [advisories of one vulnerable dependency](../review/analysis/dependencies.md#reading-the-result) are folded in one row, whose box selects them all for a bulk decision; when an agent proposes the same status with the same reason for all of them, the unfolded row shows that proposal, applied or rejected once for the whole group |
 | **Reports**, **Report** | Every saved review, filtered by one or several projects and risk levels (the search also reads `#R12`, `#R1*`, `project:`, `sev:`, `date:` and `author:`), and its detail: summary, [review coverage](../reference/prompts-tools.md#review-coverage), related reports of a codebase review, scanned files of a [code](../review/analysis/scan-codebase.md) or [dependency](../review/analysis/dependencies.md) scan, the New Code evaluation of the [diff-aware gate](../review/gate.md#diff-aware-new-code-gate) for the commit of the report (verdict, classification of each finding, merge base of a fallback, files of the diff a scan skipped), findings (searched by text, filtered by severity and status, the advisories of one vulnerable dependency grouped), Markdown and SARIF download |
 
 **Reference**, edited by the administrators (**Export** and **Import** exchange the rules, checklists and standards as TOML files)
@@ -127,9 +139,9 @@ delegation of the code scans, the settings of the agents and the scan engines. S
 
 - **An agent never closes a finding.** A blinking robot icon in the **Proposal** column marks a
   status proposed by an agent: a person with the triage permission applies or rejects it. On the
-  row of a vulnerable dependency, the icon opens its card on **Findings to review**.
+  row of a vulnerable dependency, the icon opens it on the **Findings** page.
 - **An accepted risk expires.** Past its date, the finding counts as open again (gate, trends):
-  check **Risk acceptances** regularly.
+  check the **Accepted risks** view of **Findings** regularly.
 - **The secret of a token is shown only once.** Copy it at once. If it is lost or leaked,
   **Rotate** it (the previous secret can keep working during a grace period) or revoke it.
 - **Deleting a project deletes all its reports and findings**, with no way back.

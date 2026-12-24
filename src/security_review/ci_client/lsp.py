@@ -1259,15 +1259,17 @@ class LspServer:
         base_branch: str | None = None,
     ) -> dict[str, dict[str, int]]:
         """Keep every open finding of the log for ``secreview/findings`` (whatever
-        ``minSeverity``, files missing locally included) and return their count by group
-        (``code``, ``dependency``) and severity."""
+        ``minSeverity``, files missing locally included) and return the count of those from
+        ``minSeverity`` up, by group (``code``, ``dependency``) and severity."""
         root = self._root
         base = self._web_base() if self._controller_url else ""
         summary = {group: dict.fromkeys(SEVERITIES, 0) for group in ("code", "dependency")}
         findings: list[dict[str, Any]] = []
+        lowest = SEVERITIES.index(self._min_severity)
         for result in self._results(log):
             severity, group = self._severity(result), self._group(result)
-            summary[group][severity] += 1
+            if SEVERITIES.index(severity) >= lowest:
+                summary[group][severity] += 1
             properties = result.get("properties")
             properties = properties if isinstance(properties, dict) else {}
             finding_id = properties.get("findingId")
@@ -1301,8 +1303,8 @@ class LspServer:
             )
         rank = {severity: index for index, severity in enumerate(SEVERITIES)}
         findings.sort(key=lambda f: (-rank[f["severity"]], f["file"] or "", f["line"] or 0))
-        # The SARIF of the ci route is not paged: the summary counts every finding, the
-        # listing keeps the worst ones only
+        # The SARIF of the ci route is not paged: the summary is counted before the
+        # cut, the listing keeps the worst ones only
         del findings[MAX_IDE_FINDINGS:]
         details = {f["id"]: f for f in findings if f["id"] is not None}
         with self._lock:

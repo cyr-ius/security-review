@@ -73,8 +73,12 @@ default policy; `request_project` gives that of the policy of the project.
 
 A policy can ask for a [full codebase review](../usage/projects.md#full-codebase-review) of its
 projects every so many days (`codebase_review_interval_days` in the rules, 1 to 3650; empty: not
-periodic), instead of setting it on each project. An interval set on the page of a project can only
-make it stricter: the shorter one applies.
+periodic). To change or remove it for one project,
+[override its policy](../usage/projects.md#security-policy).
+
+The page of a project no longer sets an interval. One set earlier, or with the
+[API](../advanced/access-control-api.md#full-codebase-review-of-a-project), can only make the policy
+stricter: the shorter one applies, until it is removed from the page of the project.
 
 | Policy | Project | Interval applied |
 |---|---|---|
@@ -83,7 +87,6 @@ make it stricter: the shorter one applies.
 | 90 days | 180 days | 90 days |
 | none | 30 days | 30 days |
 
-To lengthen or remove it for one project, [override its policy](../usage/projects.md#security-policy).
 An override copies all the rules: the project no longer follows the later changes of its policy.
 
 It is a reminder to the MCP agent: the [gate](gate.md) does not depend on it. A project never

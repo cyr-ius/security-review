@@ -351,11 +351,11 @@ def test_save_tells_again_whether_the_file_changed_since_the_report(tmp_path):
 
 
 def test_summary_and_listing_separate_dependencies(tmp_path, monkeypatch):
-    """The status counts every open finding by group and severity (below minSeverity and
-    missing locally included); secreview/findings lists them, worst first, up to
+    """The status counts the open findings from minSeverity up by group and severity (missing
+    locally included); secreview/findings lists them all, worst first, up to
     MAX_IDE_FINDINGS even from the unpaged SARIF of the ci route; a vulnerable dependency is
     published under its own source."""
-    monkeypatch.setattr(lsp, "MAX_IDE_FINDINGS", 3)
+    monkeypatch.setattr(lsp, "MAX_IDE_FINDINGS", 4)
     (tmp_path / "app.py").write_text("import os\nos.system(cmd)\n")
     (tmp_path / "uv.lock").write_text("version = 1\n")
     results = [
@@ -363,6 +363,7 @@ def test_summary_and_listing_separate_dependencies(tmp_path, monkeypatch):
         result("app.py", 1, 2, "info"),
         result("uv.lock", 1, 3, "critical", "Dependency"),
         result("web/package-lock.json", 4, 4, "low", "dependency"),
+        result("app.py", 1, 5, "info"),
     ]
 
     def answers(route, query):
@@ -377,7 +378,7 @@ def test_summary_and_listing_separate_dependencies(tmp_path, monkeypatch):
     session.start()
     status = session.sent("secreview/status")[-1]
     assert status["findings"] == 2  # shown: app.py (medium) and uv.lock (critical)
-    assert status["summary"]["code"] == {"info": 1, "low": 0, "medium": 1, "high": 0, "critical": 0}
+    assert status["summary"]["code"] == {"info": 0, "low": 0, "medium": 1, "high": 0, "critical": 0}
     assert status["summary"]["dependency"]["critical"] == 1
     assert status["summary"]["dependency"]["low"] == 1
     (dependency,) = session.diagnostics(tmp_path / "uv.lock")
@@ -394,7 +395,7 @@ def test_summary_and_listing_separate_dependencies(tmp_path, monkeypatch):
     )
     assert listing["error"] is None
     findings = listing["findings"]
-    assert [f["id"] for f in findings] == [3, 1, 4]  # worst first, capped (info 2 left out)
+    assert [f["id"] for f in findings] == [3, 1, 4, 2]  # info included, 5 capped
     first, missing = findings[0], findings[2]
     assert first["category"] == "dependency" and first["uri"] == (tmp_path / "uv.lock").as_uri()
     assert first["line"] == 1 and first["url"] == f"{URL}/ui/findings/3"

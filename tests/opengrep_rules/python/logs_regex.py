@@ -6,6 +6,7 @@ import re
 import string
 
 from flask import Flask, request
+from pydantic import BaseModel
 
 app = Flask(__name__)
 logger = logging.getLogger(__name__)
@@ -35,6 +36,43 @@ def login():
     logger.log(logging.WARNING, MESSAGE, user)
     # ruleid: secreview.python.taint-log-injection
     logger.warning("failed login for %s", user.replace("\r\n", " "))
+    return "ok"
+
+
+class Retention(BaseModel):
+    label: str
+    keep: int | None = None
+    locked: bool
+
+
+@app.put("/retention")
+def set_retention(body: Retention):
+    # ok: secreview.python.taint-log-injection
+    logger.info("retention kept %s, locked %s", body.keep, body.locked)
+    # ruleid: secreview.python.taint-log-injection
+    logger.info("retention %s", body.label)
+    return "ok"
+
+
+@app.put("/settings")
+def set_settings(body: SettingsUpdate):
+    values = body.model_dump(exclude_unset=True)
+    # ok: secreview.python.taint-log-injection
+    logger.info("settings %s changed", ", ".join(sorted(values)))
+    # ok: secreview.python.taint-log-injection
+    logger.info("settings %s changed", ", ".join(sorted(body.model_dump())))
+    # ok: secreview.python.taint-log-injection
+    logger.info("settings set to %s", values)
+    # ok: secreview.python.taint-log-injection
+    logger.info("download set to %s every %s h", body.enabled, body.update_interval_hours)
+    # ruleid: secreview.python.taint-log-injection
+    logger.info("address set to %s", values["address"])
+    # ruleid: secreview.python.taint-log-injection
+    logger.info("settings set to %s", ", ".join(values.values()))
+    # ruleid: secreview.python.taint-log-injection
+    logger.info("tags set to %s", ", ".join(sorted(body.tags)))
+    # ruleid: secreview.python.taint-log-injection
+    logger.info("label set to %s", body.label)
     return "ok"
 
 

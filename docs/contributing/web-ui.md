@@ -51,17 +51,26 @@ local workstation and port 4200 is forwarded automatically.
   `layout/`.
 - **Templates**: host bindings in `host: {}` (no `@HostListener`); a message that explains why a
   field is invalid is linked to it with `aria-describedby`.
-- **Tables**: `app-table-controls` holds the search and the filters, on one line above the
-  table: the content it wraps (count, select-all box) on the left, the small search field and
-  the filters on the right; an element marked `control`, a filter the page handles itself, comes
-  right after the search. Every filter is a multiple choice (`TableControlMultiFilter`, nothing
+- **Tables**: `app-table-controls` holds the filters, on one line above the table, aligned on the
+  right: the content it wraps (count), a magnifier, then the filters. It has no search field: the
+  magnifier leads to the field of the top bar, and it links its
+  `search` to that field while it is shown (`PageSearchService`), so a page never adds
+  one; when a page shows several lists, the
+  magnifier chooses the one to search: give each a `searchPlaceholder` that names it. An element marked
+  `control`, a filter the page handles itself, comes before the filters, and one marked `heading`, such as the title of the list, at the left end of the line. Every filter is a multiple choice (`TableControlMultiFilter`, nothing
   ticked: no filter) with a select all / none button in its menu, and a search field beyond 5
   options;
   `knownValues` and `matchesFilter` keep its values and test a row. Do not
   add a card header for the count, and no other search or filter row; the sort is chosen on the
   column headers (`<th [appSortHeader]="sort" sortKey="name">`), with a `TableSort` named after
   the table (`shared/utils/table-sort.ts`) that the browser remembers under
-  `secreview.sort.<name>`.
+  `secreview.sort.<name>`. The main table of a page scrolls inside itself, with
+  `table-scroll` next to `table-responsive` (it takes the height left in the window), or
+  `table-scroll-capped` under a form (at most the height of the window); both are in
+  `styles.css`. To browse its rows with the up and down arrows, put `appRowNavigation`
+  (`shared/directives/row-navigation.directive.ts`) on the `<table>` and `data-row-link` on the
+  link or button that opens each row (the space bar ticks its box, if any); one such table per
+  page. A key that acts on the whole page is tested with `isPageKey` (`shared/utils/page-keys.ts`).
 - **Refresh**: a page that follows outside activity (reviews, findings, audit events) calls
   `reloadOnReturn` (`shared/utils/reload-on-return.ts`) to read its data again when the browser
   tab becomes visible, with a condition that skips it when the reload would drop rows the user

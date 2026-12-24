@@ -3,11 +3,16 @@ import { HttpErrorResponse } from '@angular/common/http';
 import {
   Component,
   DestroyRef,
+  Injector,
+  TemplateRef,
+  afterNextRender,
   computed,
   inject,
   input,
   linkedSignal,
+  output,
   signal,
+  viewChild,
 } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
@@ -18,9 +23,9 @@ import {
   STATUS_FILTER_META,
   STATUS_META,
 } from '../../../core/constants/labels';
+import { MessageKey } from '../../../core/i18n/messages';
 import { I18nService, Message } from '../../../core/i18n/i18n.service';
 import { TranslatePipe } from '../../../core/i18n/translate.pipe';
-import { HelpLinkComponent } from '../../../shared/components/help-link/help-link.component';
 import {
   DISMISSED_STATUSES,
   FINDING_DIMENSIONS,
@@ -32,6 +37,9 @@ import {
   FindingDecision,
   FindingStatus,
   ProjectFinding,
+  PROPOSABLE_STATUSES,
+  ProjectFindingQuery,
+  FindingSortKey,
   REVIEW_TYPES,
   ReviewType,
   SEVERITIES,
@@ -43,6 +51,8 @@ import { AuthService } from '../../../core/services/auth.service';
 import { ExportService, kindsByProject, systemNames } from '../../../core/services/export.service';
 import { TriageChange, TriageService } from '../../../core/services/triage.service';
 import { ApiService } from '../../../core/services/api.service';
+import { PendingCountsService } from '../../../core/services/pending-counts.service';
+import { StatusBadgeComponent } from '../../../shared/components/status-badge/status-badge.component';
 import { FindingCardComponent } from '../../../shared/components/finding-card/finding-card.component';
 import { MultiSelectOption } from '../../../shared/components/multi-select-dropdown/multi-select-dropdown.component';
 import {
@@ -51,11 +61,28 @@ import {
   TableControlsComponent,
 } from '../../../shared/components/table-controls/table-controls.component';
 import { RefreshButtonComponent } from '../../../shared/components/refresh-button/refresh-button.component';
+import { RowNavigationDirective } from '../../../shared/directives/row-navigation.directive';
 import { BulkTriageComponent } from './bulk-triage/bulk-triage.component';
 import { reloadOnReturn } from '../../../shared/utils/reload-on-return';
 import { reportSearch } from '../../../layout/global-search/search-query';
 import { PackageGroup, groupByPackage } from '../../../shared/utils/package-groups';
+import { SortHeaderComponent } from '../../../shared/components/sort-header/sort-header.component';
+import { TableSort } from '../../../shared/utils/table-sort';
 import { SeverityBadgeComponent } from '../../../shared/components/severity-badge/severity-badge.component';
+
+/** Views of the Findings page shown by this list. */
+export type FindingsListView = 'todo' | 'dependencies' | 'proposals';
+
+const DIMENSION_LABELS: Record<FindingDimension, MessageKey> = {
+  code: 'projectFindings.tabCode',
+  dependencies: 'projectFindings.tabDependencies',
+};
+
+/** What each view lists (none: the code and the dependencies, chosen by a filter). */
+const VIEW_DIMENSION: Partial<Record<FindingsListView, FindingDimension>> = {
+  todo: 'code',
+  dependencies: 'dependencies',
+};
 
 /** Findings loaded per request (the server caps it with SECREVIEW_MAX_LIST_LIMIT). */
 const PAGE_SIZE = 50;
@@ -63,22 +90,32 @@ const PAGE_SIZE = 50;
 /** Pause after the last key stroke before the search reloads the list. */
 const SEARCH_DELAY_MS = 300;
 
+/** Statuses listed at first by each view (none: every status). */
+const DEFAULT_STATUSES: Record<FindingsListView, readonly FindingStatusFilter[]> = {
+  todo: ['open'],
+  dependencies: ['open'],
+  proposals: [],
+};
+
 /**
- * Every open finding of a project (or of every project, at /findings), across all reports, worst
- * first: the list a security expert reviews and triages. Other statuses can be listed to re-check
- * past decisions.
+ * List of the Findings page: every open finding of the code of a project (or of every project), across all
+ * reports, worst first (view ``todo``), those of its dependencies (view ``dependencies``, SCA), or those with a status proposed by an agent (view
+ * ``proposals``). One compact row per finding, which unfolds its card to read and triage it.
+ * Other statuses can be listed to re-check past decisions.
  */
 @Component({
   selector: 'app-project-findings',
   imports: [
     BulkTriageComponent,
-    HelpLinkComponent,
     RouterLink,
     DatePipe,
     FindingCardComponent,
     NgTemplateOutlet,
     RefreshButtonComponent,
+    RowNavigationDirective,
     SeverityBadgeComponent,
+    SortHeaderComponent,
+    StatusBadgeComponent,
     TableControlsComponent,
     TranslatePipe,
   ],
@@ -88,12 +125,25 @@ const SEARCH_DELAY_MS = 300;
 export class ProjectFindingsComponent {
   private readonly api = inject(ApiService);
   private readonly i18n = inject(I18nService);
+  private readonly pendingCounts = inject(PendingCountsService);
+  private readonly injector = inject(Injector);
   readonly auth = inject(AuthService);
   readonly triage = inject(TriageService);
   readonly exports = inject(ExportService);
 
-  /** Route parameter :project (undefined at /findings: every project in the scope). */
+  readonly view = input.required<FindingsListView>();
+
+  /** Count and refresh button, then search and filters: placed by the page above the list. */
+  readonly headerActions = viewChild<TemplateRef<unknown>>('headerActions');
+  readonly controls = viewChild<TemplateRef<unknown>>('controls');
+
+  /** The project of the page (undefined at /findings: every project in the scope). */
   readonly project = input<string>();
+
+  /** Projects listed (empty: every project in the scope) and the filter that chooses them. */
+  readonly projects = input<readonly string[]>([]);
+  readonly projectControl = input<TableControlMultiFilter | null>(null);
+  readonly projectFilterChange = output<string[]>();
 
   readonly reviewTypeMeta = REVIEW_TYPE_META;
   readonly statusMeta = STATUS_META;
@@ -105,19 +155,22 @@ export class ProjectFindingsComponent {
   /** Selected values of each filter (none: no filter, every status for the status). */
   readonly statusFilter = linkedSignal<FindingStatusFilter[]>(() => {
     const statuses = known(this.status(), FINDING_STATUS_FILTERS);
-    return statuses.length ? statuses : ['open'];
+    return statuses.length ? statuses : [...DEFAULT_STATUSES[this.view()]];
   });
   readonly severityFilter = linkedSignal<Severity[]>(() => known(this.severity(), SEVERITIES));
   readonly reviewTypeFilter = signal<ReviewType[]>([]);
 
-  /** Only the findings with a status proposed by an agent. */
-  readonly proposedOnly = signal(false);
-
-  /** Query parameter ?dimension= (code or dependencies), and the tab shown (null: both). */
-  readonly dimension = input<string>();
-  readonly dimensionFilter = linkedSignal<FindingDimension | null>(
-    () => known(this.dimension(), FINDING_DIMENSIONS)[0] ?? null,
+  /** Query parameter ?dimension= (code or dependencies), and the ones chosen (none: both). */
+  readonly dimension = input<string | string[]>();
+  readonly dimensionFilter = linkedSignal<FindingDimension[]>(() =>
+    this.view() === 'proposals' ? known(this.dimension(), FINDING_DIMENSIONS) : [],
   );
+
+  /** Statuses proposed by the agents to list, in their view (none: every proposal). */
+  readonly proposedFilter = linkedSignal<FindingsListView, FindingStatus[]>({
+    source: this.view,
+    computation: () => [],
+  });
 
   /** Query parameter ?search= (set by the search field of the top bar). */
   readonly search = input<string>();
@@ -157,8 +210,40 @@ export class ProjectFindingsComponent {
     })),
   );
 
-  /** Filters of the list (ids findings-filter-status, -severity and -review-type). */
+  /** Code and dependencies (SCA), with their findings that match the other filters. */
+  readonly dimensionOptions = computed<MultiSelectOption[]>(() => {
+    const totals = this.dimensionTotals();
+    return FINDING_DIMENSIONS.map((dimension) => {
+      const label = this.i18n.translate(DIMENSION_LABELS[dimension]);
+      return { value: dimension, label: totals ? `${label} (${totals[dimension]})` : label };
+    });
+  });
+
+  /** Filters of the list (ids findings-filter-<key>). */
   readonly filters = computed<TableControlMultiFilter[]>(() => [
+    ...(this.projectControl() ? [this.projectControl()!] : []),
+    // The code and the dependencies have each their view
+    ...(this.view() !== 'proposals'
+      ? []
+      : [
+          {
+            key: 'proposed-status',
+            label: this.i18n.translate('projectFindings.filterProposal'),
+            allLabel: this.i18n.translate('projectFindings.allProposals'),
+            values: this.proposedFilter(),
+            options: PROPOSABLE_STATUSES.map((status) => ({
+              value: status,
+              label: this.i18n.translate(STATUS_META[status].label),
+            })),
+          },
+          {
+            key: 'dimension',
+            label: this.i18n.translate('projectFindings.filterDimension'),
+            allLabel: this.i18n.translate('projectFindings.allDimensions'),
+            values: this.dimensionFilter(),
+            options: this.dimensionOptions(),
+          },
+        ]),
     {
       key: 'status',
       label: this.i18n.translate('report.filterStatus'),
@@ -182,31 +267,50 @@ export class ProjectFindingsComponent {
     },
   ]);
 
-  /** No filter but the default one (open findings). */
+  /** No filter but the default ones of the view. */
   readonly defaultFilters = computed(
     () =>
-      this.statusFilter().length === 1 &&
-      this.statusFilter()[0] === 'open' &&
+      this.statusFilter().join() === DEFAULT_STATUSES[this.view()].join() &&
       !this.severityFilter().length &&
       !this.reviewTypeFilter().length &&
-      !this.proposedOnly() &&
-      !this.dimensionFilter() &&
+      !this.dimensionFilter().length &&
+      !this.proposedFilter().length &&
+      (!!this.project() || !this.projects().length) &&
       !this.appliedSearch(),
   );
 
-  /** First page for the current filters. */
-  readonly firstPage = rxResource({
-    params: () => ({
-      project: this.project(),
+  /** Sort of the columns, done by the server: it covers the findings not loaded yet. */
+  readonly sort = new TableSort<FindingSortKey>(
+    'findings',
+    ['severity', 'title', 'project', 'location', 'reported'],
+    'severity',
+    'desc',
+  );
+
+  /** Findings asked to the server for the current filters, from ``offset``. */
+  private query(offset: number): ProjectFindingQuery {
+    const own = VIEW_DIMENSION[this.view()];
+    const dimensions = own ? [own] : this.dimensionFilter();
+    return {
+      project: this.projects(),
       status: this.statuses(),
       severity: this.severityFilter(),
       reviewType: this.reviewTypeFilter(),
       ...this.searchQuery(),
-      proposed: this.proposedOnly(),
-      dimension: this.dimensionFilter() ?? undefined,
+      proposed: this.view() === 'proposals',
+      proposedStatus: this.proposedFilter(),
+      // Both dimensions chosen: no filter
+      dimension: dimensions.length === 1 ? dimensions[0] : undefined,
+      sortBy: this.sort.key(),
+      sortDirection: this.sort.direction(),
       limit: PAGE_SIZE,
-      offset: 0,
-    }),
+      offset,
+    };
+  }
+
+  /** First page for the current filters. */
+  readonly firstPage = rxResource({
+    params: () => this.query(0),
     stream: ({ params }) => this.api.projectFindings(params),
   });
 
@@ -226,7 +330,7 @@ export class ProjectFindingsComponent {
   readonly findings = linkedSignal<ProjectFinding[]>(() => this.firstPage.value()?.findings ?? []);
   readonly total = computed(() => this.firstPage.value()?.total ?? 0);
 
-  /** Findings of the code and of the dependencies, kept while the next page loads (tab counts). */
+  /** Findings of the code and of the dependencies, kept while the next page loads (filter counts). */
   readonly dimensionTotals = linkedSignal<
     Record<FindingDimension, number> | undefined,
     Record<FindingDimension, number> | null
@@ -235,32 +339,37 @@ export class ProjectFindingsComponent {
     computation: (totals, previous) => totals ?? previous?.value ?? null,
   });
 
-  /** Tabs of the list: every finding, the code, the dependencies (SCA). */
-  readonly dimensionTabs = computed(() => {
+  /** Findings that match the same filters in the other view (code or dependencies). */
+  readonly elsewhere = computed(() => {
+    const own = VIEW_DIMENSION[this.view()];
     const totals = this.dimensionTotals();
-    return [
-      {
-        value: null,
-        label: 'projectFindings.tabAll',
-        icon: 'bi-list-ul',
-        count: totals ? totals.code + totals.dependencies : null,
-      },
-      {
-        value: 'code',
-        label: 'projectFindings.tabCode',
-        icon: 'bi-code-slash',
-        count: totals?.code ?? null,
-      },
-      {
-        value: 'dependencies',
-        label: 'projectFindings.tabDependencies',
-        icon: 'bi-box-seam',
-        count: totals?.dependencies ?? null,
-      },
-    ] as const;
+    if (!own || !totals) {
+      return null;
+    }
+    const other: FindingsListView = own === 'code' ? 'dependencies' : 'todo';
+    const count = own === 'code' ? totals.dependencies : totals.code;
+    return count ? { view: other, count } : null;
   });
 
-  /** Type the context of the finding card template (``let-`` variables are not typed). */
+  /** The search of the link that opened the page only matches findings of the other view. */
+  readonly onlyElsewhere = computed(
+    () =>
+      !!this.search() &&
+      this.appliedSearch() === this.search()?.trim() &&
+      this.firstPage.hasValue() &&
+      this.total() === 0 &&
+      !!this.elsewhere(),
+  );
+
+  /** The filters of the list, for the link to the other view. */
+  readonly elsewhereParams = computed(() => ({
+    view: this.elsewhere()?.view,
+    search: this.appliedSearch() || undefined,
+    status: this.statusFilter(),
+    severity: this.severityFilter(),
+  }));
+
+  /** Type the context of the row template (``let-`` variables are not typed). */
   asFinding(finding: ProjectFinding): ProjectFinding {
     return finding;
   }
@@ -279,10 +388,41 @@ export class ProjectFindingsComponent {
   /** A decision (one finding or several) is being saved. */
   readonly savingAny = computed(() => this.triage.savingMany() || this.triage.saving() !== null);
 
-  /** Findings whose status changed on this page (they stay listed until the next reload). */
+  /** Findings decided on this page (they stay listed until the next reload). */
   readonly triagedCount = computed(
-    () => this.findings().filter((f) => !this.statuses().includes(statusFilterOf(f))).length,
+    () =>
+      this.findings().filter(
+        (f) =>
+          !this.statuses().includes(statusFilterOf(f)) ||
+          (this.view() === 'proposals' && !f.proposed_status),
+      ).length,
   );
+
+  /** Columns of the table (the box and the project are not always shown). */
+  readonly columns = computed(() => 5 + (this.auth.canTriage() ? 1 : 0) + (this.project() ? 0 : 1));
+
+  /**
+   * Rows unfolded at first: the findings of the code. The dependencies, many and alike, stay
+   * folded, but a row listed alone (opened by a link) is unfolded.
+   */
+  private readonly unfoldedAtFirst = computed<ReadonlySet<number | string>>(() => {
+    const entries = this.entries();
+    return new Set(
+      entries.flatMap((entry): (number | string)[] => {
+        if (entry.kind === 'package') {
+          return entries.length === 1 ? [entry.group.key] : [];
+        }
+        const { id, category } = entry.finding;
+        return entries.length === 1 || category !== 'dependency' ? [id] : [];
+      }),
+    );
+  });
+
+  /** Every row folded or unfolded by the button of the header (null: not used yet). */
+  private readonly allRows = signal<boolean | null>(null);
+
+  /** Rows the user folded or unfolded one by one: ids of findings and keys of packages. */
+  private readonly chosenRows = signal<ReadonlyMap<number | string, boolean>>(new Map());
 
   /** Ids picked for a bulk decision (cleared when the filters change or the list reloads). */
   readonly selectedIds = linkedSignal<unknown, ReadonlySet<number>>({
@@ -319,18 +459,19 @@ export class ProjectFindingsComponent {
   });
 
   onFilter({ key, values }: TableControlMultiFilterChange): void {
-    if (key === 'status') {
+    if (key === 'project') {
+      this.projectFilterChange.emit([...values]);
+    } else if (key === 'dimension') {
+      this.dimensionFilter.set(FINDING_DIMENSIONS.filter((item) => values.includes(item)));
+    } else if (key === 'proposed-status') {
+      this.proposedFilter.set(PROPOSABLE_STATUSES.filter((status) => values.includes(status)));
+    } else if (key === 'status') {
       this.statusFilter.set(FINDING_STATUS_FILTERS.filter((status) => values.includes(status)));
     } else if (key === 'severity') {
       this.severityFilter.set(SEVERITIES.filter((severity) => values.includes(severity)));
     } else if (key === 'review-type') {
       this.reviewTypeFilter.set(REVIEW_TYPES.filter((reviewType) => values.includes(reviewType)));
     }
-  }
-
-  /** List only the findings with a proposal of an agent, or every finding. */
-  toggleProposed(event: Event): void {
-    this.proposedOnly.set((event.target as HTMLInputElement).checked);
   }
 
   /** Keep the typed text and search it once typing pauses. */
@@ -344,19 +485,11 @@ export class ProjectFindingsComponent {
   async loadMore(): Promise<void> {
     this.loadingMore.set(true);
     this.loadMoreFailed.set(false);
-    const request = this.api.projectFindings({
-      project: this.project(),
-      status: this.statuses(),
-      severity: this.severityFilter(),
-      reviewType: this.reviewTypeFilter(),
-      ...this.searchQuery(),
-      proposed: this.proposedOnly(),
-      dimension: this.dimensionFilter() ?? undefined,
-      limit: PAGE_SIZE,
-      // Triaged findings left the filtered set on the server: skipping them in the offset
-      // keeps the next page from jumping over findings not yet seen
-      offset: this.findings().length - this.triagedCount(),
-    });
+    // Triaged findings left the filtered set on the server: skipping them in the offset
+    // keeps the next page from jumping over findings not yet seen
+    const request = this.api.projectFindings(
+      this.query(this.findings().length - this.triagedCount()),
+    );
     try {
       const page = await firstValueFrom(request);
       const known = new Set(this.findings().map((f) => f.id));
@@ -379,8 +512,9 @@ export class ProjectFindingsComponent {
     }
   }
 
-  /** Pick or leave a finding for a bulk decision. */
-  select(finding: Finding, picked: boolean): void {
+  /** Pick or leave a finding for a bulk decision; its row folds once picked, unfolds once left. */
+  select(finding: Finding, event: Event): void {
+    const picked = (event.target as HTMLInputElement).checked;
     this.selectedIds.update((ids) => {
       const next = new Set(ids);
       if (picked) {
@@ -390,6 +524,7 @@ export class ProjectFindingsComponent {
       }
       return next;
     });
+    this.setUnfolded(finding.id, !picked);
   }
 
   /** Findings of a group a decision applies to (a finding reported again is triaged on its latest). */
@@ -411,7 +546,7 @@ export class ProjectFindingsComponent {
     );
   }
 
-  /** Pick or leave every finding of a group for a bulk decision. */
+  /** Pick or leave every finding of a group for a bulk decision; its row folds or unfolds too. */
   selectGroup(group: PackageGroup<ProjectFinding>, event: Event): void {
     const picked = (event.target as HTMLInputElement).checked;
     this.selectedIds.update((ids) => {
@@ -425,26 +560,114 @@ export class ProjectFindingsComponent {
       }
       return next;
     });
+    this.setUnfolded(group.key, !picked);
   }
 
-  /** Keys of the package groups unfolded (folded at first). */
-  readonly expandedGroups = signal<ReadonlySet<string>>(new Set());
-
-  toggleGroup(key: string): void {
-    this.expandedGroups.update((keys) => {
-      const next = new Set(keys);
-      if (!next.delete(key)) {
-        next.add(key);
-      }
-      return next;
-    });
+  private setUnfolded(row: number | string, unfolded: boolean): void {
+    this.chosenRows.update((rows) => new Map(rows).set(row, unfolded));
   }
 
-  /** Fold or unfold a group, unless the click picked it or followed a link of its header. */
-  onGroupHeaderClick(key: string, event: MouseEvent): void {
-    if (!(event.target as HTMLElement).closest('a, button, input, label')) {
-      this.toggleGroup(key);
+  /** The finding (id) or the package (key) is unfolded. */
+  isUnfolded(row: number | string): boolean {
+    return this.chosenRows().get(row) ?? this.allRows() ?? this.unfoldedAtFirst().has(row);
+  }
+
+  toggleRow(row: number | string): void {
+    this.setUnfolded(row, !this.isUnfolded(row));
+  }
+
+  /** Every loaded finding, and every package, is unfolded. */
+  readonly allExpanded = computed(
+    () =>
+      this.findings().every((f) => this.isUnfolded(f.id)) &&
+      this.entries().every((entry) => entry.kind !== 'package' || this.isUnfolded(entry.group.key)),
+  );
+
+  /** Unfold every finding and package, or fold them all (those loaded later too). */
+  toggleAll(): void {
+    this.allRows.set(!this.allExpanded());
+    this.chosenRows.set(new Map());
+  }
+
+  /** Shown when nothing is left in the view. */
+  readonly emptyMessage = computed<MessageKey>(() =>
+    this.view() === 'proposals' ? 'projectFindings.noneProposed' : 'projectFindings.none',
+  );
+
+  /** Load the list again, and the counts of the views. */
+  refresh(): void {
+    this.firstPage.reload();
+    this.pendingCounts.changed();
+  }
+
+  /**
+   * A click on a row folds or unfolds it, unless it hits one of its controls or selects its text. Nothing
+   * is returned: Angular cancels the click (a box stays unticked) when a listener returns false.
+   */
+  onRowClick(row: number | string, event: MouseEvent): void {
+    if (this.isRowClick(event)) {
+      this.toggleRow(row);
     }
+  }
+
+  /**
+   * The right arrow, on a row, goes to the triage of its finding, unfolded first if needed: the
+   * button that raises the severity, then the status (``onTriageKey``).
+   */
+  toTriage(finding: ProjectFinding, event: Event): void {
+    if (!this.auth.canTriage() || finding.superseded_by !== null) {
+      return;
+    }
+    event.preventDefault();
+    const row = (event.target as HTMLElement).closest('tr');
+    const focus = () => triageControls(row?.nextElementSibling)[0]?.focus();
+    if (this.isUnfolded(finding.id)) {
+      focus();
+    } else {
+      this.toggleRow(finding.id);
+      afterNextRender(focus, { injector: this.injector });
+    }
+  }
+
+  /**
+   * The left and right arrows go from one triage control of a finding to the other, and back to its
+   * row. On the status, the browser would use them to change it, which saves a decision.
+   */
+  onTriageKey(event: Event, step: 1 | -1): void {
+    const details = event.currentTarget as HTMLElement;
+    const controls = triageControls(details);
+    const index = controls.indexOf(event.target as HTMLElement);
+    if (index < 0) {
+      return;
+    }
+    event.preventDefault();
+    if (index + step < 0) {
+      details.previousElementSibling?.querySelector<HTMLElement>('[data-row-link]')?.focus();
+    } else {
+      controls[index + step]?.focus();
+    }
+  }
+
+  private isRowClick(event: MouseEvent): boolean {
+    return (
+      !(event.target as HTMLElement).closest('a, button, input, label') &&
+      !window.getSelection()?.toString()
+    );
+  }
+
+  /** ":10-12", after the path of the file (nothing without a line). */
+  lines(finding: Finding): string {
+    const { line_start: start, line_end: end } = finding;
+    return start ? `:${start}${end && end !== start ? `-${end}` : ''}` : '';
+  }
+
+  /** The acceptance or false positive has expired: the finding counts as open again. */
+  isExpired(finding: Finding): boolean {
+    return (
+      finding.status === 'open' &&
+      !!finding.status_expires_at &&
+      new Date(finding.status_expires_at).getTime() <= Date.now()
+    );
   }
 
   /** Pick every loaded finding that can be triaged, or none. */
@@ -545,6 +768,13 @@ export class ProjectFindingsComponent {
     this.triageError.set(null);
     this.findings.update((all) => all.map((f) => (f.id === updated.id ? { ...f, ...updated } : f)));
   }
+}
+
+/** Controls of the triage of a finding card that can be used, in their order. */
+function triageControls(details: Element | null | undefined): HTMLElement[] {
+  return Array.from(
+    details?.querySelectorAll<HTMLElement>('[data-triage-control]:not(:disabled)') ?? [],
+  );
 }
 
 /** Known values of a query parameter given once or repeated, in their usual order. */

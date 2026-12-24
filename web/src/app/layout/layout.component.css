@@ -206,6 +206,13 @@
   backdrop-filter: saturate(180%) blur(10px);
 }
 
+/* Phone: the search field, the only one of the page, takes all the width left */
+@media (max-width: 767.98px) {
+  .topbar {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+  }
+}
+
 .content {
   max-width: 150rem;
   margin: 0 auto;

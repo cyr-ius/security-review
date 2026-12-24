@@ -78,8 +78,12 @@ politique : cette carte est grisée et inutilisée. Les prompts, `get_review_che
 
 Une politique peut demander une [revue complète du code](../usage/projects.md#revue-complete-du-code)
 de ses projets tous les tant de jours (`codebase_review_interval_days` dans les règles, de 1 à 3650 ;
-vide : non périodique), au lieu de la régler sur chaque projet. Un intervalle réglé sur la page d'un
-projet ne peut que la rendre plus stricte : le plus court s'applique.
+vide : non périodique). Pour changer ou retirer cet intervalle sur un projet,
+[surchargez sa politique](../usage/projects.md#politique-de-securite).
+
+La page d'un projet ne règle plus d'intervalle. Un intervalle réglé auparavant, ou avec
+l'[API](../advanced/access-control-api.md#revue-complete-du-code-dun-projet), ne peut que rendre la politique plus stricte :
+le plus court s'applique, jusqu'à son retrait depuis la page du projet.
 
 | Politique | Projet | Intervalle appliqué |
 |---|---|---|
@@ -88,7 +92,6 @@ projet ne peut que la rendre plus stricte : le plus court s'applique.
 | 90 jours | 180 jours | 90 jours |
 | aucune | 30 jours | 30 jours |
 
-Pour l'allonger ou la retirer sur un projet, [surchargez sa politique](../usage/projects.md#politique-de-securite).
 Une surcharge copie toutes les règles : le projet ne suit plus les changements ultérieurs de sa politique.
 
 C'est un rappel à l'agent MCP : la [gate](gate.md) n'en dépend pas. Un projet jamais relu en entier

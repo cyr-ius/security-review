@@ -1,6 +1,61 @@
+<!-- Where the finding comes from: under the title of the card, or in place of it when embedded -->
+<ng-template #meta>
+  <div class="d-flex flex-wrap gap-3 small text-body-secondary" [class.mb-2]="!embedded()">
+    <span>F{{ finding().id }}</span>
+    @if (!embedded()) {
+      @if (location(); as loc) {
+        <span
+          ><i class="bi bi-file-earmark-code" aria-hidden="true"></i> <code>{{ loc }}</code></span
+        >
+      }
+    }
+    @if (finding().rule_id) {
+      <span><i class="bi bi-tag" aria-hidden="true"></i> {{ finding().rule_id }}</span>
+    }
+    @if (finding().cwe) {
+      @if (cweUrl(); as url) {
+        <a [href]="url" target="_blank" rel="noopener noreferrer">{{ finding().cwe }}</a>
+      } @else {
+        <span>{{ finding().cwe }}</span>
+      }
+    }
+    @if (finding().owasp) {
+      <span>OWASP {{ finding().owasp }}</span>
+    }
+    <span>{{ finding().category }}</span>
+    @if (finding().superseded_by; as current) {
+      <span class="text-info-emphasis">
+        <i class="bi bi-arrow-repeat" aria-hidden="true"></i>
+        {{ 'report.supersededBy' | t: { id: current } }}
+      </span>
+    }
+    @if (expired()) {
+      <span class="text-danger-emphasis">
+        <i class="bi bi-hourglass-bottom" aria-hidden="true"></i>
+        {{
+          'report.decisionExpired'
+            | t: { date: (finding().status_expires_at | date: 'dd/MM/yyyy') ?? '' }
+        }}
+      </span>
+    } @else if (finding().status !== 'open' && finding().status_changed_at) {
+      <span>
+        {{
+          'report.statusOn'
+            | t
+              : {
+                  status: statusLabel(finding().status) | t,
+                  date: (finding().status_changed_at | date: 'dd/MM/yyyy') ?? '',
+                }
+        }}
+      </span>
+    }
+    <ng-content />
+  </div>
+</ng-template>
+
 <article
-  class="card finding mb-3"
-  [class]="'sev-' + finding().severity"
+  class="finding"
+  [class]="embedded() ? 'embedded' : 'card mb-3 sev-' + finding().severity"
   [class.target]="highlighted()"
   [id]="'finding-' + finding().id"
 >
@@ -19,11 +74,16 @@
         (change)="toggleSelected($event)"
       />
     }
-    <app-severity-badge [severity]="finding().severity" />
-    <h3 class="h6 mb-0 me-auto">{{ finding().title }}</h3>
+    @if (embedded()) {
+      <div class="me-auto"><ng-container [ngTemplateOutlet]="meta" /></div>
+    } @else {
+      <app-severity-badge [severity]="finding().severity" />
+      <h3 class="h6 mb-0 me-auto">{{ finding().title }}</h3>
+    }
     @if (triageable()) {
       <button
         type="button"
+        data-triage-control
         class="btn btn-sm btn-outline-danger"
         [disabled]="saving() || severityOpen()"
         (click)="openSeverity()"
@@ -32,13 +92,14 @@
         {{ 'report.severityRaise' | t }}
       </button>
       <select
+        data-triage-control
         class="form-select form-select-sm status-select"
         [attr.aria-label]="'report.findingStatus' | t: { id: finding().id }"
         [disabled]="saving()"
         (change)="changeStatus($event)"
       >
         @for (status of statuses(); track status) {
-          <option [value]="status" [selected]="status === finding().status">
+          <option [value]="status" [selected]="status === shownStatus()">
             {{ statusLabel(status) | t }}
           </option>
         }
@@ -48,55 +109,9 @@
     }
   </div>
   <div class="card-body">
-    <div class="d-flex flex-wrap gap-3 small text-body-secondary mb-2">
-      <span>F{{ finding().id }}</span>
-      @if (location(); as loc) {
-        <span
-          ><i class="bi bi-file-earmark-code" aria-hidden="true"></i> <code>{{ loc }}</code></span
-        >
-      }
-      @if (finding().rule_id) {
-        <span><i class="bi bi-tag" aria-hidden="true"></i> {{ finding().rule_id }}</span>
-      }
-      @if (finding().cwe) {
-        @if (cweUrl(); as url) {
-          <a [href]="url" target="_blank" rel="noopener noreferrer">{{ finding().cwe }}</a>
-        } @else {
-          <span>{{ finding().cwe }}</span>
-        }
-      }
-      @if (finding().owasp) {
-        <span>OWASP {{ finding().owasp }}</span>
-      }
-      <span>{{ finding().category }}</span>
-      @if (finding().superseded_by; as current) {
-        <span class="text-info-emphasis">
-          <i class="bi bi-arrow-repeat" aria-hidden="true"></i>
-          {{ 'report.supersededBy' | t: { id: current } }}
-        </span>
-      }
-      @if (expired()) {
-        <span class="text-warning-emphasis">
-          <i class="bi bi-hourglass-bottom" aria-hidden="true"></i>
-          {{
-            'report.decisionExpired'
-              | t: { date: (finding().status_expires_at | date: 'dd/MM/yyyy') ?? '' }
-          }}
-        </span>
-      } @else if (finding().status !== 'open' && finding().status_changed_at) {
-        <span>
-          {{
-            'report.statusOn'
-              | t
-                : {
-                    status: statusLabel(finding().status) | t,
-                    date: (finding().status_changed_at | date: 'dd/MM/yyyy') ?? '',
-                  }
-          }}
-        </span>
-      }
-      <ng-content />
-    </div>
+    @if (!embedded()) {
+      <ng-container [ngTemplateOutlet]="meta" />
+    }
     @if (finding().exports.length || sendableKinds().length) {
       <div class="d-flex flex-wrap align-items-center gap-2 small mb-2">
         @for (record of finding().exports; track record.kind) {
@@ -197,6 +212,7 @@
             'report.severityNew' | t
           }}</label>
           <select
+            #severityField
             class="form-select form-select-sm status-select"
             [id]="'severity-' + finding().id"
             [attr.aria-describedby]="'severity-help-' + finding().id"
@@ -290,6 +306,7 @@
             'report.dismissReason' | t
           }}</label>
           <textarea
+            #reasonField
             class="form-control form-control-sm"
             [id]="'reason-' + finding().id"
             rows="3"

@@ -59,6 +59,16 @@ class FindingStatusFilter(StrEnum):
     ACKNOWLEDGED = "acknowledged"
 
 
+class AcceptanceState(StrEnum):
+    """State filter of the risk acceptances: ``active`` keeps those in force (the ones that
+    expire soon included), ``expiring`` those that expire soon, ``expired`` those that count as
+    open again."""
+
+    ACTIVE = "active"
+    EXPIRING = "expiring"
+    EXPIRED = "expired"
+
+
 # Statuses that close a finding without a fix: a person decides them, with a reason and an
 # expiry date after which the finding counts as open again
 DISMISSED_STATUSES = frozenset({FindingStatus.ACCEPTED, FindingStatus.FALSE_POSITIVE})
