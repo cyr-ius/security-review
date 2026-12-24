@@ -81,10 +81,10 @@
                 <dd class="d-inline ms-2 mb-0">{{ current.next_due_at | date: 'dd/MM/yyyy' }}</dd>
               </div>
             }
-            @if (current.effective_interval_days; as days) {
-              <div>
-                <dt class="d-inline">{{ 'project.codebaseReviewApplied' | t }}</dt>
-                <dd class="d-inline ms-2 mb-0">
+            <div>
+              <dt class="d-inline">{{ 'project.codebaseReviewApplied' | t }}</dt>
+              <dd class="d-inline ms-2 mb-0">
+                @if (current.effective_interval_days; as days) {
                   {{ 'policies.codebaseReviewEvery' | t: { days } }}
                   <span class="badge text-bg-secondary ms-2">{{
                     (days === current.policy_interval_days
@@ -92,9 +92,11 @@
                       : 'project.codebaseReviewFromProject'
                     ) | t
                   }}</span>
-                </dd>
-              </div>
-            }
+                } @else {
+                  <span class="text-body-secondary">{{ 'policies.codebaseReviewNone' | t }}</span>
+                }
+              </dd>
+            </div>
             <div>
               <dt class="d-inline">{{ 'project.defaultBranch' | t }}</dt>
               <dd class="d-inline ms-2 mb-0">
@@ -137,11 +139,7 @@
           @if (message(); as text) {
             <div class="alert alert-success py-2" role="status">{{ text | t }}</div>
           }
-          <form
-            class="d-flex flex-wrap align-items-center gap-3"
-            (submit)="submit($event)"
-            novalidate
-          >
+          <div class="d-flex flex-wrap align-items-center gap-3">
             <div class="form-check mb-0">
               <input
                 id="codebase-review-requested"
@@ -154,47 +152,26 @@
                 {{ 'project.codebaseReviewRequest' | t }}
               </label>
             </div>
-            <div class="form-check mb-0">
-              <input
-                id="codebase-review-periodic"
-                class="form-check-input"
-                type="checkbox"
-                [formField]="settingsForm.periodic"
-                (change)="save()"
-              />
-              <label class="form-check-label" for="codebase-review-periodic">
-                {{ 'project.codebaseReviewPeriodic' | t }}
-              </label>
-            </div>
-            <!-- The number of days, its unit appended: the full label stays for screen readers -->
-            <div class="input-group input-group-sm interval">
-              <label class="visually-hidden" for="codebase-review-interval">
-                {{ 'project.codebaseReviewInterval' | t }}
-              </label>
-              <input
-                id="codebase-review-interval"
-                class="form-control"
-                type="number"
-                step="1"
-                aria-describedby="codebase-review-interval-unit"
-                [formField]="settingsForm.interval"
-                (change)="save()"
-              />
-              <span id="codebase-review-interval-unit" class="input-group-text">{{
-                'project.codebaseReviewDays' | t
-              }}</span>
-            </div>
+            @if (current.interval_days; as days) {
+              <button
+                type="button"
+                class="btn btn-link btn-sm p-0"
+                [disabled]="saving()"
+                (click)="removeInterval()"
+              >
+                <i class="bi bi-x-circle" aria-hidden="true"></i>
+                {{ 'project.codebaseReviewRemoveInterval' | t: { days } }}
+              </button>
+            }
             @if (saving()) {
               <span
                 class="spinner-border spinner-border-sm text-secondary"
                 aria-hidden="true"
               ></span>
             }
-          </form>
+          </div>
 
-          @if (current.policy_interval_days; as days) {
-            <div class="form-text">{{ 'project.codebaseReviewPolicyHelp' | t: { days } }}</div>
-          }
+          <div class="form-text">{{ 'project.codebaseReviewPolicyHelp' | t }}</div>
 
           <form
             class="d-flex flex-wrap align-items-center gap-2 mt-3"

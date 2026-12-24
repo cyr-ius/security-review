@@ -128,21 +128,21 @@ needed.
 
 ## Full codebase review
 
-On the page of a project, the **Full codebase review** card asks the MCP agent to review the
-whole repository, not only a diff:
+On the page of a project, the **Full codebase review** card shows the latest full review of the
+repository, the next one and the applied interval. **Ask for a one-off full review** asks the MCP
+agent to review the whole repository, not only a diff, for instance after an incident or a new rule.
 
-- **Ask for a one-off full review**: once, for instance after an incident or a new rule;
-- **Periodic request**, number of **days**: again when the latest full review is older
-  than the interval (at once when there is none).
-
-The [security policy](../review/policies.md#periodic-full-codebase-review) of the project can set an
-interval too: the shorter one applies, and the card shows it with its origin (**security policy** or
-**project**).
+The periodic review is set by the
+[security policy](../review/policies.md#periodic-full-codebase-review) of the project;
+[override the policy](#security-policy) to change it for this project alone. An interval set on the
+project itself, by an earlier version or the [API](../advanced/access-control-api.md#full-codebase-review-of-a-project),
+still applies when it is shorter: the card shows it with its origin (**security policy** or
+**project**) and a button to remove it.
 
 With `findings.triage` on the project, from a session of the web interface only: an agent never
 asks it of itself nor withdraws it. The card, above the open findings, is folded: its header shows the
 latest full review, the next periodic one and a flag while a request is pending; unfold it to see why
-a review is due and to change the settings. The **Projects** page shows a clock icon next to the project; its tooltip explains it.
+a review is due and to ask for one. The **Projects** page shows a clock icon next to the project; its tooltip explains it.
 
 At the start of its next review, `request_project` tells the agent (and so does `save_security_report`, for an agent that skipped `request_project`), which offers the developer
 the `codebase-review` prompt once its task is done, on the [default branch](#default-branch). Only a full review that went through the

@@ -41,7 +41,7 @@ export const policies = defineMessages({
     'policies.fixColumn': 'Findings to fix',
     'policies.codebaseReview': 'Full codebase review',
     'policies.codebaseReviewHelp':
-      'Asks the MCP agent for a review of the whole repository when the latest one is older than this number of days. A project can only shorten it. A reminder: the security gate does not depend on it. A project never reviewed in full is due as soon as the policy is saved.',
+      'Asks the MCP agent for a review of the whole repository when the latest one is older than this number of days. To change it for one project, override its policy. A reminder: the security gate does not depend on it. A project never reviewed in full is due as soon as the policy is saved.',
     'policies.codebaseReviewInterval': 'Days between two full codebase reviews',
     'policies.codebaseReviewNone': 'Not periodic',
     'policies.codebaseReviewEvery': 'Every {days} days',
@@ -136,7 +136,7 @@ export const policies = defineMessages({
     'policies.fixColumn': 'Findings à corriger',
     'policies.codebaseReview': 'Revue complète du code',
     'policies.codebaseReviewHelp':
-      'Demande à l’agent MCP une revue de tout le dépôt quand la dernière est plus ancienne que ce nombre de jours. Un projet peut seulement le raccourcir. C’est un rappel : la gate de sécurité n’en dépend pas. Un projet jamais relu en entier est attendu dès l’enregistrement de la politique.',
+      'Demande à l’agent MCP une revue de tout le dépôt quand la dernière est plus ancienne que ce nombre de jours. Pour le changer sur un projet, surchargez sa politique. C’est un rappel : la gate de sécurité n’en dépend pas. Un projet jamais relu en entier est attendu dès l’enregistrement de la politique.',
     'policies.codebaseReviewInterval': 'Jours entre deux revues complètes du code',
     'policies.codebaseReviewNone': 'Non périodique',
     'policies.codebaseReviewEvery': 'Tous les {days} jours',
@@ -233,7 +233,7 @@ export const policies = defineMessages({
     'policies.fixColumn': 'Hallazgos que corregir',
     'policies.codebaseReview': 'Revisión completa del código',
     'policies.codebaseReviewHelp':
-      'Pide al agente MCP una revisión de todo el repositorio cuando la última es más antigua que este número de días. Un proyecto solo puede acortarlo. Es un recordatorio: la gate de seguridad no depende de ello. Un proyecto nunca revisado por completo queda pendiente en cuanto se guarda la política.',
+      'Pide al agente MCP una revisión de todo el repositorio cuando la última es más antigua que este número de días. Para cambiarlo en un proyecto, sobrescriba su política. Es un recordatorio: la gate de seguridad no depende de ello. Un proyecto nunca revisado por completo queda pendiente en cuanto se guarda la política.',
     'policies.codebaseReviewInterval': 'Días entre dos revisiones completas del código',
     'policies.codebaseReviewNone': 'No periódica',
     'policies.codebaseReviewEvery': 'Cada {days} días',
