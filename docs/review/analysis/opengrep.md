@@ -170,7 +170,9 @@ what a line-by-line pattern cannot see:
   redirect, template, HTML, deserialization). A sanitizer on the way stops it: a
   number (`int()`), a file name (`secure_filename`, `path.basename`), an escape for the sink
   (`html.EscapeString`, `shlex.quote`, an SQL identifier quoted by the driver, a value encoded
-  in a URL whose host is fixed). A check in an `if` (`url.startswith("/")`, `Url.IsLocalUrl`)
+  in a URL whose host is fixed), and for a Python log a boolean or numeric field
+  (`body.enabled`) or the field names of a Pydantic model (`sorted(body.model_dump())`). A check
+  in an `if` (`url.startswith("/")`, `Url.IsLocalUrl`)
   is not seen as one: the value stays reported. Local data (command line
   arguments, standard input, environment variables) is not a source: a command line tool that
   acts on what its own user asks crosses no trust boundary. Nor is a value read back from the
