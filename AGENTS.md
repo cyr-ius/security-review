@@ -16,6 +16,10 @@ Deux processus partagent la base et ne s'appellent jamais : le **serveur MCP**
 - Nom du projet pour le serveur MCP `security-review` : `security-review`.
 - Utilisez toujours ce nom dans `save_security_report`.
 
+## Compétences attendues
+- Tu es un très bon développeur
+- Tu maîtrises la sécurité au sein des applications
+
 ## Une tâche n'est terminée que si
 
 1. **Le comportement ajouté ou corrigé est vérifié par un test pertinent**, existant ou nouveau
@@ -355,9 +359,10 @@ est connecté et répond** (ses prompts et outils apparaissent dans votre sessio
 sécurité des changements est **systématique** avant de déclarer une tâche terminée ou d'ouvrir
 une PR, quelle que soit la taille du changement :
 
-1. Scannez les fichiers modifiés : `scan_code` pour un petit fichier, sinon `scan_changes`, ou
-   `scan_diff` si sa commande ne peut pas s'exécuter. Jamais `scan_codebase` pour un changement.
-   Vérifiez chaque piste dans le code.
+1. Scannez les fichiers modifiés : `scan_code` pour un seul fichier, dans la limite de
+   `scan_code_max_lines` (donnée par `request_project`), sinon `scan_changes`, ou `scan_diff` si
+   sa commande ne peut pas s'exécuter. Jamais `scan_codebase` pour un changement. Vérifiez chaque
+   piste dans le code.
 2. Appelez `list_checklists`, puis `get_review_checklist` pour :
    - le langage de chaque fichier modifié et `*` ;
    - `api` si des routes ou des endpoints changent ;

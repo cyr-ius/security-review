@@ -76,8 +76,11 @@ class CodebaseReviewState(BaseModel):
     # Asked by a person and not met yet by a codebase review
     requested: bool
     requested_at: str | None
-    # Days between two codebase reviews (None: no periodic review)
+    # Days between two codebase reviews set on the project itself (None: none)
     interval_days: int | None
+    # The one set by the security policy of the project, and the shorter of both, which applies
+    policy_interval_days: int | None
+    effective_interval_days: int | None
     # Latest codebase review: a codebase-review report linked to a code scan of its group
     last_review_at: str | None
     # Date the periodic review falls due (None without an interval or without any review)

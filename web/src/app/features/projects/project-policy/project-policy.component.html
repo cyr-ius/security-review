@@ -58,7 +58,16 @@
             <dt class="col-sm-3">{{ 'policies.dependencies' | t }}</dt>
             <dd class="col-sm-9">{{ summary(rules.dependencies) }}</dd>
             <dt class="col-sm-3">{{ 'policies.blocked' | t }}</dt>
-            <dd class="col-sm-9 mb-0">{{ blocked(rules) }}</dd>
+            <dd class="col-sm-9">{{ blocked(rules) }}</dd>
+            <dt class="col-sm-3">{{ 'policies.codebaseReview' | t }}</dt>
+            <dd class="col-sm-9 mb-0">
+              {{
+                rules.codebase_review_interval_days
+                  ? ('policies.codebaseReviewEvery'
+                    | t: { days: rules.codebase_review_interval_days })
+                  : ('policies.codebaseReviewNone' | t)
+              }}
+            </dd>
           </dl>
         } @else {
           <p class="small text-body-secondary">{{ 'policies.projectNone' | t }}</p>

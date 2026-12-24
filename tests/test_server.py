@@ -87,6 +87,18 @@ async def test_security_review_prompt_embeds_code_and_checklist():
         ),
         # No language: no default checklist, the agent picks from the named ones
         ("security-review", {"language": ""}, {"API-01", "`python`"}, {"PY-01"}),
+        # auth, llm and privacy: no language selects them, the prompt tells when to fetch them
+        (
+            "security-review",
+            {"language": "python"},
+            {
+                "GEN-03",
+                "- `auth`: when the code",
+                "- `llm`: when the code",
+                "- `privacy`: when the code",
+            },
+            {"AUTH-01", "LLM-01", "PRIV-01"},
+        ),
         ("codebase-review", {"languages": "java"}, {"JV-01", "CFG-01", "CI-01"}, {"PY-01"}),
         # Only a known language labels the code fence: free text cannot break out of it
         ("security-review", {"language": "py\n```", "code": "a"}, {"```python\na\n```"}, set()),
@@ -777,6 +789,38 @@ async def test_security_review_prompt_picks_the_scan_that_fits_the_code():
     assert not any("{" in text for text in texts)
 
 
+@pytest.mark.parametrize(("max_lines", "offered"), [(2, True), (0, False)])
+async def test_scan_code_max_lines_guides_the_agent_without_refusing(
+    monkeypatch, max_lines, offered
+):
+    """The configured size reaches the agent by the instructions, the prompt and request_project;
+    a longer content is still scanned, with a reminder."""
+    monkeypatch.setattr(get_settings(), "scan_code_max_lines", max_lines)
+    monkeypatch.setattr(mcp._lowlevel_server, "instructions", None)  # restored after the test
+    server.set_instructions(get_settings())
+    services.save_report("shop-api", "Review", [])
+    async with Client(mcp) as client:
+        instructions = client.instructions or ""
+        prompt = (await client.get_prompt("security-review", {})).messages[0].content.text
+        project = json.loads(
+            text_of(await client.call_tool("request_project", {"project": "shop-api"}))
+        )
+        short, long = [
+            json.loads(
+                text_of(
+                    await client.call_tool("scan_code", {"content": code, "language": "python"})
+                )
+            )
+            for code in ("a = 1\n", "a = 1\n" * 3)
+        ]
+    choice = f"`scan_code` for a change of one file of at most {max_lines} lines"
+    assert (choice in instructions, choice in prompt) == (offered, offered)
+    assert "{scan_code}" not in instructions + prompt
+    assert project["scan_code_max_lines"] == max_lines
+    assert long["lines_scanned"] == 3 and "prefer scan_changes" in long["note"]
+    assert ("prefer scan_changes" in short["note"]) != offered
+
+
 @pytest.mark.parametrize("name", ["security-review", "codebase-review"])
 async def test_a_review_looks_for_the_variants_of_a_confirmed_issue(name):
     async with Client(mcp) as client:
@@ -1329,7 +1373,11 @@ def test_request_project_creates_or_requests_the_project(http_app, monkeypatch):
     assert not is_error, text
     assert (json.loads(text)["project"], json.loads(text)["status"]) == ("mobile-app", "created")
     _, text = carol.call("request_project", {"project": "mobile-app"})
-    assert json.loads(text) == {"project": "mobile-app", "status": "accessible"}
+    assert json.loads(text) == {
+        "project": "mobile-app",
+        "status": "accessible",
+        "scan_code_max_lines": 300,
+    }
     assert carol.call("save_security_report", {"project": "mobile-app", **review})[0] is False
 
     # A token that reads every project still creates the project, reviewed by its user
@@ -1342,7 +1390,11 @@ def test_request_project_creates_or_requests_the_project(http_app, monkeypatch):
         ("dave", ["reports.read", "reports.write"])
     ]
     _, text = dave.call("request_project", {"project": "intranet"})
-    assert json.loads(text) == {"project": "intranet", "status": "accessible"}
+    assert json.loads(text) == {
+        "project": "intranet",
+        "status": "accessible",
+        "scan_code_max_lines": 300,
+    }
     # A token that writes on every project creates it too, within the limit of the requests
     erin = McpOverHttp(
         http_app, personal_token("erin", ["projects.create", "reports.read", "reports.write"])

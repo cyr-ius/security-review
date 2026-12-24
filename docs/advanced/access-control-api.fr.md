@@ -174,11 +174,13 @@ curl -X PUT -H "Authorization: Bearer $SESSION" -H "Content-Type: application/js
 
 `GET /api/v1/projects/{project}/codebase-review` donne la [revue complète du code](../usage/projects.md#revue-complete-du-code)
 demandée à l'agent MCP sur un projet que l'appelant lit : `requested`, `requested_at`,
-`interval_days`, `last_review_at`, `next_due_at`, `due`, `reasons` (`requested`, `interval`),
+`interval_days` (réglé sur le projet), `policy_interval_days` (fixé par sa
+[politique de sécurité](../review/policies.md#revue-complete-periodique)), `effective_interval_days` (le
+plus court, qui s'applique), `last_review_at`, `next_due_at`, `due`, `reasons` (`requested`, `interval`),
 `default_branch` et `default_branch_pinned`.
 `PUT` sur la même route, avec `findings.triage` sur le projet et depuis une session de
 l'interface web uniquement, la demande (`requested`) et règle son intervalle (`interval_days`,
-de 1 à 3650, `null` sans revue périodique) ; `"requested": false` retire une demande en
+de 1 à 3650, `null` : aucun sur le projet) ; `"requested": false` retire une demande en
 attente. `GET /api/v1/projects` affiche `"codebase_review_due": true` pour un projet dont une
 revue est attendue. Chaque changement est écrit dans le journal d'audit
 (`project.codebase_review_changed`).

@@ -170,11 +170,13 @@ curl -X PUT -H "Authorization: Bearer $SESSION" -H "Content-Type: application/js
 
 `GET /api/v1/projects/{project}/codebase-review` gives the [full codebase review](../usage/projects.md#full-codebase-review)
 asked of the MCP agent on a project the caller reads: `requested`, `requested_at`,
-`interval_days`, `last_review_at`, `next_due_at`, `due`, `reasons` (`requested`, `interval`),
+`interval_days` (set on the project), `policy_interval_days` (set by its
+[security policy](../review/policies.md#periodic-full-codebase-review)), `effective_interval_days` (the
+shorter one, which applies), `last_review_at`, `next_due_at`, `due`, `reasons` (`requested`, `interval`),
 `default_branch` and `default_branch_pinned`.
 `PUT` on the same route, with `findings.triage` on the project and from a session of the web
 interface only, asks for it (`requested`) and sets its interval (`interval_days`, 1 to 3650,
-`null` for no periodic review); `"requested": false` withdraws a pending request. `GET
+`null` for none on the project); `"requested": false` withdraws a pending request. `GET
 /api/v1/projects` shows `"codebase_review_due": true` for a project with a review due. Each
 change is written to the audit log (`project.codebase_review_changed`).
 

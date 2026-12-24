@@ -39,6 +39,12 @@ export const policies = defineMessages({
     'policies.fixHelp':
       'After a review of a project of this policy, the agent fixes in the code the confirmed findings of this severity or above. Any open finding of this severity or above also fails the security gate of its projects. Replaces the setting of the projects without a policy.',
     'policies.fixColumn': 'Findings to fix',
+    'policies.codebaseReview': 'Full codebase review',
+    'policies.codebaseReviewHelp':
+      'Asks the MCP agent for a review of the whole repository when the latest one is older than this number of days. A project can only shorten it. A reminder: the security gate does not depend on it. A project never reviewed in full is due as soon as the policy is saved.',
+    'policies.codebaseReviewInterval': 'Days between two full codebase reviews',
+    'policies.codebaseReviewNone': 'Not periodic',
+    'policies.codebaseReviewEvery': 'Every {days} days',
     'policies.fallbackTitle': 'Findings to fix without a policy',
     'policies.fallbackHelp':
       'Applies only to the projects judged by no security policy: each policy sets its own findings to fix. The fix_min_severity argument of a prompt takes precedence. The setting also fails the security gate of these projects from this severity (high when none is set).',
@@ -128,6 +134,12 @@ export const policies = defineMessages({
     'policies.fixHelp':
       'Après la revue d’un projet de cette politique, l’agent corrige dans le code les findings confirmés de cette sévérité ou plus. Tout finding ouvert de cette sévérité ou plus fait aussi échouer la gate de sécurité de ses projets. Remplace le réglage des projets sans politique.',
     'policies.fixColumn': 'Findings à corriger',
+    'policies.codebaseReview': 'Revue complète du code',
+    'policies.codebaseReviewHelp':
+      'Demande à l’agent MCP une revue de tout le dépôt quand la dernière est plus ancienne que ce nombre de jours. Un projet peut seulement le raccourcir. C’est un rappel : la gate de sécurité n’en dépend pas. Un projet jamais relu en entier est attendu dès l’enregistrement de la politique.',
+    'policies.codebaseReviewInterval': 'Jours entre deux revues complètes du code',
+    'policies.codebaseReviewNone': 'Non périodique',
+    'policies.codebaseReviewEvery': 'Tous les {days} jours',
     'policies.fallbackTitle': 'Findings à corriger sans politique',
     'policies.fallbackHelp':
       'S’applique uniquement aux projets qu’aucune politique de sécurité ne juge : chaque politique fixe ses propres findings à corriger. L’argument fix_min_severity d’un prompt reste prioritaire. Le réglage fait aussi échouer la gate de sécurité de ces projets à partir de cette sévérité (haute s’il n’est pas renseigné).',
@@ -219,6 +231,12 @@ export const policies = defineMessages({
     'policies.fixHelp':
       'Tras la revisión de un proyecto de esta política, el agente corrige en el código los hallazgos confirmados de esta severidad o superior. Cualquier hallazgo abierto de esta severidad o superior también hace fallar la gate de seguridad de sus proyectos. Sustituye el ajuste de los proyectos sin política.',
     'policies.fixColumn': 'Hallazgos que corregir',
+    'policies.codebaseReview': 'Revisión completa del código',
+    'policies.codebaseReviewHelp':
+      'Pide al agente MCP una revisión de todo el repositorio cuando la última es más antigua que este número de días. Un proyecto solo puede acortarlo. Es un recordatorio: la gate de seguridad no depende de ello. Un proyecto nunca revisado por completo queda pendiente en cuanto se guarda la política.',
+    'policies.codebaseReviewInterval': 'Días entre dos revisiones completas del código',
+    'policies.codebaseReviewNone': 'No periódica',
+    'policies.codebaseReviewEvery': 'Cada {days} días',
     'policies.fallbackTitle': 'Hallazgos que corregir sin política',
     'policies.fallbackHelp':
       'Solo se aplica a los proyectos que ninguna política de seguridad evalúa: cada política fija sus propios hallazgos que corregir. El argumento fix_min_severity de un prompt tiene prioridad. El ajuste también hace fallar la gate de seguridad de estos proyectos a partir de esta severidad (alta si no se define).',

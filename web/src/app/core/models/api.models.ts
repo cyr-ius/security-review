@@ -862,8 +862,12 @@ export interface CodebaseReviewState {
   /** Asked by a person and not met yet by a codebase review. */
   requested: boolean;
   requested_at: string | null;
-  /** Days between two codebase reviews (null: no periodic review). */
+  /** Days between two codebase reviews set on the project itself (null: none). */
   interval_days: number | null;
+  /** The one set by the security policy of the project (null: none). */
+  policy_interval_days: number | null;
+  /** The shorter of both, which applies (null: no periodic review). */
+  effective_interval_days: number | null;
   /** Latest codebase review: a codebase-review report linked to a code scan of its group. */
   last_review_at: string | null;
   next_due_at: string | null;
@@ -1713,6 +1717,8 @@ export interface PolicyRules {
   blocked_rule_ids: string[];
   /** Lowest severity the agent must fix in the projects of the policy (null: no instruction). */
   fix_min_severity: Severity | null;
+  /** Most days between two full codebase reviews (1 to 3650, null: no periodic review). */
+  codebase_review_interval_days: number | null;
 }
 
 /** GET and PUT /api/v1/policies/fix-severity: the findings to fix of the projects without a

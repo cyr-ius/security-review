@@ -11,6 +11,9 @@ services:
     image: mcr.microsoft.com/devcontainers/python:3-3.14-trixie
     # Keep the container running: VS Code attaches to it
     command: sleep infinity
+    # An excess stops a process of the container instead of freezing the host (no extra swap)
+    mem_limit: 10g
+    memswap_limit: 10g
     volumes:
       - ..:/workspaces/security-review:cached
       - ${HOME}/.claude:/home/vscode/.claude:cached

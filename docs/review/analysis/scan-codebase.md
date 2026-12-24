@@ -181,9 +181,15 @@ fits:
 
 | Tool | When | What leaves the workstation | Data flow between files |
 |---|---|---|---|
-| `scan_code` | one small file | the file, copied by the model into the call | no |
-| `scan_changes` | several or large files, before a push | the changed files and the files around them, sent by `security-review-ci` | yes |
+| `scan_code` | one changed file of at most 300 lines | the file, copied by the model into the call | no |
+| `scan_changes` | several files or a larger one, before a push | the changed files and the files around them, sent by `security-review-ci` | yes |
 | `scan_diff` | `security-review-ci` cannot run (no shell, no `uvx`) | the output of `git diff`, in one call | no |
+
+The size counts the lines of the whole file, not the changed ones: the model copies the file into
+the call. Set it with [`SECREVIEW_SCAN_CODE_MAX_LINES`](../../reference/configuration.md) (`0`: the
+agent always prefers `scan_changes`, else `scan_diff`). It is guidance given to the agent:
+`scan_code` still scans a longer content, with a reminder in its answer. From two files on,
+`scan_changes` is preferred whatever their size, because it follows the data between them.
 
 **`scan_changes`** needs the same setup as `scan_codebase` (HTTP MCP server, delegation of
 `scan_code`) and returns one command to run at the root of the repository, with a single-use

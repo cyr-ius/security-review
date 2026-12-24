@@ -135,6 +135,10 @@ whole repository, not only a diff:
 - **Periodic request**, number of **days**: again when the latest full review is older
   than the interval (at once when there is none).
 
+The [security policy](../review/policies.md#periodic-full-codebase-review) of the project can set an
+interval too: the shorter one applies, and the card shows it with its origin (**security policy** or
+**project**).
+
 With `findings.triage` on the project, from a session of the web interface only: an agent never
 asks it of itself nor withdraws it. The card, above the open findings, is folded: its header shows the
 latest full review, the next periodic one and a flag while a request is pending; unfold it to see why

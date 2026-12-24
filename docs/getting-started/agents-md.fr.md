@@ -40,12 +40,16 @@ modifie.
 - Ne recopiez pas les normes ici : le serveur les fournit à jour.
 
 ## Avant de déclarer une tâche terminée
-1. Scannez les fichiers modifiés : `scan_code` pour un petit fichier, sinon `scan_changes`, ou
-   `scan_diff` si sa commande ne peut pas s'exécuter. Jamais `scan_codebase` pour un changement.
-   Vérifiez chaque piste dans le code.
+1. Scannez les fichiers modifiés : `scan_code` pour un seul fichier, dans la limite de
+   `scan_code_max_lines` (donnée par `request_project`), sinon `scan_changes`, ou `scan_diff` si
+   sa commande ne peut pas s'exécuter. Jamais `scan_codebase` pour un changement. Vérifiez chaque
+   piste dans le code.
 2. Appelez `list_checklists`, puis `get_review_checklist` pour :
    - le langage de chaque fichier modifié et `*` ;
    - `api` si des routes ou des endpoints changent ;
+   - `auth` si la connexion, les comptes, les sessions ou les rôles changent ;
+   - `llm` si du code qui appelle un modèle de langage, un agent ou un serveur MCP change ;
+   - `privacy` si du code qui traite des données personnelles change ;
    - `config` si un Dockerfile, un fichier YAML ou de configuration change ;
    - `cicd` si un pipeline CI/CD change.
 3. Si un manifeste, un lockfile ou un SBOM change, appelez `scan_dependencies` sur chacun

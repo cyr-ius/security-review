@@ -40,11 +40,15 @@ language: the agent picks the standards and the checklists from the files it cha
 - Do not copy the standards here: the server provides them up to date.
 
 ## Before saying a task is done
-1. Scan the changed files: `scan_code` for one small file, else `scan_changes`, or `scan_diff`
-   when its command cannot run. Never `scan_codebase` for a change. Check each lead in the code.
+1. Scan the changed files: `scan_code` for a single file within the `scan_code_max_lines` of
+   `request_project`, else `scan_changes`, or `scan_diff` when its command cannot run. Never
+   `scan_codebase` for a change. Check each lead in the code.
 2. Call `list_checklists`, then `get_review_checklist` for:
    - the language of each changed file and `*`;
    - `api` if routes or endpoints change;
+   - `auth` if sign-in, accounts, sessions or roles change;
+   - `llm` if code that calls a language model, an agent or an MCP server changes;
+   - `privacy` if code that handles personal data changes;
    - `config` if a Dockerfile, a YAML or configuration file changes;
    - `cicd` if a CI/CD pipeline changes.
 3. If a manifest, a lockfile or an SBOM changes, call `scan_dependencies` on each one

@@ -16,11 +16,14 @@ premier démarrage, pour ces domaines :
 
 | Domaine | Exemples de points |
 |---|---|
-| `*` | Points valables pour tous les langages : divulgation d'informations par les sorties, les journaux, les erreurs ou les réponses d'API ; secrets absents des journaux (jetons, mots de passe, URL avec identifiants) et masqués avant stockage et dans les extraits renvoyés |
+| `*` | Points valables pour tous les langages : divulgation d'informations par les sorties, les journaux, les erreurs ou les réponses d'API ; secrets absents des journaux (jetons, mots de passe, URL avec identifiants) et masqués avant stockage et dans les extraits renvoyés ; contrôles qui échouent en mode fermé ; isolation entre tenants ; traçabilité des actions sensibles |
 | `python`, `java`, `go`, `csharp`, `rust`, `php`, `ruby`, `kotlin` | Pièges du langage et des frameworks |
-| `terraform` | Exposition réseau, IAM, chiffrement du stockage, secrets dans les variables et l'état, journaux d'audit |
+| `terraform` | Exposition réseau, IAM, chiffrement du stockage, secrets dans les variables et l'état, journaux d'audit, modules et providers, provisioners, restauration, plan et apply dans le pipeline |
 | `angular`, `node` | Front-end, et backend TypeScript et JavaScript |
-| `api` | Validation des jetons OAuth/OIDC, webhooks, flux métier sensibles, désynchronisation HTTP, injection CRLF, upload de fichiers |
+| `api` | Validation des jetons OAuth/OIDC, webhooks, flux métier sensibles, désynchronisation HTTP, injection CRLF, upload de fichiers, WebSocket et server-sent events, GraphQL, gRPC, files de messages |
+| `auth` | Réinitialisation du mot de passe, changement d'e-mail, MFA et ses contournements, énumération de comptes, révocation des sessions, liaison de comptes SSO, élévation de privilèges, comptes de service |
+| `llm` | Injection de prompt directe et indirecte, sortie du modèle non contrôlée, droits excessifs des outils et des agents, serveurs MCP, cloisonnement du RAG, données envoyées au fournisseur, limites de coût, provenance des modèles |
+| `privacy` | Données personnelles : minimisation, conservation et suppression, demandes d'export et d'effacement, consentement et traceurs, partage avec des tiers, journaux et URL, données sensibles, données de test |
 | `config` | Durcissement Kubernetes, RBAC, en-têtes du proxy, WAF, connexions chiffrées vers les services (LDAPS...), instructions des assistants IA |
 | `cicd` | Secrets et injection de script dans les pipelines, isolation des runners, gates de sécurité |
 | `dependencies` | Versions vulnérables connues, intégrité des lockfiles, confusion de dépendances, code exécuté à l'installation |
@@ -49,7 +52,9 @@ le code ou le diff, par exemple dans un en-tête `+++ b/web/package-lock.json`.
 
 Les checklists `*` et `company` sont ajoutées à chaque prompt. Les autres domaines, internes compris, sont
 nommés à la fin des checklists : l'agent récupère avec `get_review_checklist` ceux qui
-s'appliquent au code qu'il relit. Sans prompt, l'agent appelle lui-même `list_checklists` puis
+s'appliquent au code qu'il relit. Pour `auth`, `llm` et `privacy`, qu'aucun langage ne sélectionne, le prompt dit
+quand les récupérer : `auth` quand le code gère la connexion, les comptes, les sessions, les rôles ou les comptes de
+service, `llm` quand il appelle un modèle de langage ou gère des agents, du RAG ou du MCP, `privacy` quand il traite des données personnelles. Sans prompt, l'agent appelle lui-même `list_checklists` puis
 `get_review_checklist` (voir [Fonctionnement d'une revue](index.md#comment-le-systeme-choisit-les-checklists)).
 Les hôtes qui lisent les skills par MCP trouvent aussi chaque checklist sous forme
 d'[Agent Skill](../reference/prompts-tools.md#agent-skills) (`skill://secreview/<domain>-checklist/SKILL.md`).

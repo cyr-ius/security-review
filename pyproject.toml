@@ -52,7 +52,9 @@ security_review = ["rules/default_rules.toml", "rules/opengrep/*/*.yaml", "favic
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["src"]
-addopts = "-n auto"
+# Not "auto": one worker per CPU (about 175 MB each) exhausts the memory of a workstation when
+# several runs overlap
+addopts = "-n 4"
 markers = ["real_password_hashing: hash passwords with the production scrypt cost"]
 
 [tool.ruff]

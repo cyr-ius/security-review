@@ -41,7 +41,8 @@ curl -X POST https://secreview.example.com/api/v1/policies \
     "blocked_categories": ["secret"],
     "blocked_cwes": ["CWE-89"],
     "blocked_rule_ids": [],
-    "fix_min_severity": "high"
+    "fix_min_severity": "high",
+    "codebase_review_interval_days": 90
   }
 }'
 ```

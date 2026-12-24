@@ -42,7 +42,8 @@ expires, as for the gate itself.
     "blocked_categories": ["secret"],
     "blocked_cwes": ["CWE-89"],
     "blocked_rule_ids": [],
-    "fix_min_severity": "high"
+    "fix_min_severity": "high",
+    "codebase_review_interval_days": 90
   }
 }
 ```
@@ -50,7 +51,7 @@ expires, as for the gate itself.
 This policy tolerates no critical or high finding in the code, at most ten medium findings, none
 older than 90 days, no critical vulnerable dependency, no high one older than 30 days, and
 blocks any secret and any SQL injection (CWE-89); after a review, the agent fixes the critical and
-high findings.
+high findings. It also asks for a full codebase review every 90 days.
 
 ## Findings to fix
 
@@ -68,6 +69,31 @@ default policy, every project has a policy: that card is greyed out and unused. 
 `get_review_checklist` and `scan_code`, which do not know the project, give the severity of the
 default policy; `request_project` gives that of the policy of the project.
 
+## Periodic full codebase review
+
+A policy can ask for a [full codebase review](../usage/projects.md#full-codebase-review) of its
+projects every so many days (`codebase_review_interval_days` in the rules, 1 to 3650; empty: not
+periodic), instead of setting it on each project. An interval set on the page of a project can only
+make it stricter: the shorter one applies.
+
+| Policy | Project | Interval applied |
+|---|---|---|
+| 90 days | not set | 90 days |
+| 90 days | 30 days | 30 days |
+| 90 days | 180 days | 90 days |
+| none | 30 days | 30 days |
+
+To lengthen or remove it for one project, [override its policy](../usage/projects.md#security-policy).
+An override copies all the rules: the project no longer follows the later changes of its policy.
+
+It is a reminder to the MCP agent: the [gate](gate.md) does not depend on it. A project never
+reviewed in full is due as soon as the policy is saved: with a default policy, that can be many
+projects at once.
+
+!!! warning "Upgrade both servers together"
+    A version that does not know this rule cannot read a policy saved by a newer one: its gate
+    then blocks. Upgrade the MCP server and the Controller server together, before saving a policy.
+
 ## Policy of a project
 
 The gate of a project applies its own policy, else the **default** policy. Without any policy,
@@ -76,7 +102,7 @@ the gate keeps its threshold `high`: a policy **replaces** that default threshol
 high findings stay open: limited neither by `max_open` nor by `max_age_days`, nor covered by its
 findings to fix. Deleting a policy sends its projects back to the default policy. A project may also have its policy
 [overridden for itself alone](../usage/projects.md#security-policy): those rules then judge its
-gate and set its findings to fix.
+gate, set its findings to fix and the interval of its full reviews.
 
 The gate and the verdict of the pipeline scans apply the policy: `security-review-ci gate`,
 `scan-codebase` and `scan-deps`, the MCP tool `check_project_gate` and the editors

@@ -41,6 +41,7 @@
               <th scope="col">{{ 'policies.dependencies' | t }}</th>
               <th scope="col">{{ 'policies.blocked' | t }}</th>
               <th scope="col">{{ 'policies.fixColumn' | t }}</th>
+              <th scope="col">{{ 'policies.codebaseReview' | t }}</th>
               <th scope="col">{{ 'policies.projects' | t }}</th>
               <th scope="col">{{ 'policies.updated' | t }}</th>
               <th scope="col" class="text-end">{{ 'common.actions' | t }}</th>
@@ -68,6 +69,14 @@
                 <td class="small">{{ summary(policy.rules.dependencies) }}</td>
                 <td class="small">{{ blockedCount(policy.rules) || '—' }}</td>
                 <td class="small">{{ fixLabel(policy.rules.fix_min_severity) }}</td>
+                <td class="small">
+                  {{
+                    policy.rules.codebase_review_interval_days
+                      ? ('policies.codebaseReviewEvery'
+                        | t: { days: policy.rules.codebase_review_interval_days })
+                      : ('policies.codebaseReviewNone' | t)
+                  }}
+                </td>
                 <td class="small" [title]="policy.projects.join(', ')">
                   {{ policy.projects.length }}
                 </td>

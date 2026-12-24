@@ -8,7 +8,9 @@ but those of the ``dependency`` category) and for the dependencies:
 - ``max_age_days``: how many days a finding of each severity may stay open (a deadline to fix
   it, counted from its first occurrence);
 
-and blocks at once any open finding of a listed category, CWE or rule.
+and blocks at once any open finding of a listed category, CWE or rule. It may also ask for a
+review of the whole repository every ``codebase_review_interval_days`` days: a reminder to the
+agent (see reports.codebase_review), which never fails the gate.
 
 The gate (services.evaluate_gate) and the verdict of a CI scan (services.scan_verdict) apply
 the policy of the project, or its rules overridden for that project alone
@@ -117,6 +119,9 @@ class PolicyRules(BaseModel):
     # Lowest severity of the findings the agent must fix after a review of a project judged by
     # this policy (None: no instruction); replaces SECREVIEW_FIX_MIN_SEVERITY for its projects
     fix_min_severity: Severity | None = None
+    # Most days between two codebase reviews (None: no periodic review asked by the policy). An
+    # interval set on a project can only shorten it (see reports.codebase_review)
+    codebase_review_interval_days: _Days | None = None
 
     @field_validator("blocked_categories")
     @classmethod
