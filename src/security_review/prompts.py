@@ -3,7 +3,8 @@
 import re
 from fnmatch import translate
 
-from .config import FIX_SEVERITIES, get_settings
+from . import app_settings
+from .config import FIX_SEVERITIES
 from .deps.dependencies import SUPPORTED_FILES
 from .rules import scanner
 from .rules.registry import ALWAYS_INCLUDED_DOMAINS, render_checklist_markdown
@@ -30,7 +31,7 @@ Do not pass `author`: the server records the user of the token as the author."""
 _COVERAGE_RULE = """\
 Pass in `checklist_results` every checklist item you walked through with its outcome (`ok`, \
 `issue`, `not_applicable`, `not_verifiable`), and in `scan_rules` the rule id of every lead \
-returned by a scan (`scan_code`, `scan_changes`, `scan_diff`...), confirmed or dismissed."""
+returned by a scan (`scan_code`, `scan_diff`...), confirmed or dismissed."""
 
 # The fingerprint of a code finding is its rule, file and title (sarif.issue_fingerprint): a
 # finding that confirms a lead with the wording of the scan is the same issue as the one the
@@ -155,10 +156,16 @@ _SCAN_DIFF_STEP = (
 _SCAN_WORKSPACE_STEP = """\
 Get quick leads with the lightest scan that fits, never `scan_codebase` (it scans the whole \
 repository): {scan_code}`scan_changes` \
-with the project and the branch when you can run shell commands, else `scan_diff` with the \
+with the project and the branch when you can run `uvx` in a shell, else `scan_diff` with the \
 output of `git diff -W <upstream or default branch>` (and `scan_code` on the new files git \
 does not track yet). `scan_changes` also follows the data from one file to another: when a \
 lead has a `data flow` line, read every file it names. In any case, read the callers of the \
+changed code and what it calls."""
+# Without security-review-ci on the workstations (app_settings.agent_scans)
+_SCAN_WORKSPACE_STEP_NO_CLIENT = """\
+Get quick leads with the lightest scan that fits: {scan_code}`scan_diff` with the output of \
+`git diff -W <upstream or default branch>` (and `scan_code` on the new files git does not track \
+yet). These scans do not follow the data from one file to another: read the callers of the \
 changed code and what it calls."""
 _CONFIG_SCAN_HINT = " (use language `config`, `yaml` or `docker` for configuration)"
 _DIFF_RE = re.compile(r"^\+\+\+ .+\n@@ -\d", re.MULTILINE)
@@ -176,12 +183,17 @@ def scan_code_choice(max_lines: int, hint: str = "") -> str:
 def _method(review_type: str, code: str, config: bool) -> str:
     """Return the review method, telling which ``review_type`` to save the report with and how to
     scan the ``code`` of the prompt (a diff, code, or none: the workspace)."""
+    ci_client, max_lines = app_settings.agent_scans()
     if _DIFF_RE.search(code):
         step = _SCAN_DIFF_STEP
+    elif code.strip():
+        step = _SCAN_CODE_STEP
+    elif ci_client:
+        step = _SCAN_WORKSPACE_STEP
     else:
-        step = _SCAN_CODE_STEP if code.strip() else _SCAN_WORKSPACE_STEP
+        step = _SCAN_WORKSPACE_STEP_NO_CLIENT
     hint = _CONFIG_SCAN_HINT if config else ""
-    choice = scan_code_choice(get_settings().scan_code_max_lines, hint)
+    choice = scan_code_choice(max_lines, hint)
     step = step.replace(
         "{scan_code}", f"{choice}; for several files or a larger one, " * bool(choice)
     )
@@ -444,31 +456,15 @@ def build_triage_prompt(report_text: str, context: str, report_language: str = "
     return "\n\n".join(s for s in sections if s)
 
 
-def build_dependency_review_prompt(
-    ecosystem: str,
-    files: str,
-    context: str,
-    report_language: str = "",
-    fix_min_severity: str = "",
-    branch: str = "",
-) -> str:
-    """Build the dependency / supply-chain review prompt."""
-    scope = ecosystem.strip() or (
-        "PyPI, npm, Maven, Go, crates.io, NuGet, Packagist, RubyGems, Pub and Hex"
-    )
-    sections = [
-        f"You are a senior application security engineer reviewing the **dependencies** ({scope}) "
-        "of a project: known vulnerabilities and supply-chain hygiene.",
-        _context_block(context, ""),
-        report_language_block(report_language),
-        fix_severity_block(fix_min_severity),
-        _branch_prompt_block(branch),
-        _PROJECT_CHECK,
-        f"""\
-## Method
-1. List the dependency files of the project (manifests and lockfiles). Prefer lockfiles: they \
-contain the exact resolved versions, including transitive dependencies.
-2. If you can run shell commands, call `scan_codebase` with the project, the supplied \
+# Link between the report of an agent and the scans of its ticket
+_REVIEW_GROUP = (
+    ", and the `review_group` of `scan_codebase` if you called it (it links your report to the "
+    "reports of the scans)"
+)
+
+# How to scan the dependency files, with security-review-ci on the workstation or without it
+_DEPS_SCAN_STEP = """\
+If you can run `uvx` in a shell, call `scan_codebase` with the project, the supplied \
 `branch`, and `scope` `deps`, and run the command it gives at the root of the repository: it \
 finds the dependency files, sends them to the Controller server exactly as they are (without you \
 reading them nor the size limit of a tool call) and saves the scan; keep the `review_group` it \
@@ -483,7 +479,39 @@ and `security-review-ci` is set up (`SECREVIEW_CONTROLLER_URL` and a personal ci
 `SECREVIEW_CI_TOKEN`), run `security-review-ci scan-deps . --project <name> --save --format json` \
 with the supplied `--branch` option and, on a clean working tree, the determined `--commit`. \
 Otherwise call the `scan_dependencies` tool for each file with its content and its file name, \
-and say that no dependency scan was saved for the diff-aware gate.
+and say that no dependency scan was saved for the diff-aware gate."""
+_DEPS_SCAN_STEP_NO_CLIENT = """\
+Call the `scan_dependencies` tool for each file with its content and its file name, and say that \
+no dependency scan was saved for the diff-aware gate. Determine `commit_sha` with \
+`git rev-parse HEAD` and pass it with the supplied branch to `save_security_report`."""
+
+
+def build_dependency_review_prompt(
+    ecosystem: str,
+    files: str,
+    context: str,
+    report_language: str = "",
+    fix_min_severity: str = "",
+    branch: str = "",
+) -> str:
+    """Build the dependency / supply-chain review prompt."""
+    scope = ecosystem.strip() or (
+        "PyPI, npm, Maven, Go, crates.io, NuGet, Packagist, RubyGems, Pub and Hex"
+    )
+    client, _ = app_settings.agent_scans()
+    sections = [
+        f"You are a senior application security engineer reviewing the **dependencies** ({scope}) "
+        "of a project: known vulnerabilities and supply-chain hygiene.",
+        _context_block(context, ""),
+        report_language_block(report_language),
+        fix_severity_block(fix_min_severity),
+        _branch_prompt_block(branch),
+        _PROJECT_CHECK,
+        f"""\
+## Method
+1. List the dependency files of the project (manifests and lockfiles). Prefer lockfiles: they \
+contain the exact resolved versions, including transitive dependencies.
+2. {_DEPS_SCAN_STEP if client else _DEPS_SCAN_STEP_NO_CLIENT}
 3. Read `vulnerability_check` first. If it is not `performed`, say clearly that vulnerable \
 versions could NOT be checked: never report "no vulnerability" in that case.
 4. Read `advisory_database`: report its age; a stale database means recent issues may be missing.
@@ -500,8 +528,8 @@ that exist on public registries (dependency confusion), abandoned or typosquatte
 
 ## Deliverable
 Reply with a short summary and the findings, then call `save_security_report` once with \
-`review_type` `dependency-review`, and the `review_group` of `scan_codebase` if you \
-called it. Pass the Git `branch` and `commit_sha` determined above (when available). \
+`review_type` `dependency-review`{_REVIEW_GROUP if client else ""}. \
+Pass the Git `branch` and `commit_sha` determined above (when available). \
 {_AUTHOR_RULE} Pass in `checklist_results` every \
 checklist item you walked through with its outcome (`ok`, `issue`, `not_applicable`, \
 `not_verifiable`). Use category `dependency`, the `advisory_id` returned by the tool (not \
@@ -520,13 +548,10 @@ manifest path as `file_path`: the finding then matches the one of a dependency s
     return "\n\n".join(s for s in sections if s)
 
 
-_CODEBASE_METHOD = f"""\
-## Method
-1. **Inventory.** List the files of the repository (respect `.gitignore`; skip generated code, \
-vendored dependencies and build output). Identify the languages, frameworks, entry points \
-(HTTP routes, CLI, message consumers, scheduled jobs) and the configuration and CI/CD files.
-2. **Leads.** If scan results are given below, start from them. Otherwise, if you can run \
-shell commands, call `scan_codebase` with the project and run the commands it gives at \
+# How to get the leads, with security-review-ci on the workstation or without it
+_CODEBASE_LEADS = """\
+If scan results are given below, start from them. Otherwise, if you can run \
+`uvx` in a shell, call `scan_codebase` with the project and run the commands it gives at \
 the root of the repository: the Controller server scans every file as it is, without you \
 reading them, and the summary lists the files and rules to verify first; keep the \
 `review_group` it returns for the report. Before running the commands, use the supplied \
@@ -541,7 +566,19 @@ personal ci token in `SECREVIEW_CI_TOKEN`), run \
 supplied \
 `--branch` and, on a clean working tree, the determined `--commit`, or ask the user \
 to run it and paste the output. As a last resort, call `scan_code` file by file on the files \
-you read. A match is a lead, not a finding: confirm each one by reading the surrounding code.
+you read. A match is a lead, not a finding: confirm each one by reading the surrounding code."""
+_CODEBASE_LEADS_NO_CLIENT = """\
+If scan results are given below, start from them. Otherwise call `scan_code` file by file on the \
+files you read, those of the next step first. A match is a lead, not a finding: confirm each one \
+by reading the surrounding code. Determine `commit_sha` with `git rev-parse HEAD` and pass it \
+with the supplied `branch` to `save_security_report`."""
+
+_CODEBASE_METHOD = f"""\
+## Method
+1. **Inventory.** List the files of the repository (respect `.gitignore`; skip generated code, \
+vendored dependencies and build output). Identify the languages, frameworks, entry points \
+(HTTP routes, CLI, message consumers, scheduled jobs) and the configuration and CI/CD files.
+2. **Leads.** {{leads}}
 3. **Prioritize.** Read first what an attacker can reach: entry points, authentication and \
 authorization, input parsing and validation, database access, file and process handling, \
 deserialization, outbound requests, cryptography and secrets, then configuration and pipelines.
@@ -565,9 +602,8 @@ reporting them, unless they ship to production.
 ## Deliverable
 1. Reply with a short summary, the findings (most severe first) and a coverage section: \
 files and areas reviewed, and those NOT reviewed.
-2. Call `save_security_report` exactly once with `review_type` `codebase-review`, and the \
-`review_group` of `scan_codebase` if you called it (it links your report to the reports \
-of the scans), and in `files_reviewed` the path of every file you actually read, relative to \
+2. Call `save_security_report` exactly once with `review_type` `codebase-review`{{review_group}}, \
+and in `files_reviewed` the path of every file you actually read, relative to \
 the root of the repository: the server then lists the files with scan leads you did not read. \
 Pass the Git `branch` and `commit_sha` determined above (when available). \
 {_AUTHOR_RULE} {_COVERAGE_RULE} {_LEAD_IDENTITY} Put the coverage in `scope` (for example \
@@ -589,6 +625,7 @@ def build_codebase_review_prompt(
     langs = _words(languages)
     checklists = _checklists([*_language_domains(languages), "api", "config", "cicd"])
     results = scan_results.strip()
+    client, _ = app_settings.agent_scans()
     scope = f" ({', '.join(langs)})" if langs else ""
     sections = [
         "You are a senior application security engineer performing a security review of a "
@@ -600,7 +637,9 @@ def build_codebase_review_prompt(
         fix_severity_block(fix_min_severity),
         _branch_prompt_block(branch),
         _PROJECT_CHECK,
-        _CODEBASE_METHOD,
+        _CODEBASE_METHOD.replace(
+            "{leads}", _CODEBASE_LEADS if client else _CODEBASE_LEADS_NO_CLIENT
+        ).replace("{review_group}", _REVIEW_GROUP if client else ""),
         checklists,
         f"## Scan results\n{fenced(results, 'json')}" if results else "",
     ]

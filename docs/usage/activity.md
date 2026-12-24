@@ -1,8 +1,8 @@
 # Activity
 
 The **Activity** page (permission `settings.manage`) shows what runs now and reloads itself every
-2 seconds while it is visible. It has three sections: the activity diagram, the delegation of the
-code scans and the scan engines, after an alert when no scan engine is online.
+2 seconds while it is visible. It has four sections: the activity diagram, the delegation of the
+code scans, the settings of the agents and the scan engines, after an alert when no scan engine is online.
 
 ![Activity diagram: agents, pipelines, MCP servers, Controller servers and scan engines](../assets/screenshots/activity-diagram.png)
 
@@ -112,6 +112,29 @@ lets `scan_codebase` ask it for a
 [scan ticket](../review/analysis/scan-codebase.md#scan-started-by-the-agent-scan_codebase).
 It is locked while `SECREVIEW_SCANCODE_DELEGATED` is set, and needs a known Controller server
 address.
+
+## Settings of the agents
+
+Three settings tell the agents how to scan and to write their reports:
+
+- **The agents can run security-review-ci on the workstations** (on by default): turn it off when
+  the workstations cannot run it. `scan_changes` and `scan_codebase` are withdrawn, and the agents
+  scan a change with `scan_code` or `scan_diff`
+  ([what changes](../review/analysis/scan-codebase.md#workstations-without-security-review-ci));
+- **Largest file scanned with scan_code (lines)** (300 by default): size of the single changed file
+  an agent scans with `scan_code`
+  ([scan of a change](../review/analysis/scan-codebase.md#scan-of-a-change-scan_changes-scan_diff));
+- **Report language** (chosen by the agent by default): language of the replies and of the saved
+  reports ([report language](../reference/prompts-tools.md#report-language)).
+
+A change applies without restart, to the next connection, prompt or tool call. An agent already
+connected keeps its instructions and its list of tools until it reconnects; a withdrawn tool then
+answers with an error that sends it to `scan_diff`. Each change of the first
+two is recorded in the [audit log](audit-metrics.md) (`agent_scans.changed`).
+
+`SECREVIEW_AGENT_CI_CLIENT_ENABLED`, `SECREVIEW_SCAN_CODE_MAX_LINES` and
+`SECREVIEW_REPORT_LANGUAGE` win over the page. Set them
+on both servers: set on the MCP server alone, they apply but the page does not show it.
 
 ## Scan engines
 

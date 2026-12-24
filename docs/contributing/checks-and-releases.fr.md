@@ -88,6 +88,11 @@ possible, une personne accepte le risque dans l'interface web, avec un motif et 
 d'expiration courte ; une fois celle-ci passée, le finding bloque le gate et aucune version
 n'est publiée. La politique est dans `SECURITY.md`.
 
+Un avis sur Security Review lui-même est publié sur GitHub une fois la version corrigée
+disponible. Le bandeau de l'interface web s'appuie dessus : renseignez la sévérité et les
+**Affected versions** sous forme de bornes séparées par des virgules (`>= 1.0.0, <= 15.5.0`), sans
+la version corrigée.
+
 Le hook `scan-deps` lance le `security-review-ci` du serveur Controller désigné par
 `SECREVIEW_CONTROLLER_URL` ([client du serveur Controller](../advanced/commit-hooks.md)), et est
 sauté tant qu'elle n'est pas définie. Avec un jeton `ci` personnel dans

@@ -783,6 +783,14 @@ export class ApiService {
     return this.http.put<AppSettings>(`${API_URL}/settings/mcp-scan-delegation`, { enabled });
   }
 
+  /** Scans the MCP server offers to the agents; a field left out is unchanged. */
+  setAgentScans(values: {
+    ci_client_enabled?: boolean;
+    scan_code_max_lines?: number;
+  }): Observable<AppSettings> {
+    return this.http.put<AppSettings>(`${API_URL}/settings/agent-scans`, values);
+  }
+
   /** A field left out is unchanged; null restores the variable, url '' connects directly. */
   setProxy(values: ProxyUpdate): Observable<AppSettings> {
     return this.http.put<AppSettings>(`${API_URL}/settings/proxy`, values);

@@ -87,6 +87,10 @@ possible, a person accepts the risk in the web interface with a reason and a sho
 once it expires, the finding blocks the gate and no version is released. The policy is in
 `SECURITY.md`.
 
+An advisory on Security Review itself is published on GitHub once the fixed version is released.
+The banner of the web interface relies on it: set the severity, and the **Affected versions** as
+bounds separated by commas (`>= 1.0.0, <= 15.5.0`), without the fixed version.
+
 The `scan-deps` hook runs the `security-review-ci` of the Controller server given by
 `SECREVIEW_CONTROLLER_URL` ([client from the Controller server](../advanced/commit-hooks.md)),
 and is skipped while it is not set. With a personal `ci` token in `SECREVIEW_CI_TOKEN`,

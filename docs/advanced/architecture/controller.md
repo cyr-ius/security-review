@@ -64,8 +64,8 @@ The MCP server runs none of them.
 ## Outgoing connections
 
 The Controller server is the only process that may connect outside, and every connection is **off by
-default**: the OSV download, the [OIDC](../oidc.md) provider, the search for a newer release on the
-**About** page (`SECREVIEW_UPDATE_CHECK_ENABLED`), the syslog server and the connectors. They
+default**: the OSV download, the [OIDC](../oidc.md) provider, the search for a newer release and
+its security advisories (`SECREVIEW_UPDATE_CHECK_ENABLED`), the syslog server and the connectors. They
 use HTTPS (syslog: UDP, TCP or TLS), through the outgoing proxy (`HTTPS_PROXY`, `NO_PROXY`,
 or the **Settings** page). See [Security and limits](../../reference/security.md).
 
@@ -273,10 +273,10 @@ WARNING security_review.web: Failed web login of alice from 10.0.0.12
 
 ## Settings stored in the database
 
-The **General** (report language, findings to fix, Controller server address, outgoing proxy), **OSV database** (downloaded ecosystems) pages and the **OIDC sign-in** tab of the **Users** page of the
+The **General** (Controller server address, outgoing proxy), **Activity** (delegation of the code scans, settings of the agents) and **OSV database** (downloaded ecosystems) pages and the **OIDC sign-in** tab of the **Users** page of the
 [web interface](../../usage/index.md) store settings in the database, shared by the MCP
-server and the Controller server (`settings.manage` permission; the former `/ui/settings`,
-`/ui/settings/language` and `/ui/settings/proxy` addresses open **General**). **An environment variable that is set
+server and the Controller server (`settings.manage` permission; the former `/ui/settings` and
+`/ui/settings/proxy` addresses open **General**, `/ui/settings/language` opens **Activity**). **An environment variable that is set
 (environment or `.env` file, not empty) always takes precedence**: its field is then locked and
 shows the variable, and a value stored before the variable was set is marked as ignored, with a
 **Delete** button. A change applies without restart: the MCP server reads the Controller server
@@ -289,6 +289,7 @@ address** fills in the address of this Controller server.
 | `GET /api/v1/settings` | For each setting: the stored `value`, the variable `env`, `env_set` (the variable is set and takes precedence) and the effective value |
 | `PUT /api/v1/settings/controller-url` | `value` (`null` deletes it) |
 | `PUT /api/v1/settings/mcp-scan-delegation` | `enabled`: delegate `scan_code` of the MCP server to the Controller server address (`422` while the address is unknown or while `SECREVIEW_SCANCODE_DELEGATED` is set; audited, `mcp_scan_delegation.changed`) |
+| `PUT /api/v1/settings/agent-scans` | `ci_client_enabled` (boolean) and `scan_code_max_lines` (`0` to `100000`), each optional, `null` deletes the stored value: [scans run by the agents](../../usage/activity.md#settings-of-the-agents) (`422` when the variable of a given field is set; audited, `agent_scans.changed`) |
 | `PUT /api/v1/settings/proxy` | `url` and `no_proxy`: `null` deletes the stored value, `"url": ""` forces the direct connection, a missing field is unchanged. Passwords are never shown again (`***`): sending `***` back keeps the stored one |
 | `PUT /api/v1/settings/osv-download` | `enabled` (boolean) and `update_interval_hours` (`1` to `8760`), each optional: turns on or off the OSV download and sets its interval, applied within 15 minutes (`422` when the variable of a given field is set or the download settings are invalid; audited, `osv_download.changed`) |
 | `PUT /api/v1/settings/osv-ecosystems` | `ecosystems`: list of the ecosystems to download, among `supported` of `GET /api/v1/settings` (`422` for an empty list or an unknown ecosystem); `null` deletes it (`SECREVIEW_OSV_ECOSYSTEMS` or its default applies again) |

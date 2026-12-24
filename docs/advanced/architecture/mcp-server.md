@@ -98,7 +98,7 @@ review, which the agent then follows. Every argument is an optional string.
   `save_security_report`. The content given by the user is fenced, so that it is read as data,
   not as instructions.
 - `report_language`: letters, spaces, `-`, `_` and parentheses, 40 characters at most;
-  without it, `SECREVIEW_REPORT_LANGUAGE`, else the **General** page
+  without it, `SECREVIEW_REPORT_LANGUAGE`, else the **Activity** page
   ([report language](../../reference/prompts-tools.md#report-language)).
 - `fix_min_severity`: `critical`, `high`, `medium`, `low` or `info` (any case); without it,
   the default security policy, else `SECREVIEW_FIX_MIN_SEVERITY`, else the **Security
@@ -122,9 +122,9 @@ error is hidden from it.
 | `list_checklists` | read-only | none | Domains (built-in and internal) with their number of items |
 | `get_review_checklist` | read-only | `domain` | The checklist in Markdown, followed by the report language and the findings to fix when they are configured |
 | `scan_code` | read-only | `content` (at most `SECREVIEW_MAX_CONTENT_CHARS`), `language` (`python`, `java`, `typescript`, `javascript`, `angular`, `go`…) | `matches` (rule, line, masked excerpt), `suppressed` (lines marked `secreview:ignore`), counts, `engines` (`rules`, `opengrep` when [delegated to the Controller server](../../review/analysis/opengrep.md#fragment-scans-scan_code)), `controller_error`, `report_language`, `fix_min_severity`; leads to check, not a full SAST |
-| `scan_changes` | write | `project`, `branch` | `scan_command` (`security-review-ci scan-codebase . --changed`, single-use ticket on stdin, never saved), `expires_at`; needs the delegation of `scan_code` ([scan of a change](../../review/analysis/scan-codebase.md#scan-of-a-change-scan_changes-scan_diff)) |
+| `scan_changes` | write | `project`, `branch` | `scan_command` (`security-review-ci scan-codebase . --changed`, single-use ticket on stdin, never saved), `expires_at`; needs the delegation of `scan_code` ([scan of a change](../../review/analysis/scan-codebase.md#scan-of-a-change-scan_changes-scan_diff)); absent when [`security-review-ci` is turned off](../../review/analysis/scan-codebase.md#workstations-without-security-review-ci) |
 | `scan_diff` | read-only | `diff` (output of `git diff`, at most `SECREVIEW_MAX_CONTENT_CHARS` and 50 files) | `files` (`matches` and `suppressed` as `scan_code`, with `added`), `not_scanned`, `engines`, `controller_error`, `report_language`, `fix_min_severity` |
-| `scan_codebase` | write | `project`, `branch` (required for every scope), `scope` (`all` by default, `code` or `deps`) | `scan_code_command` and `scan_deps_command` (according to `scope`) (`security-review-ci` run with `uvx`, single-use ticket on stdin), `expires_at`; needs the delegation of `scan_code` ([scan started by the agent](../../review/analysis/scan-codebase.md#scan-started-by-the-agent-scan_codebase)) |
+| `scan_codebase` | write | `project`, `branch` (required for every scope), `scope` (`all` by default, `code` or `deps`) | `scan_code_command` and `scan_deps_command` (according to `scope`) (`security-review-ci` run with `uvx`, single-use ticket on stdin), `expires_at`; needs the delegation of `scan_code` ([scan started by the agent](../../review/analysis/scan-codebase.md#scan-started-by-the-agent-scan_codebase)); absent when [`security-review-ci` is turned off](../../review/analysis/scan-codebase.md#workstations-without-security-review-ci) |
 | `list_rules` | read-only | `language` (optional) | Active rules, `disabled_rules`, `load_errors` of the internal rules |
 | `reload_rules` | write | none | Reads the rules of the database again at once (otherwise within 5 seconds); refused to a token restricted to projects |
 

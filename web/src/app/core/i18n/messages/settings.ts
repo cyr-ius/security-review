@@ -1,11 +1,10 @@
 import { defineMessages } from '../catalog';
 
-/** Settings screens: general (report language, findings to fix, Controller server address), outgoing proxy and OSV database. */
+/** Settings screens: general (Controller server address), report language (Activity page), findings to fix, outgoing proxy and OSV database. */
 export const settings = defineMessages({
   en: {
     'settings.generalTitle': 'General settings',
-    'settings.generalSubtitle':
-      'Language of the reports, address of the Controller server and outgoing proxy.',
+    'settings.generalSubtitle': 'Address of the Controller server and outgoing proxy.',
     'settings.osvSubtitle': 'Advisories used by the dependency analysis.',
     'settings.loadError': 'Could not load the settings.',
     'settings.languageTitle': 'Report language',
@@ -150,8 +149,7 @@ export const settings = defineMessages({
   },
   fr: {
     'settings.generalTitle': 'Paramètres généraux',
-    'settings.generalSubtitle':
-      'Langue des rapports, adresse du serveur Controller et proxy sortant.',
+    'settings.generalSubtitle': 'Adresse du serveur Controller et proxy sortant.',
     'settings.osvSubtitle': "Avis utilisés par l'analyse de dépendances.",
     'settings.loadError': 'Impossible de charger les paramètres.',
     'settings.languageTitle': 'Langue des rapports',
@@ -305,8 +303,7 @@ export const settings = defineMessages({
   },
   es: {
     'settings.generalTitle': 'Ajustes generales',
-    'settings.generalSubtitle':
-      'Idioma de los informes, dirección del servidor Controller y proxy saliente.',
+    'settings.generalSubtitle': 'Dirección del servidor Controller y proxy saliente.',
     'settings.osvSubtitle': 'Avisos usados por el análisis de dependencias.',
     'settings.loadError': 'No se pudieron cargar los ajustes.',
     'settings.languageTitle': 'Idioma de los informes',

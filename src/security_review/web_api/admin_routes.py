@@ -16,6 +16,7 @@ from .deps import AuditReader, SettingsManager, actor_of, unprocessable
 from .schemas import (
     AdvisoryOverview,
     AdvisoryUpdateStarted,
+    AgentScansUpdate,
     AppSettings,
     AuditPage,
     AuditSyslogSettings,
@@ -150,6 +151,20 @@ async def set_mcp_scan_delegation(
     except ValueError as exc:
         raise unprocessable(exc) from exc
     logger.info("scan_code delegation set to %s by %s", body.enabled, identity.client)
+    return await run_in_threadpool(app_settings.describe)
+
+
+@router.put("/settings/agent-scans")
+async def set_agent_scans(body: AgentScansUpdate, identity: SettingsManager) -> AppSettings:
+    """Choose the scans the MCP server offers to the agents: with security-review-ci on the
+    workstation or not, and the size of the file scanned with scan_code (read by the MCP server at
+    each connection, prompt and tool call; recorded in the audit log)."""
+    values = body.model_dump(exclude_unset=True)
+    try:
+        await run_in_threadpool(app_settings.set_agent_scans, values, actor_of(identity))
+    except ValueError as exc:
+        raise unprocessable(exc) from exc
+    logger.info("Agent scans set to %s by %s", values, identity.client)
     return await run_in_threadpool(app_settings.describe)
 
 

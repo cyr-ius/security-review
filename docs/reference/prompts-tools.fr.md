@@ -61,13 +61,13 @@ dépendances, utilisez `dependency-review`.
 enregistré (résumé, périmètre, titres, descriptions, recommandations), par exemple `French`,
 `fr` ou `pt-BR`. Sans cet argument, le prompt reprend
 [`SECREVIEW_REPORT_LANGUAGE`](configuration.md#serveur-mcp) quand elle est définie, sinon la
-langue choisie par un administrateur dans la page [**Général**](../usage/index.md#pages)
+langue choisie par un administrateur dans la page [**Activité**](../usage/activity.md#reglages-des-agents)
 de l'interface web ; si aucune n'est définie, l'agent choisit (en général la langue de la
 conversation).
 
 Un agent qui fait la revue **sans prompt**, avec les seuls outils (cas courant : un prompt MCP
 est une commande lancée par l'utilisateur, l'agent ne peut pas l'appeler lui-même), reçoit la
-même langue configurée (variable, sinon page **Général**) dans les résultats de
+même langue configurée (variable, sinon page **Activité**) dans les résultats de
 `get_review_checklist` (section « Report language ») et de `scan_code` (champ
 `report_language`, `null` si l'agent choisit).
 
@@ -112,9 +112,9 @@ sans son accord.
 |---|---|
 | `list_checklists` / `get_review_checklist` | Checklists par domaine : `python`, `java`, `angular`, `node`, `go`, `csharp`, `rust`, `php`, `ruby`, `kotlin`, `terraform`, `api`, `auth`, `llm`, `privacy`, `config`, `cicd`, `dependencies` et domaines internes ; un langage du scan qui n'est pas un domaine donne les checklists de ses domaines (`typescript` ou `ts` : `angular` et `node`) |
 | `scan_code` | Scan rapide par motifs ligne par ligne (pistes à vérifier, **pas** un SAST complet ; les flux de données sont suivis par OpenGrep lors d'un scan du dépôt, ou par `scan_code` quand il est [délégué au serveur Controller](../review/analysis/opengrep.md#scans-de-fragments-scan_code)). Extraits masqués, caractères invisibles affichés en `<U+XXXX>`. N'enregistre rien : la revue se termine par `save_security_report`, une seule fois pour tous les fichiers, même sans piste |
-| `scan_changes` | Donne à l'agent la commande qui scanne le changement en cours de revue : les fichiers modifiés et les plus proches autour d'eux, pour suivre les données entre fichiers ; jamais enregistré ; serveur MCP HTTP avec la délégation de `scan_code` uniquement ([scan d'un changement](../review/analysis/scan-codebase.md#scan-dun-changement-scan_changes-scan_diff)) |
+| `scan_changes` | Donne à l'agent la commande qui scanne le changement en cours de revue : les fichiers modifiés et les plus proches autour d'eux, pour suivre les données entre fichiers ; jamais enregistré ; serveur MCP HTTP avec la délégation de `scan_code` uniquement ([scan d'un changement](../review/analysis/scan-codebase.md#scan-dun-changement-scan_changes-scan_diff)) ; absent quand [`security-review-ci` est désactivé](../review/analysis/scan-codebase.md#postes-sans-security-review-ci) |
 | `scan_diff` | Scanne la sortie de `git diff` en un seul appel, quand `security-review-ci` ne peut pas s'exécuter : pistes avec les numéros de ligne des fichiers, `added` sur les lignes ajoutées ([scan d'un changement](../review/analysis/scan-codebase.md#scan-dun-changement-scan_changes-scan_diff)) |
-| `scan_codebase` | Réservé à une revue de tout le dépôt ou de toutes ses dépendances, jamais pour un changement. Donne à l'agent les commandes qui font scanner **tout le dépôt** par le serveur Controller (`security-review-ci` lancé avec `uvx`, ticket à usage unique), sans que l'agent lise les fichiers ni que le développeur crée de jeton `ci` ; `branch` est obligatoire pour tous les scopes et est ajouté aux commandes renvoyées ; `scope` `deps` ne donne que le scan des dépendances (prompt `dependency-review`) ; son `review_group` lie les rapports des scans et de la revue ; l'agent n'ajoute `--commit` que sur un arbre de travail propre, car le scan d'un arbre modifié est enregistré comme [non exact](../advanced/architecture/ci.md#snapshots-exacts) ; serveur MCP HTTP avec la délégation de `scan_code` uniquement ([scan lancé par l'agent](../review/analysis/scan-codebase.md#scan-lance-par-lagent-scan_codebase)) |
+| `scan_codebase` | Réservé à une revue de tout le dépôt ou de toutes ses dépendances, jamais pour un changement. Donne à l'agent les commandes qui font scanner **tout le dépôt** par le serveur Controller (`security-review-ci` lancé avec `uvx`, ticket à usage unique), sans que l'agent lise les fichiers ni que le développeur crée de jeton `ci` ; `branch` est obligatoire pour tous les scopes et est ajouté aux commandes renvoyées ; `scope` `deps` ne donne que le scan des dépendances (prompt `dependency-review`) ; son `review_group` lie les rapports des scans et de la revue ; l'agent n'ajoute `--commit` que sur un arbre de travail propre, car le scan d'un arbre modifié est enregistré comme [non exact](../advanced/architecture/ci.md#snapshots-exacts) ; serveur MCP HTTP avec la délégation de `scan_code` uniquement ([scan lancé par l'agent](../review/analysis/scan-codebase.md#scan-lance-par-lagent-scan_codebase)) ; absent quand [`security-review-ci` est désactivé](../review/analysis/scan-codebase.md#postes-sans-security-review-ci) |
 | `save_security_report` | **Enregistre le rapport et ses findings en base** ; renvoie aussi `codebase_review`, comme `request_project`, tant qu'une [revue complète du code](../usage/projects.md#revue-complete-du-code) reste due |
 | `get_security_report` | Relit un rapport (Markdown par défaut, ou JSON) |
 | `list_security_reports` | Liste filtrable par projet / niveau de risque / type de revue, avec pagination |

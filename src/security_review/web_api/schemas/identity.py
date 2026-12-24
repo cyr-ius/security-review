@@ -116,6 +116,13 @@ class About(BaseModel):
     health_url: str
 
 
+class SecurityUpdate(BaseModel):
+    """Urgent vulnerabilities of the running version that the latest release fixes."""
+
+    severity: Literal["critical", "high"]
+    advisory_url: str
+
+
 class UpdateStatus(BaseModel):
     """Latest release on GitHub against the running version (SECREVIEW_UPDATE_CHECK_ENABLED)."""
 
@@ -124,6 +131,8 @@ class UpdateStatus(BaseModel):
     latest: str | None
     update_available: bool
     release_url: str | None
+    # Only for settings.manage, None for the other users
+    security_update: SecurityUpdate | None
     checked_at: str | None
     # Why the latest release is unknown while enabled
     error: Literal["unreachable", "invalid"] | None

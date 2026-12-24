@@ -659,6 +659,11 @@ _TRANSITIVE_NOTE = (
 )
 
 
+# Longest version or property of a pom.xml that is expanded: a real version is far shorter
+MAX_POM_VALUE_CHARS = 256
+_POM_PROPERTY_RE = re.compile(r"\$\{([^}]+)\}")
+
+
 def parse_pom(content: str) -> Parsed:
     """Parse a Maven pom.xml file (the effective POM is not computed)."""
     root = _load_xml(content, "pom.xml")
@@ -673,16 +678,20 @@ def parse_pom(content: str) -> Parsed:
     )
     properties.setdefault("project.version", project_version)
     properties.setdefault("version", project_version)
+    # With the check of each pass in resolve, bounds the expansion: properties that refer to
+    # themselves or to each other multiply the size of the value at each pass
+    properties = {k: v for k, v in properties.items() if len(v) <= MAX_POM_VALUE_CHARS}
 
     def resolve(value: str) -> str:
+        """Expand the properties of a version, or return "" (unresolved) when it is too long."""
         for _ in range(5):
-            replaced = re.sub(
-                r"\$\{([^}]+)\}", lambda m: properties.get(m.group(1), m.group(0)), value
-            )
+            if len(value) > MAX_POM_VALUE_CHARS:
+                return ""
+            replaced = _POM_PROPERTY_RE.sub(lambda m: properties.get(m.group(1), m.group(0)), value)
             if replaced == value:
                 break
             value = replaced
-        return value
+        return value if len(value) <= MAX_POM_VALUE_CHARS else ""
 
     if parent is not None and _text(parent, "artifactId"):
         name = f"{_text(parent, 'groupId')}:{_text(parent, 'artifactId')}"

@@ -57,6 +57,7 @@ export const audit = defineMessages({
     'audit.action.mcp_scan_delegation.changed':
       'scan_code delegation to the Controller server changed',
     'audit.action.scan_engine_fallback.changed': 'Scan engine fallback changed',
+    'audit.action.agent_scans.changed': 'Scans of the agents changed',
     'audit.action.osv_download.changed': 'OSV download changed',
     'audit.action.osv_ecosystems.changed': 'OSV ecosystems changed',
     'audit.action.finding.exported': 'Finding sent through a connector',
@@ -156,6 +157,7 @@ export const audit = defineMessages({
     'audit.action.mcp_scan_delegation.changed':
       'Délégation de scan_code au serveur Controller modifiée',
     'audit.action.scan_engine_fallback.changed': 'Repli des moteurs de scan modifié',
+    'audit.action.agent_scans.changed': 'Scans des agents modifiés',
     'audit.action.osv_download.changed': 'Téléchargement OSV modifié',
     'audit.action.osv_ecosystems.changed': 'Écosystèmes OSV modifiés',
     'audit.action.finding.exported': 'Finding envoyé par un connecteur',
@@ -255,6 +257,7 @@ export const audit = defineMessages({
     'audit.action.mcp_scan_delegation.changed':
       'Delegación de scan_code en el servidor Controller modificada',
     'audit.action.scan_engine_fallback.changed': 'Respaldo de los motores de escaneo modificado',
+    'audit.action.agent_scans.changed': 'Escaneos de los agentes modificados',
     'audit.action.osv_download.changed': 'Descarga OSV modificada',
     'audit.action.osv_ecosystems.changed': 'Ecosistemas OSV modificados',
     'audit.action.finding.exported': 'Hallazgo enviado por un conector',

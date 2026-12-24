@@ -2,6 +2,7 @@
 
 import json
 import re
+import tracemalloc
 
 import pytest
 
@@ -466,6 +467,35 @@ def test_pom_with_doctype_is_refused():
     bomb = '<!DOCTYPE foo [<!ENTITY a "aaaa">]><project><version>&a;</version></project>'
     with pytest.raises(ValueError, match="DOCTYPE"):
         parse_dependency_file(bomb, "pom.xml")
+
+
+@pytest.mark.parametrize(
+    ("properties", "version"),
+    [
+        ({"a": "${a}" * 20}, "${a}"),  # refers to itself
+        ({"a": "${b}" * 60, "b": "${c}" * 60, "c": "1" * 1000}, "${a}"),  # no cycle
+        ({"a": "1" * 5000}, "${a}" * 1000),  # a single pass is enough
+        ({}, "1" * 5000),  # refused before the regex, quadratic on unclosed "${"
+    ],
+    ids=["cycle", "chain", "single-pass", "too-long"],
+)
+def test_pom_property_expansion_is_bounded(properties, version):
+    """A pom.xml of a few hundred bytes exhausted the memory (GHSA-73p4-chxv-qv97)."""
+    block = "".join(f"<{name}>{value}</{name}>" for name, value in properties.items())
+    pom = (
+        f"<project><properties>{block}</properties><dependencies><dependency><groupId>g</groupId>"
+        f"<artifactId>x</artifactId><version>{version}</version></dependency></dependencies>"
+        "</project>"
+    )
+    tracemalloc.start()
+    try:
+        parsed = parse_dependency_file(pom, "pom.xml")
+        peak = tracemalloc.get_traced_memory()[1]
+    finally:
+        tracemalloc.stop()
+    assert peak < 1_000_000
+    assert versions(parsed) == {"g:x": None}  # unresolved, never a truncated version
+    assert rules(parsed) == {"DEP-009"}
 
 
 def test_gradle():

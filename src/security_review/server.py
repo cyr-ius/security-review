@@ -12,6 +12,7 @@ from collections.abc import Callable, Mapping
 from datetime import UTC, date, datetime
 from typing import Annotated, Any, Literal
 
+import anyio.to_thread
 from mcp.server.elicitation import AcceptedElicitation, ElicitationResult
 from mcp.server.mcpserver import Context, MCPServer
 from mcp.server.mcpserver.exceptions import ResourceError, ResourceNotFoundError, ToolError
@@ -76,7 +77,8 @@ from .storage.project_names import ProjectName
 logger = logging.getLogger("security_review")
 
 # Some hosts cut the instructions after 4096 characters (Claude Code): keep them below 4000, the
-# most important rules first (checked by a test). {scan_code} is filled by server_instructions
+# most important rules first (checked by a test). server_instructions fills {scan_code} and the
+# scans of _CLIENT_SCANS or _NO_CLIENT_SCANS
 INSTRUCTIONS = """\
 Security code-review server. Three moments, three depths:
 - While coding (required, even when nobody asks): when you change code, configuration or \
@@ -86,19 +88,17 @@ dependencies, review the change before you say the task is done. Call `request_p
 `cicd` when routes, configuration files or pipelines change, `auth` for sign-in, accounts or \
 roles, `llm` for code that calls a model or serves tools to one, `privacy` for personal data), \
 `scan_dependencies` on each changed manifest or lockfile, then `save_security_report`. To scan: \
-{scan_code}`scan_changes` when you can run shell commands, else \
-`scan_diff` with the output of `git diff`. Never call `scan_codebase` to review a change.
-- Before a push (yours, or one you prepare for the developer): call `scan_changes` (else \
-`scan_diff`), then review in depth the whole diff to push, all commits together \
+{scan_code}{scan_change}
+- Before a push (yours, or one you prepare for the developer): call {scan_push}, then \
+review in depth the whole diff to push, all commits together \
 (`git diff @{upstream}...HEAD`, or against the default branch): data flows across files, \
 callers of the changed code, authorization, each checklist item. Save the report on the commit \
 to push. Skip it only when a saved report already covers this whole diff in depth on this commit.
 - Whole repository, only when the developer asks for it or `request_project` returns \
-`codebase_review`: prompt `codebase-review`, with `scan_codebase` when you can run shell \
-commands (`scope` `deps` to review all the dependencies).
+`codebase_review`: prompt `codebase-review`{scan_all}.
 
 Rules:
-- Every review, so every use of `scan_code`, `scan_changes` or `scan_diff`, ends with \
+- Every review, so every use of {scans}, ends with \
 `save_security_report`: once per review (not per file), with the branch and the commit, even \
 when nothing was found. It is done only once a report id is returned: give it to the user. If \
 it cannot be done (server or tool error), say so: never claim it was. AGENTS.md can add steps \
@@ -129,11 +129,35 @@ fails, correct the rule and propose it again.
 """
 
 
-def server_instructions(scan_code_max_lines: int) -> str:
+# Tools that make the agent run security-review-ci on the workstation
+CI_CLIENT_TOOLS = ("scan_changes", "scan_codebase")
+
+# Scans named in the instructions, with security-review-ci on the workstations or without it
+_CLIENT_SCANS = {
+    "{scan_change}": "`scan_changes` when you can run `uvx` in a shell, else `scan_diff` with the "
+    "output of `git diff`. Never call `scan_codebase` to review a change.",
+    "{scan_push}": "`scan_changes` (else `scan_diff`)",
+    "{scan_all}": ", with `scan_codebase` when you can run `uvx` in a shell (`scope` `deps` to "
+    "review all the dependencies)",
+    "{scans}": "`scan_code`, `scan_changes` or `scan_diff`",
+}
+_NO_CLIENT_SCANS = {
+    "{scan_change}": "`scan_diff` with the output of `git diff`.",
+    "{scan_push}": "`scan_diff`",
+    "{scan_all}": " (`dependency-review` to review all the dependencies)",
+    "{scans}": "`scan_code` or `scan_diff`",
+}
+
+
+def server_instructions(scan_code_max_lines: int, ci_client: bool = True) -> str:
     """Instructions of the server, with the size of the file to scan with scan_code
-    (SECREVIEW_SCAN_CODE_MAX_LINES; 0: scan_code is not offered first)."""
+    (SECREVIEW_SCAN_CODE_MAX_LINES; 0: scan_code is not offered first) and the scans the agent
+    can run (``ci_client``), see app_settings.agent_scans."""
     step = prompts.scan_code_choice(scan_code_max_lines)
-    return INSTRUCTIONS.replace("{scan_code}", f"{step}; else " if step else "")
+    text = INSTRUCTIONS.replace("{scan_code}", f"{step}; else " if step else "")
+    for name, scans in (_CLIENT_SCANS if ci_client else _NO_CLIENT_SCANS).items():
+        text = text.replace(name, scans)
+    return text
 
 
 ENROLLMENT_INSTRUCTIONS = """\
@@ -164,7 +188,7 @@ def enrollment_instructions(web_url: str | None, personal_tokens: bool = True) -
 mcp = MCPServer(
     "security-review",
     title="Security Review",
-    # Those of the default settings: set_instructions gives the configured ones at startup
+    # Those of the default settings: _offer_agent_scans gives the configured ones
     instructions=server_instructions(Settings.model_fields["scan_code_max_lines"].default),
     version=__version__,
     # The standards and checklists as Agent Skills, for the hosts that read skills (SEP-2640)
@@ -180,10 +204,22 @@ enrollment_mcp = MCPServer(
 )
 
 
-def set_instructions(settings: Settings) -> None:
-    """Apply the settings to the instructions of the server, before it runs (they are not read
-    when the module is imported). Low-level server: see set_enrollment_web_url."""
-    mcp._lowlevel_server.instructions = server_instructions(settings.scan_code_max_lines)
+async def _offer_agent_scans(ctx: Any, call_next: Callable[[Any], Any]) -> Any:
+    """Middleware of every inbound message: give the instructions and the list of tools the scans
+    the agents may run (app_settings.agent_scans), read at each request so that a change in the
+    web interface needs no restart. Only the answer of the request changes, never the server."""
+    result = await call_next(ctx)
+    if ctx.method not in ("initialize", "server/discover", "tools/list"):
+        return result
+    ci_client, max_lines = await anyio.to_thread.run_sync(app_settings.agent_scans)
+    if ctx.method != "tools/list":
+        return {**result, "instructions": server_instructions(max_lines, ci_client)}
+    if ci_client:
+        return result
+    return {**result, "tools": [t for t in result["tools"] if t["name"] not in CI_CLIENT_TOOLS]}
+
+
+mcp.middleware.append(_offer_agent_scans)
 
 
 def set_enrollment_web_url(web_url: str | None, personal_tokens: bool = True) -> None:
@@ -688,7 +724,7 @@ def _scan_fragment(
 
 _SCAN_CODE_TOO_LONG = (
     " This content is above the {max_lines} lines recommended for scan_code: do not scan it "
-    "again, but for the other files prefer scan_changes, else scan_diff, when they can run."
+    "again, but for the other files prefer {scans}."
 )
 
 
@@ -706,9 +742,9 @@ def scan_code(
     The scan is a first pass: every match must be confirmed by reading the code, and an
     empty result does not mean the code is safe. Excerpts have their secrets masked.
     Use it for a change of one small file (`scan_code_max_lines` of request_project): the whole
-    file is copied into the call. For several files or a larger one, call scan_changes, else
-    scan_diff. Nothing is saved by the scan: once every file of the review is scanned,
-    save_security_report is required, once, even without any match.
+    file is copied into the call. For several files or a larger one, call scan_changes
+    when the server has it, else scan_diff. Nothing is saved by the scan: once every file of the
+    review is scanned, save_security_report is required, once, even without any match.
     `engines` tells which engines ran (the OpenGrep rules when the Controller server scans).
     """
     limit = get_settings().max_content_chars
@@ -717,7 +753,7 @@ def scan_code(
     language = scanner.normalize_language(language)
     result, controller_error = _scan_fragment(ctx, content, language)
     lines = len(content.splitlines())
-    max_lines = get_settings().scan_code_max_lines
+    ci_client, max_lines = app_settings.agent_scans()
     return {
         "language": language,
         "lines_scanned": lines,
@@ -739,7 +775,16 @@ def scan_code(
             "This scan is not saved: end the review with save_security_report (once for all "
             "the files, even when nothing was found)."
             # The content is already sent: a reminder for the next files, never a refusal
-            + (_SCAN_CODE_TOO_LONG.format(max_lines=max_lines) if lines > max_lines else "")
+            + (
+                _SCAN_CODE_TOO_LONG.format(
+                    max_lines=max_lines,
+                    scans="scan_changes, else scan_diff, when they can run"
+                    if ci_client
+                    else "scan_diff",
+                )
+                if lines > max_lines
+                else ""
+            )
         ),
     }
 
@@ -758,8 +803,8 @@ def scan_diff(
 ) -> dict:
     """Quick pattern scan of a whole change in one call, from the output of git diff.
 
-    Use it when `security-review-ci` cannot run (see scan_changes), rather than a copy of each
-    changed file in scan_code. Untracked files are not in a git diff: call scan_code on them. A
+    Use it when the server has no scan_changes or its command cannot run, rather than a copy of
+    each changed file in scan_code. Untracked files are not in a git diff: call scan_code on them. A
     data flow from one file to another is not followed. The leads must be confirmed by reading
     the code; `added` tells whether one is on a line the change adds. Nothing is saved: once the
     change is reviewed, save_security_report is required, once, even without any match.
@@ -1394,9 +1439,13 @@ def scan_dependencies(
     """
     limit = get_settings().max_dependency_chars
     if len(content) > limit:
+        advice = (
+            "run `security-review-ci scan-deps <file> --project <name>` instead"
+            if app_settings.agent_scans()[0]
+            else "say in the report that its dependencies were not checked"
+        )
         raise ValueError(
-            f"File too large for a tool call ({len(content)} chars, limit {limit}): run "
-            "`security-review-ci scan-deps <file> --project <name>` instead"
+            f"File too large for a tool call ({len(content)} chars, limit {limit}): {advice}"
         )
     return depscan.scan_dependencies(content, filename)
 
@@ -1543,7 +1592,10 @@ def _with_findings_to_fix(result: dict) -> dict:
 
 def _with_codebase_review(result: dict) -> dict:
     """Add ``codebase_review`` to the result of request_project when a review of the whole
-    repository of a project the token reaches is due (see reports.codebase_review)."""
+    repository of a project the token reaches is due (see reports.codebase_review). Never
+    without scan_codebase: only its scan meets the request, the reminder would not stop."""
+    if not app_settings.agent_scans()[0]:
+        return result
     with session_scope() as session:
         due = codebase_reviews.project_state(session, result["project"])
     if due is None or not due["due"]:
@@ -1582,7 +1634,7 @@ def request_project(
     for a review of the whole repository, or the periodic one is due: reminders for the agent to
     offer the developer, never a condition of the current review. ``scan_code_max_lines`` is the
     size of the single changed file to scan with scan_code; above, or with several files, use
-    scan_changes, else scan_diff (0: always). ``default_branch`` is
+    scan_changes when the server has it, else scan_diff (0: always). ``default_branch`` is
     recorded on a project the token reaches, unless a person pinned another one.
     """
     branch = codebase_reviews.clean_default_branch(default_branch) if default_branch else None
@@ -1596,7 +1648,7 @@ def request_project(
         file to scan with scan_code and the reminders."""
         if branch is not None:
             access_control.report_default_branch(result["project"], branch, actor)
-        max_lines = get_settings().scan_code_max_lines
+        _, max_lines = app_settings.agent_scans()
         return _with_reminders(result | {"scan_code_max_lines": max_lines})
 
     if allowed is None:
@@ -1663,6 +1715,12 @@ def _scan_ticket(
             unsafe in a shell, or the Controller server gives no ticket.
     """
     settings = get_settings()
+    if not app_settings.agent_scans()[0]:
+        # An agent connected before the change still has the tool
+        raise ValueError(
+            "The administrators turned off security-review-ci on the workstations: scan the change "
+            "with scan_code or scan_diff instead"
+        )
     allowed = _caller_write_projects(ctx)
     if allowed is not None and project not in allowed:
         raise ValueError(
@@ -2065,7 +2123,6 @@ def _run_stdio(parser: argparse.ArgumentParser, settings: Settings) -> None:
         parser.error(str(exc))
     registry.reload()
     register_local_tools()
-    set_instructions(settings)
     mcp.run("stdio")
 
 
@@ -2103,7 +2160,6 @@ def serve(argv: list[str]) -> None:
     except SchemaError as exc:
         parser.error(str(exc))
     registry.reload()
-    set_instructions(settings)
 
     try:
         # Bearer tokens live in the database (hashes only)

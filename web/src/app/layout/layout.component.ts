@@ -227,6 +227,26 @@ export class LayoutComponent {
     stream: () => this.api.scanEngines(),
   });
 
+  /** Latest release, read once: a banner asks the administrators (settings.manage) to update
+   * when it fixes a critical or high vulnerability of this version. */
+  private readonly update = rxResource({
+    params: () => (this.auth.can('settings.manage') ? true : undefined),
+    stream: () => this.api.aboutUpdate(),
+  });
+
+  /** Update that fixes an urgent vulnerability, null when there is none. */
+  readonly securityUpdate = computed(() => {
+    const status = this.update.hasValue() ? this.update.value() : null;
+    return status?.security_update && status.latest && status.release_url
+      ? {
+          ...status.security_update,
+          version: status.latest,
+          current: status.current,
+          releaseUrl: status.release_url,
+        }
+      : null;
+  });
+
   /** Warning shown next to an entry of the sidebar: the code scans are refused (``refuse``) or
    * run by the Controller server (``local``) because no scan engine is active. */
   alert(item: NavItem): 'refuse' | 'local' | null {

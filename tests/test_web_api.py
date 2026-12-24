@@ -293,6 +293,7 @@ def test_about_update_is_disabled_by_default(secured, web_sessions, monkeypatch)
         "latest": None,
         "update_available": False,
         "release_url": None,
+        "security_update": None,
         "checked_at": None,
         "error": None,
     }
@@ -310,12 +311,17 @@ def test_about_update_reports_a_newer_release_through_the_proxy(secured, web_ses
         return "99.0.0", update_check.RELEASES_PAGE + "tag/v99.0.0"
 
     monkeypatch.setattr(update_check, "fetch_latest", fake_fetch)
+    urgent = {"severity": "high", "advisory_url": update_check.ADVISORIES_PAGE}
+    monkeypatch.setattr(update_check, "fetch_security_update", lambda settings, latest: urgent)
 
     status = secured.get("/api/v1/about/update", headers=auth("reader")).json()
+    as_manager = secured.get("/api/v1/about/update", headers=auth("admin")).json()
     update_check.clear_cache()
 
     assert (status["latest"], status["update_available"]) == ("99.0.0", True)
     assert status["release_url"].endswith("/tag/v99.0.0")
+    # Only the administrators learn that this server is vulnerable
+    assert (status["security_update"], as_manager["security_update"]) == (None, urgent)
     assert used == ["http://proxy.internal:3128"]  # the proxy set in the web interface
 
 
@@ -2027,6 +2033,7 @@ def test_project_triager_only_changes_findings_of_its_project(secured, reports):
         ("put", "/api/v1/settings/report-language"),
         ("put", "/api/v1/settings/controller-url"),
         ("put", "/api/v1/settings/mcp-scan-delegation"),
+        ("put", "/api/v1/settings/agent-scans"),
         ("put", "/api/v1/settings/proxy"),
         ("get", "/api/v1/settings/audit-syslog"),
         ("put", "/api/v1/settings/audit-syslog"),
@@ -2080,6 +2087,22 @@ def test_admin_sets_the_fix_severity(client, monkeypatch):
         "env_set": True,
         "effective": "critical",
     }
+
+
+def test_admin_chooses_the_scans_of_the_agents(client):
+    url = "/api/v1/settings/agent-scans"
+    client.put(url, json={"scan_code_max_lines": 50})
+    scans = client.put(url, json={"ci_client_enabled": False}).json()["agent_scans"]
+
+    assert scans["ci_client_enabled"] == {
+        "value": False,
+        "env": True,
+        "env_set": False,
+        "effective": False,
+    }
+    # The field left out is unchanged
+    assert scans["scan_code_max_lines"]["effective"] == 50
+    assert client.put(url, json={"scan_code_max_lines": -1}).status_code == 422
 
 
 def test_admin_sets_the_controller_url(client):

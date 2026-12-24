@@ -252,6 +252,37 @@
       </div>
     </header>
 
+    @if (securityUpdate(); as fix) {
+      <div
+        class="alert alert-warning rounded-0 border-0 border-bottom mb-0 d-flex flex-wrap align-items-center gap-2 px-3 px-lg-4"
+        role="alert"
+      >
+        <i class="bi bi-shield-exclamation" aria-hidden="true"></i>
+        <span>
+          {{
+            (fix.severity === 'critical'
+              ? 'layout.securityUpdateCritical'
+              : 'layout.securityUpdateHigh'
+            ) | t: { version: fix.version, current: fix.current }
+          }}
+        </span>
+        <a
+          class="alert-link text-nowrap"
+          [href]="fix.releaseUrl"
+          target="_blank"
+          rel="noopener noreferrer"
+          >{{ 'layout.securityUpdateRelease' | t: { version: fix.version } }}</a
+        >
+        <a
+          class="alert-link text-nowrap"
+          [href]="fix.advisory_url"
+          target="_blank"
+          rel="noopener noreferrer"
+          >{{ 'layout.securityUpdateAdvisory' | t }}</a
+        >
+      </div>
+    }
+
     @if (controllerUrl.missing()) {
       <div
         class="alert alert-warning rounded-0 border-0 border-bottom mb-0 d-flex flex-wrap align-items-center gap-2 px-3 px-lg-4"

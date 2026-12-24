@@ -186,7 +186,8 @@ fits:
 | `scan_diff` | `security-review-ci` cannot run (no shell, no `uvx`) | the output of `git diff`, in one call | no |
 
 The size counts the lines of the whole file, not the changed ones: the model copies the file into
-the call. Set it with [`SECREVIEW_SCAN_CODE_MAX_LINES`](../../reference/configuration.md) (`0`: the
+the call. Set it on the [**Activity**](../../usage/activity.md#settings-of-the-agents) page or with
+[`SECREVIEW_SCAN_CODE_MAX_LINES`](../../reference/configuration.md) (`0`: the
 agent always prefers `scan_changes`, else `scan_diff`). It is guidance given to the agent:
 `scan_code` still scans a longer content, with a reminder in its answer. From two files on,
 `scan_changes` is preferred whatever their size, because it follows the data between them.
@@ -218,6 +219,29 @@ rebuilds the new lines of each file, scans them like a fragment, and gives the l
 file; `added` tells whether a lead is on a line the change adds. It works in every mode, local
 (stdio) included, on at most 50 files and `SECREVIEW_MAX_CONTENT_CHARS` characters. New files not
 yet added to git are not in the diff: the agent calls `scan_code` on them.
+
+### Workstations without `security-review-ci`
+
+`scan_changes` and `scan_codebase` need `uvx` on the workstation. When it cannot run, the agent
+falls back to `scan_diff` by itself. If no workstation can run it (no `uv`, a policy that forbids
+downloaded packages, a Controller server out of reach), turn off **The agents can run
+security-review-ci on the workstations** on the
+[**Activity**](../../usage/activity.md#settings-of-the-agents) page, or set
+`SECREVIEW_AGENT_CI_CLIENT_ENABLED=false`:
+
+- both tools are withdrawn, and the instructions and the prompts no longer send the agent to them;
+- a change is scanned with `scan_code` (one small file) or `scan_diff`, which only needs `git`: the
+  data is no longer followed from one file to another by the scan;
+- `codebase-review` scans the files it reads with `scan_code`, and `dependency-review` calls
+  `scan_dependencies` on each file: no scan of the repository is saved;
+- `request_project` no longer reminds the agent of a
+  [full codebase review](../../usage/projects.md#full-codebase-review), which only a
+  `scan_codebase` scan can meet: the project stays shown as due in the web interface. Do not
+  request one in this mode.
+
+The pipelines are not affected: keep `security-review-ci scan-codebase` there (mode 1), which scans the
+whole repository and follows the data between files. The setting guides the agents, it is not an
+access control: the routes of the Controller server do not change.
 
 ### What `codebase-review` does
 

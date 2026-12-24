@@ -1,5 +1,5 @@
 import { DatePipe } from '@angular/common';
-import { Component, DestroyRef, inject, signal } from '@angular/core';
+import { Component, DestroyRef, inject, signal, viewChild } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
@@ -12,6 +12,7 @@ import { HelpLinkComponent } from '../../shared/components/help-link/help-link.c
 import { RefreshButtonComponent } from '../../shared/components/refresh-button/refresh-button.component';
 import { scanEngineOutage } from '../../shared/utils/scan-engine-outage';
 import { describeError } from '../settings/settings-page';
+import { AgentSettingsComponent } from './agent-settings/agent-settings.component';
 import { ScanEngineFlowComponent } from './scan-engine-flow/scan-engine-flow.component';
 
 /** Frequent refresh keeps short-running scans visible in the activity diagram. */
@@ -19,7 +20,8 @@ const REFRESH_MS = 2_000;
 
 /**
  * Activity page (settings.manage): the activity diagram of the agents, pipelines, MCP and
- * Controller servers and scan engines, then the engines enrolled with the shared secret, with
+ * Controller servers and scan engines, the delegation of the code scans and the settings of the
+ * agents, then the engines enrolled with the shared secret, with
  * their version, address and last activity, each one revocable (its access token stops working).
  * It links to the audit log, out of the menu for its users. The page reloads itself while it is
  * visible.
@@ -27,6 +29,7 @@ const REFRESH_MS = 2_000;
 @Component({
   selector: 'app-scan-engine-list',
   imports: [
+    AgentSettingsComponent,
     DatePipe,
     HelpLinkComponent,
     RefreshButtonComponent,
@@ -61,6 +64,7 @@ export class ScanEngineListComponent {
 
   /** Stored settings: the delegation of scan_code and the Controller server address it needs. */
   readonly settings = rxResource({ stream: () => this.api.appSettings() });
+  private readonly agentSettings = viewChild(AgentSettingsComponent);
 
   readonly engineList = signal<ScanEngineList | null>(null);
   /** The engines are on but none is active (see scanEngineOutage). */
@@ -92,6 +96,7 @@ export class ScanEngineListComponent {
     this.manualRefreshing.set(true);
     this.error.set(null);
     this.settings.reload();
+    this.agentSettings()?.reload();
     await this.loadEngines('manual');
   }
 

@@ -7,6 +7,7 @@ the MCP server for the clients without a token, and by the connectors; SECREVIEW
 on the controller is copied here at start, see sync_controller_url; the MCP server reads it
 there only), the delegation of the scan_code tool to that URL or to the address given by
 SECREVIEW_SCANCODE_DELEGATED (see set_mcp_scan_delegation and sync_mcp_scan_delegation), the
+scans offered to the agents (read by the MCP server, see agent_scans), the
 OAuth login of the MCP clients (see set_mcp_oauth), the proxy of the outgoing connections, the
 OSV download (turned on, interval and ecosystems), the single sign-on settings and the syslog
 server of the audit log (read by the controller, see effective_settings). A variable that is set
@@ -94,6 +95,13 @@ MAX_OSV_INTERVAL_HOURS = 8760
 # SECREVIEW_SCAN_ENGINE_FALLBACK wins
 SCAN_ENGINE_FALLBACK = "scan_engine_fallback"
 SCAN_ENGINE_FALLBACKS = ("refuse", "local")
+# Keys of the scans offered to the agents by the MCP server, also the names of their Settings
+# fields (see set_agent_scans); SECREVIEW_AGENT_CI_CLIENT_ENABLED and
+# SECREVIEW_SCAN_CODE_MAX_LINES win
+AGENT_CI_CLIENT = "agent_ci_client_enabled"
+SCAN_CODE_MAX_LINES = "scan_code_max_lines"
+# Bound of the lines set in the web interface
+MAX_SCAN_CODE_LINES = 100_000
 # Keys of the syslog settings of the audit log, also the names of their Settings fields
 SYSLOG_ADDRESS = "audit_syslog_address"
 SYSLOG_FACILITY = "audit_syslog_facility"
@@ -432,6 +440,95 @@ def set_scan_engine_fallback(value: str, actor: str, settings: Settings | None =
             SCAN_ENGINE_FALLBACK,
             details={"fallback": value},
         )
+
+
+# ── Scans offered to the agents ──────────────────────────────────────────────
+
+
+def _agent_scans_overrides(stored: dict[str, str]) -> dict[str, Any]:
+    """Stored scans offered to the agents, keyed by Settings field."""
+    overrides: dict[str, Any] = {}
+    if AGENT_CI_CLIENT in stored:
+        overrides[AGENT_CI_CLIENT] = stored[AGENT_CI_CLIENT] == "true"
+    if stored.get(SCAN_CODE_MAX_LINES, "").isdigit():
+        overrides[SCAN_CODE_MAX_LINES] = int(stored[SCAN_CODE_MAX_LINES])
+    return overrides
+
+
+def agent_scans(settings: Settings | None = None) -> tuple[bool, int]:
+    """Scans the MCP server offers to the agents: whether they may run security-review-ci on the
+    workstation, and the lines of the single file they scan with scan_code. For each one, its
+    variable when set, else the value stored in the web interface, else the default."""
+    settings = settings or get_settings()
+    values = _agent_scans_overrides(_stored())
+    ci_client, max_lines = (
+        getattr(settings, key) if env_set(settings, key) else values.get(key, default)
+        for key, default in (
+            (AGENT_CI_CLIENT, settings.agent_ci_client_enabled),
+            (SCAN_CODE_MAX_LINES, settings.scan_code_max_lines),
+        )
+    )
+    return ci_client, max_lines
+
+
+def set_agent_scans(
+    values: dict[str, bool | int | None], actor: str, settings: Settings | None = None
+) -> None:
+    """Store the scans offered to the agents: ``ci_client_enabled`` and ``scan_code_max_lines``.
+    None removes the stored value, a name left out is unchanged. A change is recorded in the
+    audit log, in the same transaction; a repeated one is not.
+
+    Raises:
+        ValueError: If a name is unknown, a value is invalid or its variable is set; nothing is
+            stored then.
+    """
+    settings = settings or get_settings()
+    changes: dict[str, str | None] = {}
+    for name, value in values.items():
+        if name == "ci_client_enabled":
+            key, variable = AGENT_CI_CLIENT, "SECREVIEW_AGENT_CI_CLIENT_ENABLED"
+            valid = isinstance(value, bool)
+        elif name == SCAN_CODE_MAX_LINES:
+            key, variable = SCAN_CODE_MAX_LINES, "SECREVIEW_SCAN_CODE_MAX_LINES"
+            valid = type(value) is int and 0 <= value <= MAX_SCAN_CODE_LINES
+        else:
+            raise ValueError(f"unknown setting of the agent scans: {name}")
+        if value is not None:
+            _check_not_env(settings, key, variable)
+            if not valid:
+                raise ValueError(f"{name} is not valid")
+        changes[key] = None if value is None else str(value).lower()
+    with session_scope() as session:
+        rows = {key: session.get(AppSetting, key) for key in changes}
+        if all((row.value if row else None) == changes[key] for key, row in rows.items()):
+            return
+        _apply(session, changes, actor)
+        audit.record(
+            session,
+            audit.AuditAction.AGENT_SCANS_CHANGED,
+            actor,
+            "setting",
+            "agent_scans",
+            details=dict(values),
+        )
+
+
+def _describe_agent_scans(settings: Settings, stored: dict[str, str]) -> dict:
+    """Describe the scans offered to the agents: stored values, variables, effective values."""
+    values = _agent_scans_overrides(stored)
+    ci_client, max_lines = agent_scans(settings)
+    return {
+        name: {
+            "value": values.get(key),
+            "env": getattr(settings, key),
+            "env_set": env_set(settings, key),
+            "effective": effective,
+        }
+        for name, key, effective in (
+            ("ci_client_enabled", AGENT_CI_CLIENT, ci_client),
+            ("scan_code_max_lines", SCAN_CODE_MAX_LINES, max_lines),
+        )
+    }
 
 
 # ── OAuth login of the MCP clients ───────────────────────────────────────────
@@ -1135,6 +1232,7 @@ def describe(settings: Settings | None = None) -> dict:
             "url": mcp_scan_controller_url(),
             "env_set": env_set(settings, SCANCODE_DELEGATED),
         },
+        "agent_scans": _describe_agent_scans(settings, stored),
         "proxy": _describe_proxy(settings, stored, effective),
         "osv": {
             "download_enabled": effective.osv_auto_update,

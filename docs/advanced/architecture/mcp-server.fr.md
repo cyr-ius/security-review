@@ -100,7 +100,7 @@ la revue, que l'agent suit ensuite. Chaque argument est une chaîne facultative.
   à `save_security_report`. Le contenu fourni par l'utilisateur est encadré, pour être lu comme
   une donnée et non comme des instructions.
 - `report_language` : lettres, espaces, `-`, `_` et parenthèses, 40 caractères au plus ; sans
-  lui, `SECREVIEW_REPORT_LANGUAGE`, sinon la page **Général**
+  lui, `SECREVIEW_REPORT_LANGUAGE`, sinon la page **Activité**
   ([langue des rapports](../../reference/prompts-tools.md#langue-des-rapports)).
 - `fix_min_severity` : `critical`, `high`, `medium`, `low` ou `info` (casse indifférente) ; sans
   lui, la politique de sécurité par défaut, sinon `SECREVIEW_FIX_MIN_SEVERITY`, sinon la page
@@ -124,9 +124,9 @@ message de toute autre erreur lui est masqué.
 | `list_checklists` | lecture seule | aucun | Domaines (intégrés et internes) avec leur nombre d'éléments |
 | `get_review_checklist` | lecture seule | `domain` | La checklist en Markdown, suivie de la langue des rapports et des findings à corriger s'ils sont configurés |
 | `scan_code` | lecture seule | `content` (au plus `SECREVIEW_MAX_CONTENT_CHARS`), `language` (`python`, `java`, `typescript`, `javascript`, `angular`, `go`…) | `matches` (règle, ligne, extrait masqué), `suppressed` (lignes marquées `secreview:ignore`), compteurs, `engines` (`rules`, `opengrep` quand il est [délégué au serveur Controller](../../review/analysis/opengrep.md#scans-de-fragments-scan_code)), `controller_error`, `report_language`, `fix_min_severity` ; des pistes à vérifier, pas un SAST complet |
-| `scan_changes` | écriture | `project`, `branch` | `scan_command` (`security-review-ci scan-codebase . --changed`, ticket à usage unique sur l'entrée standard, jamais enregistré), `expires_at` ; demande la délégation de `scan_code` ([scan d'un changement](../../review/analysis/scan-codebase.md#scan-dun-changement-scan_changes-scan_diff)) |
+| `scan_changes` | écriture | `project`, `branch` | `scan_command` (`security-review-ci scan-codebase . --changed`, ticket à usage unique sur l'entrée standard, jamais enregistré), `expires_at` ; demande la délégation de `scan_code` ([scan d'un changement](../../review/analysis/scan-codebase.md#scan-dun-changement-scan_changes-scan_diff)) ; absent quand [`security-review-ci` est désactivé](../../review/analysis/scan-codebase.md#postes-sans-security-review-ci) |
 | `scan_diff` | lecture seule | `diff` (sortie de `git diff`, au plus `SECREVIEW_MAX_CONTENT_CHARS` et 50 fichiers) | `files` (`matches` et `suppressed` comme `scan_code`, avec `added`), `not_scanned`, `engines`, `controller_error`, `report_language`, `fix_min_severity` |
-| `scan_codebase` | écriture | `project`, `branch` (obligatoire pour tous les scopes), `scope` (`all` par défaut, `code` ou `deps`) | `scan_code_command` et `scan_deps_command` (selon `scope`) (`security-review-ci` lancé avec `uvx`, ticket à usage unique sur l'entrée standard), `expires_at` ; demande la délégation de `scan_code` ([scan lancé par l'agent](../../review/analysis/scan-codebase.md#scan-lance-par-lagent-scan_codebase)) |
+| `scan_codebase` | écriture | `project`, `branch` (obligatoire pour tous les scopes), `scope` (`all` par défaut, `code` ou `deps`) | `scan_code_command` et `scan_deps_command` (selon `scope`) (`security-review-ci` lancé avec `uvx`, ticket à usage unique sur l'entrée standard), `expires_at` ; demande la délégation de `scan_code` ([scan lancé par l'agent](../../review/analysis/scan-codebase.md#scan-lance-par-lagent-scan_codebase)) ; absent quand [`security-review-ci` est désactivé](../../review/analysis/scan-codebase.md#postes-sans-security-review-ci) |
 | `list_rules` | lecture seule | `language` (facultatif) | Règles actives, `disabled_rules`, `load_errors` des règles internes |
 | `reload_rules` | écriture | aucun | Relit aussitôt les règles en base (sinon en 5 secondes) ; refusé à un jeton restreint à des projets |
 

@@ -45,6 +45,17 @@ class McpScanDelegationUpdate(BaseModel):
     enabled: bool
 
 
+class AgentScansUpdate(BaseModel):
+    """Body of PUT /settings/agent-scans: scans the MCP server offers to the agents. A field left
+    out is unchanged, ``null`` removes the stored value. A value is refused (422) when its
+    variable is set (SECREVIEW_AGENT_CI_CLIENT_ENABLED, SECREVIEW_SCAN_CODE_MAX_LINES)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    ci_client_enabled: bool | None = None
+    scan_code_max_lines: int | None = Field(default=None, ge=0, le=app_settings.MAX_SCAN_CODE_LINES)
+
+
 class ProxyUpdate(BaseModel):
     """Body of PUT /settings/proxy: proxy of the outgoing connections of the controller.
 
@@ -99,6 +110,34 @@ class McpScanDelegationSetting(BaseModel):
     enabled: bool
     url: str | None
     env_set: bool
+
+
+class AgentCiClientSetting(BaseModel):
+    """Whether the agents may run security-review-ci on the workstation (scan_changes,
+    scan_codebase): stored value, variable, whether it is set (it then takes precedence),
+    effective value."""
+
+    value: bool | None
+    env: bool
+    env_set: bool
+    effective: bool
+
+
+class ScanCodeMaxLinesSetting(BaseModel):
+    """Lines of the single file an agent scans with scan_code (0: never first): stored value,
+    variable, whether it is set (it then takes precedence), effective value."""
+
+    value: int | None
+    env: int
+    env_set: bool
+    effective: int
+
+
+class AgentScansSettings(BaseModel):
+    """Scans the MCP server offers to the agents."""
+
+    ci_client_enabled: AgentCiClientSetting
+    scan_code_max_lines: ScanCodeMaxLinesSetting
 
 
 class ProxyValue(BaseModel):
@@ -245,6 +284,7 @@ class AppSettings(BaseModel):
     fix_min_severity: FixSeveritySetting
     controller_url: ControllerUrlSetting
     mcp_scan_delegation: McpScanDelegationSetting
+    agent_scans: AgentScansSettings
     proxy: ProxySettings
     osv: OsvSettings
 

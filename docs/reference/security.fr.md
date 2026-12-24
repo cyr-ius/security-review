@@ -159,7 +159,11 @@
   par le proxy sortant, redirections limitées au HTTPS, réponse bornée à 512 Kio, délai de
   10 secondes, au plus une requête par processus du serveur Controller toutes les 6 heures (15 minutes
   après un échec) ; seuls la version et le lien de la version sont conservés (un lien hors des
-  versions du dépôt est remplacé), et la page ne reçoit qu'un code d'erreur court. Une fois
+  versions du dépôt est remplacé), et la page ne reçoit qu'un code d'erreur court. Quand cette
+  version est plus récente, les avis de sécurité publiés du dépôt sont lus dans les mêmes
+  conditions (réponse bornée à 4 Mio) : un avis `critical` ou `high` qui touche la version en
+  service et pas la dernière version affiche un bandeau, seulement aux utilisateurs qui ont
+  `settings.manage`. Rien n'est envoyé sur le serveur, à part sa version dans le `User-Agent`. Une fois
   un connecteur activé dans la page **Connecteurs** (tous désactivés par défaut, tous verrouillés
   par `SECREVIEW_CONNECTORS_ENABLED=false`), le serveur Controller envoie les findings par ce connecteur
   (tickets dans les Jira, ServiceNow, GitHub et GitLab configurés, enregistrements d'un connecteur tiers) :
@@ -374,6 +378,10 @@
   imports de packs et `SECREVIEW_MAX_SCAN_REQUEST_MB` pour les scans de pipeline. Le
   `Content-Length` déclaré est vérifié d'abord, un corps fragmenté (chunked) au fil de la
   lecture.
+- **Fichiers de dépendances** : un fichier est analysé comme une donnée, jamais exécuté. Un fichier
+  XML contenant un `DOCTYPE` ou une `ENTITY` est refusé, et l'expansion des propriétés d'un
+  `pom.xml` est bornée : une version ou une propriété de plus de 256 caractères, avant ou après
+  expansion, est signalée comme non résolue.
 - **Corps des requêtes du serveur MCP** : un corps sur `/mcp` n'est lu qu'après la
   vérification du jeton et il est borné (`413` au-delà) : `SECREVIEW_MAX_MCP_REQUEST_MB` pour un
   client authentifié, 64 Kio pour un client sans jeton servi par le serveur d'enrôlement. Un
