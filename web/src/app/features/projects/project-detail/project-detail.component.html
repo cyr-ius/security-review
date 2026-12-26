@@ -47,25 +47,12 @@
       <i class="bi bi-clipboard-check" aria-hidden="true"></i>
       {{ 'frameworks.title' | t }}
     </a>
-    <button
-      type="button"
-      class="btn btn-sm btn-outline-secondary"
-      (click)="exportSarif()"
-      [disabled]="exporting()"
-    >
-      <i class="bi bi-download" aria-hidden="true"></i>
-      {{ 'project.exportSarif' | t }}
-    </button>
     <app-refresh-button
       [loading]="trend.isLoading() || openFindings.isLoading()"
       (refresh)="reload(); gateCard.reload()"
     />
   </div>
 </div>
-
-@if (exportError()) {
-  <div class="alert alert-warning py-2" role="alert">{{ 'project.exportFailed' | t }}</div>
-}
 
 @if (trend.error()) {
   <div class="alert alert-danger" role="alert">

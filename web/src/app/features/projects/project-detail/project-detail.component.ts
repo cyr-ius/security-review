@@ -12,12 +12,11 @@ import {
 } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { Router, RouterLink } from '@angular/router';
-import { firstValueFrom } from 'rxjs';
 import { DIRECTION_META, SEVERITY_META, STATUS_META } from '../../../core/constants/labels';
 import { MessageKey } from '../../../core/i18n/messages';
 import { TranslatePipe } from '../../../core/i18n/translate.pipe';
 import { ProjectFinding, SEVERITIES, Severity, Trend } from '../../../core/models/api.models';
-import { ApiService, saveBlob } from '../../../core/services/api.service';
+import { ApiService } from '../../../core/services/api.service';
 import { AuthService } from '../../../core/services/auth.service';
 import { ProjectCodebaseReviewComponent } from '../project-codebase-review/project-codebase-review.component';
 import { ProjectGateComponent } from '../project-gate/project-gate.component';
@@ -106,8 +105,6 @@ export class ProjectDetailComponent {
   readonly statusMeta = STATUS_META;
   readonly windows = WINDOWS;
   readonly window = signal<TrendWindow>(WINDOWS[1]);
-  readonly exporting = signal(false);
-  readonly exportError = signal(false);
 
   readonly trend = rxResource({
     params: () => ({ project: this.project(), window: this.window() }),
@@ -243,19 +240,5 @@ export class ProjectDetailComponent {
 
   selectWindow(window: TrendWindow): void {
     this.window.set(window);
-  }
-
-  async exportSarif(): Promise<void> {
-    const project = this.project();
-    this.exporting.set(true);
-    this.exportError.set(false);
-    try {
-      const blob = await firstValueFrom(this.api.sarif({ project }));
-      saveBlob(blob, `${project.replace(/[^\w.-]+/g, '_')}.sarif`);
-    } catch {
-      this.exportError.set(true);
-    } finally {
-      this.exporting.set(false);
-    }
   }
 }
