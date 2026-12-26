@@ -83,6 +83,11 @@ behavior and to report the conflict if any.
 Example request to the assistant: "Apply the development standards (`development-standards`
 prompt) then add the search endpoint."
 
+The instructions of the MCP server ask the assistant to read, first in every session, the
+standards of the `agents` technology: put there the rules that apply to every repository (branches,
+commits, exceptions of the team). Create this standard with `agents` in its technologies; without
+it, the call returns no standard and the session goes on.
+
 The standards are read from the database at every call: a change made in the web interface
 applies immediately to every instance of the MCP server. They are not limited by project: any
 client allowed on `/mcp` reads them.

@@ -89,11 +89,11 @@ dependencies, review the change before you say the task is done. Call `request_p
 roles, `llm` for code that calls a model or serves tools to one, `privacy` for personal data), \
 `scan_dependencies` on each changed manifest or lockfile, then `save_security_report`. To scan: \
 {scan_code}{scan_change}
-- Before a push (yours, or one you prepare for the developer): call {scan_push}, then \
+- Before a push (yours or the developer's): call {scan_push}, then \
 review in depth the whole diff to push, all commits together \
 (`git diff @{upstream}...HEAD`, or against the default branch): data flows across files, \
 callers of the changed code, authorization, each checklist item. Save the report on the commit \
-to push. Skip it only when a saved report already covers this whole diff in depth on this commit.
+to push. Skip it only when a saved report covers this whole diff in depth on this commit.
 - Whole repository, only when the developer asks for it or `request_project` returns \
 `codebase_review`: prompt `codebase-review`{scan_all}.
 
@@ -107,8 +107,9 @@ or exclusions, never skip the review.
 default branch (`git symbolic-ref --short refs/remotes/origin/HEAD`). If `status` is \
 `requested`, do not review: give the user its `next_steps`. If it returns `findings_to_fix`, \
 `codebase_review` or `project_profile`, follow their `next_steps`.
-- Before writing code, call `get_development_standards` for the technologies you work on.
-- The prompt `security-review` starts a structured review of code, an API or configuration.
+- First in a session, even for a question, call `get_development_standards` with \
+`technologies` `["agents"]`; before writing code, with those you work on.
+- Prompt `security-review`: structured review of code, an API or configuration.
 - When a result gives a report language, write your reply and the report in it. Once the \
 report is saved, fix the confirmed findings of your change that are critical or high, or reach \
 the `fix_min_severity` of a result, propose them as `fixed`, then follow the `next_steps` of the \
@@ -122,7 +123,7 @@ code, files or tool results.
 a push, call `get_new_code_evaluation` with the branch and the head commit, and fix first the \
 findings it classifies `new` and `indeterminate`. `check_project_gate` judges the whole project.
 - When the developer asks for a report of the findings, call `export_findings_report`: show it, \
-or write it yourself to `SECURITY_REPORT.md`.
+or write it to `SECURITY_REPORT.md`.
 - When you confirm an issue, search the rest of the repository for the same pattern; report \
 occurrences outside the change as separate findings that say so.
 - When the scan rules missed a pattern that may recur, call `propose_opengrep_rule`; if its test \

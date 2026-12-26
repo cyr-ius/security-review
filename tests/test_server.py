@@ -314,6 +314,8 @@ async def test_instructions_require_a_review_with_tools_that_exist():
     # A blocked New Code gate is read with the evaluation, not with the whole project gate
     assert "get_new_code_evaluation" in instructions and "get_new_code_evaluation" in tools
     assert "fix first the findings it classifies `new` and `indeterminate`" in instructions
+    # The rules for agents (standard `agents`) are read before the first answer, not only for code
+    assert '`get_development_standards` with `technologies` `["agents"]`' in instructions
 
 
 async def test_save_report_checks_and_stores_the_review_coverage():

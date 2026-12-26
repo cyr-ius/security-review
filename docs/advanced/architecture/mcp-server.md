@@ -74,8 +74,9 @@ after the repository, `scan_code`, `scan_changes` or `scan_diff` on the changed 
 `scan_dependencies` on the changed manifests, then `save_security_report` once with the branch and
 the commit, even when nothing was found. Before a push, they ask for an in-depth review of the
 whole diff to push, and they keep `scan_codebase` for a review of the whole repository. The
-instructions of the repository (`AGENTS.md`) can add steps, never skip the review. The other
-rules give which prompt starts a review, `request_project` before reviewing, and
+instructions of the repository (`AGENTS.md`) can add steps, never skip the review. They
+also ask to read, first in a session, the [standards](../../review/standards.md) of the `agents`
+technology. The other rules give which prompt starts a review, `request_project` before reviewing, and
 `propose_finding_status` that never changes a status. The host decides whether it shows the
 instructions, and the model can still skip them: only the [gate](../../review/gate.md) of the
 pipeline makes the review mandatory.

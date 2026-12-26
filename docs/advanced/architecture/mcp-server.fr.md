@@ -76,7 +76,8 @@ leurs langages, `scan_dependencies` sur les manifestes modifiés, puis `save_sec
 seule fois avec la branche et le commit, même si rien n'a été trouvé. Avant un push, elles
 demandent une revue approfondie de tout le diff à pousser, et elles réservent `scan_codebase` à
 une revue de tout le dépôt. Les instructions du dépôt (`AGENTS.md`) peuvent ajouter
-des étapes, jamais supprimer la revue. Les autres règles indiquent quel prompt lance une revue,
+des étapes, jamais supprimer la revue. Elles demandent aussi de lire, en premier dans une session, les
+[normes](../../review/standards.md) de la technologie `agents`. Les autres règles indiquent quel prompt lance une revue,
 `request_project` avant de relire, et `propose_finding_status` qui ne change jamais un statut.
 L'hôte décide de montrer les instructions, et le modèle peut encore les ignorer : seul le
 [gate](../../review/gate.md) du pipeline rend la revue obligatoire.

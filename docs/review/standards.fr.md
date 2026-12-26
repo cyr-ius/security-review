@@ -83,6 +83,11 @@ l'assistant de garder le comportement sûr et de signaler le conflit le cas éch
 Exemple de demande à l'assistant : « Applique les normes de développement (prompt
 `development-standards`) puis ajoute l'endpoint de recherche. »
 
+Les instructions du serveur MCP demandent à l'assistant de lire, en premier dans chaque session,
+les normes de la technologie `agents` : mettez-y les règles communes à tous les dépôts (branches,
+commits, exceptions de l'équipe). Créez cette norme avec `agents` dans ses technologies ; sans
+elle, l'appel ne renvoie aucune norme et la session continue.
+
 Les normes sont lues en base à chaque appel : une modification faite dans l'interface web
 s'applique immédiatement à toutes les instances du serveur MCP. Elles ne sont pas limitées par
 projet : tout client autorisé sur `/mcp` les lit.
