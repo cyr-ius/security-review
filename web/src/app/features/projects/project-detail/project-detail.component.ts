@@ -154,6 +154,20 @@ export class ProjectDetailComponent {
     stream: ({ params }) => this.api.gateFindings(params, TOP_BLOCKING_FINDINGS),
   });
 
+  /** Whether the card of the blocking findings has something to show: a finding or an error. */
+  private readonly blockingToShow = computed(
+    () => !!this.blocking.error() || (this.blocking.hasValue() && this.blocking.value().total > 0),
+  );
+  /**
+   * Folded while nothing blocks the gate. A person folds or unfolds the card until that changes:
+   * a refresh with the same answer keeps their choice.
+   */
+  readonly blockingExpanded = linkedSignal(this.blockingToShow);
+
+  toggleBlocking(): void {
+    this.blockingExpanded.update((expanded) => !expanded);
+  }
+
   /**
    * Rows of the blocking findings: the advisories of one vulnerable package fold in one row,
    * followed by their own rows once unfolded.

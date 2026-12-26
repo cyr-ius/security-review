@@ -204,7 +204,7 @@ s'applique encore quand il est plus court : la carte l'affiche avec son origine 
 sécurité** ou **projet**) et un bouton pour le retirer.
 
 Avec `findings.triage` sur le projet, depuis une session de l'interface web uniquement : un agent
-ne se la demande jamais lui-même et ne la retire pas. La carte, au-dessus des findings ouverts, est
+ne se la demande jamais lui-même et ne la retire pas. La carte est
 repliée : son bandeau affiche la dernière revue complète, la prochaine revue périodique et un drapeau
 tant qu'une demande est en attente ; dépliez-la pour voir pourquoi une revue est attendue et en
 demander une. La page **Projets** affiche une icône d'horloge à côté du projet ; son

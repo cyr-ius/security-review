@@ -199,7 +199,7 @@ still applies when it is shorter: the card shows it with its origin (**security 
 **project**) and a button to remove it.
 
 With `findings.triage` on the project, from a session of the web interface only: an agent never
-asks it of itself nor withdraws it. The card, above the open findings, is folded: its header shows the
+asks it of itself nor withdraws it. The card is folded: its header shows the
 latest full review, the next periodic one and a flag while a request is pending; unfold it to see why
 a review is due and to ask for one. The **Projects** page shows a clock icon next to the project; its tooltip explains it.
 
