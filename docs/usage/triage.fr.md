@@ -79,7 +79,7 @@ La page s'utilise entièrement au clavier :
 |---|---|
 | Haut, Bas | Ligne précédente ou suivante, aussi depuis le champ de recherche pour la première ; Haut, depuis la première ligne, va sur l'onglet ouvert |
 | Entrée | Replier ou déplier la ligne |
-| Espace | Cocher ou décocher la ligne, pour une décision sur [plusieurs findings](#plusieurs-findings-a-la-fois) ; cocher une ligne la replie et la décocher la déplie, à la souris aussi |
+| Espace | Cocher ou décocher la ligne, pour une décision sur [plusieurs findings](#plusieurs-findings-a-la-fois) ; cocher une ligne la replie et la décocher la déplie, à la souris aussi, et la case de l'en-tête fait de même pour toutes les lignes |
 | Droite, Gauche | Sur une ligne, aller à **Relever la criticité** de son finding (déplié si besoin), puis à son statut, et en revenir |
 | Droite, Gauche | Sur un onglet, ouvrir la vue suivante ou précédente (pas pendant la rédaction d'un texte) |
 | Retour arrière | Revenir au projet |

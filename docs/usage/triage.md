@@ -72,7 +72,7 @@ The page can be used with the keyboard alone:
 |---|---|
 | Up, Down | Previous or next row, also from the search field for the first one; Up, from the first row, goes to the open tab |
 | Enter | Fold or unfold the row |
-| Space | Tick or untick the row, for a decision on [several findings](#several-findings-at-once); ticking a row folds it and unticking it unfolds it, with the mouse too |
+| Space | Tick or untick the row, for a decision on [several findings](#several-findings-at-once); ticking a row folds it and unticking it unfolds it, with the mouse too, and the box of the header does the same for all the rows |
 | Right, Left | On a row, go to **Raise the severity** of its finding (unfolded if needed), then to its status, and back |
 | Right, Left | On a tab, open the next or previous view (not while a text is being written) |
 | Backspace | Back to the project |
