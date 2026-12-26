@@ -1,5 +1,27 @@
 # Changelog
 
+## [15.9.0](https://github.com/cyr-ius/security-review/compare/v15.8.0...v15.9.0) (2026-12-26)
+
+
+### Features
+
+* add the identity card of a project and its WAF recommendations ([94b071c](https://github.com/cyr-ius/security-review/commit/94b071c1ab764e2799bb6bb3430500beeb1dc45e))
+* **mcp:** tell the agent what blocks the security gate ([3989518](https://github.com/cyr-ius/security-review/commit/398951800c36ee49b492c8c0bcb10c9c5403fbf1))
+* **web:** show the pending proposals at the top of the page of a project ([0122d46](https://github.com/cyr-ius/security-review/commit/0122d46086772c76b67c3c80cb4c4b346d428ba5))
+
+
+### Bug Fixes
+
+* **web:** fold or unfold the rows with the select all box of the findings ([00dde75](https://github.com/cyr-ius/security-review/commit/00dde75faa937bc4d6e464304b9a512cc72dbf78))
+* **web:** show the findings to fix of a policy that block the gate ([1e33e49](https://github.com/cyr-ius/security-review/commit/1e33e495536cd487735126d23b69f0d12120f8fc))
+
+
+### Documentation
+
+* **ide:** describe the review before the push and deprecate reviewOnCommit ([901219c](https://github.com/cyr-ius/security-review/commit/901219c796710b81a7b7c0e930039ea2fbfcb2db))
+* remove the mentions of the features dropped in 15.0.0 ([0d30768](https://github.com/cyr-ius/security-review/commit/0d30768bb3c10f8396b2e8303e3e051d5615bb54))
+* serve the documentation from docs.security-review.net ([136acc6](https://github.com/cyr-ius/security-review/commit/136acc64109ecb89d9735047ab3b5f34a3be8b0d))
+
 ## [15.8.0](https://github.com/cyr-ius/security-review/compare/v15.7.0...v15.8.0) (2026-12-26)
 
 
