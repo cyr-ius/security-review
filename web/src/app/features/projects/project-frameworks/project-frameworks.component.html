@@ -79,6 +79,17 @@
       <div id="report-findings-help" class="form-text">
         {{ 'auditReport.withFindingsHelp' | t }}
       </div>
+      <div class="form-check mt-3">
+        <input
+          id="report-urls"
+          class="form-check-input"
+          type="checkbox"
+          aria-describedby="report-urls-help"
+          [formField]="reportForm.urls"
+        />
+        <label class="form-check-label" for="report-urls">{{ 'auditReport.withUrls' | t }}</label>
+      </div>
+      <div id="report-urls-help" class="form-text">{{ 'auditReport.withUrlsHelp' | t }}</div>
       @if (reportError(); as error) {
         <div class="alert alert-danger py-2 mt-2 mb-0" role="alert">{{ error | t }}</div>
       }

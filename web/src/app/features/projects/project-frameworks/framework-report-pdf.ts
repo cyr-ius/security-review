@@ -16,11 +16,15 @@ import {
 import {
   ChecklistOutcome,
   FrameworkId,
+  PROFILE_FIELDS,
+  ProfileField,
   ProjectFrameworksReport,
+  ProjectProfile,
   RequirementStatus,
   Severity,
 } from '../../../core/models/api.models';
 import { FRAMEWORK_LABELS, REQUIREMENT_STATUS_LABELS, requirementTitle } from './framework-labels';
+import { CHOICE_LABELS, EXPOSURE_LABELS, FIELD_LABELS } from '../project-profile/profile-labels';
 
 /** What the person who creates the report chooses. */
 export interface ReportOptions {
@@ -28,6 +32,8 @@ export interface ReportOptions {
   author: string;
   /** Attach the list of the findings and of the accepted risks. */
   findings: boolean;
+  /** Show the URLs of the application, seen by the readers of the project only. */
+  urls: boolean;
 }
 
 export type Translate = (key: MessageKey) => string;
@@ -87,6 +93,7 @@ const TABLE_LAYOUT: CustomTableLayout = {
 /** Create the PDF. The library and its fonts are loaded on demand: the report is rare. */
 export async function createReportPdf(
   report: ProjectFrameworksReport,
+  profile: ProjectProfile,
   options: ReportOptions,
   version: string,
   language: Language,
@@ -101,13 +108,14 @@ export async function createReportPdf(
   pdfmake.addVirtualFileSystem((fontsModule as unknown as { default: never }).default);
   // The document only holds its own text: it never loads anything
   pdfmake.setUrlAccessPolicy(() => false);
-  const definition = reportDefinition(report, options, version, language, translate);
+  const definition = reportDefinition(report, profile, options, version, language, translate);
   return pdfmake.createPdf(definition).getBlob();
 }
 
 /** Content of the report, from the summary to the annexes. */
 export function reportDefinition(
   report: ProjectFrameworksReport,
+  profile: ProjectProfile,
   options: ReportOptions,
   version: string,
   language: Language,
@@ -275,6 +283,8 @@ export function reportDefinition(
     content: [
       cover(report, t),
       identity(report, options, version, t, date),
+      heading(t('auditReport.application')),
+      applicationTable(profile, options, t),
       heading(t('auditReport.summary')),
       severityTiles(report, t),
       { text: t('auditReport.byFramework'), style: 'h2' },
@@ -439,6 +449,37 @@ function identity(
       paddingBottom: () => 3,
     },
   };
+}
+
+/** Identity card of the project, with who gives each value: an agent may be wrong. The files the
+ * agent cites stay out of the report, as every location in the code. */
+function applicationTable(profile: ProjectProfile, options: ReportOptions, t: ReportText): Content {
+  return table(
+    [130, '*', 130],
+    [t('auditReport.colInformation'), t('auditReport.colValue'), t('auditReport.colOrigin')],
+    PROFILE_FIELDS.map((field) => {
+      const known = profile.fields[field];
+      if (!known || known.value === 'unknown') {
+        return [t(FIELD_LABELS[field]), { text: t('profile.unknown'), color: MUTED }, '–'];
+      }
+      const values = [known.value].flat().map((value) => profileValue(field, value, t));
+      return [
+        t(FIELD_LABELS[field]),
+        field === 'urls' && !options.urls
+          ? { text: t('auditReport.urlsLeftOut'), color: MUTED }
+          : values.join(field === 'urls' ? '\n' : ', '),
+        t(known.source === 'person' ? 'auditReport.byPerson' : 'auditReport.byAgent'),
+      ];
+    }),
+  );
+}
+
+function profileValue(field: ProfileField, value: string, t: ReportText): string {
+  if (field === 'urls') {
+    return printable(value);
+  }
+  const labels = field === 'exposure' ? EXPOSURE_LABELS : CHOICE_LABELS[field];
+  return t(labels[value]);
 }
 
 function severityTiles(report: ProjectFrameworksReport, t: ReportText): Content {
