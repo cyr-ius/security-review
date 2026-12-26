@@ -145,8 +145,7 @@ The tag publishes two PyPI distributions at the same version: `security-review` 
 **ci-client** job of `tests.yml` builds it and runs the wheel alone, without the server.
 
 The `.github/workflows/docker.yml` workflow builds the image (`linux/amd64`, `linux/arm64`,
-with the PostgreSQL driver and the OpenGrep engine, disabled) and its deprecated `-opengrep` tags
-(target `opengrep`: the same layers, OpenGrep enabled), and checks that both entry points start
+with the PostgreSQL driver and the OpenGrep engine, disabled), and checks that both entry points start
 and that OpenGrep scans. On every pull request
 (the protection of `dev` and `master` requires the **image** check), it only builds, and only
 when the pull request changes an input of the image (`src/`, `web/`, `pyproject.toml`,
@@ -155,9 +154,7 @@ workflow); otherwise, and for the Release Please pull request, the check passes 
 push to a pull request cancels its previous build. On a version tag, it pushes the
 images to `ghcr.io/cyr-ius/security-review` and `docker.io/cyrius44/security-review`
 (see [published images](../advanced/deployment/docker.md#published-images)). A manual run (**Actions →
-Docker image → Run workflow**, `push` checked) publishes a branch image (`dev`). Every
-tag is also published with the `-pg` suffix (`X.Y.Z-pg`, `latest-pg`, `dev-pg`): a deprecated
-alias of the same image, kept for the former PostgreSQL variant until the next major version.
+Docker image → Run workflow**, `push` checked) publishes a branch image (`dev`).
 
 One-time setup: a Docker Hub access token (read and write) in the repository secret
 `DOCKERHUB_TOKEN`; GHCR uses the token of the workflow. After the first publication, make the

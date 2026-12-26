@@ -147,8 +147,7 @@ Le tag publie deux distributions PyPI à la même version : `security-review` et
 Le job **ci-client** de `tests.yml` le construit et lance le wheel seul, sans le serveur.
 
 Le workflow `.github/workflows/docker.yml` construit l'image (`linux/amd64`, `linux/arm64`,
-avec le pilote PostgreSQL et le moteur OpenGrep, désactivé) et ses tags `-opengrep` dépréciés
-(cible `opengrep` : les mêmes couches, OpenGrep activé), et vérifie que les deux points d'entrée
+avec le pilote PostgreSQL et le moteur OpenGrep, désactivé), et vérifie que les deux points d'entrée
 démarrent et qu'OpenGrep scanne. Sur chaque pull
 request (la protection de `dev` et `master` exige le check **image**), il construit seulement, et
 uniquement si la pull request modifie une entrée de l'image (`src/`, `web/`, `pyproject.toml`,
@@ -158,9 +157,7 @@ nouveau push sur une pull request annule sa construction précédente. Sur un ta
 version, il pousse les images sur `ghcr.io/cyr-ius/security-review` et
 `docker.io/cyrius44/security-review` (voir [images publiées](../advanced/deployment/docker.md#images-publiees)).
 Une exécution manuelle (**Actions → Docker image → Run workflow**, `push` coché) publie une
-image de branche (`dev`). Chaque tag est aussi publié avec le suffixe `-pg` (`X.Y.Z-pg`,
-`latest-pg`, `dev-pg`) : alias déprécié de la même image, conservé pour l'ancienne variante
-PostgreSQL jusqu'à la prochaine version majeure.
+image de branche (`dev`).
 
 Mise en place unique : un jeton d'accès Docker Hub (lecture et écriture) dans le secret du dépôt
 `DOCKERHUB_TOKEN` ; GHCR utilise le jeton du workflow. Après la première publication, rendez le
