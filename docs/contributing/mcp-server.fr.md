@@ -39,15 +39,20 @@ def scan_code(
   docstring : c'est ce que lit le modèle de l'hôte.
 - Bornez toute entrée texte ou liste par un paramètre de `Settings` (`max_content_chars`,
   `max_findings_per_report`, `max_list_limit`…).
-- Un nouvel outil ou prompt qui change le déroulé d'une revue est cité dans `INSTRUCTIONS`
-  (`server.py`).
+- Un nouvel outil ou prompt qui change le déroulé d'une revue est cité dans un des deux textes de
+  `rules/agent_guidance.py`, jamais dans les deux : `INSTRUCTIONS` pour une règle dont l'absence
+  pose problème quand l'agent n'appelle jamais `request_project` (les hôtes le coupent après
+  4 096 caractères, un test le garde sous 4 000), sinon `REVIEW_METHOD`, renvoyé par
+  `request_project` avant chaque revue.
 - Aucun outil ne change le statut d'un finding : `propose_finding_status` enregistre seulement
   une proposition, validée par une personne dans l'interface web.
 
 ## Prompts et ressources
 
-- Un prompt se déclare avec `@mcp.prompt(name=..., title=..., description=...)` ; son texte est
-  construit dans `prompts.py` et ses arguments sont documentés dans la section `Args:` de la
+- Un prompt se déclare avec `@mcp.prompt(**agent_guidance.PROMPTS["<nom>"])` : son nom, son titre
+  et sa description sont dans `rules/agent_guidance.py`, partagé avec le panneau **Consignes de
+  l'agent** de l'interface web (ajoutez aussi son texte à `describe()`). Son texte est construit
+  dans `prompts.py` et ses arguments sont documentés dans la section `Args:` de la
   docstring.
 - Le contenu fourni par l'utilisateur (code, diff, contexte) est encadré avec `prompts.fenced`,
   pour qu'il ne puisse pas fermer le bloc et passer pour des instructions.

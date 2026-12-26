@@ -39,15 +39,18 @@ def scan_code(
   docstring: this is what the model of the host reads.
 - Bound every text or list input with a setting of `Settings` (`max_content_chars`,
   `max_findings_per_report`, `max_list_limit`…).
-- A new tool or prompt that changes how a review goes is cited in `INSTRUCTIONS`
-  (`server.py`).
+- A new tool or prompt that changes how a review goes is cited in one of the two texts of
+  `rules/agent_guidance.py`, never in both: `INSTRUCTIONS` for a rule whose absence does harm when
+  the agent never calls `request_project` (hosts cut it after 4,096 characters, a test keeps it
+  below 4,000), else `REVIEW_METHOD`, returned by `request_project` before each review.
 - No tool changes the status of a finding: `propose_finding_status` only records a proposal,
   approved by a person in the web interface.
 
 ## Prompts and resources
 
-- A prompt is declared with `@mcp.prompt(name=..., title=..., description=...)`; its text is
-  built in `prompts.py`, and its arguments are documented in the `Args:` section of the
+- A prompt is declared with `@mcp.prompt(**agent_guidance.PROMPTS["<name>"])`: its name, title
+  and description are in `rules/agent_guidance.py`, shared with the **Agent guidance** panel of the
+  web interface (add its text to `describe()` too). Its text is built in `prompts.py`, and its arguments are documented in the `Args:` section of the
   docstring.
 - The content given by the user (code, diff, context) is wrapped with `prompts.fenced`, so that
   it cannot close the block and pass for instructions.

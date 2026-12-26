@@ -74,8 +74,10 @@ after the repository, `scan_code`, `scan_changes` or `scan_diff` on the changed 
 `scan_dependencies` on the changed manifests, then `save_security_report` once with the branch and
 the commit, even when nothing was found. Before a push, they ask for an in-depth review of the
 whole diff to push, and they keep `scan_codebase` for a review of the whole repository. The
-instructions of the repository (`AGENTS.md`) can add steps, never skip the review. They
-also ask to read, first in a session, the [standards](../../review/standards.md) of the `agents`
+instructions of the repository (`AGENTS.md`) can add steps, never skip the review. What refines a
+review (checklists by content, depth before a push, variants, report language) comes from
+`request_project`, in `review_method`: some hosts cut the instructions after 4,096 characters. The instructions
+also ask to read, once at the start of a session, the [standards](../../review/standards.md) of the `agents`
 technology. The other rules give which prompt starts a review, `request_project` before reviewing, and
 `propose_finding_status` that never changes a status. The host decides whether it shows the
 instructions, and the model can still skip them: only the [gate](../../review/gate.md) of the
@@ -140,7 +142,7 @@ error is hidden from it.
 
 | Tool | Type | Parameters | Returns |
 |---|---|---|---|
-| `request_project` | write | `project`; optional `default_branch` (default branch of the repository, [recorded on the project](../../usage/projects.md#default-branch)) | `status`: `accessible`, `created`, `joined` or `requested` with `next_steps` ([enrollment](#enrollment-personal-token-and-project-requests)); reminders `findings_to_fix` and `codebase_review`, identity card `project_profile` ([details](../../reference/prompts-tools.md#tools)); never a token |
+| `request_project` | write | `project`; optional `default_branch` (default branch of the repository, [recorded on the project](../../usage/projects.md#default-branch)) | `status`: `accessible`, `created`, `joined` or `requested` with `next_steps` ([enrollment](#enrollment-personal-token-and-project-requests)); `review_method` (how to review a change); reminders `findings_to_fix` and `codebase_review`, identity card `project_profile` ([details](../../reference/prompts-tools.md#tools)); never a token |
 | `save_security_report` | write | `project`, `summary`, `findings` (at most `SECREVIEW_MAX_FINDINGS_PER_REPORT`); optional `repository`, `branch`, `commit_sha`, `reviewer`, `scope`, `risk_level` (can only raise the computed risk), `review_type`, `author`, `checklist_results` (at most 500), `scan_rules` (at most 500), `project_profile` ([identity card](../../usage/projects.md#identity-card)) | Report id, risk level, counts by severity, `gate` ([unblock the gate](../../reference/prompts-tools.md#unblock-the-gate)) and review coverage ([stored report](../../reference/prompts-tools.md#stored-report)) |
 | `get_security_report` | read-only | `report_id`, `format` (`markdown` by default, or `json`) | The report and its findings, without its author |
 | `list_security_reports` | read-only | `project`, `risk_level`, `review_type`, `limit` (1 to 100, `20` by default), `offset` | Reports, newest first, without their author (`author`: deprecated, ignored) |
