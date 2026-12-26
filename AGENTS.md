@@ -75,7 +75,8 @@ Controller ne démarre plus) ; `uv run` suffit pour les tests et ne retire rien.
 
 La CI (`.github/workflows/`) lance ruff et pytest sur Python 3.14 et 3.15 avec
 `uv sync --locked` (d'où `uv lock` après un changement de dépendances). Les actions des workflows sont épinglées sur le SHA complet d'un commit,
-avec la version en commentaire (`@<sha> # vX.Y.Z`) : faites de même pour toute nouvelle action.
+avec la version en commentaire (`@<sha> # vX.Y.Z`) : faites de même pour toute nouvelle action. Seule exception : les workflows
+partagés de `cyr-ius/.github` sont appelés par leur tag `@v1`, jamais par un SHA.
 
 ## Branches et versions
 
@@ -141,7 +142,7 @@ l'utiliser.
 
 | Zone | Fichiers |
 |---|---|
-| Prompts, outils, ressources MCP, point d'entrée du serveur MCP | `server.py`, `prompts.py` |
+| Prompts, outils, ressources MCP, point d'entrée du serveur MCP ; instructions du serveur et déclaration des prompts, aussi affichées par la page **Normes** (Consignes de l'agent) | `server.py`, `prompts.py` ; `rules/agent_guidance.py` |
 | Point d'entrée du contrôleur (`serve`, `db`, commandes d'administration) ; recherche de nouvelle version (page À propos) ; `HEALTHCHECK` de l'image Docker | `controller.py` ; `update_check.py` ; `healthcheck.py` |
 | Moteur de scan, masquage des secrets ; `scan_code` délégué au contrôleur (client du serveur MCP, route du contrôleur) | `rules/scanner.py` ; `rules/remote_scan.py`, `web_api/scan_routes.py`, `rules/codescan.py` (`scan_content`) |
 | Règles et checklists par défaut (copiées en base au premier lancement) ; règles OpenGrep par défaut (une par fichier, copiées en base par `security-review-controller opengrep install` ou au démarrage du contrôleur, OpenGrep présent ou non, sans toucher une règle modifiée ou supprimée) et leur gestion (table `OpenGrepRule`, copiée par chaque processus dans `SECREVIEW_OPENGREP_RULES_DIR`, un cache, pour OpenGrep : `engines/opengrep_snapshots.py`) ; règles OpenGrep proposées par un agent (`propose_opengrep_rule`), testées par le contrôleur, approuvées ou rejetées par une personne | `rules/default_rules.toml` ; `rules/opengrep/<langage>/*.yaml`, `rules/opengrep_rule_store.py`, `engines/opengrep.py` ; `rules/opengrep_proposals.py`, `rules/opengrep_rule_tests.py` |
@@ -195,8 +196,9 @@ cas de conflit, il prévaut.
   Levez ces exceptions pour les erreurs attendues ; ne renvoyez pas de dictionnaire d'erreur.
 - Décrivez les paramètres avec `Annotated[..., Field(description=...)]` : c'est ce que lit le
   modèle hôte.
-- Un nouvel outil ou prompt doit être cité dans `INSTRUCTIONS` (`server.py`) s'il change le
-  déroulé d'une revue.
+- Un nouvel outil ou prompt qui change le déroulé d'une revue est cité dans un seul des deux textes de
+  `rules/agent_guidance.py` : `INSTRUCTIONS` (4 000 caractères au plus, vérifiés par un test) si son absence
+  pose problème quand l'agent n'appelle pas `request_project`, sinon `REVIEW_METHOD` (renvoyé par cet outil).
 - Les prompts de revue se terminent par l'appel unique, obligatoire, à `save_security_report`
   (règle commune `_REPORT_REQUIRED` de `prompts.py`) ; le contenu fourni par l'utilisateur est
   encadré avec `prompts.fenced`.

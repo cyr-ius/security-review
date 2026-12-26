@@ -445,7 +445,7 @@ async def get_project_profile(
 async def confirm_project_profile(
     request: Request,
     project: Annotated[ProjectName, Path()],
-    body: project_profile.ProfileFacts,
+    body: project_profile.ProfileConfirmation,
     identity: Triager,
 ) -> ProjectProfile:
     """Confirm the identity card of a project (``findings.triage`` on the project, logged-in web

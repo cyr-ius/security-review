@@ -32,7 +32,7 @@ from ..reports.services.diff_gate import (
 )
 from ..rules import codescan
 from ..storage import server_instances
-from ..storage.models import MAX_BRANCH_CHARS, Severity, UnbranchedReports
+from ..storage.models import MAX_BRANCH_CHARS, Severity, UnbranchedReports, utcnow
 from .deps import (
     PipelineIdentity,
     ScanIdentity,
@@ -258,6 +258,7 @@ def _code_scan(
     if request.save and request.context:
         # Not a snapshot of the codebase: the gate would take the other files as fixed
         raise ValueError("A scan of the changed files only (context) cannot be saved")
+    started_at = utcnow()
     result = codescan.scan_files(
         [codescan.SourceFile(f.path, f.content) for f in request.files],
         [(s.file, s.reason) for s in request.skipped],
@@ -282,6 +283,7 @@ def _code_scan(
             review_group=group,
             exact=request.exact,
             excludes=request.excludes,
+            started_at=started_at,
             **fields,
         )
     log = codescan.to_sarif(result, request.project, saved, **fields) if request.sarif else None
@@ -294,6 +296,7 @@ def _dependency_scan(
 ) -> dict:
     """Scan the files of a dependency scan request, store the report with ``save`` (authored by
     the ``owner`` of a personal token, else by the declared author)."""
+    started_at = utcnow()
     results = depscan.scan_files(
         [(f.path, f.content) for f in request.files], request.require_database
     )
@@ -309,6 +312,7 @@ def _dependency_scan(
             submitted_by=client,
             review_group=group,
             exact=request.exact,
+            started_at=started_at,
         )
     verdict = _verdict([f for r in results for f in depscan.to_findings(r)], request)
     slim = [{k: v for k, v in r.items() if k not in ("components", "inventory")} for r in results]

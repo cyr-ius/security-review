@@ -91,6 +91,10 @@
             <dt>{{ 'report.submittedBy' | t }}</dt>
             <dd>{{ data.submitted_by }}</dd>
           }
+          @if (duration(); as elapsed) {
+            <dt>{{ 'report.duration' | t }}</dt>
+            <dd>{{ elapsed }}</dd>
+          }
           @if (data.scope) {
             <dt>{{ 'report.scope' | t }}</dt>
             <dd class="prewrap">{{ data.scope }}</dd>

@@ -48,6 +48,7 @@ import {
   knownValues,
   matchesFilter,
 } from '../../../shared/components/table-controls/table-controls.component';
+import { formatDuration } from '../../../shared/utils/duration';
 import { PackageGroup, groupByPackage } from '../../../shared/utils/package-groups';
 
 /** One report: metadata, summary and findings, with triage for triagers. */
@@ -84,6 +85,12 @@ export class ReportDetailComponent {
   readonly report = rxResource({
     params: () => ({ id: this.reportId() }),
     stream: ({ params }) => this.api.report(params.id),
+  });
+
+  /** Duration of the review or scan; null when unknown (older reports). */
+  readonly duration = computed(() => {
+    const elapsed = this.report.value()?.duration_ms;
+    return elapsed == null ? null : formatDuration(elapsed);
   });
 
   /** New Code is contextual to this report's exact branch and commit, never to the finding globally. */

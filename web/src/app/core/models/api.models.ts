@@ -810,6 +810,22 @@ export interface DevStandardCatalog {
   standards: DevStandardSummary[];
 }
 
+/** A prompt of the MCP server, as an agent gets it without arguments. */
+export interface AgentPrompt {
+  name: string;
+  title: string;
+  description: string;
+  content: string;
+}
+
+/** GET /api/v1/agent-guidance: what the MCP server tells every agent. */
+export interface AgentGuidance {
+  instructions: string;
+  /** Returned by request_project, before each review. */
+  review_method: string;
+  prompts: AgentPrompt[];
+}
+
 /** Input accepted by POST and PUT /api/v1/standards. */
 export type DevStandardWrite = Pick<
   DevStandard,
@@ -892,6 +908,7 @@ export interface CodebaseReviewState {
 
 /** Fields of the identity card of a project, in the order they are shown. */
 export const PROFILE_FIELDS = [
+  'reference',
   'kinds',
   'exposure',
   'urls',
@@ -903,7 +920,7 @@ export type ProfileField = (typeof PROFILE_FIELDS)[number];
 
 /** One known field of the identity card. */
 export interface ProfileValue {
-  /** One value for the exposure, a list for the other fields. */
+  /** One value for the reference and the exposure, a list for the other fields. */
   value: string | string[];
   /** Confirmed by a person, else reported by the MCP agent. */
   source: 'person' | 'agent';
@@ -926,6 +943,8 @@ export interface ProjectProfile {
 
 /** Body of PUT /api/v1/projects/{project}/profile: a null field is not confirmed. */
 export interface ProjectProfileFacts {
+  /** Identifier in the software inventory of the company, given by a person only. */
+  reference: string | null;
   kinds: string[] | null;
   exposure: string | null;
   urls: string[] | null;
@@ -1351,6 +1370,8 @@ export interface Report {
   reviewer: string | null;
   author: string | null;
   submitted_by: string | null;
+  /** Duration of the review or scan (null: unknown). */
+  duration_ms: number | null;
   scope: string | null;
   review_type: ReviewType | null;
   summary: string;

@@ -76,7 +76,10 @@ leurs langages, `scan_dependencies` sur les manifestes modifiés, puis `save_sec
 seule fois avec la branche et le commit, même si rien n'a été trouvé. Avant un push, elles
 demandent une revue approfondie de tout le diff à pousser, et elles réservent `scan_codebase` à
 une revue de tout le dépôt. Les instructions du dépôt (`AGENTS.md`) peuvent ajouter
-des étapes, jamais supprimer la revue. Les autres règles indiquent quel prompt lance une revue,
+des étapes, jamais supprimer la revue. Ce qui affine une revue (checklists selon le contenu,
+profondeur avant un push, variantes, langue du rapport) vient de `request_project`, dans `review_method` : certains hôtes coupent les instructions
+après 4 096 caractères. Les instructions demandent aussi de lire, une fois au début de la session, les
+[normes](../../review/standards.md) de la technologie `agents`. Les autres règles indiquent quel prompt lance une revue,
 `request_project` avant de relire, et `propose_finding_status` qui ne change jamais un statut.
 L'hôte décide de montrer les instructions, et le modèle peut encore les ignorer : seul le
 [gate](../../review/gate.md) du pipeline rend la revue obligatoire.
@@ -141,7 +144,7 @@ message de toute autre erreur lui est masqué.
 
 | Outil | Type | Paramètres | Renvoie |
 |---|---|---|---|
-| `request_project` | écriture | `project` ; facultatif `default_branch` (branche par défaut du dépôt, [enregistrée sur le projet](../../usage/projects.md#branche-par-defaut)) | `status` : `accessible`, `created`, `joined` ou `requested` avec `next_steps` ([enrôlement](#enrolement-jeton-personnel-et-demande-de-projet)) ; rappels `findings_to_fix` et `codebase_review`, carte d'identité `project_profile` ([détails](../../reference/prompts-tools.md#outils)) ; jamais de jeton |
+| `request_project` | écriture | `project` ; facultatif `default_branch` (branche par défaut du dépôt, [enregistrée sur le projet](../../usage/projects.md#branche-par-defaut)) | `status` : `accessible`, `created`, `joined` ou `requested` avec `next_steps` ([enrôlement](#enrolement-jeton-personnel-et-demande-de-projet)) ; `review_method` (comment relire un changement) ; rappels `findings_to_fix` et `codebase_review`, carte d'identité `project_profile` ([détails](../../reference/prompts-tools.md#outils)) ; jamais de jeton |
 | `save_security_report` | écriture | `project`, `summary`, `findings` (au plus `SECREVIEW_MAX_FINDINGS_PER_REPORT`) ; facultatifs `repository`, `branch`, `commit_sha`, `reviewer`, `scope`, `risk_level` (ne peut que relever le risque calculé), `review_type`, `author`, `checklist_results` (500 au plus), `scan_rules` (500 au plus), `project_profile` ([carte d'identité](../../usage/projects.md#carte-didentite)) | Identifiant du rapport, niveau de risque, comptes par sévérité, `gate` ([débloquer la gate](../../reference/prompts-tools.md#debloquer-la-gate)) et couverture de la revue ([rapport enregistré](../../reference/prompts-tools.md#rapport-enregistre)) |
 | `get_security_report` | lecture seule | `report_id`, `format` (`markdown` par défaut, ou `json`) | Le rapport et ses findings, sans son auteur |
 | `list_security_reports` | lecture seule | `project`, `risk_level`, `review_type`, `limit` (1 à 100, `20` par défaut), `offset` | Les rapports, du plus récent au plus ancien, sans leur auteur (`author` : obsolète, ignoré) |

@@ -13,7 +13,7 @@ export const EXPOSURE_LABELS: Labels = {
 };
 
 /** Fields whose value is a choice of several fixed values. */
-export type ChoiceField = Exclude<ProfileField, 'exposure' | 'urls'>;
+export type ChoiceField = Exclude<ProfileField, 'reference' | 'exposure' | 'urls'>;
 
 export const CHOICE_LABELS: Record<ChoiceField, Labels> = {
   kinds: {
@@ -47,6 +47,7 @@ export const CHOICE_LABELS: Record<ChoiceField, Labels> = {
 };
 
 export const FIELD_LABELS: Record<ProfileField, MessageKey> = {
+  reference: 'profile.reference',
   kinds: 'profile.kinds',
   exposure: 'profile.exposure',
   urls: 'profile.urls',

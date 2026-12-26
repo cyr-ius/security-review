@@ -18,6 +18,7 @@ from security_review import (
     __version__,
     app_settings,
     http_server,
+    prompts,
     server,
     standards,
     update_check,
@@ -31,7 +32,7 @@ from security_review.deps import advisory_sync
 from security_review.http_server import Role
 from security_review.observability import audit
 from security_review.reports import policies, services
-from security_review.rules import opengrep_proposals, registry, rule_store
+from security_review.rules import agent_guidance, opengrep_proposals, registry, rule_store
 from security_review.storage.database import session_scope
 from security_review.storage.models import (
     ApiToken,
@@ -1949,7 +1950,12 @@ def test_a_triager_confirms_the_identity_card_of_a_project(secured, reports):
     make_user("bill", USER_PASSWORD, "triager", ["billing"])
     headers = session_headers(secured, "tina")
     url = "/api/v1/projects/shop-api/profile"
-    body = {"kinds": ["api"], "exposure": "internet", "urls": ["shop.example.com"]}
+    body = {
+        "reference": "APP-01234",
+        "kinds": ["api"],
+        "exposure": "internet",
+        "urls": ["shop.example.com"],
+    }
 
     response = secured.put(url, json=body, headers=headers)
 
@@ -1958,6 +1964,7 @@ def test_a_triager_confirms_the_identity_card_of_a_project(secured, reports):
     assert card["internet_exposed"] is True
     assert card["fields"]["urls"]["value"] == ["https://shop.example.com"]
     assert card["fields"]["urls"]["source"] == "person"
+    assert card["fields"]["reference"]["value"] == "APP-01234"
     assert secured.get(url, headers=session_headers(secured, "rita")).json() == card
     listed = secured.get("/api/v1/projects", headers=headers).json()
     assert [item["internet_exposed"] for item in listed] == [True]
@@ -2832,6 +2839,31 @@ def test_rules_and_standards_can_be_read_without_managing_them(accounts):
     assert accounts.post("/api/v1/standards", json=standard, headers=headers).status_code == 403
 
 
+def test_agent_guidance_is_the_one_of_the_mcp_server_without_the_checklists(accounts):
+    app_settings.set_agent_scans({"scan_code_max_lines": 123}, "user:root")
+    viewer = access_control.create_role("Standards", ["standards.read"])
+    other = access_control.create_role("Rules", ["rules.read"])
+    for name, role in (("alice", viewer), ("bob", other)):
+        make_user(name, USER_PASSWORD, "reader")
+        web_users.update_user(web_users.find_user(name)["id"], [role["id"]])
+
+    url = "/api/v1/agent-guidance"
+    shown = accounts.get(url, headers=session_headers(accounts, "alice"))
+    refused = accounts.get(url, headers=session_headers(accounts, "bob"))
+
+    assert shown.status_code == 200 and refused.status_code == 403
+    guidance = shown.json()
+    # The settings in force, not the defaults
+    assert guidance["instructions"] == agent_guidance.server_instructions(123)
+    assert guidance["review_method"] == agent_guidance.review_method()
+    contents = {p["name"]: p["content"] for p in guidance["prompts"]}
+    assert set(contents) == set(agent_guidance.PROMPTS)
+    assert "at most 123 lines" in contents["security-review"]
+    # The text of the checklists needs rules.read
+    assert "API-01" in prompts.build_security_review_prompt("", "", "", "")
+    assert "API-01" not in str(contents) and "DEP-01" not in str(contents)
+
+
 def test_users_are_managed_by_administrators(accounts, caplog):
     caplog.set_level(logging.INFO, logger="security_review.web")
     make_user("root", USER_PASSWORD, "admin")
@@ -3700,6 +3732,8 @@ def test_a_scan_ticket_runs_each_scan_once_on_its_project_only(secured, reports)
         group,
         group,
     ]
+    # The controller measures the scans
+    assert all(services.get_report(s["report_id"]).duration_ms is not None for s in scans)
     linked = services.get_report(review["report_id"]).related_reports
     assert [(r.id, r.review_type) for r in linked] == [
         (scans[0]["report_id"], "scan-codebase"),

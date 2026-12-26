@@ -207,7 +207,8 @@ the caller reads: `fields` (for each known field, `value`, `source` (`person` or
 to report), `reported_at` and `confirmed_at`. `PUT` on the same route confirms the whole card; a
 field left out or `null` is no longer confirmed. It needs `findings.triage` on the project and a session of the
 web interface (a Bearer token gets `403`); a project outside the scope of the caller gives `404`, an invalid
-value `422`. The values are `kinds` (`api`, `web_app`, `library`, `cli`, `worker`, `mobile`,
+value `422`. The values are `reference` (internal reference, given by a person only: at most 64 letters,
+digits and `. _ / : # -`, without spaces), `kinds` (`api`, `web_app`, `library`, `cli`, `worker`, `mobile`,
 `infrastructure`), `exposure` (`internet`, `partner`, `internal`, `not_deployed`), `urls` (at most 20,
 without credentials, query nor fragment), `authentication` (`none`, `session`, `oidc`, `api_key`, `mtls`),
 `sensitive_data` (`none`, `personal`, `payment`, `health`) and `protections` (`none`, `waf`, `cdn`,

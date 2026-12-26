@@ -98,8 +98,13 @@ export class ProjectFrameworksComponent {
 
   /** Modal dialog hosting the options of the PDF report. */
   private readonly reportDialog = viewChild<ElementRef<HTMLDialogElement>>('reportDialog');
-  /** The list of the findings is left out unless a person asks for it: the report is sent out. */
-  readonly options = signal<ReportOptions>({ recipient: '', author: '', findings: false });
+  /** The findings and the URLs are left out unless a person asks for them: the report is sent out. */
+  readonly options = signal<ReportOptions>({
+    recipient: '',
+    author: '',
+    findings: false,
+    urls: false,
+  });
   readonly reportForm = form(this.options, (path) => {
     maxLength(path.recipient, MAX_NAME_CHARS);
     maxLength(path.author, MAX_NAME_CHARS);
@@ -124,17 +129,19 @@ export class ProjectFrameworksComponent {
     if (this.creating() || this.reportForm().invalid()) {
       return;
     }
-    const { recipient, author, findings } = this.options();
+    const { recipient, author, findings, urls } = this.options();
     this.creating.set(true);
     this.reportError.set(null);
     try {
-      const [report, about] = await Promise.all([
+      const [report, profile, about] = await Promise.all([
         firstValueFrom(this.api.projectFrameworksReport(this.project())),
+        firstValueFrom(this.api.projectProfile(this.project())),
         firstValueFrom(this.api.about()),
       ]);
       const blob = await createReportPdf(
         report,
-        { recipient: recipient.trim(), author: author.trim(), findings },
+        profile,
+        { recipient: recipient.trim(), author: author.trim(), findings, urls },
         about.version,
         this.i18n.language(),
         (key) => this.i18n.translate(key),

@@ -83,6 +83,11 @@ behavior and to report the conflict if any.
 Example request to the assistant: "Apply the development standards (`development-standards`
 prompt) then add the search endpoint."
 
+The instructions of the MCP server ask the assistant to read, once at the start of each session, the
+standards of the `agents` technology: put there the rules that apply to every repository (branches,
+commits, exceptions of the team). Create this standard with `agents` in its technologies; without
+it, the call returns no standard and the session goes on.
+
 The standards are read from the database at every call: a change made in the web interface
 applies immediately to every instance of the MCP server. They are not limited by project: any
 client allowed on `/mcp` reads them.
@@ -97,8 +102,33 @@ content field opens in full screen next to its Markdown preview. The AI assistan
 active standards through the MCP server (prompt and tools above), whatever the web role of the
 user.
 
+### Agent guidance
+
+Before you write a standard, check that the agents are not already told so: the **Agent
+guidance** button (also in the form of a standard) shows, read-only, what the MCP server gives
+every agent:
+
+- the **instructions** given at each connection, with the settings in force;
+- the **review method** that the `request_project` tool returns before each review, which completes
+  them;
+- the **prompts** (`security-review`, `codebase-review`...), as an agent gets them without
+  arguments.
+
+The [checklists](checklists.md) and the [scan rules](rules.md) already cover many security
+points: the panel links to their pages (permission `rules.read`) and does not repeat the
+checklists that the review prompts include. Each text shows its number of characters, without
+these checklists.
+
+The panel uses the settings of the Controller server. If the MCP server is started with another
+value of `SECREVIEW_SCAN_CODE_MAX_LINES`, `SECREVIEW_AGENT_CI_CLIENT_ENABLED`,
+`SECREVIEW_REPORT_LANGUAGE` or `SECREVIEW_FIX_MIN_SEVERITY`, the agents get a slightly different
+text. The `AGENTS.md` file of a repository and the instructions of the host are not shown.
+
+### REST API
+
 | Method | Route | Required role |
 |---|---|---|
+| `GET` | `/api/v1/agent-guidance` | `standards.read` (instructions and prompts given to the agents) |
 | `GET` | `/api/v1/standards` | `standards.read` (disabled standards included) |
 | `GET` | `/api/v1/standards/{slug}` | `standards.read` |
 | `POST` | `/api/v1/standards` | `standards.manage` (`409` if the identifier already exists) |

@@ -166,7 +166,9 @@ paquet GHCR public (**Packages → security-review → Package settings**).
 Chaque action des workflows est épinglée sur le SHA complet d'un commit, avec sa version en
 commentaire (`uses: actions/checkout@<SHA de 40 caractères> # v7.0.1`) : un tag peut être
 déplacé, pas un commit. Dependabot (`.github/dependabot.yml`) met à jour le SHA et le
-commentaire ensemble. Épinglez de la même façon toute nouvelle action. Dependabot ne propose pas
+commentaire ensemble. Épinglez de la même façon toute nouvelle action. Seule
+exception : les workflows partagés de `cyr-ius/.github` sont appelés par leur tag `v1`, déplacé à
+chaque correctif par le même mainteneur. Dependabot ne propose pas
 de version majeure de TypeScript (`@angular/build` n'accepte qu'une version mineure de TypeScript) ni
 de l'image PostgreSQL (son volume de données demande une migration) : faites-les à la main.
 

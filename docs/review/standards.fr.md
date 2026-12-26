@@ -83,6 +83,11 @@ l'assistant de garder le comportement sûr et de signaler le conflit le cas éch
 Exemple de demande à l'assistant : « Applique les normes de développement (prompt
 `development-standards`) puis ajoute l'endpoint de recherche. »
 
+Les instructions du serveur MCP demandent à l'assistant de lire, une fois au début de chaque session,
+les normes de la technologie `agents` : mettez-y les règles communes à tous les dépôts (branches,
+commits, exceptions de l'équipe). Créez cette norme avec `agents` dans ses technologies ; sans
+elle, l'appel ne renvoie aucune norme et la session continue.
+
 Les normes sont lues en base à chaque appel : une modification faite dans l'interface web
 s'applique immédiatement à toutes les instances du serveur MCP. Elles ne sont pas limitées par
 projet : tout client autorisé sur `/mcp` les lit.
@@ -97,8 +102,34 @@ désactivent ou les suppriment. Le champ du contenu s'ouvre en plein écran, à 
 Markdown. Les assistants IA, eux, reçoivent les normes actives par le serveur MCP (prompt et
 outils ci-dessus), quel que soit le rôle web de l'utilisateur.
 
+### Consignes de l'agent
+
+Avant d'écrire une norme, vérifiez que les agents ne reçoivent pas déjà la consigne : le bouton
+**Consignes de l'agent** (présent aussi dans le formulaire d'une norme) affiche, en lecture
+seule, ce que le serveur MCP donne à chaque agent :
+
+- les **instructions** données à chaque connexion, avec les réglages en vigueur ;
+- la **méthode de revue** que l'outil `request_project` renvoie avant chaque revue et qui les
+  complète ;
+- les **prompts** (`security-review`, `codebase-review`...), tels qu'un agent les reçoit sans
+  argument.
+
+Les [checklists](checklists.md) et les [règles de scan](rules.md) couvrent déjà de nombreux
+points de sécurité : le panneau renvoie à leurs pages (permission `rules.read`) et ne répète pas
+les checklists que contiennent les prompts de revue. Chaque texte affiche son nombre de
+caractères, sans ces checklists.
+
+Le panneau utilise les réglages du serveur Controller. Si le serveur MCP est lancé avec une autre
+valeur de `SECREVIEW_SCAN_CODE_MAX_LINES`, `SECREVIEW_AGENT_CI_CLIENT_ENABLED`,
+`SECREVIEW_REPORT_LANGUAGE` ou `SECREVIEW_FIX_MIN_SEVERITY`, les agents reçoivent un texte
+légèrement différent. Le fichier `AGENTS.md` d'un dépôt et les instructions de l'hôte ne sont pas
+affichés.
+
+### API REST
+
 | Méthode | Route | Rôle requis |
 |---|---|---|
+| `GET` | `/api/v1/agent-guidance` | `standards.read` (instructions et prompts donnés aux agents) |
 | `GET` | `/api/v1/standards` | `standards.read` (normes désactivées comprises) |
 | `GET` | `/api/v1/standards/{slug}` | `standards.read` |
 | `POST` | `/api/v1/standards` | `standards.manage` (`409` si l'identifiant existe déjà) |

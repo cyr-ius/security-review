@@ -142,7 +142,7 @@ pipeline, see `get_new_code_evaluation`.
 | `get_trend_report` | Trend of a project: new / fixed, backlog, risk score, MTTR |
 | `scan_dependencies` | Analysis of a manifest, lockfile or CycloneDX SBOM: vulnerable versions + hygiene |
 | `get_advisory_status` | Size and age of the vulnerability database |
-| `request_project` | Called before a review with `project` and, optionally, `default_branch`: `accessible` when the token may save reports on it, `created` for a new project when the user holds `projects.create` (the user becomes its member), `joined` for an existing project the user does not read yet when the user holds `projects.autojoin` (the user reads and writes it), else `requested` with `next_steps` (an administrator approves the project, which gives the user access to it); never a token ([enrollment](../advanced/architecture/mcp-server.md#enrollment-personal-token-and-project-requests)); with a project the token reaches, `scan_code_max_lines` ([size of the single file](../review/analysis/scan-codebase.md#scan-of-a-change-scan_changes-scan_diff) to scan with `scan_code`), `findings_to_fix` (`policy`, `violations`, `total`, `by_severity`, `finding_ids`, `proposed`, `next_steps`) when open findings [block the security gate](#unblock-the-gate), and `codebase_review` (`reasons`, `last_review_at`, `default_branch`, `next_steps`) when a [full codebase review](../usage/projects.md#full-codebase-review) is due: `next_steps` has the agent run it on the [default branch](../usage/projects.md#default-branch), checked out up to date with its remote; also `project_profile` (`values`, `confirmed`, `next_steps`), the [identity card](../usage/projects.md#identity-card) of the project and what the agent is asked to complete. `default_branch` is the default branch of the repository as git reports it (`git symbolic-ref --short refs/remotes/origin/HEAD`, a leading `origin/` is removed), not the branch under review; it is recorded on a project the token reaches, unless a person pinned another one. An invalid name makes the tool fail (letters, digits, `.`, `_`, `-`, `/`, starting with a letter or digit, no `..`, at most 200 characters) |
+| `request_project` | Called before a review with `project` and, optionally, `default_branch`: `accessible` when the token may save reports on it, `created` for a new project when the user holds `projects.create` (the user becomes its member), `joined` for an existing project the user does not read yet when the user holds `projects.autojoin` (the user reads and writes it), else `requested` with `next_steps` (an administrator approves the project, which gives the user access to it); never a token ([enrollment](../advanced/architecture/mcp-server.md#enrollment-personal-token-and-project-requests)); with a project the token reaches, `review_method` (what completes the instructions of the server for the review of a change: checklists by content, depth before a push, variants, report, fixes; the method of a review prompt takes precedence), `review_started_at` (start of the review, to pass to `save_security_report`), `scan_code_max_lines` ([size of the single file](../review/analysis/scan-codebase.md#scan-of-a-change-scan_changes-scan_diff) to scan with `scan_code`), `findings_to_fix` (`policy`, `violations`, `total`, `by_severity`, `finding_ids`, `proposed`, `next_steps`) when open findings [block the security gate](#unblock-the-gate), and `codebase_review` (`reasons`, `last_review_at`, `default_branch`, `next_steps`) when a [full codebase review](../usage/projects.md#full-codebase-review) is due: `next_steps` has the agent run it on the [default branch](../usage/projects.md#default-branch), checked out up to date with its remote; also `project_profile` (`values`, `confirmed`, `next_steps`), the [identity card](../usage/projects.md#identity-card) of the project and what the agent is asked to complete. `default_branch` is the default branch of the repository as git reports it (`git symbolic-ref --short refs/remotes/origin/HEAD`, a leading `origin/` is removed), not the branch under review; it is recorded on a project the token reaches, unless a person pinned another one. An invalid name makes the tool fail (letters, digits, `.`, `_`, `-`, `/`, starting with a letter or digit, no `..`, at most 200 characters) |
 | `list_development_standards` / `get_development_standards` | [Development standards](../review/standards.md): catalog, then the standards to apply for technologies or file names |
 | `list_rules` / `reload_rules` | Active rules ([default and custom](../review/rules.md), stored in the database), loading errors, immediate reload |
 
@@ -215,7 +215,9 @@ prompts, tools and resources above.
 - `review_group`: the one returned by `scan_codebase`, which links the report to the
   reports of its scans (see
   [scan started by the agent](../review/analysis/scan-codebase.md#scan-started-by-the-agent-scan_codebase));
-- `files_reviewed`: the files the agent read (see [review coverage](#review-coverage)).
+- `files_reviewed`: the files the agent read (see [review coverage](#review-coverage));
+- `review_started_at`: the one returned by `request_project`, from which the server computes the
+  [duration of the review](#duration-of-a-report).
 
 A finding that confirms a lead of a scan (`scan_code`, `scan_changes`, `scan_diff`...) keeps the `rule_id` and the `title` of the lead
 (the review prompts and the instructions of the server ask for it): a code finding is identified
@@ -278,6 +280,21 @@ findings can be told apart and filtered in the [web interface](../usage/index.md
 The field is optional: a report saved without it has no type. Any other value is refused.
 The type is declared by the client: it labels and filters reports, it never grants a right
 nor changes a gate.
+
+### Duration of a report
+
+The report page and the Markdown export show how long the review or the scan took
+(`duration_ms` in the JSON):
+
+- **code or dependency scan** (`security-review-ci`): measured by the Controller server, from the
+  start of the analysis to the report; sending the files is not included;
+- **review by an agent**: from the call to `request_project` to the call to
+  `save_security_report`, waits for the developer included. The agent passes back the start time
+  it was given: the value is an indication, not a proof.
+
+The duration is absent when it is unknown: reports saved before this feature or with
+`security-review-ci report`, agent that did not pass `review_started_at`. A start in the future or
+more than 24 hours ago is ignored, with a warning; the report is still saved.
 
 ### Author of a report
 

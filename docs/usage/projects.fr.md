@@ -106,14 +106,16 @@ code. Tant que la branche par défaut est inconnue, toutes les branches comptent
 
 **Rapport PDF**, en haut de la page, crée un rapport daté sur les deux référentiels, dans la langue de
 l'interface : identité du code examiné (branche, commit de la dernière revue complète, dates),
-synthèse, périmètre, méthode et limites, résultats par exigence, et points de checklist de la
+synthèse, [carte d'identité](#carte-didentite) de l'application avec l'origine de chaque valeur (confirmée
+par une personne, ou signalée par l'agent), périmètre, méthode et limites, résultats par exigence, et points de checklist de la
 dernière revue complète avec leur résultat. Le destinataire et l'auteur sont facultatifs.
 
 La liste des findings ouverts et des risques acceptés n'est jointe que si vous cochez la case : titre,
 sévérité, CWE, dates et exigences (500 findings au plus, les plus graves d'abord ; les décomptes les
 couvrent tous). Le rapport ne contient jamais le code, son emplacement, le motif d'une acceptation ni
 le nom de son approbateur. Relisez les titres des findings avant d'envoyer le fichier : ils sont
-écrits par le relecteur et peuvent décrire une faille encore ouverte.
+écrits par le relecteur et peuvent décrire une faille encore ouverte. Les URL de la carte d'identité
+sont omises elles aussi, sauf si vous cochez **Afficher les URL de l’application**.
 
 Le navigateur crée le fichier à partir de ce que vous pouvez lire : rien n'est envoyé à un autre
 service ni conservé par le serveur Controller. Le fichier n'est ni signé ni chiffré : envoyez-le par
@@ -197,10 +199,16 @@ La **Carte d’identité** d'un projet dit ce qu'est son application et comment 
 application web, bibliothèque...), **exposition** (Internet, partenaires ou VPN, réseau interne, non déployé), URL
 ou noms de domaine, authentification, données sensibles et protections en amont (WAF, CDN, passerelle d'API).
 
-**L'agent la remplit, vous la confirmez.** Pendant qu'il relit le code, l'agent MCP lit les manifestes, les routes et
+**L'agent la remplit, vous la confirmez.** `request_project` la demande dès la première revue, aussitôt le
+projet créé ou rejoint. Pendant qu'il relit le code, l'agent MCP lit les manifestes, les routes et
 les fichiers de déploiement, et signale ce qu'ils montrent, avec le fichier comme preuve. Il pose au
 développeur une question au plus : l'application est-elle accessible depuis Internet, quand rien ne le
-montre. La demande est refaite après 180 jours, seulement pour ce que personne n'a confirmé.
+montre. La demande est refaite après 180 jours, seulement pour ce que personne n'a confirmé ; l'exposition
+est demandée à chaque revue tant qu'elle n'a pas été signalée, même comme inconnue.
+
+La **référence interne** est l'identifiant de l'application dans le référentiel logiciel de votre entreprise
+(CMDB, portefeuille applicatif...), par exemple `APP-01234`. Seule une personne la saisit : l'agent ne la
+signale pas, on ne la lui demande pas et il ne la reçoit pas. Le rapport PDF l'affiche.
 
 Avec `findings.triage` sur le projet, depuis une session de l'interface web uniquement, dépliez la carte, corrigez
 ce qui est faux et choisissez **Confirmer la carte**. Une valeur confirmée l'emporte : l'agent ne la
@@ -212,7 +220,8 @@ la [checklist `internet-exposed`](../review/checklists.md), et la carte donne le
 
 - **Un agent ne réduit jamais l'exposition** qu'il a signalée : le code qu'il lit peut être hostile. Seule une
   personne le fait.
-- **Les URL ne sont jamais contactées** ni résolues. Elles ne sont visibles que des lecteurs du projet, et le journal
+- **Les URL ne sont jamais contactées** ni résolues. Elles ne sont visibles que des lecteurs du projet,
+  sauf si l'un d'eux les ajoute au [rapport PDF](#rapport-pdf-pour-un-auditeur-externe), et le journal
   d'audit nomme les champs modifiés sans les URL.
 
 ### Recommandations WAF

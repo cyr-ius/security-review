@@ -10,6 +10,11 @@ export const projectProfile = defineMessages({
     'profile.toConfirm': 'To confirm',
     'profile.unknown': 'Unknown',
     'profile.none': 'None',
+    'profile.reference': 'Internal reference',
+    'profile.referenceHelp':
+      'Identifier of the application in the software inventory of your company, for example APP-01234. The agent never gets it.',
+    'profile.invalidReference':
+      'Invalid internal reference: 64 characters at most, letters, digits and . _ / : # - without spaces, starting with a letter or a digit.',
     'profile.kinds': 'Kind of application',
     'profile.kind.api': 'API',
     'profile.kind.web_app': 'Web application',
@@ -97,6 +102,11 @@ export const projectProfile = defineMessages({
     'profile.toConfirm': 'À confirmer',
     'profile.unknown': 'Inconnu',
     'profile.none': 'Aucune',
+    'profile.reference': 'Référence interne',
+    'profile.referenceHelp':
+      'Identifiant de l’application dans le référentiel logiciel de votre entreprise, par exemple APP-01234. L’agent ne la reçoit jamais.',
+    'profile.invalidReference':
+      'Référence interne invalide : 64 caractères au plus, lettres non accentuées, chiffres et . _ / : # - sans espace, en commençant par une lettre ou un chiffre.',
     'profile.kinds': 'Type d’application',
     'profile.kind.api': 'API',
     'profile.kind.web_app': 'Application web',
@@ -184,6 +194,11 @@ export const projectProfile = defineMessages({
     'profile.toConfirm': 'Por confirmar',
     'profile.unknown': 'Desconocido',
     'profile.none': 'Ninguna',
+    'profile.reference': 'Referencia interna',
+    'profile.referenceHelp':
+      'Identificador de la aplicación en el inventario de software de su empresa, por ejemplo APP-01234. El agente nunca la recibe.',
+    'profile.invalidReference':
+      'Referencia interna no válida: 64 caracteres como máximo, letras sin acento, cifras y . _ / : # - sin espacios, empezando por una letra o una cifra.',
     'profile.kinds': 'Tipo de aplicación',
     'profile.kind.api': 'API',
     'profile.kind.web_app': 'Aplicación web',

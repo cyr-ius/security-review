@@ -177,6 +177,23 @@ class StandardCatalog(BaseModel):
     standards: list[StandardSummary]
 
 
+class AgentPrompt(BaseModel):
+    """A prompt of the MCP server, as an agent gets it without arguments."""
+
+    name: str
+    title: str
+    description: str
+    content: str
+
+
+class AgentGuidance(BaseModel):
+    """What the MCP server tells every agent, before any development standard."""
+
+    instructions: str
+    review_method: str
+    prompts: list[AgentPrompt]
+
+
 # OpenGrep YAML rules managed by an administrator (see opengrep_routes)
 
 

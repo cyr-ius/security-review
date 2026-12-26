@@ -105,14 +105,16 @@ the code. While the default branch is unknown, every branch counts.
 
 **PDF report**, at the top of the page, creates a dated report on both frameworks, in the language of
 the interface: identity of the reviewed code (branch, commit of the latest full review, dates),
-summary, scope, method and limits, results by requirement, and the checklist items of the latest full
+summary, the [identity card](#identity-card) of the application with the origin of each value (confirmed
+by a person, or reported by the agent), scope, method and limits, results by requirement, and the checklist items of the latest full
 review with their result. The recipient and the author are optional.
 
 The list of the open findings and of the accepted risks is attached only when you tick it: title,
 severity, CWE, dates and requirements (at most 500 findings, the worst first; the counts cover all of
 them). The report never holds the code, its location, the reason of an acceptance nor the name of its
 approver. Read the titles of the findings before sending the file: they are written by the reviewer
-and may describe a flaw that is still open.
+and may describe a flaw that is still open. The URLs of the identity card are left out too, unless you
+tick **Show the URLs of the application**.
 
 The browser creates the file from what you may read: nothing is sent to another service nor kept by
 the Controller server. The file is neither signed nor encrypted: send it through a channel that
@@ -193,10 +195,16 @@ The **Identity card** of a project says what its application is and how it is re
 application, library...), **exposure** (Internet, partners or VPN, internal network, not deployed),
 URLs or domain names, authentication, sensitive data and upstream protections (WAF, CDN, API gateway).
 
-**The agent fills it, you confirm it.** While it reviews the code, the MCP agent reads the manifests, routes and
+**The agent fills it, you confirm it.** `request_project` asks for it from the first review, as soon as the
+project is created or joined. While it reviews the code, the MCP agent reads the manifests, routes and
 deployment files, and reports what they show with the file as evidence. It asks the developer one
 question at most: whether the application is reached from the Internet, when nothing shows it. It is
-asked again after 180 days, only for what nobody confirmed.
+asked again after 180 days, only for what nobody confirmed; the exposure is asked for at each review
+until it is reported, even as unknown.
+
+The **internal reference** is the identifier of the application in the software inventory of your company
+(CMDB, application portfolio...), for example `APP-01234`. A person alone enters it: the agent neither
+reports it, is asked for it nor gets it. The PDF report shows it.
 
 With `findings.triage` on the project, from a session of the web interface only, unfold the card, correct what
 is wrong and select **Confirm the card**. A confirmed value wins: the agent never changes it, and the
@@ -208,7 +216,8 @@ walks through the [`internet-exposed` checklist](../review/checklists.md), and t
 WAF recommendations.
 
 - **An agent never lowers the exposure** it reported: the code it reads may be hostile. Only a person does.
-- **The URLs are never contacted** nor resolved. They are visible to the readers of the project only, and the
+- **The URLs are never contacted** nor resolved. They are visible to the readers of the project only,
+  unless one of them adds them to the [PDF report](#pdf-report-for-an-external-auditor), and the
   audit log names the changed fields without the URLs.
 
 ### WAF recommendations

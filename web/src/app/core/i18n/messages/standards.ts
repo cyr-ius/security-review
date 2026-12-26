@@ -38,6 +38,27 @@ export const standards = defineMessages({
     'standards.confirmDelete': 'Permanently delete standard {id}?',
     'standards.deleted': 'Standard {id} deleted.',
     'standards.deleteFailed': 'Deleting the standard failed.',
+    'standards.guidance': 'Agent guidance',
+    'standards.guidanceHint': 'Check first that the agents are not already told so:',
+    'standards.guidanceIntro':
+      'What the MCP server already gives every agent, read-only: no need for a standard that repeats it.',
+    'standards.guidanceLoadError': 'Could not load the agent guidance.',
+    'standards.guidanceInstructions': 'Server instructions',
+    'standards.guidanceInstructionsHelp': 'Given at each connection, before any request.',
+    'standards.guidanceMethod': 'Review method',
+    'standards.guidanceMethodHelp': 'Returned by request_project, before each review.',
+    'standards.guidancePrompts': 'Prompts',
+    'standards.guidancePromptsHelp':
+      'Shown as an agent gets them without arguments; the checklists they include are neither shown nor counted.',
+    'standards.guidanceLength': '{count} characters',
+    'standards.guidanceElsewhere': 'Already covered elsewhere',
+    'standards.guidanceElsewhereHelp':
+      'The review prompts also include the checklists that apply to the code, and the scan applies the rules:',
+    'standards.guidanceLimits':
+      'This text depends on the settings of the Controller server. The AGENTS.md file of a repository and the instructions of the host are not shown.',
+    'standards.guidanceCopied': 'Text copied.',
+    'standards.guidanceCopyFailed': 'Copying failed: select the text and copy it.',
+    'standards.guidanceCopy': 'Copy {name}',
   },
   fr: {
     'standards.title': 'Normes de développement',
@@ -75,6 +96,28 @@ export const standards = defineMessages({
     'standards.confirmDelete': 'Supprimer définitivement la norme {id} ?',
     'standards.deleted': 'Norme {id} supprimée.',
     'standards.deleteFailed': 'La suppression de la norme a échoué.',
+    'standards.guidance': "Consignes de l'agent",
+    'standards.guidanceHint':
+      "Vérifiez d'abord que les agents ne reçoivent pas déjà cette consigne :",
+    'standards.guidanceIntro':
+      'Ce que le serveur MCP donne déjà à chaque agent, en lecture seule : inutile de créer une norme qui le répète.',
+    'standards.guidanceLoadError': "Impossible de charger les consignes de l'agent.",
+    'standards.guidanceInstructions': 'Instructions du serveur',
+    'standards.guidanceInstructionsHelp': 'Données à chaque connexion, avant toute demande.',
+    'standards.guidanceMethod': 'Méthode de revue',
+    'standards.guidanceMethodHelp': 'Renvoyée par request_project, avant chaque revue.',
+    'standards.guidancePrompts': 'Prompts',
+    'standards.guidancePromptsHelp':
+      "Affichés tels qu'un agent les reçoit sans argument ; les checklists qu'ils contiennent ne sont ni affichées ni comptées.",
+    'standards.guidanceLength': '{count} caractères',
+    'standards.guidanceElsewhere': 'Déjà couvert ailleurs',
+    'standards.guidanceElsewhereHelp':
+      'Les prompts de revue contiennent aussi les checklists qui correspondent au code, et le scan applique les règles :',
+    'standards.guidanceLimits':
+      "Ce texte dépend des réglages du serveur Controller. Le fichier AGENTS.md d'un dépôt et les instructions de l'hôte ne sont pas affichés.",
+    'standards.guidanceCopied': 'Texte copié.',
+    'standards.guidanceCopyFailed': 'La copie a échoué : sélectionnez le texte et copiez-le.',
+    'standards.guidanceCopy': 'Copier {name}',
   },
   es: {
     'standards.title': 'Normas de desarrollo',
@@ -112,5 +155,26 @@ export const standards = defineMessages({
     'standards.confirmDelete': '¿Eliminar definitivamente la norma {id}?',
     'standards.deleted': 'Norma {id} eliminada.',
     'standards.deleteFailed': 'No se pudo eliminar la norma.',
+    'standards.guidance': 'Instrucciones del agente',
+    'standards.guidanceHint': 'Compruebe primero que los agentes no reciben ya esta instrucción:',
+    'standards.guidanceIntro':
+      'Lo que el servidor MCP ya da a cada agente, en solo lectura: no hace falta una norma que lo repita.',
+    'standards.guidanceLoadError': 'No se pudieron cargar las instrucciones del agente.',
+    'standards.guidanceInstructions': 'Instrucciones del servidor',
+    'standards.guidanceInstructionsHelp': 'Se dan en cada conexión, antes de cualquier petición.',
+    'standards.guidanceMethod': 'Método de revisión',
+    'standards.guidanceMethodHelp': 'La devuelve request_project, antes de cada revisión.',
+    'standards.guidancePrompts': 'Prompts',
+    'standards.guidancePromptsHelp':
+      'Se muestran tal como un agente los recibe sin argumentos; las checklists que incluyen no se muestran ni se cuentan.',
+    'standards.guidanceLength': '{count} caracteres',
+    'standards.guidanceElsewhere': 'Ya cubierto en otro lugar',
+    'standards.guidanceElsewhereHelp':
+      'Los prompts de revisión también incluyen las checklists que corresponden al código, y el escaneo aplica las reglas:',
+    'standards.guidanceLimits':
+      'Este texto depende de los ajustes del servidor Controller. El archivo AGENTS.md de un repositorio y las instrucciones del host no se muestran.',
+    'standards.guidanceCopied': 'Texto copiado.',
+    'standards.guidanceCopyFailed': 'No se pudo copiar: seleccione el texto y cópielo.',
+    'standards.guidanceCopy': 'Copiar {name}',
   },
 });
