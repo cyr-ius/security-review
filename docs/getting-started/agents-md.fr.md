@@ -49,6 +49,7 @@ modifie.
    - `api` si des routes ou des endpoints changent ;
    - `auth` si la connexion, les comptes, les sessions ou les rôles changent ;
    - `llm` si du code qui appelle un modèle de langage, un agent ou un serveur MCP change ;
+   - `internet-exposed` si le projet est exposé sur Internet et que ses routes, son authentification ou son déploiement changent ;
    - `privacy` si du code qui traite des données personnelles change ;
    - `config` si un Dockerfile, un fichier YAML ou de configuration change ;
    - `cicd` si un pipeline CI/CD change.

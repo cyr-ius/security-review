@@ -17,6 +17,9 @@ import {
   ChecklistItemWrite,
   ChecklistReloadResult,
   CodebaseReviewState,
+  ProjectProfile,
+  ProjectProfileFacts,
+  WafRecommendations,
   CustomRuleCatalog,
   CustomRuleWrite,
   DevStandard,
@@ -467,6 +470,29 @@ export class ApiService {
     return this.http.put<CodebaseReviewState>(
       `${API_URL}/projects/${encodeURIComponent(project)}/default-branch`,
       { branch },
+    );
+  }
+
+  /** GET /api/v1/projects/{project}/profile: identity card of a project. */
+  projectProfile(project: string): Observable<ProjectProfile> {
+    return this.http.get<ProjectProfile>(
+      `${API_URL}/projects/${encodeURIComponent(project)}/profile`,
+    );
+  }
+
+  /** PUT /api/v1/projects/{project}/profile: confirm the identity card of a project
+   * (findings.triage on the project). */
+  confirmProfile(project: string, facts: ProjectProfileFacts): Observable<ProjectProfile> {
+    return this.http.put<ProjectProfile>(
+      `${API_URL}/projects/${encodeURIComponent(project)}/profile`,
+      facts,
+    );
+  }
+
+  /** GET /api/v1/projects/{project}/waf: WAF recommendations of a project. */
+  wafRecommendations(project: string): Observable<WafRecommendations> {
+    return this.http.get<WafRecommendations>(
+      `${API_URL}/projects/${encodeURIComponent(project)}/waf`,
     );
   }
 

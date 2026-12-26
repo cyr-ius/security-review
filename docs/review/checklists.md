@@ -24,6 +24,7 @@ at first start, for these domains:
 | `auth` | Password reset, e-mail change, MFA and its bypasses, account enumeration, session revocation, SSO account linking, privilege escalation, service accounts |
 | `llm` | Direct and indirect prompt injection, unchecked model output, excessive rights of tools and agents, MCP servers, RAG isolation, data sent to the provider, cost limits, model provenance |
 | `privacy` | Personal data: minimization, retention and deletion, export and erasure requests, consent and trackers, sharing with third parties, logs and URLs, sensitive data, test data |
+| `internet-exposed` | Application reached from the Internet: direct access to the origin, brute force, costly requests, administration and documentation routes, TLS at the edge, browser protections, forgotten entry points, detection of the attacks |
 | `config` | Kubernetes hardening, RBAC, proxy headers, WAF, encrypted connections to back-end services (LDAPS...), instructions for AI assistants |
 | `cicd` | Secrets and script injection in pipelines, runner isolation, security gates |
 | `dependencies` | Known vulnerable versions, lockfile integrity, dependency confusion, install-time code |
@@ -50,8 +51,9 @@ example in a `+++ b/web/package-lock.json` header.
 
 The `*` and `company` checklists are added to every prompt. The other domains, internal ones included, are
 named at the end of the checklists: the agent fetches with `get_review_checklist` those that
-apply to the code it reviews. For `auth`, `llm` and `privacy`, which no language selects, the prompt says when to
-fetch them: `auth` when the code handles sign-in, accounts, sessions, roles or service accounts, `llm` when it calls
+apply to the code it reviews. For `auth`, `internet-exposed`, `llm` and `privacy`, which no language selects, the prompt says when to
+fetch them: `auth` when the code handles sign-in, accounts, sessions, roles or service accounts, `internet-exposed` when the
+[identity card](../usage/projects.md#identity-card) of the project says so, `llm` when it calls
 a language model or handles agents, RAG or MCP, `privacy` when it handles personal data. Without a prompt, the agent calls `list_checklists` then
 `get_review_checklist` itself (see [How a review works](index.md#how-the-system-picks-the-checklists)).
 Hosts that read skills over MCP also find each checklist as an

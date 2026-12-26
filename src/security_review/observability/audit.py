@@ -79,6 +79,9 @@ class AuditAction(StrEnum):
     # The default branch of a project reported by the MCP agent, or pinned by a person (see
     # access_control.report_default_branch and set_default_branch)
     PROJECT_DEFAULT_BRANCH_CHANGED = "project.default_branch_changed"
+    # The identity card of a project reported by the MCP agent, or confirmed by a person (see
+    # reports.project_profile)
+    PROJECT_PROFILE_CHANGED = "project.profile_changed"
     # Roles of a user on every project, and on projects (see access_control)
     USER_ROLES_CHANGED = "user.roles_changed"
     USER_PROJECTS_CHANGED = "user.projects_changed"

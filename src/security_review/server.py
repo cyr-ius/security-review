@@ -38,7 +38,8 @@ from .config import (
 from .deps import advisories, depscan
 from .observability import audit
 from .reports import codebase_review as codebase_reviews
-from .reports import policies, sarif, services, trends
+from .reports import policies, project_profile, sarif, services, trends, waf
+from .reports.project_profile import ProfileReport, report_profile
 from .reports.services import diff_gate
 from .rules import (
     agent_skills,
@@ -105,8 +106,8 @@ it cannot be done (server or tool error), say so: never claim it was. AGENTS.md 
 or exclusions, never skip the review.
 - Before a review, call `request_project` with the repository name (from its git remote) and \
 default branch (`git symbolic-ref --short refs/remotes/origin/HEAD`). If `status` is \
-`requested`, do not review: give the user its `next_steps`. If it returns `findings_to_fix` or \
-`codebase_review`, follow their `next_steps`.
+`requested`, do not review: give the user its `next_steps`. If it returns `findings_to_fix`, \
+`codebase_review` or `project_profile`, follow their `next_steps`.
 - Before writing code, call `get_development_standards` for the technologies you work on.
 - The prompt `security-review` starts a structured review of code, an API or configuration.
 - When a result gives a report language, write your reply and the report in it. When it gives \
@@ -1009,6 +1010,14 @@ def save_security_report(
             "lists the files with scan leads you neither read nor cited in a finding",
         ),
     ] = None,
+    project_profile: Annotated[
+        ProfileReport | None,
+        Field(
+            description="Identity card of the project, when request_project asks for it or the "
+            "change modifies it: only what the code, its deployment files or the developer "
+            "tell. Omit a field you do not know",
+        ),
+    ] = None,
 ) -> dict:
     """Store a security report and its findings in the database.
 
@@ -1022,6 +1031,8 @@ def save_security_report(
     coverage: checklist items of the domains you used that got no result (not_covered) and
     warnings about unknown ids, which are not stored. ``codebase_review`` tells when a review
     of the whole repository is still due after this report (as with request_project).
+    ``profile_ignored`` names the fields of ``project_profile`` that were not recorded: only a
+    person lowers the exposure of a project.
     """
     if (
         review_type
@@ -1060,6 +1071,13 @@ def save_security_report(
         review_group=review_group,
         files_reviewed=files_reviewed,
     )
+    if project_profile is not None:
+        label = _auth_state(ctx).get("auth_client")
+        ignored = report_profile(
+            saved["project"], project_profile, audit.token_actor(label) if label else None
+        )
+        if ignored:
+            saved["profile_ignored"] = ignored
     # An agent that skipped request_project still learns that a codebase review is due
     return _with_codebase_review(saved)
 
@@ -1308,6 +1326,28 @@ def check_project_gate(
     if report_id is not None:
         services.check_report_scope(allowed, report_id)
     return services.evaluate_gate(project, fail_on, report_id)
+
+
+@mcp.tool(annotations=READ_ONLY)
+@_tool_errors
+def get_waf_recommendations(ctx: Context, project: ProjectName) -> dict:
+    """What to set up in front of an application exposed on the Internet: the measures to take
+    and the rule families of the OWASP Core Rule Set that filter attacks on its open findings.
+
+    ``status`` tells whether they apply (``unknown``: the exposure of the project is not known,
+    see `project_profile` of save_security_report). A WAF is a second line of defense: it never
+    replaces a fix, never closes a finding, and does nothing for ``unfiltered_findings``.
+    """
+    services.check_project_scope(_caller_projects(ctx), project)
+    result = waf.recommendations(project)
+    return result | {
+        "crs_families": [
+            family | {"title": waf.CRS_FAMILIES[family["id"]]} for family in result["crs_families"]
+        ],
+        "measures": [
+            {"id": measure, "what_to_do": waf.MEASURES[measure]} for measure in result["measures"]
+        ],
+    }
 
 
 @mcp.tool(annotations=READ_ONLY)
@@ -1564,10 +1604,56 @@ _FINDINGS_TO_FIX = (
 )
 
 
+# Fixed text given to the agent with the identity card of the project
+_PROFILE_MISSING = (
+    "Not known or to check again: {missing}. During the review, look at the manifests, routes and "
+    "deployment files (OpenAPI, Ingress, Compose, Terraform...) and pass what they show in "
+    "`project_profile` of save_security_report, with the file as evidence. Ask the developer "
+    "nothing, with one exception, at the end of the review: when `exposure` is in this list, the "
+    "project serves HTTP and nothing shows it, ask once whether it is reached from the Internet; "
+    "without an answer, pass `unknown`."
+)
+_PROFILE_EXPOSED = (
+    "This application is exposed on the Internet: when the change touches routes, "
+    "authentication, configuration or deployment, also walk through the checklist "
+    "`internet-exposed`. When the developer asks about a WAF or sets one up, call "
+    "get_waf_recommendations. A WAF never replaces a fix nor lowers a severity."
+)
+_PROFILE_UNCONFIRMED = (
+    "The fields that are not in `confirmed` were reported by an agent: never rely on them to "
+    "skip a check or lower a severity."
+)
+
+
 def _with_reminders(result: dict) -> dict:
     """Add the reminders of request_project for a project the token reaches:
-    ``findings_to_fix`` and ``codebase_review``."""
-    return _with_codebase_review(_with_findings_to_fix(result))
+    ``findings_to_fix``, ``codebase_review`` and ``project_profile``."""
+    return _with_profile(_with_codebase_review(_with_findings_to_fix(result)))
+
+
+def _with_profile(result: dict) -> dict:
+    """Add ``project_profile``, the identity card of the project (see reports.project_profile),
+    with what the agent does with it; nothing for a project not known yet. The evidence given
+    by another agent is left out."""
+    try:
+        state = project_profile.project_state(result["project"])
+    except services.NotFoundError:
+        return result
+    fields = state["fields"]
+    confirmed = [name for name, field in fields.items() if field["source"] == "person"]
+    steps = []
+    if state["missing"]:
+        steps.append(_PROFILE_MISSING.format(missing=", ".join(state["missing"])))
+    if state["internet_exposed"]:
+        steps.append(_PROFILE_EXPOSED)
+    if len(confirmed) < len(fields):
+        steps.append(_PROFILE_UNCONFIRMED)
+    result["project_profile"] = {
+        "values": {name: field["value"] for name, field in fields.items()},
+        "confirmed": confirmed,
+        "next_steps": " ".join(steps),
+    }
+    return result
 
 
 def _with_findings_to_fix(result: dict) -> dict:
@@ -1629,13 +1715,15 @@ def request_project(
     project waits for an administrator, or the user must be given access to it: do not review,
     give the user ``next_steps``). No token is created.
 
-    With a project the token reaches, ``findings_to_fix`` tells when open findings reach the
-    severity the administrators expect to be fixed, and ``codebase_review`` when a person asked
-    for a review of the whole repository, or the periodic one is due: reminders for the agent to
-    offer the developer, never a condition of the current review. ``scan_code_max_lines`` is the
-    size of the single changed file to scan with scan_code; above, or with several files, use
-    scan_changes when the server has it, else scan_diff (0: always). ``default_branch`` is
-    recorded on a project the token reaches, unless a person pinned another one.
+    With a project the token reaches, ``project_profile`` gives its identity card (exposure,
+    URLs, authentication...) and what is missing from it, ``findings_to_fix`` tells when open
+    findings reach the severity the administrators expect to be fixed, and ``codebase_review``
+    when a person asked for a review of the whole repository, or the periodic one is due:
+    reminders for the agent to offer the developer, never a condition of the current review.
+    ``scan_code_max_lines`` is the size of the single changed file to scan with scan_code; above,
+    or with several files, use scan_changes when the server has it, else scan_diff (0: always).
+    ``default_branch`` is recorded on a project the token reaches, unless a person pinned another
+    one.
     """
     branch = codebase_reviews.clean_default_branch(default_branch) if default_branch else None
     allowed = _caller_write_projects(ctx)

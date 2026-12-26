@@ -50,8 +50,9 @@ Call `request_project` once with the project name you will pass to `save_securit
 (usually the repository name) and the default branch of the repository (`default_branch`: \
 `git symbolic-ref --short refs/remotes/origin/HEAD`, without `origin/`). If its `status` is \
 `requested`, stop there: the report could not be saved, so give the user its `next_steps` \
-instead of reviewing. If it returns `findings_to_fix` (open findings to fix in the code) or \
-`codebase_review` (a review of the whole repository is due), follow their `next_steps`."""
+instead of reviewing. If it returns `findings_to_fix` (open findings to fix in the code), \
+`codebase_review` (a review of the whole repository is due) or `project_profile` (what the \
+application is and whether it is exposed on the Internet), follow their `next_steps`."""
 
 # Saving the report is what makes a review count (gate, posture, trends): never optional
 _REPORT_REQUIRED = """\
@@ -287,6 +288,8 @@ def checklist_domains_of(domain: str) -> list[str]:
 # When to fetch the domains that no language or file type selects
 _DOMAIN_HINTS = {
     "auth": "sign-in, accounts, sessions, roles or service accounts",
+    "internet-exposed": "an application reached from the Internet (`exposure` in the "
+    "`project_profile` of request_project)",
     "llm": "calls to a language model, agents, RAG, or an MCP server or client",
     "privacy": "personal data (collection, storage, export, deletion, sharing or tracking)",
 }

@@ -3854,3 +3854,59 @@ id = "TF-10"
 title = "Managed clusters, functions and workloads"
 what_to_look_for = "Kubernetes API endpoint of a managed cluster open to the Internet; nodes, functions or containers with a role wider than their need, or the default service account of the cloud project; function URLs or API gateway routes with authorization NONE; registries, queues, topics or snapshots shared publicly or with any account."
 cwe = "CWE-668"
+
+[[checklist]]
+domain = "internet-exposed"
+id = "EXP-01"
+title = "Direct access to the origin"
+what_to_look_for = "Origin server, load balancer or cloud host name that answers without going through the WAF, CDN or API gateway; origin address published in the DNS, the certificates or the repository; no network filtering nor mutual TLS between them; X-Forwarded-For or other client address headers trusted from any caller."
+cwe = "CWE-693"
+
+[[checklist]]
+domain = "internet-exposed"
+id = "EXP-02"
+title = "Brute force and automation"
+what_to_look_for = "Sign-in, password reset, registration, one-time code and token routes without a limit by account and by client address; no protection against credential stuffing; answers or timings that tell whether an account exists; limits kept in the memory of one replica only."
+cwe = "CWE-307"
+
+[[checklist]]
+domain = "internet-exposed"
+id = "EXP-03"
+title = "Costly requests and denial of service"
+what_to_look_for = "Search, export, upload, image or report routes without a limit of rate, size, page or duration; unbounded body, headers or number of parameters; no timeout on slow clients; expensive work before the authentication."
+cwe = "CWE-770"
+
+[[checklist]]
+domain = "internet-exposed"
+id = "EXP-04"
+title = "Administration, debug and documentation routes"
+what_to_look_for = "Administration console, metrics, health details, profiler, debug mode, Swagger or GraphQL introspection, .git or backup files, staging host names reachable from the Internet without a restriction to known networks and a strong authentication."
+cwe = "CWE-668"
+
+[[checklist]]
+domain = "internet-exposed"
+id = "EXP-05"
+title = "TLS at the edge"
+what_to_look_for = "Plain HTTP that is served instead of redirected, HSTS missing, TLS older than 1.2, certificate without automatic renewal, clear text between the edge and the application across a shared network."
+cwe = "CWE-319"
+
+[[checklist]]
+domain = "internet-exposed"
+id = "EXP-06"
+title = "Browser protections"
+what_to_look_for = "Content-Security-Policy missing or with unsafe-inline scripts, no frame-ancestors, X-Content-Type-Options or Referrer-Policy; cookies without Secure, HttpOnly and SameSite; CORS open to any origin; cache of a CDN that stores personalized answers."
+cwe = "CWE-1021"
+
+[[checklist]]
+domain = "internet-exposed"
+id = "EXP-07"
+title = "Forgotten and orphan entry points"
+what_to_look_for = "Old API versions, test or preview environments still published; DNS records that point to a deleted cloud resource (subdomain takeover); wildcard host names; webhooks and callbacks that verify neither signature nor replay."
+cwe = "CWE-1059"
+
+[[checklist]]
+domain = "internet-exposed"
+id = "EXP-08"
+title = "Detection of the attacks"
+what_to_look_for = "Failed sign-ins, refused accesses, validation errors and WAF blocks not recorded or without an alert; no client address nor correlation id in the logs behind a proxy; no way to block a client quickly nor published security contact (security.txt)."
+cwe = "CWE-778"

@@ -48,6 +48,7 @@ language: the agent picks the standards and the checklists from the files it cha
    - `api` if routes or endpoints change;
    - `auth` if sign-in, accounts, sessions or roles change;
    - `llm` if code that calls a language model, an agent or an MCP server changes;
+   - `internet-exposed` if the project is exposed on the Internet and its routes, authentication or deployment change;
    - `privacy` if code that handles personal data changes;
    - `config` if a Dockerfile, a YAML or configuration file changes;
    - `cicd` if a CI/CD pipeline changes.

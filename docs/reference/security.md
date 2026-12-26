@@ -214,6 +214,10 @@
   OIDC settings, nor the account or the password of a holder of one: `403` and an
   `access.denied` audit event (see
   [Protected permissions](../usage/access-control.md#protected-permissions)).
+- **Identity card of a project**: what an agent reports never lowers an exposure nor replaces what a person
+  confirmed (session of the web interface with `findings.triage`, never a Bearer token). The URLs are
+  neither contacted nor resolved; credentials, queries and free text are refused in them, as they reach other
+  agents. A WAF recommendation never changes a status, a severity or the gate.
 - **Agents never install a scan rule**: `propose_opengrep_rule` only stores a proposal (one
   rule, reserved `secreview.` prefix refused, no secret nor invisible character, reason masked,
   pending proposals bounded by `SECREVIEW_OPENGREP_MAX_PENDING_PROPOSALS`). A person logged in

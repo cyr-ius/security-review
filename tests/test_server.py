@@ -87,13 +87,15 @@ async def test_security_review_prompt_embeds_code_and_checklist():
         ),
         # No language: no default checklist, the agent picks from the named ones
         ("security-review", {"language": ""}, {"API-01", "`python`"}, {"PY-01"}),
-        # auth, llm and privacy: no language selects them, the prompt tells when to fetch them
+        # auth, internet-exposed, llm and privacy: no language selects them, the prompt tells
+        # when to fetch them
         (
             "security-review",
             {"language": "python"},
             {
                 "GEN-03",
                 "- `auth`: when the code",
+                "- `internet-exposed`: when the code",
                 "- `llm`: when the code",
                 "- `privacy`: when the code",
             },
@@ -659,6 +661,72 @@ async def test_request_project_tells_the_agent_when_a_codebase_review_is_due():
     # A report that is not a codebase review leaves the request pending
     assert saved_after["report_id"] > saved_before["report_id"]
     assert saved_after["codebase_review"]["reasons"] == ["requested"]
+
+
+async def test_the_agent_fills_the_identity_card_and_gets_waf_recommendations():
+    """request_project asks for the card until it is reported, then gives it back without the
+    evidence; a URL that carries text or credentials is refused before the report is saved."""
+    report = {
+        "project": "shop-api",
+        "summary": "Review",
+        "findings": [
+            {
+                "title": "SQL injection",
+                "severity": "high",
+                "description": "Query",
+                "cwe": "CWE-89",
+                "file_path": "app/db.py",
+            }
+        ],
+    }
+    card = {
+        "kinds": ["api"],
+        "exposure": "internet",
+        "urls": ["Shop.example.com"],
+        "evidence": {"exposure": "deploy/ingress.yaml:12"},
+    }
+
+    async def call(client, tool, arguments):
+        return await client.call_tool(tool, arguments)
+
+    async with Client(mcp) as client:
+        refused = await call(
+            client,
+            "save_security_report",
+            report | {"project_profile": {"urls": ["https://user:pw@shop.example.com"]}},
+        )
+        assert refused.is_error and services.list_reports("shop-api") == []
+        services.save_report("shop-api", "Review", [])
+        asked = json.loads(text_of(await call(client, "request_project", {"project": "shop-api"})))
+        await call(client, "save_security_report", report | {"project_profile": card})
+        lowered = json.loads(
+            text_of(
+                await call(
+                    client,
+                    "save_security_report",
+                    report | {"project_profile": {"exposure": "internal"}},
+                )
+            )
+        )
+        known = json.loads(text_of(await call(client, "request_project", {"project": "shop-api"})))
+        waf = json.loads(
+            text_of(await call(client, "get_waf_recommendations", {"project": "shop-api"}))
+        )
+
+    assert asked["project_profile"]["values"] == {}
+    assert "exposure" in asked["project_profile"]["next_steps"]
+    assert lowered["profile_ignored"] == ["exposure"]
+    profile = known["project_profile"]
+    assert profile["values"] == {
+        "kinds": ["api"],
+        "exposure": "internet",
+        "urls": ["https://shop.example.com"],
+    }
+    assert profile["confirmed"] == []
+    assert "internet-exposed" in profile["next_steps"]
+    assert "ingress.yaml" not in json.dumps(known)
+    assert [family["id"] for family in waf["crs_families"]] == [942]
+    assert all(measure["what_to_do"] for measure in waf["measures"])
 
 
 async def test_request_project_tells_the_agent_about_open_findings_to_fix():
@@ -1403,7 +1471,9 @@ def test_request_project_creates_or_requests_the_project(http_app, monkeypatch):
     assert not is_error, text
     assert (json.loads(text)["project"], json.loads(text)["status"]) == ("mobile-app", "created")
     _, text = carol.call("request_project", {"project": "mobile-app"})
-    assert json.loads(text) == {
+    answer = json.loads(text)
+    assert answer.pop("project_profile")["values"] == {}
+    assert answer == {
         "project": "mobile-app",
         "status": "accessible",
         "scan_code_max_lines": 300,
@@ -1420,7 +1490,9 @@ def test_request_project_creates_or_requests_the_project(http_app, monkeypatch):
         ("dave", ["reports.read", "reports.write"])
     ]
     _, text = dave.call("request_project", {"project": "intranet"})
-    assert json.loads(text) == {
+    answer = json.loads(text)
+    assert answer.pop("project_profile")["values"] == {}
+    assert answer == {
         "project": "intranet",
         "status": "accessible",
         "scan_code_max_lines": 300,

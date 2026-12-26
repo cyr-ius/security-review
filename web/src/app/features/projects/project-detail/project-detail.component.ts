@@ -20,6 +20,7 @@ import { ApiService } from '../../../core/services/api.service';
 import { AuthService } from '../../../core/services/auth.service';
 import { ProjectCodebaseReviewComponent } from '../project-codebase-review/project-codebase-review.component';
 import { ProjectGateComponent } from '../project-gate/project-gate.component';
+import { ProjectProfileComponent } from '../project-profile/project-profile.component';
 import { ProjectPolicyComponent } from '../project-policy/project-policy.component';
 import { ProjectMembersComponent } from '../project-members/project-members.component';
 import { RefreshButtonComponent } from '../../../shared/components/refresh-button/refresh-button.component';
@@ -71,6 +72,7 @@ const TOP_BLOCKING_FINDINGS = 20;
     ProjectCodebaseReviewComponent,
     ProjectGateComponent,
     ProjectPolicyComponent,
+    ProjectProfileComponent,
     ProjectMembersComponent,
     CwePieComponent,
     RefreshButtonComponent,

@@ -120,6 +120,7 @@ export const projects = defineMessages({
     'project.colFinding': 'Finding',
     'project.colLocation': 'Location',
     'project.colProposal': 'Proposal',
+    'projects.otherExposure': 'Not exposed or unknown',
     'projects.codebaseReviewDue': 'Full review due',
     'projects.codebaseReviewDueHelp':
       'A review of the whole repository is asked of the MCP agent: it offers it to the developer at its next review.',
@@ -339,6 +340,7 @@ export const projects = defineMessages({
     'project.colFinding': 'Finding',
     'project.colLocation': 'Emplacement',
     'project.colProposal': 'Proposition',
+    'projects.otherExposure': 'Non exposé ou inconnu',
     'projects.codebaseReviewDue': 'Revue complète attendue',
     'projects.codebaseReviewDueHelp':
       'Une revue de tout le dépôt est demandée à l’agent MCP : il la propose au développeur lors de sa prochaine revue.',
@@ -563,6 +565,7 @@ export const projects = defineMessages({
     'project.colFinding': 'Hallazgo',
     'project.colLocation': 'Ubicación',
     'project.colProposal': 'Propuesta',
+    'projects.otherExposure': 'No expuesto o desconocido',
     'projects.codebaseReviewDue': 'Revisión completa pendiente',
     'projects.codebaseReviewDueHelp':
       'Se pide al agente MCP una revisión de todo el repositorio: la propone al desarrollador en su próxima revisión.',

@@ -7,6 +7,7 @@ import { checklists } from './checklists';
 import { common } from './common';
 import { layout } from './layout';
 import { login } from './login';
+import { projectProfile } from './project-profile';
 import { projects } from './projects';
 import { reports } from './reports';
 import { rules } from './rules';
@@ -34,6 +35,7 @@ const CATALOGS = [
   account,
   about,
   projects,
+  projectProfile,
   reports,
   acceptances,
   rules,

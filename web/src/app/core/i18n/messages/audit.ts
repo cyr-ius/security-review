@@ -44,6 +44,7 @@ export const audit = defineMessages({
     'audit.action.project.autojoin_changed': 'Autojoin of a project changed',
     'audit.action.project.codebase_review_changed': 'Codebase review of a project asked or changed',
     'audit.action.project.default_branch_changed': 'Default branch of a project changed',
+    'audit.action.project.profile_changed': 'Identity card of a project changed',
     'audit.action.user.roles_changed': 'Roles of a user changed',
     'audit.action.user.projects_changed': 'Roles of a user on projects changed',
     'audit.action.oidc.mappings_changed': 'OIDC mappings changed',
@@ -144,6 +145,7 @@ export const audit = defineMessages({
     'audit.action.project.codebase_review_changed':
       'Revue complète du code d’un projet demandée ou modifiée',
     'audit.action.project.default_branch_changed': 'Branche par défaut d’un projet modifiée',
+    'audit.action.project.profile_changed': 'Carte d’identité d’un projet modifiée',
     'audit.action.user.roles_changed': 'Rôles d’un utilisateur modifiés',
     'audit.action.user.projects_changed': 'Rôles d’un utilisateur sur des projets modifiés',
     'audit.action.oidc.mappings_changed': 'Correspondances OIDC modifiées',
@@ -244,6 +246,7 @@ export const audit = defineMessages({
     'audit.action.project.codebase_review_changed':
       'Revisión completa del código de un proyecto solicitada o modificada',
     'audit.action.project.default_branch_changed': 'Rama predeterminada de un proyecto modificada',
+    'audit.action.project.profile_changed': 'Ficha de identidad de un proyecto modificada',
     'audit.action.user.roles_changed': 'Roles de un usuario modificados',
     'audit.action.user.projects_changed': 'Roles de un usuario en proyectos modificados',
     'audit.action.oidc.mappings_changed': 'Correspondencias OIDC modificadas',

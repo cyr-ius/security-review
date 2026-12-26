@@ -418,6 +418,7 @@ export type AuditAction =
   | 'project.autojoin_changed'
   | 'project.codebase_review_changed'
   | 'project.default_branch_changed'
+  | 'project.profile_changed'
   | 'policy.created'
   | 'policy.updated'
   | 'policy.deleted'
@@ -485,6 +486,7 @@ export const AUDIT_ACTIONS: readonly AuditAction[] = [
   'project.autojoin_changed',
   'project.codebase_review_changed',
   'project.default_branch_changed',
+  'project.profile_changed',
   'policy.created',
   'policy.updated',
   'policy.deleted',
@@ -851,6 +853,8 @@ export interface ProjectSummary {
   autojoin_blocked: boolean;
   /** A review of the whole repository is asked of the MCP agent (once or periodically). */
   codebase_review_due: boolean;
+  /** Exposed on the Internet, confirmed by a person or reported by the agent. */
+  internet_exposed: boolean;
   /** Gate of the project without fail_on: its security policy, else gate_fail_on. */
   gate_passed: boolean;
   gate_blocking_findings: number;
@@ -884,6 +888,75 @@ export interface CodebaseReviewState {
   next_due_at: string | null;
   due: boolean;
   reasons: ('requested' | 'interval')[];
+}
+
+/** Fields of the identity card of a project, in the order they are shown. */
+export const PROFILE_FIELDS = [
+  'kinds',
+  'exposure',
+  'urls',
+  'authentication',
+  'sensitive_data',
+  'protections',
+] as const;
+export type ProfileField = (typeof PROFILE_FIELDS)[number];
+
+/** One known field of the identity card. */
+export interface ProfileValue {
+  /** One value for the exposure, a list for the other fields. */
+  value: string | string[];
+  /** Confirmed by a person, else reported by the MCP agent. */
+  source: 'person' | 'agent';
+  /** File that shows it, given by the agent. */
+  evidence: string | null;
+  /** What the agent reports when it differs from the confirmed value. */
+  reported_value: string | string[] | null;
+}
+
+/** GET and PUT /api/v1/projects/{project}/profile: the identity card of a project. */
+export interface ProjectProfile {
+  project: string;
+  fields: Partial<Record<ProfileField, ProfileValue>>;
+  internet_exposed: boolean;
+  /** Fields the agent is asked to report at its next review. */
+  missing: ProfileField[];
+  reported_at: string | null;
+  confirmed_at: string | null;
+}
+
+/** Body of PUT /api/v1/projects/{project}/profile: a null field is not confirmed. */
+export interface ProjectProfileFacts {
+  kinds: string[] | null;
+  exposure: string | null;
+  urls: string[] | null;
+  authentication: string[] | null;
+  sensitive_data: string[] | null;
+  protections: string[] | null;
+}
+
+/** Measure recommended in front of an exposed application. */
+export type WafMeasure =
+  | 'add_waf'
+  | 'check_waf'
+  | 'detect_then_block'
+  | 'origin_lockdown'
+  | 'api_schema'
+  | 'rate_limit_login'
+  | 'rate_limit_routes'
+  | 'restrict_admin'
+  | 'body_limits'
+  | 'mask_logs';
+
+/** GET /api/v1/projects/{project}/waf: the lists are empty unless recommended. */
+export interface WafRecommendations {
+  project: string;
+  status: 'recommended' | 'not_exposed' | 'no_http' | 'unknown';
+  /** Paranoia level of the OWASP Core Rule Set to reach once tuned. */
+  paranoia_level: number | null;
+  crs_families: { id: number; open_findings: number }[];
+  /** Open findings of the code that no rule filters. */
+  unfiltered_findings: number;
+  measures: WafMeasure[];
 }
 
 /** Security frameworks of the summary of a project. */
