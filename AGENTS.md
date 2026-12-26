@@ -75,7 +75,8 @@ Controller ne démarre plus) ; `uv run` suffit pour les tests et ne retire rien.
 
 La CI (`.github/workflows/`) lance ruff et pytest sur Python 3.14 et 3.15 avec
 `uv sync --locked` (d'où `uv lock` après un changement de dépendances). Les actions des workflows sont épinglées sur le SHA complet d'un commit,
-avec la version en commentaire (`@<sha> # vX.Y.Z`) : faites de même pour toute nouvelle action.
+avec la version en commentaire (`@<sha> # vX.Y.Z`) : faites de même pour toute nouvelle action. Seule exception : les workflows
+partagés de `cyr-ius/.github` sont appelés par leur tag `@v1`, jamais par un SHA.
 
 ## Branches et versions
 
