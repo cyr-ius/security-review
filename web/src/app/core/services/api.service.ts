@@ -54,6 +54,7 @@ import {
   PolicyRules,
   ProjectPolicy,
   FallbackFixSeverity,
+  GateFindings,
   GateResult,
   SecurityPolicy,
   SecurityPolicyWrite,
@@ -975,6 +976,14 @@ export class ApiService {
   /** The security gate of a project, as the pipeline gets it without fail_on. */
   projectGate(project: string): Observable<GateResult> {
     return this.http.get<GateResult>(`${API_URL}/projects/${encodeURIComponent(project)}/gate`);
+  }
+
+  /** The findings that block the gate of a project, the worst first. */
+  gateFindings(project: string, limit: number): Observable<GateFindings> {
+    return this.http.get<GateFindings>(
+      `${API_URL}/projects/${encodeURIComponent(project)}/gate/findings`,
+      { params: { limit } },
+    );
   }
 
   /** The policy that applies to a project. */

@@ -294,6 +294,15 @@ class ProjectFindingPage(BaseModel):
     findings: list[ProjectFinding]
 
 
+class GateFindings(BaseModel):
+    """The findings that block the gate of a project, the worst first (``total`` counts every
+    one of them)."""
+
+    project: str
+    total: int
+    findings: list[ProjectFinding]
+
+
 class FindingViewCounts(BaseModel):
     """What waits for a person in the scope of the caller: a count per view of the Findings
     page. ``code`` and ``dependencies`` (SCA) are open risks. ``acceptances`` are the

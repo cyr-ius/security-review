@@ -79,6 +79,7 @@ from .findings import (  # noqa: F401
     FrameworkReportFinding,
     FrameworkRequirement,
     FrameworkSummary,
+    GateFindings,
     GateResult,
     PendingProject,
     PendingProjectApproved,

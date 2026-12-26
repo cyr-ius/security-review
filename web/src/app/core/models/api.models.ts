@@ -1918,6 +1918,13 @@ export interface GateResult {
   expiry_warning_days: number;
 }
 
+/** GET /api/v1/projects/{project}/gate/findings: the findings that block the gate, worst first. */
+export interface GateFindings {
+  project: string;
+  total: number;
+  findings: ProjectFinding[];
+}
+
 /** GET /api/v1/projects/{project}/policy (assigned false: the default policy, or none). */
 export interface ProjectPolicySecurityPolicy {
   id: number;

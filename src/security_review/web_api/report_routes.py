@@ -58,6 +58,7 @@ from .schemas import (
     FindingSeverityUpdate,
     FindingStatusUpdate,
     FindingViewCounts,
+    GateFindings,
     GateResult,
     Granularity,
     Identity,
@@ -182,6 +183,20 @@ async def project_gate(
     break. A project outside the scope of the caller is not found (404)."""
     cleaned = scoped_project(identity, project)
     return await run_in_threadpool(services.evaluate_gate, cleaned)
+
+
+@router.get("/projects/{project}/gate/findings")
+async def project_gate_findings(
+    project: Annotated[ProjectName, Path()],
+    identity: CurrentIdentity,
+    limit: Annotated[int, Query(ge=1)] = 100,
+) -> GateFindings:
+    """The findings that block the security gate of a project the caller reads (see
+    ``/gate``), the worst first; none when it passes. limit is capped by
+    SECREVIEW_MAX_LIST_LIMIT. A project outside the scope of the caller is not found (404)."""
+    cleaned = scoped_project(identity, project)
+    page = await run_in_threadpool(services.gate_findings, cleaned, limit)
+    return GateFindings.model_validate(page)
 
 
 @router.post("/projects", status_code=status.HTTP_201_CREATED)

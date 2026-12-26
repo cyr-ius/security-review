@@ -48,7 +48,7 @@
       {{ 'frameworks.title' | t }}
     </a>
     <app-refresh-button
-      [loading]="trend.isLoading() || openFindings.isLoading()"
+      [loading]="trend.isLoading() || openFindings.isLoading() || blocking.isLoading()"
       (refresh)="reload(); gateCard.reload()"
     />
   </div>
@@ -201,22 +201,20 @@ the trend is loading or cannot be loaded -->
 
 <app-project-policy
   [project]="project()"
-  (changed)="gateCard.reload(); codebaseReviewCard.reload()"
+  (changed)="gateCard.reload(); blocking.reload(); codebaseReviewCard.reload()"
 />
 
 <div class="card mb-4">
   <div class="card-header d-flex flex-wrap align-items-baseline gap-2">
     <span class="fw-semibold"
-      ><i class="bi bi-exclamation-triangle me-2" aria-hidden="true"></i
-      >{{ 'project.openFindings' | t }}</span
+      ><i class="bi bi-x-octagon me-2" aria-hidden="true"></i
+      >{{ 'project.blockingFindings' | t }}</span
     >
-    @if (openFindings.value(); as page) {
+    @if (blocking.hasValue() && blocking.value(); as page) {
       @if (page.total > page.findings.length) {
         <span class="small text-body-secondary">
           {{ 'projectFindings.count' | t: { shown: page.findings.length, total: page.total } }}
         </span>
-      }
-      @if (page.total > 0) {
         <a class="small ms-auto" [routerLink]="['/projects', project(), 'findings']">
           {{ 'project.reviewFindings' | t }}
           <i class="bi bi-arrow-right" aria-hidden="true"></i>
@@ -224,7 +222,7 @@ the trend is loading or cannot be loaded -->
       }
     }
   </div>
-  @if (openFindings.value(); as page) {
+  @if (blocking.hasValue() && blocking.value(); as page) {
     @if (page.findings.length > 0) {
       <div class="table-responsive">
         <table class="table table-hover align-middle mb-0">
@@ -239,7 +237,7 @@ the trend is loading or cannot be loaded -->
             </tr>
           </thead>
           <tbody>
-            @for (entry of openRows(); track entry.key) {
+            @for (entry of blockingRows(); track entry.key) {
               @if (entry.kind === 'package') {
                 @let group = entry.group;
                 @let expanded = entry.expanded;
@@ -351,10 +349,10 @@ the trend is loading or cannot be loaded -->
     } @else {
       <p class="card-body text-body-secondary text-center mb-0">
         <i class="bi bi-check2-circle" aria-hidden="true"></i>
-        {{ 'projectFindings.none' | t }}
+        {{ 'project.noBlocking' | t }}
       </p>
     }
-  } @else if (openFindings.error()) {
+  } @else if (blocking.error()) {
     <div class="card-body text-danger">{{ 'projectFindings.loadError' | t }}</div>
   }
 </div>

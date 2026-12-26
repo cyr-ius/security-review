@@ -240,6 +240,28 @@ def test_the_findings_to_fix_of_a_policy_also_fail_its_gate():
     assert services.scan_verdict("shop", [finding(Severity.HIGH)], None)["blocked"] is True
 
 
+def test_the_blocking_findings_are_those_the_policy_judges_not_the_most_severe():
+    """A low finding of a blocked kind blocks, a high one the policy tolerates does not; the
+    limit cuts the list, never the total."""
+    policies.create_policy("CWEs", rules(blocked_cwes=["CWE-89"]), is_default=True)
+    services.save_report(
+        "shop",
+        "review",
+        [
+            finding(Severity.HIGH, title="Tolerated"),
+            finding(Severity.LOW, title="Low injection", cwe="CWE-89"),
+            finding(Severity.MEDIUM, title="Injection", cwe="CWE-89"),
+        ],
+    )
+    services.save_report("billing", "review", [finding(Severity.LOW, cwe="CWE-89")])
+
+    blocking = services.gate_findings("shop")
+    assert [f["title"] for f in blocking["findings"]] == ["Injection", "Low injection"]
+    assert blocking["total"] == services.evaluate_gate("shop")["blocking_findings"] == 2
+    first = services.gate_findings("shop", limit=1)
+    assert (first["total"], [f["title"] for f in first["findings"]]) == (2, ["Injection"])
+
+
 def test_a_project_overrides_the_rules_of_its_policy_for_itself_alone():
     """The override judges the gate and sets the findings to fix of its project only; giving
     the project another policy drops it, and no override exists without a policy."""
