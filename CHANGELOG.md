@@ -1,5 +1,23 @@
 # Changelog
 
+## [15.10.0](https://github.com/cyr-ius/security-review/compare/v15.9.0...v15.10.0) (2026-12-26)
+
+
+### Features
+
+* add an internal reference to the identity card of a project ([39e812b](https://github.com/cyr-ius/security-review/commit/39e812b7d1a38fb976e9d12c254dc4d18a73133b))
+* **mcp:** ask agents to read the agents standards first in a session ([3ff113f](https://github.com/cyr-ius/security-review/commit/3ff113ff7dfef87fb4722615b501ab1c63e14b50))
+* **mcp:** return the review method from request_project ([2eab214](https://github.com/cyr-ius/security-review/commit/2eab2140211d04e33f2b2b0599c235141ccdae00))
+* **reports:** show the duration of reviews and scans ([bc53bd1](https://github.com/cyr-ius/security-review/commit/bc53bd1b8161ad52a5cd3bc4c48fe3f10a4c3880))
+* **web:** add the identity card of the project to the PDF report ([c3ebf09](https://github.com/cyr-ius/security-review/commit/c3ebf098de0c50fdf5ec0294027492b03f66f0f5))
+* **web:** show the agent guidance on the standards page ([e174ef8](https://github.com/cyr-ius/security-review/commit/e174ef8b9d3fb496b61dfd6a8dc108ca4e8d17c9))
+
+
+### Bug Fixes
+
+* **mcp:** ask for the identity card as soon as a project is created or joined ([e32d7a3](https://github.com/cyr-ius/security-review/commit/e32d7a313c950fa6e08742e6ee1fade86aee8f78))
+* **rules:** reduce the false positives of the Python log injection rule ([4c8d22d](https://github.com/cyr-ius/security-review/commit/4c8d22d5efaf9d5cc33713fc41cf4d7bd9b58434))
+
 ## [15.9.0](https://github.com/cyr-ius/security-review/compare/v15.8.0...v15.9.0) (2026-12-26)
 
 
