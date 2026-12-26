@@ -18,9 +18,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 NAME = "security-review-ci"
 MODULE = "security_review_ci"
-DOCUMENTATION = (
-    "https://cyr-ius.github.io/security-review/review/gate/#pipeline-client-security-review-ci"
-)
+DOCUMENTATION = "https://docs.security-review.net/review/gate/#pipeline-client-security-review-ci"
 DESCRIPTION = (
     "Pipeline and workstation client of the Security Review controller: gate, SARIF, "
     "trends, code and dependency scans, read guard of coding agents"

@@ -24,7 +24,7 @@ dependencies = [
 
 [project.urls]
 Homepage = "https://github.com/cyr-ius/security-review"
-Documentation = "https://cyr-ius.github.io/security-review/"
+Documentation = "https://docs.security-review.net/"
 Repository = "https://github.com/cyr-ius/security-review"
 Issues = "https://github.com/cyr-ius/security-review/issues"
 

@@ -60,4 +60,4 @@ advisory (Dependabot proposes their updates), and deployments that disable the d
 protections (for example `SECREVIEW_ALLOW_UNAUTHENTICATED` on an exposed server).
 
 The security guarantees and limits of the tool are described in the
-[security reference](https://cyr-ius.github.io/security-review/reference/security/).
+[security reference](https://docs.security-review.net/reference/security/).

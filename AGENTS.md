@@ -501,6 +501,6 @@ Règles :
   ligne** au README avec un lien vers la page de doc ; quand vous en retirez ou renommez une,
   corrigez le README.
 - Modifiez toujours les deux fichiers ensemble.
-- Les liens vers la doc pointent sur le site publié : `https://cyr-ius.github.io/security-review/...`
-  depuis `README.md`, `https://cyr-ius.github.io/security-review/fr/...` (ancres
+- Les liens vers la doc pointent sur le site publié : `https://docs.security-review.net/...`
+  depuis `README.md`, `https://docs.security-review.net/fr/...` (ancres
   françaises) depuis `README.fr.md`.

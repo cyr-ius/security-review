@@ -1,5 +1,5 @@
 /** Published documentation of the project (English at the root, French under `fr/`). */
-export const DOCS_URL = 'https://cyr-ius.github.io/security-review/';
+export const DOCS_URL = 'https://docs.security-review.net/';
 
 /** Interface languages the documentation is translated into (English is served at the root). */
 const DOCS_LANGUAGES = new Set(['fr']);
