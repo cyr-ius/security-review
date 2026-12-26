@@ -19,7 +19,7 @@ from mcp.server.mcpserver.exceptions import ResourceError, ResourceNotFoundError
 from mcp.server.mcpserver.resolve import Elicit, Resolve
 from mcp.shared.exceptions import MCPError
 from mcp.types import INVALID_PARAMS, ToolAnnotations
-from pydantic import BaseModel, Field, SecretStr
+from pydantic import AwareDatetime, BaseModel, Field, SecretStr
 from sqlalchemy.engine import make_url
 from sqlalchemy.exc import ArgumentError
 
@@ -72,6 +72,7 @@ from .storage.models import (
     SecurityReportPublic,
     ServerKind,
     Severity,
+    utcnow,
 )
 from .storage.project_names import ProjectName
 
@@ -909,6 +910,14 @@ def save_security_report(
             "lists the files with scan leads you neither read nor cited in a finding",
         ),
     ] = None,
+    review_started_at: Annotated[
+        AwareDatetime | None,
+        Field(
+            description="The review_started_at returned by request_project at the start of this "
+            "review, unchanged: gives the duration of the review. Omit it when unknown, never "
+            "guess it",
+        ),
+    ] = None,
     project_profile: Annotated[
         ProfileReport | None,
         Field(
@@ -971,6 +980,7 @@ def save_security_report(
         scan_rules=scan_rules or [],
         review_group=review_group,
         files_reviewed=files_reviewed,
+        started_at=review_started_at,
     )
     if project_profile is not None:
         label = _auth_state(ctx).get("auth_client")
@@ -1657,6 +1667,7 @@ def request_project(
     reminders for the agent to offer the developer, never a condition of the current review.
     ``scan_code_max_lines`` is the size of the single changed file to scan with scan_code; above,
     or with several files, use scan_changes when the server has it, else scan_diff (0: always).
+    ``review_started_at`` is the start of the review, to pass to save_security_report.
     ``default_branch`` is recorded on a project the token reaches, unless a person pinned another
     one.
     """
@@ -1673,7 +1684,14 @@ def request_project(
             access_control.report_default_branch(result["project"], branch, actor)
         ci_client, max_lines = app_settings.agent_scans()
         method = agent_guidance.review_method(ci_client)
-        return _with_reminders(result | {"scan_code_max_lines": max_lines, "review_method": method})
+        return _with_reminders(
+            result
+            | {
+                "review_started_at": utcnow().isoformat(timespec="seconds"),
+                "scan_code_max_lines": max_lines,
+                "review_method": method,
+            }
+        )
 
     if allowed is None:
         # A token of a user that reaches every project still creates the project

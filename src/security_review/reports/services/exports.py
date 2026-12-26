@@ -142,6 +142,17 @@ def _finding_markdown(finding: FindingPublic, report_line: str | None = None) ->
     return lines
 
 
+def format_duration(milliseconds: int) -> str:
+    """Short human form of a duration: ``350 ms``, ``12 s``, ``3 min 5 s``, ``1 h 2 min``."""
+    if milliseconds < 1000:
+        return f"{milliseconds} ms"
+    minutes, seconds = divmod(milliseconds // 1000, 60)
+    if not minutes:
+        return f"{seconds} s"
+    hours, minutes = divmod(minutes, 60)
+    return f"{hours} h {minutes} min" if hours else f"{minutes} min {seconds} s"
+
+
 def render_report_markdown(report: SecurityReportPublic) -> str:
     """Render a stored report as Markdown (for humans, MRs and tickets)."""
     lines = [
@@ -150,7 +161,9 @@ def render_report_markdown(report: SecurityReportPublic) -> str:
         f"- **Risk level**: {report.risk_level.value.upper()}",
         f"- **Date**: {report.created_at.isoformat()}",
     ]
+    duration = None if report.duration_ms is None else format_duration(report.duration_ms)
     for label, value in (
+        ("Duration", duration),
         ("Repository", report.repository),
         ("Branch", report.branch),
         ("Commit", report.commit_sha),

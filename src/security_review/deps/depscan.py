@@ -6,6 +6,7 @@ Used by the ``scan_dependencies`` MCP tool and by the controller for the files s
 """
 
 from collections.abc import Sequence
+from datetime import datetime
 from pathlib import PurePosixPath
 
 from ..config import get_settings
@@ -317,10 +318,12 @@ def save(
     submitted_by: str | None = None,
     review_group: str | None = None,
     exact: bool | None = None,
+    started_at: datetime | None = None,
 ) -> dict:
     """Store the vulnerabilities and hygiene issues of the scans as one report.
     ``review_group`` is the id of the scan ticket that sent the files, if any; ``exact`` tells
-    whether the client checked that they are those of ``commit_sha`` (None: not checked).
+    whether the client checked that they are those of ``commit_sha`` (None: not checked);
+    ``started_at`` is the start of the scan, for its duration.
 
     Raises:
         ValueError: Too many findings or invalid report fields (author...).
@@ -337,6 +340,7 @@ def save(
         review_group=review_group,
         snapshot_exact=exact,
         dependency_inventory=dependency_inventory(results),
+        started_at=started_at,
         **report_content(results),
     )
 

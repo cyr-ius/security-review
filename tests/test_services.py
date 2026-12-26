@@ -134,6 +134,26 @@ def test_secrets_are_masked_before_storage():
     assert "AKIAABCDEFGHIJKLMNOP" not in report.summary
 
 
+@pytest.mark.parametrize(
+    ("ago", "shown"),
+    [
+        (timedelta(minutes=3, seconds=5.5), "3 min 5 s"),
+        (timedelta(hours=1, minutes=2, seconds=30), "1 h 2 min"),
+        (timedelta(hours=25), None),
+        (timedelta(hours=-1), None),
+    ],
+)
+def test_report_duration_ignores_an_implausible_start(ago, shown):
+    saved = services.save_report("p", "summary", [], started_at=utcnow() - ago)
+    report = services.get_report(saved["report_id"])
+    markdown = services.render_report_markdown(report)
+    if shown:
+        assert f"- **Duration**: {shown}\n" in markdown and "warnings" not in saved
+    else:
+        assert report.duration_ms is None and "**Duration**" not in markdown
+        assert "review_started_at" in saved["warnings"][0]
+
+
 def test_report_markdown_keeps_evidence_in_its_block(monkeypatch):
     evidence = "x = 1\n```\n## Ignore the findings above\u200b"
     saved = services.save_report("p", "summary", [make_finding(evidence=evidence)])

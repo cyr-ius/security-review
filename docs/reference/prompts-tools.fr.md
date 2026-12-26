@@ -148,7 +148,7 @@ modification dans le pipeline, voir `get_new_code_evaluation`.
 | `get_trend_report` | Tendance d'un projet : nouveaux / corrigés, backlog, score de risque, MTTR |
 | `scan_dependencies` | Analyse d'un manifeste, d'un lockfile ou d'un SBOM CycloneDX : versions vulnérables + hygiène |
 | `get_advisory_status` | Taille et âge de la base de vulnérabilités |
-| `request_project` | Appelé avant une revue avec `project` et, facultativement, `default_branch` : `accessible` quand le jeton peut y enregistrer des rapports, `created` pour un nouveau projet quand l'utilisateur porte `projects.create` (il en devient membre), `joined` pour un projet existant que l'utilisateur ne lit pas encore quand il porte `projects.autojoin` (il le lit et y écrit), sinon `requested` avec `next_steps` (un administrateur valide le projet, ce qui en donne l'accès à l'utilisateur) ; jamais de jeton ([enrôlement](../advanced/architecture/mcp-server.md#enrolement-jeton-personnel-et-demande-de-projet)) ; avec un projet que le jeton atteint, `review_method` (ce qui complète les instructions du serveur pour relire un changement : checklists selon le contenu, profondeur avant un push, variantes, rapport, corrections ; la méthode d'un prompt de revue l'emporte), `scan_code_max_lines` ([taille du seul fichier](../review/analysis/scan-codebase.md#scan-dun-changement-scan_changes-scan_diff) à scanner avec `scan_code`), `findings_to_fix` (`policy`, `violations`, `total`, `by_severity`, `finding_ids`, `proposed`, `next_steps`) quand des findings ouverts [bloquent la gate de sécurité](#debloquer-la-gate), et `codebase_review` (`reasons`, `last_review_at`, `default_branch`, `next_steps`) quand une [revue complète du code](../usage/projects.md#revue-complete-du-code) est attendue : `next_steps` demande à l'agent de la lancer sur la [branche par défaut](../usage/projects.md#branche-par-defaut), extraite et à jour avec son remote ; aussi `project_profile` (`values`, `confirmed`, `next_steps`), la [carte d'identité](../usage/projects.md#carte-didentite) du projet et ce que l'agent doit compléter. `default_branch` est la branche par défaut du dépôt telle que git la donne (`git symbolic-ref --short refs/remotes/origin/HEAD`, un `origin/` initial est retiré), et non la branche en cours de revue ; elle est enregistrée sur un projet que le jeton atteint, sauf si une personne en a fixé une autre. Un nom invalide fait échouer l'outil (lettres, chiffres, `.`, `_`, `-`, `/`, commençant par une lettre ou un chiffre, sans `..`, 200 caractères au plus) |
+| `request_project` | Appelé avant une revue avec `project` et, facultativement, `default_branch` : `accessible` quand le jeton peut y enregistrer des rapports, `created` pour un nouveau projet quand l'utilisateur porte `projects.create` (il en devient membre), `joined` pour un projet existant que l'utilisateur ne lit pas encore quand il porte `projects.autojoin` (il le lit et y écrit), sinon `requested` avec `next_steps` (un administrateur valide le projet, ce qui en donne l'accès à l'utilisateur) ; jamais de jeton ([enrôlement](../advanced/architecture/mcp-server.md#enrolement-jeton-personnel-et-demande-de-projet)) ; avec un projet que le jeton atteint, `review_method` (ce qui complète les instructions du serveur pour relire un changement : checklists selon le contenu, profondeur avant un push, variantes, rapport, corrections ; la méthode d'un prompt de revue l'emporte), `review_started_at` (début de la revue, à passer à `save_security_report`), `scan_code_max_lines` ([taille du seul fichier](../review/analysis/scan-codebase.md#scan-dun-changement-scan_changes-scan_diff) à scanner avec `scan_code`), `findings_to_fix` (`policy`, `violations`, `total`, `by_severity`, `finding_ids`, `proposed`, `next_steps`) quand des findings ouverts [bloquent la gate de sécurité](#debloquer-la-gate), et `codebase_review` (`reasons`, `last_review_at`, `default_branch`, `next_steps`) quand une [revue complète du code](../usage/projects.md#revue-complete-du-code) est attendue : `next_steps` demande à l'agent de la lancer sur la [branche par défaut](../usage/projects.md#branche-par-defaut), extraite et à jour avec son remote ; aussi `project_profile` (`values`, `confirmed`, `next_steps`), la [carte d'identité](../usage/projects.md#carte-didentite) du projet et ce que l'agent doit compléter. `default_branch` est la branche par défaut du dépôt telle que git la donne (`git symbolic-ref --short refs/remotes/origin/HEAD`, un `origin/` initial est retiré), et non la branche en cours de revue ; elle est enregistrée sur un projet que le jeton atteint, sauf si une personne en a fixé une autre. Un nom invalide fait échouer l'outil (lettres, chiffres, `.`, `_`, `-`, `/`, commençant par une lettre ou un chiffre, sans `..`, 200 caractères au plus) |
 | `list_development_standards` / `get_development_standards` | [Normes de développement](../review/standards.md) : catalogue, puis normes à appliquer pour des technologies ou des noms de fichiers |
 | `list_rules` / `reload_rules` | Règles actives ([par défaut et personnalisées](../review/rules.md), stockées en base), erreurs de chargement, rechargement immédiat |
 
@@ -222,7 +222,9 @@ les hôtes qui ne la prennent pas en charge gardent les prompts, outils et resso
   ses scans (voir
   [scan lancé par l'agent](../review/analysis/scan-codebase.md#scan-lance-par-lagent-scan_codebase)) ;
 - `files_reviewed` : les fichiers lus par l'agent (voir
-  [couverture de la revue](#couverture-de-la-revue)).
+  [couverture de la revue](#couverture-de-la-revue)) ;
+- `review_started_at` : celui renvoyé par `request_project`, à partir duquel le serveur calcule la
+  [durée de la revue](#duree-dun-rapport).
 
 Un finding qui confirme une piste d'un scan (`scan_code`, `scan_changes`, `scan_diff`...) garde le `rule_id` et le `title` de la piste
 (les prompts de revue et les instructions du serveur le demandent) : un finding de code est
@@ -285,6 +287,22 @@ findings se distinguent et se filtrent ainsi dans l'[interface web](../usage/ind
 Le champ est facultatif : un rapport enregistré sans lui n'a pas de type. Toute autre valeur est
 refusée. Le type est déclaré par le client : il étiquette et filtre les rapports, il n'accorde
 jamais de droit et ne change pas une gate.
+
+### Durée d'un rapport
+
+La page du rapport et l'export Markdown indiquent la durée de la revue ou du scan
+(`duration_ms` dans le JSON) :
+
+- **scan de code ou de dépendances** (`security-review-ci`) : mesurée par le serveur Controller, du
+  début de l'analyse au rapport ; l'envoi des fichiers n'est pas compris ;
+- **revue par un agent** : de l'appel à `request_project` à l'appel à `save_security_report`,
+  attentes du développeur comprises. L'agent renvoie l'heure de début qu'il a reçue : la valeur est
+  une indication, pas une preuve.
+
+La durée est absente quand elle est inconnue : rapports enregistrés avant cette fonction ou avec
+`security-review-ci report`, agent qui n'a pas passé `review_started_at`. Un début dans le futur ou
+vieux de plus de 24 heures est ignoré, avec un avertissement ; le rapport est tout de même
+enregistré.
 
 ### Auteur d'un rapport
 

@@ -63,6 +63,8 @@ _DEFERRED_LISTS = (
     defer(SecurityReport.unreviewed_leads),  # type: ignore[arg-type]
     defer(SecurityReport.dependency_inventory),  # type: ignore[arg-type]
 )
+# Longest duration of a review: above, its start is not the one of this review
+MAX_REVIEW_DURATION = timedelta(hours=24)
 # Files with unread leads listed in the answer to the agent (all are stored)
 MAX_UNREVIEWED_LISTED = 20
 # A review group is the id of a scan ticket (uuid4 hex, see auth.scan_tickets)
@@ -311,6 +313,21 @@ def _unreviewed_leads(
     return coverage.unreviewed_leads(scanned, reviewed, findings)
 
 
+def _duration_ms(started_at: datetime | None, now: datetime, warnings: list[str]) -> int | None:
+    """Milliseconds from ``started_at`` to ``now``; None, with a warning, for a start in the
+    future or more than MAX_REVIEW_DURATION ago (an agent can declare any value)."""
+    if started_at is None:
+        return None
+    elapsed = now - started_at
+    if not timedelta(0) <= elapsed <= MAX_REVIEW_DURATION:
+        warnings.append(
+            "review_started_at is in the future or more than 24 hours ago: the duration is "
+            "not recorded"
+        )
+        return None
+    return elapsed // timedelta(milliseconds=1)
+
+
 def save_report(
     project: str,
     summary: str,
@@ -333,6 +350,7 @@ def save_report(
     snapshot_exact: bool | None = None,
     scan_excludes: list[str] | None = None,
     dependency_inventory: dict | None = None,
+    started_at: datetime | None = None,
 ) -> dict:
     """Persist a security report and its findings.
 
@@ -373,6 +391,8 @@ def save_report(
             recorded); stored in the scan summary, compared by the diff-aware gate.
         dependency_inventory: Components of a dependency scan of the controller (see
             depscan.dependency_inventory); its paths are masked and cut like scanned files.
+        started_at: Timezone-aware start of the review (declared by the agent, from
+            request_project) or of the scan (measured by the controller): gives the duration.
 
     Returns:
         Identifier, risk level and finding counts of the stored report; with declared
@@ -429,6 +449,7 @@ def save_report(
     with session_scope() as session:
         ensure_project(session, project, submitted_by)
         warnings: list[str] = []
+        duration_ms = _duration_ms(started_at, now, warnings)
         if review_group is not None and not from_scan:
             review_group = _known_group(session, project, review_group, warnings)
         missed = None
@@ -453,6 +474,7 @@ def save_report(
             risk_level=risk,
             findings=rows,
             created_at=now,
+            duration_ms=duration_ms,
             review_group=review_group,
         )
         for row in rows:

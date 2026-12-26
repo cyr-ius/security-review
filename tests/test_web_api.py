@@ -3726,6 +3726,8 @@ def test_a_scan_ticket_runs_each_scan_once_on_its_project_only(secured, reports)
         group,
         group,
     ]
+    # The controller measures the scans
+    assert all(services.get_report(s["report_id"]).duration_ms is not None for s in scans)
     linked = services.get_report(review["report_id"]).related_reports
     assert [(r.id, r.review_type) for r in linked] == [
         (scans[0]["report_id"], "scan-codebase"),

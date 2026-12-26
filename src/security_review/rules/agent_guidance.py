@@ -110,7 +110,9 @@ authorization, each checklist item.
 - Variants: when you confirm an issue, search the rest of the repository for the same pattern; \
 report occurrences outside the change as separate findings that say so.
 - Report: when a result gives a report language, write your reply and the report in it. A \
-finding that confirms a lead of a scan keeps its `rule_id` and `title`.
+finding that confirms a lead of a scan keeps its `rule_id` and `title`. Pass the \
+`review_started_at` of `request_project`, unchanged, to `save_security_report`: it gives the \
+duration of the review.
 - Fixes: also fix the confirmed findings of your change that reach the `fix_min_severity` of a \
 result, and propose every fixed one as `fixed` with `propose_finding_status`. The "Findings to \
 fix" section of a review prompt takes precedence.

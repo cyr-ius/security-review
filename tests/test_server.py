@@ -636,6 +636,21 @@ async def test_agent_tracking_counts_every_request_by_family(monkeypatch):
     assert families == ["reports", "deps", "reads", "reads", None, None]
 
 
+async def test_the_start_given_by_request_project_gives_the_duration_of_the_review():
+    async with Client(mcp) as client:
+        asked = json.loads(
+            text_of(await client.call_tool("request_project", {"project": "shop-api"}))
+        )
+        report = {
+            "project": "shop-api",
+            "summary": "Review",
+            "findings": [],
+            "review_started_at": asked["review_started_at"],
+        }
+        saved = json.loads(text_of(await client.call_tool("save_security_report", report)))
+    assert 0 <= services.get_report(saved["report_id"]).duration_ms < 60_000
+
+
 async def test_request_project_tells_the_agent_when_a_codebase_review_is_due():
     """A codebase review asked by a person reaches the agent as a fixed reminder of
     request_project, never as a condition of the review, and of save_security_report, for an
@@ -1512,7 +1527,7 @@ def test_request_project_creates_or_requests_the_project(http_app, monkeypatch):
     _, text = carol.call("request_project", {"project": "mobile-app"})
     answer = json.loads(text)
     assert answer.pop("project_profile")["values"] == {}
-    assert answer.pop("review_method")
+    assert answer.pop("review_method") and answer.pop("review_started_at")
     assert answer == {
         "project": "mobile-app",
         "status": "accessible",
@@ -1532,7 +1547,7 @@ def test_request_project_creates_or_requests_the_project(http_app, monkeypatch):
     _, text = dave.call("request_project", {"project": "intranet"})
     answer = json.loads(text)
     assert answer.pop("project_profile")["values"] == {}
-    assert answer.pop("review_method")
+    assert answer.pop("review_method") and answer.pop("review_started_at")
     assert answer == {
         "project": "intranet",
         "status": "accessible",

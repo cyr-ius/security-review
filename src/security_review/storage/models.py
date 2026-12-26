@@ -533,6 +533,8 @@ class SecurityReport(SecurityReportBase, table=True):
     created_at: datetime = Field(default_factory=utcnow, index=True)
     # Label of the bearer token that saved the report, set by the server
     submitted_by: str | None = Field(default=None, max_length=MAX_AUTHOR_CHARS)
+    # Time from the start of the review or scan to this report (None: unknown)
+    duration_ms: int | None = Field(default=None)
     # Review coverage, JSON lists: StoredChecklistResult objects and rule ids of scan leads
     checklist_results: str = Field(default="[]")
     scan_rules: str = Field(default="[]")
@@ -576,6 +578,7 @@ class SecurityReportPublic(SecurityReportBase):
     risk_level: Severity
     created_at: datetime
     submitted_by: str | None = None
+    duration_ms: int | None = None
     checklist_results: list[StoredChecklistResult] = []
     scan_rules: list[str] = []
     scanned_files: list[ScannedFile] = []

@@ -1367,6 +1367,8 @@ export interface Report {
   reviewer: string | null;
   author: string | null;
   submitted_by: string | null;
+  /** Duration of the review or scan (null: unknown). */
+  duration_ms: number | null;
   scope: string | null;
   review_type: ReviewType | null;
   summary: string;
