@@ -34,7 +34,7 @@ same switch gives
 ticket: while it is off, that tool is refused. It is off by default, needs a known address, applies at the next `scan_code` call, and is turned off when the address
 changes (turn it on again for the new address: the tokens never follow a changed address). Each
 change is recorded in the audit log (`mcp_scan_delegation.changed`). When the variable is set, the
-deprecated: still read with a warning, it takes precedence.
+switch is locked.
 
 - The token of the agent is relayed as is: besides this route, an `mcp` token only reaches the
   scan ticket and the [test of a proposed rule](#test-of-a-proposed-rule), not the rest of the
@@ -64,8 +64,7 @@ single static executable, read-only for the service user. It is **disabled by de
 the memory of the Controller server low: set `SECREVIEW_OPENGREP_ENABLED=true` on the Controller
 server (and on the [scan engines](../../advanced/architecture/scan-engine.md)) to run it. The
 [default rules](#default-rules) are installed and kept up to date at each start, enabled or not.
-The deprecated `-opengrep` tags are the same image with OpenGrep enabled, until the next major
-version. With an installation from the PyPI package, install OpenGrep yourself, set
+With an installation from the PyPI package, install OpenGrep yourself, set
 `SECREVIEW_OPENGREP_ENABLED=true` and set `SECREVIEW_OPENGREP_BINARY` if it is not in
 `/usr/local/bin`.
 

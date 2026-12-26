@@ -53,7 +53,8 @@ project passes or blocks, with the number of blocking findings; it can be sorted
 On the page of a project, the **Security gate** card shows the state, names the policy that judges it (without one: the
 severity it blocks from, set in the **Findings to fix without a policy** card of the **Security
 policies** page) and lists
-every rule its open findings break (too many open findings, deadline to fix exceeded, blocked
+every rule its open findings break (severity threshold, set by the
+[findings to fix](../review/policies.md#findings-to-fix) of the policy whatever their age, too many open findings, deadline to fix exceeded, blocked
 category, CWE or rule); a green (passed) or
 red (blocked) dot next to the project name repeats it. This is the gate the pipeline gets without
 `--fail-on`.
@@ -121,6 +122,7 @@ protects it.
 
 A person with `policies.manage` assigns a [security policy](../review/policies.md) to the project
 in the **Security policy** card of its page (folded by default): its gate then applies it.
+The card lists its rules, including the **Findings to fix**, which also fail the gate.
 Without one, the project follows the default policy, if there is one.
 
 **Override for this project**, next to the list, opens the policy dialog on the rules that judge
@@ -184,6 +186,41 @@ for the projects you read: `projects.create` alone neither blocks nor allows the
 shows the **Autojoin blocked** badge; the unlock button allows the autojoin again. The users who
 already joined the project keep their access: remove them from its [members](#members) if
 needed.
+
+## Identity card
+
+The **Identity card** of a project says what its application is and how it is reached: kind (API, web
+application, library...), **exposure** (Internet, partners or VPN, internal network, not deployed),
+URLs or domain names, authentication, sensitive data and upstream protections (WAF, CDN, API gateway).
+
+**The agent fills it, you confirm it.** While it reviews the code, the MCP agent reads the manifests, routes and
+deployment files, and reports what they show with the file as evidence. It asks the developer one
+question at most: whether the application is reached from the Internet, when nothing shows it. It is
+asked again after 180 days, only for what nobody confirmed.
+
+With `findings.triage` on the project, from a session of the web interface only, unfold the card, correct what
+is wrong and select **Confirm the card**. A confirmed value wins: the agent never changes it, and the
+card shows what the agent reports when it differs. A field left empty is not confirmed. When a
+repository holds several applications, give the widest exposure.
+
+A project **exposed on the Internet** has a badge, and a filter on the **Projects** page. The agent then also
+walks through the [`internet-exposed` checklist](../review/checklists.md), and the card gives the
+WAF recommendations.
+
+- **An agent never lowers the exposure** it reported: the code it reads may be hostile. Only a person does.
+- **The URLs are never contacted** nor resolved. They are visible to the readers of the project only, and the
+  audit log names the changed fields without the URLs.
+
+### WAF recommendations
+
+For an API or a web application exposed on the Internet, the card lists the measures to take in front
+of it (WAF, origin that only accepts its traffic, rate limits, administration routes...) and the rule
+families of the [OWASP Core Rule Set](https://coreruleset.org/) that filter attacks on the **open
+findings** of the code, on the default branch. The agent gets the same with `get_waf_recommendations`.
+
+**A WAF fixes nothing**: it changes neither the status nor the severity of a finding, nor the gate. The
+card counts the open findings that no rule filters, such as a missing access control. The
+vulnerable dependencies are not counted: upgrade them.
 
 ## Full codebase review
 

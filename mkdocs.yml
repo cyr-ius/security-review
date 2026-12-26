@@ -1,6 +1,6 @@
 site_name: Security Review
 site_description: MCP server for AI-assisted security code review
-site_url: https://cyr-ius.github.io/security-review/
+site_url: https://docs.security-review.net/
 repo_url: https://github.com/cyr-ius/security-review
 repo_name: cyr-ius/security-review
 edit_uri: edit/dev/docs/

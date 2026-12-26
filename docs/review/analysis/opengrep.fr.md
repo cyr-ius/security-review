@@ -36,7 +36,7 @@ désactivé, cet outil est refusé.
 Il est désactivé par défaut, exige une adresse connue, s'applique au prochain appel de `scan_code`,
 et se désactive quand l'adresse change (réactivez-le pour la nouvelle adresse : les jetons ne
 suivent jamais une adresse modifiée). Chaque changement est enregistré dans le journal d'audit (`mcp_scan_delegation.changed`). Quand
-variable du serveur MCP, est obsolète : encore lue avec un avertissement, elle est prioritaire.
+la variable est définie, l'interrupteur est verrouillé.
 
 - Le jeton de l'agent est relayé tel quel : en plus de cette route, un jeton `mcp` n'atteint que
   le ticket de scan et le [test d'une règle proposée](#test-dune-regle-proposee), pas le reste de
@@ -68,8 +68,7 @@ est **désactivé par défaut**, pour limiter la mémoire du serveur Controller 
 `SECREVIEW_OPENGREP_ENABLED=true` sur le serveur Controller (et sur les
 [moteurs de scan](../../advanced/architecture/scan-engine.md)) pour l'exécuter. Les
 [règles par défaut](#regles-par-defaut) sont installées et tenues à jour à chaque démarrage,
-qu'il soit activé ou non. Les tags `-opengrep`, dépréciés, sont la même image avec OpenGrep
-activé, jusqu'à la prochaine version majeure. Avec une installation du paquet PyPI, installez
+qu'il soit activé ou non. Avec une installation du paquet PyPI, installez
 OpenGrep vous-même, définissez `SECREVIEW_OPENGREP_ENABLED=true` et `SECREVIEW_OPENGREP_BINARY`
 s'il n'est pas dans `/usr/local/bin`.
 

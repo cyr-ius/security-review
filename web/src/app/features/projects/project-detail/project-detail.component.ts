@@ -20,6 +20,7 @@ import { ApiService } from '../../../core/services/api.service';
 import { AuthService } from '../../../core/services/auth.service';
 import { ProjectCodebaseReviewComponent } from '../project-codebase-review/project-codebase-review.component';
 import { ProjectGateComponent } from '../project-gate/project-gate.component';
+import { ProjectProfileComponent } from '../project-profile/project-profile.component';
 import { ProjectPolicyComponent } from '../project-policy/project-policy.component';
 import { ProjectMembersComponent } from '../project-members/project-members.component';
 import { RefreshButtonComponent } from '../../../shared/components/refresh-button/refresh-button.component';
@@ -60,7 +61,8 @@ const TOP_BLOCKING_FINDINGS = 20;
 
 /**
  * One project: open findings, trend and the worst open findings. A finding whose status an agent
- * proposed shows a blinking icon, for the triager to review the proposal.
+ * proposed shows a blinking icon, for the triager to review the proposal; the header counts all
+ * the pending proposals, those of findings that do not block the gate included.
  */
 @Component({
   selector: 'app-project-detail',
@@ -71,6 +73,7 @@ const TOP_BLOCKING_FINDINGS = 20;
     ProjectCodebaseReviewComponent,
     ProjectGateComponent,
     ProjectPolicyComponent,
+    ProjectProfileComponent,
     ProjectMembersComponent,
     CwePieComponent,
     RefreshButtonComponent,
@@ -146,6 +149,12 @@ export class ProjectDetailComponent {
       offset: 0,
     }),
     stream: ({ params }) => this.api.projectFindings(params),
+  });
+
+  /** Counts of what waits for a person: the header shows the proposals of the agents. */
+  readonly pendingCounts = rxResource({
+    params: () => this.project(),
+    stream: ({ params }) => this.api.findingCounts(params),
   });
 
   /** Findings that block the security gate, the worst first. */
@@ -257,6 +266,7 @@ export class ProjectDetailComponent {
   reload(): void {
     this.trend.reload();
     this.openFindings.reload();
+    this.pendingCounts.reload();
     this.blocking.reload();
   }
 

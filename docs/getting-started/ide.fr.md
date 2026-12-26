@@ -15,13 +15,9 @@ coffre du jeton, commandes, barre d'état). Leur code source est dans le dépôt
   d'état la nomme (`feat/x ← dev`, [détails](../advanced/ide.md#findings-affiches)).
 - **Scan à l'enregistrement** (désactivé par défaut) : le fichier enregistré est scanné avec les
   règles du serveur Controller ; rien n'est stocké.
-- **Revue de chaque commit par l'agent** : après un commit, fait dans l'éditeur ou dans un
-  terminal, l'extension confie sa revue de sécurité à votre agent de code, qui suit le prompt
-  `security-review` du [serveur MCP](host.md) et enregistre le rapport (voir
-  [Revue de chaque commit](#revue-de-chaque-commit)).
-- **Revues à la demande** : revue de sécurité d'un fichier ou d'une sélection, revue des
-  dépendances ou revue de tout le code, confiées à votre agent de code depuis les menus (voir
-  [Revues à la demande](#revues-a-la-demande)).
+- **Revues à la demande** : revue de vos changements avant le push, revue de sécurité d'un fichier
+  ou d'une sélection, revue des dépendances ou revue de tout le code, confiées à votre agent de
+  code depuis les menus (voir [Revues à la demande](#revues-a-la-demande)).
 - **Texte caché, hors ligne** : les règles `AI-*` de la [garde de lecture](../review/analysis/read-guard.md)
   signalent les caractères cachés et les textes adressés à un assistant pendant la frappe, sans réseau.
 - **Rapport des findings** : les findings ouverts de la branche dans un seul rapport Markdown, à
@@ -74,8 +70,8 @@ actions dans **Tools > Security Review**.
 | `securityReview.refreshMinutes` | Refresh every (minutes) | Intervalle d'actualisation des findings | `10` |
 | `securityReview.fallbackBranch` | Base branches | Branches de base dont hériter les findings, séparées par des virgules, par ordre de préférence ; vide : trouvée dans l'historique git | aucune (trouvée dans l'historique git) |
 | `securityReview.serverPath` | Server path | Chemin de `security-review-ci` | `PATH`, puis `uvx` |
-| `securityReview.reviewOnCommit` | Review each commit | `off`, `ask` ou `auto` (voir [Revue de chaque commit](#revue-de-chaque-commit)) | `ask` |
-| `securityReview.reviewAgent` | (aucun) | Agent qui relit les commits : `copilot` (chat de VS Code) ou `claude-code` | `copilot` |
+| `securityReview.reviewAgent` | (aucun) | Agent qui reçoit les demandes (revues, correction d'un finding) : `copilot` (chat de VS Code) ou `claude-code` | `copilot` |
+| `securityReview.reviewOnCommit` | Review each commit (deprecated) | **Déprécié** : `off`, `ask` ou `auto` (voir [Revue de chaque commit](#revue-de-chaque-commit)) | `off` |
 
 Le jeton n'est jamais un réglage : il reste dans le coffre de l'éditeur.
 
@@ -113,53 +109,70 @@ et, si besoin, dans le `settings.json` de l'espace de travail :
   si votre `.vscode/mcp.json` le déclare déjà (voir [Connexion de l'hôte](host.md)), pour éviter un
   doublon.
 
-## Revue de chaque commit
-
-Après chaque nouveau commit (`commit`, `amend` ou `merge`, lu dans `.git/logs/HEAD` ; un
-checkout, un pull ou un rebase ne déclenche rien), l'extension prépare une demande pour votre
-agent de code : lire le commit avec `git show`, suivre le prompt `security-review` du serveur MCP,
-puis appeler `save_security_report` avec le projet, la branche et le commit. C'est l'agent qui
-fait la revue : le [serveur MCP](host.md) Security Review doit y être configuré.
-
-| Mode | VS Code | IntelliJ |
-|---|---|---|
-| `off` | Rien | Rien |
-| `ask` | Une notification propose **Review** (ouvre l'agent avec la demande) ou **Copy prompt** | Une notification propose **Copy review prompt** |
-| `auto` | L'agent s'ouvre avec la demande à chaque commit | La demande est copiée dans le presse-papiers à chaque commit |
-
-- **`copilot`** : le chat de VS Code s'ouvre en mode agent et la demande est envoyée.
-- **`claude-code`** : l'extension [Claude Code](https://code.claude.com/docs/en/vs-code) s'ouvre
-  avec la demande pré-remplie ; appuyez sur Entrée pour la lancer (le lien de Claude Code ne fait que
-  pré-remplir le prompt). Sans l'extension, la demande est copiée dans le
-  presse-papiers.
-- **IntelliJ** n'a pas d'API pour piloter un agent : collez la demande dans l'agent de votre
-  choix. Le commit est détecté par le plugin Git de l'IDE.
-- La demande ne contient que le SHA du commit et le projet : jamais le message du commit ni un
-  texte du dépôt. Chaque revue consomme les jetons de votre agent : `ask` vous laisse choisir.
-
 ## Revues à la demande
 
-L'extension confie un prompt de revue du serveur MCP à votre agent de code, comme pour la revue
-de chaque commit (même `reviewAgent`, mêmes règles ; dans IntelliJ, la demande est copiée dans le
-presse-papiers). L'agent fait la revue et enregistre le rapport.
+L'extension confie un prompt de revue du serveur MCP à votre agent de code. L'agent fait
+la revue et enregistre le rapport : le [serveur MCP](host.md) Security Review doit y être configuré.
 
 | Revue | Prompt | VS Code | IntelliJ |
 |---|---|---|---|
+| Revue de mes changements avant le push | `security-review` | Palette de commandes > **Security Review: Review my changes before the push (agent)** | **Tools > Security Review > Review My Changes Before the Push (Agent)** |
 | Revue de sécurité du fichier | `security-review` | Clic droit dans l'éditeur (la sélection seule, s'il y en a une) ou sur des fichiers de l'explorateur > **Security Review: Security review of the file (agent)** | Clic droit dans l'éditeur ou la vue projet > **Security Review of the File (Agent)** |
 | Revue des dépendances | `dependency-review` | Clic droit sur un manifeste ou un lockfile (`package.json`, `pyproject.toml`, `uv.lock`, `pom.xml`, `go.mod`, `Cargo.toml`...) > **Dependency review (agent)** ; depuis la palette de commandes, les manifestes de l'espace de travail (20 au plus) | Clic droit sur un manifeste ou un lockfile, ou **Tools > Security Review > Dependency Review (Agent)** |
 | Revue de tout le code | `codebase-review` | Palette de commandes > **Security Review: Review the whole codebase (agent)**, après confirmation | **Tools > Security Review > Review the Whole Codebase (Agent)**, après confirmation |
 
+La revue avant le push couvre tous les commits à pousser, ensemble, et ce qui n'est pas encore
+commité. Utilisez-la pour les changements que vous faites à la main.
+
+La demande arrive à l'agent du réglage `reviewAgent` :
+
+- **`copilot`** : le chat de VS Code s'ouvre en mode agent et la demande est envoyée.
+- **`claude-code`** : l'extension [Claude Code](https://code.claude.com/docs/en/vs-code) s'ouvre
+  dans la fenêtre courante avec la demande pré-remplie ; appuyez sur Entrée pour la lancer. Si elle
+  ne peut pas être ouverte, la demande est copiée dans le presse-papiers.
+- **IntelliJ** n'a pas d'API pour piloter un agent : la demande est copiée dans le presse-papiers,
+  collez-la dans l'agent de votre choix.
+
 Dans VS Code, un clic sur la barre d'état ouvre un menu avec ces revues, **Report of the findings**
 et **Refresh findings**. Si vous n'êtes pas connecté, ou si le jeton a été refusé, il ne propose
 que **Sign in** et **Set token** ; sans **Controller server URL** valide, il ouvre seulement ce réglage.
-La demande ne contient que le nom du prompt, le projet, les chemins des fichiers (refusés s'ils
-contiennent un accent grave, un guillemet, un saut de ligne ou `..`) et les lignes de la
-sélection : jamais le contenu d'un fichier, que l'agent lit lui-même. Une revue de tout le code
+La demande ne contient que le nom du prompt, le projet, le nom du dossier du dépôt (revue avant le
+push, dans VS Code), les chemins des fichiers (refusés s'ils contiennent un accent grave, un
+guillemet, un saut de ligne ou `..`) et les lignes de la sélection : jamais le contenu d'un
+fichier, que l'agent lit lui-même. Une revue de tout le code
 scanne et lit chaque fichier : elle prend du temps et consomme les jetons de votre agent.
 
 Quand une [revue complète du code](../usage/projects.md#revue-complete-du-code) est due sur le
 projet (demandée par une personne ou périodique), la barre d'état affiche `review due` et une
 notification propose la revue une fois par session. Elle n'est lue qu'avec la connexion OAuth.
+
+## Revue de chaque commit (dépréciée) { #revue-de-chaque-commit }
+
+!!! warning "Déprécié"
+    Ce réglage est désactivé par défaut depuis l'extension VS Code 1.1.0 et le plugin IntelliJ
+    0.10.0 (`ask` auparavant), et la prochaine version majeure de chacun le retire. Le
+    [serveur MCP](host.md) demande déjà à l'agent de relire ses propres changements ; pour les
+    commits que vous faites à la main, utilisez **Review my changes before the push**
+    ([Revues à la demande](#revues-a-la-demande)).
+
+Après un nouveau commit (`commit`, `amend` ou `merge`, lu dans `.git/logs/HEAD` ; un checkout, un
+pull ou un rebase ne déclenche rien), l'extension prépare une demande pour votre agent de code :
+lire le commit avec `git show`, suivre le prompt `security-review` du serveur MCP, puis appeler
+`save_security_report` avec le projet, la branche et le commit.
+
+| Mode | VS Code | IntelliJ |
+|---|---|---|
+| `off` | Rien | Rien |
+| `ask` | Une notification propose **Review** (ouvre l'agent avec la demande) ou **Copy prompt** | Une notification propose **Copy review prompt** |
+| `auto` | L'agent s'ouvre avec la demande | La demande est copiée dans le presse-papiers |
+
+- Dans VS Code, des commits faits à quelques secondes d'intervalle donnent une seule demande, et
+  deux fenêtres ouvertes sur le même dépôt ne la font qu'une fois. Les commits signés par un agent
+  de code (`Co-Authored-By` de Claude, Copilot, Cursor ou Codex) ne déclenchent rien : l'agent
+  relit ses propres changements.
+- Dans IntelliJ, le commit est détecté par le plugin Git de l'IDE.
+- La demande ne contient que le SHA des commits, le projet et, dans VS Code, le nom du dossier du
+  dépôt : jamais le message du commit ni le contenu d'un fichier.
 
 ## Authentification
 
@@ -284,7 +297,7 @@ un problème de findings, de scan ou du serveur Controller dans celles de Securi
 - La détection du texte caché s'exécute en local et n'envoie rien.
 - Le rapport des findings est construit en local à partir des findings déjà chargés : il n'envoie
   rien et n'écrit rien sur le disque.
-- La revue d'un commit est faite par votre agent de code, avec son serveur MCP : l'extension ne
+- Les revues sont faites par votre agent de code, avec son serveur MCP : l'extension ne
   fait qu'ouvrir l'agent, elle n'envoie rien elle-même.
 - **Aucun triage dans l'éditeur** : le statut d'un finding est décidé par une personne dans
   l'[interface web](../usage/triage.md). L'éditeur ne fait qu'y renvoyer.

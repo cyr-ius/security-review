@@ -916,6 +916,10 @@ class Project(SQLModel, table=True):
     # Rules of the policy overridden for this project only (JSON of policies.PolicyRules); None:
     # the rules of its policy. Ignored while no policy applies to the project
     policy_rules: str | None = Field(default=None)
+    # Identity card (see reports.project_profile), JSON: what the MCP agent reports, and what a
+    # person confirms in the web interface, which wins. Each side only writes its own column
+    profile_reported: str | None = Field(default=None)
+    profile_confirmed: str | None = Field(default=None)
 
 
 class SecurityPolicy(SQLModel, table=True):

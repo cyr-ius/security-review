@@ -50,8 +50,9 @@ Call `request_project` once with the project name you will pass to `save_securit
 (usually the repository name) and the default branch of the repository (`default_branch`: \
 `git symbolic-ref --short refs/remotes/origin/HEAD`, without `origin/`). If its `status` is \
 `requested`, stop there: the report could not be saved, so give the user its `next_steps` \
-instead of reviewing. If it returns `findings_to_fix` (open findings to fix in the code) or \
-`codebase_review` (a review of the whole repository is due), follow their `next_steps`."""
+instead of reviewing. If it returns `findings_to_fix` (open findings that block the gate), \
+`codebase_review` (a review of the whole repository is due) or `project_profile` (what the \
+application is and whether it is exposed on the Internet), follow their `next_steps`."""
 
 # Saving the report is what makes a review count (gate, posture, trends): never optional
 _REPORT_REQUIRED = """\
@@ -287,6 +288,8 @@ def checklist_domains_of(domain: str) -> list[str]:
 # When to fetch the domains that no language or file type selects
 _DOMAIN_HINTS = {
     "auth": "sign-in, accounts, sessions, roles or service accounts",
+    "internet-exposed": "an application reached from the Internet (`exposure` in the "
+    "`project_profile` of request_project)",
     "llm": "calls to a language model, agents, RAG, or an MCP server or client",
     "privacy": "personal data (collection, storage, export, deletion, sharing or tracking)",
 }
@@ -344,21 +347,35 @@ def report_language_block(language: str) -> str:
     )
 
 
-def fix_severity_block(severity: str) -> str:
-    """Tell the agent which findings to fix in the code once the report is saved.
+def fix_scope(severity: str) -> str:
+    """The findings to fix in the code after a review, as the end of a sentence.
 
-    Empty, or anything but a severity (a stored value is not checked again): no instruction, so
-    that no free text reaches the prompt.
+    The critical and high ones the change brings are always fixed: the limits of a policy
+    tolerate the backlog, not new flaws. ``severity`` adds every finding from it; empty, or
+    anything but a severity (a stored value is not checked again), adds nothing, so that no free
+    text reaches the prompt.
     """
+    own_change = (
+        "every confirmed **critical** or **high** finding that the reviewed change brings, even "
+        "when the security policy tolerates it"
+    )
     if severity not in FIX_SEVERITIES:
-        return ""
+        return own_change
     levels = ", ".join(FIX_SEVERITIES[: FIX_SEVERITIES.index(severity) + 1])
+    configured = f"every confirmed finding of severity **{severity}** or above ({levels})"
+    return f"{configured}, and {own_change}" if severity == "critical" else configured
+
+
+def fix_severity_block(severity: str) -> str:
+    """Tell the agent which findings to fix in the code once the report is saved (see
+    fix_scope), then to unblock the gate of the project."""
     return (
-        f"## Findings to fix\nOnce the report is saved, fix in the code every confirmed finding "
-        f"of severity **{severity}** or above ({levels}), most severe first, unless the user "
+        f"## Findings to fix\nOnce the report is saved, fix in the code {fix_scope(severity)}, "
+        "most severe first, unless the user "
         "asked for a review only. For each fix, add or update a test that covers it when the "
         "project has tests, then call `propose_finding_status` with the finding id, status "
-        "`fixed` and what you changed. Leave the less severe findings in the report without "
+        "`fixed` and what you changed. When `save_security_report` returns a `gate` that is "
+        "blocked, follow its `next_steps`. Leave the other findings in the report without "
         "changing the code, unless the user asks. When a fix needs a decision you cannot take "
         "(breaking change, design choice), do not make it: explain the options to the user. The "
         "same goes for a finding outside the reviewed change: propose its fix instead of widening "

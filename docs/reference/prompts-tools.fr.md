@@ -90,38 +90,57 @@ celle du projet pour `request_project`, celle de la politique par défaut pour l
 `get_review_checklist` et `scan_code`, qui ne connaissent pas le projet. Sans politique, c'est
 [`SECREVIEW_FIX_MIN_SEVERITY`](configuration.md#serveur-mcp) quand elle est définie, sinon la
 sévérité choisie dans la page [**Politiques de sécurité**](../usage/index.md#pages) pour les
-projets sans politique ; si aucune n'est définie, le prompt ne donne aucune consigne et l'agent
-ne corrige que ce que l'utilisateur demande. Cela remplace une règle comme « corrige les findings critiques et hauts »
+projets sans politique. Cela remplace une règle comme « corrige les findings critiques et hauts »
 écrite dans le `AGENTS.md` de chaque dépôt.
 
 Comme pour la langue, un agent qui fait la revue sans prompt reçoit la sévérité configurée dans
 les résultats de `get_review_checklist` (section « Findings to fix ») et de `scan_code` (champ
-`fix_min_severity`, `null` sans consigne). Toute autre valeur est refusée. Ces outils donnent
+`fix_min_severity`, `null` sans sévérité). Toute autre valeur est refusée. Ces outils donnent
 toujours la sévérité configurée : pendant une revue lancée avec un prompt, la section « Findings
 to fix » du prompt prévaut, y compris une sévérité donnée par l'argument `fix_min_severity`.
 
-Quand la sévérité configurée est définie, `request_project`, appelé avant chaque revue, signale
-aussi à l'agent les findings ouverts du projet qui l'atteignent (`findings_to_fix` : décompte par
-sévérité, findings déjà proposés comme corrigés à part, et `next_steps` au texte fixe) : l'agent
-prévient le développeur et propose de les corriger une fois la tâche en cours terminée, jamais
-sans son accord.
+Quelle que soit la sévérité, et même si aucune n'est définie, l'agent corrige les **findings
+critiques et hauts apportés par sa propre modification** : les limites d'une politique tolèrent
+l'existant, pas de nouvelles failles. Le développeur peut toujours demander une revue seule.
+
+#### Débloquer la gate
+
+La [gate de sécurité](../review/gate.md) du projet décide de ce qu'il faut corriger en plus :
+toutes les règles de la [politique de sécurité](../review/policies.md) comptent (limites, délais,
+catégories, CWE et règles bloquées, findings à corriger), pas seulement la sévérité. Sans sévérité
+à corriger, un finding qui respecte les limites de la politique reste dans le rapport.
+
+- `save_security_report` renvoie `gate` : `passed`, `policy`, `violations` (les règles enfreintes)
+  et les findings bloquants encore à corriger (`total`, `by_severity`, `finding_ids` : les 50 plus
+  graves). Quand elle est bloquée, ses `next_steps` demandent à l'agent de corriger les findings
+  apportés par sa modification, et de proposer au développeur de corriger les autres.
+- `request_project`, appelé avant chaque revue, renvoie les mêmes champs dans `findings_to_fix`
+  quand la gate est déjà bloquée : l'agent prévient le développeur et propose de les corriger une
+  fois la tâche en cours terminée, jamais sans son accord.
+
+L'agent débloque la gate **uniquement en corrigeant le code** : il a pour consigne de ne jamais
+baisser une sévérité ni proposer `accepted` ou `false_positive` dans ce but. Il propose ensuite
+`fixed`, et une personne valide. D'ici là, la gate reste bloquée : ces findings sont comptés dans
+`proposed`, et l'agent s'arrête là. C'est la gate du projet entier ; pour le verdict d'une
+modification dans le pipeline, voir `get_new_code_evaluation`.
 
 ## Outils
 
 | Outil | Rôle |
 |---|---|
-| `list_checklists` / `get_review_checklist` | Checklists par domaine : `python`, `java`, `angular`, `node`, `go`, `csharp`, `rust`, `php`, `ruby`, `kotlin`, `terraform`, `api`, `auth`, `llm`, `privacy`, `config`, `cicd`, `dependencies` et domaines internes ; un langage du scan qui n'est pas un domaine donne les checklists de ses domaines (`typescript` ou `ts` : `angular` et `node`) |
+| `list_checklists` / `get_review_checklist` | Checklists par domaine : `python`, `java`, `angular`, `node`, `go`, `csharp`, `rust`, `php`, `ruby`, `kotlin`, `terraform`, `api`, `auth`, `internet-exposed`, `llm`, `privacy`, `config`, `cicd`, `dependencies` et domaines internes ; un langage du scan qui n'est pas un domaine donne les checklists de ses domaines (`typescript` ou `ts` : `angular` et `node`) |
 | `scan_code` | Scan rapide par motifs ligne par ligne (pistes à vérifier, **pas** un SAST complet ; les flux de données sont suivis par OpenGrep lors d'un scan du dépôt, ou par `scan_code` quand il est [délégué au serveur Controller](../review/analysis/opengrep.md#scans-de-fragments-scan_code)). Extraits masqués, caractères invisibles affichés en `<U+XXXX>`. N'enregistre rien : la revue se termine par `save_security_report`, une seule fois pour tous les fichiers, même sans piste |
 | `scan_changes` | Donne à l'agent la commande qui scanne le changement en cours de revue : les fichiers modifiés et les plus proches autour d'eux, pour suivre les données entre fichiers ; jamais enregistré ; serveur MCP HTTP avec la délégation de `scan_code` uniquement ([scan d'un changement](../review/analysis/scan-codebase.md#scan-dun-changement-scan_changes-scan_diff)) ; absent quand [`security-review-ci` est désactivé](../review/analysis/scan-codebase.md#postes-sans-security-review-ci) |
 | `scan_diff` | Scanne la sortie de `git diff` en un seul appel, quand `security-review-ci` ne peut pas s'exécuter : pistes avec les numéros de ligne des fichiers, `added` sur les lignes ajoutées ([scan d'un changement](../review/analysis/scan-codebase.md#scan-dun-changement-scan_changes-scan_diff)) |
 | `scan_codebase` | Réservé à une revue de tout le dépôt ou de toutes ses dépendances, jamais pour un changement. Donne à l'agent les commandes qui font scanner **tout le dépôt** par le serveur Controller (`security-review-ci` lancé avec `uvx`, ticket à usage unique), sans que l'agent lise les fichiers ni que le développeur crée de jeton `ci` ; `branch` est obligatoire pour tous les scopes et est ajouté aux commandes renvoyées ; `scope` `deps` ne donne que le scan des dépendances (prompt `dependency-review`) ; son `review_group` lie les rapports des scans et de la revue ; l'agent n'ajoute `--commit` que sur un arbre de travail propre, car le scan d'un arbre modifié est enregistré comme [non exact](../advanced/architecture/ci.md#snapshots-exacts) ; serveur MCP HTTP avec la délégation de `scan_code` uniquement ([scan lancé par l'agent](../review/analysis/scan-codebase.md#scan-lance-par-lagent-scan_codebase)) ; absent quand [`security-review-ci` est désactivé](../review/analysis/scan-codebase.md#postes-sans-security-review-ci) |
-| `save_security_report` | **Enregistre le rapport et ses findings en base** ; renvoie aussi `codebase_review`, comme `request_project`, tant qu'une [revue complète du code](../usage/projects.md#revue-complete-du-code) reste due |
+| `save_security_report` | **Enregistre le rapport et ses findings en base** ; renvoie aussi `gate`, la gate de sécurité du projet après ce rapport et la manière de la [débloquer](#debloquer-la-gate), et `codebase_review`, comme `request_project`, tant qu'une [revue complète du code](../usage/projects.md#revue-complete-du-code) reste due. Son argument facultatif `project_profile` remplit la [carte d'identité](../usage/projects.md#carte-didentite) du projet : `kinds`, `exposure`, `urls`, `authentication`, `sensitive_data`, `protections`, et `evidence` (un chemin de fichier, avec une ligne facultative, par champ) ; `profile_ignored` nomme les champs non enregistrés, car seule une personne réduit une exposition |
 | `get_security_report` | Relit un rapport (Markdown par défaut, ou JSON) |
 | `list_security_reports` | Liste filtrable par projet / niveau de risque / type de revue, avec pagination |
 | `propose_finding_status` | **Propose** `fixed`, `accepted` ou `false_positive` avec un motif ; ne change jamais le statut ([statut d'un finding](#statut-dun-finding)) |
 | `decide_finding_status` | **Mode local (stdio) uniquement** : applique une décision de triage énoncée par le développeur dans la conversation, une fois qu'il l'a confirmée dans l'hôte ([décision du développeur en mode local](#decision-du-developpeur-en-mode-local)) |
 | `propose_opengrep_rule` | **Propose** une [règle OpenGrep](../review/analysis/opengrep.md#regles-proposees-par-les-agents) pour un motif vulnérable que le scan n'a pas relevé ; d'abord [testée sur son code de test](../review/analysis/opengrep.md#test-dune-regle-proposee), installée seulement après l'approbation d'une personne |
 | `get_project_security_posture` | Findings ouverts par sévérité, observations `info` comptées à part (utile comme garde-fou CI) |
+| `get_waf_recommendations` | [Recommandations WAF](../usage/projects.md#recommandations-waf) d'un projet exposé sur Internet : `status` (`recommended`, `not_exposed`, `no_http`, `unknown`), `measures`, `crs_families` de l'OWASP Core Rule Set qui filtrent les attaques sur les findings ouverts, `paranoia_level` et `unfiltered_findings` |
 | `check_project_gate` | Gate du **projet entier**, findings existants compris : `passed` est faux tant qu'un finding **ouvert** atteint le seuil facultatif `fail_on` ou enfreint la [politique de sécurité](../review/policies.md) du projet ; renvoie `policy` et `violations`. Pour le verdict d'un changement, utilisez `get_new_code_evaluation` |
 | `get_new_code_evaluation` | Dernière évaluation New Code de la [gate diff-aware](../review/gate.md#gate-new-code-tenant-compte-du-diff) pour une `branch` et son `head_commit` (SHA complet) : le verdict appliqué par le pipeline et la classification de chaque finding ouvert (`new`, `existing`, `indeterminate`) avec sa raison ; si elle a bloqué, l'agent corrige d'abord les findings `new` et `indeterminate` (les `existing` ne viennent pas du changement) ; un finding de dépendance (`kind` `dependency`) nomme aussi son paquet, sa version, son avis et les versions de la base ; erreur s'il n'y a pas d'évaluation |
 | `export_sarif` | Export SARIF 2.1.0 d'un rapport ou d'un projet |
@@ -129,7 +148,7 @@ sans son accord.
 | `get_trend_report` | Tendance d'un projet : nouveaux / corrigés, backlog, score de risque, MTTR |
 | `scan_dependencies` | Analyse d'un manifeste, d'un lockfile ou d'un SBOM CycloneDX : versions vulnérables + hygiène |
 | `get_advisory_status` | Taille et âge de la base de vulnérabilités |
-| `request_project` | Appelé avant une revue avec `project` et, facultativement, `default_branch` : `accessible` quand le jeton peut y enregistrer des rapports, `created` pour un nouveau projet quand l'utilisateur porte `projects.create` (il en devient membre), `joined` pour un projet existant que l'utilisateur ne lit pas encore quand il porte `projects.autojoin` (il le lit et y écrit), sinon `requested` avec `next_steps` (un administrateur valide le projet, ce qui en donne l'accès à l'utilisateur) ; jamais de jeton ([enrôlement](../advanced/architecture/mcp-server.md#enrolement-jeton-personnel-et-demande-de-projet)) ; avec un projet que le jeton atteint, `scan_code_max_lines` ([taille du seul fichier](../review/analysis/scan-codebase.md#scan-dun-changement-scan_changes-scan_diff) à scanner avec `scan_code`), `findings_to_fix` (`min_severity`, `total`, `by_severity`, `proposed`, `next_steps`) quand des findings ouverts atteignent la [sévérité à corriger](#findings-a-corriger), et `codebase_review` (`reasons`, `last_review_at`, `default_branch`, `next_steps`) quand une [revue complète du code](../usage/projects.md#revue-complete-du-code) est attendue : `next_steps` demande à l'agent de la lancer sur la [branche par défaut](../usage/projects.md#branche-par-defaut), extraite et à jour avec son remote. `default_branch` est la branche par défaut du dépôt telle que git la donne (`git symbolic-ref --short refs/remotes/origin/HEAD`, un `origin/` initial est retiré), et non la branche en cours de revue ; elle est enregistrée sur un projet que le jeton atteint, sauf si une personne en a fixé une autre. Un nom invalide fait échouer l'outil (lettres, chiffres, `.`, `_`, `-`, `/`, commençant par une lettre ou un chiffre, sans `..`, 200 caractères au plus) |
+| `request_project` | Appelé avant une revue avec `project` et, facultativement, `default_branch` : `accessible` quand le jeton peut y enregistrer des rapports, `created` pour un nouveau projet quand l'utilisateur porte `projects.create` (il en devient membre), `joined` pour un projet existant que l'utilisateur ne lit pas encore quand il porte `projects.autojoin` (il le lit et y écrit), sinon `requested` avec `next_steps` (un administrateur valide le projet, ce qui en donne l'accès à l'utilisateur) ; jamais de jeton ([enrôlement](../advanced/architecture/mcp-server.md#enrolement-jeton-personnel-et-demande-de-projet)) ; avec un projet que le jeton atteint, `scan_code_max_lines` ([taille du seul fichier](../review/analysis/scan-codebase.md#scan-dun-changement-scan_changes-scan_diff) à scanner avec `scan_code`), `findings_to_fix` (`policy`, `violations`, `total`, `by_severity`, `finding_ids`, `proposed`, `next_steps`) quand des findings ouverts [bloquent la gate de sécurité](#debloquer-la-gate), et `codebase_review` (`reasons`, `last_review_at`, `default_branch`, `next_steps`) quand une [revue complète du code](../usage/projects.md#revue-complete-du-code) est attendue : `next_steps` demande à l'agent de la lancer sur la [branche par défaut](../usage/projects.md#branche-par-defaut), extraite et à jour avec son remote ; aussi `project_profile` (`values`, `confirmed`, `next_steps`), la [carte d'identité](../usage/projects.md#carte-didentite) du projet et ce que l'agent doit compléter. `default_branch` est la branche par défaut du dépôt telle que git la donne (`git symbolic-ref --short refs/remotes/origin/HEAD`, un `origin/` initial est retiré), et non la branche en cours de revue ; elle est enregistrée sur un projet que le jeton atteint, sauf si une personne en a fixé une autre. Un nom invalide fait échouer l'outil (lettres, chiffres, `.`, `_`, `-`, `/`, commençant par une lettre ou un chiffre, sans `..`, 200 caractères au plus) |
 | `list_development_standards` / `get_development_standards` | [Normes de développement](../review/standards.md) : catalogue, puis normes à appliquer pour des technologies ou des noms de fichiers |
 | `list_rules` / `reload_rules` | Règles actives ([par défaut et personnalisées](../review/rules.md), stockées en base), erreurs de chargement, rechargement immédiat |
 

@@ -205,6 +205,29 @@ curl -X PUT -H "Authorization: Bearer $SESSION" -H "Content-Type: application/js
   -d '{"branch": "main"}'
 ```
 
+### Carte d'identité d'un projet
+
+`GET /api/v1/projects/{project}/profile` donne la [carte d'identité](../usage/projects.md#carte-didentite) d'un projet
+que l'appelant lit : `fields` (pour chaque champ connu, `value`, `source` (`person` ou `agent`), `evidence` et
+`reported_value` quand l'agent signale une autre valeur), `internet_exposed`, `missing` (ce que l'agent doit
+signaler), `reported_at` et `confirmed_at`. `PUT` sur la même route confirme toute la carte ; un
+champ absent ou `null` n'est plus confirmé. Il demande `findings.triage` sur le projet et une session de
+l'interface web (un jeton Bearer reçoit `403`) ; un projet hors du périmètre de l'appelant donne `404`, une valeur
+invalide `422`. Les valeurs sont `kinds` (`api`, `web_app`, `library`, `cli`, `worker`, `mobile`,
+`infrastructure`), `exposure` (`internet`, `partner`, `internal`, `not_deployed`), `urls` (20 au plus,
+sans identifiants, paramètres ni fragment), `authentication` (`none`, `session`, `oidc`, `api_key`, `mtls`),
+`sensitive_data` (`none`, `personal`, `payment`, `health`) et `protections` (`none`, `waf`, `cdn`,
+`api_gateway`). Un changement est écrit dans le journal d'audit (`project.profile_changed`).
+
+```bash
+curl -X PUT -H "Authorization: Bearer $SESSION" -H "Content-Type: application/json" \
+  https://secreview.example.com/api/v1/projects/mobile-app/profile \
+  -d '{"kinds": ["api"], "exposure": "internet", "urls": ["https://api.example.com"]}'
+```
+
+`GET /api/v1/projects/{project}/waf` donne ses [recommandations WAF](../usage/projects.md#recommandations-waf), et
+`GET /api/v1/projects` affiche `"internet_exposed": true` pour un projet exposé.
+
 ### Référentiels de sécurité d'un projet
 
 `GET /api/v1/projects/{project}/frameworks` donne la [synthèse par

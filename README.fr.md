@@ -14,13 +14,13 @@
 [docker::pulls]: https://img.shields.io/docker/pulls/cyrius44/security-review.svg?logo=docker
 [docker::hub]: https://hub.docker.com/r/cyrius44/security-review
 [documentation::badge]: https://img.shields.io/badge/Documentation-MkDocs-green?logo=materialformkdocs
-[documentation::web]: https://cyr-ius.github.io/security-review/fr/
+[documentation::web]: https://docs.security-review.net/fr/
 
 **Security Review est un serveur MCP de revue de code sécurité assistée par l'IA.** Il fait de
 votre assistant IA (GitHub Copilot, Claude, Codex...) un relecteur sécurité qui suit vos règles,
 et conserve chaque finding jusqu'à ce qu'une personne décide de son sort.
 
-📖 **Documentation complète : <https://cyr-ius.github.io/security-review/fr/>** · 🇬🇧 [English version](README.md)
+📖 **Documentation complète : <https://docs.security-review.net/fr/>** · 🇬🇧 [English version](README.md)
 
 ## Pourquoi
 
@@ -45,23 +45,24 @@ leur apporte :
 
 | | |
 |---|---|
-| 🔍 **Détection** | plus de 250 règles et 190 items de checklist pour une vingtaine de langages et plateformes (Python, Java, Go, C#, TypeScript, Docker, Kubernetes, Terraform, CI...), et 297 règles SAST [OpenGrep](https://cyr-ius.github.io/security-review/fr/review/analysis/opengrep/) (dont 165 de propagation) |
-| 📦 **Dépendances** | manifestes, lockfiles et SBOM comparés à la [base OSV](https://cyr-ius.github.io/security-review/fr/review/analysis/dependencies/), hors ligne |
-| 🛡️ **Injection de prompt** | [détection des instructions cachées](https://cyr-ius.github.io/security-review/fr/review/analysis/read-guard/) visant les assistants IA dans les fichiers qu'ils lisent |
-| 📐 **Vos normes** | vos propres [règles](https://cyr-ius.github.io/security-review/fr/review/rules/), [checklists](https://cyr-ius.github.io/security-review/fr/review/checklists/) et [normes de développement](https://cyr-ius.github.io/security-review/fr/review/standards/), transmises à l'assistant avant qu'il code |
-| 🧩 **Agents sans MCP** | la revue exportée en [Agent Skill](https://cyr-ius.github.io/security-review/fr/advanced/agent-skill/) (AWS Transform, Kiro...) depuis la page **Règles** ou la CLI, enregistrée avec `security-review-ci report` |
-| 🖥️ **Interface web** | tableau de bord, [synthèse OWASP Top 10 et CRA](https://cyr-ius.github.io/security-review/fr/usage/projects/#referentiels-de-securite) de chaque projet avec un rapport PDF pour les auditeurs, [triage](https://cyr-ius.github.io/security-review/fr/usage/triage/), projets, comptes et [rôles](https://cyr-ius.github.io/security-review/fr/usage/access-control/), [connexion OIDC](https://cyr-ius.github.io/security-review/fr/usage/sso/) ; en anglais, français ou espagnol |
-| 📏 **Politiques de sécurité** | risque acceptable par projet (code et dépendances) appliqué par la gate : [politiques de sécurité](https://cyr-ius.github.io/security-review/fr/review/policies/) |
-| 🚦 **CI/CD** | client [`security-review-ci`](https://cyr-ius.github.io/security-review/fr/advanced/architecture/ci/) : [gate](https://cyr-ius.github.io/security-review/fr/review/gate/) (tout le projet, les nouveaux findings d'une pull request, ou le New Code et l'Overall Code d'une branche autonome, code et dépendances), [SARIF](https://cyr-ius.github.io/security-review/fr/advanced/reports/sarif/), tendances, scan de tout le dépôt |
-| 💻 **Éditeurs** | [extension VS Code et plugin IntelliJ](https://cyr-ius.github.io/security-review/fr/getting-started/ide/) : findings de votre branche (avec ceux hérités de la branche dont elle est partie) et leur rapport, scan à l'enregistrement, détection du texte caché et revue de chaque commit par l'agent dans l'éditeur ([source](https://github.com/cyr-ius/security-review-ide)) |
-| 🔗 **Connecteurs** | findings envoyés vers [Jira, ServiceNow, GitHub, GitLab](https://cyr-ius.github.io/security-review/fr/usage/connectors/) ou votre propre outil |
-| 🔐 **Sécurité** | [jetons](https://cyr-ius.github.io/security-review/fr/usage/tokens/) avec expiration, [connexion OAuth](https://cyr-ius.github.io/security-review/fr/advanced/mcp-oauth/) des clients MCP, [TLS](https://cyr-ius.github.io/security-review/fr/advanced/tls/), [journal d'audit et métriques Prometheus](https://cyr-ius.github.io/security-review/fr/usage/audit-metrics/) |
+| 🔍 **Détection** | plus de 250 règles et 190 items de checklist pour une vingtaine de langages et plateformes (Python, Java, Go, C#, TypeScript, Docker, Kubernetes, Terraform, CI...), et 297 règles SAST [OpenGrep](https://docs.security-review.net/fr/review/analysis/opengrep/) (dont 165 de propagation) |
+| 📦 **Dépendances** | manifestes, lockfiles et SBOM comparés à la [base OSV](https://docs.security-review.net/fr/review/analysis/dependencies/), hors ligne |
+| 🛡️ **Injection de prompt** | [détection des instructions cachées](https://docs.security-review.net/fr/review/analysis/read-guard/) visant les assistants IA dans les fichiers qu'ils lisent |
+| 📐 **Vos normes** | vos propres [règles](https://docs.security-review.net/fr/review/rules/), [checklists](https://docs.security-review.net/fr/review/checklists/) et [normes de développement](https://docs.security-review.net/fr/review/standards/), transmises à l'assistant avant qu'il code |
+| 🧩 **Agents sans MCP** | la revue exportée en [Agent Skill](https://docs.security-review.net/fr/advanced/agent-skill/) (AWS Transform, Kiro...) depuis la page **Règles** ou la CLI, enregistrée avec `security-review-ci report` |
+| 🖥️ **Interface web** | tableau de bord, [synthèse OWASP Top 10 et CRA](https://docs.security-review.net/fr/usage/projects/#referentiels-de-securite) de chaque projet avec un rapport PDF pour les auditeurs, [triage](https://docs.security-review.net/fr/usage/triage/), projets, comptes et [rôles](https://docs.security-review.net/fr/usage/access-control/), [connexion OIDC](https://docs.security-review.net/fr/usage/sso/) ; en anglais, français ou espagnol |
+| 📏 **Politiques de sécurité** | risque acceptable par projet (code et dépendances) appliqué par la gate : [politiques de sécurité](https://docs.security-review.net/fr/review/policies/) |
+| 🌍 **Carte d'identité** | ce qu'est l'application et si elle est exposée sur Internet, remplie par l'agent et confirmée par une personne, avec des [recommandations WAF](https://docs.security-review.net/fr/usage/projects/#carte-didentite) |
+| 🚦 **CI/CD** | client [`security-review-ci`](https://docs.security-review.net/fr/advanced/architecture/ci/) : [gate](https://docs.security-review.net/fr/review/gate/) (tout le projet, les nouveaux findings d'une pull request, ou le New Code et l'Overall Code d'une branche autonome, code et dépendances), [SARIF](https://docs.security-review.net/fr/advanced/reports/sarif/), tendances, scan de tout le dépôt |
+| 💻 **Éditeurs** | [extension VS Code et plugin IntelliJ](https://docs.security-review.net/fr/getting-started/ide/) : findings de votre branche (avec ceux hérités de la branche dont elle est partie) et leur rapport, scan à l'enregistrement, détection du texte caché et revue de vos changements par l'agent dans l'éditeur ([source](https://github.com/cyr-ius/security-review-ide)) |
+| 🔗 **Connecteurs** | findings envoyés vers [Jira, ServiceNow, GitHub, GitLab](https://docs.security-review.net/fr/usage/connectors/) ou votre propre outil |
+| 🔐 **Sécurité** | [jetons](https://docs.security-review.net/fr/usage/tokens/) avec expiration, [connexion OAuth](https://docs.security-review.net/fr/advanced/mcp-oauth/) des clients MCP, [TLS](https://docs.security-review.net/fr/advanced/tls/), [journal d'audit et métriques Prometheus](https://docs.security-review.net/fr/usage/audit-metrics/) |
 
 ## Démarrage rapide
 
 Le produit a deux parties principales qui partagent une base de données : le **serveur MCP**,
 utilisé par les assistants IA, et le **serveur Controller**, utilisé par les personnes
-(interface web, API REST). Voir [les services et leurs rôles](https://cyr-ius.github.io/security-review/fr/services/).
+(interface web, API REST). Voir [les services et leurs rôles](https://docs.security-review.net/fr/services/).
 
 Dans un dossier vide, démarrez PostgreSQL, le serveur Controller et le serveur MCP avec Docker
 Compose, puis obtenez le mot de passe du compte `admin` :
@@ -98,34 +99,34 @@ Ensuite :
 
 > [!WARNING]
 > Ces URL en HTTP simple servent à un essai sur votre machine, mais les ports sont ouverts sur
-> toutes les interfaces. Pour une équipe, [activez le HTTPS](https://cyr-ius.github.io/security-review/fr/advanced/tls/).
+> toutes les interfaces. Pour une équipe, [activez le HTTPS](https://docs.security-review.net/fr/advanced/tls/).
 
-Pour aller plus loin : [mise en service du serveur](https://cyr-ius.github.io/security-review/fr/getting-started/deploy/) ·
-[connexion de l'hôte](https://cyr-ius.github.io/security-review/fr/getting-started/host/) ·
-[mode local, sans serveur](https://cyr-ius.github.io/security-review/fr/getting-started/stdio/) ·
-[sans conteneurs](https://cyr-ius.github.io/security-review/fr/advanced/deployment/manual-install/) ·
-[images Docker](https://cyr-ius.github.io/security-review/fr/advanced/deployment/docker/#images-publiees) ·
-[architecture et Kubernetes](https://cyr-ius.github.io/security-review/fr/advanced/architecture/) ·
-[configuration](https://cyr-ius.github.io/security-review/fr/reference/configuration/)
+Pour aller plus loin : [mise en service du serveur](https://docs.security-review.net/fr/getting-started/deploy/) ·
+[connexion de l'hôte](https://docs.security-review.net/fr/getting-started/host/) ·
+[mode local, sans serveur](https://docs.security-review.net/fr/getting-started/stdio/) ·
+[sans conteneurs](https://docs.security-review.net/fr/advanced/deployment/manual-install/) ·
+[images Docker](https://docs.security-review.net/fr/advanced/deployment/docker/#images-publiees) ·
+[architecture et Kubernetes](https://docs.security-review.net/fr/advanced/architecture/) ·
+[configuration](https://docs.security-review.net/fr/reference/configuration/)
 
 ## En bref
 
 | | |
 |---|---|
 | **Prompts** | `security-review`, `codebase-review`, `dependency-review`, `triage-report`, `development-standards` |
-| **Outils principaux** | `scan_code`, `scan_changes`, `scan_diff`, `scan_dependencies`, `scan_codebase`, `get_review_checklist`, `save_security_report`, `propose_finding_status`, `check_project_gate`, `export_sarif`, `export_findings_report` ([liste complète](https://cyr-ius.github.io/security-review/fr/reference/prompts-tools/)) |
-| **Agent Skills** | Normes de développement et checklists servies comme skills par MCP, pour les hôtes qui les lisent ([détails](https://cyr-ius.github.io/security-review/fr/reference/prompts-tools/#agent-skills)) |
-| **Commandes** | `security-review-mcp` (serveur MCP), `security-review-controller` (serveur Controller et administration), `security-review-ci` (pipelines), `security-review-scan-engine` ([moteurs de scan](https://cyr-ius.github.io/security-review/fr/advanced/architecture/scan-engine/) facultatifs) — [référence CLI](https://cyr-ius.github.io/security-review/fr/reference/cli/) |
+| **Outils principaux** | `scan_code`, `scan_changes`, `scan_diff`, `scan_dependencies`, `scan_codebase`, `get_review_checklist`, `save_security_report`, `propose_finding_status`, `check_project_gate`, `export_sarif`, `export_findings_report` ([liste complète](https://docs.security-review.net/fr/reference/prompts-tools/)) |
+| **Agent Skills** | Normes de développement et checklists servies comme skills par MCP, pour les hôtes qui les lisent ([détails](https://docs.security-review.net/fr/reference/prompts-tools/#agent-skills)) |
+| **Commandes** | `security-review-mcp` (serveur MCP), `security-review-controller` (serveur Controller et administration), `security-review-ci` (pipelines), `security-review-scan-engine` ([moteurs de scan](https://docs.security-review.net/fr/advanced/architecture/scan-engine/) facultatifs) — [référence CLI](https://docs.security-review.net/fr/reference/cli/) |
 
 ## Limites
 
 Avec OpenGrep (fourni dans l'image Docker, activé par `SECREVIEW_OPENGREP_ENABLED`), le scan
 est une analyse statique (SAST) qui suit le flux de données dans un fichier et d'un fichier à l'autre
-([résultats sur l'OWASP Benchmark](https://cyr-ius.github.io/security-review/fr/reference/detection-benchmark/)) ;
+([résultats sur l'OWASP Benchmark](https://docs.security-review.net/fr/reference/detection-benchmark/)) ;
 sans lui, le scan par motifs ne donne que des pistes. La
 revue par l'IA couvre le
 reste. Voir
-[sécurité et limites](https://cyr-ius.github.io/security-review/fr/reference/security/).
+[sécurité et limites](https://docs.security-review.net/fr/reference/security/).
 
 ## Contribuer
 
@@ -134,7 +135,7 @@ uv sync --extra dev && uv run pytest && uv run ruff check .
 ```
 
 Le développement se fait sur `dev` ; les versions sont créées par Release Please. Voir le
-[guide de contribution](https://cyr-ius.github.io/security-review/fr/contributing/) et
+[guide de contribution](https://docs.security-review.net/fr/contributing/) et
 [`AGENTS.md`](AGENTS.md) (consignes pour les agents IA).
 
 ## Sécurité et licence

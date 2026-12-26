@@ -31,7 +31,7 @@ Rule details: [Rules](rules.md).
 ### Checklists: the expert's eye
 
 - A checklist covers a **domain**: `python`, `java`, `go`, `csharp`, `rust`, `angular`, `node`,
-  `api`, `auth`, `llm`, `privacy`, `config`, `cicd`, `dependencies`.
+  `api`, `auth`, `internet-exposed`, `llm`, `privacy`, `config`, `cicd`, `dependencies`.
 - Each item says what to look for. Example: "every query is filtered by the tenant of the
   token".
 - Checklists cover what a pattern cannot see: business logic, access rights, flows across
@@ -65,7 +65,8 @@ Every review prompt gives the agent the same method, in five steps:
    the file, the line and a fix. It also searches the rest of the repository for the same
    mistake, and reports what is outside the change separately.
 5. **Save the report.** The agent calls `save_security_report` **once**. It also declares what
-   it checked (the [coverage](../reference/prompts-tools.md#review-coverage)).
+   it checked (the [coverage](../reference/prompts-tools.md#review-coverage)). In return, it learns
+   whether the gate is blocked, and [fixes what its change brings](../reference/prompts-tools.md#unblock-the-gate).
 
 Then a person triages the findings in the [web interface](../usage/triage.md).
 The agent can only **propose** a status. It never closes a finding.

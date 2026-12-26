@@ -36,6 +36,10 @@
                 @if (violation.severity) {
                   <app-severity-badge [severity]="violation.severity" />
                 }
+                <!-- Without a policy, the footer names the threshold -->
+                @if (violation.rule === 'fail_on' && current.policy) {
+                  <span class="text-body-secondary">{{ 'projects.gateFromFix' | t }}</span>
+                }
                 @if (violation.dimension) {
                   <span class="text-body-secondary">{{
                     (violation.dimension === 'code' ? 'policies.code' : 'policies.dependencies') | t

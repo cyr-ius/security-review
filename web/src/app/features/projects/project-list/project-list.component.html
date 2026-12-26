@@ -192,6 +192,12 @@
                       {{ 'projects.autojoinBlocked' | t }}
                     </span>
                   }
+                  @if (project.internet_exposed) {
+                    <span class="badge text-bg-warning ms-1">
+                      <i class="bi bi-globe2" aria-hidden="true"></i>
+                      {{ 'profile.exposed' | t }}
+                    </span>
+                  }
                   @if (project.codebase_review_due) {
                     <span
                       class="text-warning-emphasis ms-1"

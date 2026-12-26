@@ -12,8 +12,6 @@ docker pull ghcr.io/cyr-ius/security-review:latest   # or docker.io/cyrius44/sec
 | Tag | Contenu |
 |---|---|
 | `X.Y.Z`, `X.Y`, `X`, `latest` | Version `X.Y.Z` (la dernière version stable pour `latest`) |
-| `X.Y.Z-opengrep`, `X.Y-opengrep`, `X-opengrep`, `latest-opengrep` | Déprécié : la même image avec le [moteur OpenGrep](../../review/analysis/opengrep.md) activé (`SECREVIEW_OPENGREP_ENABLED=true`), conservée jusqu'à la prochaine version majeure (ancienne variante OpenGrep) |
-| `X.Y.Z-pg`, `X.Y-pg`, `X-pg`, `latest-pg` | Dépréciés : alias de la même image, conservés jusqu'à la prochaine version majeure (ancienne variante PostgreSQL) |
 | `X.Y.ZrcN` (`a`, `b`, `rc`) | Préversion : ce tag seulement, jamais `latest` |
 
 L'image contient le [moteur OpenGrep](../../review/analysis/opengrep.md), désactivé par défaut

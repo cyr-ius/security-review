@@ -27,7 +27,7 @@ A CWE is written `CWE-89`; `89` and `cwe-89` are accepted. At most one policy is
 | `PUT /api/v1/policies/{id}` | Replaces a policy |
 | `DELETE /api/v1/policies/{id}` | Deletes a policy: its projects go back to the default policy |
 | `GET /api/v1/policies/fix-severity` | [Findings to fix](../review/policies.md#findings-to-fix) of the projects without a policy: `value`, `env`, `env_set`, `effective` and `default_policy` (name of the default policy, which makes it unused) |
-| `PUT /api/v1/policies/fix-severity` | Sets it: body `{"value": "high"}`, `""` for no instruction, `null` to delete the stored value (422 when `SECREVIEW_FIX_MIN_SEVERITY` is set); same setting as `PUT /api/v1/settings/fix-severity` |
+| `PUT /api/v1/policies/fix-severity` | Sets it: body `{"value": "high"}`, `""` for no severity, `null` to delete the stored value (422 when `SECREVIEW_FIX_MIN_SEVERITY` is set); same setting as `PUT /api/v1/settings/fix-severity` |
 
 ```bash
 curl -X POST https://secreview.example.com/api/v1/policies \

@@ -54,7 +54,8 @@ projet est réussie ou bloquée, avec le nombre de findings bloquants ; elle se 
 Sur la page d'un projet, la carte **Gate de sécurité** montre l'état, nomme la politique qui la juge (sans politique : la
 sévérité à partir de laquelle elle bloque, choisie dans la carte **Findings à corriger sans
 politique** de la page **Politiques de sécurité**) et liste
-chaque règle enfreinte par ses findings ouverts (trop de findings ouverts, délai de correction
+chaque règle enfreinte par ses findings ouverts (seuil de sévérité, fixé par les
+[findings à corriger](../review/policies.md#findings-a-corriger) de la politique quel que soit leur âge, trop de findings ouverts, délai de correction
 dépassé, catégorie, CWE ou règle bloquée) ;
 un point vert (réussie) ou rouge (bloquée) à côté du nom du projet le rappelle. C'est la gate
 qu'obtient le pipeline sans `--fail-on`.
@@ -122,7 +123,8 @@ un canal qui le protège.
 
 Une personne avec `policies.manage` affecte une [politique de sécurité](../review/policies.md) au
 projet dans la carte **Politique de sécurité** de sa page (repliée par défaut) : sa gate
-l'applique alors. Sans politique affectée, le projet suit la politique par défaut, s'il y en a une.
+l'applique alors. La carte liste ses règles, dont les **Findings à corriger**, qui bloquent aussi la gate.
+Sans politique affectée, le projet suit la politique par défaut, s'il y en a une.
 
 **Surcharger pour ce projet**, à côté de la liste, ouvre la fenêtre de la politique sur les règles
 qui jugent le projet : ce qui y est enregistré juge ce projet seul, la politique et ses autres
@@ -188,6 +190,41 @@ titulaires de `projects.autojoin` déposent alors une demande qui attend une val
 autres. Le projet affiche le badge **Adhésion automatique bloquée** ; le bouton cadenas ouvert
 autorise de nouveau l'adhésion automatique. Les utilisateurs qui ont déjà rejoint le projet
 gardent leur accès : retirez-les de ses [membres](#membres) si nécessaire.
+
+## Carte d'identité
+
+La **Carte d’identité** d'un projet dit ce qu'est son application et comment on y accède : type (API,
+application web, bibliothèque...), **exposition** (Internet, partenaires ou VPN, réseau interne, non déployé), URL
+ou noms de domaine, authentification, données sensibles et protections en amont (WAF, CDN, passerelle d'API).
+
+**L'agent la remplit, vous la confirmez.** Pendant qu'il relit le code, l'agent MCP lit les manifestes, les routes et
+les fichiers de déploiement, et signale ce qu'ils montrent, avec le fichier comme preuve. Il pose au
+développeur une question au plus : l'application est-elle accessible depuis Internet, quand rien ne le
+montre. La demande est refaite après 180 jours, seulement pour ce que personne n'a confirmé.
+
+Avec `findings.triage` sur le projet, depuis une session de l'interface web uniquement, dépliez la carte, corrigez
+ce qui est faux et choisissez **Confirmer la carte**. Une valeur confirmée l'emporte : l'agent ne la
+modifie jamais, et la carte affiche ce que l'agent signale quand il y a un écart. Un champ laissé vide
+n'est pas confirmé. Quand un dépôt contient plusieurs applications, donnez l'exposition la plus large.
+
+Un projet **exposé sur Internet** porte un badge, et la page **Projets** a un filtre. L'agent parcourt alors aussi
+la [checklist `internet-exposed`](../review/checklists.md), et la carte donne les recommandations WAF.
+
+- **Un agent ne réduit jamais l'exposition** qu'il a signalée : le code qu'il lit peut être hostile. Seule une
+  personne le fait.
+- **Les URL ne sont jamais contactées** ni résolues. Elles ne sont visibles que des lecteurs du projet, et le journal
+  d'audit nomme les champs modifiés sans les URL.
+
+### Recommandations WAF
+
+Pour une API ou une application web exposée sur Internet, la carte liste les mesures à prendre devant elle
+(WAF, serveur d'origine qui n'accepte que son trafic, limites de débit, routes d'administration...) et les
+familles de règles de l'[OWASP Core Rule Set](https://coreruleset.org/) qui filtrent les attaques sur les
+**findings ouverts** du code, sur la branche par défaut. L'agent obtient la même chose avec `get_waf_recommendations`.
+
+**Un WAF ne corrige rien** : il ne change ni le statut ni la sévérité d'un finding, ni le gate. La carte compte
+les findings ouverts qu'aucune règle ne filtre, comme un contrôle d'accès manquant. Les dépendances
+vulnérables ne sont pas comptées : mettez-les à jour.
 
 ## Revue complète du code
 

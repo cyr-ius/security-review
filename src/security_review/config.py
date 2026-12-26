@@ -462,9 +462,9 @@ class Settings(BaseSettings):
     report_language: str = ""
     # Lowest severity of the findings the agent must fix in the code after a review (critical,
     # high, medium, low or info): the review prompts, get_review_checklist and scan_code tell it.
-    # Empty: no instruction, the agent fixes only what the user asks. The `fix_min_severity`
-    # argument of the review prompts overrides it. When the variable is not set, an administrator
-    # can choose it in the web interface.
+    # Empty: only the critical and high ones its change brings, and those that block the gate
+    # of the project. The `fix_min_severity` argument of the review prompts overrides it. When the
+    # variable is not set, an administrator can choose it in the web interface.
     fix_min_severity: str = ""
 
     # Controller only: delete the reports without any finding (clean reviews) older than

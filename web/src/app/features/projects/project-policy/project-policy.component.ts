@@ -22,7 +22,7 @@ import {
 import { ApiService } from '../../../core/services/api.service';
 import { AuthService } from '../../../core/services/auth.service';
 import { PolicyEditorComponent } from '../../policies/policy-editor/policy-editor.component';
-import { blockedSummary, dimensionSummary } from '../../policies/policy-summary';
+import { blockedSummary, dimensionSummary, fixSummary } from '../../policies/policy-summary';
 
 /** Value of the select: the id of the policy, or '' for the default policy. */
 function selectionOf(state: ProjectPolicy | undefined): { policyId: string } {
@@ -80,6 +80,10 @@ export class ProjectPolicyComponent {
 
   blocked(rules: PolicyRules): string {
     return blockedSummary(rules);
+  }
+
+  fix(rules: PolicyRules): string {
+    return fixSummary(this.i18n, rules);
   }
 
   /** Save the choice as soon as it changes: no save button. */

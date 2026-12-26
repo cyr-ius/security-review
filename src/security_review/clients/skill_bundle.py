@@ -20,7 +20,6 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 
 from .. import __version__, app_settings, prompts, standards
-from ..config import FIX_SEVERITIES
 from ..reports import policies
 from ..rules import registry, rules_loader
 
@@ -142,17 +141,14 @@ def _settings_blocks() -> str:
     parts = []
     if language := app_settings.report_language():
         parts.append(prompts.report_language_block(language))
-    severity = policies.configured_fix_severity()
-    if severity in FIX_SEVERITIES:
-        levels = ", ".join(FIX_SEVERITIES[: FIX_SEVERITIES.index(severity) + 1])
-        parts.append(
-            f"## Findings to fix\nOnce the report is written, fix in the code every confirmed "
-            f"finding of severity **{severity}** or above ({levels}), most severe first, unless "
-            "the user asked for a review only. For each fix, add or update a test when the "
-            "project has tests, and mark the finding as fixed in the report with what you "
-            "changed. When a fix needs a decision you cannot take (breaking change, design "
-            "choice), do not make it: explain the options."
-        )
+    parts.append(
+        "## Findings to fix\nOnce the report is written, fix in the code "
+        f"{prompts.fix_scope(policies.configured_fix_severity())}, most severe first, unless "
+        "the user asked for a review only. For each fix, add or update a test when the "
+        "project has tests, and mark the finding as fixed in the report with what you "
+        "changed. When a fix needs a decision you cannot take (breaking change, design "
+        "choice), do not make it: explain the options."
+    )
     return "\n\n".join(parts)
 
 

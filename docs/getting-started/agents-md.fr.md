@@ -49,6 +49,7 @@ modifie.
    - `api` si des routes ou des endpoints changent ;
    - `auth` si la connexion, les comptes, les sessions ou les rôles changent ;
    - `llm` si du code qui appelle un modèle de langage, un agent ou un serveur MCP change ;
+   - `internet-exposed` si le projet est exposé sur Internet et que ses routes, son authentification ou son déploiement changent ;
    - `privacy` si du code qui traite des données personnelles change ;
    - `config` si un Dockerfile, un fichier YAML ou de configuration change ;
    - `cicd` si un pipeline CI/CD change.
@@ -57,9 +58,9 @@ modifie.
 4. Terminez toujours par `save_security_report`, une seule fois pour tous les fichiers, même si
    le scan n'a rien trouvé : projet `<nom-du-projet>`,
    `review_type` `security-review`, branche et commit, `checklist_results` et `scan_rules` remplis.
-5. Corrigez les findings de la sévérité donnée par `get_review_checklist` ou `scan_code`
-   (`fix_min_severity`) ; si aucune n'est donnée, les `critical` et `high`. Proposez-les
-   ensuite comme `fixed`.
+5. Corrigez les findings `critical` et `high` de la modification, et ceux de la sévérité donnée par
+   `get_review_checklist` ou `scan_code` (`fix_min_severity`). Proposez-les ensuite comme `fixed`,
+   puis suivez les `next_steps` de la `gate` renvoyée avec le rapport.
 6. Ne changez jamais un statut. Utilisez `propose_finding_status` avec un motif.
 
 ## Avant un push

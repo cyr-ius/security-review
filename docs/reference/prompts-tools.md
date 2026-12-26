@@ -83,38 +83,58 @@ that of the project for `request_project`, that of the default policy for the pr
 `get_review_checklist` and `scan_code`, which do not know the project. Without a policy, it is
 [`SECREVIEW_FIX_MIN_SEVERITY`](configuration.md#mcp-server) when it is set, else the severity
 chosen on the [**Security policies**](../usage/index.md#pages) page for the projects without a
-policy; if none is set, the prompt gives no instruction and the agent fixes only what the user
-asks. This replaces a
+policy. This replaces a
 rule such as "fix the critical and high findings" written in the `AGENTS.md` of each repository.
 
 As for the language, an agent that reviews without a prompt gets the configured severity in the
 results of `get_review_checklist` ("Findings to fix" section) and of `scan_code`
-(`fix_min_severity` field, `null` without instruction). Any other value is refused. These tools
+(`fix_min_severity` field, `null` without a severity). Any other value is refused. These tools
 always give the configured severity: during a review started with a prompt, the "Findings to
 fix" section of the prompt takes precedence, including a severity given with the
 `fix_min_severity` argument.
 
-When the configured severity is set, `request_project`, called before every review, also tells
-the agent about the open findings of the project that reach it (`findings_to_fix`: counts by
-severity, findings already proposed as fixed apart, and fixed `next_steps`): the agent tells the
-developer and offers to fix them once the current task is done, never without their agreement.
+Whatever the severity, and even when none is set, the agent fixes the **critical and high findings
+that its own change brings**: the limits of a policy tolerate the backlog, not new flaws. The
+developer can still ask for a review only.
+
+#### Unblock the gate
+
+The [security gate](../review/gate.md) of the project decides what else to fix: every rule of the
+[security policy](../review/policies.md) counts (limits, deadlines, blocked categories, CWEs and
+rules, findings to fix), not only the severity. Without a severity to fix, a finding within the
+limits of the policy is left in the report.
+
+- `save_security_report` returns `gate`: `passed`, `policy`, `violations` (the broken rules), and
+  the blocking findings still to fix (`total`, `by_severity`, `finding_ids`: the 50 worst). When
+  it is blocked, its `next_steps` ask the agent to fix the findings its change brings, and to offer
+  the developer to fix the others.
+- `request_project`, called before every review, returns the same fields in `findings_to_fix` when
+  the gate is already blocked: the agent tells the developer and offers to fix them once the
+  current task is done, never without their agreement.
+
+The agent unblocks the gate by **fixing the code only**: it is told never to lower a severity nor
+to propose `accepted` or `false_positive` for that purpose. It then proposes `fixed`, and a person
+approves. Until then, the gate stays blocked: these findings are counted in `proposed`, and the
+agent stops there. This is the gate of the whole project; for the verdict of a change in the
+pipeline, see `get_new_code_evaluation`.
 
 ## Tools
 
 | Tool | Role |
 |---|---|
-| `list_checklists` / `get_review_checklist` | Checklists by domain: `python`, `java`, `angular`, `node`, `go`, `csharp`, `rust`, `php`, `ruby`, `kotlin`, `terraform`, `api`, `auth`, `llm`, `privacy`, `config`, `cicd`, `dependencies` and internal domains; a scan language that is not a domain gives the checklists of its domains (`typescript` or `ts`: `angular` and `node`) |
+| `list_checklists` / `get_review_checklist` | Checklists by domain: `python`, `java`, `angular`, `node`, `go`, `csharp`, `rust`, `php`, `ruby`, `kotlin`, `terraform`, `api`, `auth`, `internet-exposed`, `llm`, `privacy`, `config`, `cicd`, `dependencies` and internal domains; a scan language that is not a domain gives the checklists of its domains (`typescript` or `ts`: `angular` and `node`) |
 | `scan_code` | Quick line-by-line pattern scan (leads to check, **not** a full SAST; data flows are followed by OpenGrep during a scan of the codebase, or by `scan_code` when it is [delegated to the Controller server](../review/analysis/opengrep.md#fragment-scans-scan_code)). Masked excerpts, invisible characters shown as `<U+XXXX>`. Saves nothing: the review ends with `save_security_report`, once for all the files, even without any lead |
 | `scan_changes` | Gives the agent the command that scans the change under review: the changed files and the nearest files around them, to follow the data between files; never saved; HTTP MCP server with the delegation of `scan_code` only ([scan of a change](../review/analysis/scan-codebase.md#scan-of-a-change-scan_changes-scan_diff)); absent when [`security-review-ci` is turned off](../review/analysis/scan-codebase.md#workstations-without-security-review-ci) |
 | `scan_diff` | Scans the output of `git diff` in one call, when `security-review-ci` cannot run: leads with the line numbers of the files, `added` on the lines the change adds ([scan of a change](../review/analysis/scan-codebase.md#scan-of-a-change-scan_changes-scan_diff)) |
 | `scan_codebase` | Only for a review of the whole repository or of all its dependencies, never for a change. Gives the agent the commands that have the Controller server scan the **whole repository** (`security-review-ci` run with `uvx`, single-use ticket), without the agent reading the files nor the developer creating a `ci` token; `branch` is required for every scope and is added to the returned commands; `scope` `deps` only gives the dependency scan (`dependency-review` prompt); its `review_group` links the reports of the scans and of the review; the agent adds `--commit` only on a clean working tree, since the scan of a modified tree is saved as [not exact](../advanced/architecture/ci.md#exact-snapshots); HTTP MCP server with the delegation of `scan_code` only ([scan started by the agent](../review/analysis/scan-codebase.md#scan-started-by-the-agent-scan_codebase)); absent when [`security-review-ci` is turned off](../review/analysis/scan-codebase.md#workstations-without-security-review-ci) |
-| `save_security_report` | **Stores the report and its findings in the database**; also returns `codebase_review`, as `request_project` does, while a [full codebase review](../usage/projects.md#full-codebase-review) is still due |
+| `save_security_report` | **Stores the report and its findings in the database**; also returns `gate`, the security gate of the project after this report and how to [unblock it](#unblock-the-gate), and `codebase_review`, as `request_project` does, while a [full codebase review](../usage/projects.md#full-codebase-review) is still due. Its optional `project_profile` fills the [identity card](../usage/projects.md#identity-card) of the project: `kinds`, `exposure`, `urls`, `authentication`, `sensitive_data`, `protections`, and `evidence` (a file path, with an optional line, by field); `profile_ignored` names the fields not recorded, as only a person lowers an exposure |
 | `get_security_report` | Reads a report back (Markdown by default, or JSON) |
 | `list_security_reports` | List filtered by project / risk level / review type, with pagination |
 | `propose_finding_status` | **Proposes** `fixed`, `accepted` or `false_positive` with a reason; never changes the status ([status of a finding](#status-of-a-finding)) |
 | `decide_finding_status` | **Local mode (stdio) only**: applies a triage decision the developer stated in the conversation, once they confirm it in the host ([decision of the developer in local mode](#decision-of-the-developer-in-local-mode)) |
 | `propose_opengrep_rule` | **Proposes** an [OpenGrep rule](../review/analysis/opengrep.md#rules-proposed-by-agents) for a vulnerable pattern the scan missed; [tested on its test code](../review/analysis/opengrep.md#test-of-a-proposed-rule) first, installed only once a person approves it |
 | `get_project_security_posture` | Open findings by severity, `info` observations counted apart (useful as a CI safeguard) |
+| `get_waf_recommendations` | [WAF recommendations](../usage/projects.md#waf-recommendations) of a project exposed on the Internet: `status` (`recommended`, `not_exposed`, `no_http`, `unknown`), `measures`, `crs_families` of the OWASP Core Rule Set that filter attacks on the open findings, `paranoia_level` and `unfiltered_findings` |
 | `check_project_gate` | Gate of the **whole project**, existing findings included: `passed` is false while an **open** finding reaches the optional `fail_on` threshold or breaks the [security policy](../review/policies.md) of the project; returns `policy` and `violations`. For the verdict of a change, use `get_new_code_evaluation` |
 | `get_new_code_evaluation` | Latest New Code evaluation of the [diff-aware gate](../review/gate.md#diff-aware-new-code-gate) for a `branch` and its `head_commit` (full SHA): the verdict the pipeline applied and the classification of each open finding (`new`, `existing`, `indeterminate`) with its reason; when it blocked, the agent fixes the `new` and `indeterminate` findings first (the `existing` ones do not come from the change); a dependency finding (`kind` `dependency`) also names its package, version, advisory and the versions of the base; error when no evaluation exists |
 | `export_sarif` | SARIF 2.1.0 export of a report or a project |
@@ -122,7 +142,7 @@ developer and offers to fix them once the current task is done, never without th
 | `get_trend_report` | Trend of a project: new / fixed, backlog, risk score, MTTR |
 | `scan_dependencies` | Analysis of a manifest, lockfile or CycloneDX SBOM: vulnerable versions + hygiene |
 | `get_advisory_status` | Size and age of the vulnerability database |
-| `request_project` | Called before a review with `project` and, optionally, `default_branch`: `accessible` when the token may save reports on it, `created` for a new project when the user holds `projects.create` (the user becomes its member), `joined` for an existing project the user does not read yet when the user holds `projects.autojoin` (the user reads and writes it), else `requested` with `next_steps` (an administrator approves the project, which gives the user access to it); never a token ([enrollment](../advanced/architecture/mcp-server.md#enrollment-personal-token-and-project-requests)); with a project the token reaches, `scan_code_max_lines` ([size of the single file](../review/analysis/scan-codebase.md#scan-of-a-change-scan_changes-scan_diff) to scan with `scan_code`), `findings_to_fix` (`min_severity`, `total`, `by_severity`, `proposed`, `next_steps`) when open findings reach the [severity to fix](#findings-to-fix), and `codebase_review` (`reasons`, `last_review_at`, `default_branch`, `next_steps`) when a [full codebase review](../usage/projects.md#full-codebase-review) is due: `next_steps` has the agent run it on the [default branch](../usage/projects.md#default-branch), checked out up to date with its remote. `default_branch` is the default branch of the repository as git reports it (`git symbolic-ref --short refs/remotes/origin/HEAD`, a leading `origin/` is removed), not the branch under review; it is recorded on a project the token reaches, unless a person pinned another one. An invalid name makes the tool fail (letters, digits, `.`, `_`, `-`, `/`, starting with a letter or digit, no `..`, at most 200 characters) |
+| `request_project` | Called before a review with `project` and, optionally, `default_branch`: `accessible` when the token may save reports on it, `created` for a new project when the user holds `projects.create` (the user becomes its member), `joined` for an existing project the user does not read yet when the user holds `projects.autojoin` (the user reads and writes it), else `requested` with `next_steps` (an administrator approves the project, which gives the user access to it); never a token ([enrollment](../advanced/architecture/mcp-server.md#enrollment-personal-token-and-project-requests)); with a project the token reaches, `scan_code_max_lines` ([size of the single file](../review/analysis/scan-codebase.md#scan-of-a-change-scan_changes-scan_diff) to scan with `scan_code`), `findings_to_fix` (`policy`, `violations`, `total`, `by_severity`, `finding_ids`, `proposed`, `next_steps`) when open findings [block the security gate](#unblock-the-gate), and `codebase_review` (`reasons`, `last_review_at`, `default_branch`, `next_steps`) when a [full codebase review](../usage/projects.md#full-codebase-review) is due: `next_steps` has the agent run it on the [default branch](../usage/projects.md#default-branch), checked out up to date with its remote; also `project_profile` (`values`, `confirmed`, `next_steps`), the [identity card](../usage/projects.md#identity-card) of the project and what the agent is asked to complete. `default_branch` is the default branch of the repository as git reports it (`git symbolic-ref --short refs/remotes/origin/HEAD`, a leading `origin/` is removed), not the branch under review; it is recorded on a project the token reaches, unless a person pinned another one. An invalid name makes the tool fail (letters, digits, `.`, `_`, `-`, `/`, starting with a letter or digit, no `..`, at most 200 characters) |
 | `list_development_standards` / `get_development_standards` | [Development standards](../review/standards.md): catalog, then the standards to apply for technologies or file names |
 | `list_rules` / `reload_rules` | Active rules ([default and custom](../review/rules.md), stored in the database), loading errors, immediate reload |
 

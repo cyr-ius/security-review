@@ -4,7 +4,7 @@
 
 Logos, banners and screenshots of **Security Review**, for each visual identity of the web
 interface: **Cobalt** (default) and **Classic**. The identity is chosen in the web interface
-([Web interface](https://cyr-ius.github.io/security-review/usage/)).
+([Web interface](https://docs.security-review.net/usage/)).
 
 ```text
 brands/

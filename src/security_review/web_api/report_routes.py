@@ -11,7 +11,7 @@ from fastapi.responses import PlainTextResponse, Response
 from pydantic import StringConstraints
 
 from ..auth import access_control
-from ..reports import codebase_review, frameworks, services, trends
+from ..reports import codebase_review, frameworks, project_profile, services, trends, waf
 from ..reports.sarif import build_sarif
 from ..reports.services.diff_gate import get_latest_diff_aware_evaluation
 from ..storage import projects as project_store
@@ -74,12 +74,14 @@ from .schemas import (
     ProjectFrameworks,
     ProjectFrameworksReport,
     ProjectPosture,
+    ProjectProfile,
     ProjectRename,
     ProjectRenamed,
     ProjectSummary,
     ReportSummary,
     RiskAcceptancePage,
     Trend,
+    WafRecommendations,
 )
 
 logger = logging.getLogger("security_review.web")
@@ -117,16 +119,19 @@ async def project_trend(project: str, days: int, granularity: Granularity) -> di
 
 def _known_projects() -> list[dict]:
     """Projects with reports, then the known projects without any report, with whether their
-    autojoin is blocked and whether a codebase review is due."""
+    autojoin is blocked, whether a codebase review is due and whether they are exposed on
+    the Internet."""
     with session_scope() as session:
         known = project_store.known_projects(session)
         blocked = access_control.autojoin_blocked_projects(session)
         due = codebase_review.due_projects(session)
+        exposed = project_profile.internet_exposed_projects(session)
     return [
         item
         | {
             "autojoin_blocked": item["project"] in blocked,
             "codebase_review_due": item["project"] in due,
+            "internet_exposed": item["project"] in exposed,
         }
         for item in services.list_projects(known)
     ]
@@ -419,6 +424,62 @@ async def set_project_default_branch(
         raise unprocessable(exc) from exc
     logger.info("Default branch of project %s changed by %s", cleaned, identity.client)
     return CodebaseReviewState.model_validate(state)
+
+
+@router.get("/projects/{project}/profile")
+async def get_project_profile(
+    project: Annotated[ProjectName, Path()], identity: CurrentIdentity
+) -> ProjectProfile:
+    """Identity card of a project the caller reads (kind, exposure, URLs, authentication,
+    sensitive data, protections), as confirmed by a person, else as reported by the MCP agent.
+    A project outside the scope of the caller is not found (404)."""
+    cleaned = scoped_project(identity, project)
+    try:
+        state = await run_in_threadpool(project_profile.project_state, cleaned)
+    except services.NotFoundError as exc:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Not found") from exc
+    return ProjectProfile.model_validate(state)
+
+
+@router.put("/projects/{project}/profile")
+async def confirm_project_profile(
+    request: Request,
+    project: Annotated[ProjectName, Path()],
+    body: project_profile.ProfileFacts,
+    identity: Triager,
+) -> ProjectProfile:
+    """Confirm the identity card of a project (``findings.triage`` on the project, logged-in web
+    user only: the MCP agent reports it but never confirms it). A null field is no longer
+    confirmed. A project outside the scope of the caller is not found (404)."""
+    web_user_id(request)
+    cleaned = scoped_project(identity, project)
+    if not has_permission(identity, Permission.FINDINGS_TRIAGE, cleaned):
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Permission 'findings.triage' required")
+    try:
+        state = await run_in_threadpool(
+            project_profile.confirm_profile, cleaned, body, actor_of(identity)
+        )
+    except services.NotFoundError as exc:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Not found") from exc
+    except ValueError as exc:
+        raise unprocessable(exc) from exc
+    logger.info("Identity card of project %s changed by %s", cleaned, identity.client)
+    return ProjectProfile.model_validate(state)
+
+
+@router.get("/projects/{project}/waf")
+async def project_waf_recommendations(
+    project: Annotated[ProjectName, Path()], identity: CurrentIdentity
+) -> WafRecommendations:
+    """WAF recommendations of a project the caller reads, from its identity card and its open
+    findings (OWASP Core Rule Set). A project outside the scope of the caller is not found
+    (404)."""
+    cleaned = scoped_project(identity, project)
+    try:
+        result = await run_in_threadpool(waf.recommendations, cleaned)
+    except services.NotFoundError as exc:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Not found") from exc
+    return WafRecommendations.model_validate(result)
 
 
 @router.post("/projects/{project}/rename")

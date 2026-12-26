@@ -145,7 +145,8 @@ d'activité, la délégation des scans de code, les réglages des agents et les 
 - **Un agent ne ferme jamais un finding.** Une icône de robot clignotante dans la colonne
   **Proposition** signale un statut proposé par un agent : une personne qui a la permission de
   triage l'applique ou le rejette. Sur la ligne d'une dépendance vulnérable, l'icône l'ouvre
-  dans la page **Findings**.
+  dans la page **Findings**. En haut de la page d'un projet, le bouton **Propositions à examiner**
+  compte toutes ses propositions en attente et les ouvre ; il est masqué quand il n'y en a aucune.
 - **Un risque accepté expire.** Passé sa date, le finding compte de nouveau comme ouvert (gate,
   tendances) : consultez régulièrement la vue **Risques acceptés** de **Findings**.
 - **Le secret d'un jeton n'est affiché qu'une fois.** Copiez-le tout de suite. S'il est perdu ou

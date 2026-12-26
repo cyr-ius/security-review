@@ -57,6 +57,8 @@
             <dd class="col-sm-9">{{ summary(rules.code) }}</dd>
             <dt class="col-sm-3">{{ 'policies.dependencies' | t }}</dt>
             <dd class="col-sm-9">{{ summary(rules.dependencies) }}</dd>
+            <dt class="col-sm-3">{{ 'policies.fixColumn' | t }}</dt>
+            <dd class="col-sm-9">{{ fix(rules) }}</dd>
             <dt class="col-sm-3">{{ 'policies.blocked' | t }}</dt>
             <dd class="col-sm-9">{{ blocked(rules) }}</dd>
             <dt class="col-sm-3">{{ 'policies.codebaseReview' | t }}</dt>

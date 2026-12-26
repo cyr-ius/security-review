@@ -670,10 +670,24 @@ export class ProjectFindingsComponent {
     );
   }
 
-  /** Pick every loaded finding that can be triaged, or none. */
+  /** Pick every loaded finding that can be triaged, or none; their rows fold or unfold too. */
   selectAll(event: Event): void {
     const picked = (event.target as HTMLInputElement).checked;
     this.selectedIds.set(new Set(picked ? this.triageable().map((f) => f.id) : []));
+    this.chosenRows.update((rows) => {
+      const next = new Map(rows);
+      for (const entry of this.entries()) {
+        // As with the box of each row: a row without a box stays as it is
+        if (entry.kind === 'package') {
+          if (this.groupTriageable(entry.group).length) {
+            next.set(entry.group.key, !picked);
+          }
+        } else if (entry.finding.superseded_by === null) {
+          next.set(entry.finding.id, !picked);
+        }
+      }
+      return next;
+    });
   }
 
   clearSelection(): void {

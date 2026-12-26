@@ -4,7 +4,7 @@
 
 Logos, bandeaux et captures d'écran de **Security Review**, pour chaque identité visuelle de
 l'interface web : **Cobalt** (par défaut) et **Classique**. L'identité se choisit dans
-l'interface web ([Interface web](https://cyr-ius.github.io/security-review/fr/usage/)).
+l'interface web ([Interface web](https://docs.security-review.net/fr/usage/)).
 
 ```text
 brands/

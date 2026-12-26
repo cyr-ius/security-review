@@ -40,6 +40,18 @@
         <span class="badge text-bg-light ms-1">{{ openFindings.value().total }}</span>
       }
     </a>
+    @if (pendingCounts.hasValue() && pendingCounts.value().proposed; as count) {
+      <a
+        class="btn btn-sm btn-warning"
+        [routerLink]="['/projects', project(), 'findings']"
+        [queryParams]="{ view: 'proposals' }"
+        [title]="'project.pendingProposalsHint' | t"
+      >
+        <i class="bi bi-robot proposal-pending" aria-hidden="true"></i>
+        {{ 'project.pendingProposals' | t }}
+        <span class="badge text-bg-light ms-1">{{ count }}</span>
+      </a>
+    }
     <a
       class="btn btn-sm btn-outline-secondary"
       [routerLink]="['/projects', project(), 'frameworks']"
@@ -48,7 +60,12 @@
       {{ 'frameworks.title' | t }}
     </a>
     <app-refresh-button
-      [loading]="trend.isLoading() || openFindings.isLoading() || blocking.isLoading()"
+      [loading]="
+        trend.isLoading() ||
+        openFindings.isLoading() ||
+        pendingCounts.isLoading() ||
+        blocking.isLoading()
+      "
       (refresh)="reload(); gateCard.reload()"
     />
   </div>
@@ -391,6 +408,8 @@ the trend is loading or cannot be loaded -->
     </div>
   }
 </div>
+
+<app-project-profile [project]="project()" />
 
 <app-project-codebase-review #codebaseReviewCard [project]="project()" />
 

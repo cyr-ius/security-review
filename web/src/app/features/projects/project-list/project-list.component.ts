@@ -145,6 +145,7 @@ export class ProjectListComponent {
   );
   readonly severityFilter = signal<(Severity | 'none')[]>([]);
   readonly gateFilter = signal<('passed' | 'blocked')[]>([]);
+  readonly exposureFilter = signal<('internet' | 'other')[]>([]);
   readonly filters = computed<TableControlMultiFilter[]>(() => [
     {
       key: 'severity',
@@ -169,6 +170,16 @@ export class ProjectListComponent {
         { value: 'blocked', label: this.i18n.translate('projects.gateBlocked') },
       ],
     },
+    {
+      key: 'exposure',
+      label: this.i18n.translate('profile.exposure'),
+      allLabel: this.i18n.translate('common.all'),
+      values: this.exposureFilter(),
+      options: [
+        { value: 'internet', label: this.i18n.translate('profile.exposed') },
+        { value: 'other', label: this.i18n.translate('projects.otherExposure') },
+      ],
+    },
   ]);
 
   /** Open findings of every project added up. */
@@ -185,10 +196,12 @@ export class ProjectListComponent {
   readonly visible = computed(() => {
     const severity = this.severityFilter();
     const gate = this.gateFilter();
+    const exposure = this.exposureFilter();
     const rows = (this.projects.value() ?? []).filter(
       (project) =>
         matchesFilter(severity, project.worst_open_severity ?? 'none') &&
-        matchesFilter(gate, project.gate_passed ? 'passed' : 'blocked'),
+        matchesFilter(gate, project.gate_passed ? 'passed' : 'blocked') &&
+        matchesFilter(exposure, project.internet_exposed ? 'internet' : 'other'),
     );
     const sort = this.sort.key();
     return filterAndSortRows(
@@ -462,6 +475,9 @@ export class ProjectListComponent {
     }
     if (key === 'gate') {
       this.gateFilter.set(knownValues(values, ['passed', 'blocked'] as const));
+    }
+    if (key === 'exposure') {
+      this.exposureFilter.set(knownValues(values, ['internet', 'other'] as const));
     }
   }
 }

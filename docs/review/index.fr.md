@@ -34,7 +34,7 @@ Détail des règles : [Règles](rules.md).
 ### Les checklists : le regard de l'expert
 
 - Une checklist couvre un **domaine** : `python`, `java`, `go`, `csharp`, `rust`, `angular`,
-  `node`, `api`, `auth`, `llm`, `privacy`, `config`, `cicd`, `dependencies`.
+  `node`, `api`, `auth`, `internet-exposed`, `llm`, `privacy`, `config`, `cicd`, `dependencies`.
 - Chaque item dit quoi chercher. Exemple : « chaque requête est filtrée par le tenant du
   jeton ».
 - Les checklists couvrent ce qu'un motif ne voit pas : la logique métier, les droits, les flux
@@ -69,6 +69,7 @@ Chaque prompt de revue donne à l'agent la même méthode, en cinq étapes :
    et signale à part ce qui est hors du changement.
 5. **Enregistrer le rapport.** L'agent appelle `save_security_report` **une seule fois**. Il
    déclare aussi ce qu'il a vérifié (la [couverture](../reference/prompts-tools.md#couverture-de-la-revue)).
+   En retour, il apprend si la gate est bloquée, et [corrige ce que sa modification apporte](../reference/prompts-tools.md#debloquer-la-gate).
 
 Ensuite, une personne trie les findings dans l'[interface web](../usage/triage.md).
 L'agent peut seulement **proposer** un statut. Il ne ferme jamais un finding.
