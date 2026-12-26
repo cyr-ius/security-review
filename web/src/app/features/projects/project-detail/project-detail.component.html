@@ -67,7 +67,7 @@
     </button>
     <app-refresh-button
       [loading]="trend.isLoading() || openFindings.isLoading()"
-      (refresh)="reload(); gateCard.reload()"
+      (refresh)="reload(); gateCard.reload(); frameworksCard.reload()"
     />
   </div>
 </div>
@@ -214,6 +214,8 @@ the trend is loading or cannot be loaded -->
     </div>
   }
 </div>
+
+<app-project-frameworks #frameworksCard [project]="project()" />
 
 @if (auth.can('users.manage')) {
   <app-project-members [project]="project()" />

@@ -886,6 +886,39 @@ export interface CodebaseReviewState {
   reasons: ('requested' | 'interval')[];
 }
 
+/** Security frameworks of the summary of a project. */
+export type FrameworkId = 'owasp-top10-2025' | 'cra-annex-1';
+
+/** What the reviews of a project say about one requirement of a framework. */
+export type RequirementStatus = 'findings' | 'reviewed' | 'partial' | 'not_assessed' | 'manual';
+
+/** One requirement of a framework: the findings that break it and the checks linked to it. */
+export interface FrameworkRequirement {
+  id: string;
+  status: RequirementStatus;
+  open_findings: number;
+  worst_severity: Severity | null;
+  accepted_findings: number;
+  top_cwes: string[];
+  checks_done: number;
+  checks_total: number;
+}
+
+/** GET /api/v1/projects/{project}/frameworks: a project against the security frameworks. */
+export interface ProjectFrameworks {
+  project: string;
+  /** Default branch the summary is about (null: unknown, every branch counts). */
+  branch: string | null;
+  last_codebase_review_at: string | null;
+  last_dependency_scan_at: string | null;
+  frameworks: {
+    id: FrameworkId;
+    url: string;
+    unclassified_findings: number;
+    requirements: FrameworkRequirement[];
+  }[];
+}
+
 /** PUT /api/v1/projects/{project}/autojoin: whether the autojoin of a project is blocked. */
 export interface ProjectAutojoin {
   project: string;

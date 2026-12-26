@@ -11,7 +11,7 @@ from fastapi.responses import PlainTextResponse, Response
 from pydantic import StringConstraints
 
 from ..auth import access_control
-from ..reports import codebase_review, services, trends
+from ..reports import codebase_review, frameworks, services, trends
 from ..reports.sarif import build_sarif
 from ..reports.services.diff_gate import get_latest_diff_aware_evaluation
 from ..storage import projects as project_store
@@ -70,6 +70,7 @@ from .schemas import (
     ProjectDeleted,
     ProjectFinding,
     ProjectFindingPage,
+    ProjectFrameworks,
     ProjectPosture,
     ProjectRename,
     ProjectRenamed,
@@ -312,6 +313,22 @@ async def project_codebase_review(
     except services.NotFoundError as exc:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Not found") from exc
     return CodebaseReviewState.model_validate(state)
+
+
+@router.get("/projects/{project}/frameworks")
+async def project_frameworks(
+    project: Annotated[ProjectName, Path()], identity: CurrentIdentity
+) -> ProjectFrameworks:
+    """A project the caller reads against the security frameworks (OWASP Top 10, Cyber
+    Resilience Act), on its default branch: open findings and checks done per requirement. A
+    guide for the reviews, not a proof of conformity. A project outside the scope of the caller
+    is not found (404)."""
+    cleaned = scoped_project(identity, project)
+    try:
+        summary = await run_in_threadpool(frameworks.project_frameworks, cleaned)
+    except services.NotFoundError as exc:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Not found") from exc
+    return ProjectFrameworks.model_validate(summary)
 
 
 @router.put("/projects/{project}/codebase-review")

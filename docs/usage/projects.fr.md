@@ -59,6 +59,48 @@ dépassé, catégorie, CWE ou règle bloquée) ;
 un point vert (réussie) ou rouge (bloquée) à côté du nom du projet le rappelle. C'est la gate
 qu'obtient le pipeline sans `--fail-on`.
 
+## Référentiels de sécurité
+
+Sur la page d'un projet, la carte **Référentiels de sécurité** résume sa
+[branche par défaut](#branche-par-defaut) face à un référentiel, choisi dans son bandeau :
+
+- **OWASP Top 10:2025** : les dix catégories, avec les CWE que l'OWASP rattache à chacune ;
+- **CRA (annexe I, partie I)** : les exigences essentielles du Cyber Resilience Act (règlement (UE)
+  2024/2847) sur les propriétés du produit, points 2 a) à m). Le règlement ne rattache aucune CWE :
+  la correspondance est une interprétation de Security Review. La partie II (gestion des
+  vulnérabilités : SBOM, politique de divulgation...) concerne l'organisation et n'est pas affichée.
+
+Chaque exigence affiche ses findings ouverts (sans les observations `info`), avec la pire sévérité et
+les CWE les plus fréquentes (un clic liste les findings de cette CWE, sur toutes les branches), les
+risques acceptés, et son état :
+
+| État | Signification |
+|---|---|
+| **Findings ouverts** | Au moins un finding ouvert enfreint l'exigence |
+| **Contrôlé, rien d'ouvert** | Aucun finding ouvert, et la dernière revue complète a jugé tous les points de checklist liés à l'exigence |
+| **Contrôlé en partie** | Aucun finding ouvert, mais certains de ces points n'ont pas été couverts ou n'ont pas pu être vérifiés |
+| **Non contrôlé** | Aucun finding ouvert, mais rien n'a contrôlé l'exigence : lancez une [revue complète du code](#revue-complete-du-code) |
+| **À évaluer à la main** | Une revue de code ne peut pas la juger (mises à jour de sécurité, suppression des données par l'utilisateur...) |
+
+Classement d'un finding :
+
+- sa CWE décide ; sans CWE connue du référentiel, c'est son étiquette OWASP (`A03:2021` compte dans
+  la catégorie correspondante de 2025) ;
+- une dépendance vulnérable compte dans **A03** et dans l'exigence **a** du CRA, quelle que soit sa CWE ;
+- tout finding ouvert compte dans l'exigence **a** du CRA (aucune vulnérabilité exploitable
+  connue), et un finding peut compter dans plusieurs exigences ;
+- les findings ouverts qui ne correspondent à aucune catégorie, comme un déni de service (CWE-400)
+  pour l'OWASP Top 10, sont comptés sous le tableau.
+
+Seuls la dernière [revue complète](#revue-complete-du-code) de la branche par défaut liée à son scan de
+code, et les scans de dépendances, comptent comme contrôles : la revue d'un diff ne dit rien du reste du
+code. Tant que la branche par défaut est inconnue, toutes les branches comptent.
+
+!!! warning "Pas une preuve de conformité"
+    La carte guide les revues. Elle ne certifie rien : une exigence sans finding ouvert n'est pas
+    forcément respectée, et le CRA porte aussi sur l'analyse de risques, la documentation et la
+    gestion des vulnérabilités.
+
 ## Politique de sécurité
 
 Une personne avec `policies.manage` affecte une [politique de sécurité](../review/policies.md) au

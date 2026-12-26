@@ -48,6 +48,7 @@ import {
   ProjectFinding,
   ProjectFindingPage,
   ProjectFindingQuery,
+  ProjectFrameworks,
   PendingProject,
   PolicyRules,
   ProjectPolicy,
@@ -421,6 +422,13 @@ export class ApiService {
     return this.http.put<ProjectAutojoin>(
       `${API_URL}/projects/${encodeURIComponent(project)}/autojoin`,
       { blocked },
+    );
+  }
+
+  /** GET /api/v1/projects/{project}/frameworks: the project against the security frameworks. */
+  projectFrameworks(project: string): Observable<ProjectFrameworks> {
+    return this.http.get<ProjectFrameworks>(
+      `${API_URL}/projects/${encodeURIComponent(project)}/frameworks`,
     );
   }
 

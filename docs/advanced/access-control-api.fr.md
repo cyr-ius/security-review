@@ -205,6 +205,21 @@ curl -X PUT -H "Authorization: Bearer $SESSION" -H "Content-Type: application/js
   -d '{"branch": "main"}'
 ```
 
+### Référentiels de sécurité d'un projet
+
+`GET /api/v1/projects/{project}/frameworks` donne la [synthèse par
+référentiel](../usage/projects.md#referentiels-de-securite) d'un projet que l'appelant lit : `branch` (la
+branche par défaut, `null` si elle est inconnue), `last_codebase_review_at`, `last_dependency_scan_at` et
+`frameworks` (`owasp-top10-2025`, `cra-annex-1`), chacun avec ses `unclassified_findings` et ses
+`requirements` : `id`, `status` (`findings`, `reviewed`, `partial`, `not_assessed`, `manual`),
+`open_findings`, `worst_severity`, `accepted_findings`, `top_cwes`, `checks_done` et `checks_total`. Un
+projet hors du périmètre de l'appelant donne `404`.
+
+```bash
+curl -H "Authorization: Bearer $TOKEN" \
+  https://secreview.example.com/api/v1/projects/mobile-app/frameworks
+```
+
 ### Renommage d'un projet
 
 `POST /api/v1/projects/{project}/rename` renomme un projet (`projects.delete`), depuis une

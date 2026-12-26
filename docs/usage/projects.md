@@ -58,6 +58,48 @@ category, CWE or rule); a green (passed) or
 red (blocked) dot next to the project name repeats it. This is the gate the pipeline gets without
 `--fail-on`.
 
+## Security frameworks
+
+On the page of a project, the **Security frameworks** card sums up its
+[default branch](#default-branch) against a security framework, chosen in its header:
+
+- **OWASP Top 10:2025**: the ten categories, with the CWEs the OWASP maps to each of them;
+- **CRA (Annex I, Part I)**: the essential requirements of the Cyber Resilience Act (Regulation (EU)
+  2024/2847) on the properties of the product, points (2)(a) to (m). The regulation maps no CWE:
+  the mapping is an interpretation made by Security Review. Part II (vulnerability handling:
+  SBOM, disclosure policy...) is about the organization and is not shown.
+
+Each requirement shows its open findings (the `info` observations left out), with the worst
+severity and the most frequent CWEs (a click lists the findings of that CWE, on every branch), the
+accepted risks, and its state:
+
+| State | Meaning |
+|---|---|
+| **Open findings** | At least one open finding breaks the requirement |
+| **Checked, nothing open** | No open finding, and the latest full review judged every checklist item linked to the requirement |
+| **Partly checked** | No open finding, but some of these items were not covered or could not be verified |
+| **Not checked** | No open finding, but nothing checked the requirement: run a [full codebase review](#full-codebase-review) |
+| **To assess by hand** | A code review cannot judge it (security updates, removal of the data by the user...) |
+
+How a finding is classified:
+
+- its CWE decides; without a CWE known to the framework, its OWASP label does (`A03:2021` counts
+  in the matching category of 2025);
+- a vulnerable dependency counts in **A03** and in the requirement **a** of the CRA, whatever its CWE;
+- every open finding counts in the requirement **a** of the CRA (no known exploitable
+  vulnerability), and a finding may count in several requirements;
+- the open findings that match no category, such as a denial of service (CWE-400) for the OWASP Top
+  10, are counted under the table.
+
+Only the latest [full codebase review](#full-codebase-review) of the default branch linked to its code
+scan, and the dependency scans, count as checks: the review of a diff says nothing about the rest of
+the code. While the default branch is unknown, every branch counts.
+
+!!! warning "Not a proof of conformity"
+    The card guides the reviews. It certifies nothing: a requirement without any open finding is
+    not necessarily met, and the CRA also covers the risk assessment, the documentation and the
+    handling of the vulnerabilities.
+
 ## Security policy
 
 A person with `policies.manage` assigns a [security policy](../review/policies.md) to the project

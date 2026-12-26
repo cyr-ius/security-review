@@ -7,6 +7,7 @@ from pydantic import BaseModel, Field
 
 from ...reports import services
 from ...reports.codebase_review import MAX_INTERVAL_DAYS
+from ...reports.frameworks import RequirementStatus
 from ...storage.models import (
     MAX_BRANCH_CHARS,
     MAX_COMMENT_CHARS,
@@ -88,6 +89,44 @@ class CodebaseReviewState(BaseModel):
     due: bool
     # "requested" and/or "interval"
     reasons: list[Literal["requested", "interval"]]
+
+
+class FrameworkRequirement(BaseModel):
+    """What the reviews of a project say about one requirement of a framework."""
+
+    # Id in the framework ("A01", "a"...): the web interface holds its title
+    id: str
+    status: RequirementStatus
+    # Open risks (info findings left out) and accepted risks still in force
+    open_findings: int
+    worst_severity: Severity | None
+    accepted_findings: int
+    # Most frequent CWEs of the open findings
+    top_cwes: list[str]
+    # Checks linked to the requirement: items of the latest codebase review, dependency scan
+    checks_done: int
+    checks_total: int
+
+
+class FrameworkSummary(BaseModel):
+    """A project against one security framework."""
+
+    id: str
+    url: str
+    # Open findings that lead to no requirement of the framework
+    unclassified_findings: int
+    requirements: list[FrameworkRequirement]
+
+
+class ProjectFrameworks(BaseModel):
+    """A project against the security frameworks (GET /projects/{project}/frameworks)."""
+
+    project: str
+    # Default branch the summary is about (None: unknown, every branch counts)
+    branch: str | None
+    last_codebase_review_at: str | None
+    last_dependency_scan_at: str | None
+    frameworks: list[FrameworkSummary]
 
 
 class CodebaseReviewUpdate(BaseModel):
