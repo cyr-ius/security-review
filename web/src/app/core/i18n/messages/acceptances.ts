@@ -3,7 +3,6 @@ import { defineMessages } from '../catalog';
 /** Risk acceptances page. */
 export const acceptances = defineMessages({
   en: {
-    'acceptances.title': 'Risk acceptances',
     'acceptances.subtitle':
       'Accepted risks, expired ones included: read and add comments, change the expiry date or remove the acceptance.',
     'acceptances.search': 'Search: title, rule, file, approver, reason...',
@@ -51,7 +50,6 @@ export const acceptances = defineMessages({
     'acceptances.readOnly': 'Changing an acceptance needs the permission to triage findings.',
   },
   fr: {
-    'acceptances.title': 'Acceptations de risque',
     'acceptances.subtitle':
       "Risques acceptés, y compris expirés : lire et ajouter des commentaires, changer la date d'expiration ou supprimer l'acceptation.",
     'acceptances.search': 'Rechercher : titre, règle, fichier, approbateur, motif...',
@@ -100,7 +98,6 @@ export const acceptances = defineMessages({
     'acceptances.readOnly': 'Modifier une acceptation demande la permission de trier les findings.',
   },
   es: {
-    'acceptances.title': 'Aceptaciones de riesgo',
     'acceptances.subtitle':
       'Riesgos aceptados, incluidos los caducados: leer y añadir comentarios, cambiar la fecha de caducidad o eliminar la aceptación.',
     'acceptances.search': 'Buscar: título, regla, archivo, aprobador, motivo...',

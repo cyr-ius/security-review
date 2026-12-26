@@ -61,8 +61,8 @@ qu'obtient le pipeline sans `--fail-on`.
 
 ## Référentiels de sécurité
 
-Sur la page d'un projet, la carte **Référentiels de sécurité** résume sa
-[branche par défaut](#branche-par-defaut) face à un référentiel, choisi dans son bandeau :
+Le bouton **Référentiels de sécurité** de la page d'un projet ouvre une page qui résume sa
+[branche par défaut](#branche-par-defaut) face à un référentiel, un par onglet :
 
 - **OWASP Top 10:2025** : les dix catégories, avec les CWE que l'OWASP rattache à chacune ;
 - **CRA (annexe I, partie I)** : les exigences essentielles du Cyber Resilience Act (règlement (UE)
@@ -97,7 +97,7 @@ code, et les scans de dépendances, comptent comme contrôles : la revue d'un di
 code. Tant que la branche par défaut est inconnue, toutes les branches comptent.
 
 !!! warning "Pas une preuve de conformité"
-    La carte guide les revues. Elle ne certifie rien : une exigence sans finding ouvert n'est pas
+    La page guide les revues. Elle ne certifie rien : une exigence sans finding ouvert n'est pas
     forcément respectée, et le CRA porte aussi sur l'analyse de risques, la documentation et la
     gestion des vulnérabilités.
 

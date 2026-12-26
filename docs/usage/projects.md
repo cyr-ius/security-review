@@ -60,8 +60,8 @@ red (blocked) dot next to the project name repeats it. This is the gate the pipe
 
 ## Security frameworks
 
-On the page of a project, the **Security frameworks** card sums up its
-[default branch](#default-branch) against a security framework, chosen in its header:
+The **Security frameworks** button of the page of a project opens a page that sums up its
+[default branch](#default-branch) against a security framework, one per tab:
 
 - **OWASP Top 10:2025**: the ten categories, with the CWEs the OWASP maps to each of them;
 - **CRA (Annex I, Part I)**: the essential requirements of the Cyber Resilience Act (Regulation (EU)
@@ -96,7 +96,7 @@ scan, and the dependency scans, count as checks: the review of a diff says nothi
 the code. While the default branch is unknown, every branch counts.
 
 !!! warning "Not a proof of conformity"
-    The card guides the reviews. It certifies nothing: a requirement without any open finding is
+    The page guides the reviews. It certifies nothing: a requirement without any open finding is
     not necessarily met, and the CRA also covers the risk assessment, the documentation and the
     handling of the vulnerabilities.
 

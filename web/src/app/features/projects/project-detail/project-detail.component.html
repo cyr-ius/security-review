@@ -42,11 +42,10 @@
     </a>
     <a
       class="btn btn-sm btn-outline-secondary"
-      [routerLink]="['/projects', project(), 'findings']"
-      [queryParams]="{ view: 'acceptances' }"
+      [routerLink]="['/projects', project(), 'frameworks']"
     >
-      <i class="bi bi-shield-exclamation" aria-hidden="true"></i>
-      {{ 'acceptances.title' | t }}
+      <i class="bi bi-clipboard-check" aria-hidden="true"></i>
+      {{ 'frameworks.title' | t }}
     </a>
     <button
       type="button"
@@ -59,7 +58,7 @@
     </button>
     <app-refresh-button
       [loading]="trend.isLoading() || openFindings.isLoading()"
-      (refresh)="reload(); gateCard.reload(); frameworksCard.reload()"
+      (refresh)="reload(); gateCard.reload()"
     />
   </div>
 </div>
@@ -206,8 +205,6 @@ the trend is loading or cannot be loaded -->
     </div>
   }
 </div>
-
-<app-project-frameworks #frameworksCard [project]="project()" />
 
 @if (auth.can('users.manage')) {
   <app-project-members [project]="project()" />

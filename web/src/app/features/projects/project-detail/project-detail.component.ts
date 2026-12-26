@@ -20,7 +20,6 @@ import { ProjectFinding, SEVERITIES, Severity, Trend } from '../../../core/model
 import { ApiService, saveBlob } from '../../../core/services/api.service';
 import { AuthService } from '../../../core/services/auth.service';
 import { ProjectCodebaseReviewComponent } from '../project-codebase-review/project-codebase-review.component';
-import { ProjectFrameworksComponent } from '../project-frameworks/project-frameworks.component';
 import { ProjectGateComponent } from '../project-gate/project-gate.component';
 import { ProjectPolicyComponent } from '../project-policy/project-policy.component';
 import { ProjectMembersComponent } from '../project-members/project-members.component';
@@ -71,7 +70,6 @@ const TOP_OPEN_FINDINGS = 20;
     DatePipe,
     DecimalPipe,
     ProjectCodebaseReviewComponent,
-    ProjectFrameworksComponent,
     ProjectGateComponent,
     ProjectPolicyComponent,
     ProjectMembersComponent,

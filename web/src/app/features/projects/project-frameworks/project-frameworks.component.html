@@ -1,35 +1,42 @@
-<div class="card mb-4">
-  <div class="card-header d-flex flex-wrap align-items-center gap-2">
-    <span class="fw-semibold"
-      ><i class="bi bi-clipboard-check me-2" aria-hidden="true"></i
-      >{{ 'frameworks.title' | t }}</span
-    >
-    @if (summary.hasValue() && summary.value(); as data) {
-      <div
-        class="btn-group btn-group-sm ms-auto"
-        role="group"
-        [attr.aria-label]="'frameworks.choose' | t"
+<nav [attr.aria-label]="'common.breadcrumb' | t">
+  <ol class="breadcrumb">
+    <li class="breadcrumb-item">
+      <a routerLink="/projects">{{ 'layout.projects' | t }}</a>
+    </li>
+    <li class="breadcrumb-item">
+      <a [routerLink]="['/projects', project()]">{{ project() }}</a>
+    </li>
+    <li class="breadcrumb-item active" aria-current="page">{{ 'frameworks.title' | t }}</li>
+  </ol>
+</nav>
+
+<div class="d-flex flex-wrap justify-content-between align-items-end gap-2 mb-3">
+  <h1 class="h3 mb-0 text-break">
+    {{ 'frameworks.heading' | t: { project: project() } }}
+    <app-help-link topic="frameworks" />
+  </h1>
+  <app-refresh-button [loading]="summary.isLoading()" (refresh)="summary.reload()" />
+</div>
+
+@if (summary.error()) {
+  <div class="alert alert-danger" role="alert">{{ 'frameworks.loadError' | t }}</div>
+} @else if (summary.value(); as data) {
+  <!-- The framework is in the address, to share the page as it is shown -->
+  <nav class="nav nav-tabs mb-3" [attr.aria-label]="'frameworks.choose' | t">
+    @for (item of data.frameworks; track item.id) {
+      <a
+        class="nav-link"
+        [class.active]="item.id === selected()"
+        [attr.aria-current]="item.id === selected() ? 'page' : null"
+        [routerLink]="[]"
+        [queryParams]="{ framework: item.id }"
       >
-        @for (item of data.frameworks; track item.id) {
-          <button
-            type="button"
-            class="btn btn-sm btn-outline-secondary"
-            [class.active]="item.id === selected()"
-            [attr.aria-pressed]="item.id === selected()"
-            (click)="selected.set(item.id)"
-          >
-            {{ labels[item.id] | t }}
-          </button>
-        }
-      </div>
+        {{ labels[item.id] | t }}
+      </a>
     }
-  </div>
-  @if (summary.error()) {
-    <div class="card-body">
-      <div class="alert alert-danger py-2 mb-0" role="alert">{{ 'frameworks.loadError' | t }}</div>
-    </div>
-  } @else if (summary.value(); as data) {
-    <div class="card-body py-2 small d-flex flex-wrap column-gap-4 row-gap-1">
+  </nav>
+  <div class="card mb-4">
+    <div class="card-header small d-flex flex-wrap column-gap-4 row-gap-1">
       <span>
         {{ 'frameworks.branch' | t }}
         @if (data.branch) {
@@ -123,10 +130,10 @@
         ></a>
       </div>
     }
-  } @else {
-    <div class="card-body text-center">
-      <span class="spinner-border spinner-border-sm text-secondary" aria-hidden="true"></span>
-      <span class="visually-hidden">{{ 'common.loading' | t }}</span>
-    </div>
-  }
-</div>
+  </div>
+} @else {
+  <div class="text-center py-5">
+    <span class="spinner-border text-secondary" aria-hidden="true"></span>
+    <span class="visually-hidden">{{ 'common.loading' | t }}</span>
+  </div>
+}

@@ -4,6 +4,7 @@ import { defineMessages } from '../catalog';
 export const frameworks = defineMessages({
   en: {
     'frameworks.title': 'Security frameworks',
+    'frameworks.heading': 'Security frameworks: {project}',
     'frameworks.choose': 'Framework',
     'frameworks.loadError': 'Could not load the summary by framework.',
     'frameworks.branch': 'Branch:',
@@ -54,6 +55,7 @@ export const frameworks = defineMessages({
   },
   fr: {
     'frameworks.title': 'Référentiels de sécurité',
+    'frameworks.heading': 'Référentiels de sécurité : {project}',
     'frameworks.choose': 'Référentiel',
     'frameworks.loadError': 'Impossible de charger la synthèse par référentiel.',
     'frameworks.branch': 'Branche :',
@@ -105,6 +107,7 @@ export const frameworks = defineMessages({
   },
   es: {
     'frameworks.title': 'Marcos de seguridad',
+    'frameworks.heading': 'Marcos de seguridad: {project}',
     'frameworks.choose': 'Marco',
     'frameworks.loadError': 'No se pudo cargar el resumen por marco.',
     'frameworks.branch': 'Rama:',

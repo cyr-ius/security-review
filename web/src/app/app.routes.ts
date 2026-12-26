@@ -78,6 +78,14 @@ export const routes: Routes = [
             (m) => m.FindingsPageComponent,
           ),
       },
+      {
+        path: 'projects/:project/frameworks',
+        title: 'frameworks.title',
+        loadComponent: () =>
+          import('./features/projects/project-frameworks/project-frameworks.component').then(
+            (m) => m.ProjectFrameworksComponent,
+          ),
+      },
       // Former addresses of the risk acceptances, now a view of the findings
       // (absolute: a relative redirect drops the query parameters)
       {
