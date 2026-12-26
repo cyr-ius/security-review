@@ -77,7 +77,7 @@ A page is missing? You do not hold its permission: ask an administrator (see
   stay in view. In a small window, the whole page scrolls.
 - **Projects**, **Findings**, **Reports** and **Audit log** read their data again when you come
   back to the browser tab, so that the reviews saved meanwhile show up (not after **Load more**,
-  nor on **Findings** once a finding was triaged on the page: **Refresh** does it then). The
+  nor on **Findings** once a finding was triaged on the page: **Refresh**, the circular arrow at the top of the page, does it then). The
   pages of settings and reference data, only changed on the page itself, have no **Refresh**.
 - The circled question mark next to a title opens the page of this documentation that explains
   the page (in French for a French interface, else in English).

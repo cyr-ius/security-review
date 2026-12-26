@@ -79,8 +79,8 @@ Une page manque ? Vous n'avez pas sa permission : demandez-la à un administrate
   **Afficher plus** restent visibles. Dans une petite fenêtre, c'est la page entière qui défile.
 - **Projets**, **Findings**, **Rapports** et **Journal d'audit** relisent leurs données quand vous
   revenez sur l'onglet du navigateur, pour afficher les revues enregistrées entre-temps (pas après
-  **Afficher plus**, ni sur **Findings** une fois un finding trié sur la page : **Actualiser** le
-  fait alors). Les pages de réglages et de référentiel, modifiées seulement sur la page elle-même,
+  **Afficher plus**, ni sur **Findings** une fois un finding trié sur la page : **Actualiser**, la
+  flèche circulaire en haut de la page, le fait alors). Les pages de réglages et de référentiel, modifiées seulement sur la page elle-même,
   n'ont pas de bouton **Actualiser**.
 - Le point d'interrogation cerclé à côté d'un titre ouvre la page de cette documentation qui
   explique la page (en français pour une interface en français, sinon en anglais).
