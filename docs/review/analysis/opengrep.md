@@ -170,7 +170,9 @@ what a line-by-line pattern cannot see:
   number (`int()`), a file name (`secure_filename`, `path.basename`), an escape for the sink
   (`html.EscapeString`, `shlex.quote`, an SQL identifier quoted by the driver, a value encoded
   in a URL whose host is fixed), and for a Python log a boolean or numeric field
-  (`body.enabled`) or the field names of a Pydantic model (`sorted(body.model_dump())`). A check
+  (`body.enabled`), the field names of a Pydantic model (`sorted(body.model_dump())`), a status or
+  severity (`body.status`) or a path parameter with a type other than `str`
+  (`Annotated[ProjectName, Path()]`). A check
   in an `if` (`url.startswith("/")`, `Url.IsLocalUrl`)
   is not seen as one: the value stays reported. Local data (command line
   arguments, standard input, environment variables) is not a source: a command line tool that

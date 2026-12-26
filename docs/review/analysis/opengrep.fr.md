@@ -183,8 +183,9 @@ avec ce qu'un motif ligne par ligne ne voit pas :
   nombre (`int()`), un nom de fichier (`secure_filename`, `path.basename`), un échappement
   propre au sink (`html.EscapeString`, `shlex.quote`, un identifiant SQL mis entre guillemets
   par le pilote, une valeur encodée dans une URL dont l'hôte est fixe) et, pour un journal
-  Python, un champ booléen ou numérique (`body.enabled`) ou les noms des champs d'un modèle
-  Pydantic (`sorted(body.model_dump())`). Une vérification dans un
+  Python, un champ booléen ou numérique (`body.enabled`), les noms des champs d'un modèle
+  Pydantic (`sorted(body.model_dump())`), un statut ou une sévérité (`body.status`) ou un
+  paramètre de chemin d'un type autre que `str` (`Annotated[ProjectName, Path()]`). Une vérification dans un
   `if` (`url.startswith("/")`, `Url.IsLocalUrl`) n'en est pas un : la valeur reste signalée. Les
   données locales (arguments de la ligne de commande,
   entrée standard, variables d'environnement) ne sont pas des sources : un outil en ligne de

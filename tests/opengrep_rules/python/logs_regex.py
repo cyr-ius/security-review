@@ -4,7 +4,9 @@ import json
 import logging
 import re
 import string
+from typing import Annotated
 
+from fastapi import Path, Query
 from flask import Flask, request
 from pydantic import BaseModel
 
@@ -73,6 +75,38 @@ def set_settings(body: SettingsUpdate):
     logger.info("tags set to %s", ", ".join(sorted(body.tags)))
     # ruleid: secreview.python.taint-log-injection
     logger.info("label set to %s", body.label)
+    return "ok"
+
+
+class Ticket(BaseModel):
+    status: str
+
+
+@app.patch("/projects/{project}")
+def update_project(
+    project: Annotated[ProjectName, Path()],
+    number: Annotated[int, Query()],
+    branch: Annotated[str, Path()],
+    filters: Annotated[Filters, Query()],
+    body: FindingUpdate,
+    ticket: Ticket,
+):
+    # ok: secreview.python.taint-log-injection
+    logger.info("project %s changed", project)
+    # ok: secreview.python.taint-log-injection
+    logger.info("page %s", number)
+    # ok: secreview.python.taint-log-injection
+    logger.info("finding set to %s, %s", body.status, body.severity)
+    # ok: secreview.python.taint-log-injection
+    logger.info("%s changes, blocked %s", len(body.changes), body.blocked)
+    # ruleid: secreview.python.taint-log-injection
+    logger.info("branch %s changed", branch)
+    # ruleid: secreview.python.taint-log-injection
+    logger.info("filter %s", filters.text)
+    # ruleid: secreview.python.taint-log-injection
+    logger.info("finding changed: %s", body.reason)
+    # ruleid: secreview.python.taint-log-injection
+    logger.info("ticket set to %s", ticket.status)
     return "ok"
 
 

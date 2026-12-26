@@ -370,6 +370,9 @@ rules:
           - pattern: repr(...)
           - pattern: json.dumps(...)
           - pattern: int(...)
+          - pattern: float(...)
+          - pattern: bool(...)
+          - pattern: len(...)
           - patterns:
               - pattern-either:
                   - pattern: $VALUE.replace($CHARS, ...)
@@ -383,7 +386,7 @@ rules:
               - pattern: $MODEL.$FIELD
               - metavariable-regex:
                   metavariable: $FIELD
-                  regex: ^(enabled|disabled|(is|has)_\w+|\w+_(enabled|disabled|seconds|minutes|hours|days|count))$
+                  regex: ^(enabled|disabled|blocked|locked|(is|has)_\w+|\w+_(enabled|disabled|seconds|minutes|hours|days|count))$
           # The same for a model declared in the file, from the type of its field
           - patterns:
               - pattern-either:
@@ -408,6 +411,58 @@ rules:
                   - pattern-inside: |
                       async def $F(..., $BODY: $MODEL, ...): ...
               - pattern: $BODY.$FIELD
+          # A finding status or severity is an enumeration, often declared in another file. A
+          # model of the file that declares it as text is still reported
+          - patterns:
+              - pattern-either:
+                  - pattern-inside: |
+                      def $F(..., $BODY: $MODEL, ...): ...
+                  - pattern-inside: |
+                      async def $F(..., $BODY: $MODEL, ...): ...
+              - pattern-not-inside: |
+                  class $MODEL(...):
+                    ...
+                    $FIELD: str
+                    ...
+                  ...
+              - pattern-not-inside: |
+                  class $MODEL(...):
+                    ...
+                    $FIELD: str = $VALUE
+                    ...
+                  ...
+              - pattern-not-inside: |
+                  class $MODEL(...):
+                    ...
+                    $FIELD: str | None = $VALUE
+                    ...
+                  ...
+              - pattern: $BODY.$FIELD
+              - metavariable-regex:
+                  metavariable: $FIELD
+                  regex: ^(status|severity)$
+          # A path segment is never a model: a type other than str is a number, an enumeration or
+          # an alias with its own validation (ProjectName = Annotated[str, AfterValidator(...)])
+          - patterns:
+              - pattern-either:
+                  - pattern-inside: |
+                      def $F(..., $P: Annotated[$KIND, Path(...)], ...): ...
+                  - pattern-inside: |
+                      async def $F(..., $P: Annotated[$KIND, Path(...)], ...): ...
+              - metavariable-regex:
+                  metavariable: $KIND
+                  regex: ^(?!str$)\w+$
+              - pattern: $P
+          - patterns:
+              - pattern-either:
+                  - pattern-inside: |
+                      def $F(..., $P: Annotated[$KIND, ...], ...): ...
+                  - pattern-inside: |
+                      async def $F(..., $P: Annotated[$KIND, ...], ...): ...
+              - metavariable-regex:
+                  metavariable: $KIND
+                  regex: ^(bool|int|float|Decimal|UUID|date|datetime|Literal\[.*\])( *\| *None)?$
+              - pattern: $P
           # The keys of a dumped model are the names of its fields, written in the code
           - pattern: sorted($MODEL.model_dump(...))
           - pattern: list($MODEL.model_dump(...))
