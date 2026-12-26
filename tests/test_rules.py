@@ -3,6 +3,7 @@
 import pytest
 
 from security_review import prompts
+from security_review.reports.frameworks import OWASP_TOP_10, matching_requirements
 from security_review.rules import registry, rule_store
 from security_review.rules.rules_loader import default_content, parse_pack
 
@@ -182,6 +183,11 @@ def test_default_rules_file_is_valid_and_complete():
     # Added to every review: secrets kept out of logs and masked before storage
     shared = {item.id: item.what_to_look_for for item in defaults.checklist["*"]}
     assert "logged" in shared["GEN-02"] and "before storing" in shared["GEN-02"]
+    # A review judges the category A10:2025 (exceptional conditions) through this item
+    item = next(item for item in defaults.checklist["*"] if item.id == "GEN-06")
+    assert "rollback" in item.what_to_look_for
+    matched = matching_requirements(OWASP_TOP_10, item.cwe, None, dependency=False)
+    assert [requirement.id for requirement in matched] == ["A10"]
 
 
 def test_reload_picks_up_changes():

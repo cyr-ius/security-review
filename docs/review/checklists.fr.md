@@ -16,7 +16,7 @@ premier démarrage, pour ces domaines :
 
 | Domaine | Exemples de points |
 |---|---|
-| `*` | Points valables pour tous les langages : divulgation d'informations par les sorties, les journaux, les erreurs ou les réponses d'API ; secrets absents des journaux (jetons, mots de passe, URL avec identifiants) et masqués avant stockage et dans les extraits renvoyés ; contrôles qui échouent en mode fermé ; isolation entre tenants ; traçabilité des actions sensibles |
+| `*` | Points valables pour tous les langages : divulgation d'informations par les sorties, les journaux, les erreurs ou les réponses d'API ; secrets absents des journaux (jetons, mots de passe, URL avec identifiants) et masqués avant stockage et dans les extraits renvoyés ; contrôles qui échouent en mode fermé ; isolation entre tenants ; traçabilité des actions sensibles ; conditions exceptionnelles (rollback, libération des ressources, erreurs non gérées ou avalées, valeurs inattendues) |
 | `python`, `java`, `go`, `csharp`, `rust`, `php`, `ruby`, `kotlin` | Pièges du langage et des frameworks |
 | `terraform` | Exposition réseau, IAM, chiffrement du stockage, secrets dans les variables et l'état, journaux d'audit, modules et providers, provisioners, restauration, plan et apply dans le pipeline |
 | `angular`, `node` | Front-end, et backend TypeScript et JavaScript |

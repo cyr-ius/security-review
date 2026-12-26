@@ -16,7 +16,7 @@ at first start, for these domains:
 
 | Domain | Examples of points |
 |---|---|
-| `*` | Points that apply to every language: information disclosure through output, logs, errors or API responses; secrets kept out of logs (tokens, passwords, URLs with credentials) and masked before storage and in returned excerpts; checks that fail closed; tenant isolation; audit trail of sensitive actions |
+| `*` | Points that apply to every language: information disclosure through output, logs, errors or API responses; secrets kept out of logs (tokens, passwords, URLs with credentials) and masked before storage and in returned excerpts; checks that fail closed; tenant isolation; audit trail of sensitive actions; exceptional conditions (rollback, release of resources, unhandled or swallowed errors, unexpected values) |
 | `python`, `java`, `go`, `csharp`, `rust`, `php`, `ruby`, `kotlin` | Language and framework pitfalls |
 | `terraform` | Network exposure, IAM, storage encryption, secrets in variables and state, audit logging, modules and providers, provisioners, recovery, plan and apply in the pipeline |
 | `angular`, `node` | Front end, and TypeScript and JavaScript back end |
