@@ -1,5 +1,29 @@
 # Changelog
 
+## [15.8.0](https://github.com/cyr-ius/security-review/compare/v15.7.0...v15.8.0) (2026-12-26)
+
+
+### Features
+
+* **checklists:** add exceptional conditions to every review (OWASP A10:2025) ([c50eecc](https://github.com/cyr-ius/security-review/commit/c50eeccb201e4753a93e619eddbd9a6ce581090c))
+* export the security frameworks page as a PDF report for auditors ([01a44bb](https://github.com/cyr-ius/security-review/commit/01a44bb16be34bc4b2f5ccf9a5a14264b94f6a34))
+* list the findings that block the gate on the page of a project ([f1b0286](https://github.com/cyr-ius/security-review/commit/f1b0286071afe3a78033639285d9dccb3869a90e))
+* **rules:** detect mishandled exceptional conditions (OWASP A10:2025) ([dbf11ea](https://github.com/cyr-ius/security-review/commit/dbf11eabc2dc913601a4689221fca8b07b60dc58))
+* **web:** fold the blocking findings and move the members to the bottom ([46cd8cc](https://github.com/cyr-ius/security-review/commit/46cd8ccfc3f84a02188e62f7c2b63996716215e2))
+* **web:** give the security frameworks their own page ([a571a4b](https://github.com/cyr-ius/security-review/commit/a571a4b07b844ba6ec110c94aa353b74031c4bd3))
+* **web:** move the All reports button to the Findings page ([07b4398](https://github.com/cyr-ius/security-review/commit/07b43983131cc63d8c74f24267c9a8ed9c40b699))
+* **web:** move the SARIF export to the footer of the security gate card ([5d019e1](https://github.com/cyr-ius/security-review/commit/5d019e1ffed81700719e900cd3625d927726bdbc))
+* **web:** show the blocking findings right under the security gate ([429cd1d](https://github.com/cyr-ius/security-review/commit/429cd1dba03a124ebe4e66591857669dfc1eb2fa))
+* **web:** show the refresh buttons as an icon alone ([d31657a](https://github.com/cyr-ius/security-review/commit/d31657af8b26716c5f7238095ad8909d8fdd4114))
+* **web:** summarize a project against security frameworks ([64e96e0](https://github.com/cyr-ius/security-review/commit/64e96e011d5b8b43905ad7c7c9a8a84f7617a42e))
+* **web:** summarize a project against security frameworks ([b413c39](https://github.com/cyr-ius/security-review/commit/b413c3934bac13bfac56f54a6d9d89f368de8aef))
+
+
+### Bug Fixes
+
+* **web:** align the refresh button with the height of its neighbors ([0ee8ffc](https://github.com/cyr-ius/security-review/commit/0ee8ffc4b09f02b1b359990b8d5bc1136b950718))
+* **web:** route the engine links around the other scan engines ([c8c66c0](https://github.com/cyr-ius/security-review/commit/c8c66c0701b63c5886a688c54dcda4dbeb3a8c32))
+
 ## [15.7.0](https://github.com/cyr-ius/security-review/compare/v15.6.0...v15.7.0) (2026-12-24)
 
 
