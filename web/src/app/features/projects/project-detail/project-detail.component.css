@@ -17,6 +17,12 @@
   animation-play-state: paused;
 }
 
+/* In the button of the header, the icon keeps the colour and size of the text */
+.btn .proposal-pending {
+  color: inherit;
+  font-size: inherit;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .proposal-pending {
     animation-duration: 3s;
