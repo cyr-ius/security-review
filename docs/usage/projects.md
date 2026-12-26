@@ -105,8 +105,8 @@ the code. While the default branch is unknown, every branch counts.
 
 **PDF report**, at the top of the page, creates a dated report on both frameworks, in the language of
 the interface: identity of the reviewed code (branch, commit of the latest full review, dates),
-the [identity card](#identity-card) of the application with the origin of each value (confirmed by a
-person, or reported by the agent), summary, scope, method and limits, results by requirement, and the checklist items of the latest full
+summary, the [identity card](#identity-card) of the application with the origin of each value (confirmed
+by a person, or reported by the agent), scope, method and limits, results by requirement, and the checklist items of the latest full
 review with their result. The recipient and the author are optional.
 
 The list of the open findings and of the accepted risks is attached only when you tick it: title,
@@ -201,6 +201,10 @@ deployment files, and reports what they show with the file as evidence. It asks 
 question at most: whether the application is reached from the Internet, when nothing shows it. It is
 asked again after 180 days, only for what nobody confirmed; the exposure is asked for at each review
 until it is reported, even as unknown.
+
+The **internal reference** is the identifier of the application in the software inventory of your company
+(CMDB, application portfolio...), for example `APP-01234`. A person alone enters it: the agent neither
+reports it, is asked for it nor gets it. The PDF report shows it.
 
 With `findings.triage` on the project, from a session of the web interface only, unfold the card, correct what
 is wrong and select **Confirm the card**. A confirmed value wins: the agent never changes it, and the

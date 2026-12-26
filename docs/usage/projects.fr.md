@@ -106,8 +106,8 @@ code. Tant que la branche par défaut est inconnue, toutes les branches comptent
 
 **Rapport PDF**, en haut de la page, crée un rapport daté sur les deux référentiels, dans la langue de
 l'interface : identité du code examiné (branche, commit de la dernière revue complète, dates),
-[carte d'identité](#carte-didentite) de l'application avec l'origine de chaque valeur (confirmée par une
-personne, ou signalée par l'agent), synthèse, périmètre, méthode et limites, résultats par exigence, et points de checklist de la
+synthèse, [carte d'identité](#carte-didentite) de l'application avec l'origine de chaque valeur (confirmée
+par une personne, ou signalée par l'agent), périmètre, méthode et limites, résultats par exigence, et points de checklist de la
 dernière revue complète avec leur résultat. Le destinataire et l'auteur sont facultatifs.
 
 La liste des findings ouverts et des risques acceptés n'est jointe que si vous cochez la case : titre,
@@ -205,6 +205,10 @@ les fichiers de déploiement, et signale ce qu'ils montrent, avec le fichier com
 développeur une question au plus : l'application est-elle accessible depuis Internet, quand rien ne le
 montre. La demande est refaite après 180 jours, seulement pour ce que personne n'a confirmé ; l'exposition
 est demandée à chaque revue tant qu'elle n'a pas été signalée, même comme inconnue.
+
+La **référence interne** est l'identifiant de l'application dans le référentiel logiciel de votre entreprise
+(CMDB, portefeuille applicatif...), par exemple `APP-01234`. Seule une personne la saisit : l'agent ne la
+signale pas, on ne la lui demande pas et il ne la reçoit pas. Le rapport PDF l'affiche.
 
 Avec `findings.triage` sur le projet, depuis une session de l'interface web uniquement, dépliez la carte, corrigez
 ce qui est faux et choisissez **Confirmer la carte**. Une valeur confirmée l'emporte : l'agent ne la

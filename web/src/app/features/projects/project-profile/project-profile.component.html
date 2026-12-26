@@ -78,6 +78,19 @@
                       >
                     </div>
                   }
+                } @else if (field === 'reference') {
+                  <input
+                    type="text"
+                    class="form-control form-control-sm"
+                    autocomplete="off"
+                    spellcheck="false"
+                    aria-labelledby="profile-label-reference"
+                    aria-describedby="profile-reference-help"
+                    [formField]="profileForm.reference"
+                  />
+                  <div id="profile-reference-help" class="form-text">
+                    {{ 'profile.referenceHelp' | t }}
+                  </div>
                 } @else if (field === 'exposure') {
                   <select
                     class="form-select form-select-sm w-auto mw-100"

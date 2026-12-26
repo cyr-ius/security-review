@@ -283,15 +283,15 @@ export function reportDefinition(
     content: [
       cover(report, t),
       identity(report, options, version, t, date),
-      heading(t('auditReport.application')),
-      applicationTable(profile, options, t),
       heading(t('auditReport.summary')),
       severityTiles(report, t),
       { text: t('auditReport.byFramework'), style: 'h2' },
       statesTable(report, t),
       { text: t('auditReport.keyPoints'), style: 'h2' },
       { ul: keyPoints(report, t), markerColor: ACCENT },
-      heading(t('auditReport.scope'), true),
+      heading(t('auditReport.application'), true),
+      applicationTable(profile, options, t),
+      heading(t('auditReport.scope')),
       { text: t('auditReport.scopeText') },
       { text: t('auditReport.classification'), style: 'h2' },
       {
@@ -457,25 +457,28 @@ function applicationTable(profile: ProjectProfile, options: ReportOptions, t: Re
   return table(
     [130, '*', 130],
     [t('auditReport.colInformation'), t('auditReport.colValue'), t('auditReport.colOrigin')],
-    PROFILE_FIELDS.map((field) => {
-      const known = profile.fields[field];
-      if (!known || known.value === 'unknown') {
-        return [t(FIELD_LABELS[field]), { text: t('profile.unknown'), color: MUTED }, '–'];
-      }
-      const values = [known.value].flat().map((value) => profileValue(field, value, t));
-      return [
-        t(FIELD_LABELS[field]),
-        field === 'urls' && !options.urls
-          ? { text: t('auditReport.urlsLeftOut'), color: MUTED }
-          : values.join(field === 'urls' ? '\n' : ', '),
-        t(known.source === 'person' ? 'auditReport.byPerson' : 'auditReport.byAgent'),
-      ];
-    }),
+    // Many companies have no software inventory: no line without a reference
+    PROFILE_FIELDS.filter((field) => field !== 'reference' || profile.fields[field]).map(
+      (field) => {
+        const known = profile.fields[field];
+        if (!known || known.value === 'unknown') {
+          return [t(FIELD_LABELS[field]), { text: t('profile.unknown'), color: MUTED }, '–'];
+        }
+        const values = [known.value].flat().map((value) => profileValue(field, value, t));
+        return [
+          t(FIELD_LABELS[field]),
+          field === 'urls' && !options.urls
+            ? { text: t('auditReport.urlsLeftOut'), color: MUTED }
+            : values.join(field === 'urls' ? '\n' : ', '),
+          t(known.source === 'person' ? 'auditReport.byPerson' : 'auditReport.byAgent'),
+        ];
+      },
+    ),
   );
 }
 
 function profileValue(field: ProfileField, value: string, t: ReportText): string {
-  if (field === 'urls') {
+  if (field === 'reference' || field === 'urls') {
     return printable(value);
   }
   const labels = field === 'exposure' ? EXPOSURE_LABELS : CHOICE_LABELS[field];

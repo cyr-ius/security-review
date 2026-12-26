@@ -33,6 +33,7 @@ from .services.core import NotFoundError
 MAX_URLS = 20
 MAX_URL_CHARS = 300
 MAX_EVIDENCE_CHARS = 200
+MAX_REFERENCE_CHARS = 64
 # Days after which the agent is asked again to check what nobody confirmed
 STALE_DAYS = 180
 
@@ -107,6 +108,7 @@ _HOST_RE = re.compile(
     r"(?=.{1,253}$)[a-z0-9_]([a-z0-9_-]*[a-z0-9_])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)*"
 )
 _PATH_RE = re.compile(r"(/[A-Za-z0-9._~{}-]*)*")
+_REFERENCE_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9._/:#-]*")
 _EVIDENCE_RE = re.compile(r"[\w./@+()\[\]-]+(:\d+(-\d+)?)?")
 
 
@@ -153,6 +155,17 @@ def _clean_evidence(value: str) -> str:
     return redact_secrets(value)
 
 
+def _clean_reference(value: str) -> str:
+    """``value``, an identifier as APP-01234, never a sentence nor a secret."""
+    text = value.strip()
+    if not _REFERENCE_RE.fullmatch(text) or redact_secrets(text) != text:
+        raise ValueError(
+            "The internal reference is an identifier: letters, digits, '.', '_', '/', ':', '#' "
+            "and '-', starting with a letter or a digit"
+        )
+    return text
+
+
 def _unique(values: list | None) -> list | None:
     """The values once each, without ``none`` next to another one (None for an empty list)."""
     unique = list(dict.fromkeys(values or []))
@@ -163,9 +176,11 @@ def _unique(values: list | None) -> list | None:
 
 CleanUrl = Annotated[str, Field(max_length=MAX_URL_CHARS), AfterValidator(clean_url)]
 _Unique = AfterValidator(_unique)
-ProfileField = Literal[
+# What the MCP agent reports and a person confirms
+ReportedField = Literal[
     "kinds", "exposure", "urls", "authentication", "sensitive_data", "protections"
 ]
+ProfileField = Literal["reference", ReportedField]
 
 
 class ProfileFacts(BaseModel):
@@ -192,12 +207,24 @@ class ProfileFacts(BaseModel):
     ] = None
 
 
+class ProfileConfirmation(ProfileFacts):
+    """Identity card as a person confirms it, with what no code shows."""
+
+    # Identifier in the software inventory of the company (CMDB, application portfolio...):
+    # neither asked from an agent nor given to it
+    reference: Annotated[
+        Annotated[str, Field(max_length=MAX_REFERENCE_CHARS), AfterValidator(_clean_reference)]
+        | None,
+        Field(description="Identifier in the software inventory of the company"),
+    ] = None
+
+
 class ProfileReport(ProfileFacts):
     """Identity card as the MCP agent reports it: only what the code or the developer tells."""
 
     evidence: Annotated[
         dict[
-            ProfileField,
+            ReportedField,
             Annotated[str, Field(max_length=MAX_EVIDENCE_CHARS), AfterValidator(_clean_evidence)],
         ]
         | None,
@@ -205,7 +232,9 @@ class ProfileReport(ProfileFacts):
     ] = None
 
 
-FIELDS: tuple[ProfileField, ...] = tuple(ProfileFacts.model_fields)  # type: ignore[assignment]
+FIELDS: tuple[ReportedField, ...] = tuple(ProfileFacts.model_fields)  # type: ignore[assignment]
+# With the fields only a person gives
+ALL_FIELDS: tuple[ProfileField, ...] = ("reference", *FIELDS)
 
 
 def _load(stored: str | None) -> dict[str, Any]:
@@ -219,7 +248,7 @@ def _dump(at: datetime, fields: dict[str, dict]) -> str:
 
 def _facts(facts: ProfileFacts) -> dict[str, Any]:
     """The known fields of ``facts``, as stored."""
-    return facts.model_dump(mode="json", exclude_none=True, include=set(FIELDS))
+    return facts.model_dump(mode="json", exclude_none=True, include=set(ALL_FIELDS))
 
 
 def _locked(session: Session, project: str) -> Project:
@@ -286,7 +315,9 @@ def report_profile(project: str, report: ProfileReport, actor: str | None = None
     return ignored
 
 
-def confirm_profile(project: str, facts: ProfileFacts, actor: str | None = None) -> dict[str, Any]:
+def confirm_profile(
+    project: str, facts: ProfileConfirmation, actor: str | None = None
+) -> dict[str, Any]:
     """Set what a person confirms on a known project, in the web interface: the whole card, a
     field left to None is no longer confirmed. A change is audited.
 
@@ -303,7 +334,9 @@ def confirm_profile(project: str, facts: ProfileFacts, actor: str | None = None)
     with session_scope() as session:
         row = _locked(session, project)
         fields = _load(row.profile_confirmed)["fields"]
-        changed = [name for name in FIELDS if fields.get(name, {}).get("value") != values.get(name)]
+        changed = [
+            name for name in ALL_FIELDS if fields.get(name, {}).get("value") != values.get(name)
+        ]
         if changed:
             stored = {name: {"value": value} for name, value in values.items()}
             row.profile_confirmed = _dump(utcnow(), stored) if stored else None
@@ -323,7 +356,7 @@ def row_state(row: Project, now: datetime | None = None) -> dict[str, Any]:
     """
     reported, confirmed = _load(row.profile_reported), _load(row.profile_confirmed)
     fields: dict[str, dict[str, Any]] = {}
-    for name in FIELDS:
+    for name in ALL_FIELDS:
         by_agent, by_person = reported["fields"].get(name), confirmed["fields"].get(name)
         if by_agent is None and by_person is None:
             continue

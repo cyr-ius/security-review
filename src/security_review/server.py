@@ -1570,7 +1570,8 @@ def _with_profile(result: dict) -> dict:
         state = project_profile.project_state(result["project"])
     except services.NotFoundError:
         return result
-    fields = state["fields"]
+    # The internal reference helps no review: it stays between people
+    fields = {n: f for n, f in state["fields"].items() if n in project_profile.FIELDS}
     confirmed = [name for name, field in fields.items() if field["source"] == "person"]
     steps = []
     if state["missing"]:

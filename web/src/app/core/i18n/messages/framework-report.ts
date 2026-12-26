@@ -5,7 +5,7 @@ export const frameworkReport = defineMessages({
   en: {
     'auditReport.pdf': 'PDF report',
     'auditReport.formHelp':
-      'A dated report for an external auditor: identity card of the application, summary, results by framework, method and checks done.',
+      'A dated report for an external auditor: summary, identity card of the application, results by framework, method and checks done.',
     'auditReport.recipient': 'Recipient (optional)',
     'auditReport.author': 'Prepared by (optional)',
     'auditReport.withFindings': 'Attach the list of the findings and of the accepted risks',
@@ -20,7 +20,7 @@ export const frameworkReport = defineMessages({
   fr: {
     'auditReport.pdf': 'Rapport PDF',
     'auditReport.formHelp':
-      'Un rapport daté pour un auditeur externe : carte d’identité de l’application, synthèse, résultats par référentiel, méthode et contrôles effectués.',
+      'Un rapport daté pour un auditeur externe : synthèse, carte d’identité de l’application, résultats par référentiel, méthode et contrôles effectués.',
     'auditReport.recipient': 'Destinataire (facultatif)',
     'auditReport.author': 'Établi par (facultatif)',
     'auditReport.withFindings': 'Joindre la liste des findings et des risques acceptés',
@@ -35,7 +35,7 @@ export const frameworkReport = defineMessages({
   es: {
     'auditReport.pdf': 'Informe PDF',
     'auditReport.formHelp':
-      'Un informe fechado para un auditor externo: ficha de identidad de la aplicación, resumen, resultados por marco, método y controles realizados.',
+      'Un informe fechado para un auditor externo: resumen, ficha de identidad de la aplicación, resultados por marco, método y controles realizados.',
     'auditReport.recipient': 'Destinatario (opcional)',
     'auditReport.author': 'Elaborado por (opcional)',
     'auditReport.withFindings': 'Adjuntar la lista de los hallazgos y de los riesgos aceptados',

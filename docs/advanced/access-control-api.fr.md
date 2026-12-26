@@ -213,7 +213,8 @@ que l'appelant lit : `fields` (pour chaque champ connu, `value`, `source` (`pers
 signaler), `reported_at` et `confirmed_at`. `PUT` sur la même route confirme toute la carte ; un
 champ absent ou `null` n'est plus confirmé. Il demande `findings.triage` sur le projet et une session de
 l'interface web (un jeton Bearer reçoit `403`) ; un projet hors du périmètre de l'appelant donne `404`, une valeur
-invalide `422`. Les valeurs sont `kinds` (`api`, `web_app`, `library`, `cli`, `worker`, `mobile`,
+invalide `422`. Les valeurs sont `reference` (référence interne, donnée par une personne seulement : 64 lettres, chiffres et
+`. _ / : # -` au plus, sans espace), `kinds` (`api`, `web_app`, `library`, `cli`, `worker`, `mobile`,
 `infrastructure`), `exposure` (`internet`, `partner`, `internal`, `not_deployed`), `urls` (20 au plus,
 sans identifiants, paramètres ni fragment), `authentication` (`none`, `session`, `oidc`, `api_key`, `mtls`),
 `sensitive_data` (`none`, `personal`, `payment`, `health`) et `protections` (`none`, `waf`, `cdn`,

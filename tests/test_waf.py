@@ -1,7 +1,7 @@
 """WAF recommendations of a project (reports.waf)."""
 
 from security_review.reports import project_profile, services, waf
-from security_review.reports.project_profile import ProfileFacts
+from security_review.reports.project_profile import ProfileConfirmation
 from security_review.storage.models import FindingCreate, Severity
 
 
@@ -33,7 +33,7 @@ def test_the_recommendations_follow_the_card_and_the_open_findings():
     )
 
     def recommend(**facts) -> dict:
-        project_profile.confirm_profile("shop-api", ProfileFacts(**facts))
+        project_profile.confirm_profile("shop-api", ProfileConfirmation(**facts))
         return waf.recommendations("shop-api")
 
     assert waf.recommendations("shop-api")["status"] == "unknown"

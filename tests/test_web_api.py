@@ -1950,7 +1950,12 @@ def test_a_triager_confirms_the_identity_card_of_a_project(secured, reports):
     make_user("bill", USER_PASSWORD, "triager", ["billing"])
     headers = session_headers(secured, "tina")
     url = "/api/v1/projects/shop-api/profile"
-    body = {"kinds": ["api"], "exposure": "internet", "urls": ["shop.example.com"]}
+    body = {
+        "reference": "APP-01234",
+        "kinds": ["api"],
+        "exposure": "internet",
+        "urls": ["shop.example.com"],
+    }
 
     response = secured.put(url, json=body, headers=headers)
 
@@ -1959,6 +1964,7 @@ def test_a_triager_confirms_the_identity_card_of_a_project(secured, reports):
     assert card["internet_exposed"] is True
     assert card["fields"]["urls"]["value"] == ["https://shop.example.com"]
     assert card["fields"]["urls"]["source"] == "person"
+    assert card["fields"]["reference"]["value"] == "APP-01234"
     assert secured.get(url, headers=session_headers(secured, "rita")).json() == card
     listed = secured.get("/api/v1/projects", headers=headers).json()
     assert [item["internet_exposed"] for item in listed] == [True]

@@ -1,7 +1,7 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, computed, inject, input, linkedSignal, signal } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
-import { FormField, disabled, form } from '@angular/forms/signals';
+import { FormField, disabled, form, maxLength } from '@angular/forms/signals';
 import { firstValueFrom } from 'rxjs';
 import { I18nService, Message, msg, serverDetail } from '../../../core/i18n/i18n.service';
 import { MessageKey } from '../../../core/i18n/messages';
@@ -23,11 +23,15 @@ import {
   MEASURE_LABELS,
 } from './profile-labels';
 
-/** Fields of the form: the exposure and the URLs as typed, one per line. */
+/** Fields of the form: the reference, the exposure and the URLs as typed, one per line. */
 interface ProfileForm {
+  reference: string;
   exposure: string;
   urls: string;
 }
+
+/** Longest internal reference (reports/project_profile.py). */
+const MAX_REFERENCE_CHARS = 64;
 
 type Choices = Record<ChoiceField, string[]>;
 
@@ -97,6 +101,7 @@ export class ProjectProfileComponent {
   readonly model = linkedSignal<ProfileForm>(() => {
     const exposure = valuesOf(this.card(), 'exposure')[0] ?? '';
     return {
+      reference: valuesOf(this.card(), 'reference')[0] ?? '',
       exposure: exposure === 'unknown' ? '' : exposure,
       urls: valuesOf(this.card(), 'urls').join('\n'),
     };
@@ -109,6 +114,7 @@ export class ProjectProfileComponent {
   }));
   readonly profileForm = form(this.model, (path) => {
     disabled(path, () => this.saving());
+    maxLength(path.reference, MAX_REFERENCE_CHARS);
   });
 
   private card(): ProjectProfile | undefined {
@@ -117,13 +123,13 @@ export class ProjectProfileComponent {
 
   /** The field when its values are fixed choices, else null. */
   choiceField(field: ProfileField): ChoiceField | null {
-    return field === 'exposure' || field === 'urls' ? null : field;
+    return field === 'reference' || field === 'exposure' || field === 'urls' ? null : field;
   }
 
-  /** Values of a field as shown: translated, the URLs as they are. */
+  /** Values of a field as shown: translated, the reference and the URLs as they are. */
   display(field: ProfileField, value: string | string[] | null | undefined): string {
     const values = typeof value === 'string' ? [value] : (value ?? []);
-    if (field === 'urls') {
+    if (field === 'reference' || field === 'urls') {
       return values.join(', ');
     }
     const labels = field === 'exposure' ? EXPOSURE_LABELS : CHOICE_LABELS[field];
@@ -153,10 +159,11 @@ export class ProjectProfileComponent {
     if (this.saving()) {
       return;
     }
-    const { exposure, urls } = this.model();
+    const { reference, exposure, urls } = this.model();
     const selected = this.selected();
     const typed = urls.split(/\s+/).filter((url) => url !== '');
     const facts: ProjectProfileFacts = {
+      reference: reference.trim() || null,
       kinds: orNull(selected.kinds),
       exposure: exposure || null,
       urls: orNull(typed),
@@ -176,7 +183,7 @@ export class ProjectProfileComponent {
           ? serverDetail(error.error.detail)
           : msg(
               error instanceof HttpErrorResponse && error.status === 422
-                ? 'profile.invalidUrl'
+                ? invalidField(error)
                 : 'profile.saveFailed',
             ),
       );
@@ -184,6 +191,14 @@ export class ProjectProfileComponent {
       this.saving.set(false);
     }
   }
+}
+
+/** Message of a refused card, from the field the server names. */
+function invalidField(error: HttpErrorResponse): MessageKey {
+  const detail: unknown = error.error?.detail;
+  const onReference =
+    Array.isArray(detail) && detail.some((item) => item?.loc?.includes?.('reference'));
+  return onReference ? 'profile.invalidReference' : 'profile.invalidUrl';
 }
 
 function orNull(values: string[]): string[] | null {

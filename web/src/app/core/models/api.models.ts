@@ -908,6 +908,7 @@ export interface CodebaseReviewState {
 
 /** Fields of the identity card of a project, in the order they are shown. */
 export const PROFILE_FIELDS = [
+  'reference',
   'kinds',
   'exposure',
   'urls',
@@ -919,7 +920,7 @@ export type ProfileField = (typeof PROFILE_FIELDS)[number];
 
 /** One known field of the identity card. */
 export interface ProfileValue {
-  /** One value for the exposure, a list for the other fields. */
+  /** One value for the reference and the exposure, a list for the other fields. */
   value: string | string[];
   /** Confirmed by a person, else reported by the MCP agent. */
   source: 'person' | 'agent';
@@ -942,6 +943,8 @@ export interface ProjectProfile {
 
 /** Body of PUT /api/v1/projects/{project}/profile: a null field is not confirmed. */
 export interface ProjectProfileFacts {
+  /** Identifier in the software inventory of the company, given by a person only. */
+  reference: string | null;
   kinds: string[] | null;
   exposure: string | null;
   urls: string[] | null;

@@ -16,7 +16,7 @@ from security_review.auth import access_control, token_store
 from security_review.config import Settings, get_settings
 from security_review.observability import audit
 from security_review.prompts import fenced, fix_severity_block
-from security_review.reports import policies, services
+from security_review.reports import policies, project_profile, services
 from security_review.reports.policies import PolicyRules
 from security_review.rules import agent_guidance, opengrep_proposals
 from security_review.server import (
@@ -739,6 +739,10 @@ async def test_the_agent_fills_the_identity_card_and_gets_waf_recommendations():
                 )
             )
         )
+        # Between people: the agent does not get it
+        project_profile.confirm_profile(
+            "shop-api", project_profile.ProfileConfirmation(reference="APP-01234")
+        )
         known = json.loads(text_of(await call(client, "request_project", {"project": "shop-api"})))
         waf = json.loads(
             text_of(await call(client, "get_waf_recommendations", {"project": "shop-api"}))
@@ -755,7 +759,7 @@ async def test_the_agent_fills_the_identity_card_and_gets_waf_recommendations():
     }
     assert profile["confirmed"] == []
     assert "internet-exposed" in profile["next_steps"]
-    assert "ingress.yaml" not in json.dumps(known)
+    assert "ingress.yaml" not in json.dumps(known) and "APP-01234" not in json.dumps(known)
     assert [family["id"] for family in waf["crs_families"]] == [942]
     assert all(measure["what_to_do"] for measure in waf["measures"])
 
