@@ -54,7 +54,8 @@ projet est réussie ou bloquée, avec le nombre de findings bloquants ; elle se 
 Sur la page d'un projet, la carte **Gate de sécurité** montre l'état, nomme la politique qui la juge (sans politique : la
 sévérité à partir de laquelle elle bloque, choisie dans la carte **Findings à corriger sans
 politique** de la page **Politiques de sécurité**) et liste
-chaque règle enfreinte par ses findings ouverts (trop de findings ouverts, délai de correction
+chaque règle enfreinte par ses findings ouverts (seuil de sévérité, fixé par les
+[findings à corriger](../review/policies.md#findings-a-corriger) de la politique quel que soit leur âge, trop de findings ouverts, délai de correction
 dépassé, catégorie, CWE ou règle bloquée) ;
 un point vert (réussie) ou rouge (bloquée) à côté du nom du projet le rappelle. C'est la gate
 qu'obtient le pipeline sans `--fail-on`.
@@ -122,7 +123,8 @@ un canal qui le protège.
 
 Une personne avec `policies.manage` affecte une [politique de sécurité](../review/policies.md) au
 projet dans la carte **Politique de sécurité** de sa page (repliée par défaut) : sa gate
-l'applique alors. Sans politique affectée, le projet suit la politique par défaut, s'il y en a une.
+l'applique alors. La carte liste ses règles, dont les **Findings à corriger**, qui bloquent aussi la gate.
+Sans politique affectée, le projet suit la politique par défaut, s'il y en a une.
 
 **Surcharger pour ce projet**, à côté de la liste, ouvre la fenêtre de la politique sur les règles
 qui jugent le projet : ce qui y est enregistré juge ce projet seul, la politique et ses autres

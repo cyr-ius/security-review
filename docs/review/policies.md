@@ -121,7 +121,7 @@ stricter, never looser.
 |---|---|---|
 | none | not given | `high` |
 | none | `medium` | `medium` |
-| yes | not given | the policy alone |
+| yes | not given | the policy alone, its [findings to fix](#findings-to-fix) included |
 | yes | `critical` | the policy, and no open critical finding |
 
 An older `security-review-ci` always sends `--fail-on high`: with a policy, that adds the

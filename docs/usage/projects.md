@@ -53,7 +53,8 @@ project passes or blocks, with the number of blocking findings; it can be sorted
 On the page of a project, the **Security gate** card shows the state, names the policy that judges it (without one: the
 severity it blocks from, set in the **Findings to fix without a policy** card of the **Security
 policies** page) and lists
-every rule its open findings break (too many open findings, deadline to fix exceeded, blocked
+every rule its open findings break (severity threshold, set by the
+[findings to fix](../review/policies.md#findings-to-fix) of the policy whatever their age, too many open findings, deadline to fix exceeded, blocked
 category, CWE or rule); a green (passed) or
 red (blocked) dot next to the project name repeats it. This is the gate the pipeline gets without
 `--fail-on`.
@@ -121,6 +122,7 @@ protects it.
 
 A person with `policies.manage` assigns a [security policy](../review/policies.md) to the project
 in the **Security policy** card of its page (folded by default): its gate then applies it.
+The card lists its rules, including the **Findings to fix**, which also fail the gate.
 Without one, the project follows the default policy, if there is one.
 
 **Override for this project**, next to the list, opens the policy dialog on the rules that judge

@@ -63,7 +63,7 @@ Une politique fixe aussi les [findings à corriger](../reference/prompts-tools.m
 après la revue d'un de ses projets, l'agent corrige dans le code les findings confirmés de cette
 sévérité ou plus (`fix_min_severity` dans les règles ; vide : aucune consigne). Un finding ouvert
 de cette sévérité ou plus fait aussi échouer la [gate](gate.md) de ses projets, quelles que soient
-les limites de la politique : une politique qui ne limite ni `critical` ni `high` les bloque
+les limites de la politique (`max_open`, `max_age_days`) : une politique qui ne limite ni `critical` ni `high` les bloque
 quand même si ses findings à corriger sont `high`. Elle remplace,
 pour ses projets, le réglage des projets sans politique, choisi dans la carte **Findings à
 corriger sans politique** de la page **Politiques de sécurité** (ou
@@ -128,7 +128,7 @@ que rendre la gate plus stricte, jamais plus souple.
 |---|---|---|
 | aucune | non donné | `high` |
 | aucune | `medium` | `medium` |
-| oui | non donné | la politique seule |
+| oui | non donné | la politique seule, y compris ses [findings à corriger](#findings-a-corriger) |
 | oui | `critical` | la politique, et aucun finding critique ouvert |
 
 Un ancien `security-review-ci` envoie toujours `--fail-on high` : avec une politique, cela y ajoute

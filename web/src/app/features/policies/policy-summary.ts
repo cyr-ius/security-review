@@ -59,6 +59,15 @@ export function unblockedSummary(i18n: I18nService, items: UnblockedSeverity[]):
     .join(' · ');
 }
 
+/** The findings to fix of a policy, which also fail its gate, or the absence of instruction. */
+export function fixSummary(i18n: I18nService, rules: PolicyRules): string {
+  return rules.fix_min_severity
+    ? i18n.translate('policies.fixGate', {
+        severity: i18n.translate(SEVERITY_META[rules.fix_min_severity].label),
+      })
+    : i18n.translate('settings.fixNone');
+}
+
 /** The categories, CWEs and rules a policy always blocks, or a dash. */
 export function blockedSummary(rules: PolicyRules): string {
   return (
