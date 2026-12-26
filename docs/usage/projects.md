@@ -193,10 +193,12 @@ The **Identity card** of a project says what its application is and how it is re
 application, library...), **exposure** (Internet, partners or VPN, internal network, not deployed),
 URLs or domain names, authentication, sensitive data and upstream protections (WAF, CDN, API gateway).
 
-**The agent fills it, you confirm it.** While it reviews the code, the MCP agent reads the manifests, routes and
+**The agent fills it, you confirm it.** `request_project` asks for it from the first review, as soon as the
+project is created or joined. While it reviews the code, the MCP agent reads the manifests, routes and
 deployment files, and reports what they show with the file as evidence. It asks the developer one
 question at most: whether the application is reached from the Internet, when nothing shows it. It is
-asked again after 180 days, only for what nobody confirmed.
+asked again after 180 days, only for what nobody confirmed; the exposure is asked for at each review
+until it is reported, even as unknown.
 
 With `findings.triage` on the project, from a session of the web interface only, unfold the card, correct what
 is wrong and select **Confirm the card**. A confirmed value wins: the agent never changes it, and the

@@ -59,6 +59,9 @@ def test_the_agent_is_asked_again_only_for_an_old_unconfirmed_card():
     with session_scope() as session:
         row = ensure_project(session, "shop-api")
         assert project_profile.row_state(row)["missing"] == list(FIELDS)
+    # A card without the exposure still asks for it
+    _report(kinds=["api"])
+    assert project_profile.project_state("shop-api")["missing"] == ["exposure"]
     _report(exposure="unknown")
     _confirm(kinds=["library"])
     with session_scope() as session:

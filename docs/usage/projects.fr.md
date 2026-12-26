@@ -197,10 +197,12 @@ La **Carte d’identité** d'un projet dit ce qu'est son application et comment 
 application web, bibliothèque...), **exposition** (Internet, partenaires ou VPN, réseau interne, non déployé), URL
 ou noms de domaine, authentification, données sensibles et protections en amont (WAF, CDN, passerelle d'API).
 
-**L'agent la remplit, vous la confirmez.** Pendant qu'il relit le code, l'agent MCP lit les manifestes, les routes et
+**L'agent la remplit, vous la confirmez.** `request_project` la demande dès la première revue, aussitôt le
+projet créé ou rejoint. Pendant qu'il relit le code, l'agent MCP lit les manifestes, les routes et
 les fichiers de déploiement, et signale ce qu'ils montrent, avec le fichier comme preuve. Il pose au
 développeur une question au plus : l'application est-elle accessible depuis Internet, quand rien ne le
-montre. La demande est refaite après 180 jours, seulement pour ce que personne n'a confirmé.
+montre. La demande est refaite après 180 jours, seulement pour ce que personne n'a confirmé ; l'exposition
+est demandée à chaque revue tant qu'elle n'a pas été signalée, même comme inconnue.
 
 Avec `findings.triage` sur le projet, depuis une session de l'interface web uniquement, dépliez la carte, corrigez
 ce qui est faux et choisissez **Confirmer la carte**. Une valeur confirmée l'emporte : l'agent ne la

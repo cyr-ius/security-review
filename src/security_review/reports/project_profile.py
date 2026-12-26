@@ -318,7 +318,8 @@ def row_state(row: Project, now: datetime | None = None) -> dict[str, Any]:
     ``fields`` gives, for each known field, its ``value``, its ``source`` (``person`` when
     confirmed, else ``agent``), the ``evidence`` of the agent, and ``reported_value`` when the
     agent reports another value than the confirmed one. ``missing`` lists what the agent is
-    asked to report: the fields nobody confirmed, until it reported the card within STALE_DAYS.
+    asked to report: the fields nobody confirmed, until it reported the card within STALE_DAYS;
+    the exposure, until it is known or reported as ``unknown``.
     """
     reported, confirmed = _load(row.profile_reported), _load(row.profile_confirmed)
     fields: dict[str, dict[str, Any]] = {}
@@ -343,9 +344,15 @@ def row_state(row: Project, now: datetime | None = None) -> dict[str, Any]:
         "project": row.name,
         "fields": fields,
         "internet_exposed": fields.get("exposure", {}).get("value") == Exposure.INTERNET,
-        "missing": []
-        if fresh
-        else [name for name in FIELDS if fields.get(name, {}).get("source") != "person"],
+        "missing": [
+            name
+            for name in FIELDS
+            if (
+                name == "exposure" and name not in fields
+                if fresh
+                else fields.get(name, {}).get("source") != "person"
+            )
+        ],
         "reported_at": reported["at"],
         "confirmed_at": confirmed["at"],
     }

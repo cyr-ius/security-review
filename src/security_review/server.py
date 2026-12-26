@@ -1531,8 +1531,8 @@ _PROFILE_MISSING = (
     "deployment files (OpenAPI, Ingress, Compose, Terraform...) and pass what they show in "
     "`project_profile` of save_security_report, with the file as evidence. Ask the developer "
     "nothing, with one exception, at the end of the review: when `exposure` is in this list, the "
-    "project serves HTTP and nothing shows it, ask once whether it is reached from the Internet; "
-    "without an answer, pass `unknown`."
+    "project serves HTTP and nothing shows it, ask once whether it is reached from the Internet. "
+    "When `exposure` is in this list, always pass it: `unknown` when nothing tells."
 )
 _PROFILE_EXPOSED = (
     "This application is exposed on the Internet: when the change touches routes, "
@@ -1688,7 +1688,8 @@ def request_project(
         project, state.get("auth_owner"), _caller_address(ctx), actor
     )
     logger.info("Project %s %s by %s", requested["project"], requested["status"], label)
-    return requested
+    # Created or joined: the token reaches the project from now on
+    return requested if requested["status"] == "requested" else reached(requested)
 
 
 # Characters of a URL, a project name or a ticket that no shell interprets (no quote, space,

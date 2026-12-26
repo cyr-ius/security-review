@@ -1504,7 +1504,11 @@ def test_request_project_creates_or_requests_the_project(http_app, monkeypatch):
     carol = McpOverHttp(http_app, personal_token("carol", ["projects.create"]))
     is_error, text = carol.call("request_project", {"project": "Acme/Mobile_App"})
     assert not is_error, text
-    assert (json.loads(text)["project"], json.loads(text)["status"]) == ("mobile-app", "created")
+    answer = json.loads(text)
+    assert (answer["project"], answer["status"]) == ("mobile-app", "created")
+    # The first review already gets its method and the identity card to fill
+    assert "exposure" in answer["project_profile"]["next_steps"]
+    assert answer["review_method"] and answer["scan_code_max_lines"] == 300
     _, text = carol.call("request_project", {"project": "mobile-app"})
     answer = json.loads(text)
     assert answer.pop("project_profile")["values"] == {}
@@ -1551,6 +1555,7 @@ def test_request_project_creates_or_requests_the_project(http_app, monkeypatch):
     new = json.loads(alice.call("request_project", {"project": "billing"})[1])
     known = json.loads(alice.call("request_project", {"project": "shop-api"})[1])
     assert new["status"] == known["status"] == "requested"
+    assert new.keys() == known.keys() == {"project", "status", "next_steps"}
     assert new["next_steps"].replace("billing", "P") == known["next_steps"].replace("shop-api", "P")
     is_error, text = alice.call("save_security_report", {"project": "billing", **review})
     assert is_error and "request_project" in text
