@@ -63,6 +63,7 @@ that would make a second one is refused (`422`), and can be sent again.
 | `PUT /api/v1/projects/{project}/policy/override` | Overrides the rules of the policy for this project alone: body `{"rules": {...}}` (same rules as a policy); `422` when no policy applies to the project |
 | `DELETE /api/v1/projects/{project}/policy/override` | Goes back to the rules of the policy |
 | `GET /api/v1/projects/{project}/gate` | Gate of a project, for any reader of the project: the answer of the [pipeline gate](../review/gate.md#answer-of-the-gate) without `fail_on` (`passed`, `policy`, `violations`...) |
+| `GET /api/v1/projects/{project}/gate/findings` | Findings that block that gate, the worst first (`limit`, capped by `SECREVIEW_MAX_LIST_LIMIT`; `total` counts all of them) |
 
 The override and its removal need `policies.manage` and a web session, like the assignment. The
 gate then answers `"policy": {"id", "name", "overridden": true}`. An override is ignored while no

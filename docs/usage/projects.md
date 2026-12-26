@@ -58,6 +58,65 @@ category, CWE or rule); a green (passed) or
 red (blocked) dot next to the project name repeats it. This is the gate the pipeline gets without
 `--fail-on`.
 
+## Security frameworks
+
+The **Security frameworks** button of the page of a project opens a page that sums up its
+[default branch](#default-branch) against a security framework, one per tab:
+
+- **OWASP Top 10:2025**: the ten categories, with the CWEs the OWASP maps to each of them;
+- **CRA (Annex I, Part I)**: the essential requirements of the Cyber Resilience Act (Regulation (EU)
+  2024/2847) on the properties of the product, points (2)(a) to (m). The regulation maps no CWE:
+  the mapping is an interpretation made by Security Review. Part II (vulnerability handling:
+  SBOM, disclosure policy...) is about the organization and is not shown.
+
+Each requirement shows its open findings (the `info` observations left out), with the worst
+severity and the most frequent CWEs (a click lists the findings of that CWE, on every branch), the
+accepted risks, and its state:
+
+| State | Meaning |
+|---|---|
+| **Open findings** | At least one open finding breaks the requirement |
+| **Checked, nothing open** | No open finding, and the latest full review judged every checklist item linked to the requirement |
+| **Partly checked** | No open finding, but some of these items were not covered or could not be verified |
+| **Not checked** | No open finding, but nothing checked the requirement: run a [full codebase review](#full-codebase-review) |
+| **To assess by hand** | A code review cannot judge it (security updates, removal of the data by the user...) |
+
+How a finding is classified:
+
+- its CWE decides; without a CWE known to the framework, its OWASP label does (`A03:2021` counts
+  in the matching category of 2025);
+- a vulnerable dependency counts in **A03** and in the requirement **a** of the CRA, whatever its CWE;
+- every open finding counts in the requirement **a** of the CRA (no known exploitable
+  vulnerability), and a finding may count in several requirements;
+- the open findings that match no category, such as a denial of service (CWE-400) for the OWASP Top
+  10, are counted under the table.
+
+Only the latest [full codebase review](#full-codebase-review) of the default branch linked to its code
+scan, and the dependency scans, count as checks: the review of a diff says nothing about the rest of
+the code. While the default branch is unknown, every branch counts.
+
+!!! warning "Not a proof of conformity"
+    The page guides the reviews. It certifies nothing: a requirement without any open finding is
+    not necessarily met, and the CRA also covers the risk assessment, the documentation and the
+    handling of the vulnerabilities.
+
+### PDF report for an external auditor
+
+**PDF report**, at the top of the page, creates a dated report on both frameworks, in the language of
+the interface: identity of the reviewed code (branch, commit of the latest full review, dates),
+summary, scope, method and limits, results by requirement, and the checklist items of the latest full
+review with their result. The recipient and the author are optional.
+
+The list of the open findings and of the accepted risks is attached only when you tick it: title,
+severity, CWE, dates and requirements (at most 500 findings, the worst first; the counts cover all of
+them). The report never holds the code, its location, the reason of an acceptance nor the name of its
+approver. Read the titles of the findings before sending the file: they are written by the reviewer
+and may describe a flaw that is still open.
+
+The browser creates the file from what you may read: nothing is sent to another service nor kept by
+the Controller server. The file is neither signed nor encrypted: send it through a channel that
+protects it.
+
 ## Security policy
 
 A person with `policies.manage` assigns a [security policy](../review/policies.md) to the project
@@ -140,7 +199,7 @@ still applies when it is shorter: the card shows it with its origin (**security 
 **project**) and a button to remove it.
 
 With `findings.triage` on the project, from a session of the web interface only: an agent never
-asks it of itself nor withdraws it. The card, above the open findings, is folded: its header shows the
+asks it of itself nor withdraws it. The card is folded: its header shows the
 latest full review, the next periodic one and a flag while a request is pending; unfold it to see why
 a review is due and to ask for one. The **Projects** page shows a clock icon next to the project; its tooltip explains it.
 

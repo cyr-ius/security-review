@@ -53,6 +53,10 @@ export const DOC_LINKS = {
   users: { path: 'usage/user-accounts/' },
   oidcMappings: { path: 'usage/sso/', anchor: { en: 'oidc-mappings', fr: 'correspondances-oidc' } },
   projectMembers: { path: 'usage/projects/', anchor: { en: 'members', fr: 'membres' } },
+  frameworks: {
+    path: 'usage/projects/',
+    anchor: { en: 'security-frameworks', fr: 'referentiels-de-securite' },
+  },
   roles: { path: 'usage/access-control/', anchor: { en: 'roles', fr: 'roles' } },
   tokens: { path: 'usage/tokens/' },
   personalTokens: {

@@ -1,0 +1,57 @@
+# Security Review default OpenGrep rule (Apache-2.0), written for this project.
+rules:
+  - id: secreview.js.fail-open-on-error
+    message: >-
+      A security check answers yes when it fails: a catch block returns true or calls next(). An
+      error of the database, the policy service or the parser then opens the access (fail open).
+      Deny in the error branch, log the error, and only allow after a check that succeeded.
+    languages: [javascript, typescript]
+    severity: WARNING
+    metadata:
+      category: security
+      cwe: "CWE-636: Not Failing Securely ('Failing Open')"
+      owasp: "A10:2025 - Mishandling of Exceptional Conditions"
+      confidence: MEDIUM
+      source: Security Review
+      license: Apache-2.0
+    patterns:
+      - pattern-either:
+          - patterns:
+              - pattern-either:
+                  - pattern-inside: |
+                      function $F(...) { ... }
+                  - pattern-inside: |
+                      $F = (...) => { ... }
+                  - pattern-inside: |
+                      $F = function (...) { ... }
+                  - pattern-inside: |
+                      $F(...) { ... }
+              - metavariable-regex:
+                  metavariable: $F
+                  # A security check; is_token_expired and the like fail closed when they return true
+                  regex: (?i)^_{0,3}(?!issue|cancel|canon|hash|checkout|\w*(expired|invalid|revoked|blocked|denied|locked|disabled|missing|required|banned|unauthori|unauthenticated|forbidden|unsafe|blacklist|denylist|optional|anonymous|available|unique|exist))((is|has|can|check|ensure|enforce|user_?(is|has|can))_?\w*(auth(?!or(?!i))|permission|access|signature|token|jwt|credential|password|csrf|captcha|webhook|hmac|role|privilege|admin|permitted|allowed|valid|verified|trusted)\w*|(authori[sz]e|authenticate|allow|verify|validate)\w*)[?!]?$
+              - pattern-either:
+                  - pattern: |
+                      try { ... } catch ($E) { ... return $YES; }
+                  - pattern: |
+                      try { ... } catch { ... return $YES; }
+                  - patterns:
+                      - pattern: |
+                          try { ... } catch ($E) { ... $YES; ... }
+                      - metavariable-regex:
+                          metavariable: $YES
+                          regex: ^next\(\)$
+                  - patterns:
+                      - pattern: |
+                          try { ... } catch { ... $YES; ... }
+                      - metavariable-regex:
+                          metavariable: $YES
+                          regex: ^next\(\)$
+                  - pattern: |
+                      $P.catch(() => $YES)
+                  - pattern: |
+                      $P.catch(($E) => $YES)
+              - metavariable-regex:
+                  metavariable: $YES
+                  regex: ^(true|next\(\))$
+              - focus-metavariable: $YES

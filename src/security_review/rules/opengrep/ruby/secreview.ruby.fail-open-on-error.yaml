@@ -1,0 +1,88 @@
+# Security Review default OpenGrep rule (Apache-2.0), written for this project.
+rules:
+  - id: secreview.ruby.fail-open-on-error
+    message: >-
+      A security check answers yes when it fails: a rescue clause gives true. An error of the
+      database, the policy service or the parser then opens the access (fail open). Deny in the
+      error branch, log the error, and only allow after a check that succeeded.
+    languages: [ruby]
+    severity: WARNING
+    metadata:
+      category: security
+      cwe: "CWE-636: Not Failing Securely ('Failing Open')"
+      owasp: "A10:2025 - Mishandling of Exceptional Conditions"
+      confidence: MEDIUM
+      source: Security Review
+      license: Apache-2.0
+    patterns:
+      - pattern-inside: |
+          def $F(...)
+            ...
+          end
+      - metavariable-regex:
+          metavariable: $F
+          # A security check; is_token_expired and the like fail closed when they return true
+          regex: (?i)^_{0,3}(?!issue|cancel|canon|hash|checkout|\w*(expired|invalid|revoked|blocked|denied|locked|disabled|missing|required|banned|unauthori|unauthenticated|forbidden|unsafe|blacklist|denylist|optional|anonymous|available|unique|exist))((is|has|can|check|ensure|enforce|user_?(is|has|can))_?\w*(auth(?!or(?!i))|permission|access|signature|token|jwt|credential|password|csrf|captcha|webhook|hmac|role|privilege|admin|permitted|allowed|valid|verified|trusted)\w*|(authori[sz]e|authenticate|allow|verify|validate)\w*)[?!]?$
+      - pattern-either:
+          - pattern: |
+              begin
+                ...
+              rescue $T => $E
+                ...
+                $YES
+              end
+          - pattern: |
+              begin
+                ...
+              rescue $T
+                ...
+                $YES
+              end
+          - pattern: |
+              begin
+                ...
+              rescue => $E
+                ...
+                $YES
+              end
+          - pattern: |
+              begin
+                ...
+              rescue
+                ...
+                $YES
+              end
+          - pattern: |
+              def $F(...)
+                ...
+              rescue $T => $E
+                ...
+                $YES
+              end
+          - pattern: |
+              def $F(...)
+                ...
+              rescue $T
+                ...
+                $YES
+              end
+          - pattern: |
+              def $F(...)
+                ...
+              rescue => $E
+                ...
+                $YES
+              end
+          - pattern: |
+              def $F(...)
+                ...
+              rescue
+                ...
+                $YES
+              end
+          - pattern: |
+              $X rescue $YES
+      - metavariable-regex:
+          metavariable: $YES
+          regex: ^(return )?true$
+      - focus-metavariable: $YES

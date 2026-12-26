@@ -1,0 +1,224 @@
+<nav [attr.aria-label]="'common.breadcrumb' | t">
+  <ol class="breadcrumb">
+    <li class="breadcrumb-item">
+      <a routerLink="/projects">{{ 'layout.projects' | t }}</a>
+    </li>
+    <li class="breadcrumb-item">
+      <a [routerLink]="['/projects', project()]">{{ project() }}</a>
+    </li>
+    <li class="breadcrumb-item active" aria-current="page">{{ 'frameworks.title' | t }}</li>
+  </ol>
+</nav>
+
+<div class="d-flex flex-wrap justify-content-between align-items-end gap-2 mb-3">
+  <h1 class="h3 mb-0 text-break">
+    {{ 'frameworks.heading' | t: { project: project() } }}
+    <app-help-link topic="frameworks" />
+  </h1>
+  <div class="d-flex flex-wrap gap-2">
+    <button type="button" class="btn btn-sm btn-primary" (click)="openReport()">
+      <i class="bi bi-file-earmark-pdf" aria-hidden="true"></i>
+      {{ 'auditReport.pdf' | t }}
+    </button>
+    <app-refresh-button [loading]="summary.isLoading()" (refresh)="summary.reload()" />
+  </div>
+</div>
+
+<dialog
+  #reportDialog
+  class="report-dialog shadow"
+  aria-labelledby="report-dialog-title"
+  (close)="reportError.set(null)"
+>
+  <form class="card" (submit)="downloadReport($event)" novalidate>
+    <div class="card-header d-flex align-items-center">
+      <h2 id="report-dialog-title" class="h6 mb-0">{{ 'auditReport.pdf' | t }}</h2>
+      <button
+        type="button"
+        class="btn btn-sm btn-outline-secondary ms-auto"
+        [attr.aria-label]="'common.closeForm' | t"
+        (click)="closeReport()"
+      >
+        <i class="bi bi-x-lg" aria-hidden="true"></i>
+      </button>
+    </div>
+    <div class="card-body">
+      <p class="small text-body-secondary">{{ 'auditReport.formHelp' | t }}</p>
+      <label for="report-recipient" class="form-label small mb-1 fw-semibold">{{
+        'auditReport.recipient' | t
+      }}</label>
+      <input
+        id="report-recipient"
+        type="text"
+        class="form-control form-control-sm mb-3"
+        autocomplete="off"
+        [formField]="reportForm.recipient"
+      />
+      <label for="report-author" class="form-label small mb-1 fw-semibold">{{
+        'auditReport.author' | t
+      }}</label>
+      <input
+        id="report-author"
+        type="text"
+        class="form-control form-control-sm mb-3"
+        autocomplete="off"
+        [formField]="reportForm.author"
+      />
+      <div class="form-check">
+        <input
+          id="report-findings"
+          class="form-check-input"
+          type="checkbox"
+          aria-describedby="report-findings-help"
+          [formField]="reportForm.findings"
+        />
+        <label class="form-check-label" for="report-findings">{{
+          'auditReport.withFindings' | t
+        }}</label>
+      </div>
+      <div id="report-findings-help" class="form-text">
+        {{ 'auditReport.withFindingsHelp' | t }}
+      </div>
+      @if (reportError(); as error) {
+        <div class="alert alert-danger py-2 mt-2 mb-0" role="alert">{{ error | t }}</div>
+      }
+    </div>
+    <div class="card-footer d-flex justify-content-end gap-2">
+      <button type="button" class="btn btn-sm btn-outline-secondary" (click)="closeReport()">
+        {{ 'common.cancel' | t }}
+      </button>
+      <button
+        type="submit"
+        class="btn btn-sm btn-primary"
+        [disabled]="creating() || reportForm().invalid()"
+      >
+        @if (creating()) {
+          <span class="spinner-border spinner-border-sm" aria-hidden="true"></span>
+        } @else {
+          <i class="bi bi-download" aria-hidden="true"></i>
+        }
+        {{ 'auditReport.download' | t }}
+      </button>
+    </div>
+  </form>
+</dialog>
+
+@if (summary.error()) {
+  <div class="alert alert-danger" role="alert">{{ 'frameworks.loadError' | t }}</div>
+} @else if (summary.value(); as data) {
+  <!-- The framework is in the address, to share the page as it is shown -->
+  <nav class="nav nav-tabs mb-3" [attr.aria-label]="'frameworks.choose' | t">
+    @for (item of data.frameworks; track item.id) {
+      <a
+        class="nav-link"
+        [class.active]="item.id === selected()"
+        [attr.aria-current]="item.id === selected() ? 'page' : null"
+        [routerLink]="[]"
+        [queryParams]="{ framework: item.id }"
+      >
+        {{ labels[item.id] | t }}
+      </a>
+    }
+  </nav>
+  <div class="card mb-4">
+    <div class="card-header small d-flex flex-wrap column-gap-4 row-gap-1">
+      <span>
+        {{ 'frameworks.branch' | t }}
+        @if (data.branch) {
+          <code>{{ data.branch }}</code>
+        } @else {
+          <span class="text-warning-emphasis">{{ 'frameworks.anyBranch' | t }}</span>
+        }
+      </span>
+      <span>
+        {{ 'frameworks.lastReview' | t }}
+        {{
+          data.last_codebase_review_at
+            ? (data.last_codebase_review_at | date: 'dd/MM/yyyy')
+            : ('frameworks.never' | t)
+        }}
+      </span>
+      <span>
+        {{ 'frameworks.lastScan' | t }}
+        {{
+          data.last_dependency_scan_at
+            ? (data.last_dependency_scan_at | date: 'dd/MM/yyyy')
+            : ('frameworks.never' | t)
+        }}
+      </span>
+    </div>
+    <div class="table-responsive">
+      <table class="table align-middle mb-0">
+        <thead>
+          <tr>
+            <th scope="col">{{ 'frameworks.colRequirement' | t }}</th>
+            <th scope="col">{{ 'frameworks.colStatus' | t }}</th>
+            <th scope="col">{{ 'frameworks.colFindings' | t }}</th>
+            <th scope="col" class="text-end">{{ 'frameworks.colChecks' | t }}</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (row of rows(); track row.id) {
+            <tr>
+              <th scope="row" class="fw-normal">
+                <code class="me-2">{{ row.id }}</code>{{ row.title | t }}
+              </th>
+              <td class="text-nowrap">
+                <i class="bi" [class]="[row.meta.icon, row.meta.color]" aria-hidden="true"></i>
+                {{ row.label | t }}
+              </td>
+              <td>
+                <div class="d-flex flex-wrap align-items-center gap-2 small">
+                  @if (row.worst_severity) {
+                    <strong>{{ row.open_findings }}</strong>
+                    <app-severity-badge [severity]="row.worst_severity" />
+                  }
+                  @for (cwe of row.top_cwes; track cwe) {
+                    @let hint = 'frameworks.searchCwe' | t: { cwe };
+                    <a
+                      [routerLink]="['/projects', project(), 'findings']"
+                      [queryParams]="{ search: cwe }"
+                      [attr.aria-label]="hint"
+                      [title]="hint"
+                      >{{ cwe }}</a
+                    >
+                  }
+                  @if (row.accepted_findings) {
+                    <span class="text-body-secondary">{{
+                      'frameworks.accepted' | t: { count: row.accepted_findings }
+                    }}</span>
+                  }
+                </div>
+              </td>
+              <td class="text-end">
+                @if (row.checks_total) {
+                  {{ row.checks_done }} / {{ row.checks_total }}
+                } @else {
+                  <span class="text-body-secondary">–</span>
+                }
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+    @if (framework(); as current) {
+      <div class="card-footer small text-body-secondary">
+        @if (current.unclassified_findings) {
+          <p class="mb-1">
+            {{ 'frameworks.unclassified' | t: { count: current.unclassified_findings } }}
+          </p>
+        }
+        {{ 'frameworks.disclaimer' | t }}
+        <a [href]="current.url" target="_blank" rel="noopener noreferrer"
+          >{{ 'frameworks.source' | t }} <i class="bi bi-box-arrow-up-right" aria-hidden="true"></i
+        ></a>
+      </div>
+    }
+  </div>
+} @else {
+  <div class="text-center py-5">
+    <span class="spinner-border text-secondary" aria-hidden="true"></span>
+    <span class="visually-hidden">{{ 'common.loading' | t }}</span>
+  </div>
+}

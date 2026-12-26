@@ -3,6 +3,8 @@
   class="btn btn-sm btn-outline-secondary"
   [disabled]="loading()"
   [attr.aria-busy]="loading()"
+  [attr.aria-label]="label() ? null : ('common.refresh' | t)"
+  [attr.title]="label() ? null : ('common.refresh' | t)"
   (click)="onClick()"
 >
   <i
@@ -11,5 +13,5 @@
     aria-hidden="true"
     (animationiteration)="onTurnEnd()"
   ></i>
-  {{ label() ?? ('common.refresh' | t) }}
+  {{ label() }}
 </button>

@@ -11,7 +11,7 @@ from fastapi.responses import PlainTextResponse, Response
 from pydantic import StringConstraints
 
 from ..auth import access_control
-from ..reports import codebase_review, services, trends
+from ..reports import codebase_review, frameworks, services, trends
 from ..reports.sarif import build_sarif
 from ..reports.services.diff_gate import get_latest_diff_aware_evaluation
 from ..storage import projects as project_store
@@ -58,6 +58,7 @@ from .schemas import (
     FindingSeverityUpdate,
     FindingStatusUpdate,
     FindingViewCounts,
+    GateFindings,
     GateResult,
     Granularity,
     Identity,
@@ -70,6 +71,8 @@ from .schemas import (
     ProjectDeleted,
     ProjectFinding,
     ProjectFindingPage,
+    ProjectFrameworks,
+    ProjectFrameworksReport,
     ProjectPosture,
     ProjectRename,
     ProjectRenamed,
@@ -180,6 +183,20 @@ async def project_gate(
     break. A project outside the scope of the caller is not found (404)."""
     cleaned = scoped_project(identity, project)
     return await run_in_threadpool(services.evaluate_gate, cleaned)
+
+
+@router.get("/projects/{project}/gate/findings")
+async def project_gate_findings(
+    project: Annotated[ProjectName, Path()],
+    identity: CurrentIdentity,
+    limit: Annotated[int, Query(ge=1)] = 100,
+) -> GateFindings:
+    """The findings that block the security gate of a project the caller reads (see
+    ``/gate``), the worst first; none when it passes. limit is capped by
+    SECREVIEW_MAX_LIST_LIMIT. A project outside the scope of the caller is not found (404)."""
+    cleaned = scoped_project(identity, project)
+    page = await run_in_threadpool(services.gate_findings, cleaned, limit)
+    return GateFindings.model_validate(page)
 
 
 @router.post("/projects", status_code=status.HTTP_201_CREATED)
@@ -312,6 +329,38 @@ async def project_codebase_review(
     except services.NotFoundError as exc:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Not found") from exc
     return CodebaseReviewState.model_validate(state)
+
+
+@router.get("/projects/{project}/frameworks")
+async def project_frameworks(
+    project: Annotated[ProjectName, Path()], identity: CurrentIdentity
+) -> ProjectFrameworks:
+    """A project the caller reads against the security frameworks (OWASP Top 10, Cyber
+    Resilience Act), on its default branch: open findings and checks done per requirement. A
+    guide for the reviews, not a proof of conformity. A project outside the scope of the caller
+    is not found (404)."""
+    cleaned = scoped_project(identity, project)
+    try:
+        summary = await run_in_threadpool(frameworks.project_frameworks, cleaned)
+    except services.NotFoundError as exc:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Not found") from exc
+    return ProjectFrameworks.model_validate(summary)
+
+
+@router.get("/projects/{project}/frameworks/report")
+async def project_frameworks_report(
+    project: Annotated[ProjectName, Path()], identity: CurrentIdentity
+) -> ProjectFrameworksReport:
+    """The summary by framework of a project the caller reads, with what the PDF report of the
+    web interface lists: the open and accepted findings (title, severity, CWE and dates; neither
+    code, location, reason nor person) and the checklist items of the latest full codebase
+    review. A project outside the scope of the caller is not found (404)."""
+    cleaned = scoped_project(identity, project)
+    try:
+        report = await run_in_threadpool(frameworks.project_frameworks, cleaned, details=True)
+    except services.NotFoundError as exc:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Not found") from exc
+    return ProjectFrameworksReport.model_validate(report)
 
 
 @router.put("/projects/{project}/codebase-review")

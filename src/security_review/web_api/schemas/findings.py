@@ -7,6 +7,7 @@ from pydantic import BaseModel, Field
 
 from ...reports import services
 from ...reports.codebase_review import MAX_INTERVAL_DAYS
+from ...reports.frameworks import RequirementStatus
 from ...storage.models import (
     MAX_BRANCH_CHARS,
     MAX_COMMENT_CHARS,
@@ -15,6 +16,7 @@ from ...storage.models import (
     FindingStatus,
     ReviewType,
     Severity,
+    StoredChecklistResult,
 )
 from ...storage.project_names import ProjectName
 from .common import Granularity
@@ -88,6 +90,75 @@ class CodebaseReviewState(BaseModel):
     due: bool
     # "requested" and/or "interval"
     reasons: list[Literal["requested", "interval"]]
+
+
+class FrameworkRequirement(BaseModel):
+    """What the reviews of a project say about one requirement of a framework."""
+
+    # Id in the framework ("A01", "a"...): the web interface holds its title
+    id: str
+    status: RequirementStatus
+    # Open risks (info findings left out) and accepted risks still in force
+    open_findings: int
+    worst_severity: Severity | None
+    accepted_findings: int
+    # Most frequent CWEs of the open findings
+    top_cwes: list[str]
+    # Checks linked to the requirement: items of the latest codebase review, dependency scan
+    checks_done: int
+    checks_total: int
+
+
+class FrameworkSummary(BaseModel):
+    """A project against one security framework."""
+
+    id: str
+    url: str
+    # Open findings that lead to no requirement of the framework
+    unclassified_findings: int
+    requirements: list[FrameworkRequirement]
+
+
+class ProjectFrameworks(BaseModel):
+    """A project against the security frameworks (GET /projects/{project}/frameworks)."""
+
+    project: str
+    # Default branch the summary is about (None: unknown, every branch counts)
+    branch: str | None
+    last_codebase_review_at: str | None
+    last_dependency_scan_at: str | None
+    frameworks: list[FrameworkSummary]
+
+
+class FrameworkReportFinding(BaseModel):
+    """A finding listed in the report given to an auditor: neither code, location, reason of a
+    decision nor person."""
+
+    id: int
+    title: str
+    severity: Severity
+    cwe: str | None
+    dependency: bool
+    status: FindingStatus
+    first_seen_at: str
+    # End of the acceptance (None: open, or accepted without an end)
+    accepted_until: str | None
+    # Ids of the requirements it breaks, by framework
+    requirements: dict[str, list[str]]
+
+
+class ProjectFrameworksReport(ProjectFrameworks):
+    """The summary with what the report given to an auditor lists
+    (GET /projects/{project}/frameworks/report)."""
+
+    generated_at: str
+    last_codebase_review_commit: str | None
+    open_findings_by_severity: dict[str, int]
+    accepted_findings_total: int
+    # Open findings, then the accepted risks, the worst first (bounded: see the totals)
+    findings: list[FrameworkReportFinding]
+    # Checklist items of the latest codebase review
+    checks: list[StoredChecklistResult]
 
 
 class CodebaseReviewUpdate(BaseModel):
@@ -220,6 +291,15 @@ class ProjectFindingPage(BaseModel):
     project: str | None
     total: int
     dimension_totals: DimensionTotals = Field(default_factory=DimensionTotals)
+    findings: list[ProjectFinding]
+
+
+class GateFindings(BaseModel):
+    """The findings that block the gate of a project, the worst first (``total`` counts every
+    one of them)."""
+
+    project: str
+    total: int
     findings: list[ProjectFinding]
 
 

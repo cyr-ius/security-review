@@ -65,6 +65,7 @@ modification concurrente qui en créerait une seconde est refusée (`422`) et pe
 | `PUT /api/v1/projects/{project}/policy/override` | Surcharge les règles de la politique pour ce projet seul : corps `{"rules": {...}}` (mêmes règles qu'une politique) ; `422` quand aucune politique ne s'applique au projet |
 | `DELETE /api/v1/projects/{project}/policy/override` | Revient aux règles de la politique |
 | `GET /api/v1/projects/{project}/gate` | Gate d'un projet, pour tout lecteur du projet : la réponse de la [gate du pipeline](../review/gate.md#reponse-de-la-gate) sans `fail_on` (`passed`, `policy`, `violations`...) |
+| `GET /api/v1/projects/{project}/gate/findings` | Findings qui bloquent cette gate, les plus graves d'abord (`limit`, plafonné par `SECREVIEW_MAX_LIST_LIMIT` ; `total` les compte tous) |
 
 La surcharge et sa suppression demandent `policies.manage` et une session web, comme
 l'affectation. La gate répond alors `"policy": {"id", "name", "overridden": true}`. Une surcharge

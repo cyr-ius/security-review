@@ -81,20 +81,42 @@
         </p>
       </div>
     }
-    <div class="card-footer small text-body-secondary mt-auto">
-      @if (current.policy; as policy) {
-        {{ 'projects.gatePolicy' | t: { policy: policy.name } }}
-      } @else {
-        {{
-          'projects.gateThreshold'
-            | t: { severity: (severityMeta[current.fail_on ?? 'high'].label | t) }
-        }}
-      }
-    </div>
   } @else {
     <div class="card-body text-center">
       <span class="spinner-border spinner-border-sm text-secondary" aria-hidden="true"></span>
       <span class="visually-hidden">{{ 'common.loading' | t }}</span>
     </div>
   }
+  @if (exportError()) {
+    <div class="card-body py-2">
+      <div class="alert alert-warning py-2 mb-0" role="alert">
+        {{ 'project.exportFailed' | t }}
+      </div>
+    </div>
+  }
+  <!-- Outside the gate: the export stays when the gate cannot be loaded -->
+  <div class="card-footer d-flex align-items-center gap-2 small text-body-secondary mt-auto">
+    @if (gate.hasValue() && gate.value(); as current) {
+      <span class="text-break">
+        @if (current.policy; as policy) {
+          {{ 'projects.gatePolicy' | t: { policy: policy.name } }}
+        } @else {
+          {{
+            'projects.gateThreshold'
+              | t: { severity: (severityMeta[current.fail_on ?? 'high'].label | t) }
+          }}
+        }
+      </span>
+    }
+    <button
+      type="button"
+      class="btn btn-sm btn-outline-secondary ms-auto"
+      [attr.aria-label]="'project.exportSarif' | t"
+      [title]="'project.exportSarif' | t"
+      [disabled]="exporting()"
+      (click)="exportSarif()"
+    >
+      <i class="bi bi-download" aria-hidden="true"></i>
+    </button>
+  </div>
 </div>

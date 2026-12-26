@@ -2497,6 +2497,13 @@ what_to_look_for = "Sensitive actions of the application (sign-in failures, chan
 cwe = "CWE-778"
 
 [[checklist]]
+domain = "*"
+id = "GEN-06"
+title = "Exceptional conditions"
+what_to_look_for = "Errors and unexpected situations that leave the application in an unsafe state: an operation in several steps (payment, transfer, change of rights) interrupted halfway without rollback or compensation; transactions, locks, connections or files not released on the error path; exceptions that nobody handles and that stop a worker or a server on a single malformed request; errors swallowed or caught too broadly, so that the code goes on with a null, partial or stale value; return values and error codes ignored; missing, extra or out-of-range parameters and unknown enumeration values without a safe default branch. Handle the error where it occurs, roll back, release in finally / defer / using, keep a global handler as a last resort, and log the failure. For a security check that lets the operation through, use GEN-03."
+cwe = "CWE-755"
+
+[[checklist]]
 domain = "python"
 id = "PY-01"
 title = "Injection (SQL / command / template)"

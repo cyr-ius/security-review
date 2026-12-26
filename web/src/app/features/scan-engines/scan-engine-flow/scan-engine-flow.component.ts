@@ -38,9 +38,13 @@ const CONTROLLER_ROW_GAP = CONTROLLER.r * 2 + 52;
 /**
  * The engines: in columns right of the Controller server, PER_COLUMN at most, each entered from
  * the left; an odd column moves down by half a row, so that its links pass between the circles
- * of the column before.
+ * of the column before (see enginePath).
  */
-const ENGINE = { r: SOURCE.r, x0: 470, dx: 145, rowGap: SOURCE.r * 2 + 52, perColumn: 4 };
+const ENGINE = { r: SOURCE.r, x0: 470, dx: 145, rowGap: SOURCE.r * 2 + 60, perColumn: 4 };
+/** From the centre of an engine down to the free lane between its labels and the next circle. */
+const ENGINE_LANE = ENGINE.r + 50;
+/** Half of the width of the labels under an engine. */
+const ENGINE_LABEL_HALF = 65;
 const MIN_WIDTH = 620;
 /** Gap between two arcs of a ring. */
 const ARC_GAP = 3;
@@ -266,6 +270,35 @@ function controllerEdge(target: Point, center: Point & { r: number } = CONTROLLE
 }
 
 const f = (value: number) => value.toFixed(1);
+
+/**
+ * Link from a Controller server to the engine at ``x``, ``y`` of ``column``: it crosses each
+ * column before in a free lane, just above a circle and under the labels of the engine above it.
+ */
+function enginePath(controller: ControllerNode, column: number, x: number, y: number): string {
+  // Each lane as its two ends, then the left edge of the engine
+  const points: Point[] = [];
+  for (let before = column; before > 0; before--) {
+    const laneX = x - before * ENGINE.dx;
+    // A column staggered from this one has a lane next to y; the others, half a row higher
+    const staggered = before % 2 === 1;
+    const laneY = y + ENGINE_LANE - (staggered ? ENGINE.rowGap / 2 : ENGINE.rowGap);
+    const half = staggered ? ENGINE_LABEL_HALF : ENGINE.r;
+    points.push({ x: laneX - half, y: laneY }, { x: laneX + half, y: laneY });
+  }
+  points.push({ x: x - ENGINE.r, y });
+
+  const [first, ...rest] = points;
+  const start = controllerEdge(first, controller);
+  let path = `M${f(start.x)},${f(start.y)} C${f(start.x + 60)},${f(start.y)} ${f(first.x - 70)},${f(first.y)} ${f(first.x)},${f(first.y)}`;
+  let from = first;
+  for (const to of rest) {
+    const middle = f((from.x + to.x) / 2);
+    path += ` C${middle},${f(from.y)} ${middle},${f(to.y)} ${f(to.x)},${f(to.y)}`;
+    from = to;
+  }
+  return path;
+}
 
 /** Name of an engine cut to fit under its circle. */
 function shortName(name: string): string {
@@ -625,10 +658,6 @@ export class ScanEngineFlowComponent {
       const x = ENGINE.x0 + this.offset() + column * ENGINE.dx;
       const y =
         firstY + (index % ENGINE.perColumn) * ENGINE.rowGap + (column % 2 ? ENGINE.rowGap / 2 : 0);
-      // Enter the engine from the left, from the closest Controller server
-      const end: Point = { x: x - ENGINE.r, y };
-      const start = controllerEdge(end, this.closestController(y));
-      const pull = { x: end.x - 70, y: end.y };
       const used = usedSlots(engine);
       const capacity = engine.codebase_slots + engine.fragment_slots;
       const busyCodebase = engine.processing_codebase_scans > 0;
@@ -642,7 +671,7 @@ export class ScanEngineFlowComponent {
         arcs: ringArcs(this.engineRing, used.codebase, used.fragment, capacity),
         used: used.codebase + used.fragment,
         capacity,
-        path: `M${f(start.x)},${f(start.y)} C${f(start.x + 60)},${f(start.y)} ${f(pull.x)},${f(pull.y)} ${f(end.x)},${f(end.y)}`,
+        path: enginePath(this.closestController(y), column, x, y),
         busyCodebase,
         busyFragment,
         idle:

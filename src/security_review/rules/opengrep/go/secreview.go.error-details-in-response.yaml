@@ -1,0 +1,53 @@
+# Security Review default OpenGrep rule (Apache-2.0), written for this project.
+rules:
+  - id: secreview.go.error-details-in-response
+    message: >-
+      The details of an unexpected error are sent to the client (err.Error() with a status 500,
+      or debug.Stack()): they reveal SQL, paths, hosts or library versions. Log the error on the
+      server and return a generic message, such as http.StatusText(500).
+    languages: [go]
+    severity: WARNING
+    metadata:
+      category: security
+      cwe: "CWE-209: Generation of Error Message Containing Sensitive Information"
+      owasp: "A10:2025 - Mishandling of Exceptional Conditions"
+      confidence: MEDIUM
+      source: Security Review
+      license: Apache-2.0
+    patterns:
+      - pattern-either:
+          - pattern: |
+              http.Error($W, <... $ERR.Error() ...>, http.StatusInternalServerError)
+          - pattern: |
+              http.Error($W, <... $ERR.Error() ...>, 500)
+          - pattern: |
+              http.Error($W, <... debug.Stack() ...>, ...)
+          - patterns:
+              - pattern: |
+                  $C.$SEND(http.StatusInternalServerError, <... $ERR.Error() ...>)
+              - metavariable-regex:
+                  metavariable: $SEND
+                  regex: ^(JSON|String|IndentedJSON|AbortWithStatusJSON|XML)$
+          - patterns:
+              - pattern: |
+                  $C.$SEND(500, <... $ERR.Error() ...>)
+              - metavariable-regex:
+                  metavariable: $SEND
+                  regex: ^(JSON|String|IndentedJSON|AbortWithStatusJSON|XML)$
+          - patterns:
+              - pattern-either:
+                  - pattern-inside: |
+                      func $F(..., $W http.ResponseWriter, ...) { ... }
+                  - pattern-inside: |
+                      func ($O $S) $F(..., $W http.ResponseWriter, ...) { ... }
+              - pattern-either:
+                  - pattern: |
+                      $W.Write([]byte($ERR.Error()))
+                  - pattern: |
+                      fmt.$P($W, ..., $ERR.Error(), ...)
+                  - patterns:
+                      - pattern: |
+                          fmt.$P($W, ..., $ERR, ...)
+                      - metavariable-regex:
+                          metavariable: $ERR
+                          regex: (?i)^\w*err$

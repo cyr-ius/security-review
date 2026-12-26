@@ -2,7 +2,7 @@ import { Component, input, linkedSignal, output } from '@angular/core';
 import { TranslatePipe } from '../../../core/i18n/translate.pipe';
 
 /**
- * Outline button that reloads a page. Its icon turns while `loading` is true and always ends
+ * Outline button that reloads a page, an icon without text. The icon turns while `loading` is true and always ends
  * on a full turn, so that a fast reload still shows a smooth rotation instead of a jolt. The
  * rotation is only slowed down when the system asks for reduced motion.
  */
@@ -15,7 +15,7 @@ import { TranslatePipe } from '../../../core/i18n/translate.pipe';
 export class RefreshButtonComponent {
   /** True while the data shown by the page is being fetched. */
   readonly loading = input(false);
-  /** Text of the button (default: the translation of "Refresh"). */
+  /** Text next to the icon (default: the icon alone, named "Refresh" in its tooltip). */
   readonly label = input<string>();
   readonly refresh = output<void>();
 

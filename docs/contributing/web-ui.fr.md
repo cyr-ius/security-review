@@ -112,6 +112,10 @@ export const tokens = defineMessages({
   que chaque sujet atteint un titre de `docs/` dans les deux langues : renommer un titre le fait
   échouer tant que l'ancre n'est pas corrigée.
 
+- Le texte du rapport PDF sur les référentiels de sécurité est le seul catalogue absent de
+  `messages/index.ts` (`framework-report-document.ts`) : comme `pdfmake`, il est chargé à la demande, pour
+  que le premier chargement tienne dans le budget de `angular.json`.
+
 Les clés sont typées : une clé inconnue, ou absente d'une des trois langues, fait échouer
 `npm run build`.
 

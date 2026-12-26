@@ -38,7 +38,7 @@ from .core import (
     _new_code_filter,
     _status_is,
 )
-from .findings import list_project_findings, project_posture
+from .findings import _project_finding, list_project_findings, project_posture
 from .scope import check_project_scope
 
 
@@ -504,6 +504,37 @@ def evaluate_gate(
         "open_findings_by_severity": policies.severity_counts(items),
         "expiring_soon": expiring_soon,
         "expiry_warning_days": DISMISSAL_EXPIRY_WARNING.days,
+    }
+
+
+def gate_findings(project: str, limit: int = 100) -> dict:
+    """The findings that block the gate of a project, as evaluate_gate judges it without
+    ``fail_on``: the worst first, then the oldest. ``total`` counts every one of them and
+    ``limit`` is capped by SECREVIEW_MAX_LIST_LIMIT."""
+    project = normalize_project(project)
+    limit = max(1, min(limit, get_settings().max_list_limit))
+    with session_scope() as session:
+        applied = policies.applied_policy(session, project)
+        rules = applied[1] if applied is not None else None
+        rows = session.exec(
+            _open_items().where(SecurityReport.project == project, _current())
+        ).all()
+        items = [_policy_item(row) for row in rows]
+        _, blocking = policies.evaluate(rules, items, policies.gate_fail_on(rules, None))
+        worst = sorted(
+            (item for item in items if item.key in blocking),
+            key=lambda item: (-SEVERITY_RANK[item.severity], item.key),
+        )[:limit]
+        found = session.exec(
+            select(Finding, SecurityReport)
+            .join(SecurityReport, col(SecurityReport.id) == col(Finding.report_id))
+            .where(col(Finding.id).in_([item.key for item in worst]))
+        ).all()
+        by_id = {finding.id: _project_finding(finding, report) for finding, report in found}
+    return {
+        "project": project,
+        "total": len(blocking),
+        "findings": [by_id[item.key] for item in worst if item.key in by_id],
     }
 
 

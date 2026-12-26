@@ -77,7 +77,7 @@ The documentation follows the order of a set-up. **Getting started**, **Security
     runs a **static analysis (SAST)** that follows the data flow within a file, across its
     functions, and, in a codebase scan, from one file to another
     ([cross-file analysis](review/analysis/opengrep.md#cross-file-analysis), enabled by default):
-    276 rules, 165 of them taint rules, on Java, Kotlin, Python, JavaScript/TypeScript, C#, Go,
+    297 rules, 165 of them taint rules, on Java, Kotlin, Python, JavaScript/TypeScript, C#, Go,
     Rust, PHP and Ruby, [measured on the OWASP Benchmark](reference/detection-benchmark.md).
     Without it, the pattern scan only produces **leads**, with false positives. The analysis does
     not build a full semantic model of the program (complete call graph, dependency injection,

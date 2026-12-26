@@ -48,10 +48,13 @@ import {
   ProjectFinding,
   ProjectFindingPage,
   ProjectFindingQuery,
+  ProjectFrameworks,
+  ProjectFrameworksReport,
   PendingProject,
   PolicyRules,
   ProjectPolicy,
   FallbackFixSeverity,
+  GateFindings,
   GateResult,
   SecurityPolicy,
   SecurityPolicyWrite,
@@ -421,6 +424,20 @@ export class ApiService {
     return this.http.put<ProjectAutojoin>(
       `${API_URL}/projects/${encodeURIComponent(project)}/autojoin`,
       { blocked },
+    );
+  }
+
+  /** GET /api/v1/projects/{project}/frameworks: the project against the security frameworks. */
+  projectFrameworks(project: string): Observable<ProjectFrameworks> {
+    return this.http.get<ProjectFrameworks>(
+      `${API_URL}/projects/${encodeURIComponent(project)}/frameworks`,
+    );
+  }
+
+  /** GET /api/v1/projects/{project}/frameworks/report: the content of the PDF report. */
+  projectFrameworksReport(project: string): Observable<ProjectFrameworksReport> {
+    return this.http.get<ProjectFrameworksReport>(
+      `${API_URL}/projects/${encodeURIComponent(project)}/frameworks/report`,
     );
   }
 
@@ -959,6 +976,14 @@ export class ApiService {
   /** The security gate of a project, as the pipeline gets it without fail_on. */
   projectGate(project: string): Observable<GateResult> {
     return this.http.get<GateResult>(`${API_URL}/projects/${encodeURIComponent(project)}/gate`);
+  }
+
+  /** The findings that block the gate of a project, the worst first. */
+  gateFindings(project: string, limit: number): Observable<GateFindings> {
+    return this.http.get<GateFindings>(
+      `${API_URL}/projects/${encodeURIComponent(project)}/gate/findings`,
+      { params: { limit } },
+    );
   }
 
   /** The policy that applies to a project. */

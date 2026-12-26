@@ -886,6 +886,62 @@ export interface CodebaseReviewState {
   reasons: ('requested' | 'interval')[];
 }
 
+/** Security frameworks of the summary of a project. */
+export type FrameworkId = 'owasp-top10-2025' | 'cra-annex-1';
+
+/** What the reviews of a project say about one requirement of a framework. */
+export type RequirementStatus = 'findings' | 'reviewed' | 'partial' | 'not_assessed' | 'manual';
+
+/** One requirement of a framework: the findings that break it and the checks linked to it. */
+export interface FrameworkRequirement {
+  id: string;
+  status: RequirementStatus;
+  open_findings: number;
+  worst_severity: Severity | null;
+  accepted_findings: number;
+  top_cwes: string[];
+  checks_done: number;
+  checks_total: number;
+}
+
+/** GET /api/v1/projects/{project}/frameworks: a project against the security frameworks. */
+export interface ProjectFrameworks {
+  project: string;
+  /** Default branch the summary is about (null: unknown, every branch counts). */
+  branch: string | null;
+  last_codebase_review_at: string | null;
+  last_dependency_scan_at: string | null;
+  frameworks: {
+    id: FrameworkId;
+    url: string;
+    unclassified_findings: number;
+    requirements: FrameworkRequirement[];
+  }[];
+}
+
+/** GET /api/v1/projects/{project}/frameworks/report: the summary with what the PDF report lists. */
+export interface ProjectFrameworksReport extends ProjectFrameworks {
+  generated_at: string;
+  last_codebase_review_commit: string | null;
+  open_findings_by_severity: Partial<Record<Severity, number>>;
+  accepted_findings_total: number;
+  /** Open findings, then the accepted risks, the worst first (bounded: see the totals). */
+  findings: {
+    id: number;
+    title: string;
+    severity: Severity;
+    cwe: string | null;
+    dependency: boolean;
+    status: FindingStatus;
+    first_seen_at: string;
+    accepted_until: string | null;
+    /** Ids of the requirements it breaks, by framework. */
+    requirements: Partial<Record<FrameworkId, string[]>>;
+  }[];
+  /** Checklist items of the latest codebase review. */
+  checks: ChecklistResult[];
+}
+
 /** PUT /api/v1/projects/{project}/autojoin: whether the autojoin of a project is blocked. */
 export interface ProjectAutojoin {
   project: string;
@@ -1860,6 +1916,13 @@ export interface GateResult {
   open_findings_by_severity: SeverityCounts;
   expiring_soon: number;
   expiry_warning_days: number;
+}
+
+/** GET /api/v1/projects/{project}/gate/findings: the findings that block the gate, worst first. */
+export interface GateFindings {
+  project: string;
+  total: number;
+  findings: ProjectFinding[];
 }
 
 /** GET /api/v1/projects/{project}/policy (assigned false: the default policy, or none). */

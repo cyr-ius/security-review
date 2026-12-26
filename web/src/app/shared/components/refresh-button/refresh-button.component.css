@@ -1,3 +1,8 @@
+/* The button fills the height of its row: a counter makes some of its neighbors taller */
+:host {
+  display: inline-flex;
+}
+
 /*
  * The icon box is reduced to the glyph (a flex box has no line box of its own, and takes the
  * baseline of the glyph), with the offset of Bootstrap Icons moved from ::before to the box, so

@@ -19,6 +19,7 @@ from .exports import (  # noqa: F401
     collect_sarif_items,
     evaluate_gate,
     find_agent_review,
+    gate_findings,
     gate_states,
     render_findings_markdown,
     render_report_markdown,

@@ -1940,6 +1940,26 @@ def test_a_triager_asks_the_agent_for_a_codebase_review_of_a_project(secured, re
     assert secured.put(branch_url, json=unsafe, headers=headers).status_code == 422
 
 
+def test_the_frameworks_of_a_project_are_read_by_its_readers_only(secured, reports):
+    make_user("rita", USER_PASSWORD, "reader", ["shop-api"])
+    make_user("bill", USER_PASSWORD, "reader", ["billing"])
+    url = "/api/v1/projects/shop-api/frameworks"
+
+    response = secured.get(url, headers=session_headers(secured, "rita"))
+
+    assert response.status_code == 200, response.text
+    assert [item["id"] for item in response.json()["frameworks"]] == [
+        "owasp-top10-2025",
+        "cra-annex-1",
+    ]
+    assert secured.get(url, headers=session_headers(secured, "bill")).status_code == 404
+
+    report = secured.get(f"{url}/report", headers=session_headers(secured, "rita"))
+    assert report.status_code == 200, report.text
+    for private in (f"{url}/report", "/api/v1/projects/shop-api/gate/findings"):
+        assert secured.get(private, headers=session_headers(secured, "bill")).status_code == 404
+
+
 def test_reader_of_several_projects_in_the_web_interface(secured, reports):
     shop_report_id, billing_report_id = reports
     services.save_report("crm", "Hidden review", [])
@@ -4374,6 +4394,8 @@ def test_security_policies_are_managed_by_web_users_and_judge_the_ci_scans(
 
     # Without a policy, the high finding of shop-api blocks its gate (the high threshold)
     assert gates() == {"shop-api": (False, None), "billing": (True, None)}
+    blocking = accounts.get("/api/v1/projects/shop-api/gate/findings", headers=reader).json()
+    assert (blocking["total"], [f["severity"] for f in blocking["findings"]]) == (1, ["high"])
 
     url = "/api/v1/projects/shop-api/policy"
     assert accounts.put(url, json={"policy_id": policy_id}, headers=reader).status_code == 403

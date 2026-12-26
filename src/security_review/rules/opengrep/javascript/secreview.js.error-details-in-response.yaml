@@ -1,0 +1,73 @@
+# Security Review default OpenGrep rule (Apache-2.0), written for this project.
+rules:
+  - id: secreview.js.error-details-in-response
+    message: >-
+      The details of an unexpected error are sent to the client (the stack, or the message of a
+      caught error with a status 500 or none): they reveal SQL, paths, hosts or library
+      versions. Log the error on the server and return a generic message, with an identifier to
+      find the log entry.
+    languages: [javascript, typescript]
+    severity: WARNING
+    metadata:
+      category: security
+      cwe: "CWE-209: Generation of Error Message Containing Sensitive Information"
+      owasp: "A10:2025 - Mishandling of Exceptional Conditions"
+      confidence: MEDIUM
+      source: Security Review
+      license: Apache-2.0
+    patterns:
+      - pattern-either:
+          - pattern-inside: |
+              try { ... } catch ($E) { ... }
+          - pattern-inside: |
+              function $F($E, $REQ, $RESP, $NEXT) { ... }
+          - pattern-inside: |
+              ($E, $REQ, $RESP, $NEXT) => { ... }
+      - pattern-either:
+          - patterns:
+              - pattern-either:
+                  - pattern: |
+                      $RES.$SEND(<... $E.stack ...>)
+                  - pattern: |
+                      $RES.status(...).$SEND(<... $E.stack ...>)
+              - metavariable-regex:
+                  metavariable: $SEND
+                  regex: ^(send|json|end|write|jsonp)$
+          - patterns:
+              - pattern-either:
+                  - pattern: |
+                      $RES.$SEND(<... $E.message ...>)
+                  - pattern: |
+                      $RES.$SEND(<... $E.toString() ...>)
+                  - pattern: |
+                      $RES.$SEND(<... String($E) ...>)
+                  - pattern: |
+                      $RES.status(500).$SEND(<... $E.message ...>)
+                  - pattern: |
+                      $RES.status(500).$SEND(<... $E.toString() ...>)
+                  - pattern: |
+                      $RES.status(500).$SEND(<... String($E) ...>)
+                  - pattern: |
+                      $RES.$SEND($E)
+                  - pattern: |
+                      $RES.$SEND({..., $K: $E, ...})
+                  - pattern: |
+                      $RES.status(500).$SEND($E)
+                  - pattern: |
+                      $RES.status(500).$SEND({..., $K: $E, ...})
+              - metavariable-regex:
+                  metavariable: $SEND
+                  regex: ^(send|json|end|jsonp)$
+          - patterns:
+              - pattern-either:
+                  - pattern: |
+                      $RES.json(<... $E.stack ...>, {..., status: 500, ...})
+                  - pattern: |
+                      $RES.json(<... $E.message ...>, {..., status: 500, ...})
+                  - pattern: |
+                      $RES.json(<... $E.toString() ...>, {..., status: 500, ...})
+                  - pattern: |
+                      $RES.json(<... String($E) ...>, {..., status: 500, ...})
+      - metavariable-regex:
+          metavariable: $RES
+          regex: ^(res|response|resp|reply|NextResponse|Response)$

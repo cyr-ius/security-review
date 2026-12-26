@@ -199,6 +199,27 @@ curl -X PUT -H "Authorization: Bearer $SESSION" -H "Content-Type: application/js
   -d '{"branch": "main"}'
 ```
 
+### Security frameworks of a project
+
+`GET /api/v1/projects/{project}/frameworks` gives the [summary by
+framework](../usage/projects.md#security-frameworks) of a project the caller reads: `branch` (the default
+branch, `null` when unknown), `last_codebase_review_at`, `last_dependency_scan_at` and `frameworks`
+(`owasp-top10-2025`, `cra-annex-1`), each with its `unclassified_findings` and its `requirements`: `id`,
+`status` (`findings`, `reviewed`, `partial`, `not_assessed`, `manual`), `open_findings`,
+`worst_severity`, `accepted_findings`, `top_cwes`, `checks_done` and `checks_total`. A project outside
+the scope of the caller gives `404`.
+
+```bash
+curl -H "Authorization: Bearer $TOKEN" \
+  https://secreview.example.com/api/v1/projects/mobile-app/frameworks
+```
+
+`GET /api/v1/projects/{project}/frameworks/report` adds the content of the [PDF
+report](../usage/projects.md#pdf-report-for-an-external-auditor): `generated_at`,
+`last_codebase_review_commit`, `open_findings_by_severity`, `accepted_findings_total`, `findings` (open,
+then accepted, at most 500; neither code, location, reason nor person) and `checks`, the checklist
+items of the latest full review.
+
 ### Renaming a project
 
 `POST /api/v1/projects/{project}/rename` renames a project (`projects.delete`), from a session of

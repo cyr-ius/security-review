@@ -12,12 +12,11 @@ import {
 } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { Router, RouterLink } from '@angular/router';
-import { firstValueFrom } from 'rxjs';
 import { DIRECTION_META, SEVERITY_META, STATUS_META } from '../../../core/constants/labels';
 import { MessageKey } from '../../../core/i18n/messages';
 import { TranslatePipe } from '../../../core/i18n/translate.pipe';
 import { ProjectFinding, SEVERITIES, Severity, Trend } from '../../../core/models/api.models';
-import { ApiService, saveBlob } from '../../../core/services/api.service';
+import { ApiService } from '../../../core/services/api.service';
 import { AuthService } from '../../../core/services/auth.service';
 import { ProjectCodebaseReviewComponent } from '../project-codebase-review/project-codebase-review.component';
 import { ProjectGateComponent } from '../project-gate/project-gate.component';
@@ -51,13 +50,13 @@ interface OpenCwes {
   total: number;
 }
 
-/** A row of the open findings: a finding (member of an unfolded package or not) or a package. */
-type OpenRow =
+/** A row of the blocking findings: a finding (member of an unfolded package or not) or a package. */
+type BlockingRow =
   | { kind: 'finding'; key: string; finding: ProjectFinding; member: boolean }
   | { kind: 'package'; key: string; group: PackageGroup<ProjectFinding>; expanded: boolean };
 
-/** Open findings listed on the page (the full list is at /projects/:project/findings). */
-const TOP_OPEN_FINDINGS = 20;
+/** Blocking findings listed on the page (every open one is at /projects/:project/findings). */
+const TOP_BLOCKING_FINDINGS = 20;
 
 /**
  * One project: open findings, trend and the worst open findings. A finding whose status an agent
@@ -106,8 +105,6 @@ export class ProjectDetailComponent {
   readonly statusMeta = STATUS_META;
   readonly windows = WINDOWS;
   readonly window = signal<TrendWindow>(WINDOWS[1]);
-  readonly exporting = signal(false);
-  readonly exportError = signal(false);
 
   readonly trend = rxResource({
     params: () => ({ project: this.project(), window: this.window() }),
@@ -138,28 +135,49 @@ export class ProjectDetailComponent {
     },
   });
 
-  /** Worst open findings of the project, across all its reports. */
+  /** Open risks of the project, only counted: the button of the header shows their number. */
   readonly openFindings = rxResource({
     params: () => ({
       project: this.project(),
       status: ['open' as const],
-      // The open risks: the unread observations are not among the worst open findings
       severity: [],
       reviewType: [],
-      limit: TOP_OPEN_FINDINGS,
+      limit: 1,
       offset: 0,
     }),
     stream: ({ params }) => this.api.projectFindings(params),
   });
 
+  /** Findings that block the security gate, the worst first. */
+  readonly blocking = rxResource({
+    params: () => this.project(),
+    stream: ({ params }) => this.api.gateFindings(params, TOP_BLOCKING_FINDINGS),
+  });
+
+  /** Whether the card of the blocking findings has something to show: a finding or an error. */
+  private readonly blockingToShow = computed(
+    () => !!this.blocking.error() || (this.blocking.hasValue() && this.blocking.value().total > 0),
+  );
   /**
-   * Rows of the open findings: the advisories of one vulnerable package fold in one row,
+   * Folded while nothing blocks the gate. A person folds or unfolds the card until that changes:
+   * a refresh with the same answer keeps their choice.
+   */
+  readonly blockingExpanded = linkedSignal(this.blockingToShow);
+
+  toggleBlocking(): void {
+    this.blockingExpanded.update((expanded) => !expanded);
+  }
+
+  /**
+   * Rows of the blocking findings: the advisories of one vulnerable package fold in one row,
    * followed by their own rows once unfolded.
    */
-  readonly openRows = computed<OpenRow[]>(() => {
+  readonly blockingRows = computed<BlockingRow[]>(() => {
     const expanded = this.expanded();
-    const rows: OpenRow[] = [];
-    for (const entry of groupByPackage(this.openFindings.value()?.findings ?? [])) {
+    const rows: BlockingRow[] = [];
+    for (const entry of groupByPackage(
+      this.blocking.hasValue() ? this.blocking.value().findings : [],
+    )) {
       if (entry.kind === 'finding') {
         rows.push({ kind: 'finding', key: entry.key, finding: entry.finding, member: false });
         continue;
@@ -235,27 +253,14 @@ export class ProjectDetailComponent {
     }));
   });
 
-  /** Reload the trend and the open findings. */
+  /** Reload the trend and the findings. */
   reload(): void {
     this.trend.reload();
     this.openFindings.reload();
+    this.blocking.reload();
   }
 
   selectWindow(window: TrendWindow): void {
     this.window.set(window);
-  }
-
-  async exportSarif(): Promise<void> {
-    const project = this.project();
-    this.exporting.set(true);
-    this.exportError.set(false);
-    try {
-      const blob = await firstValueFrom(this.api.sarif({ project }));
-      saveBlob(blob, `${project.replace(/[^\w.-]+/g, '_')}.sarif`);
-    } catch {
-      this.exportError.set(true);
-    } finally {
-      this.exporting.set(false);
-    }
   }
 }
