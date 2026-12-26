@@ -1,0 +1,144 @@
+# Security Review default OpenGrep rule (Apache-2.0), written for this project.
+rules:
+  - id: secreview.python.error-details-in-response
+    message: >-
+      The details of an unexpected error are sent to the client (the text of an Exception or
+      traceback.format_exc() in the response): they reveal SQL, paths, hosts or library
+      versions. Log the error on the server and return a generic message, with an identifier to
+      find the log entry.
+    languages: [python]
+    severity: WARNING
+    metadata:
+      category: security
+      cwe: "CWE-209: Generation of Error Message Containing Sensitive Information"
+      owasp: "A10:2025 - Mishandling of Exceptional Conditions"
+      confidence: MEDIUM
+      source: Security Review
+      license: Apache-2.0
+    patterns:
+      - pattern-either:
+          - patterns:
+              - pattern-either:
+                  - pattern: |
+                      fastapi.HTTPException(..., detail=$D, ...)
+                  - pattern: |
+                      starlette.exceptions.HTTPException(..., detail=$D, ...)
+                  - pattern: |
+                      flask.jsonify(..., $D, ...)
+                  - pattern: |
+                      flask.jsonify(..., $K=$D, ...)
+                  - pattern: |
+                      flask.make_response($D, ...)
+                  - pattern: |
+                      flask.Response($D, ...)
+                  - pattern: |
+                      flask.abort($N, $D)
+                  - pattern: |
+                      flask.abort($N, description=$D)
+                  - pattern: |
+                      django.http.HttpResponse($D, ...)
+                  - pattern: |
+                      django.http.HttpResponseServerError($D, ...)
+                  - pattern: |
+                      django.http.JsonResponse($D, ...)
+                  - pattern: |
+                      fastapi.responses.JSONResponse(..., content=$D, ...)
+                  - pattern: |
+                      fastapi.responses.JSONResponse($D, ...)
+                  - pattern: |
+                      starlette.responses.JSONResponse($D, ...)
+                  - pattern: |
+                      starlette.responses.JSONResponse(..., content=$D, ...)
+                  - pattern: |
+                      fastapi.responses.PlainTextResponse($D, ...)
+                  - pattern: |
+                      rest_framework.response.Response($D, ...)
+              - metavariable-pattern:
+                  metavariable: $D
+                  patterns:
+                    - pattern-either:
+                        - pattern: |
+                            <... traceback.format_exc(...) ...>
+                        - pattern: |
+                            <... traceback.format_exception(...) ...>
+          - patterns:
+              - pattern-either:
+                  - pattern: |
+                      fastapi.HTTPException(..., detail=$D, ...)
+                  - pattern: |
+                      starlette.exceptions.HTTPException(..., detail=$D, ...)
+                  - pattern: |
+                      flask.jsonify(..., $D, ...)
+                  - pattern: |
+                      flask.jsonify(..., $K=$D, ...)
+                  - pattern: |
+                      flask.make_response($D, ...)
+                  - pattern: |
+                      flask.Response($D, ...)
+                  - pattern: |
+                      flask.abort($N, $D)
+                  - pattern: |
+                      flask.abort($N, description=$D)
+                  - pattern: |
+                      django.http.HttpResponse($D, ...)
+                  - pattern: |
+                      django.http.HttpResponseServerError($D, ...)
+                  - pattern: |
+                      django.http.JsonResponse($D, ...)
+                  - pattern: |
+                      fastapi.responses.JSONResponse(..., content=$D, ...)
+                  - pattern: |
+                      fastapi.responses.JSONResponse($D, ...)
+                  - pattern: |
+                      starlette.responses.JSONResponse($D, ...)
+                  - pattern: |
+                      starlette.responses.JSONResponse(..., content=$D, ...)
+                  - pattern: |
+                      fastapi.responses.PlainTextResponse($D, ...)
+                  - pattern: |
+                      rest_framework.response.Response($D, ...)
+              - pattern-either:
+                  - patterns:
+                      - pattern-inside: |
+                          try:
+                              ...
+                          except $T as $E:
+                              ...
+                      - metavariable-regex:
+                          metavariable: $T
+                          # A precise exception (ValueError...) often carries a message meant for the client
+                          regex: ^(Exception|BaseException)$
+                  - patterns:
+                      - pattern-either:
+                          - pattern-inside: |
+                              @$APP.$H(Exception)
+                              def $F(..., $E, ...):
+                                  ...
+                          - pattern-inside: |
+                              @$APP.$H(Exception)
+                              async def $F(..., $E, ...):
+                                  ...
+                          - pattern-inside: |
+                              @$APP.$H(Exception)
+                              def $F(..., $E: $TE, ...):
+                                  ...
+                          - pattern-inside: |
+                              @$APP.$H(Exception)
+                              async def $F(..., $E: $TE, ...):
+                                  ...
+                      - metavariable-regex:
+                          metavariable: $H
+                          regex: ^(exception_handler|errorhandler)$
+              - metavariable-pattern:
+                  metavariable: $D
+                  patterns:
+                    - pattern-either:
+                        - pattern: |
+                            <... str($E) ...>
+                        - pattern: |
+                            <... repr($E) ...>
+                        - pattern: |
+                            f"...{$E}..."
+                        - pattern: |
+                            {..., $KEY: f"...{$E}...", ...}
+      - focus-metavariable: $D

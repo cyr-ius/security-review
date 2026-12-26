@@ -1,0 +1,314 @@
+# Security Review default OpenGrep rule (Apache-2.0), written for this project.
+rules:
+  - id: secreview.ruby.verification-error-ignored
+    message: >-
+      The error of a security check is ignored: the rescue clause gives nil or only logs, so the
+      code goes on as if the check had passed. Return or raise in the error branch, so that a
+      failed check always stops the operation.
+    languages: [ruby]
+    severity: WARNING
+    metadata:
+      category: security
+      cwe: "CWE-390: Detection of Error Condition Without Action"
+      owasp: "A10:2025 - Mishandling of Exceptional Conditions"
+      confidence: MEDIUM
+      source: Security Review
+      license: Apache-2.0
+    patterns:
+      - pattern-either:
+          - pattern: |
+              begin
+                ...
+                $V(...)
+              rescue $T => $E
+                nil
+              end
+          - patterns:
+              - pattern: |
+                  begin
+                    ...
+                    $V(...)
+                  rescue $T => $E
+                    $LOG.$M(...)
+                  end
+              - metavariable-regex:
+                  metavariable: $LOG
+                  regex: (?i)^(\$?(this->|self\.|this\.|@)?_?(log|logger|logging|console|timber)\w*|Rails\.logger|Log)$
+          - pattern: |
+              def $F(...)
+                ...
+                $V(...)
+              rescue $T => $E
+                nil
+              end
+          - patterns:
+              - pattern: |
+                  def $F(...)
+                    ...
+                    $V(...)
+                  rescue $T => $E
+                    $LOG.$M(...)
+                  end
+              - metavariable-regex:
+                  metavariable: $LOG
+                  regex: (?i)^(\$?(this->|self\.|this\.|@)?_?(log|logger|logging|console|timber)\w*|Rails\.logger|Log)$
+          - pattern: |
+              begin
+                ...
+                $V(...)
+              rescue $T
+                nil
+              end
+          - patterns:
+              - pattern: |
+                  begin
+                    ...
+                    $V(...)
+                  rescue $T
+                    $LOG.$M(...)
+                  end
+              - metavariable-regex:
+                  metavariable: $LOG
+                  regex: (?i)^(\$?(this->|self\.|this\.|@)?_?(log|logger|logging|console|timber)\w*|Rails\.logger|Log)$
+          - pattern: |
+              def $F(...)
+                ...
+                $V(...)
+              rescue $T
+                nil
+              end
+          - patterns:
+              - pattern: |
+                  def $F(...)
+                    ...
+                    $V(...)
+                  rescue $T
+                    $LOG.$M(...)
+                  end
+              - metavariable-regex:
+                  metavariable: $LOG
+                  regex: (?i)^(\$?(this->|self\.|this\.|@)?_?(log|logger|logging|console|timber)\w*|Rails\.logger|Log)$
+          - pattern: |
+              begin
+                ...
+                $V(...)
+              rescue => $E
+                nil
+              end
+          - patterns:
+              - pattern: |
+                  begin
+                    ...
+                    $V(...)
+                  rescue => $E
+                    $LOG.$M(...)
+                  end
+              - metavariable-regex:
+                  metavariable: $LOG
+                  regex: (?i)^(\$?(this->|self\.|this\.|@)?_?(log|logger|logging|console|timber)\w*|Rails\.logger|Log)$
+          - pattern: |
+              def $F(...)
+                ...
+                $V(...)
+              rescue => $E
+                nil
+              end
+          - patterns:
+              - pattern: |
+                  def $F(...)
+                    ...
+                    $V(...)
+                  rescue => $E
+                    $LOG.$M(...)
+                  end
+              - metavariable-regex:
+                  metavariable: $LOG
+                  regex: (?i)^(\$?(this->|self\.|this\.|@)?_?(log|logger|logging|console|timber)\w*|Rails\.logger|Log)$
+          - pattern: |
+              begin
+                ...
+                $V(...)
+              rescue
+                nil
+              end
+          - patterns:
+              - pattern: |
+                  begin
+                    ...
+                    $V(...)
+                  rescue
+                    $LOG.$M(...)
+                  end
+              - metavariable-regex:
+                  metavariable: $LOG
+                  regex: (?i)^(\$?(this->|self\.|this\.|@)?_?(log|logger|logging|console|timber)\w*|Rails\.logger|Log)$
+          - pattern: |
+              def $F(...)
+                ...
+                $V(...)
+              rescue
+                nil
+              end
+          - patterns:
+              - pattern: |
+                  def $F(...)
+                    ...
+                    $V(...)
+                  rescue
+                    $LOG.$M(...)
+                  end
+              - metavariable-regex:
+                  metavariable: $LOG
+                  regex: (?i)^(\$?(this->|self\.|this\.|@)?_?(log|logger|logging|console|timber)\w*|Rails\.logger|Log)$
+          - pattern: |
+              $V(...) rescue nil
+          - pattern: |
+              begin
+                ...
+                $OBJ.$V(...)
+              rescue $T => $E
+                nil
+              end
+          - patterns:
+              - pattern: |
+                  begin
+                    ...
+                    $OBJ.$V(...)
+                  rescue $T => $E
+                    $LOG.$M(...)
+                  end
+              - metavariable-regex:
+                  metavariable: $LOG
+                  regex: (?i)^(\$?(this->|self\.|this\.|@)?_?(log|logger|logging|console|timber)\w*|Rails\.logger|Log)$
+          - pattern: |
+              def $F(...)
+                ...
+                $OBJ.$V(...)
+              rescue $T => $E
+                nil
+              end
+          - patterns:
+              - pattern: |
+                  def $F(...)
+                    ...
+                    $OBJ.$V(...)
+                  rescue $T => $E
+                    $LOG.$M(...)
+                  end
+              - metavariable-regex:
+                  metavariable: $LOG
+                  regex: (?i)^(\$?(this->|self\.|this\.|@)?_?(log|logger|logging|console|timber)\w*|Rails\.logger|Log)$
+          - pattern: |
+              begin
+                ...
+                $OBJ.$V(...)
+              rescue $T
+                nil
+              end
+          - patterns:
+              - pattern: |
+                  begin
+                    ...
+                    $OBJ.$V(...)
+                  rescue $T
+                    $LOG.$M(...)
+                  end
+              - metavariable-regex:
+                  metavariable: $LOG
+                  regex: (?i)^(\$?(this->|self\.|this\.|@)?_?(log|logger|logging|console|timber)\w*|Rails\.logger|Log)$
+          - pattern: |
+              def $F(...)
+                ...
+                $OBJ.$V(...)
+              rescue $T
+                nil
+              end
+          - patterns:
+              - pattern: |
+                  def $F(...)
+                    ...
+                    $OBJ.$V(...)
+                  rescue $T
+                    $LOG.$M(...)
+                  end
+              - metavariable-regex:
+                  metavariable: $LOG
+                  regex: (?i)^(\$?(this->|self\.|this\.|@)?_?(log|logger|logging|console|timber)\w*|Rails\.logger|Log)$
+          - pattern: |
+              begin
+                ...
+                $OBJ.$V(...)
+              rescue => $E
+                nil
+              end
+          - patterns:
+              - pattern: |
+                  begin
+                    ...
+                    $OBJ.$V(...)
+                  rescue => $E
+                    $LOG.$M(...)
+                  end
+              - metavariable-regex:
+                  metavariable: $LOG
+                  regex: (?i)^(\$?(this->|self\.|this\.|@)?_?(log|logger|logging|console|timber)\w*|Rails\.logger|Log)$
+          - pattern: |
+              def $F(...)
+                ...
+                $OBJ.$V(...)
+              rescue => $E
+                nil
+              end
+          - patterns:
+              - pattern: |
+                  def $F(...)
+                    ...
+                    $OBJ.$V(...)
+                  rescue => $E
+                    $LOG.$M(...)
+                  end
+              - metavariable-regex:
+                  metavariable: $LOG
+                  regex: (?i)^(\$?(this->|self\.|this\.|@)?_?(log|logger|logging|console|timber)\w*|Rails\.logger|Log)$
+          - pattern: |
+              begin
+                ...
+                $OBJ.$V(...)
+              rescue
+                nil
+              end
+          - patterns:
+              - pattern: |
+                  begin
+                    ...
+                    $OBJ.$V(...)
+                  rescue
+                    $LOG.$M(...)
+                  end
+              - metavariable-regex:
+                  metavariable: $LOG
+                  regex: (?i)^(\$?(this->|self\.|this\.|@)?_?(log|logger|logging|console|timber)\w*|Rails\.logger|Log)$
+          - pattern: |
+              def $F(...)
+                ...
+                $OBJ.$V(...)
+              rescue
+                nil
+              end
+          - patterns:
+              - pattern: |
+                  def $F(...)
+                    ...
+                    $OBJ.$V(...)
+                  rescue
+                    $LOG.$M(...)
+                  end
+              - metavariable-regex:
+                  metavariable: $LOG
+                  regex: (?i)^(\$?(this->|self\.|this\.|@)?_?(log|logger|logging|console|timber)\w*|Rails\.logger|Log)$
+          - pattern: |
+              $OBJ.$V(...) rescue nil
+      - metavariable-regex:
+          metavariable: $V
+          regex: (?i)^_{0,3}(verify\w*|authori[sz]e\w*|authenticate\w*|(check|validate|ensure|enforce|require)_?\w*(auth(?!or(?!i))|permission|access|signature|token|jwt|credential|password|csrf|captcha|webhook|hmac|role|privilege|admin)\w*)[?!]?$
+      - focus-metavariable: $V

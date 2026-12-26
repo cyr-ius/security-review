@@ -1,0 +1,97 @@
+# Security Review default OpenGrep rule (Apache-2.0), written for this project.
+rules:
+  - id: secreview.php.error-details-in-response
+    message: >-
+      The details of an unexpected error are sent to the client (getMessage() or the trace of a
+      broad exception printed or put in the response): they reveal SQL, paths, hosts or library
+      versions. Log the error on the server and return a generic message, with display_errors
+      off in production.
+    languages: [php]
+    severity: WARNING
+    metadata:
+      category: security
+      cwe: "CWE-209: Generation of Error Message Containing Sensitive Information"
+      owasp: "A10:2025 - Mishandling of Exceptional Conditions"
+      confidence: MEDIUM
+      source: Security Review
+      license: Apache-2.0
+    patterns:
+      - pattern-inside: |
+          try { ... } catch ($T $E) { ... }
+      - metavariable-regex:
+          metavariable: $T
+          # A precise exception often carries a message meant for the client
+          regex: ^\\?(\w+\\)*(Exception|Throwable|Error|PDOException|QueryException|mysqli_sql_exception|DBALException)$
+      - pattern-either:
+          - pattern: |
+              echo <... $E->getMessage() ...>;
+          - pattern: |
+              print(<... $E->getMessage() ...>);
+          - pattern: |
+              die(<... $E->getMessage() ...>);
+          - pattern: |
+              exit(<... $E->getMessage() ...>);
+          - pattern: |
+              response()->json(<... $E->getMessage() ...>, ...)
+          - pattern: |
+              response(<... $E->getMessage() ...>, ...)
+          - pattern: |
+              new JsonResponse(<... $E->getMessage() ...>, ...)
+          - pattern: |
+              new Response(<... $E->getMessage() ...>, ...)
+          - pattern: |
+              $THIS->json(<... $E->getMessage() ...>, ...)
+          - pattern: |
+              echo <... $E->getTraceAsString() ...>;
+          - pattern: |
+              print(<... $E->getTraceAsString() ...>);
+          - pattern: |
+              die(<... $E->getTraceAsString() ...>);
+          - pattern: |
+              exit(<... $E->getTraceAsString() ...>);
+          - pattern: |
+              response()->json(<... $E->getTraceAsString() ...>, ...)
+          - pattern: |
+              response(<... $E->getTraceAsString() ...>, ...)
+          - pattern: |
+              new JsonResponse(<... $E->getTraceAsString() ...>, ...)
+          - pattern: |
+              new Response(<... $E->getTraceAsString() ...>, ...)
+          - pattern: |
+              $THIS->json(<... $E->getTraceAsString() ...>, ...)
+          - pattern: |
+              echo <... $E->getTrace() ...>;
+          - pattern: |
+              print(<... $E->getTrace() ...>);
+          - pattern: |
+              die(<... $E->getTrace() ...>);
+          - pattern: |
+              exit(<... $E->getTrace() ...>);
+          - pattern: |
+              response()->json(<... $E->getTrace() ...>, ...)
+          - pattern: |
+              response(<... $E->getTrace() ...>, ...)
+          - pattern: |
+              new JsonResponse(<... $E->getTrace() ...>, ...)
+          - pattern: |
+              new Response(<... $E->getTrace() ...>, ...)
+          - pattern: |
+              $THIS->json(<... $E->getTrace() ...>, ...)
+          - pattern: |
+              echo <... $E->__toString() ...>;
+          - pattern: |
+              print(<... $E->__toString() ...>);
+          - pattern: |
+              die(<... $E->__toString() ...>);
+          - pattern: |
+              exit(<... $E->__toString() ...>);
+          - pattern: |
+              response()->json(<... $E->__toString() ...>, ...)
+          - pattern: |
+              response(<... $E->__toString() ...>, ...)
+          - pattern: |
+              new JsonResponse(<... $E->__toString() ...>, ...)
+          - pattern: |
+              new Response(<... $E->__toString() ...>, ...)
+          - pattern: |
+              $THIS->json(<... $E->__toString() ...>, ...)

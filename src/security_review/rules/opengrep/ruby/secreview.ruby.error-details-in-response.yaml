@@ -1,0 +1,112 @@
+# Security Review default OpenGrep rule (Apache-2.0), written for this project.
+rules:
+  - id: secreview.ruby.error-details-in-response
+    message: >-
+      The details of an unexpected error are sent to the client (the message or the backtrace of
+      a rescued StandardError in render): they reveal SQL, paths, hosts or library versions. Log
+      the error on the server and return a generic message, with an identifier to find the log
+      entry.
+    languages: [ruby]
+    severity: WARNING
+    metadata:
+      category: security
+      cwe: "CWE-209: Generation of Error Message Containing Sensitive Information"
+      owasp: "A10:2025 - Mishandling of Exceptional Conditions"
+      confidence: MEDIUM
+      source: Security Review
+      license: Apache-2.0
+    patterns:
+      - pattern-either:
+          - patterns:
+              - pattern: |
+                  begin
+                    ...
+                  rescue $T => $E
+                    ...
+                    $CALL
+                    ...
+                  end
+              - metavariable-regex:
+                  metavariable: $T
+                  # A precise exception often carries a message meant for the client
+                  regex: ^(StandardError|Exception)$
+          - patterns:
+              - pattern: |
+                  def $F(...)
+                    ...
+                  rescue $T => $E
+                    ...
+                    $CALL
+                    ...
+                  end
+              - metavariable-regex:
+                  metavariable: $T
+                  # A precise exception often carries a message meant for the client
+                  regex: ^(StandardError|Exception)$
+          - pattern: |
+              begin
+                ...
+              rescue => $E
+                ...
+                $CALL
+                ...
+              end
+          - pattern: |
+              def $F(...)
+                ...
+              rescue => $E
+                ...
+                $CALL
+                ...
+              end
+          - pattern: |
+              rescue_from StandardError do |$E|
+                ...
+                $CALL
+                ...
+              end
+      - metavariable-pattern:
+          metavariable: $CALL
+          patterns:
+            - pattern-either:
+                - pattern: |
+                    render(..., json: <... $E.message ...>, ...)
+                - pattern: |
+                    render(..., json: <... $E.backtrace ...>, ...)
+                - pattern: |
+                    render(..., json: <... $E.full_message ...>, ...)
+                - pattern: |
+                    render(..., json: <... $E.inspect ...>, ...)
+                - pattern: |
+                    render(..., json: <... $E.to_s ...>, ...)
+                - pattern: |
+                    render(..., plain: <... $E.message ...>, ...)
+                - pattern: |
+                    render(..., plain: <... $E.backtrace ...>, ...)
+                - pattern: |
+                    render(..., plain: <... $E.full_message ...>, ...)
+                - pattern: |
+                    render(..., plain: <... $E.inspect ...>, ...)
+                - pattern: |
+                    render(..., plain: <... $E.to_s ...>, ...)
+                - pattern: |
+                    render(..., html: <... $E.message ...>, ...)
+                - pattern: |
+                    render(..., html: <... $E.backtrace ...>, ...)
+                - pattern: |
+                    render(..., html: <... $E.full_message ...>, ...)
+                - pattern: |
+                    render(..., html: <... $E.inspect ...>, ...)
+                - pattern: |
+                    render(..., html: <... $E.to_s ...>, ...)
+                - pattern: |
+                    render(..., xml: <... $E.message ...>, ...)
+                - pattern: |
+                    render(..., xml: <... $E.backtrace ...>, ...)
+                - pattern: |
+                    render(..., xml: <... $E.full_message ...>, ...)
+                - pattern: |
+                    render(..., xml: <... $E.inspect ...>, ...)
+                - pattern: |
+                    render(..., xml: <... $E.to_s ...>, ...)
+      - focus-metavariable: $CALL

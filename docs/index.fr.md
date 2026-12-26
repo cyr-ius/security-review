@@ -81,7 +81,7 @@ La documentation suit l'ordre d'une mise en œuvre. **Démarrage**, **Revue de s
     fait une **analyse statique (SAST)** qui suit le flux de données dans un fichier, d'une
     fonction à l'autre et, dans un scan du dépôt, d'un fichier à l'autre
     ([analyse entre fichiers](review/analysis/opengrep.md#analyse-entre-fichiers), activée par
-    défaut) : 276 règles, dont 165 de propagation (taint), sur Java, Kotlin, Python,
+    défaut) : 297 règles, dont 165 de propagation (taint), sur Java, Kotlin, Python,
     JavaScript/TypeScript, C#, Go, Rust, PHP et Ruby,
     [mesurées sur l'OWASP Benchmark](reference/detection-benchmark.md). Sans lui, le scan par
     motifs ne produit que des **pistes**, avec des faux positifs. L'analyse ne construit pas de
