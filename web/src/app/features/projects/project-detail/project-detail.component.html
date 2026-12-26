@@ -68,7 +68,7 @@
   </section>
 }
 
-<!-- One row on a 1080p or wider screen, two below. The gate is outside the trend: it stays when
+<!-- One row of cards on a 1080p or wider screen, two below. The gate is outside the trend: it stays when
 the trend is loading or cannot be loaded -->
 <div class="row g-3 mb-4">
   <div class="col-12 gate-col" [class.col-lg-5]="!trend.error()">
@@ -113,7 +113,182 @@ the trend is loading or cannot be loaded -->
         </div>
       </div>
     </div>
+  } @else if (!trend.error()) {
+    <div class="col-12 col-lg-7 loading-col text-center py-5">
+      <span class="spinner-border text-secondary" aria-hidden="true"></span>
+      <span class="visually-hidden">{{ 'common.loading' | t }}</span>
+    </div>
+  }
 
+  <!-- What to fix first: under the gate and the trend, or under the row of a 1080p screen -->
+  <div class="col-12 blocking-col">
+    <div class="card">
+      <div class="card-header d-flex flex-wrap align-items-baseline gap-2">
+        <span class="fw-semibold"
+          ><i class="bi bi-x-octagon me-2" aria-hidden="true"></i
+          >{{ 'project.blockingFindings' | t }}</span
+        >
+        @if (blocking.hasValue() && blocking.value(); as page) {
+          @if (page.total > page.findings.length) {
+            <span class="small text-body-secondary">
+              {{ 'projectFindings.count' | t: { shown: page.findings.length, total: page.total } }}
+            </span>
+            <a class="small ms-auto" [routerLink]="['/projects', project(), 'findings']">
+              {{ 'project.reviewFindings' | t }}
+              <i class="bi bi-arrow-right" aria-hidden="true"></i>
+            </a>
+          }
+        }
+      </div>
+      @if (blocking.hasValue() && blocking.value(); as page) {
+        @if (page.findings.length > 0) {
+          <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+              <thead>
+                <tr>
+                  <th scope="col">{{ 'project.colNumber' | t }}</th>
+                  <th scope="col">{{ 'project.colSeverity' | t }}</th>
+                  <th scope="col">{{ 'project.colFinding' | t }}</th>
+                  <th scope="col">{{ 'project.colLocation' | t }}</th>
+                  <th scope="col">{{ 'reportTable.date' | t }}</th>
+                  <th scope="col" class="text-center">{{ 'project.colProposal' | t }}</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (entry of blockingRows(); track entry.key) {
+                  @if (entry.kind === 'package') {
+                    @let group = entry.group;
+                    @let expanded = entry.expanded;
+                    <tr
+                      class="package-row clickable-row"
+                      (click)="onGroupRowClick(group.key, $event)"
+                    >
+                      <td class="text-nowrap">
+                        <button
+                          type="button"
+                          class="btn btn-sm btn-link p-0 text-decoration-none"
+                          [attr.aria-expanded]="expanded"
+                          [attr.aria-label]="
+                            'packageGroup.toggle' | t: { component: group.component }
+                          "
+                          (click)="toggleGroup(group.key)"
+                        >
+                          <i
+                            class="bi"
+                            [class.bi-chevron-down]="expanded"
+                            [class.bi-chevron-right]="!expanded"
+                            aria-hidden="true"
+                          ></i>
+                        </button>
+                      </td>
+                      <td class="text-nowrap">
+                        <app-severity-badge [severity]="group.severity" />
+                      </td>
+                      <td>
+                        <div class="text-break fw-semibold">
+                          {{ 'packageGroup.title' | t: { component: group.component } }}
+                        </div>
+                        <div class="small text-body-secondary">
+                          {{ 'packageGroup.advisories' | t: { count: group.findings.length } }}
+                        </div>
+                      </td>
+                      <td class="small text-break">
+                        @if (group.filePath) {
+                          <code>{{ group.filePath }}</code>
+                        }
+                      </td>
+                      <td class="text-nowrap">
+                        {{ group.findings[0].report_created_at | date: 'dd/MM/yyyy' }}
+                      </td>
+                      <td class="text-center small text-body-secondary">
+                        @if (group.proposals) {
+                          @let hint = 'packageGroup.proposals' | t: { count: group.proposals };
+                          <!-- The findings page then lists the group card alone, with its proposal -->
+                          <a
+                            class="text-reset text-decoration-none"
+                            [routerLink]="['/projects', project(), 'findings']"
+                            [queryParams]="{ search: packageSearch(group) }"
+                            [attr.aria-label]="hint"
+                            [title]="hint"
+                            ><i class="bi bi-robot" aria-hidden="true"></i> {{ group.proposals }}</a
+                          >
+                        }
+                      </td>
+                    </tr>
+                  } @else {
+                    @let finding = entry.finding;
+                    <tr
+                      class="clickable-row"
+                      [class.package-member]="entry.member"
+                      (click)="onFindingRowClick(finding.id, $event)"
+                    >
+                      <td class="text-nowrap">
+                        <a
+                          [routerLink]="['/projects', project(), 'findings']"
+                          [queryParams]="{ search: '#F' + finding.id }"
+                          [attr.aria-label]="'project.openFinding' | t: { id: finding.id }"
+                          >F{{ finding.id }}</a
+                        >
+                      </td>
+                      <td class="text-nowrap">
+                        <app-severity-badge [severity]="finding.severity" />
+                      </td>
+                      <td>
+                        <div class="text-break">{{ finding.title }}</div>
+                        <div class="small text-body-secondary">
+                          @if (finding.rule_id) {
+                            <code>{{ finding.rule_id }}</code>
+                          }
+                          @if (finding.cwe) {
+                            <span class="ms-1">{{ finding.cwe }}</span>
+                          }
+                        </div>
+                      </td>
+                      <td class="small text-break">
+                        @if (finding.file_path) {
+                          <code
+                            >{{ finding.file_path
+                            }}{{ finding.line_start ? ':' + finding.line_start : '' }}</code
+                          >
+                        }
+                      </td>
+                      <td class="text-nowrap">
+                        {{ finding.report_created_at | date: 'dd/MM/yyyy' }}
+                      </td>
+                      <td class="text-center">
+                        @if (finding.proposed_status; as proposed) {
+                          @let hint =
+                            'project.proposalPending'
+                              | t: { status: statusMeta[proposed].label | t };
+                          <a
+                            class="proposal-pending"
+                            [routerLink]="['/projects', project(), 'findings']"
+                            [queryParams]="{ search: '#F' + finding.id }"
+                            [attr.aria-label]="hint"
+                            [title]="hint"
+                            ><i class="bi bi-robot" aria-hidden="true"></i
+                          ></a>
+                        }
+                      </td>
+                    </tr>
+                  }
+                }
+              </tbody>
+            </table>
+          </div>
+        } @else {
+          <p class="card-body text-body-secondary text-center mb-0">
+            <i class="bi bi-check2-circle" aria-hidden="true"></i>
+            {{ 'project.noBlocking' | t }}
+          </p>
+        }
+      } @else if (blocking.error()) {
+        <div class="card-body text-danger">{{ 'projectFindings.loadError' | t }}</div>
+      }
+    </div>
+  </div>
+
+  @if (trend.hasValue() && trend.value(); as data) {
     <div class="col-12 period-col" [class.col-lg-6]="openCwes()">
       <div class="card h-100">
         <div class="card-header fw-semibold">
@@ -173,11 +348,6 @@ the trend is loading or cannot be loaded -->
         }
       </div>
     </div>
-  } @else if (!trend.error()) {
-    <div class="col-12 col-lg-7 loading-col text-center py-5">
-      <span class="spinner-border text-secondary" aria-hidden="true"></span>
-      <span class="visually-hidden">{{ 'common.loading' | t }}</span>
-    </div>
   }
   @if (openCwes(); as open) {
     <div class="col-12 col-lg-6 cwe-col">
@@ -203,156 +373,3 @@ the trend is loading or cannot be loaded -->
   [project]="project()"
   (changed)="gateCard.reload(); blocking.reload(); codebaseReviewCard.reload()"
 />
-
-<div class="card mb-4">
-  <div class="card-header d-flex flex-wrap align-items-baseline gap-2">
-    <span class="fw-semibold"
-      ><i class="bi bi-x-octagon me-2" aria-hidden="true"></i
-      >{{ 'project.blockingFindings' | t }}</span
-    >
-    @if (blocking.hasValue() && blocking.value(); as page) {
-      @if (page.total > page.findings.length) {
-        <span class="small text-body-secondary">
-          {{ 'projectFindings.count' | t: { shown: page.findings.length, total: page.total } }}
-        </span>
-        <a class="small ms-auto" [routerLink]="['/projects', project(), 'findings']">
-          {{ 'project.reviewFindings' | t }}
-          <i class="bi bi-arrow-right" aria-hidden="true"></i>
-        </a>
-      }
-    }
-  </div>
-  @if (blocking.hasValue() && blocking.value(); as page) {
-    @if (page.findings.length > 0) {
-      <div class="table-responsive">
-        <table class="table table-hover align-middle mb-0">
-          <thead>
-            <tr>
-              <th scope="col">{{ 'project.colNumber' | t }}</th>
-              <th scope="col">{{ 'project.colSeverity' | t }}</th>
-              <th scope="col">{{ 'project.colFinding' | t }}</th>
-              <th scope="col">{{ 'project.colLocation' | t }}</th>
-              <th scope="col">{{ 'reportTable.date' | t }}</th>
-              <th scope="col" class="text-center">{{ 'project.colProposal' | t }}</th>
-            </tr>
-          </thead>
-          <tbody>
-            @for (entry of blockingRows(); track entry.key) {
-              @if (entry.kind === 'package') {
-                @let group = entry.group;
-                @let expanded = entry.expanded;
-                <tr class="package-row clickable-row" (click)="onGroupRowClick(group.key, $event)">
-                  <td class="text-nowrap">
-                    <button
-                      type="button"
-                      class="btn btn-sm btn-link p-0 text-decoration-none"
-                      [attr.aria-expanded]="expanded"
-                      [attr.aria-label]="'packageGroup.toggle' | t: { component: group.component }"
-                      (click)="toggleGroup(group.key)"
-                    >
-                      <i
-                        class="bi"
-                        [class.bi-chevron-down]="expanded"
-                        [class.bi-chevron-right]="!expanded"
-                        aria-hidden="true"
-                      ></i>
-                    </button>
-                  </td>
-                  <td class="text-nowrap"><app-severity-badge [severity]="group.severity" /></td>
-                  <td>
-                    <div class="text-break fw-semibold">
-                      {{ 'packageGroup.title' | t: { component: group.component } }}
-                    </div>
-                    <div class="small text-body-secondary">
-                      {{ 'packageGroup.advisories' | t: { count: group.findings.length } }}
-                    </div>
-                  </td>
-                  <td class="small text-break">
-                    @if (group.filePath) {
-                      <code>{{ group.filePath }}</code>
-                    }
-                  </td>
-                  <td class="text-nowrap">
-                    {{ group.findings[0].report_created_at | date: 'dd/MM/yyyy' }}
-                  </td>
-                  <td class="text-center small text-body-secondary">
-                    @if (group.proposals) {
-                      @let hint = 'packageGroup.proposals' | t: { count: group.proposals };
-                      <!-- The findings page then lists the group card alone, with its proposal -->
-                      <a
-                        class="text-reset text-decoration-none"
-                        [routerLink]="['/projects', project(), 'findings']"
-                        [queryParams]="{ search: packageSearch(group) }"
-                        [attr.aria-label]="hint"
-                        [title]="hint"
-                        ><i class="bi bi-robot" aria-hidden="true"></i> {{ group.proposals }}</a
-                      >
-                    }
-                  </td>
-                </tr>
-              } @else {
-                @let finding = entry.finding;
-                <tr
-                  class="clickable-row"
-                  [class.package-member]="entry.member"
-                  (click)="onFindingRowClick(finding.id, $event)"
-                >
-                  <td class="text-nowrap">
-                    <a
-                      [routerLink]="['/projects', project(), 'findings']"
-                      [queryParams]="{ search: '#F' + finding.id }"
-                      [attr.aria-label]="'project.openFinding' | t: { id: finding.id }"
-                      >F{{ finding.id }}</a
-                    >
-                  </td>
-                  <td class="text-nowrap"><app-severity-badge [severity]="finding.severity" /></td>
-                  <td>
-                    <div class="text-break">{{ finding.title }}</div>
-                    <div class="small text-body-secondary">
-                      @if (finding.rule_id) {
-                        <code>{{ finding.rule_id }}</code>
-                      }
-                      @if (finding.cwe) {
-                        <span class="ms-1">{{ finding.cwe }}</span>
-                      }
-                    </div>
-                  </td>
-                  <td class="small text-break">
-                    @if (finding.file_path) {
-                      <code
-                        >{{ finding.file_path
-                        }}{{ finding.line_start ? ':' + finding.line_start : '' }}</code
-                      >
-                    }
-                  </td>
-                  <td class="text-nowrap">{{ finding.report_created_at | date: 'dd/MM/yyyy' }}</td>
-                  <td class="text-center">
-                    @if (finding.proposed_status; as proposed) {
-                      @let hint =
-                        'project.proposalPending' | t: { status: statusMeta[proposed].label | t };
-                      <a
-                        class="proposal-pending"
-                        [routerLink]="['/projects', project(), 'findings']"
-                        [queryParams]="{ search: '#F' + finding.id }"
-                        [attr.aria-label]="hint"
-                        [title]="hint"
-                        ><i class="bi bi-robot" aria-hidden="true"></i
-                      ></a>
-                    }
-                  </td>
-                </tr>
-              }
-            }
-          </tbody>
-        </table>
-      </div>
-    } @else {
-      <p class="card-body text-body-secondary text-center mb-0">
-        <i class="bi bi-check2-circle" aria-hidden="true"></i>
-        {{ 'project.noBlocking' | t }}
-      </p>
-    }
-  } @else if (blocking.error()) {
-    <div class="card-body text-danger">{{ 'projectFindings.loadError' | t }}</div>
-  }
-</div>

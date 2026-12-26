@@ -71,6 +71,11 @@
     width: 25%;
   }
 
+  /* Below the four cards, which stay on one row */
+  .blocking-col {
+    order: 1;
+  }
+
   .gate-col {
     flex: 1 0 0;
     width: auto;
