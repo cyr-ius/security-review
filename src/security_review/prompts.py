@@ -295,14 +295,20 @@ _DOMAIN_HINTS = {
 }
 
 
-def _checklists(domains: list[str]) -> str:
+# Instead of the checklists, where a prompt is only shown (rules/agent_guidance.py)
+_CHECKLISTS_LEFT_OUT = "(Here, the agent gets the checklists that apply to the review.)"
+
+
+def _checklists(domains: list[str], included: bool = True) -> str:
     """Render the checklists of the domains, then the ones of every review (all languages,
     company), then name the other available checklists (other languages, internal domains) so
-    the agent can fetch them."""
+    the agent can fetch them. Not ``included``: a line that stands for them."""
+    if not included:
+        return _CHECKLISTS_LEFT_OUT
     available = checklist_domains()
-    included = [d for d in dict.fromkeys([*domains, *ALWAYS_INCLUDED_DOMAINS]) if d in available]
-    others = [d for d in available if d not in included]
-    sections = [render_checklist_markdown(d) for d in included]
+    given = [d for d in dict.fromkeys([*domains, *ALWAYS_INCLUDED_DOMAINS]) if d in available]
+    others = [d for d in available if d not in given]
+    sections = [render_checklist_markdown(d) for d in given]
     if others:
         names = ", ".join(f"`{d}`" for d in others)
         hints = "".join(
@@ -425,6 +431,8 @@ def build_security_review_prompt(
     report_language: str = "",
     fix_min_severity: str = "",
     branch: str = "",
+    *,
+    checklists: bool = True,
 ) -> str:
     """Build the general security-review prompt for one or more languages ("python, angular")."""
     langs = _words(language)
@@ -446,7 +454,7 @@ def build_security_review_prompt(
         _PROJECT_CHECK,
         _API_ENDPOINTS_BLOCK,
         method,
-        _checklists([*domains, "api", *_dependency_domains(code)]),
+        _checklists([*domains, "api", *_dependency_domains(code)], checklists),
         # Only a known language labels the fence: free text could break out of it
         _code_block(code, next(iter(_known_languages(language)), "")),
     ]
@@ -510,6 +518,8 @@ def build_dependency_review_prompt(
     report_language: str = "",
     fix_min_severity: str = "",
     branch: str = "",
+    *,
+    checklists: bool = True,
 ) -> str:
     """Build the dependency / supply-chain review prompt."""
     scope = ecosystem.strip() or (
@@ -554,7 +564,7 @@ an alias) or the hygiene `rule_id` as `rule_id`, `CWE-1395` for vulnerable compo
 manifest path as `file_path`: the finding then matches the one of a dependency scan. \
 {_REPORT_REQUIRED}
 """,
-        _checklists(["dependencies"]),
+        _checklists(["dependencies"], checklists),
         (
             f"## Dependency files\n{fenced(files.strip())}"
             if files.strip()
@@ -637,10 +647,12 @@ def build_codebase_review_prompt(
     report_language: str = "",
     fix_min_severity: str = "",
     branch: str = "",
+    *,
+    checklists: bool = True,
 ) -> str:
     """Build the whole-codebase review prompt (not limited to a diff)."""
     langs = _words(languages)
-    checklists = _checklists([*_language_domains(languages), "api", "config", "cicd"])
+    domains = [*_language_domains(languages), "api", "config", "cicd"]
     results = scan_results.strip()
     client, _ = app_settings.agent_scans()
     scope = f" ({', '.join(langs)})" if langs else ""
@@ -657,7 +669,7 @@ def build_codebase_review_prompt(
         _CODEBASE_METHOD.replace(
             "{leads}", _CODEBASE_LEADS if client else _CODEBASE_LEADS_NO_CLIENT
         ).replace("{review_group}", _REVIEW_GROUP if client else ""),
-        checklists,
+        _checklists(domains, checklists),
         f"## Scan results\n{fenced(results, 'json')}" if results else "",
     ]
     return "\n\n".join(s for s in sections if s)

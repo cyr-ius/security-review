@@ -18,6 +18,7 @@ from security_review import (
     __version__,
     app_settings,
     http_server,
+    prompts,
     server,
     standards,
     update_check,
@@ -31,7 +32,7 @@ from security_review.deps import advisory_sync
 from security_review.http_server import Role
 from security_review.observability import audit
 from security_review.reports import policies, services
-from security_review.rules import opengrep_proposals, registry, rule_store
+from security_review.rules import agent_guidance, opengrep_proposals, registry, rule_store
 from security_review.storage.database import session_scope
 from security_review.storage.models import (
     ApiToken,
@@ -2830,6 +2831,31 @@ def test_rules_and_standards_can_be_read_without_managing_them(accounts):
     assert accounts.post("/api/v1/rules", json=rule, headers=headers).status_code == 403
     standard = {"slug": "acme", "title": "Acme", "content": "x"}
     assert accounts.post("/api/v1/standards", json=standard, headers=headers).status_code == 403
+
+
+def test_agent_guidance_is_the_one_of_the_mcp_server_without_the_checklists(accounts):
+    app_settings.set_agent_scans({"scan_code_max_lines": 123}, "user:root")
+    viewer = access_control.create_role("Standards", ["standards.read"])
+    other = access_control.create_role("Rules", ["rules.read"])
+    for name, role in (("alice", viewer), ("bob", other)):
+        make_user(name, USER_PASSWORD, "reader")
+        web_users.update_user(web_users.find_user(name)["id"], [role["id"]])
+
+    url = "/api/v1/agent-guidance"
+    shown = accounts.get(url, headers=session_headers(accounts, "alice"))
+    refused = accounts.get(url, headers=session_headers(accounts, "bob"))
+
+    assert shown.status_code == 200 and refused.status_code == 403
+    guidance = shown.json()
+    # The settings in force, not the defaults
+    assert guidance["instructions"] == agent_guidance.server_instructions(123)
+    assert guidance["review_method"] == agent_guidance.review_method()
+    contents = {p["name"]: p["content"] for p in guidance["prompts"]}
+    assert set(contents) == set(agent_guidance.PROMPTS)
+    assert "at most 123 lines" in contents["security-review"]
+    # The text of the checklists needs rules.read
+    assert "API-01" in prompts.build_security_review_prompt("", "", "", "")
+    assert "API-01" not in str(contents) and "DEP-01" not in str(contents)
 
 
 def test_users_are_managed_by_administrators(accounts, caplog):

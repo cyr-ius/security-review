@@ -1,0 +1,126 @@
+<dialog #dialog class="guidance-dialog shadow" aria-labelledby="agent-guidance-title">
+  <div class="card guidance-card">
+    <div class="card-header d-flex align-items-center gap-2">
+      <h2 id="agent-guidance-title" class="h6 mb-0">{{ 'standards.guidance' | t }}</h2>
+      <button
+        type="button"
+        class="btn btn-sm btn-outline-secondary ms-auto"
+        [attr.aria-label]="'common.close' | t"
+        (click)="close()"
+      >
+        <i class="bi bi-x-lg" aria-hidden="true"></i>
+      </button>
+    </div>
+    <div class="card-body">
+      <p class="text-body-secondary">{{ 'standards.guidanceIntro' | t }}</p>
+      <div aria-live="polite">
+        @if (notice(); as message) {
+          <div class="alert alert-success py-2">{{ message | t }}</div>
+        }
+        @if (error(); as message) {
+          <div class="alert alert-danger py-2">{{ message | t }}</div>
+        }
+      </div>
+
+      @if (guidance.error()) {
+        <div class="alert alert-danger" role="alert">{{ 'standards.guidanceLoadError' | t }}</div>
+      } @else if (guidance.hasValue()) {
+        @let data = guidance.value();
+        <details name="agent-guidance" class="border rounded mb-2" open>
+          <summary class="p-2">
+            {{ 'standards.guidanceInstructions' | t }}
+            <span class="small text-body-secondary ms-2">{{
+              'standards.guidanceInstructionsHelp' | t
+            }}</span>
+            <span class="badge text-bg-light border ms-2">{{
+              'standards.guidanceLength' | t: { count: (data.instructions.length | number) ?? '' }
+            }}</span>
+          </summary>
+          <div class="border-top p-2">
+            <button
+              type="button"
+              class="btn btn-sm btn-outline-secondary mb-2"
+              [attr.aria-label]="
+                'standards.guidanceCopy' | t: { name: 'standards.guidanceInstructions' | t }
+              "
+              (click)="copy(data.instructions)"
+            >
+              <i class="bi bi-clipboard" aria-hidden="true"></i>
+              {{ 'common.copy' | t }}
+            </button>
+            <pre class="guidance-text small mb-0" tabindex="0">{{ data.instructions }}</pre>
+          </div>
+        </details>
+        <details name="agent-guidance" class="border rounded mb-3">
+          <summary class="p-2">
+            {{ 'standards.guidanceMethod' | t }}
+            <span class="small text-body-secondary ms-2">{{
+              'standards.guidanceMethodHelp' | t
+            }}</span>
+            <span class="badge text-bg-light border ms-2">{{
+              'standards.guidanceLength' | t: { count: (data.review_method.length | number) ?? '' }
+            }}</span>
+          </summary>
+          <div class="border-top p-2">
+            <button
+              type="button"
+              class="btn btn-sm btn-outline-secondary mb-2"
+              [attr.aria-label]="
+                'standards.guidanceCopy' | t: { name: 'standards.guidanceMethod' | t }
+              "
+              (click)="copy(data.review_method)"
+            >
+              <i class="bi bi-clipboard" aria-hidden="true"></i>
+              {{ 'common.copy' | t }}
+            </button>
+            <pre class="guidance-text small mb-0" tabindex="0">{{ data.review_method }}</pre>
+          </div>
+        </details>
+
+        <h3 class="h6 mb-0">{{ 'standards.guidancePrompts' | t }}</h3>
+        <p class="small text-body-secondary mb-2">{{ 'standards.guidancePromptsHelp' | t }}</p>
+        @for (prompt of data.prompts; track prompt.name) {
+          <details name="agent-guidance" class="border rounded mb-2">
+            <summary class="p-2">
+              <code>{{ prompt.name }}</code>
+              <span class="small text-body-secondary ms-2">{{ prompt.description }}</span>
+              <span class="badge text-bg-light border ms-2">{{
+                'standards.guidanceLength' | t: { count: (prompt.content.length | number) ?? '' }
+              }}</span>
+            </summary>
+            <div class="border-top p-2">
+              <button
+                type="button"
+                class="btn btn-sm btn-outline-secondary mb-2"
+                [attr.aria-label]="'standards.guidanceCopy' | t: { name: prompt.name }"
+                (click)="copy(prompt.content)"
+              >
+                <i class="bi bi-clipboard" aria-hidden="true"></i>
+                {{ 'common.copy' | t }}
+              </button>
+              <pre class="guidance-text small mb-0" tabindex="0">{{ prompt.content }}</pre>
+            </div>
+          </details>
+        }
+
+        @if (canReadRules()) {
+          <h3 class="h6 mt-3 mb-0">{{ 'standards.guidanceElsewhere' | t }}</h3>
+          <!-- New tab: the dialog may be open over an unsaved standard -->
+          <p class="small text-body-secondary">
+            {{ 'standards.guidanceElsewhereHelp' | t }}
+            <a routerLink="/checklists" target="_blank" rel="noopener">{{
+              'layout.checklists' | t
+            }}</a>,
+            <a routerLink="/rules" target="_blank" rel="noopener">{{ 'layout.rules' | t }}</a>
+          </p>
+        }
+        <p class="small text-body-secondary mb-0">{{ 'standards.guidanceLimits' | t }}</p>
+      } @else {
+        <div class="text-center my-4">
+          <span class="spinner-border text-secondary" aria-hidden="true"></span>
+          <span class="visually-hidden">{{ 'common.loading' | t }}</span>
+        </div>
+      }
+    </div>
+  </div>
+</dialog>

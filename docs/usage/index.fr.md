@@ -114,7 +114,7 @@ Une page manque ? Vous n'avez pas sa permission : demandez-la à un administrate
 | **Politiques de sécurité** | Les [politiques de sécurité](../review/policies.md) que la gate applique (code et dépendances) et les findings que l'agent doit corriger, avec `policies.manage` |
 | **Règles** | Les règles du scan de code, un onglet par moteur : **Règles par motifs** ([règles](../review/rules.md)) et **Règles OpenGrep**, avec les règles proposées par les agents ([OpenGrep](../review/analysis/opengrep.md#gestion-des-regles-depuis-linterface-web)) |
 | **Checklists** | Les points de contrôle suivis par les agents ([checklists](../review/checklists.md)) |
-| **Normes** | Les normes de développement données aux assistants IA ([normes](../review/standards.md)) |
+| **Normes** | Les normes de développement données aux assistants IA, et les [consignes](../review/standards.md#consignes-de-lagent) qu'ils reçoivent déjà ([normes](../review/standards.md)) |
 | **Base OSV** | État et mise à jour de la base de vulnérabilités, téléchargement automatique (activation, intervalle), choix des écosystèmes téléchargés ([dépendances](../review/analysis/dependencies.md#mise-a-jour-automatique-par-le-serveur-controller)) (`settings.manage`) |
 
 Dans le formulaire d'édition, les champs de texte long (contenu d'une norme, conseil d'une

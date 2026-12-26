@@ -1,10 +1,14 @@
 """What the MCP server tells every agent before any development standard: the instructions given
 at the connection, the review method returned by request_project and the prompts.
+
+Shared by the MCP server, which serves them, and the controller, which shows them read-only on
+the Standards page: one source, so that the page never drifts from what the agents get.
 """
 
 from typing import TypedDict
 
-from .. import prompts
+from .. import app_settings, prompts, standards
+from ..reports import policies
 
 
 class PromptInfo(TypedDict):
@@ -149,3 +153,35 @@ def server_instructions(scan_code_max_lines: int, ci_client: bool = True) -> str
 def review_method(ci_client: bool = True) -> str:
     """What refines the review of a change, returned by request_project."""
     return _name_scans(REVIEW_METHOD, ci_client)
+
+
+# Stands for the report given to triage-report, the only prompt with a required argument
+_REPORT_PLACEHOLDER = "(the stored report chosen by its report_id)"
+
+
+def describe() -> dict:
+    """The instructions, review method and prompts with the settings in force, each prompt as
+    an agent gets it without arguments. The review prompts leave out the text of the checklists:
+    it needs another permission (``rules.read``) and has its own page."""
+    ci_client, max_lines = app_settings.agent_scans()
+    language = app_settings.report_language()
+    severity = policies.configured_fix_severity()
+    catalog = standards.render_catalog_markdown(standards.list_standards())
+    texts = {
+        "security-review": prompts.build_security_review_prompt(
+            "", "", "", "", language, severity, checklists=False
+        ),
+        "codebase-review": prompts.build_codebase_review_prompt(
+            "", "", "", "", language, severity, checklists=False
+        ),
+        "dependency-review": prompts.build_dependency_review_prompt(
+            "", "", "", language, severity, checklists=False
+        ),
+        "triage-report": prompts.build_triage_prompt(_REPORT_PLACEHOLDER, "", language),
+        "development-standards": prompts.build_development_standards_prompt(catalog, [], "", ""),
+    }
+    return {
+        "instructions": server_instructions(max_lines, ci_client),
+        "review_method": review_method(ci_client),
+        "prompts": [{**info, "content": texts[name]} for name, info in PROMPTS.items()],
+    }

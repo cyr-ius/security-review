@@ -810,6 +810,22 @@ export interface DevStandardCatalog {
   standards: DevStandardSummary[];
 }
 
+/** A prompt of the MCP server, as an agent gets it without arguments. */
+export interface AgentPrompt {
+  name: string;
+  title: string;
+  description: string;
+  content: string;
+}
+
+/** GET /api/v1/agent-guidance: what the MCP server tells every agent. */
+export interface AgentGuidance {
+  instructions: string;
+  /** Returned by request_project, before each review. */
+  review_method: string;
+  prompts: AgentPrompt[];
+}
+
 /** Input accepted by POST and PUT /api/v1/standards. */
 export type DevStandardWrite = Pick<
   DevStandard,

@@ -144,6 +144,8 @@ from .policies import (  # noqa: F401
 )
 from .project_profile import ProjectProfile, WafRecommendations  # noqa: F401
 from .rules import (  # noqa: F401
+    AgentGuidance,
+    AgentPrompt,
     ChecklistCatalog,
     ChecklistItemWrite,
     ChecklistReload,

@@ -1,0 +1,28 @@
+.guidance-dialog {
+  inline-size: min(60rem, calc(100vw - 2rem));
+  max-block-size: calc(100dvh - 2rem);
+  padding: 0;
+  border: 0;
+  border-radius: var(--bs-border-radius-lg);
+  background: transparent;
+  color: var(--bs-body-color);
+}
+
+.guidance-dialog::backdrop {
+  background: var(--app-backdrop);
+}
+
+.guidance-card {
+  max-block-size: calc(100dvh - 2rem);
+}
+
+.guidance-card .card-body {
+  overflow-y: auto;
+}
+
+.guidance-text {
+  max-block-size: 45vh;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}

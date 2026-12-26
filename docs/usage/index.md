@@ -110,7 +110,7 @@ A page is missing? You do not hold its permission: ask an administrator (see
 | **Security policies** | The [security policies](../review/policies.md) the gate applies (code and dependencies) and the findings the agent must fix, with `policies.manage` |
 | **Rules** | The rules of the code scan, one tab per engine: **Pattern rules** ([rules](../review/rules.md)) and **OpenGrep rules**, with the rules proposed by the agents ([OpenGrep](../review/analysis/opengrep.md#managing-rules-from-the-web-interface)) |
 | **Checklists** | The check items followed by the agents ([checklists](../review/checklists.md)) |
-| **Standards** | The development standards given to the AI assistants ([standards](../review/standards.md)) |
+| **Standards** | The development standards given to the AI assistants, and the [guidance](../review/standards.md#agent-guidance) they already get ([standards](../review/standards.md)) |
 | **OSV database** | State and update of the vulnerability database, automatic download (on/off, interval), choice of the downloaded ecosystems ([dependencies](../review/analysis/dependencies.md#automatic-update-by-the-controller-server)) (`settings.manage`) |
 
 In the edit form, the long text fields (content of a standard, advice of a rule, checkpoint of a

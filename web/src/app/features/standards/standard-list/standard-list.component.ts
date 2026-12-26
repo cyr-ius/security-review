@@ -36,6 +36,7 @@ import {
 import { SortHeaderComponent } from '../../../shared/components/sort-header/sort-header.component';
 import { TableSort } from '../../../shared/utils/table-sort';
 import { compareTableText, filterAndSortRows } from '../../../shared/utils/table-utils';
+import { AgentGuidanceComponent } from '../agent-guidance/agent-guidance.component';
 
 /** Editable fields; the lists are typed as comma separated text. */
 interface StandardFormModel {
@@ -67,6 +68,7 @@ type StandardSortKey = 'title' | 'technologies' | 'files';
 @Component({
   selector: 'app-standard-list',
   imports: [
+    AgentGuidanceComponent,
     HelpLinkComponent,
     MarkdownFieldComponent,
     MarkdownViewComponent,

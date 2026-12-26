@@ -22,6 +22,7 @@ import {
   WafRecommendations,
   CustomRuleCatalog,
   CustomRuleWrite,
+  AgentGuidance,
   DevStandard,
   DevStandardCatalog,
   DevStandardWrite,
@@ -331,6 +332,11 @@ export class ApiService {
 
   devStandard(slug: string): Observable<DevStandard> {
     return this.http.get<DevStandard>(`${API_URL}/standards/${encodeURIComponent(slug)}`);
+  }
+
+  /** Instructions and prompts the MCP server gives the agents (read-only). */
+  agentGuidance(): Observable<AgentGuidance> {
+    return this.http.get<AgentGuidance>(`${API_URL}/agent-guidance`);
   }
 
   createDevStandard(standard: DevStandardWrite): Observable<DevStandard> {

@@ -9,9 +9,10 @@ from fastapi.concurrency import run_in_threadpool
 
 from .. import standards
 from ..clients import skill_bundle
-from ..rules import registry, rule_store, rules_loader
+from ..rules import agent_guidance, registry, rule_store, rules_loader
 from .deps import RulesManager, RulesReader, StandardsManager, StandardsReader, unprocessable
 from .schemas import (
+    AgentGuidance,
     ChecklistCatalog,
     ChecklistItemWrite,
     ChecklistReload,
@@ -240,6 +241,13 @@ async def delete_standard(slug: SlugPath, identity: StandardsManager) -> Respons
     await run_in_threadpool(standards.delete_standard, slug)
     logger.info("Development standard %s deleted by %s", slug, identity.client)
     return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.get("/agent-guidance", tags=["standards"])
+async def get_agent_guidance(identity: StandardsReader) -> AgentGuidance:
+    """Return the instructions and prompts the MCP server gives the agents, read-only, to write
+    no standard about what they already ask (``standards.read``)."""
+    return await run_in_threadpool(agent_guidance.describe)
 
 
 # ── TOML packs ───────────────────────────────────────────────────────────────
