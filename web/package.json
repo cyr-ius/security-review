@@ -24,6 +24,7 @@
     "bootstrap": "^5.3.9",
     "bootstrap-icons": "^1.13.2",
     "marked": "18.4.2",
+    "pdfmake": "^0.3.16",
     "rxjs": "~7.8.0",
     "swagger-ui-dist": "5.36.0",
     "tslib": "^2.9.1"
@@ -32,6 +33,7 @@
     "@angular/build": "^22.3.2",
     "@angular/cli": "^22.3.2",
     "@angular/compiler-cli": "^22.3.3",
+    "@types/pdfmake": "^0.3.6",
     "prettier": "^3.10.3",
     "typescript": "~6.0.3"
   },

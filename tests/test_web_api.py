@@ -1954,6 +1954,11 @@ def test_the_frameworks_of_a_project_are_read_by_its_readers_only(secured, repor
     ]
     assert secured.get(url, headers=session_headers(secured, "bill")).status_code == 404
 
+    report = secured.get(f"{url}/report", headers=session_headers(secured, "rita"))
+    assert report.status_code == 200, report.text
+    denied = secured.get(f"{url}/report", headers=session_headers(secured, "bill"))
+    assert denied.status_code == 404
+
 
 def test_reader_of_several_projects_in_the_web_interface(secured, reports):
     shop_report_id, billing_report_id = reports

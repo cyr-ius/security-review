@@ -21,14 +21,17 @@ from datetime import datetime
 from enum import StrEnum
 from typing import Any
 
+from sqlalchemy import case
 from sqlmodel import Session, col, func, select
 
 from ..rules import registry
 from ..storage.database import session_scope
 from ..storage.models import (
+    DEPENDENCY_ALIASES,
     SEVERITY_RANK,
     ChecklistOutcome,
     Finding,
+    FindingStatus,
     FindingStatusFilter,
     Project,
     ReviewType,
@@ -36,6 +39,7 @@ from ..storage.models import (
     Severity,
     UnbranchedReports,
     as_utc,
+    effective_status,
     utcnow,
 )
 from ..storage.project_names import normalize_project
@@ -44,6 +48,8 @@ from .services.findings import _is_dependency, _status_filter
 
 # Most frequent CWEs of the open findings given for each requirement
 MAX_REQUIREMENT_CWES = 5
+# Findings listed in the detailed report, the worst first (the totals count every one)
+MAX_REPORT_FINDINGS = 500
 
 
 class RequirementStatus(StrEnum):
@@ -295,9 +301,9 @@ _CHECKED = (ChecklistOutcome.OK, ChecklistOutcome.ISSUE, ChecklistOutcome.NOT_AP
 
 def _latest_review(
     session: Session, project: str, branch: str | None
-) -> tuple[datetime, str] | None:
-    """Date and checklist results (JSON) of the latest codebase review of ``branch`` (None: of
-    any branch), as codebase_review.last_reviews counts them: linked to a code scan of the
+) -> tuple[datetime, str, str | None] | None:
+    """Date, checklist results (JSON) and commit of the latest codebase review of ``branch``
+    (None: of any branch), as codebase_review.last_reviews counts them: linked to a code scan of the
     Controller server and dated by it, so that a report alone never proves a review."""
     scans = select(
         SecurityReport.review_group, func.max(SecurityReport.created_at).label("scanned_at")
@@ -310,7 +316,7 @@ def _latest_review(
         scans = scans.where(SecurityReport.branch == branch)
     scanned = scans.group_by(SecurityReport.review_group).subquery()  # type: ignore[arg-type]
     return session.exec(
-        select(scanned.c.scanned_at, SecurityReport.checklist_results)
+        select(scanned.c.scanned_at, SecurityReport.checklist_results, SecurityReport.commit_sha)
         .join(scanned, scanned.c.review_group == SecurityReport.review_group)
         .where(
             SecurityReport.project == project,
@@ -376,13 +382,43 @@ def _requirement_state(
     }
 
 
-def project_frameworks(project: str) -> dict[str, Any]:
+def _report_finding(finding: Finding, reported_at: datetime) -> dict[str, Any]:
+    """A finding of the detailed report: what names and dates it, never the code, its location,
+    the reason of a decision nor a person, as the report leaves the organization."""
+    is_dependency = finding.category.strip().lower() in DEPENDENCY_ALIASES
+    status = effective_status(finding.status, finding.status_expires_at)
+    return {
+        "id": finding.id,
+        "title": finding.title,
+        "severity": finding.severity,
+        "cwe": finding.cwe,
+        "dependency": is_dependency,
+        "status": status,
+        "first_seen_at": as_utc(finding.first_seen_at or reported_at).isoformat(),
+        "accepted_until": as_utc(finding.status_expires_at).isoformat()
+        if finding.status_expires_at and status == FindingStatus.ACCEPTED
+        else None,
+        "requirements": {
+            framework.id: [
+                r.id
+                for r in matching_requirements(framework, finding.cwe, finding.owasp, is_dependency)
+            ]
+            for framework in FRAMEWORKS
+        },
+    }
+
+
+def project_frameworks(project: str, details: bool = False) -> dict[str, Any]:
     """Summary of a known project on its default branch, for each framework.
 
     ``open_findings`` counts the open risks (the ``info`` observations aside, an expired decision
     included), each issue once; ``accepted_findings`` the accepted risks still in force. A finding
     may count in several requirements of the CRA. ``unclassified_findings`` are the open findings
     that lead to no requirement of the framework.
+
+    ``details`` adds what the report given to an auditor lists: the open and accepted findings
+    (see _report_finding, at most MAX_REPORT_FINDINGS), their totals, and the checklist items of
+    the latest codebase review with their outcome.
 
     Raises:
         NotFoundError: Unknown project.
@@ -396,18 +432,26 @@ def project_frameworks(project: str) -> dict[str, Any]:
         branch = row.default_branch
         dependency = _is_dependency()
 
-        def grouped(status: FindingStatusFilter) -> list:
-            """Findings of the branch with that status, counted by what classifies them."""
-            query = (
-                select(Finding.cwe, Finding.owasp, dependency, Finding.severity, func.count())
-                .join(SecurityReport, col(SecurityReport.id) == col(Finding.report_id))
-                .where(SecurityReport.project == project, _current(), _status_filter(status, now))
-                .group_by(Finding.cwe, Finding.owasp, dependency, Finding.severity)
-            )
+        def of_branch(query: Any, status: FindingStatusFilter) -> Any:
+            """The findings of the branch with that status."""
+            query = query.join(
+                SecurityReport, col(SecurityReport.id) == col(Finding.report_id)
+            ).where(SecurityReport.project == project, _current(), _status_filter(status, now))
             if branch is not None:
                 # The issue counts even when its latest occurrence is on another branch
                 query = query.where(_lineage_filter(project, None, branch))
-            return list(session.exec(query).all())
+            return query
+
+        def grouped(status: FindingStatusFilter) -> list:
+            """Findings of the branch with that status, counted by what classifies them."""
+            query = select(Finding.cwe, Finding.owasp, dependency, Finding.severity, func.count())
+            return list(
+                session.exec(
+                    of_branch(query, status).group_by(
+                        Finding.cwe, Finding.owasp, dependency, Finding.severity
+                    )
+                ).all()
+            )
 
         opened = grouped(FindingStatusFilter.OPEN)
         accepted = grouped(FindingStatusFilter.ACCEPTED)
@@ -420,8 +464,19 @@ def project_frameworks(project: str) -> dict[str, Any]:
         if by_branch is not None:
             scans = scans.where(by_branch)
         last_scan = session.exec(scans).one()
+        findings: list[dict[str, Any]] = []
+        if details:
+            rank = case(*((Finding.severity == s, r) for s, r in SEVERITY_RANK.items()), else_=0)
+            for status in (FindingStatusFilter.OPEN, FindingStatusFilter.ACCEPTED):
+                rows = session.exec(
+                    of_branch(select(Finding, SecurityReport.created_at), status)
+                    .order_by(rank.desc(), col(Finding.id))
+                    .limit(MAX_REPORT_FINDINGS - len(findings))
+                ).all()
+                findings += [_report_finding(finding, at) for finding, at in rows]
 
-    checks = _checks(json.loads(review[1])) if review else []
+    results = json.loads(review[1]) if review else []
+    checks = _checks(results)
     frameworks = []
     for framework in FRAMEWORKS:
         tallies = {r.id: _Tally() for r in framework.requirements}
@@ -449,10 +504,23 @@ def project_frameworks(project: str) -> dict[str, Any]:
                 ],
             }
         )
-    return {
+    summary = {
         "project": project,
         "branch": branch,
         "last_codebase_review_at": as_utc(review[0]).isoformat() if review else None,
         "last_dependency_scan_at": as_utc(last_scan).isoformat() if last_scan else None,
         "frameworks": frameworks,
     }
+    if details:
+        by_severity = {severity.value: 0 for severity in Severity if severity != Severity.INFO}
+        for *_, severity, number in opened:
+            by_severity[Severity(severity).value] += number
+        summary |= {
+            "generated_at": now.isoformat(),
+            "last_codebase_review_commit": review[2] if review else None,
+            "open_findings_by_severity": by_severity,
+            "accepted_findings_total": sum(number for *_, number in accepted),
+            "findings": findings,
+            "checks": results,
+        }
+    return summary

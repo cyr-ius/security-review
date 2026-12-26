@@ -71,6 +71,7 @@ from .schemas import (
     ProjectFinding,
     ProjectFindingPage,
     ProjectFrameworks,
+    ProjectFrameworksReport,
     ProjectPosture,
     ProjectRename,
     ProjectRenamed,
@@ -329,6 +330,22 @@ async def project_frameworks(
     except services.NotFoundError as exc:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Not found") from exc
     return ProjectFrameworks.model_validate(summary)
+
+
+@router.get("/projects/{project}/frameworks/report")
+async def project_frameworks_report(
+    project: Annotated[ProjectName, Path()], identity: CurrentIdentity
+) -> ProjectFrameworksReport:
+    """The summary by framework of a project the caller reads, with what the PDF report of the
+    web interface lists: the open and accepted findings (title, severity, CWE and dates; neither
+    code, location, reason nor person) and the checklist items of the latest full codebase
+    review. A project outside the scope of the caller is not found (404)."""
+    cleaned = scoped_project(identity, project)
+    try:
+        report = await run_in_threadpool(frameworks.project_frameworks, cleaned, details=True)
+    except services.NotFoundError as exc:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Not found") from exc
+    return ProjectFrameworksReport.model_validate(report)
 
 
 @router.put("/projects/{project}/codebase-review")

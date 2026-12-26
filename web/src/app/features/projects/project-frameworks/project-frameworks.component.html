@@ -15,8 +15,93 @@
     {{ 'frameworks.heading' | t: { project: project() } }}
     <app-help-link topic="frameworks" />
   </h1>
-  <app-refresh-button [loading]="summary.isLoading()" (refresh)="summary.reload()" />
+  <div class="d-flex flex-wrap gap-2">
+    <button type="button" class="btn btn-sm btn-primary" (click)="openReport()">
+      <i class="bi bi-file-earmark-pdf" aria-hidden="true"></i>
+      {{ 'auditReport.pdf' | t }}
+    </button>
+    <app-refresh-button [loading]="summary.isLoading()" (refresh)="summary.reload()" />
+  </div>
 </div>
+
+<dialog
+  #reportDialog
+  class="report-dialog shadow"
+  aria-labelledby="report-dialog-title"
+  (close)="reportError.set(null)"
+>
+  <form class="card" (submit)="downloadReport($event)" novalidate>
+    <div class="card-header d-flex align-items-center">
+      <h2 id="report-dialog-title" class="h6 mb-0">{{ 'auditReport.pdf' | t }}</h2>
+      <button
+        type="button"
+        class="btn btn-sm btn-outline-secondary ms-auto"
+        [attr.aria-label]="'common.closeForm' | t"
+        (click)="closeReport()"
+      >
+        <i class="bi bi-x-lg" aria-hidden="true"></i>
+      </button>
+    </div>
+    <div class="card-body">
+      <p class="small text-body-secondary">{{ 'auditReport.formHelp' | t }}</p>
+      <label for="report-recipient" class="form-label small mb-1 fw-semibold">{{
+        'auditReport.recipient' | t
+      }}</label>
+      <input
+        id="report-recipient"
+        type="text"
+        class="form-control form-control-sm mb-3"
+        autocomplete="off"
+        [formField]="reportForm.recipient"
+      />
+      <label for="report-author" class="form-label small mb-1 fw-semibold">{{
+        'auditReport.author' | t
+      }}</label>
+      <input
+        id="report-author"
+        type="text"
+        class="form-control form-control-sm mb-3"
+        autocomplete="off"
+        [formField]="reportForm.author"
+      />
+      <div class="form-check">
+        <input
+          id="report-findings"
+          class="form-check-input"
+          type="checkbox"
+          aria-describedby="report-findings-help"
+          [formField]="reportForm.findings"
+        />
+        <label class="form-check-label" for="report-findings">{{
+          'auditReport.withFindings' | t
+        }}</label>
+      </div>
+      <div id="report-findings-help" class="form-text">
+        {{ 'auditReport.withFindingsHelp' | t }}
+      </div>
+      @if (reportError(); as error) {
+        <div class="alert alert-danger py-2 mt-2 mb-0" role="alert">{{ error | t }}</div>
+      }
+    </div>
+    <div class="card-footer d-flex justify-content-end gap-2">
+      <button type="button" class="btn btn-sm btn-outline-secondary" (click)="closeReport()">
+        {{ 'common.cancel' | t }}
+      </button>
+      <button
+        type="submit"
+        class="btn btn-sm btn-primary"
+        [disabled]="creating() || reportForm().invalid()"
+      >
+        @if (creating()) {
+          <span class="spinner-border spinner-border-sm" aria-hidden="true"></span>
+        } @else {
+          <i class="bi bi-download" aria-hidden="true"></i>
+        }
+        {{ 'auditReport.download' | t }}
+      </button>
+    </div>
+  </form>
+</dialog>
 
 @if (summary.error()) {
   <div class="alert alert-danger" role="alert">{{ 'frameworks.loadError' | t }}</div>
@@ -80,7 +165,7 @@
               </th>
               <td class="text-nowrap">
                 <i class="bi" [class]="[row.meta.icon, row.meta.color]" aria-hidden="true"></i>
-                {{ row.meta.label | t }}
+                {{ row.label | t }}
               </td>
               <td>
                 <div class="d-flex flex-wrap align-items-center gap-2 small">

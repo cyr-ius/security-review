@@ -16,6 +16,7 @@ from ...storage.models import (
     FindingStatus,
     ReviewType,
     Severity,
+    StoredChecklistResult,
 )
 from ...storage.project_names import ProjectName
 from .common import Granularity
@@ -127,6 +128,37 @@ class ProjectFrameworks(BaseModel):
     last_codebase_review_at: str | None
     last_dependency_scan_at: str | None
     frameworks: list[FrameworkSummary]
+
+
+class FrameworkReportFinding(BaseModel):
+    """A finding listed in the report given to an auditor: neither code, location, reason of a
+    decision nor person."""
+
+    id: int
+    title: str
+    severity: Severity
+    cwe: str | None
+    dependency: bool
+    status: FindingStatus
+    first_seen_at: str
+    # End of the acceptance (None: open, or accepted without an end)
+    accepted_until: str | None
+    # Ids of the requirements it breaks, by framework
+    requirements: dict[str, list[str]]
+
+
+class ProjectFrameworksReport(ProjectFrameworks):
+    """The summary with what the report given to an auditor lists
+    (GET /projects/{project}/frameworks/report)."""
+
+    generated_at: str
+    last_codebase_review_commit: str | None
+    open_findings_by_severity: dict[str, int]
+    accepted_findings_total: int
+    # Open findings, then the accepted risks, the worst first (bounded: see the totals)
+    findings: list[FrameworkReportFinding]
+    # Checklist items of the latest codebase review
+    checks: list[StoredChecklistResult]
 
 
 class CodebaseReviewUpdate(BaseModel):

@@ -18,6 +18,7 @@ import { access } from './access';
 import { settings } from './settings';
 import { trend } from './trend';
 import { exports } from './exports';
+import { frameworkReport } from './framework-report';
 import { frameworks } from './frameworks';
 import { connectors } from './connectors';
 import { oauth } from './oauth';
@@ -47,6 +48,7 @@ const CATALOGS = [
   trend,
   exports,
   frameworks,
+  frameworkReport,
   connectors,
   oauth,
   opengrepRules,

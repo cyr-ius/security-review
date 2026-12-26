@@ -1,11 +1,19 @@
 """Summary of a project against security frameworks (reports.frameworks)."""
 
+from datetime import timedelta
+
 import pytest
 
 from security_review.auth import access_control
 from security_review.reports import frameworks, services
 from security_review.rules import registry
-from security_review.storage.models import ChecklistResult, FindingCreate, ReviewType
+from security_review.storage.models import (
+    ChecklistResult,
+    FindingCreate,
+    FindingStatus,
+    ReviewType,
+    utcnow,
+)
 
 GROUP = "0123456789abcdef0123456789abcdef"
 
@@ -112,3 +120,43 @@ def test_a_requirement_without_finding_is_reviewed_only_when_it_was_checked():
 
     with pytest.raises(services.NotFoundError):
         frameworks.project_frameworks("unknown")
+
+
+def test_the_report_for_an_auditor_names_the_findings_without_their_details():
+    """The report leaves the organization: a finding is named, dated and classified, never
+    located, quoted nor linked to the person or the reason of its acceptance."""
+    saved = services.save_report(
+        "shop-api",
+        "Review",
+        [
+            _finding("Weak hash", "medium", cwe="CWE-327", file_path="private/a.py"),
+            _finding("SQL injection", "critical", cwe="CWE-89", evidence="secret_table"),
+            _finding("Observation", "info"),
+        ],
+        branch="main",
+    )
+    report_id = saved["report_id"]
+    weak = next(f for f in services.get_report(report_id).findings if f.title == "Weak hash")
+    services.update_finding_status(
+        weak.id,
+        FindingStatus.ACCEPTED,
+        reason="Confidential business reason",
+        approver="alice",
+        expires_at=utcnow() + timedelta(days=30),
+    )
+
+    report = frameworks.project_frameworks("shop-api", details=True)
+
+    assert [(f["title"], f["status"]) for f in report["findings"]] == [
+        ("SQL injection", "open"),
+        ("Weak hash", "accepted"),
+    ]
+    assert report["findings"][1]["accepted_until"]
+    assert report["findings"][0]["requirements"] == {
+        "owasp-top10-2025": ["A05"],
+        "cra-annex-1": ["a", "f"],
+    }
+    assert report["open_findings_by_severity"]["critical"] == 1
+    assert report["accepted_findings_total"] == 1
+    for private in ("private/a.py", "secret_table", "Confidential business reason", "alice"):
+        assert private not in str(report)

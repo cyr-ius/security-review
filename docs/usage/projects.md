@@ -100,6 +100,23 @@ the code. While the default branch is unknown, every branch counts.
     not necessarily met, and the CRA also covers the risk assessment, the documentation and the
     handling of the vulnerabilities.
 
+### PDF report for an external auditor
+
+**PDF report**, at the top of the page, creates a dated report on both frameworks, in the language of
+the interface: identity of the reviewed code (branch, commit of the latest full review, dates),
+summary, scope, method and limits, results by requirement, and the checklist items of the latest full
+review with their result. The recipient and the author are optional.
+
+The list of the open findings and of the accepted risks is attached only when you tick it: title,
+severity, CWE, dates and requirements (at most 500 findings, the worst first; the counts cover all of
+them). The report never holds the code, its location, the reason of an acceptance nor the name of its
+approver. Read the titles of the findings before sending the file: they are written by the reviewer
+and may describe a flaw that is still open.
+
+The browser creates the file from what you may read: nothing is sent to another service nor kept by
+the Controller server. The file is neither signed nor encrypted: send it through a channel that
+protects it.
+
 ## Security policy
 
 A person with `policies.manage` assigns a [security policy](../review/policies.md) to the project

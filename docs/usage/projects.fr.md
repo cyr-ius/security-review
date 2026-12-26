@@ -101,6 +101,23 @@ code. Tant que la branche par défaut est inconnue, toutes les branches comptent
     forcément respectée, et le CRA porte aussi sur l'analyse de risques, la documentation et la
     gestion des vulnérabilités.
 
+### Rapport PDF pour un auditeur externe
+
+**Rapport PDF**, en haut de la page, crée un rapport daté sur les deux référentiels, dans la langue de
+l'interface : identité du code examiné (branche, commit de la dernière revue complète, dates),
+synthèse, périmètre, méthode et limites, résultats par exigence, et points de checklist de la
+dernière revue complète avec leur résultat. Le destinataire et l'auteur sont facultatifs.
+
+La liste des findings ouverts et des risques acceptés n'est jointe que si vous cochez la case : titre,
+sévérité, CWE, dates et exigences (500 findings au plus, les plus graves d'abord ; les décomptes les
+couvrent tous). Le rapport ne contient jamais le code, son emplacement, le motif d'une acceptation ni
+le nom de son approbateur. Relisez les titres des findings avant d'envoyer le fichier : ils sont
+écrits par le relecteur et peuvent décrire une faille encore ouverte.
+
+Le navigateur crée le fichier à partir de ce que vous pouvez lire : rien n'est envoyé à un autre
+service ni conservé par le serveur Controller. Le fichier n'est ni signé ni chiffré : envoyez-le par
+un canal qui le protège.
+
 ## Politique de sécurité
 
 Une personne avec `policies.manage` affecte une [politique de sécurité](../review/policies.md) au

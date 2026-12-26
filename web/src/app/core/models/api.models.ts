@@ -919,6 +919,29 @@ export interface ProjectFrameworks {
   }[];
 }
 
+/** GET /api/v1/projects/{project}/frameworks/report: the summary with what the PDF report lists. */
+export interface ProjectFrameworksReport extends ProjectFrameworks {
+  generated_at: string;
+  last_codebase_review_commit: string | null;
+  open_findings_by_severity: Partial<Record<Severity, number>>;
+  accepted_findings_total: number;
+  /** Open findings, then the accepted risks, the worst first (bounded: see the totals). */
+  findings: {
+    id: number;
+    title: string;
+    severity: Severity;
+    cwe: string | null;
+    dependency: boolean;
+    status: FindingStatus;
+    first_seen_at: string;
+    accepted_until: string | null;
+    /** Ids of the requirements it breaks, by framework. */
+    requirements: Partial<Record<FrameworkId, string[]>>;
+  }[];
+  /** Checklist items of the latest codebase review. */
+  checks: ChecklistResult[];
+}
+
 /** PUT /api/v1/projects/{project}/autojoin: whether the autojoin of a project is blocked. */
 export interface ProjectAutojoin {
   project: string;

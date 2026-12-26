@@ -49,6 +49,7 @@ import {
   ProjectFindingPage,
   ProjectFindingQuery,
   ProjectFrameworks,
+  ProjectFrameworksReport,
   PendingProject,
   PolicyRules,
   ProjectPolicy,
@@ -429,6 +430,13 @@ export class ApiService {
   projectFrameworks(project: string): Observable<ProjectFrameworks> {
     return this.http.get<ProjectFrameworks>(
       `${API_URL}/projects/${encodeURIComponent(project)}/frameworks`,
+    );
+  }
+
+  /** GET /api/v1/projects/{project}/frameworks/report: the content of the PDF report. */
+  projectFrameworksReport(project: string): Observable<ProjectFrameworksReport> {
+    return this.http.get<ProjectFrameworksReport>(
+      `${API_URL}/projects/${encodeURIComponent(project)}/frameworks/report`,
     );
   }
 

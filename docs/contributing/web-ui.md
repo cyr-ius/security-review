@@ -109,6 +109,10 @@ export const tokens = defineMessages({
   checks that each topic reaches a heading of `docs/` in both languages: renaming a heading
   makes it fail until the anchor is fixed.
 
+- The text of the PDF report on the security frameworks is the only catalog left out of
+  `messages/index.ts` (`framework-report-document.ts`): with `pdfmake`, it is loaded on demand, to keep
+  the first page load within the budget of `angular.json`.
+
 The keys are typed: an unknown key, or a key missing in one of the three languages, fails
 `npm run build`.
 

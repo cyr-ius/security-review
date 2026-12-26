@@ -214,6 +214,12 @@ curl -H "Authorization: Bearer $TOKEN" \
   https://secreview.example.com/api/v1/projects/mobile-app/frameworks
 ```
 
+`GET /api/v1/projects/{project}/frameworks/report` adds the content of the [PDF
+report](../usage/projects.md#pdf-report-for-an-external-auditor): `generated_at`,
+`last_codebase_review_commit`, `open_findings_by_severity`, `accepted_findings_total`, `findings` (open,
+then accepted, at most 500; neither code, location, reason nor person) and `checks`, the checklist
+items of the latest full review.
+
 ### Renaming a project
 
 `POST /api/v1/projects/{project}/rename` renames a project (`projects.delete`), from a session of
