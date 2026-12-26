@@ -5,7 +5,7 @@ from collections import Counter
 from collections.abc import Collection, Sequence
 
 from sqlalchemy import func
-from sqlmodel import col, select
+from sqlmodel import Session, col, select
 
 from ...config import get_settings
 from ...prompts import fenced
@@ -507,6 +507,29 @@ def evaluate_gate(
     }
 
 
+def _judge_project(
+    session: Session, project: str
+) -> tuple[dict | None, list[policies.PolicyItem], list[dict], set[int]]:
+    """Judge a whole project (normalized) as evaluate_gate does without ``fail_on``: its policy
+    (id, name; None: none), the findings that block, the worst first, the rules they break and
+    the ids of the blocking findings an agent proposed a status for."""
+    applied = policies.applied_policy(session, project)
+    reference, rules = applied if applied is not None else (None, None)
+    rows = session.exec(
+        _open_items()
+        .add_columns(col(Finding.proposed_status).is_not(None))
+        .where(SecurityReport.project == project, _current())
+    ).all()
+    items = [_policy_item(fields) for *fields, _ in rows]
+    violations, blocking = policies.evaluate(rules, items, policies.gate_fail_on(rules, None))
+    worst = sorted(
+        (item for item in items if item.key in blocking),
+        key=lambda item: (-SEVERITY_RANK[item.severity], item.key),
+    )
+    proposed = {fields[0] for *fields, has_proposal in rows if has_proposal}
+    return reference, worst, violations, proposed & blocking
+
+
 def gate_findings(project: str, limit: int = 100) -> dict:
     """The findings that block the gate of a project, as evaluate_gate judges it without
     ``fail_on``: the worst first, then the oldest. ``total`` counts every one of them and
@@ -514,17 +537,8 @@ def gate_findings(project: str, limit: int = 100) -> dict:
     project = normalize_project(project)
     limit = max(1, min(limit, get_settings().max_list_limit))
     with session_scope() as session:
-        applied = policies.applied_policy(session, project)
-        rules = applied[1] if applied is not None else None
-        rows = session.exec(
-            _open_items().where(SecurityReport.project == project, _current())
-        ).all()
-        items = [_policy_item(row) for row in rows]
-        _, blocking = policies.evaluate(rules, items, policies.gate_fail_on(rules, None))
-        worst = sorted(
-            (item for item in items if item.key in blocking),
-            key=lambda item: (-SEVERITY_RANK[item.severity], item.key),
-        )[:limit]
+        _, blocking, _, _ = _judge_project(session, project)
+        worst = blocking[:limit]
         found = session.exec(
             select(Finding, SecurityReport)
             .join(SecurityReport, col(SecurityReport.id) == col(Finding.report_id))
@@ -535,6 +549,31 @@ def gate_findings(project: str, limit: int = 100) -> dict:
         "project": project,
         "total": len(blocking),
         "findings": [by_id[item.key] for item in worst if item.key in by_id],
+    }
+
+
+# Ids of blocking findings given to an agent at once (the worst first)
+MAX_GATE_FINDING_IDS = 50
+
+
+def gate_to_unblock(project: str) -> dict:
+    """Gate of a project for the agent that must unblock it, as evaluate_gate judges it without
+    ``fail_on``. ``total``, ``by_severity`` and ``finding_ids`` (the worst first, at most
+    MAX_GATE_FINDING_IDS) are the blocking findings still to fix; ``proposed`` counts those
+    carrying a status proposed by an agent, which block until a person decides. No text of a
+    finding is returned: an agent wrote it."""
+    project = normalize_project(project)
+    with session_scope() as session:
+        reference, blocking, violations, proposed = _judge_project(session, project)
+    to_fix = [item for item in blocking if item.key not in proposed]
+    return {
+        "passed": not blocking,
+        "policy": reference["name"] if reference else None,
+        "violations": violations,
+        "total": len(to_fix),
+        "by_severity": {k: n for k, n in policies.severity_counts(to_fix).items() if n},
+        "finding_ids": [item.key for item in to_fix[:MAX_GATE_FINDING_IDS]],
+        "proposed": len(proposed),
     }
 
 

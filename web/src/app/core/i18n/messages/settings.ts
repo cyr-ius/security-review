@@ -39,7 +39,8 @@ export const settings = defineMessages({
     'settings.languageStoredIgnored': 'value set here ignored',
     'settings.languageDeleteStored': 'Delete the value set here for {variable}',
     'settings.fixApplied': 'Findings to fix:',
-    'settings.fixNone': 'no instruction (the agent fixes what the user asks)',
+    'settings.fixNone':
+      'no severity (only what blocks the gate, and the critical or high findings of its change)',
     'settings.fixOrAbove': '{severity} or above',
     'settings.fixLabel': 'Fix the findings',
     'settings.fixLockedHelp': 'Set by {variable}',
@@ -186,7 +187,8 @@ export const settings = defineMessages({
     'settings.languageStoredIgnored': 'valeur définie ici ignorée',
     'settings.languageDeleteStored': 'Supprimer la valeur définie ici pour {variable}',
     'settings.fixApplied': 'Findings à corriger :',
-    'settings.fixNone': "aucune consigne (l'agent corrige ce que demande l'utilisateur)",
+    'settings.fixNone':
+      'aucune sévérité (seulement ce qui bloque la gate et les findings critiques ou hauts de sa modification)',
     'settings.fixOrAbove': '{severity} ou plus',
     'settings.fixLabel': 'Corriger les findings',
     'settings.fixLockedHelp': 'Défini par {variable}',
@@ -342,7 +344,8 @@ export const settings = defineMessages({
     'settings.languageStoredIgnored': 'valor definido aquí ignorado',
     'settings.languageDeleteStored': 'Eliminar el valor definido aquí para {variable}',
     'settings.fixApplied': 'Hallazgos a corregir:',
-    'settings.fixNone': 'ninguna instrucción (el agente corrige lo que pide el usuario)',
+    'settings.fixNone':
+      'ninguna severidad (solo lo que bloquea la gate y los hallazgos críticos o altos de su cambio)',
     'settings.fixOrAbove': '{severity} o superior',
     'settings.fixLabel': 'Corregir los hallazgos',
     'settings.fixLockedHelp': 'Definido por {variable}',

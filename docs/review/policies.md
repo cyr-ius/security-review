@@ -57,7 +57,7 @@ high findings. It also asks for a full codebase review every 90 days.
 
 A policy also sets the [findings to fix](../reference/prompts-tools.md#findings-to-fix): after a
 review of one of its projects, the agent fixes in the code the confirmed findings of that
-severity or above (`fix_min_severity` in the rules; empty: no instruction). An open finding of
+severity or above (`fix_min_severity` in the rules). An open finding of
 that severity or above also fails the [gate](gate.md) of its projects, whatever the limits of the
 policy: a policy that limits neither `critical` nor `high` still blocks them when its findings
 to fix are `high`. It replaces, for its
@@ -67,7 +67,13 @@ setting is also the threshold of the [gate](gate.md) of the projects without a p
 finding of that severity or above fails it (`high` when the setting is empty). With a
 default policy, every project has a policy: that card is greyed out and unused. The prompts,
 `get_review_checklist` and `scan_code`, which do not know the project, give the severity of the
-default policy; `request_project` gives that of the policy of the project.
+default policy.
+
+**Leave it empty to let the limits decide.** The agent then fixes what
+[blocks the gate](../reference/prompts-tools.md#unblock-the-gate), and always the critical and high
+findings its own change brings; a finding within the limits stays open without blocking. Set a
+severity for zero tolerance: with `high`, a single open high finding blocks, even when `max_open`
+tolerates three.
 
 ## Periodic full codebase review
 

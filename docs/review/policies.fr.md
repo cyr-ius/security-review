@@ -61,7 +61,7 @@ tous les 90 jours.
 
 Une politique fixe aussi les [findings à corriger](../reference/prompts-tools.md#findings-a-corriger) :
 après la revue d'un de ses projets, l'agent corrige dans le code les findings confirmés de cette
-sévérité ou plus (`fix_min_severity` dans les règles ; vide : aucune consigne). Un finding ouvert
+sévérité ou plus (`fix_min_severity` dans les règles). Un finding ouvert
 de cette sévérité ou plus fait aussi échouer la [gate](gate.md) de ses projets, quelles que soient
 les limites de la politique (`max_open`, `max_age_days`) : une politique qui ne limite ni `critical` ni `high` les bloque
 quand même si ses findings à corriger sont `high`. Elle remplace,
@@ -71,8 +71,13 @@ corriger sans politique** de la page **Politiques de sécurité** (ou
 sans politique : un finding ouvert de cette sévérité ou plus la fait échouer (`high` si le
 réglage est vide). Avec une politique par défaut, tous les projets ont une
 politique : cette carte est grisée et inutilisée. Les prompts, `get_review_checklist` et
-`scan_code`, qui ne connaissent pas le projet, donnent la sévérité de la politique par défaut ;
-`request_project` donne celle de la politique du projet.
+`scan_code`, qui ne connaissent pas le projet, donnent la sévérité de la politique par défaut.
+
+**Laissez-le vide pour que les limites décident.** L'agent corrige alors ce qui
+[bloque la gate](../reference/prompts-tools.md#debloquer-la-gate), et toujours les findings
+critiques et hauts apportés par sa propre modification ; un finding qui respecte les limites reste
+ouvert sans bloquer. Choisissez une sévérité pour une tolérance zéro : avec `high`, un seul finding
+haut ouvert bloque, même si `max_open` en tolère trois.
 
 ## Revue complète périodique
 

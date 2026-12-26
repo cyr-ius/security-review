@@ -57,9 +57,9 @@ language: the agent picks the standards and the checklists from the files it cha
 4. Always end with `save_security_report`, once for all the files, even when the scan found
    nothing: project `<project-name>`,
    `review_type` `security-review`, branch and commit, `checklist_results` and `scan_rules` filled in.
-5. Fix the findings of the severity given by `get_review_checklist` or `scan_code`
-   (`fix_min_severity`); if none is given, the `critical` and `high` ones. Then propose them
-   as `fixed`.
+5. Fix the `critical` and `high` findings of the change, and those of the severity given by
+   `get_review_checklist` or `scan_code` (`fix_min_severity`). Then propose them as `fixed`, and
+   follow the `next_steps` of the `gate` returned with the report.
 6. Never change a status. Use `propose_finding_status` with a reason.
 
 ## Before a push
