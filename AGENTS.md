@@ -116,7 +116,7 @@ partagés de `cyr-ius/.github` sont appelés par leur tag `@v1`, jamais par un S
   `scripts/check_deprecations.py` (tests et job `deprecations` de `release-please.yml`) fait
   échouer la PR de release de cette version tant qu'un marqueur reste. Le retrait est un `feat!:`.
 - **Extensions IDE** (VS Code, IntelliJ) : elles sont dans leur propre dépôt,
-  `cyr-ius/security-review-ide`, avec leur CI et leur publication. Ce dépôt ne garde que ce
+  `sec-review/security-review-ide`, avec leur CI et leur publication. Ce dépôt ne garde que ce
   qu'elles appellent (serveur LSP `security-review-ci lsp`, routes `/api/v1/ide/*`) et leur
   documentation utilisateur (`docs/getting-started/ide`). Une évolution du protocole LSP est
   publiée ici d'abord ; les extensions relèvent ensuite leur `MIN_SERVER_VERSION`.
@@ -128,8 +128,8 @@ l'utiliser.
 
 - **git (push, fetch, pull)** : passez par **SSH**. Le remote `origin` est en HTTPS, sans
   identifiants : utilisez l'URL SSH, par ex.
-  `git push git@github.com:cyr-ius/security-review.git dev`
-  (ou `git remote set-url --push origin git@github.com:cyr-ius/security-review.git`).
+  `git push git@github.com:sec-review/security-review.git dev`
+  (ou `git remote set-url --push origin git@github.com:sec-review/security-review.git`).
 - **API GitHub (pull requests, issues, revues, commentaires, releases)** : passez par le
   **connecteur GitHub MCP**.
 - Si SSH est indisponible, le connecteur peut aussi pousser des fichiers (`push_files`). Il crée

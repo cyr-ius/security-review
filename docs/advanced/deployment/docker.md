@@ -6,7 +6,7 @@ Each version is published for `linux/amd64` and `linux/arm64` on the GitHub Cont
 Docker Hub. The same image works with SQLite and PostgreSQL: it includes the PostgreSQL driver.
 
 ```bash
-docker pull ghcr.io/cyr-ius/security-review:latest   # or docker.io/cyrius44/security-review
+docker pull ghcr.io/sec-review/security-review:latest   # or docker.io/cyrius44/security-review
 ```
 
 | Tag | Content |
@@ -34,8 +34,8 @@ The first argument given to the image chooses the process it starts:
 | `scan-engine` | optional [scan engine](../architecture/scan-engine.md) (`security-review-scan-engine`), with `SECREVIEW_OPENGREP_ENABLED=true` to run OpenGrep |
 
 ```bash
-docker run -d -p 127.0.0.1:8080:8000 ghcr.io/cyr-ius/security-review controller   # Controller server
-docker run -d -p 127.0.0.1:8000:8000 ghcr.io/cyr-ius/security-review mcp          # MCP server (HTTP)
+docker run -d -p 127.0.0.1:8080:8000 ghcr.io/sec-review/security-review controller   # Controller server
+docker run -d -p 127.0.0.1:8000:8000 ghcr.io/sec-review/security-review mcp          # MCP server (HTTP)
 ```
 
 In stdio, the host of a developer (VS Code, Claude…) starts the container itself and talks to it
@@ -50,7 +50,7 @@ volume). In `.mcp.json`:
       "command": "docker",
       "args": ["run", "-i", "--rm", "-e", "SECREVIEW_TRANSPORT=stdio",
                "-v", "secreview-mcp:/var/lib/secreview",
-               "ghcr.io/cyr-ius/security-review:latest", "mcp"]
+               "ghcr.io/sec-review/security-review:latest", "mcp"]
     }
   }
 }
@@ -64,7 +64,7 @@ host to the shared MCP server in HTTP. Other arguments are passed to `security-r
 ## Docker Compose with PostgreSQL
 
 One file,
-[`examples/docker/docker-compose.yml`](https://github.com/cyr-ius/security-review/blob/{{ release_tag }}/examples/docker/docker-compose.yml),
+[`examples/docker/docker-compose.yml`](https://github.com/sec-review/security-review/blob/{{ release_tag }}/examples/docker/docker-compose.yml),
 starts everything with the published image: PostgreSQL, the migration of the schema, the
 Controller server and the MCP server. The commands that download it and start it are in
 [Deploying the server](../../getting-started/deploy.md#with-docker-compose).
@@ -143,7 +143,7 @@ docker compose exec controller security-review-controller token list
 ## Scan engines
 
 The file
-[`examples/docker/docker-compose.scan-engines.yml`](https://github.com/cyr-ius/security-review/blob/{{ release_tag }}/examples/docker/docker-compose.scan-engines.yml)
+[`examples/docker/docker-compose.scan-engines.yml`](https://github.com/sec-review/security-review/blob/{{ release_tag }}/examples/docker/docker-compose.scan-engines.yml)
 is the complete deployment, on its own: PostgreSQL, the Controller server, the MCP server and two
 [scan engines](../architecture/scan-engine.md). The engines run the rules and OpenGrep of every
 code scan in place of the Controller server: those of `security-review-ci scan-codebase` and, since
@@ -155,7 +155,7 @@ create `.env` with its three secrets, then pull the image (every service runs th
 and start:
 
 ```bash
-curl -fsSLO https://raw.githubusercontent.com/cyr-ius/security-review/{{ release_tag }}/examples/docker/docker-compose.scan-engines.yml
+curl -fsSLO https://raw.githubusercontent.com/sec-review/security-review/{{ release_tag }}/examples/docker/docker-compose.scan-engines.yml
 (umask 077 && printf 'POSTGRES_PASSWORD=%s\nSECREVIEW_SECRET_KEY=%s\nSECREVIEW_SCAN_ENGINE_TOKEN=%s\n' \
     "$(openssl rand -hex 24)" "$(openssl rand -hex 32)" "$(openssl rand -hex 32)" > .env)
 docker compose -f docker-compose.scan-engines.yml pull
@@ -198,7 +198,7 @@ DB=postgresql+psycopg2://user:pass@db:5432/secreview
 #    updates the schema (Alembic) at start, so start it first
 docker run -d --name secreview-controller -p 127.0.0.1:8080:8000 \
     -e SECREVIEW_DATABASE_URL=$DB \
-    ghcr.io/cyr-ius/security-review controller
+    ghcr.io/sec-review/security-review controller
 
 # 2. MCP server: exposed to the agents and the CI
 docker run -d --name secreview-mcp -p 8443:8443 \
@@ -206,7 +206,7 @@ docker run -d --name secreview-mcp -p 8443:8443 \
     -v ./tls:/etc/secreview/tls:ro \
     -e SECREVIEW_TLS_CERTFILE=/etc/secreview/tls/cert.pem \
     -e SECREVIEW_TLS_KEYFILE=/etc/secreview/tls/key.pem \
-    ghcr.io/cyr-ius/security-review mcp serve --port 8443
+    ghcr.io/sec-review/security-review mcp serve --port 8443
 
 # 3. Password of the admin account, created at the first start of the Controller server
 docker exec secreview-controller security-review-controller user reset-password admin
@@ -226,12 +226,12 @@ apply them within seconds):
 
 ```bash
 docker run --rm -v secreview-data:/var/lib/secreview -v ./rules.d:/rules:ro \
-    ghcr.io/cyr-ius/security-review controller rules import /rules
+    ghcr.io/sec-review/security-review controller rules import /rules
 ```
 
 Other commands can be executed in the same way:
 
 ```bash
 docker run --rm -v secreview-data:/var/lib/secreview \
-    ghcr.io/cyr-ius/security-review controller token list
+    ghcr.io/sec-review/security-review controller token list
 ```

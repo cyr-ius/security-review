@@ -38,9 +38,9 @@ vulnérabilité.
 ## Activation
 
 !!! tip "Exemples prêts à l'emploi"
-    - **Docker Compose** : [`docker-compose.scan-engines.yml`](https://github.com/cyr-ius/security-review/blob/{{ release_tag }}/examples/docker/docker-compose.scan-engines.yml),
+    - **Docker Compose** : [`docker-compose.scan-engines.yml`](https://github.com/sec-review/security-review/blob/{{ release_tag }}/examples/docker/docker-compose.scan-engines.yml),
       le déploiement complet avec deux moteurs. Voir [Docker : moteurs de scan](../deployment/docker.md#moteurs-de-scan).
-    - **Kubernetes** : [`scan-engine.yaml`](https://github.com/cyr-ius/security-review/blob/{{ release_tag }}/examples/kubernetes/scan-engine.yaml), deux réplicas.
+    - **Kubernetes** : [`scan-engine.yaml`](https://github.com/sec-review/security-review/blob/{{ release_tag }}/examples/kubernetes/scan-engine.yaml), deux réplicas.
       Voir [Kubernetes : moteurs de scan](../deployment/kubernetes.md#moteurs-de-scan).
 
 1. Générez un secret partagé par le serveur Controller et les moteurs :
@@ -66,10 +66,10 @@ vulnérabilité.
     security-review-scan-engine --host 0.0.0.0 --port 8000
     ```
 
-    Avec l'image : `docker run -e SECREVIEW_OPENGREP_ENABLED=true ... ghcr.io/cyr-ius/security-review:latest scan-engine` ;
-    avec Compose : le fichier [`examples/docker/docker-compose.scan-engines.yml`](https://github.com/cyr-ius/security-review/blob/{{ release_tag }}/examples/docker/docker-compose.scan-engines.yml), le déploiement
+    Avec l'image : `docker run -e SECREVIEW_OPENGREP_ENABLED=true ... ghcr.io/sec-review/security-review:latest scan-engine` ;
+    avec Compose : le fichier [`examples/docker/docker-compose.scan-engines.yml`](https://github.com/sec-review/security-review/blob/{{ release_tag }}/examples/docker/docker-compose.scan-engines.yml), le déploiement
     complet avec deux moteurs (voir [Docker](../deployment/docker.md#moteurs-de-scan)) ;
-    sur Kubernetes : [`examples/kubernetes/scan-engine.yaml`](https://github.com/cyr-ius/security-review/blob/{{ release_tag }}/examples/kubernetes/scan-engine.yaml) (deux réplicas, Deployment et
+    sur Kubernetes : [`examples/kubernetes/scan-engine.yaml`](https://github.com/sec-review/security-review/blob/{{ release_tag }}/examples/kubernetes/scan-engine.yaml) (deux réplicas, Deployment et
     NetworkPolicy, l'IP du pod donnée dans `SECREVIEW_SCAN_ENGINE_ADVERTISE_URL`, voir
     [Kubernetes](../deployment/kubernetes.md#moteurs-de-scan)).
 

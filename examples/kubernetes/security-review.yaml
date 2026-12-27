@@ -84,7 +84,7 @@ spec:
       automountServiceAccountToken: false
       containers:
         - name: controller
-          image: ghcr.io/cyr-ius/security-review:latest
+          image: ghcr.io/sec-review/security-review:latest
           # The image listens on every interface of the pod, port 8000
           # The image starts the Controller server with the `controller` command
           args: ["controller"]
@@ -203,7 +203,7 @@ spec:
       automountServiceAccountToken: false
       containers:
         - name: mcp
-          image: ghcr.io/cyr-ius/security-review:latest
+          image: ghcr.io/sec-review/security-review:latest
           # The image starts the MCP server with the `mcp` command: streamable HTTP
           # (SECREVIEW_TRANSPORT) on every interface of the pod, port 8000
           args: ["mcp"]

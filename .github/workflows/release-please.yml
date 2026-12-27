@@ -3,7 +3,7 @@ name: Release Please
 
 # Same flow as the shared cyr-ius/.github web-release-please workflow, inlined: release PR,
 # dispatch of publish.yml (PyPI and Docker) and merge of master into dev. The IDE extensions
-# are released from their own repository, cyr-ius/security-review-ide.
+# are released from their own repository, sec-review/security-review-ide.
 on:
   push:
     branches: [master]

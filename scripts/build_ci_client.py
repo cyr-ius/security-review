@@ -41,8 +41,8 @@ dependencies = []
 
 [project.urls]
 Documentation = "{documentation}"
-Repository = "https://github.com/cyr-ius/security-review"
-Issues = "https://github.com/cyr-ius/security-review/issues"
+Repository = "https://github.com/sec-review/security-review"
+Issues = "https://github.com/sec-review/security-review/issues"
 
 [project.scripts]
 {name} = "{module}:main"
@@ -84,7 +84,7 @@ def write_project(dest: Path, root: Path = ROOT) -> Path:
         "requires_python": server["requires-python"],
         "description": DESCRIPTION,
         "documentation": DOCUMENTATION,
-        "repository": "https://github.com/cyr-ius/security-review",
+        "repository": "https://github.com/sec-review/security-review",
     }
     (dest / "pyproject.toml").write_text(PYPROJECT.format(**values), encoding="utf-8")
     (dest / "README.md").write_text(README.format(**values), encoding="utf-8")

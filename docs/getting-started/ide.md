@@ -4,7 +4,7 @@ The VS Code extension and the IntelliJ plugin show the findings of the
 [Controller server](../advanced/architecture/controller.md) in the editor, at the right line,
 without an AI agent. Both start the same language server, `security-review-ci lsp`, and only add
 the editor parts (settings, token vault, commands, status bar). Their source code lives in the
-[cyr-ius/security-review-ide](https://github.com/cyr-ius/security-review-ide) repository.
+[sec-review/security-review-ide](https://github.com/sec-review/security-review-ide) repository.
 
 ## What you get
 
@@ -276,7 +276,7 @@ and severity, then the explanation of each finding, worst first: the same card a
 | Nothing after a save | **Scan on save** is off, the file is outside the workspace, ignored by git, of an unsupported type or too large, or the Controller server is busy (scans paused for the time it asks) | Turn on **Scan on save**, or run **Security Review: Scan current file** |
 
 A problem with the extension or the plugin themselves is reported in the
-[cyr-ius/security-review-ide issues](https://github.com/cyr-ius/security-review-ide/issues);
+[sec-review/security-review-ide issues](https://github.com/sec-review/security-review-ide/issues);
 a problem with the findings, the scan or the Controller server in those of Security Review.
 
 ## What leaves the workstation

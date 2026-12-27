@@ -4,7 +4,7 @@ L'extension VS Code et le plugin IntelliJ affichent dans l'éditeur, à la bonne
 du [serveur Controller](../advanced/architecture/controller.md), sans agent IA. Tous deux lancent le
 même serveur de langage, `security-review-ci lsp`, et n'ajoutent que la partie éditeur (réglages,
 coffre du jeton, commandes, barre d'état). Leur code source est dans le dépôt
-[cyr-ius/security-review-ide](https://github.com/cyr-ius/security-review-ide).
+[sec-review/security-review-ide](https://github.com/sec-review/security-review-ide).
 
 ## Ce que vous obtenez
 
@@ -286,7 +286,7 @@ extrait, comment corriger, lien vers sa page).
 | Rien après un enregistrement | **Scan on save** est désactivé, le fichier est hors de l'espace de travail, ignoré par git, d'un type non pris en charge ou trop gros, ou le serveur Controller est occupé (scans suspendus le temps demandé) | Activez **Scan on save**, ou lancez **Security Review: Scan current file** |
 
 Un problème de l'extension ou du plugin eux-mêmes se signale dans les
-[issues de cyr-ius/security-review-ide](https://github.com/cyr-ius/security-review-ide/issues) ;
+[issues de sec-review/security-review-ide](https://github.com/sec-review/security-review-ide/issues) ;
 un problème de findings, de scan ou du serveur Controller dans celles de Security Review.
 
 ## Ce qui quitte le poste

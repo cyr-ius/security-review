@@ -454,7 +454,7 @@ Choices made while implementing the LSP side (`ci_client/oauth.py`):
 
 ## The wrappers
 
-Both live in the [cyr-ius/security-review-ide](https://github.com/cyr-ius/security-review-ide)
+Both live in the [sec-review/security-review-ide](https://github.com/sec-review/security-review-ide)
 repository.
 
 ### VS Code extension (`vscode/`)

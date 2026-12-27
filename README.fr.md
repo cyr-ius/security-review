@@ -1,14 +1,14 @@
-![Security Review : un finding signalé dans le code](https://raw.githubusercontent.com/cyr-ius/security-review/master/docs/assets/banner.svg)
+![Security Review : un finding signalé dans le code](https://raw.githubusercontent.com/sec-review/security-review/master/docs/assets/banner.svg)
 
 # Security Review
 
 ![licence] ![Python] ![Angular] [![ci::status]][ci::github] [![pypi::version]][pypi::web] [![docker::pulls]][docker::hub] [![documentation::badge]][documentation::web]
 
-[licence]: https://img.shields.io/github/license/cyr-ius/security-review?label=Licence&color=blue
+[licence]: https://img.shields.io/github/license/sec-review/security-review?label=Licence&color=blue
 [python]: https://img.shields.io/badge/Python-3.14%2B-blue?logo=python
 [angular]: https://img.shields.io/badge/Angular-22-blue?logo=angular
-[ci::status]: https://img.shields.io/github/actions/workflow/status/cyr-ius/security-review/tests.yml?branch=dev&label=Tests&color=blue&logo=github
-[ci::github]: https://github.com/cyr-ius/security-review/actions
+[ci::status]: https://img.shields.io/github/actions/workflow/status/sec-review/security-review/tests.yml?branch=dev&label=Tests&color=blue&logo=github
+[ci::github]: https://github.com/sec-review/security-review/actions
 [pypi::version]: https://img.shields.io/pypi/v/security-review?color=blue&logo=pypi&logoColor=white
 [pypi::web]: https://pypi.org/project/security-review/
 [docker::pulls]: https://img.shields.io/docker/pulls/cyrius44/security-review.svg?logo=docker
@@ -54,7 +54,7 @@ leur apporte :
 | 📏 **Politiques de sécurité** | risque acceptable par projet (code et dépendances) appliqué par la gate : [politiques de sécurité](https://docs.security-review.net/fr/review/policies/) |
 | 🌍 **Carte d'identité** | ce qu'est l'application et si elle est exposée sur Internet, remplie par l'agent et confirmée par une personne, avec des [recommandations WAF](https://docs.security-review.net/fr/usage/projects/#carte-didentite) |
 | 🚦 **CI/CD** | client [`security-review-ci`](https://docs.security-review.net/fr/advanced/architecture/ci/) : [gate](https://docs.security-review.net/fr/review/gate/) (tout le projet, les nouveaux findings d'une pull request, ou le New Code et l'Overall Code d'une branche autonome, code et dépendances), [SARIF](https://docs.security-review.net/fr/advanced/reports/sarif/), tendances, scan de tout le dépôt |
-| 💻 **Éditeurs** | [extension VS Code et plugin IntelliJ](https://docs.security-review.net/fr/getting-started/ide/) : findings de votre branche (avec ceux hérités de la branche dont elle est partie) et leur rapport, scan à l'enregistrement, détection du texte caché et revue de vos changements par l'agent dans l'éditeur ([source](https://github.com/cyr-ius/security-review-ide)) |
+| 💻 **Éditeurs** | [extension VS Code et plugin IntelliJ](https://docs.security-review.net/fr/getting-started/ide/) : findings de votre branche (avec ceux hérités de la branche dont elle est partie) et leur rapport, scan à l'enregistrement, détection du texte caché et revue de vos changements par l'agent dans l'éditeur ([source](https://github.com/sec-review/security-review-ide)) |
 | 🔗 **Connecteurs** | findings envoyés vers [Jira, ServiceNow, GitHub, GitLab](https://docs.security-review.net/fr/usage/connectors/) ou votre propre outil |
 | 🔐 **Sécurité** | [jetons](https://docs.security-review.net/fr/usage/tokens/) avec expiration, [connexion OAuth](https://docs.security-review.net/fr/advanced/mcp-oauth/) des clients MCP, [TLS](https://docs.security-review.net/fr/advanced/tls/), [journal d'audit et métriques Prometheus](https://docs.security-review.net/fr/usage/audit-metrics/) |
 
@@ -69,7 +69,7 @@ Compose, puis obtenez le mot de passe du compte `admin` :
 
 ```bash
 mkdir secreview && cd secreview
-curl -fsSLO https://raw.githubusercontent.com/cyr-ius/security-review/master/examples/docker/docker-compose.yml
+curl -fsSLO https://raw.githubusercontent.com/sec-review/security-review/master/examples/docker/docker-compose.yml
 (umask 077 && printf 'POSTGRES_PASSWORD=%s\nSECREVIEW_SECRET_KEY=%s\n' "$(openssl rand -hex 24)" "$(openssl rand -hex 32)" > .env)
 docker compose up -d --wait
 docker compose exec controller security-review-controller user reset-password admin   # mot de passe affiché une fois

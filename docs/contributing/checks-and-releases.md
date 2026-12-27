@@ -21,7 +21,7 @@ the width to 100 columns, like ruff; lock files are listed in `.prettierignore`.
 `scan-codebase` and a `scan-deps` of the commit the remote already has and of the pushed `HEAD`, each checked out
 in a temporary detached worktree (removed on exit) so that each scan is an
 [exact snapshot](../advanced/architecture/ci.md#exact-snapshots), with the exclusions of
-[AGENTS.md](https://github.com/cyr-ius/security-review/blob/dev/AGENTS.md) (`--skip-if-saved`:
+[AGENTS.md](https://github.com/sec-review/security-review/blob/dev/AGENTS.md) (`--skip-if-saved`:
 a commit already scanned exactly, with the same exclusions, is not scanned again) (read from `.env`, the one of the main working tree when pushed from a linked worktree:
 `SECREVIEW_CONTROLLER_URL` and a `ci` token in `SECREVIEW_CI_TOKEN`), then runs the
 [diff-aware gate](../review/gate.md#diff-aware-new-code-gate) in branch
@@ -152,7 +152,7 @@ when the pull request changes an input of the image (`src/`, `web/`, `pyproject.
 `uv.lock`, `README.md`, `scripts/docker-entrypoint.sh`, `Dockerfile`, `.dockerignore` or the
 workflow); otherwise, and for the Release Please pull request, the check passes at once. A new
 push to a pull request cancels its previous build. On a version tag, it pushes the
-images to `ghcr.io/cyr-ius/security-review` and `docker.io/cyrius44/security-review`
+images to `ghcr.io/sec-review/security-review` and `docker.io/cyrius44/security-review`
 (see [published images](../advanced/deployment/docker.md#published-images)). A manual run (**Actions →
 Docker image → Run workflow**, `push` checked) publishes a branch image (`dev`).
 
@@ -171,7 +171,7 @@ image (its data volume needs a migration): make these by hand.
 ## IDE extensions
 
 The VS Code extension and the IntelliJ plugin live in their own repository,
-[cyr-ius/security-review-ide](https://github.com/cyr-ius/security-review-ide), with their own
+[sec-review/security-review-ide](https://github.com/sec-review/security-review-ide), with their own
 CI, versions and release (its `AGENTS.md` describes the flow). This repository only holds what
 they call: the LSP server `security-review-ci lsp` and the `/api/v1/ide/*` routes, plus the
 [user documentation](../getting-started/ide.md).

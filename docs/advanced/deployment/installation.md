@@ -7,7 +7,7 @@ covers the local mode without `uvx`, the installation from the sources and witho
 ## From source
 
 ```bash
-git clone https://github.com/cyr-ius/security-review.git
+git clone https://github.com/sec-review/security-review.git
 cd security-review
 uv sync --extra dev               # add --extra postgres for PostgreSQL
 cp .env.example .env
