@@ -1,5 +1,12 @@
 # Changelog
 
+## [15.10.1](https://github.com/sec-review/security-review/compare/v15.10.0...v15.10.1) (2026-12-27)
+
+
+### Bug Fixes
+
+* look for new versions in the sec-review GitHub repository ([edeabb0](https://github.com/sec-review/security-review/commit/edeabb08c83e13e8c98f5310fb4e101ec8db5833))
+
 ## [15.10.0](https://github.com/cyr-ius/security-review/compare/v15.9.0...v15.10.0) (2026-12-26)
 
 
