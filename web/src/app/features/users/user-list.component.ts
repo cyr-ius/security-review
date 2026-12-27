@@ -126,7 +126,7 @@ export class UserListComponent implements RefreshableTab {
         ].join(' '),
       (left, right) => {
         if (sort === 'created') {
-          return left.created_at.localeCompare(right.created_at);
+          return (left.created_at ?? '').localeCompare(right.created_at ?? '');
         }
         if (sort === 'lastLogin') {
           return (left.last_login_at ?? '').localeCompare(right.last_login_at ?? '');
@@ -176,7 +176,7 @@ export class UserListComponent implements RefreshableTab {
       (user) => [user.username, user.revoked_by ?? ''].join(' '),
       (left, right) => {
         if (sort === 'revoked_at') {
-          return left.revoked_at.localeCompare(right.revoked_at);
+          return (left.revoked_at ?? '').localeCompare(right.revoked_at ?? '');
         }
         if (sort === 'revoked_by') {
           return compareTableText(left.revoked_by ?? '', right.revoked_by ?? '');

@@ -208,6 +208,11 @@ cas de conflit, il prévaut.
 - Chaque route JSON du contrôleur déclare son modèle de réponse dans `web_api/schemas/` (module de son domaine) (jamais
   `-> dict`) : il documente l'API et filtre les champs non déclarés. Un test le vérifie sur le
   schéma OpenAPI.
+- Les types TypeScript de l'API (`web/src/app/core/models/api.generated.ts`) sont générés depuis
+  ce schéma : ne les modifiez jamais à la main. Après un changement d'un modèle de requête ou de
+  réponse, lancez `uv run python scripts/generate_api_types.py` et commitez le résultat
+  (`tests/test_generate_api_types.py` le vérifie), puis le build Angular. Un type plus précis se
+  déclare avec `Refine` dans `api.models.ts`, sans recopier l'interface.
 - Angular, en plus du standard `angular` : formulaires de saisie en Signal Forms (obligatoire),
   aucun `.subscribe()` dans les composants (`rxResource` ou `firstValueFrom`), couleurs par
   variables Bootstrap ou jetons de `styles.css`. Le détail est dans `docs/contributing/web-ui`.

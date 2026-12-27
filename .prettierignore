@@ -1,3 +1,5 @@
 # Generated lock files: written by their tools, never formatted by hand
 package-lock.json
 .devcontainer/devcontainer-lock.json
+# Written by scripts/generate_api_types.py, never formatted by hand
+web/src/app/core/models/api.generated.ts

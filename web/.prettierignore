@@ -1,0 +1,3 @@
+package-lock.json
+# Written by scripts/generate_api_types.py
+src/app/core/models/api.generated.ts

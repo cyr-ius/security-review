@@ -219,11 +219,10 @@ def test_the_web_interface_knows_every_kind_of_event():
     web = Path(__file__).parents[1] / "web" / "src" / "app" / "core"
     models = (web / "models" / "api.models.ts").read_text(encoding="utf-8")
     listed = models.split("export const AUDIT_ACTIONS", 1)[1].split("];", 1)[0]
-    typed = models.split("export type AuditAction =", 1)[1].split(";", 1)[0]
     labels = (web / "i18n" / "messages" / "audit.ts").read_text(encoding="utf-8")
 
     for action in audit.AuditAction:
-        assert f"'{action.value}'" in listed and f"'{action.value}'" in typed, action
+        assert f"'{action.value}'" in listed, action
         # en, fr and es
         assert labels.count(f"'audit.action.{action.value}'") == 3, action
 

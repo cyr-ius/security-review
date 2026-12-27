@@ -529,6 +529,14 @@ export class ScanEngineFlowComponent {
             heartbeat_at: '',
             delegated: false,
             processing_fragments: 0,
+            processing: { code: 0, deps: 0, reports: 0, reads: 0, pipeline: 0 },
+            scans: {
+              codebase: 0,
+              fragment: 0,
+              files: 0,
+              codebase_slots: 0,
+              fragment_slots: 0,
+            },
             agents: [],
           },
         ];
