@@ -68,7 +68,7 @@ services:
       - no-new-privileges:true
 
   controller:
-    image: ghcr.io/cyr-ius/security-review:latest
+    image: ghcr.io/sec-review/security-review:latest
     restart: unless-stopped
     command: ["controller"]
     environment:
@@ -116,7 +116,7 @@ services:
       - no-new-privileges:true
 
   mcp:
-    image: ghcr.io/cyr-ius/security-review:latest
+    image: ghcr.io/sec-review/security-review:latest
     restart: unless-stopped
     # MCP server in streamable HTTP on /mcp
     command: ["mcp"]
@@ -141,7 +141,7 @@ services:
       - no-new-privileges:true
 
   scan-engine:
-    image: ghcr.io/cyr-ius/security-review:latest
+    image: ghcr.io/sec-review/security-review:latest
     command: ["scan-engine"]
     restart: unless-stopped
     deploy:

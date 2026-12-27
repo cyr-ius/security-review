@@ -6,7 +6,7 @@ Python 3.14, [uv](https://docs.astral.sh/uv/) and Node.js 24 are needed (the
 [devcontainer](#devcontainer) provides them and installs the dependencies at creation):
 
 ```bash
-git clone https://github.com/cyr-ius/security-review.git
+git clone https://github.com/sec-review/security-review.git
 cd security-review
 uv sync --extra dev --extra docs --extra postgres
 npm --prefix web ci                                   # Angular, Prettier (Node.js 24)

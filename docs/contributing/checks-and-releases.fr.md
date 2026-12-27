@@ -22,7 +22,7 @@ listés dans `.prettierignore`.
 un `scan-codebase` et un `scan-deps` du commit que le remote a déjà et du `HEAD` poussé, chacun extrait dans un
 worktree détaché temporaire (supprimé à la sortie) pour que chaque scan soit un
 [snapshot exact](../advanced/architecture/ci.md#snapshots-exacts), avec les exclusions
-d'[AGENTS.md](https://github.com/cyr-ius/security-review/blob/dev/AGENTS.md) (`--skip-if-saved` :
+d'[AGENTS.md](https://github.com/sec-review/security-review/blob/dev/AGENTS.md) (`--skip-if-saved` :
 un commit déjà scanné exactement, avec les mêmes exclusions, ne l'est pas de nouveau) (lus dans `.env`, celui de l'arbre de travail principal pour un push depuis un worktree lié :
 `SECREVIEW_CONTROLLER_URL` et un jeton `ci` dans `SECREVIEW_CI_TOKEN`), puis lance la
 [gate diff-aware](../review/gate.md#gate-new-code-tenant-compte-du-diff) en mode
@@ -154,7 +154,7 @@ uniquement si la pull request modifie une entrée de l'image (`src/`, `web/`, `p
 `uv.lock`, `README.md`, `scripts/docker-entrypoint.sh`, `Dockerfile`, `.dockerignore` ou le
 workflow) ; sinon, et pour la pull request de Release Please, le check passe aussitôt. Un
 nouveau push sur une pull request annule sa construction précédente. Sur un tag de
-version, il pousse les images sur `ghcr.io/cyr-ius/security-review` et
+version, il pousse les images sur `ghcr.io/sec-review/security-review` et
 `docker.io/cyrius44/security-review` (voir [images publiées](../advanced/deployment/docker.md#images-publiees)).
 Une exécution manuelle (**Actions → Docker image → Run workflow**, `push` coché) publie une
 image de branche (`dev`).
@@ -175,7 +175,7 @@ de l'image PostgreSQL (son volume de données demande une migration) : faites-le
 ## Extensions pour IDE
 
 L'extension VS Code et le plugin IntelliJ sont dans leur propre dépôt,
-[cyr-ius/security-review-ide](https://github.com/cyr-ius/security-review-ide), avec leur CI,
+[sec-review/security-review-ide](https://github.com/sec-review/security-review-ide), avec leur CI,
 leurs versions et leur publication (son `AGENTS.md` décrit le déroulé). Ce dépôt ne garde que
 ce qu'elles appellent : le serveur LSP `security-review-ci lsp` et les routes `/api/v1/ide/*`,
 ainsi que la [documentation utilisateur](../getting-started/ide.md).

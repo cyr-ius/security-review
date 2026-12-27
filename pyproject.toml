@@ -23,10 +23,10 @@ dependencies = [
 ]
 
 [project.urls]
-Homepage = "https://github.com/cyr-ius/security-review"
+Homepage = "https://github.com/sec-review/security-review"
 Documentation = "https://docs.security-review.net/"
-Repository = "https://github.com/cyr-ius/security-review"
-Issues = "https://github.com/cyr-ius/security-review/issues"
+Repository = "https://github.com/sec-review/security-review"
+Issues = "https://github.com/sec-review/security-review/issues"
 
 [project.optional-dependencies]
 postgres = ["psycopg2-binary>=2.9"]

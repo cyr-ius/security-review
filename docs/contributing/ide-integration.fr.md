@@ -461,7 +461,7 @@ Choix faits à l'implémentation côté LSP (`ci_client/oauth.py`) :
 
 ## Les enveloppes
 
-Toutes deux sont dans le dépôt [cyr-ius/security-review-ide](https://github.com/cyr-ius/security-review-ide).
+Toutes deux sont dans le dépôt [sec-review/security-review-ide](https://github.com/sec-review/security-review-ide).
 
 ### Extension VS Code (`vscode/`)
 

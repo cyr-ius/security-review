@@ -12,7 +12,7 @@ PyPI and as Docker images). Upgrade to it before reporting a problem found on an
 Do **not** open a public issue, pull request or discussion for a vulnerability.
 
 Report it privately with GitHub's
-[private vulnerability reporting](https://github.com/cyr-ius/security-review/security/advisories/new)
+[private vulnerability reporting](https://github.com/sec-review/security-review/security/advisories/new)
 (**Security** tab of the repository, **Report a vulnerability**). Include:
 
 - the affected version or commit and how it is deployed (stdio, HTTP MCP server, controller,

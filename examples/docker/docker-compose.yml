@@ -42,7 +42,7 @@ services:
       - no-new-privileges:true
 
   controller:
-    image: ghcr.io/cyr-ius/security-review:latest
+    image: ghcr.io/sec-review/security-review:latest
     restart: unless-stopped
     # The image starts the Controller server with the `controller` command
     command: ["controller"]
@@ -81,7 +81,7 @@ services:
       - no-new-privileges:true
 
   mcp:
-    image: ghcr.io/cyr-ius/security-review:latest
+    image: ghcr.io/sec-review/security-review:latest
     restart: unless-stopped
     # The image starts the MCP server with the `mcp` command (its default): streamable HTTP on
     # /mcp (SECREVIEW_TRANSPORT)

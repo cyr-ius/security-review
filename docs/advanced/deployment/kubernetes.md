@@ -1,10 +1,10 @@
 # Kubernetes
 
 Two manifests deploy everything in the `secreview` namespace:
-[`examples/kubernetes/postgres.yaml`](https://github.com/cyr-ius/security-review/blob/{{ release_tag }}/examples/kubernetes/postgres.yaml)
+[`examples/kubernetes/postgres.yaml`](https://github.com/sec-review/security-review/blob/{{ release_tag }}/examples/kubernetes/postgres.yaml)
 (PostgreSQL, official image) and
-[`examples/kubernetes/security-review.yaml`](https://github.com/cyr-ius/security-review/blob/{{ release_tag }}/examples/kubernetes/security-review.yaml)
-(Controller server and MCP server, published image `ghcr.io/cyr-ius/security-review:latest`).
+[`examples/kubernetes/security-review.yaml`](https://github.com/sec-review/security-review/blob/{{ release_tag }}/examples/kubernetes/security-review.yaml)
+(Controller server and MCP server, published image `ghcr.io/sec-review/security-review:latest`).
 
 ## Deployment
 
@@ -22,7 +22,7 @@ kubectl -n secreview create secret generic secreview-db \
     --from-literal=SECREVIEW_DATABASE_URL='postgresql+psycopg2://secreview:<password>@<host>:5432/secreview'
 kubectl -n secreview create secret generic secreview-controller \
     --from-literal=SECREVIEW_SECRET_KEY="$(openssl rand -hex 32)"
-kubectl -n secreview apply -f https://raw.githubusercontent.com/cyr-ius/security-review/{{ release_tag }}/examples/kubernetes/security-review.yaml
+kubectl -n secreview apply -f https://raw.githubusercontent.com/sec-review/security-review/{{ release_tag }}/examples/kubernetes/security-review.yaml
 kubectl -n secreview rollout status deploy/secreview-controller
 kubectl -n secreview rollout status deploy/secreview-mcp
 kubectl -n secreview exec deploy/secreview-controller -c controller -- \
@@ -124,7 +124,7 @@ Changing `SECREVIEW_SECRET_KEY` ends every web session.
 
 ## Image, exposure and administration
 
-The manifest uses the published image `ghcr.io/cyr-ius/security-review:latest`, which
+The manifest uses the published image `ghcr.io/sec-review/security-review:latest`, which
 contains the PostgreSQL driver: pin a version (`X.Y.Z`) in production. Expose each Service
 through its own Ingress with TLS: an example, commented, ends `security-review.yaml` (one host per
 service, ingress-nginx and cert-manager).
@@ -171,7 +171,7 @@ REST API (`/api/docs`) stays disabled unless you uncomment `SECREVIEW_SWAGGER_EN
 
 ## Scan engines
 
-[`examples/kubernetes/scan-engine.yaml`](https://github.com/cyr-ius/security-review/blob/{{ release_tag }}/examples/kubernetes/scan-engine.yaml)
+[`examples/kubernetes/scan-engine.yaml`](https://github.com/sec-review/security-review/blob/{{ release_tag }}/examples/kubernetes/scan-engine.yaml)
 deploys two [scan engines](../architecture/scan-engine.md), without Service: each pod enrolls
 with its IP address, and a NetworkPolicy lets only the Controller server reach them. The
 Controller server of `security-review.yaml` reads their Secret when it exists. The engines get
@@ -183,7 +183,7 @@ kubectl -n secreview create secret generic secreview-scan-engine \
     --from-literal=SECREVIEW_SCAN_ENGINE_TOKEN="$(openssl rand -hex 32)"
 kubectl -n secreview set env deploy/secreview-controller SECREVIEW_OPENGREP_ENABLED=true
 kubectl -n secreview rollout status deploy/secreview-controller
-kubectl -n secreview apply -f https://raw.githubusercontent.com/cyr-ius/security-review/{{ release_tag }}/examples/kubernetes/scan-engine.yaml
+kubectl -n secreview apply -f https://raw.githubusercontent.com/sec-review/security-review/{{ release_tag }}/examples/kubernetes/scan-engine.yaml
 ```
 
 The OpenGrep rules are stored in the database: the `opengrep-rules` volume of each pod is an

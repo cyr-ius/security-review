@@ -6,7 +6,7 @@ another system. This page is for its developers; to install and allow a connecto
 
 A connector is a subclass of `Connector` (module `security_review.connectors.api`, version
 `API_VERSION = 2`). The complete example
-[`examples/connector`](https://github.com/cyr-ius/security-review/tree/master/examples/connector)
+[`examples/connector`](https://github.com/sec-review/security-review/tree/master/examples/connector)
 is a package to copy: it turns each finding into a risk of an Acme register.
 
 ## Example
