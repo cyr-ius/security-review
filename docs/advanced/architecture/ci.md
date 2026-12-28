@@ -67,8 +67,24 @@ on stdin instead of `SECREVIEW_CI_TOKEN`), `--cafile` (CA of the Controller serv
 `--allow-http`, `--timeout` (seconds without an answer, default 900
 for `scan-codebase` and `scan-deps`, 60 for the others), `--busy-retries` (default 3).
 
-When every OpenGrep slot or scan engine is taken, the Controller server refuses a scan with `503`
-and `Retry-After`: the client sends it again up to `--busy-retries` times, after the delay asked
+### Queue of the code scans
+
+`scan-codebase` takes a place in the queue of the Controller server before it sends any file, waits
+for its turn, then sends the files once. When a slot is free, its turn comes at once.
+
+- The scans are served by arrival, one per project in turn: a project that starts many scans does
+  not make the others wait for all of them.
+- `--queue-wait` (seconds, default 900) bounds the wait: beyond, the command fails with exit code
+  `2`. `0` skips the queue. Give the job a time limit above this wait and the scan itself.
+- A client that stops loses its place within 2 minutes. A scan ticket of `scan_codebase` stays
+  valid while its scan waits, for one hour at most.
+- The clients of an earlier version and the scans of the editors take a slot only when nobody
+  waits: update `security-review-ci` in every pipeline.
+- `scan-deps` does not queue: it takes no OpenGrep slot.
+
+Without a place (an earlier client, `--queue-wait 0`, more than 500 scans in the queue or 100 for
+one token, no active scan engine), the Controller server refuses with `503` and `Retry-After` a
+scan that finds no free slot: the client sends it again up to `--busy-retries` times, after the delay asked
 for (at most 60 seconds), and a scan ticket of `scan_codebase` stays valid for these tries.
 A `503` without `Retry-After` is not retried: the Controller server is stopped, unreachable behind
 the reverse proxy, or has no authentication configured.

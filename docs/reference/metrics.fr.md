@@ -45,6 +45,7 @@ scrape_configs:
 | `secreview_new_code_dependency_findings` | `classification` | Findings de dépendances des évaluations New Code enregistrées : `new` (apportés par le changement), `existing`, `indeterminate` |
 | `secreview_auth_rejections_total` | `reason` | Requêtes rejetées par l'authentification du processus qui répond, depuis son démarrage : `invalid_token`, `token_expired`, `insufficient_scope` |
 | `secreview_scan_engine_requests_total` | `outcome` | Scans envoyés aux [moteurs de scan](../advanced/architecture/scan-engine.md) par le processus qui répond, depuis son démarrage : `scanned`, `busy`, `unavailable` (refusé), `fallback` (scanné par le serveur Controller), `refused` (fichiers au-delà des limites du moteur) |
+| `secreview_scan_queue_places` | `state` | Scans de code dans la [file d'attente](../advanced/architecture/ci.md#file-dattente-des-scans-de-code) : `waiting` (en attente), `turn` (créneau gardé pour le client), `scanning` (en cours). Beaucoup de `waiting` durablement : ajoutez des moteurs de scan |
 
 Toutes les valeurs sauf `secreview_auth_rejections_total` viennent de la base. Les métriques
 contiennent des nombres et des noms de projets, jamais un finding, un label de jeton ou un

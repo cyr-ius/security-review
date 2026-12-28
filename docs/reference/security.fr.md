@@ -359,6 +359,10 @@
   comme le nombre de fichiers (`SECREVIEW_MAX_SCAN_FILES`) et leur taille ; les secrets sont
   masqués dans les extraits et dans le rapport enregistré, et le scan des dépendances ne reprend
   jamais les identifiants d'une URL de dépôt (`user:password@`) dans ses messages ni dans sa liste de composants.
+- **File d'attente des scans de code** : `POST /api/v1/ci/scan/queue` demande les mêmes jetons et ne
+  garde aucun fichier, seulement qui attend pour quel projet. L'identifiant d'une place n'est pas un
+  secret : il ne sert qu'avec le jeton ou le ticket et le projet qui l'ont prise. La file est bornée
+  (500 places, 100 par jeton), et les droits sont revérifiés à l'arrivée des fichiers.
 - **Revues des agents sans MCP** : `POST /api/v1/ci/reports` (`security-review-ci report`)
   enregistre une revue avec les contrôles d'un scan qui enregistre : un jeton `ci` ou `admin`,
   jamais une session web ni un ticket de scan, un jeton personnel seulement sur les projets de
@@ -370,7 +374,8 @@
   conservée ; il n'atteint que le scan du code et le scan des dépendances de son projet, **une
   fois chacun** (seulement le scan demandé avec `scope` `code` ou `deps` ; un scan qui échoue
   avant d'enregistrer quoi que ce soit le rend), jusqu'à son
-  expiration (`SECREVIEW_SCAN_TICKET_TTL_SECONDS`, 10 minutes par défaut), avec les droits du
+  expiration (`SECREVIEW_SCAN_TICKET_TTL_SECONDS`, 10 minutes par défaut, prolongée tant que son scan de code
+  attend son tour, une heure au plus après son émission), avec les droits du
   jeton ou de l'utilisateur qui l'a demandé, relus à chaque usage (un jeton révoqué, un client OAuth révoqué ou la connexion OAuth
   désactivée pour un ticket demandé avec un jeton d'accès OAuth, ou un utilisateur qui a perdu
   `reports.write`, l'invalide). Le ticket passe par le contexte du

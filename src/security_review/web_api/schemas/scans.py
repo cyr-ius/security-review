@@ -100,6 +100,26 @@ class CodeScanRequest(ScanRequest):
     sarif: bool = False
 
 
+class ScanQueueRequest(BaseModel):
+    """A place in the queue of the code scans, asked for before sending the files."""
+
+    project: ProjectName
+    # Place already taken, to keep it (None: a new one)
+    place: str | None = Field(default=None, pattern=r"^[0-9a-f]{32}$")
+
+
+class ScanQueuePlace(BaseModel):
+    """A place in the queue of the code scans."""
+
+    # To give back while waiting, then in the X-Scan-Place header of the scan
+    place: str
+    # A slot is kept for a short time: send the files now
+    ready: bool
+    position: int
+    # Seconds before asking again
+    retry_after: int
+
+
 class DependencyScanRequest(ScanRequest):
     """Manifests and lockfiles read by ``security-review-ci scan-deps``."""
 

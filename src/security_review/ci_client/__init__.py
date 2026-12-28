@@ -73,6 +73,8 @@ MAX_ERROR_CHARS = 500
 # Retries of a request refused as busy (503 with Retry-After: every OpenGrep slot or scan engine
 # taken), and the longest wait between two of them in seconds, whatever Retry-After asks
 DEFAULT_BUSY_RETRIES = 3
+# Longest wait of a code scan in the queue of the controller, in seconds
+DEFAULT_QUEUE_WAIT = 900
 MAX_BUSY_WAIT_SECONDS = 60.0
 # Plain HTTP is only accepted to these hosts (the token travels in the request)
 LOOPBACK_HOSTS = ("127.0.0.1", "localhost", "::1")
@@ -241,6 +243,7 @@ def call(
     allow_http: bool = False,
     payload: dict | None = None,
     busy_retries: int = 0,
+    place: str | None = None,
 ) -> tuple[str, bytes]:
     """Call a pipeline route and return the content type and body of a successful answer.
 
@@ -248,6 +251,7 @@ def call(
     read with a GET request. A 503 with Retry-After (OpenGrep or the scan engines busy) is sent
     again up to ``busy_retries`` times, after the delay it asks for (at most
     MAX_BUSY_WAIT_SECONDS): the controller gives back a scan ticket refused this way.
+    ``place`` is the place of a code scan in the queue (see scan_in_turn).
 
     Raises:
         ValueError: Invalid URL, unreachable controller, refused request or oversized answer.
@@ -261,6 +265,8 @@ def call(
     if query:
         url = f"{url}?{urlencode(query)}"
     headers = {"Authorization": f"Bearer {token}", "Accept": "application/json"}
+    if place:
+        headers["X-Scan-Place"] = place
     data = None
     if payload is not None:
         headers["Content-Type"] = "application/json"
@@ -296,6 +302,92 @@ class RefusedError(ValueError):
         """Keep the HTTP status of the answer."""
         super().__init__(message)
         self.status = status
+
+
+def _take_turn(
+    controller_url: str,
+    project: str,
+    token: str,
+    fetch: Fetch,
+    allow_http: bool,
+    queue_wait: float,
+    place: str | None,
+) -> str | None:
+    """Wait in the queue of the code scans until its turn comes: the id of the place, None when
+    the controller has no queue for this scan (older version, queue full, no engine).
+
+    Raises:
+        ValueError: If the turn did not come within ``queue_wait`` seconds, or as ``call``.
+    """
+    waited, shown = 0.0, None
+    while True:
+        try:
+            payload = {"project": project, "place": place}
+            _, body = call(
+                controller_url, "scan/queue", {}, token, fetch, allow_http, payload=payload
+            )
+        except RefusedError as exc:
+            if exc.status == 429 and place:
+                answer = {"place": place, "ready": False, "retry_after": 15}
+            elif exc.status in (403, 404, 405, 503):
+                # The scan itself is sent as without a queue, and explains its own refusal
+                return None
+            else:
+                raise
+        else:
+            answer = _json(body, "scan/queue")
+        place = answer.get("place")
+        if not isinstance(place, str) or not re.fullmatch(r"[0-9a-f]{32}", place):
+            raise ValueError("Unexpected answer of scan/queue: no 'place' field")
+        if answer.get("ready") is True:
+            return place
+        position, delay = answer.get("position"), answer.get("retry_after")
+        if waited >= queue_wait:
+            raise ValueError(
+                f"The scan is still waiting for its turn after {waited:.0f}s, see --queue-wait"
+            )
+        if isinstance(position, int) and position != shown:
+            print(f"note: the scan waits for its turn (position {position})", file=sys.stderr)
+            shown = position
+        pause = min(max(delay, 1), MAX_BUSY_WAIT_SECONDS) if isinstance(delay, int) else 5
+        _sleep(pause)
+        waited += pause
+
+
+def scan_in_turn(
+    controller_url: str,
+    payload: dict,
+    token: str,
+    fetch: Fetch,
+    allow_http: bool = False,
+    busy_retries: int = 0,
+    queue_wait: float = DEFAULT_QUEUE_WAIT,
+) -> bytes:
+    """Send a code scan once its turn has come in the queue of the controller, so that the files
+    travel once and no scan is overtaken; with ``queue_wait`` 0, or a controller without a queue,
+    send it at once and retry while the controller is busy.
+
+    Raises:
+        ValueError: As ``call``, or if the turn does not come in time.
+    """
+    place = None
+    for attempt in range(busy_retries + 1):
+        if queue_wait:
+            place = _take_turn(
+                controller_url, str(payload["project"]), token, fetch, allow_http, queue_wait, place
+            )
+        if place is None:
+            break
+        try:
+            return call(
+                controller_url, "scan/code", {}, token, fetch, allow_http, payload, place=place
+            )[1]
+        except RefusedError as exc:
+            # The slot was not free yet, or the place was lost: back to the queue
+            if exc.status != 503 or attempt == busy_retries:
+                raise
+            _sleep(5)
+    return call(controller_url, "scan/code", {}, token, fetch, allow_http, payload, busy_retries)[1]
 
 
 def older_controller(exc: RefusedError) -> bool:
@@ -1483,6 +1575,14 @@ def _parser() -> argparse.ArgumentParser:
         help="skip larger files (default: 1 MiB)",
     )
     code.add_argument(
+        "--queue-wait",
+        type=int,
+        default=DEFAULT_QUEUE_WAIT,
+        metavar="S",
+        help="longest wait for the turn of the scan when every slot is taken, in seconds "
+        f"(default: {DEFAULT_QUEUE_WAIT}; 0: no queue, only --busy-retries)",
+    )
+    code.add_argument(
         "--no-git", action="store_true", help="walk the tree instead of using git ls-files"
     )
     code.add_argument(
@@ -2529,6 +2629,16 @@ def main(argv: list[str] | None = None, fetch: Fetch | None = None) -> int:
 
         def send(route: str, payload: dict) -> bytes:
             """POST a scan request to the controller and return the answer."""
+            if route == "scan/code":
+                return scan_in_turn(
+                    args.url,
+                    payload,
+                    token,
+                    fetch,
+                    args.allow_http,
+                    args.busy_retries,
+                    args.queue_wait,
+                )
             return call(
                 args.url, route, {}, token, fetch, args.allow_http, payload, args.busy_retries
             )[1]

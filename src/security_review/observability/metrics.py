@@ -17,6 +17,7 @@ from .. import __version__, http_server
 from ..auth import access_control, token_store
 from ..deps import advisories
 from ..engines import backend as scan_engines
+from ..engines import scan_queue
 from ..reports import services
 from ..reports.services import diff_gate
 from ..storage.database import session_scope
@@ -232,5 +233,11 @@ def render() -> str:
             (engine_requests.get(outcome, 0), {"outcome": outcome})
             for outcome in scan_engines.ENGINE_OUTCOMES
         ],
+    )
+    lines += _family(
+        "secreview_scan_queue_places",
+        "gauge",
+        "Codebase scans by state in the queue (turn: a slot is kept for the client).",
+        [(count, {"state": state}) for state, count in scan_queue.counts().items()],
     )
     return "\n".join(lines) + "\n"

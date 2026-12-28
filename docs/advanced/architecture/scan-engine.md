@@ -191,7 +191,9 @@ the REST API: only refused ones (an invalid access token) count.
 
 For a `scan_code` fragment, a `503` makes the MCP server scan with its own rules, as when the
 Controller server cannot answer. `security-review-ci` retries a scan refused with `503` and
-`Retry-After` (`--busy-retries`, see [Pipeline client](ci.md)).
+`Retry-After` (`--busy-retries`, see [Pipeline client](ci.md)). It is rarely refused: it first waits
+for its turn in the [queue of the code scans](ci.md#queue-of-the-code-scans), which holds as many
+running scans as the active engines have slots.
 
 The scans sent to the engines are counted by `secreview_scan_engine_requests_total` (see
 [Prometheus metrics](../../reference/metrics.md)).

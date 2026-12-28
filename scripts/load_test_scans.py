@@ -6,7 +6,7 @@ Usage:
         --url https://secreview.example.com --project load-test --concurrency 1,5,20
 
 It sends the files of PATH, read as ``security-review-ci scan-codebase`` does, from several
-clients at once, and retries a busy controller as that client does. Nothing is saved: the
+clients at once, and waits for its turn in the queue as that client does. Nothing is saved: the
 storage of the reports is not measured. ``--copies`` repeats the files under other directories
 to get closer to a large repository; the copies do not import each other.
 
@@ -54,8 +54,8 @@ class Outcome:
     error: str = ""
 
 
-def build_body(path: str, excludes: list[str], copies: int, project: str) -> tuple[bytes, int]:
-    """The scan request of PATH, its files repeated ``copies`` times, and its number of files.
+def build_payload(path: str, excludes: list[str], copies: int, project: str) -> dict:
+    """The scan request of PATH, its files repeated ``copies`` times.
 
     Raises:
         ValueError: If PATH has no file to scan.
@@ -69,30 +69,32 @@ def build_body(path: str, excludes: list[str], copies: int, project: str) -> tup
         for number in range(copies)
         for file in files
     ]
-    return json.dumps({"project": project, "files": repeated}).encode(), len(repeated)
+    return {"project": project, "files": repeated}
 
 
-def scan_once(fetch: ci_client.Fetch, url: str, token: str, body: bytes, retries: int) -> Outcome:
-    """Send one scan, waiting and retrying when the controller is busy."""
-    headers = {
-        "Authorization": f"Bearer {token}",
-        "Accept": "application/json",
-        "Content-Type": "application/json",
-    }
+def scan_once(fetch: ci_client.Fetch, url: str, token: str, payload: dict, args) -> Outcome:
+    """Send one scan as ``security-review-ci`` does: in the queue of the controller, or with
+    ``--queue-wait 0`` retried while the controller is busy."""
     started = time.monotonic()
     busy = 0
-    while True:
-        try:
-            status, _, _, retry_after = fetch("POST", url, headers, body)
-        except ValueError as exc:
-            return Outcome(False, time.monotonic() - started, busy, str(exc))
-        if status == 200:
-            return Outcome(True, time.monotonic() - started, busy)
-        wait = ci_client._busy_wait(retry_after) if status == 503 else None
-        busy += wait is not None
-        if wait is None or busy > retries:
-            return Outcome(False, time.monotonic() - started, busy, f"HTTP {status}")
-        time.sleep(wait)
+
+    def counted(*request: object) -> tuple[int, str, bytes, str | None]:
+        """Send a request, counting the refusals of a busy controller."""
+        nonlocal busy
+        answer = fetch(*request)
+        busy += answer[0] == 503
+        return answer
+
+    error = ""
+    try:
+        ci_client.scan_in_turn(
+            url, payload, token, counted, False, args.busy_retries, args.queue_wait
+        )
+    except ci_client.RefusedError as exc:
+        error = f"HTTP {exc.status}"
+    except ValueError as exc:
+        error = "turn never came" if "--queue-wait" in str(exc) else str(exc)
+    return Outcome(not error, time.monotonic() - started, busy, error)
 
 
 def percentile(values: Sequence[float], rank: float) -> float:
@@ -265,10 +267,9 @@ def local_deployment(engines: int, jobs: int, project: str) -> Iterator[tuple[st
 
 
 def run_stages(
-    url: str, token: str, body: bytes, args: argparse.Namespace, pids: Sequence[int] = ()
+    url: str, token: str, payload: dict, args: argparse.Namespace, pids: Sequence[int] = ()
 ) -> list[dict]:
     """Run a stage per concurrency and print its figures as a line of a table."""
-    endpoint = ci_client.controller_endpoint(url, "scan/code")
     fetch = ci_client.urllib_fetch(timeout=args.timeout)
     print(
         f"{'clients':>7} {'ok':>4} {'failed':>6} {'busy':>5} "
@@ -283,7 +284,7 @@ def run_stages(
         with ThreadPoolExecutor(concurrency) as pool:
             outcomes = list(
                 pool.map(
-                    lambda _: scan_once(fetch, endpoint, token, body, args.busy_retries),
+                    lambda _: scan_once(fetch, url, token, payload, args),
                     range(concurrency * args.scans_per_client),
                 )
             )
@@ -329,6 +330,7 @@ def _parser() -> argparse.ArgumentParser:
     parser.add_argument("--exclude", action="append", default=[], metavar="GLOB")
     parser.add_argument("--jobs", type=_positive, default=2, help="OpenGrep jobs (--local)")
     parser.add_argument("--busy-retries", type=int, default=ci_client.DEFAULT_BUSY_RETRIES)
+    parser.add_argument("--queue-wait", type=int, default=ci_client.DEFAULT_QUEUE_WAIT)
     parser.add_argument("--timeout", type=_positive, default=900, help="seconds per request")
     parser.add_argument(
         "--engine-memory-gb",
@@ -344,8 +346,9 @@ def main(argv: list[str] | None = None) -> int:
     """Run the load test and return the exit code."""
     args = _parser().parse_args(argv)
     try:
-        body, files = build_body(args.path, args.exclude, args.copies, args.project)
-        print(f"{files} files, {len(body) / 1e6:.1f} MB per scan")
+        payload = build_payload(args.path, args.exclude, args.copies, args.project)
+        files, size = len(payload["files"]), len(json.dumps(payload))
+        print(f"{files} files, {size / 1e6:.1f} MB per scan")
         if args.local:
             available, needed = _available_memory_gb(), args.local * args.engine_memory_gb
             if available is not None and available < needed:
@@ -354,14 +357,14 @@ def main(argv: list[str] | None = None) -> int:
                     "available: use fewer engines, or --engine-memory-gb with a small PATH"
                 )
             with local_deployment(args.local, args.jobs, args.project) as (url, token, pids):
-                stages = run_stages(url, token, body, args, pids)
+                stages = run_stages(url, token, payload, args, pids)
         else:
             token = os.environ.get(ci_client.TOKEN_VARIABLE, "")
             if not token:
                 raise ValueError(f"{ci_client.TOKEN_VARIABLE} is not set")
-            stages = run_stages(args.url, token, body, args)
+            stages = run_stages(args.url, token, payload, args)
         if args.output:
-            document = {"files": files, "request_bytes": len(body), "stages": stages}
+            document = {"files": files, "request_bytes": size, "stages": stages}
             Path(args.output).write_text(json.dumps(document, indent=2) + "\n")
     except (ValueError, OSError) as exc:
         print(f"error: {exc}", file=sys.stderr)

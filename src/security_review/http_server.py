@@ -110,7 +110,9 @@ RULE_TEST_PATH = "/api/v1/scan/rule-tests"
 # Routes of the controller an ``mcp`` token reaches
 MCP_CONTROLLER_PATHS = frozenset({CONTENT_SCAN_PATH, SCAN_TICKET_PATH, RULE_TEST_PATH})
 # The only routes a scan ticket reaches (see auth.scan_tickets): the scans of security-review-ci
-TICKET_PATHS = frozenset({"/api/v1/ci/scan/code", "/api/v1/ci/scan/deps"})
+# and the queue where the code scan waits for its turn
+SCAN_QUEUE_PATH = "/api/v1/ci/scan/queue"
+TICKET_PATHS = frozenset({"/api/v1/ci/scan/code", "/api/v1/ci/scan/deps", SCAN_QUEUE_PATH})
 # Pipeline routes of the controller, the only ones a ``ci`` token reaches
 CI_PREFIX = "/api/v1/ci/"
 # Routes of the controller read by the scan engines (rules), the only ones their OAuth access

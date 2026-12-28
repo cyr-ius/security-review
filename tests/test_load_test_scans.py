@@ -2,6 +2,7 @@
 
 import importlib.util
 import sys
+from argparse import Namespace
 from pathlib import Path
 
 SCRIPT = Path(__file__).resolve().parent.parent / "scripts/load_test_scans.py"
@@ -18,11 +19,14 @@ def _load():
 def test_a_busy_scan_is_retried_and_a_refused_one_counted_as_failed(monkeypatch):
     module = _load()
     waits = []
-    monkeypatch.setattr(module.time, "sleep", waits.append)
+    monkeypatch.setattr(module.ci_client, "_sleep", waits.append)
+    args = Namespace(busy_retries=1, queue_wait=0)
 
     def outcome(*answers):
         replies = iter(answers)
-        return module.scan_once(lambda *_: next(replies), "http://x", "t", b"{}", retries=1)
+        return module.scan_once(
+            lambda *_: next(replies), "http://localhost", "t", {"project": "x"}, args
+        )
 
     busy, done = (503, "", b"", "7"), (200, "", b"{}", None)
     outcomes = [outcome(busy, done), outcome(busy, busy), outcome((500, "", b"", None))]

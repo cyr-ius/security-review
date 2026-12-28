@@ -25,6 +25,7 @@ from security_review.ci_client import related
 from security_review.clients import skill_bundle
 from security_review.config import Settings, get_settings
 from security_review.deps import advisories, depscan
+from security_review.engines import opengrep, scan_queue
 from security_review.engines.opengrep import OpenGrepBusyError
 from security_review.http_server import Role
 from security_review.reports import policies, services
@@ -1992,7 +1993,13 @@ def test_scan_code_retries_a_busy_controller(controller, ci_token, monkeypatch, 
     ]
 
     assert run(controller, monkeypatch, argv, ci_token) == 0
-    # Retry-After of the controller (60 s), bounded by the client
+    # The place in the queue is kept: tried again soon
+    assert waits == [5, 5]
+    capsys.readouterr()
+
+    # Without the queue: Retry-After of the controller (60 s), bounded by the client
+    waits = busy_controller(monkeypatch, busy_answers=2)
+    assert run(controller, monkeypatch, [*argv, "--queue-wait", "0"], ci_token) == 0
     assert waits == [ci_client.MAX_BUSY_WAIT_SECONDS] * 2
     assert "busy" in capsys.readouterr().err
 
@@ -2008,6 +2015,8 @@ def test_scan_code_still_busy_is_explained(controller, ci_token, monkeypatch, ca
         "shop-api",
         "--busy-retries",
         "1",
+        "--queue-wait",
+        "0",
         "--branch",
         "main",
     ]
@@ -2017,6 +2026,44 @@ def test_scan_code_still_busy_is_explained(controller, ci_token, monkeypatch, ca
     error = json.loads(capsys.readouterr().err.splitlines()[-1])["error"]
     assert "(503)" in error and "busy" in error and "--busy-retries" in error
     assert "authentication" not in error
+
+
+def test_a_scan_waits_for_its_turn_and_sends_its_files_once(
+    controller, ci_token, monkeypatch, capsys, tmp_path
+):
+    monkeypatch.setattr(get_settings(), "opengrep_enabled", True)
+    monkeypatch.setattr(opengrep, "scan_files", lambda *args, **kwargs: {})
+    (tmp_path / "a.py").write_text("x = 1\n", encoding="utf-8")
+    argv = ["scan-codebase", str(tmp_path), "--no-git", "--project", "shop-api", "--branch", "main"]
+    sent = []
+    fetch = fetch_from(controller)
+
+    def recorded(method, url, headers, body):
+        answer = fetch(method, url, headers, body)
+        sent.append((url.rsplit("/", 1)[1], answer[0]))
+        return answer
+
+    monkeypatch.setattr(sys.modules[__name__], "fetch_from", lambda client: recorded)
+    running = scan_queue.slot(None, "token:other", "billing")
+    running.__enter__()
+    waits = []
+
+    def sleep(seconds):
+        waits.append(seconds)
+        if len(waits) == 2:
+            running.__exit__(None, None, None)
+
+    monkeypatch.setattr(ci_client, "_sleep", sleep)
+
+    assert run(controller, monkeypatch, argv, ci_token) == 0
+    assert sent == [("queue", 200)] * 3 + [("code", 200)]
+    assert "position 1" in capsys.readouterr().err
+    assert sum(scan_queue.counts().values()) == 0
+
+    # It gives up when its turn does not come in time
+    with scan_queue.slot(None, "token:other", "billing"):
+        assert run(controller, monkeypatch, [*argv, "--queue-wait", "3"], ci_token) == 2
+    assert "--queue-wait" in capsys.readouterr().err
 
 
 def test_a_scan_is_waited_for_longer_than_the_time_limit_of_an_engine(monkeypatch, tmp_path):
@@ -2447,7 +2494,8 @@ def test_changed_scan_sends_the_change_and_its_neighbours_only(
     fetch = fetch_from(controller)
 
     def record(method, url, headers, body):
-        sent.append(json.loads(body))
+        if url.endswith("/scan/code"):
+            sent.append(json.loads(body))
         return fetch(method, url, headers, body)
 
     argv = ["scan-codebase", str(root), "--changed", "--project", "shop-api", "--url", URL]

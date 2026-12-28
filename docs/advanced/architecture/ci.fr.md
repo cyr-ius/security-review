@@ -72,8 +72,26 @@ serveur Controller), `--allow-http`, `--timeout` (secondes sans réponse,
 900 par défaut pour `scan-codebase` et `scan-deps`, 60 pour les autres), `--busy-retries`
 (3 par défaut).
 
-Quand tous les créneaux OpenGrep ou tous les moteurs de scan sont pris, le serveur Controller
-refuse un scan avec `503` et `Retry-After` : le client le renvoie jusqu'à `--busy-retries` fois,
+### File d'attente des scans de code
+
+`scan-codebase` prend une place dans la file du serveur Controller avant d'envoyer le moindre
+fichier, attend son tour, puis envoie les fichiers une seule fois. Quand un créneau est libre, son
+tour vient aussitôt.
+
+- Les scans sont servis dans l'ordre d'arrivée, un par projet à tour de rôle : un projet qui lance
+  beaucoup de scans ne fait pas attendre les autres jusqu'au dernier.
+- `--queue-wait` (secondes, 900 par défaut) borne l'attente : au-delà, la commande échoue avec le
+  code de sortie `2`. `0` évite la file. Donnez au job une durée limite supérieure à cette attente
+  et au scan lui-même.
+- Un client qui s'arrête perd sa place en moins de 2 minutes. Un ticket de scan de `scan_codebase`
+  reste valable pendant que son scan attend, une heure au plus.
+- Les clients d'une version antérieure et les scans des éditeurs ne prennent un créneau que si
+  personne n'attend : mettez à jour `security-review-ci` dans tous les pipelines.
+- `scan-deps` ne passe pas par la file : il ne prend aucun créneau OpenGrep.
+
+Sans place (client antérieur, `--queue-wait 0`, plus de 500 scans dans la file ou 100 pour un même
+jeton, aucun moteur de scan actif), le serveur Controller refuse avec `503` et `Retry-After` un
+scan qui ne trouve aucun créneau libre : le client le renvoie jusqu'à `--busy-retries` fois,
 après le délai demandé (60 secondes au plus), et un ticket de scan de `scan_codebase` reste
 valable pour ces tentatives. Un `503` sans `Retry-After` n'est pas renvoyé : le serveur Controller
 est arrêté, injoignable derrière le reverse proxy, ou sans authentification configurée.
