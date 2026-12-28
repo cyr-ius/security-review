@@ -3,7 +3,7 @@
 import json
 from datetime import UTC, datetime
 from enum import StrEnum
-from typing import Any
+from typing import Any, Literal
 
 from pydantic import field_validator, model_validator
 from sqlalchemy import BigInteger, Index, String, UniqueConstraint, text
@@ -174,6 +174,19 @@ class ScannedFile(SQLModel):
     )
 
 
+# Rules given up listed for one scan (bound of the answer of an engine and of a report)
+MAX_INCOMPLETE_RULES = 1000
+
+
+class IncompleteRule(SQLModel):
+    """A rule OpenGrep gave up during a code scan: its findings may be missing."""
+
+    reason: Literal["out_of_memory", "timeout"]
+    # Empty when OpenGrep does not name the rule
+    rule_id: str = Field(default="", max_length=80, schema_extra={"pattern": r"^[a-zA-Z0-9._-]*$"})
+    count: int = Field(ge=1, description="Times the rule was given up (once per file or project)")
+
+
 class ScanSummary(SQLModel):
     """Counts of the files of a code or dependency scan, stored with its report so that the
     reports linked to it show them without reading its list of files."""
@@ -191,6 +204,11 @@ class ScanSummary(SQLModel):
         default=None, description="Scanned tree checked to be exactly the commit of the report"
     )
     excludes: list[str] | None = Field(default=None, description="Exclusion globs of the scan")
+    incomplete_rules: list[IncompleteRule] | None = Field(
+        default=None,
+        description="Rules OpenGrep gave up for lack of memory or time (code scan; None: none, "
+        "or not known)",
+    )
 
 
 class UnreviewedLead(SQLModel):

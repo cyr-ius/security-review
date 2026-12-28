@@ -80,8 +80,8 @@ def scan(
     """Scan ``sources`` on the engines at ``engine_url``, as engines.local.scan does.
 
     Returns:
-        ``files`` (one entry per source, in the same order), ``engines``, ``complete`` and the
-        digests of the rules the engine used.
+        ``files`` (one entry per source, in the same order), ``engines``, ``complete``, the
+        digests of the rules the engine used and the ``incomplete_rules`` OpenGrep gave up.
 
     Raises:
         ValueError: If the engine refused the files (422), with its reason.
@@ -146,6 +146,7 @@ def scan(
         "complete": result.complete,
         "rules_digest": result.rules_digest,
         "opengrep_rules_digest": result.opengrep_rules_digest,
+        "incomplete_rules": [rule.model_dump(mode="json") for rule in result.incomplete_rules],
     }
 
 

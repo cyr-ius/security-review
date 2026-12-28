@@ -33,7 +33,7 @@ from starlette.types import ASGIApp, Receive, Scope, Send
 from ..rules.opengrep_rule_store import MAX_RULE_CHARS, RULE_ID
 from ..rules.rules_loader import rule_entry
 from ..rules.scanner import Rule
-from ..storage.models import Severity
+from ..storage.models import MAX_INCOMPLETE_RULES, IncompleteRule, Severity
 from .local import MAX_MATCHES_PER_FILE
 from .opengrep_snapshots import manifest_digest, rule_digest
 
@@ -128,6 +128,8 @@ class EngineResponse(BaseModel):
     complete: bool = False
     rules_digest: str | None = Field(default=None, max_length=64)
     opengrep_rules_digest: str | None = Field(default=None, max_length=64)
+    # Rules OpenGrep gave up for lack of memory or time (an older engine sends none)
+    incomplete_rules: list[IncompleteRule] = Field(default=[], max_length=MAX_INCOMPLETE_RULES)
 
 
 class EnrollRequest(BaseModel):

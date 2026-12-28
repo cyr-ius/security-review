@@ -35,7 +35,8 @@ La réponse (`GET /api/v1/ci/gate`, `GET /api/v1/ide/gate`, outil `check_project
 [pull request](#juger-une-pull-request-nouveaux-findings-seulement), null s'ils ne sont pas donnés), `fail_on` (null s'il n'est pas donné), `policy` (`{id, name}`, ou null sans politique),
 `review_required` et `review_report_id` ([revue de l'agent](#exiger-une-revue-de-lagent))
 et `violations` : une entrée par règle enfreinte, avec `rule` (`fail_on`, `max_open`, `max_age`,
-`blocked_category`, `blocked_cwe` ou `blocked_rule`), `dimension` (`code`, `dependencies` ou
+`blocked_category`, `blocked_cwe`, `blocked_rule` ou
+[`incomplete_scan`](policies.md#scans-de-code-incomplets)), `dimension` (`code`, `dependencies` ou
 null), `severity`, `limit`, `value`, `count` et un `message` lisible. `security-review-ci gate`
 affiche cette réponse JSON sur sa sortie standard et, quand la gate échoue, explique pourquoi sur
 sa sortie d'erreur, que le journal de la CI affiche :

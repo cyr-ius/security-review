@@ -35,7 +35,7 @@ from ..reports.services.diff_gate import (
 )
 from ..rules import codescan
 from ..storage import server_instances
-from ..storage.models import MAX_BRANCH_CHARS, Severity, UnbranchedReports, utcnow
+from ..storage.models import MAX_BRANCH_CHARS, IncompleteRule, Severity, UnbranchedReports, utcnow
 from .deps import (
     PipelineIdentity,
     ScanIdentity,
@@ -242,10 +242,14 @@ async def _ticket_use(request: Request, kind: scan_tickets.Kind) -> AsyncIterato
         raise
 
 
-def _verdict(findings: list, request: CodeScanRequest | DependencyScanRequest) -> dict:
+def _verdict(
+    findings: list,
+    request: CodeScanRequest | DependencyScanRequest,
+    incomplete_rules: list[IncompleteRule] | None = None,
+) -> dict:
     """Verdict fields of a scan answer: its findings judged by the security policy of the
     project and the ``fail_on`` threshold of the request (see services.scan_verdict)."""
-    return services.scan_verdict(request.project, findings, request.fail_on)
+    return services.scan_verdict(request.project, findings, request.fail_on, incomplete_rules)
 
 
 def _ticket_id(request: Request) -> str | None:
@@ -314,7 +318,7 @@ def _code_scan(
             **fields,
         )
     log = codescan.to_sarif(result, request.project, saved, **fields) if request.sarif else None
-    verdict = _verdict(codescan.to_findings(result), request)
+    verdict = _verdict(codescan.to_findings(result), request, codescan.incomplete_rules(result))
     return result | verdict | {"saved_report": saved, "sarif": log}
 
 

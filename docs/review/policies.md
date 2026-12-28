@@ -43,7 +43,8 @@ expires, as for the gate itself.
     "blocked_cwes": ["CWE-89"],
     "blocked_rule_ids": [],
     "fix_min_severity": "high",
-    "codebase_review_interval_days": 90
+    "codebase_review_interval_days": 90,
+    "block_incomplete_scans": true
   }
 }
 ```
@@ -51,7 +52,8 @@ expires, as for the gate itself.
 This policy tolerates no critical or high finding in the code, at most ten medium findings, none
 older than 90 days, no critical vulnerable dependency, no high one older than 30 days, and
 blocks any secret and any SQL injection (CWE-89); after a review, the agent fixes the critical and
-high findings. It also asks for a full codebase review every 90 days.
+high findings. It also asks for a full codebase review every 90 days, and blocks on an
+[incomplete code scan](#incomplete-code-scans).
 
 ## Findings to fix
 
@@ -102,6 +104,25 @@ projects at once.
 !!! warning "Upgrade both servers together"
     A version that does not know this rule cannot read a policy saved by a newer one: its gate
     then blocks. Upgrade the MCP server and the Controller server together, before saving a policy.
+
+## Incomplete code scans
+
+On a very large project, OpenGrep may [give up rules](../advanced/architecture/scan-engine.md#how-long-a-scan-takes-and-how-much-memory)
+for lack of memory or time: the scan succeeds, but findings may be missing. By default, this is only a
+warning (`security-review-ci`, SARIF log, page of the report). With `block_incomplete_scans`
+(**Fail the gate when the code scan is incomplete** in the editor), it also blocks, with an
+`incomplete_scan` violation:
+
+| Verdict | Scan judged |
+|---|---|
+| `scan-codebase`, `--changed` included | The scan itself |
+| `gate` | The latest saved code scan of the project, or of the branch with `--branch` or `--new-only`; with `--report-id`, that report |
+| `gate --new-only --diff-aware` | The scan of the head commit |
+
+Only a complete scan unblocks it: no triage decision does. Exclude the generated and third-party code,
+scan with fewer jobs, or raise `SECREVIEW_OPENGREP_MAX_MEMORY_MB`, then scan the commit again, without
+`--skip-if-saved`, which keeps the saved scan. A scan saved before this version, or run by an older
+scan engine, does not tell whether it was complete: it does not block.
 
 ## Policy of a project
 

@@ -1529,6 +1529,11 @@ _GATE_BLOCKED = (
     "you changed. For the others (export_findings_report lists them), tell the developer and "
     "offer to fix them: do not widen the change without agreement. " + _GATE_RULES
 )
+_GATE_INCOMPLETE = (
+    "The security gate of the project is blocked by its latest code scan, which is incomplete "
+    "(`incomplete_scan` in `violations`): no change of the code unblocks it. Tell the developer to "
+    "scan again with fewer files, or to have an administrator raise the limits of OpenGrep."
+)
 _GATE_WAITING = (
     "The security gate of the project is blocked only by findings that wait for a person to "
     "decide on their proposed status: nothing more to fix, tell the developer."
@@ -1616,7 +1621,8 @@ def _with_gate(result: dict) -> dict:
             total=gate["total"], counts=_severity_counts(gate)
         )
     elif not gate["passed"]:
-        gate["next_steps"] = _GATE_WAITING
+        incomplete = any(v["rule"] == "incomplete_scan" for v in gate["violations"])
+        gate["next_steps"] = _GATE_INCOMPLETE if incomplete else _GATE_WAITING
     result["gate"] = gate
     return result
 

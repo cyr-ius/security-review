@@ -273,8 +273,9 @@ per hour instead of 60 with one, not 120: they slow each other down.
     When it is reached, OpenGrep gives up rules and the scan still succeeds. The process that runs
     OpenGrep (the scan engine, or the Controller server without one) then logs the warning
     `OpenGrep scan incomplete, findings may be missing`, with the number of `Out of memory` and
-    `Timeout` errors and the ids of the rules, never the paths of the code. The answer to
-    `security-review-ci`, the report and the gate do not show it: watch this log. On the
+    `Timeout` errors and the ids of the rules, never the paths of the code. `security-review-ci` prints
+    a warning, and the report lists the rules; a policy can
+    [block the gate](../../review/policies.md#incomplete-code-scans). On the
     whole of Mattermost it happened with 2 jobs (no alert lost) and with 8 jobs, where the scan gave
     73 alerts instead of 126. It did not happen at 2 jobs on the six other projects checked, up to 32 MB. With
     6144 MiB and 2 jobs no rule was given up for lack of memory, but the scan took 12 min 30 and

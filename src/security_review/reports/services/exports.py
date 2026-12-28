@@ -4,7 +4,7 @@ import re
 from collections import Counter
 from collections.abc import Collection, Sequence
 
-from sqlalchemy import func
+from sqlalchemy import ColumnElement, func
 from sqlmodel import Session, col, select
 
 from ...config import get_settings
@@ -27,7 +27,7 @@ from ...storage.models import (
     utcnow,
 )
 from ...storage.project_names import normalize_project
-from .. import policies
+from .. import coverage, policies
 from .core import (
     DISMISSAL_EXPIRY_WARNING,
     NotFoundError,
@@ -279,6 +279,29 @@ def _gate_threshold(fail_on: Severity | None, rules: policies.PolicyRules | None
     return min(ranks) if ranks else SEVERITY_RANK[policies.fallback_fail_on()]
 
 
+def _incomplete_scan(
+    session: Session,
+    project: str,
+    rules: policies.PolicyRules | None,
+    *where: ColumnElement[bool],
+) -> list[dict]:
+    """Violation of the latest code scan of ``project`` among the reports ``where`` selects,
+    when it is incomplete and the policy blocks it (see policies.incomplete_scan)."""
+    if rules is None or not rules.block_incomplete_scans:
+        return []
+    summary = session.exec(
+        select(SecurityReport.scan_summary)
+        .where(
+            SecurityReport.project == project,
+            SecurityReport.review_type == ReviewType.SCAN_CODEBASE,
+            *where,
+        )
+        .order_by(col(SecurityReport.created_at).desc(), col(SecurityReport.id).desc())
+        .limit(1)
+    ).first()
+    return policies.incomplete_scan(rules, coverage.given_up(summary))
+
+
 # Projects whose open findings one query of gate_states reads
 _GATE_BATCH = 200
 
@@ -308,7 +331,7 @@ def gate_states(projects: Sequence[str]) -> dict[str, dict]:
                 fail_on = policies.gate_fail_on(rules, None, fallback)
                 _, blocking = policies.evaluate(rules, items[name], fail_on, now)
                 states[name] = {
-                    "passed": not blocking,
+                    "passed": not blocking and not _incomplete_scan(session, name, rules),
                     "blocking_findings": len(blocking),
                     "policy": reference["name"] if reference else None,
                     "fail_on": fail_on,
@@ -424,7 +447,8 @@ def evaluate_gate(
     above it fails the gate. It can only make the policy stricter, whose findings to fix also
     block; without a policy nor ``fail_on``, the threshold is the findings to fix of the
     projects without a policy, else ``high`` (see policies.gate_fail_on). ``violations`` names
-    each rule the open findings break. A triager unblocks the gate by marking findings
+    each rule the open findings break, and the latest code scan when the policy blocks the
+    incomplete ones. A triager unblocks the gate by marking findings
     ``fixed``, ``accepted`` or ``false_positive``; an expired acceptance or false positive
     blocks again. For the whole project, an issue reported again by a later report counts once
     (its latest occurrence). ``expiring_soon`` counts the decisions that may block (see
@@ -500,6 +524,14 @@ def evaluate_gate(
         if by_branch is not None:
             expiring = expiring.where(by_branch)
         expiring_soon = session.exec(expiring).one()
+        # The latest code scan of the judged reports: that of the branch for a pull request
+        if report_id is not None:
+            judged = col(SecurityReport.id) == report_id
+        else:
+            judged = _branch_filter(branch, unbranched)
+        incomplete = _incomplete_scan(
+            session, project, rules, *([] if judged is None else [judged])
+        )
 
     violations, blocking = policies.evaluate(rules, items, fail_on, now)
     return {
@@ -509,11 +541,13 @@ def evaluate_gate(
         "new_since": new_since,
         "fail_on": fail_on.value if fail_on is not None else None,
         "policy": reference,
-        "passed": not blocking and (review is None or review_report_id is not None),
+        "passed": not blocking
+        and not incomplete
+        and (review is None or review_report_id is not None),
         "blocking_findings": len(blocking),
         "review_required": review is not None,
         "review_report_id": review_report_id,
-        "violations": violations,
+        "violations": violations + incomplete,
         "open_findings_by_severity": policies.severity_counts(items),
         "expiring_soon": expiring_soon,
         "expiry_warning_days": DISMISSAL_EXPIRY_WARNING.days,
@@ -535,6 +569,7 @@ def _judge_project(
     ).all()
     items = [_policy_item(fields) for *fields, _ in rows]
     violations, blocking = policies.evaluate(rules, items, policies.gate_fail_on(rules, None))
+    violations += _incomplete_scan(session, project, rules)
     worst = sorted(
         (item for item in items if item.key in blocking),
         key=lambda item: (-SEVERITY_RANK[item.severity], item.key),
@@ -580,7 +615,7 @@ def gate_to_unblock(project: str) -> dict:
         reference, blocking, violations, proposed = _judge_project(session, project)
     to_fix = [item for item in blocking if item.key not in proposed]
     return {
-        "passed": not blocking,
+        "passed": not violations,
         "policy": reference["name"] if reference else None,
         "violations": violations,
         "total": len(to_fix),

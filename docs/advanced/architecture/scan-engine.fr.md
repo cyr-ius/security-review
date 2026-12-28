@@ -285,8 +285,9 @@ donné 82 à 89 scans par heure au lieu de 60 avec un seul, et non 120 : ils se 
     Quand la limite est atteinte, OpenGrep abandonne des règles et le scan réussit quand même. Le
     processus qui lance OpenGrep (le moteur de scan, ou le serveur Controller sans moteur) journalise
     alors l'avertissement `OpenGrep scan incomplete, findings may be missing`, avec le nombre d'erreurs
-    `Out of memory` et `Timeout` et les identifiants des règles, jamais les chemins du code. La réponse
-    à `security-review-ci`, le rapport et la gate ne le montrent pas : surveillez ce journal. Sur
+    `Out of memory` et `Timeout` et les identifiants des règles, jamais les chemins du code.
+    `security-review-ci` affiche un avertissement et le rapport liste les règles ; une politique peut
+    [bloquer la gate](../../review/policies.md#scans-de-code-incomplets). Sur
     Mattermost entier, c'est arrivé avec 2 jobs (aucune alerte perdue) et avec 8 jobs, où
     le scan a donné 73 alertes au lieu de 126. Ce n'est pas arrivé à 2 jobs sur les six autres projets
     vérifiés, jusqu'à 32 Mo. Avec 6144 Mio et 2 jobs, aucune règle n'a été abandonnée faute de

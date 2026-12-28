@@ -16,6 +16,7 @@ const RULE_LABELS: Record<PolicyViolation['rule'], MessageKey> = {
   blocked_category: 'projects.gateRule.blocked_category',
   blocked_cwe: 'projects.gateRule.blocked_cwe',
   blocked_rule: 'projects.gateRule.blocked_rule',
+  incomplete_scan: 'projects.gateRule.incomplete_scan',
 };
 
 /**

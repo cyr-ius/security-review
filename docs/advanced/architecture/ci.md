@@ -220,6 +220,7 @@ Give `--project` only when the project of the Controller server is not named aft
 | Vulnerable dependency brought by the change (added dependency, new version that an advisory affects) | `gate --diff-aware`: the `dependencies` dimension of the security policy, or `--fail-on` added to it |
 | Advisory published since against an unchanged dependency, or still affecting an upgraded one | Nothing by default, like the backlog; `--overall` judges it with the policy (`max_age_days`) |
 | Missing or incomplete code or dependency scan, file of the diff skipped or not checked by the scan | The gate blocks (fail closed) |
+| Code scan where OpenGrep gave up rules | A warning by default; the gate blocks with a policy that [blocks incomplete scans](../../review/policies.md#incomplete-code-scans) |
 | Missing agent review | `--require-review`, with the [whole project gate](#whole-project-gate) only: it cannot be combined with `--diff-aware` yet |
 
 ### Adoption and limits

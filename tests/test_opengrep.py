@@ -9,6 +9,7 @@ import pytest
 
 from security_review.config import Settings, get_settings
 from security_review.engines import local, opengrep
+from security_review.engines.protocol import EngineResponse
 from security_review.rules import codescan, opengrep_rule_store
 from security_review.rules.codescan import SourceFile
 from security_review.storage.models import Severity
@@ -190,6 +191,7 @@ def test_interfile_scan_never_loses_a_finding_of_the_scan_without_it(tmp_path, m
     assert {path: len(items) for path, items in found.items()} == {"a.py": 1, "b.ts": 1}
     assert "1 TypeScript file(s) out of the interfile graph" in caplog.text
     assert "secret-app" not in caplog.text
+
     assert found.complete
 
     commands.clear()
@@ -215,7 +217,7 @@ def test_only_an_interfile_search_stopped_at_its_depth_is_complete(message, comp
 
 
 def test_rules_given_up_by_opengrep_are_logged_without_any_path(tmp_path, monkeypatch, caplog):
-    """OpenGrep exits with 0 when it gives up rules: the log is the only sign of lost findings."""
+    """OpenGrep exits with 0 when it gives up rules: only its errors tell that findings are lost."""
     binary = tmp_path / "opengrep"
     binary.touch()
     rules = tmp_path / "private-dir"
@@ -249,6 +251,15 @@ def test_rules_given_up_by_opengrep_are_logged_without_any_path(tmp_path, monkey
         found = opengrep.scan_files([("a.py", "x\n")], rules_dir=rules)
     # Never cached (engines.result_cache)
     assert found == {} and not found.complete
+    # The same rules go to the client, the report and the gate, through the engine protocol
+    answer = {"files": [], "engines": ["opengrep"], "incomplete_rules": found.incomplete_rules}
+    given_up = EngineResponse.model_validate(answer).incomplete_rules
+    assert [(rule.reason, rule.rule_id, rule.count) for rule in given_up] == [
+        ("out_of_memory", "secreview.go.sqli", 1),
+        ("out_of_memory", "secreview.go.xss", 1),
+        ("timeout", "", 2),
+        ("timeout", "secreview.go.sqli", 2),
+    ]
     memory, timeout = (record.getMessage() for record in caplog.records)
     assert "Out of memory x 2" in memory and "secreview.go.sqli, secreview.go.xss" in memory
     assert "Timeout x 4 (rules: secreview.go.sqli)" in timeout

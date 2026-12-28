@@ -46,6 +46,12 @@ export const policies = defineMessages({
     'policies.codebaseReviewInterval': 'Days between two full codebase reviews',
     'policies.codebaseReviewNone': 'Not periodic',
     'policies.codebaseReviewEvery': 'Every {days} days',
+    'policies.incompleteScans': 'Incomplete code scans',
+    'policies.incompleteScansBlock': 'Fail the gate when the code scan is incomplete',
+    'policies.incompleteScansHelp':
+      'On a very large project, OpenGrep may give up rules for lack of memory or time: the scan succeeds, but findings may be missing. The gate then fails until a complete scan is saved. Off: the scan only warns.',
+    'policies.incompleteScansBlocked': 'Fail the gate',
+    'policies.incompleteScansAllowed': 'Warning only',
     'policies.fallbackTitle': 'Findings to fix without a policy',
     'policies.fallbackHelp':
       'Applies only to the projects judged by no security policy: each policy sets its own findings to fix. The fix_min_severity argument of a prompt takes precedence. The setting also fails the security gate of these projects from this severity (high when none is set).',
@@ -144,6 +150,12 @@ export const policies = defineMessages({
     'policies.codebaseReviewInterval': 'Jours entre deux revues complètes du code',
     'policies.codebaseReviewNone': 'Non périodique',
     'policies.codebaseReviewEvery': 'Tous les {days} jours',
+    'policies.incompleteScans': 'Scans de code incomplets',
+    'policies.incompleteScansBlock': 'Faire échouer la gate quand le scan de code est incomplet',
+    'policies.incompleteScansHelp':
+      'Sur un très gros projet, OpenGrep peut abandonner des règles faute de mémoire ou de temps : le scan réussit, mais des findings peuvent manquer. La gate échoue alors jusqu’à l’enregistrement d’un scan complet. Désactivé : le scan avertit seulement.',
+    'policies.incompleteScansBlocked': 'Font échouer la gate',
+    'policies.incompleteScansAllowed': 'Avertissement seulement',
     'policies.fallbackTitle': 'Findings à corriger sans politique',
     'policies.fallbackHelp':
       'S’applique uniquement aux projets qu’aucune politique de sécurité ne juge : chaque politique fixe ses propres findings à corriger. L’argument fix_min_severity d’un prompt reste prioritaire. Le réglage fait aussi échouer la gate de sécurité de ces projets à partir de cette sévérité (haute s’il n’est pas renseigné).',
@@ -244,6 +256,13 @@ export const policies = defineMessages({
     'policies.codebaseReviewInterval': 'Días entre dos revisiones completas del código',
     'policies.codebaseReviewNone': 'No periódica',
     'policies.codebaseReviewEvery': 'Cada {days} días',
+    'policies.incompleteScans': 'Escaneos de código incompletos',
+    'policies.incompleteScansBlock':
+      'Hacer fallar la gate cuando el escaneo de código está incompleto',
+    'policies.incompleteScansHelp':
+      'En un proyecto muy grande, OpenGrep puede abandonar reglas por falta de memoria o de tiempo: el escaneo termina bien, pero pueden faltar hallazgos. La gate falla entonces hasta que se guarde un escaneo completo. Desactivado: el escaneo solo avisa.',
+    'policies.incompleteScansBlocked': 'Hacen fallar la gate',
+    'policies.incompleteScansAllowed': 'Solo aviso',
     'policies.fallbackTitle': 'Hallazgos que corregir sin política',
     'policies.fallbackHelp':
       'Solo se aplica a los proyectos que ninguna política de seguridad evalúa: cada política fija sus propios hallazgos que corregir. El argumento fix_min_severity de un prompt tiene prioridad. El ajuste también hace fallar la gate de seguridad de estos proyectos a partir de esta severidad (alta si no se define).',

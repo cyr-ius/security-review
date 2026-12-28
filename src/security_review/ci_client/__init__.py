@@ -1033,6 +1033,27 @@ def print_verdict(result: dict, file: TextIO | None = None) -> None:
                 print(_clean(f"  - {prefix}{violation.get('message')}"), file=out)
 
 
+def print_incomplete(result: dict) -> None:
+    """Warn on stderr that OpenGrep gave up rules during a code scan, whatever the verdict."""
+    given_up = [rule for rule in result.get("incomplete_rules") or [] if isinstance(rule, dict)]
+    if not given_up:
+        return
+    reasons: dict[str, int] = {}
+    for rule in given_up:
+        reason = str(rule.get("reason", "")).replace("_", " ")
+        reasons[reason] = reasons.get(reason, 0) + int(rule.get("count") or 0)
+    names = sorted({str(rule["rule_id"]) for rule in given_up if rule.get("rule_id")})
+    more = f" and {len(names) - SUMMARY_TOP} more" if len(names) > SUMMARY_TOP else ""
+    counts = ", ".join(f"{reason}: {count}" for reason, count in reasons.items())
+    print(
+        _clean(
+            f"warning: incomplete scan, findings may be missing: OpenGrep gave up rules ({counts})"
+            f": {', '.join(names[:SUMMARY_TOP]) or 'not named'}{more}"
+        ),
+        file=sys.stderr,
+    )
+
+
 def print_code_text(result: dict) -> None:
     """Print a short human-readable summary of a code scan answered by the controller."""
     for entry in result["files"]:
@@ -2535,6 +2556,7 @@ def _print_code(args: argparse.Namespace, send: Callable[[str, dict], bytes], pa
         raise ValueError("The controller is older than --changed: update it")
     if not isinstance(result.get("blocked"), bool):
         raise ValueError("Unexpected answer of scan/code: no 'blocked' field")
+    print_incomplete(result)
     code = EXIT_BLOCKED if result["blocked"] else EXIT_PASSED
     if args.format in ("text", "summary"):
         printer = print_code_text if args.format == "text" else print_code_summary

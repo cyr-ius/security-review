@@ -232,6 +232,7 @@ Ne donnez `--project` que si le projet du serveur Controller ne porte pas le nom
 | Dépendance vulnérable apportée par la modification (dépendance ajoutée, nouvelle version touchée par un avis) | `gate --diff-aware` : la dimension `dependencies` de la politique de sécurité, ou `--fail-on` ajouté à celle-ci |
 | Avis publié depuis contre une dépendance inchangée, ou touchant encore une dépendance mise à jour | Rien par défaut, comme l'existant ; `--overall` le juge avec la politique (`max_age_days`) |
 | Scan de code ou de dépendances absent ou incomplet, fichier du diff ignoré ou non vérifié par le scan | La gate bloque (échec fermé) |
+| Scan de code où OpenGrep a abandonné des règles | Un avertissement par défaut ; la gate bloque avec une politique qui [bloque les scans incomplets](../../review/policies.md#scans-de-code-incomplets) |
 | Revue de l'agent absente | `--require-review`, avec la [gate de tout le projet](#gate-de-tout-le-projet) uniquement : il ne se combine pas encore avec `--diff-aware` |
 
 ### Mise en place et limites

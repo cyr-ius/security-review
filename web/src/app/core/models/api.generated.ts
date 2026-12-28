@@ -292,6 +292,7 @@ export interface CodeScanResult {
   by_severity: Record<string, number>;
   files: Array<CodeScanFile>;
   skipped: Array<SkippedFile>;
+  incomplete_rules: Array<IncompleteRule>;
   sarif: Record<string, unknown> | null;
 }
 
@@ -630,6 +631,8 @@ export interface DiffAwareGateResult {
   head_report_id: number | null;
   base_complete: boolean;
   head_complete: boolean;
+  base_given_up_rules: number;
+  head_given_up_rules: number;
   skipped_changed_files: Array<string>;
   exclusions_match: boolean;
   base_excludes: Array<string> | null;
@@ -1075,6 +1078,14 @@ export interface Identity {
   version: string;
 }
 
+/** A rule OpenGrep gave up during a code scan: its findings may be missing. */
+export interface IncompleteRule {
+  reason: "out_of_memory" | "timeout";
+  rule_id: string;
+  /** Times the rule was given up (once per file or project) */
+  count: number;
+}
+
 /** A known project (GET /access/projects), to give roles on it. */
 export interface KnownProject {
   name: string;
@@ -1142,6 +1153,8 @@ export interface NewCodeEvaluationPublic {
   head_report_id: number | null;
   base_complete: boolean;
   head_complete: boolean;
+  base_given_up_rules: number;
+  head_given_up_rules: number;
   skipped_changed_files: Array<string>;
   exclusions_match: boolean;
   base_excludes: Array<string> | null;
@@ -1606,11 +1619,15 @@ export interface PolicyRules {
   blocked_rule_ids?: Array<string>;
   fix_min_severity?: Severity | null;
   codebase_review_interval_days?: number | null;
+  block_incomplete_scans?: boolean;
 }
 
-/** One rule of the policy (or the ``fail_on`` threshold) that the open findings break. */
+/**
+ * One rule of the policy (or the ``fail_on`` threshold) that the open findings, or the
+ * latest code scan, break.
+ */
 export interface PolicyViolation {
-  rule: "fail_on" | "max_open" | "max_age" | "blocked_category" | "blocked_cwe" | "blocked_rule";
+  rule: "fail_on" | "max_open" | "max_age" | "blocked_category" | "blocked_cwe" | "blocked_rule" | "incomplete_scan";
   dimension: "code" | "dependencies" | null;
   severity: Severity | null;
   limit: number | null;
@@ -2377,6 +2394,8 @@ export interface ScanSummary {
   exact: boolean | null;
   /** Exclusion globs of the scan */
   excludes: Array<string> | null;
+  /** Rules OpenGrep gave up for lack of memory or time (code scan; None: none, or not known) */
+  incomplete_rules: Array<IncompleteRule> | null;
 }
 
 /** Project of a codebase scan started by the MCP tool scan_codebase. */

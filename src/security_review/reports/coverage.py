@@ -7,6 +7,7 @@ not lost at its last step. The files it read are compared with the files that ha
 code scan of its review group (see unreviewed_leads).
 """
 
+import json
 import re
 from collections.abc import Iterable
 from dataclasses import dataclass, field
@@ -22,6 +23,7 @@ from ..storage.models import (
     ChecklistOutcome,
     ChecklistResult,
     FindingCreate,
+    IncompleteRule,
     OpenGrepRule,
     ScannedFile,
     ScanSummary,
@@ -153,10 +155,13 @@ def normalize_path(path: str) -> str:
 
 
 def summarize(
-    files: list[ScannedFile], exact: bool | None = None, excludes: list[str] | None = None
+    files: list[ScannedFile],
+    exact: bool | None = None,
+    excludes: list[str] | None = None,
+    incomplete_rules: list[IncompleteRule] | None = None,
 ) -> ScanSummary:
     """Count the files of a scan for the reports linked to it, with what the client declared of
-    the scanned tree (``exact``, ``excludes``: see ScanSummary)."""
+    the scanned tree (``exact``, ``excludes``) and the rules OpenGrep gave up: see ScanSummary."""
     return ScanSummary(
         files=sum(1 for f in files if f.reason is None),
         with_matches=sum(1 for f in files if f.matches > 0),
@@ -164,7 +169,17 @@ def summarize(
         unchecked=sum(1 for f in files if f.vulnerability_check not in (None, "performed")),
         exact=exact,
         excludes=excludes,
+        incomplete_rules=incomplete_rules or None,
     )
+
+
+def given_up(scan_summary: str | None) -> int:
+    """Times OpenGrep gave up a rule in the code scan of a stored ScanSummary (0 when absent)."""
+    try:
+        rules = json.loads(scan_summary or "{}").get("incomplete_rules") or []
+        return sum(int(rule["count"]) for rule in rules)
+    except AttributeError, KeyError, TypeError, ValueError:
+        return 0
 
 
 def unreviewed_leads(

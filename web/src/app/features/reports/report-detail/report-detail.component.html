@@ -321,6 +321,13 @@
             </span>
           }
         </div>
+        @if (scan.incompleteRules) {
+          <div class="alert alert-warning py-2 mb-2">
+            <i class="bi bi-exclamation-triangle me-1" aria-hidden="true"></i>
+            {{ 'report.incompleteRules' | t }}
+            <div class="small text-break font-monospace mt-1">{{ scan.incompleteRules }}</div>
+          </div>
+        }
         <details (toggle)="onDetailsToggle($event, scannedFilesOpen)">
           <summary>{{ 'report.scannedFilesList' | t: { count: scan.files.length } }}</summary>
           @if (scannedFilesOpen()) {

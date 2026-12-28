@@ -28,6 +28,7 @@ export const projects = defineMessages({
     'projects.gateRule.blocked_category': 'Blocked category',
     'projects.gateRule.blocked_cwe': 'Blocked CWE',
     'projects.gateRule.blocked_rule': 'Blocked rule',
+    'projects.gateRule.incomplete_scan': 'Incomplete code scan: rules given up',
     'projects.gateViolationCount': '{count} finding(s)',
     'projects.gateExpiring':
       '{count} accepted or false-positive finding(s) expire within {days} days and will block again.',
@@ -251,6 +252,7 @@ export const projects = defineMessages({
     'projects.gateRule.blocked_category': 'Catégorie bloquée',
     'projects.gateRule.blocked_cwe': 'CWE bloquée',
     'projects.gateRule.blocked_rule': 'Règle bloquée',
+    'projects.gateRule.incomplete_scan': 'Scan de code incomplet : règles abandonnées',
     'projects.gateViolationCount': '{count} finding(s)',
     'projects.gateExpiring':
       '{count} finding(s) acceptés ou faux positifs expirent dans {days} jours et bloqueront à nouveau.',
@@ -479,6 +481,7 @@ export const projects = defineMessages({
     'projects.gateRule.blocked_category': 'Categoría bloqueada',
     'projects.gateRule.blocked_cwe': 'CWE bloqueada',
     'projects.gateRule.blocked_rule': 'Regla bloqueada',
+    'projects.gateRule.incomplete_scan': 'Escaneo de código incompleto: reglas abandonadas',
     'projects.gateViolationCount': '{count} hallazgo(s)',
     'projects.gateExpiring':
       '{count} hallazgo(s) aceptados o falsos positivos caducan en {days} días y volverán a bloquear.',

@@ -2102,6 +2102,39 @@ def test_a_scan_waits_for_its_turn_and_sends_its_files_once(
     assert "--queue-wait" in capsys.readouterr().err
 
 
+def test_an_incomplete_scan_is_told_to_the_client_and_blocks_if_the_policy_asks(
+    controller, ci_token, monkeypatch, capsys, tmp_path
+):
+    def scan_files(*args, **kwargs):
+        found = opengrep.ScanMatches()
+        found.complete = False
+        found.incomplete_rules = [
+            {"reason": "out_of_memory", "rule_id": "secreview.go.taint-sql", "count": 2}
+        ]
+        return found
+
+    monkeypatch.setattr(get_settings(), "opengrep_enabled", True)
+    monkeypatch.setattr(opengrep, "scan_files", scan_files)
+    (tmp_path / "a.py").write_text("x = 1\n", encoding="utf-8")
+    argv = ["scan-codebase", str(tmp_path), "--no-git", "--project", "shop-api", "--branch", "main"]
+
+    assert run(controller, monkeypatch, [*argv, "--save", "--format", "sarif"], ci_token) == 0
+    output = capsys.readouterr()
+    assert "incomplete scan" in output.err and "out of memory: 2" in output.err
+    [invocation] = json.loads(output.out)["runs"][0]["invocations"]
+    [notification] = invocation["toolExecutionNotifications"]
+    assert "secreview.go.taint-sql" in notification["message"]["text"]
+    report = services.get_report(services.list_reports(project="shop-api")[0]["report_id"])
+    assert [rule.count for rule in report.scan_summary.incomplete_rules] == [2]
+
+    strict = policies.PolicyRules(block_incomplete_scans=True)
+    policies.create_policy("Strict", strict, is_default=True)
+    assert run(controller, monkeypatch, argv, ci_token) == 1
+    gate = ["gate", "--project", "shop-api", "--branch", "main"]
+    assert run(controller, monkeypatch, gate, ci_token) == 1
+    assert "incomplete code scan" in capsys.readouterr().err
+
+
 def test_a_scan_is_waited_for_longer_than_the_time_limit_of_an_engine(monkeypatch, tmp_path):
     timeouts = []
 

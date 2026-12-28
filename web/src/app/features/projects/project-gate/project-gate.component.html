@@ -13,7 +13,11 @@
       } @else {
         <span class="badge text-bg-danger ms-auto">
           <i class="bi bi-x-octagon" aria-hidden="true"></i>
-          {{ 'projects.gateBlockedCount' | t: { count: current.blocking_findings } }}
+          @if (current.blocking_findings) {
+            {{ 'projects.gateBlockedCount' | t: { count: current.blocking_findings } }}
+          } @else {
+            {{ 'projects.gateBlocked' | t }}
+          }
         </span>
       }
     }
@@ -58,11 +62,14 @@
                 }
               </div>
             </div>
-            @let count = 'projects.gateViolationCount' | t: { count: violation.count };
-            <strong class="violation-count" [title]="count" aria-hidden="true">{{
-              violation.count
-            }}</strong>
-            <span class="visually-hidden">{{ count }}</span>
+            <!-- An incomplete scan breaks the policy without any finding to count -->
+            @if (violation.rule !== 'incomplete_scan') {
+              @let count = 'projects.gateViolationCount' | t: { count: violation.count };
+              <strong class="violation-count" [title]="count" aria-hidden="true">{{
+                violation.count
+              }}</strong>
+              <span class="visually-hidden">{{ count }}</span>
+            }
           </li>
         }
       </ul>

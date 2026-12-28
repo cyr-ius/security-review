@@ -6,12 +6,13 @@ location (the project): some consumers ignore or reject those.
 """
 
 import hashlib
+from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import PurePosixPath
 
 from .. import __version__
-from ..storage.models import FindingBase, FindingPublic, FindingStatus, Severity
+from ..storage.models import FindingBase, FindingPublic, FindingStatus, IncompleteRule, Severity
 
 SARIF_SCHEMA = "https://json.schemastore.org/sarif-2.1.0.json"
 SARIF_VERSION = "2.1.0"
@@ -163,6 +164,7 @@ def build_sarif(
     items: list[SarifItem],
     project: str,
     include_resolved: bool = False,
+    incomplete_rules: Sequence[IncompleteRule] = (),
 ) -> dict:
     """Build a SARIF 2.1.0 log.
 
@@ -171,6 +173,7 @@ def build_sarif(
         project: Project name (used for the automation id).
         include_resolved: Also export fixed, accepted and false-positive findings (as
             ``baselineState: absent`` or ``suppressions``). By default only open findings.
+        incomplete_rules: Rules OpenGrep gave up, as warnings of the invocation.
     """
     selected = [i for i in items if include_resolved or i.finding.status == FindingStatus.OPEN]
 
@@ -218,6 +221,18 @@ def build_sarif(
         ],
         "results": [_result(item, index[rule_key(item.finding)]) for item in selected],
     }
+
+    if incomplete_rules:
+        run["invocations"][0]["toolExecutionNotifications"] = [
+            {
+                "level": "warning",
+                "message": {
+                    "text": f"Findings may be missing: OpenGrep gave up "
+                    f"{rule.rule_id or 'a rule'} {rule.count} time(s) ({rule.reason})"
+                },
+            }
+            for rule in incomplete_rules
+        ]
 
     # Version control provenance, only when every item agrees on repository and commit
     provenance = {(i.repository, i.commit_sha, i.branch) for i in selected if i.commit_sha}

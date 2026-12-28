@@ -21,6 +21,7 @@ from ..storage.models import (
     FindingCreate,
     FindingPublic,
     FindingStatus,
+    IncompleteRule,
     ReviewType,
     ScannedFile,
     Severity,
@@ -154,6 +155,8 @@ def scan_files(
         "by_severity": by_severity,
         "files": results,
         "skipped": not_scanned,
+        # Absent from the answer of an older scan engine
+        "incomplete_rules": scanned.get("incomplete_rules") or [],
     }
 
 
@@ -262,6 +265,11 @@ def to_findings(result: dict) -> list[FindingCreate]:
     return findings
 
 
+def incomplete_rules(result: dict) -> list[IncompleteRule]:
+    """The rules OpenGrep gave up during the scan (their findings may be missing)."""
+    return [IncompleteRule.model_validate(rule) for rule in result.get("incomplete_rules") or []]
+
+
 def to_public(findings: list[FindingCreate]) -> list[FindingPublic]:
     """Give unsaved findings temporary ids so that they can be exported as SARIF."""
     return [
@@ -288,7 +296,7 @@ def to_sarif(
             sarif.SarifItem(f, 0, name, repository, branch, commit_sha, now)
             for f in to_public(to_findings(result))
         ]
-    return sarif.build_sarif(items, name)
+    return sarif.build_sarif(items, name, incomplete_rules=incomplete_rules(result))
 
 
 def save(
@@ -321,6 +329,12 @@ def save(
     if len(findings) > limit:
         summary += f" Only the {limit} most severe matches are stored."
         findings = findings[:limit]
+    given_up = incomplete_rules(result)
+    if given_up:
+        summary += (
+            f" Incomplete scan: OpenGrep gave up rules for lack of memory or time "
+            f"({sum(rule.count for rule in given_up)} time(s)), findings may be missing."
+        )
     skipped = [s["file"] for s in result["skipped"]]
     scope = f"Codebase {result['root']} ({result['files_scanned']} files scanned)"
     if skipped:
@@ -344,6 +358,7 @@ def save(
         review_group=review_group,
         snapshot_exact=exact,
         scan_excludes=excludes,
+        incomplete_rules=given_up,
         started_at=started_at,
     )
 

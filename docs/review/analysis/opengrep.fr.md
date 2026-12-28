@@ -273,9 +273,9 @@ Controller (`docker compose exec controller security-review-controller opengrep 
 - Si des règles sont installées mais que le binaire OpenGrep est absent, ou si le scan échoue, le scan de code
   échoue explicitement au lieu de signaler silencieusement un succès limité au scanner natif.
 - Quand OpenGrep abandonne des règles faute de mémoire ou de temps, le scan réussit sans leurs
-  findings : seul le journal du processus qui lance OpenGrep le signale
-  (`OpenGrep scan incomplete, findings may be missing`, avec le nombre d'erreurs et les identifiants des
-  règles). Voir [les très gros projets](../../advanced/architecture/scan-engine.md#duree-et-memoire-dun-scan).
+  findings, et le signale : avertissement de `security-review-ci`, `incomplete_rules` de la réponse et du
+  rapport, journal du processus qui lance OpenGrep (`OpenGrep scan incomplete, findings may be missing`).
+  Une politique peut [bloquer la gate](../policies.md#scans-de-code-incomplets). Voir [les très gros projets](../../advanced/architecture/scan-engine.md#duree-et-memoire-dun-scan).
 
 ## Gestion des règles depuis l’interface web
 

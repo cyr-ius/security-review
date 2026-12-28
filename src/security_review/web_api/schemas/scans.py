@@ -18,6 +18,7 @@ from ...storage.models import (
     MAX_SCANNED_PATH_CHARS,
     ChecklistResult,
     FindingCreate,
+    IncompleteRule,
     ReviewType,
     Severity,
 )
@@ -323,6 +324,8 @@ class CodeScanResult(ScanVerdict):
     by_severity: dict[str, int]
     files: list[CodeScanFile]
     skipped: list[SkippedFile]
+    # Rules OpenGrep gave up for lack of memory or time: findings may be missing
+    incomplete_rules: list[IncompleteRule] = []
     # SARIF 2.1.0 log of the matches, when asked for
     sarif: dict[str, Any] | None = None
 

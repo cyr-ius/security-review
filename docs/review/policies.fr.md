@@ -46,7 +46,8 @@ l'expiration de la décision, comme pour la gate elle-même.
     "blocked_cwes": ["CWE-89"],
     "blocked_rule_ids": [],
     "fix_min_severity": "high",
-    "codebase_review_interval_days": 90
+    "codebase_review_interval_days": 90,
+    "block_incomplete_scans": true
   }
 }
 ```
@@ -55,7 +56,7 @@ Cette politique ne tolère aucun finding critique ou élevé dans le code, au pl
 moyens, aucun de plus de 90 jours, aucune dépendance vulnérable critique, aucune de sévérité
 élevée de plus de 30 jours, et bloque tout secret et toute injection SQL (CWE-89) ; après une
 revue, l'agent corrige les findings critiques et hauts. Elle demande aussi une revue complète du code
-tous les 90 jours.
+tous les 90 jours, et bloque sur un [scan de code incomplet](#scans-de-code-incomplets).
 
 ## Findings à corriger
 
@@ -107,6 +108,25 @@ beaucoup de projets d'un coup.
     Une version qui ne connaît pas cette règle ne sait pas lire une politique enregistrée par une
     version plus récente : sa gate bloque alors. Mettez à niveau le serveur MCP et le serveur
     Controller ensemble, avant d'enregistrer une politique.
+
+## Scans de code incomplets
+
+Sur un très gros projet, OpenGrep peut [abandonner des règles](../advanced/architecture/scan-engine.md#duree-et-memoire-dun-scan)
+faute de mémoire ou de temps : le scan réussit, mais des findings peuvent manquer. Par défaut, ce n'est
+qu'un avertissement (`security-review-ci`, journal SARIF, page du rapport). Avec
+`block_incomplete_scans` (**Faire échouer la gate quand le scan de code est incomplet** dans
+l'éditeur), il bloque aussi, avec une violation `incomplete_scan` :
+
+| Verdict | Scan jugé |
+|---|---|
+| `scan-codebase`, `--changed` compris | Le scan lui-même |
+| `gate` | Le dernier scan de code enregistré du projet, ou de la branche avec `--branch` ou `--new-only` ; avec `--report-id`, ce rapport |
+| `gate --new-only --diff-aware` | Le scan du commit de tête |
+
+Seul un scan complet le débloque : aucune décision de triage ne le fait. Excluez le code généré et
+tiers, scannez avec moins de jobs ou augmentez `SECREVIEW_OPENGREP_MAX_MEMORY_MB`, puis scannez de
+nouveau le commit, sans `--skip-if-saved`, qui garde le scan enregistré. Un scan enregistré avant cette
+version, ou exécuté par un moteur de scan plus ancien, ne dit pas s'il était complet : il ne bloque pas.
 
 ## Politique d'un projet
 

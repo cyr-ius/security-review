@@ -43,7 +43,8 @@ curl -X POST https://secreview.example.com/api/v1/policies \
     "blocked_cwes": ["CWE-89"],
     "blocked_rule_ids": [],
     "fix_min_severity": "high",
-    "codebase_review_interval_days": 90
+    "codebase_review_interval_days": 90,
+    "block_incomplete_scans": true
   }
 }'
 ```

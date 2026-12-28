@@ -17,7 +17,7 @@ from ...storage.models import (
     effective_status,
     utcnow,
 )
-from .. import new_code, new_code_deps, policies
+from .. import coverage, new_code, new_code_deps, policies
 
 # Most ancestors of a merge base a client may offer as base snapshot candidates
 MAX_BASE_CANDIDATES = 200
@@ -289,15 +289,17 @@ def evaluate_diff_aware_gate(
     dependency scans: see new_code_deps for the classification of their findings). A report
     marked inexact (a modified working tree) is no snapshot, and two snapshots scanned with
     different exclusion globs are not compared: the findings are indeterminate and the gate
-    blocks. ``merge_base_commit`` is the merge base the client resolved when it compares with
-    an older scanned ancestor (``base_commit``): both are kept in the result, so that an
-    evaluation tells which baseline it really used.
+    blocks. A head scan where OpenGrep gave up rules only blocks when the policy blocks the
+    incomplete scans (policies.incomplete_scan). ``merge_base_commit`` is the merge base the
+    client resolved when it compares with an older scanned ancestor (``base_commit``): both are
+    kept in the result, so that an evaluation tells which baseline it really used.
     """
     ranges = [new_code.ChangedRange(**item) for item in changed_ranges]
     with session_scope() as session:
         skipped_changed: set[str] = set()
 
         excludes: dict[str, list[str] | None] = {}
+        given_up: dict[str, int] = {}
 
         def snapshot(
             commit: str, ref: str, changed_paths: set[str]
@@ -309,6 +311,7 @@ def evaluate_diff_aware_gate(
             report_created_at = report.created_at
             summary = _scan_summary(report.scan_summary)
             excludes[commit] = _excludes(summary)
+            given_up[commit] = coverage.given_up(report.scan_summary)
             complete = summary is not None and summary["files"] > 0
             if complete and summary.get("skipped", 0):
                 # A file the scan skipped hides only its own findings: the snapshot is still
@@ -428,6 +431,8 @@ def evaluate_diff_aware_gate(
                 )
             )
         violations, blocking = policies.evaluate(rules, items, threshold)
+        incomplete = policies.incomplete_scan(rules, given_up.get(head_commit, 0))
+        violations += incomplete
         overall_items = [
             policies.PolicyItem(
                 row.id or 0,
@@ -445,7 +450,12 @@ def evaluate_diff_aware_gate(
         # threshold of the policy, while missing or incomplete snapshots block on their own.
         deps_complete = deps is None or (deps["base_complete"] and deps["head_complete"])
         new_code_passed = (
-            not blocking and base_complete and head_complete and exclusions_match and deps_complete
+            not blocking
+            and not incomplete
+            and base_complete
+            and head_complete
+            and exclusions_match
+            and deps_complete
         )
         passed = new_code_passed and (overall_passed if include_overall else True)
         counts = {
@@ -499,6 +509,8 @@ def evaluate_diff_aware_gate(
         "head_report_id": head_report_id,
         "base_complete": base_complete,
         "head_complete": head_complete,
+        "base_given_up_rules": given_up.get(base_commit, 0),
+        "head_given_up_rules": given_up.get(head_commit, 0),
         "skipped_changed_files": sorted(skipped_changed)[:100],
         "exclusions_match": exclusions_match,
         "base_excludes": base_excludes,
