@@ -37,6 +37,7 @@ written anywhere.
 import argparse
 import fnmatch
 import hashlib
+import http.client
 import importlib.metadata
 import json
 import os
@@ -66,6 +67,9 @@ DEFAULT_TIMEOUT = 60.0
 SCAN_TIMEOUT = 900.0
 # Bound of an answer read from the controller (a SARIF log of a large project included)
 MAX_RESPONSE_BYTES = 64 * 1024 * 1024
+# Body above which a connection cut while sending is explained by a size limit: the smallest
+# SECREVIEW_MAX_SCAN_REQUEST_MB
+MIN_LARGE_BODY_BYTES = 1024 * 1024
 # Bound of a dependency file read by scan-deps (the controller applies its own limit)
 MAX_DEPENDENCY_FILE_BYTES = 50 * 1024 * 1024
 # Bound of the error messages taken from the controller
@@ -151,6 +155,54 @@ class _NoRedirect(urllib.request.HTTPRedirectHandler):
         return None
 
 
+class _EarlyAnswerMixin:
+    """Read the answer of a server that closes the connection before the end of the body.
+
+    The controller refuses (413) a body above its limit without reading it: sending the rest
+    fails, although the answer has often been received already.
+    """
+
+    def endheaders(self, message_body=None, *, encode_chunked=False):  # noqa: ANN001, ANN201
+        """Send the request; a connection cut meanwhile is reported by the read of the answer."""
+        if self.sock is None:
+            # Outside of the try: after a failed TLS handshake, nothing must be read in clear
+            self.connect()
+        try:
+            super().endheaders(message_body, encode_chunked=encode_chunked)
+        except BrokenPipeError, ConnectionResetError:
+            if message_body is None:
+                raise
+
+
+class _HTTPConnection(_EarlyAnswerMixin, http.client.HTTPConnection):
+    """HTTP connection that reads an early answer."""
+
+
+class _HTTPSConnection(_EarlyAnswerMixin, http.client.HTTPSConnection):
+    """HTTPS connection that reads an early answer."""
+
+
+class _HTTPHandler(urllib.request.HTTPHandler):
+    """Open the HTTP requests with ``_HTTPConnection``."""
+
+    def http_open(self, req):  # noqa: ANN001, ANN201
+        """Send the request."""
+        return self.do_open(_HTTPConnection, req)
+
+
+class _HTTPSHandler(urllib.request.HTTPSHandler):
+    """Open the HTTPS requests with ``_HTTPSConnection``."""
+
+    def __init__(self, context: ssl.SSLContext) -> None:
+        """Keep the TLS context, which verifies the certificate and the host name."""
+        super().__init__(context=context)
+        self._tls = context
+
+    def https_open(self, req):  # noqa: ANN001, ANN201
+        """Send the request."""
+        return self.do_open(_HTTPSConnection, req, context=self._tls)
+
+
 def controller_endpoint(controller_url: str, route: str, allow_http: bool = False) -> str:
     """Return the URL of a pipeline route of a controller given by its base URL.
 
@@ -177,9 +229,7 @@ def urllib_fetch(cafile: str | None = None, timeout: float = DEFAULT_TIMEOUT) ->
     """Return a fetch function that verifies the certificate with ``cafile`` (default: the
     system CA bundle), follows no redirect and reads at most MAX_RESPONSE_BYTES."""
     context = ssl.create_default_context(cafile=cafile)
-    opener = urllib.request.build_opener(
-        _NoRedirect(), urllib.request.HTTPSHandler(context=context)
-    )
+    opener = urllib.request.build_opener(_NoRedirect(), _HTTPHandler(), _HTTPSHandler(context))
 
     def fetch(
         method: str, url: str, headers: dict[str, str], body: bytes | None
@@ -207,6 +257,14 @@ def urllib_fetch(cafile: str | None = None, timeout: float = DEFAULT_TIMEOUT) ->
         except (urllib.error.URLError, OSError) as exc:
             # The message never holds the token: it is only in the request headers
             reason = getattr(exc, "reason", exc)
+            cut = isinstance(reason, (BrokenPipeError, ConnectionResetError))
+            if cut and body is not None and len(body) > MIN_LARGE_BODY_BYTES:
+                raise ValueError(
+                    f"Connection to {url} closed while sending {len(body) / 1024**2:.1f} MiB "
+                    f"({reason}): the request is probably above the limit of the controller "
+                    "(SECREVIEW_MAX_SCAN_REQUEST_MB) or of a reverse proxy: exclude files or "
+                    "raise the limit"
+                ) from exc
             raise ValueError(f"Cannot reach {url}: {reason}") from exc
 
     return fetch

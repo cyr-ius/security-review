@@ -8,8 +8,10 @@ import json
 import os
 import re
 import shutil
+import socket
 import subprocess
 import sys
+import threading
 import tomllib
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -1959,6 +1961,32 @@ def test_scan_code_too_large_request_is_explained(
     assert run(controller, monkeypatch, argv, ci_token) == 2
     error = json.loads(capsys.readouterr().err)["error"]
     assert "(413)" in error and "SECREVIEW_MAX_SCAN_REQUEST_MB" in error
+
+
+@pytest.mark.parametrize("answered", [True, False])
+def test_connection_cut_while_sending_a_large_body_is_explained(answered):
+    """The controller refuses a large body without reading it, then closes the connection."""
+    answer = b"HTTP/1.1 413 Too Large\r\nContent-Length: 2\r\nConnection: close\r\n\r\n{}"
+    with socket.create_server(("127.0.0.1", 0)) as server:
+
+        def refuse():
+            connection, _ = server.accept()
+            with connection:
+                connection.recv(1024)
+                if answered:
+                    connection.sendall(answer)
+
+        thread = threading.Thread(target=refuse, daemon=True)
+        thread.start()
+        url = f"http://127.0.0.1:{server.getsockname()[1]}/"
+        fetch = ci_client.urllib_fetch(timeout=10)
+        body = b"x" * (32 * 1024 * 1024)
+        if answered:
+            assert fetch("POST", url, {}, body)[0] == 413
+        else:
+            with pytest.raises(ValueError, match="SECREVIEW_MAX_SCAN_REQUEST_MB"):
+                fetch("POST", url, {}, body)
+        thread.join(timeout=10)
 
 
 def busy_controller(monkeypatch, busy_answers: int) -> list[float]:
