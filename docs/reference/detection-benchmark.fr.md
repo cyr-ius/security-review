@@ -58,38 +58,40 @@ pour remonter le score.
 
 ### Avec la revue par l'IA (estimation)
 
-!!! note "Non remesuré"
-    Cette estimation date de novembre 2026 et porte sur les alertes de la mesure précédente (67 % et
-    45 %). Elle n'a pas été refaite avec les règles et le moteur actuels : ne la comparez pas aux
-    scores ci-dessus.
-
 Le scan produit des pistes que la [revue par l'IA](../review/index.md) confirme ou écarte
-en lisant le code. Pour estimer le score de cette chaîne complète, 394 cas de test signalés
-(209 Java, 185 Python) ont été tirés au hasard et triés à l'aveugle par un agent IA (Claude
-Sonnet), qui ne voyait que le code du fichier de test et les alertes, jamais le résultat
-attendu :
+en lisant le code. Pour estimer le score de cette chaîne complète, 400 cas de test signalés
+(210 Java, 190 Python) ont été tirés au hasard parmi les alertes du scan actuel et triés à l'aveugle
+par des agents IA (Claude Sonnet) le 2026-12-28. Ils voyaient le code du fichier de test, les alertes
+et le code des classes d'aide, jamais le résultat attendu ; les noms des cas de test et les
+commentaires étaient retirés :
 
 | Benchmark | Vraies alertes gardées | Fausses alertes écartées | Score estimé (fourchette à 95 %) |
 |---|---|---|---|
-| Java 1.2 | 89 / 89 | 119 / 120 | **85 %** (81 à 85 %) |
-| Python 0.1 | 78 / 79 | 93 / 106 | **72 %** (65 à 74 %) |
+| Java 1.2 | 90 / 90 | 120 / 120 | **91 %** (86 à 91 %) |
+| Python 0.1 | 80 / 80 | 110 / 110 | **80 %** (75 à 80 %) |
 
 Les taux mesurés sur l'échantillon sont appliqués aux taux de vrais et de faux positifs de tout
-le benchmark ; la fourchette vient des intervalles de confiance à 95 % de ces taux. La revue ne
-peut pas augmenter la détection : le score estimé reste sous le taux de vrais positifs des
-règles.
+le benchmark (les deux moteurs, commit `3a58cbe9`, mêmes scores que ci-dessus) ; la fourchette vient
+des intervalles de confiance à 95 % de ces taux. La revue ne peut pas augmenter la détection : sans
+erreur sur l'échantillon, l'estimation est égale au taux de vrais positifs des règles, son plafond.
+Ce qui manque encore est ce que le scan ne signale pas.
 
-C'est une estimation, pas une mesure du benchmark :
+**À lire comme le meilleur cas, pas comme le résultat à attendre sur votre code :**
 
-- l'échantillon est limité (120 cas Java sûrs, 106 cas Python sûrs), et une partie des cas Java
-  a été triée sur les alertes des règles d'avant `--taint-intrafile` ;
-- l'agent a parfois gardé une alerte sans motif précis : ces erreurs gardent de fausses alertes,
-  elles font donc baisser l'estimation plutôt que la gonfler ;
-- l'agent voyait un fichier à la fois et avait pour consigne de supposer que les fonctions
-  d'aide font ce que leur nom indique, là où une vraie revue explore le dépôt ;
-- l'OWASP Benchmark est public : le modèle connaît peut-être ses idiomes, ce qui peut flatter le
-  tri ;
+- aucune erreur sur 400 cas ne veut pas dire que la revue n'en fait jamais : l'échantillon est
+  limité, d'où la fourchette ;
+- les cas de test sont courts et leurs fausses alertes répètent quelques motifs (une branche jamais
+  prise, un autre élément d'une liste ou d'une map). Les consignes demandaient aux agents de suivre
+  la valeur à travers les conditions, les listes et les maps, ce qui convient à ces motifs, et
+  certaines constantes du code contiennent le mot « safe » ;
+- 73 des 170 vraies alertes sont des algorithmes faibles, des valeurs aléatoires faibles ou des
+  cookies non protégés, faciles à confirmer ;
+- l'OWASP Benchmark est public : le modèle connaît peut-être ses idiomes, même sans les noms ;
 - le score dépend du modèle de l'hôte qui fait la revue.
+
+L'estimation précédente (novembre 2026 : 85 % en Java, 72 % en Python) n'est pas comparable. Les agents
+n'avaient pas le code des fonctions d'aide et devaient supposer qu'elles font ce que leur nom indique.
+La hausse vient au moins en partie de ce changement de méthode : elle ne mesure pas un progrès du scan.
 
 ### Java, par catégorie (les deux moteurs)
 

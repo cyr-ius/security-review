@@ -57,34 +57,39 @@ Both changes follow flows that exist in real code; no rule was changed to raise 
 
 ### With the AI review (estimate)
 
-!!! note "Not measured again"
-    This estimate was made in November 2026 on the alerts of the previous measure (67 % and 45 %).
-    It was not redone with the current rules and engine: do not compare it with the scores above.
-
 The scan produces leads that the [AI review](../review/index.md) confirms or dismisses by
-reading the code. To estimate the score of this whole chain, 394 flagged test cases (209 Java,
-185 Python) were sampled at random and triaged blind by an AI agent (Claude Sonnet), which saw
-only the code of the test file and the alerts, never the expected result:
+reading the code. To estimate the score of this whole chain, 400 flagged test cases (210 Java,
+190 Python) were drawn at random from the alerts of the current scan and triaged blind by AI agents
+(Claude Sonnet) on 2026-12-28. They saw the code of the test file, the alerts and the code of the
+helper classes, never the expected result; the names of the test cases and the comments were removed:
 
 | Benchmark | Real alerts kept | False alerts dismissed | Estimated score (95 % range) |
 |---|---|---|---|
-| Java 1.2 | 89 / 89 | 119 / 120 | **85 %** (81 to 85 %) |
-| Python 0.1 | 78 / 79 | 93 / 106 | **72 %** (65 to 74 %) |
+| Java 1.2 | 90 / 90 | 120 / 120 | **91 %** (86 to 91 %) |
+| Python 0.1 | 80 / 80 | 110 / 110 | **80 %** (75 to 80 %) |
 
 The rates measured on the sample are applied to the true and false positive rates of the
-whole benchmark; the range comes from the 95 % confidence intervals of these rates. The review
-cannot raise the detection: the estimated score stays below the true positive rate of the rules.
+whole benchmark (both engines, commit `3a58cbe9`, same scores as above); the range comes from the
+95 % confidence intervals of these rates. The review cannot raise the detection: with no error on
+the sample, the estimate equals the true positive rate of the rules, its ceiling. What is still
+missed is what the scan does not flag.
 
-This is an estimate, not a measure of the benchmark:
+**Read it as the best case, not as what to expect on your code:**
 
-- the sample is limited (120 safe Java cases, 106 safe Python cases), and part of the Java cases
-  were triaged on the alerts of the rules before `--taint-intrafile`;
-- the agent sometimes kept an alert without a specific reason: these errors keep false alerts,
-  so they lower the estimate rather than raise it;
-- the agent saw one file at a time and was told that helpers do what their name says, where a
-  real review explores the repository;
-- the OWASP Benchmark is public: the model may know its idioms, which can flatter the triage;
+- no error on 400 cases does not mean that the review makes none: the sample is limited, hence the
+  range;
+- the test cases are short, and their false alerts repeat a few patterns (a branch never taken,
+  another element of a list or a map). The instructions asked the agents to follow the value through
+  conditions, lists and maps, which suits these patterns, and some constants of the code contain
+  the word "safe";
+- 73 of the 170 real alerts are weak algorithms, weak random values or insecure cookies, which are
+  easy to confirm;
+- the OWASP Benchmark is public: the model may know its idioms, even without the names;
 - the score depends on the model of the host that runs the review.
+
+The previous estimate (November 2026: 85 % in Java, 72 % in Python) is not comparable. The agents did
+not have the code of the helpers and were told that they do what their name says. The rise comes at
+least in part from this change of method: it does not measure a progress of the scan.
 
 ### Java, per category (both engines)
 
