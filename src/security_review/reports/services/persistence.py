@@ -31,6 +31,7 @@ from ...storage.models import (
     FindingCreate,
     FindingStatus,
     FindingStatusFilter,
+    IncompleteRule,
     RelatedReport,
     ReviewType,
     ScannedFile,
@@ -193,12 +194,18 @@ def _match_occurrences(
     return pairs, recurring, carried, kept
 
 
-def scan_verdict(project: str, findings: list[FindingCreate], fail_on: Severity | None) -> dict:
+def scan_verdict(
+    project: str,
+    findings: list[FindingCreate],
+    fail_on: Severity | None,
+    incomplete_rules: list[IncompleteRule] | None = None,
+) -> dict:
     """Verdict of a CI scan, saved or not: the findings of the scan judged by the security
     policy of the project and the ``fail_on`` threshold, as the gate does (see
     evaluate_gate), leaving out those whose issue a person dismissed (false positive,
     acceptance) and whose decision has not expired. Read-only; the severity a person raised is
     counted, and an issue already reported keeps its first occurrence date (``max_age_days``).
+    ``incomplete_rules`` (code scan) also block when the policy blocks incomplete scans.
     """
     project = normalize_project(project)
     rows = [_sanitize_finding(item, get_settings().max_content_chars) for item in findings]
@@ -216,12 +223,13 @@ def scan_verdict(project: str, findings: list[FindingCreate], fail_on: Severity 
         if row.status not in DISMISSED_STATUSES
     ]
     violations, blocking = policies.evaluate(rules, items, fail_on, now)
+    incomplete = policies.incomplete_scan(rules, sum(r.count for r in incomplete_rules or []))
     return {
         "fail_on": fail_on.value if fail_on is not None else None,
         "policy": reference,
-        "blocked": bool(blocking),
+        "blocked": bool(blocking or incomplete),
         "blocking_findings": len(blocking),
-        "violations": violations,
+        "violations": violations + incomplete,
     }
 
 
@@ -349,6 +357,7 @@ def save_report(
     files_reviewed: list[str] | None = None,
     snapshot_exact: bool | None = None,
     scan_excludes: list[str] | None = None,
+    incomplete_rules: list[IncompleteRule] | None = None,
     dependency_inventory: dict | None = None,
     started_at: datetime | None = None,
 ) -> dict:
@@ -389,6 +398,8 @@ def save_report(
             diff-aware gate.
         scan_excludes: For a code scan, the exclusion globs the client was given (None: not
             recorded); stored in the scan summary, compared by the diff-aware gate.
+        incomplete_rules: For a code scan, the rules OpenGrep gave up; stored in the scan
+            summary, read by the gates of the policies that block incomplete scans.
         dependency_inventory: Components of a dependency scan of the controller (see
             depscan.dependency_inventory); its paths are masked and cut like scanned files.
         started_at: Timezone-aware start of the review (declared by the agent, from
@@ -495,7 +506,7 @@ def save_report(
                 else None
             )
             report.scan_summary = coverage.summarize(
-                scanned_files, snapshot_exact, excludes
+                scanned_files, snapshot_exact, excludes, incomplete_rules
             ).model_dump_json(exclude_none=True)
         if dependency_inventory is not None:
             report.dependency_inventory = json.dumps(_sanitize_inventory(dependency_inventory))

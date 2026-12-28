@@ -7,10 +7,14 @@ from sqlalchemy.exc import IntegrityError
 from sqlmodel import select
 
 from security_review.reports import policies, services
+from security_review.reports.services.diff_gate import evaluate_diff_aware_gate
 from security_review.storage.database import session_scope
 from security_review.storage.models import (
     Finding,
     FindingCreate,
+    IncompleteRule,
+    ReviewType,
+    ScannedFile,
     SecurityPolicy,
     Severity,
     utcnow,
@@ -296,3 +300,52 @@ def test_a_project_overrides_the_rules_of_its_policy_for_itself_alone():
     policies.set_project_override("shop", loose)
     policies.create_policy("Stricter", rules(code={"max_open": {"high": 0}}), is_default=True)
     assert policies.project_policy("shop")["override"] is None
+
+
+def test_an_incomplete_code_scan_blocks_only_when_the_policy_asks_for_it():
+    """Rules OpenGrep gave up hide findings: every verdict must agree, and a complete scan of the
+    same branch unblocks them."""
+
+    def scan(commit: str, incomplete: bool = False, branch: str = "main") -> int:
+        return services.save_report(
+            "shop",
+            "scan",
+            [],
+            branch=branch,
+            commit_sha=commit * 40,
+            review_type=ReviewType.SCAN_CODEBASE,
+            from_scan=True,
+            scanned_files=[ScannedFile(path="a.go")],
+            incomplete_rules=given_up if incomplete else None,
+        )["report_id"]
+
+    def diff_gate(head: str) -> dict:
+        return evaluate_diff_aware_gate("shop", "main", "main", "a" * 40, head * 40, [], None)
+
+    given_up = [IncompleteRule(reason="timeout", rule_id="secreview.go.sqli", count=2)]
+    scan("a")
+    incomplete = scan("b", incomplete=True)
+    policy = policies.create_policy("Lenient", rules(), is_default=True)
+    assert services.evaluate_gate("shop")["passed"] and diff_gate("b")["passed"]
+    assert diff_gate("b")["head_given_up_rules"] == 2
+    assert not services.scan_verdict("shop", [], None, given_up)["blocked"]
+
+    policies.update_policy(policy["id"], "Strict", rules(block_incomplete_scans=True), "", True)
+    gate = services.evaluate_gate("shop", branch="main")
+    assert (gate["passed"], gate["blocking_findings"]) == (False, 0)
+    assert [(v["rule"], v["count"]) for v in gate["violations"]] == [("incomplete_scan", 2)]
+    assert services.gate_states(["shop"])["shop"]["passed"] is False
+    assert services.gate_to_unblock("shop")["passed"] is False
+    assert services.scan_verdict("shop", [], None, given_up)["blocked"]
+    assert not services.scan_verdict("shop", [], None)["blocked"]
+    judged = diff_gate("b")
+    assert (judged["passed"], judged["head_complete"]) == (False, True)
+    assert [v["rule"] for v in judged["violations"]] == ["incomplete_scan"]
+
+    # A complete scan of another branch says nothing of this one
+    scan("c", branch="feature")
+    assert not services.evaluate_gate("shop", branch="main")["passed"]
+    scan("d")
+    assert services.evaluate_gate("shop", branch="main")["passed"] and diff_gate("d")["passed"]
+    assert services.gate_states(["shop"])["shop"]["passed"]
+    assert not services.evaluate_gate("shop", report_id=incomplete)["passed"]

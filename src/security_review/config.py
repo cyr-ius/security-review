@@ -56,11 +56,12 @@ MIN_SCAN_ENGINE_TOKEN_CHARS = 32
 WEB_UI_PATH = "/ui"
 
 
-def check_controller_url(value: str | None) -> str | None:
+def check_controller_url(value: str | None, variable: str = "SECREVIEW_PUBLIC_URL") -> str | None:
     """Return the public root URL of the controller without trailing slash; None when empty.
 
     The address of its web interface (``/ui``) is shown to unauthenticated clients: an http(s)
-    URL, without credentials, query nor fragment.
+    URL, without credentials, query nor fragment. ``variable`` names the setting in the error
+    messages.
 
     Raises:
         ValueError: If the value is not such a URL, or ends with the path of the interface.
@@ -69,21 +70,17 @@ def check_controller_url(value: str | None) -> str | None:
     if not value:
         return None
     if len(value) > CONTROLLER_URL_MAX_CHARS or not value.isprintable():
-        raise ValueError(
-            f"SECREVIEW_PUBLIC_URL must be a URL of at most {CONTROLLER_URL_MAX_CHARS} chars"
-        )
+        raise ValueError(f"{variable} must be a URL of at most {CONTROLLER_URL_MAX_CHARS} chars")
     parts = urlsplit(value)
     if parts.scheme not in ("http", "https") or not parts.hostname:
-        raise ValueError("SECREVIEW_PUBLIC_URL must be an http(s) URL")
+        raise ValueError(f"{variable} must be an http(s) URL")
     if parts.username or parts.password:
-        raise ValueError("SECREVIEW_PUBLIC_URL must not contain credentials")
+        raise ValueError(f"{variable} must not contain credentials")
     if parts.query or parts.fragment:
-        raise ValueError("SECREVIEW_PUBLIC_URL must not contain a query or a fragment")
+        raise ValueError(f"{variable} must not contain a query or a fragment")
     value = value.rstrip("/")
     if value.endswith(WEB_UI_PATH):
-        raise ValueError(
-            f"SECREVIEW_PUBLIC_URL is the root URL of the controller, without {WEB_UI_PATH}"
-        )
+        raise ValueError(f"{variable} is the root URL of the controller, without {WEB_UI_PATH}")
     return value
 
 
@@ -580,6 +577,11 @@ class Settings(BaseSettings):
     max_scan_request_mb: int = Field(default=64, ge=1, le=1024)
     max_scan_files: int = Field(default=10_000, ge=1)
     max_scan_file_chars: int = Field(default=1_048_576, ge=1)
+    # Controller only: a codebase scan of the same files, with the same rules and settings, as a
+    # scan of the last N seconds reuses its matches instead of running the rules and OpenGrep
+    # again (commit of documentation, pipeline started again); 0: always scan. In the memory of
+    # each process, matches only, never the content of a file; an incomplete scan is not kept
+    scan_cache_ttl_seconds: int = Field(default=86_400, ge=0, le=604_800)
     # Controller only: components kept with a saved dependency scan (its inventory, compared by
     # the diff-aware gate); above, none is kept and the gate treats the snapshot as incomplete
     max_dependency_inventory: int = Field(default=50_000, ge=0)
@@ -818,6 +820,29 @@ def secret_value(secret: SecretStr | None) -> str | None:
 def get_settings() -> Settings:
     """Return the cached settings instance."""
     return Settings()
+
+
+class _ScanEngineEnvironment(BaseSettings):
+    """Variable of a scan engine that the controller must ignore, so not a field of Settings.
+
+    Read from the environment only: in a .env file it is the address for security-review-ci.
+    """
+
+    model_config = SettingsConfigDict(env_prefix="SECREVIEW_", extra="ignore")
+
+    controller_url: str | None = None
+
+
+def scan_engine_controller_url(settings: Settings) -> str | None:
+    """Address where a scan engine reaches the controller: SECREVIEW_PUBLIC_URL when it is set
+    on the engine, else SECREVIEW_CONTROLLER_URL; None without either.
+
+    Raises:
+        ValueError: If SECREVIEW_CONTROLLER_URL is not a valid root URL of the controller.
+    """
+    return settings.controller_url or check_controller_url(
+        _ScanEngineEnvironment().controller_url, "SECREVIEW_CONTROLLER_URL"
+    )
 
 
 # Characters that end a line for a log reader (str.splitlines), written as escapes

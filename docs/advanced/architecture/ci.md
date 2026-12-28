@@ -64,10 +64,31 @@ All their options: [Command line](../../reference/cli.md#security-review-ci).
 
 Common options (except `guard` and `lsp`): `--url` (default `SECREVIEW_CONTROLLER_URL`), `--token-stdin` (reads the token
 on stdin instead of `SECREVIEW_CI_TOKEN`), `--cafile` (CA of the Controller server certificate),
-`--allow-http`, `--timeout` (seconds, default 60), `--busy-retries` (default 3).
+`--allow-http`, `--timeout` (seconds without an answer, default 900
+for `scan-codebase` and `scan-deps`, 60 for the others), `--busy-retries` (default 3).
 
-When every OpenGrep slot or scan engine is taken, the Controller server refuses a scan with `503`
-and `Retry-After`: the client sends it again up to `--busy-retries` times, after the delay asked
+### Queue of the code scans
+
+`scan-codebase` takes a place in the queue of the Controller server before it sends any file, waits
+for its turn, then sends the files once. When a slot is free, its turn comes at once.
+
+- The scans are served by arrival, one per project in turn: a project that starts many scans does
+  not make the others wait for all of them.
+- `--queue-wait` (seconds, default 900) bounds the wait: beyond, the command fails with exit code
+  `2`. `0` skips the queue. Give the job a time limit above this wait and the scan itself.
+- With several Controller servers behind a load balancer and no scan engine, the scan may reach one
+  whose slots are all taken: the client keeps its place and sends the files again, after 5 to 15
+  seconds, within the same limit. With [scan engines](scan-engine.md), any Controller server
+  reaches any free engine.
+- A client that stops loses its place within 2 minutes. A scan ticket of `scan_codebase` stays
+  valid while its scan waits, for one hour at most.
+- The clients of an earlier version and the scans of the editors take a slot only when nobody
+  waits: update `security-review-ci` in every pipeline.
+- `scan-deps` does not queue: it takes no OpenGrep slot.
+
+Without a place (an earlier client, `--queue-wait 0`, more than 500 scans in the queue or 100 for
+one token, no active scan engine), the Controller server refuses with `503` and `Retry-After` a
+scan that finds no free slot: the client sends it again up to `--busy-retries` times, after the delay asked
 for (at most 60 seconds), and a scan ticket of `scan_codebase` stays valid for these tries.
 A `503` without `Retry-After` is not retried: the Controller server is stopped, unreachable behind
 the reverse proxy, or has no authentication configured.
@@ -199,6 +220,7 @@ Give `--project` only when the project of the Controller server is not named aft
 | Vulnerable dependency brought by the change (added dependency, new version that an advisory affects) | `gate --diff-aware`: the `dependencies` dimension of the security policy, or `--fail-on` added to it |
 | Advisory published since against an unchanged dependency, or still affecting an upgraded one | Nothing by default, like the backlog; `--overall` judges it with the policy (`max_age_days`) |
 | Missing or incomplete code or dependency scan, file of the diff skipped or not checked by the scan | The gate blocks (fail closed) |
+| Code scan where OpenGrep gave up rules | A warning by default; the gate blocks with a policy that [blocks incomplete scans](../../review/policies.md#incomplete-code-scans) |
 | Missing agent review | `--require-review`, with the [whole project gate](#whole-project-gate) only: it cannot be combined with `--diff-aware` yet |
 
 ### Adoption and limits

@@ -130,8 +130,10 @@ rule does. Add the option to your own rules to include them:
       taint_interfile: true
 ```
 
-The cross-file analysis is enabled by default (`SECREVIEW_OPENGREP_INTERFILE`). It never loses a
-finding of the scan without it:
+The cross-file analysis is enabled by default (`SECREVIEW_OPENGREP_INTERFILE`). Except on a very large
+project, where OpenGrep [gives up rules for lack of
+memory](../../advanced/architecture/scan-engine.md#how-long-a-scan-takes-and-how-much-memory), what it
+cannot cover is scanned without it:
 
 - a file that OpenGrep leaves out of its interfile graph (a TypeScript project of its own, for
   example) gets no interfile taint rule: a second pass without the cross-file analysis covers it,
@@ -257,6 +259,11 @@ the command in the Controller server container
   to a temporary directory for OpenGrep to read.
 - If rules are installed but the OpenGrep binary is missing, or the scan fails, the code scan
   fails rather than silently reporting a successful built-in-only scan.
+- When OpenGrep gives up some rules for lack of memory or time, the scan succeeds without their
+  findings, and says so: warning of `security-review-ci`, `incomplete_rules` of the answer and of the
+  report, log of the process that runs OpenGrep (`OpenGrep scan incomplete, findings may be missing`). A
+  policy can [block the gate](../policies.md#incomplete-code-scans). See
+  [very large projects](../../advanced/architecture/scan-engine.md#how-long-a-scan-takes-and-how-much-memory).
 
 ## Managing rules from the web interface
 

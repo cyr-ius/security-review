@@ -12,6 +12,9 @@ and blocks at once any open finding of a listed category, CWE or rule. It may al
 review of the whole repository every ``codebase_review_interval_days`` days: a reminder to the
 agent (see reports.codebase_review), which never fails the gate.
 
+With ``block_incomplete_scans``, the gate also fails while the latest code scan it judges is
+incomplete: OpenGrep gave up rules for lack of memory or time, so findings may be missing.
+
 The gate (services.evaluate_gate) and the verdict of a CI scan (services.scan_verdict) apply
 the policy of the project, or its rules overridden for that project alone
 (``Project.policy_rules``, ignored while no policy applies to it). A ``fail_on`` threshold
@@ -122,6 +125,8 @@ class PolicyRules(BaseModel):
     # Most days between two codebase reviews (None: no periodic review asked by the policy). An
     # interval set on a project can only shorten it (see reports.codebase_review)
     codebase_review_interval_days: _Days | None = None
+    # Fail the gate when OpenGrep gave up rules in the code scan it judges (see incomplete_scan)
+    block_incomplete_scans: bool = False
 
     @field_validator("blocked_categories")
     @classmethod
@@ -259,6 +264,18 @@ def evaluate(
         found = [item for item in items if item.rule_id == value]
         flag(found, "blocked_rule", f"open finding(s) of rule {value}", value=value)
     return violations, blocking
+
+
+def incomplete_scan(rules: PolicyRules | None, given_up: int) -> list[dict[str, Any]]:
+    """The violation of a code scan where OpenGrep gave up rules ``given_up`` times, when the
+    policy blocks incomplete scans: it holds no finding, those that miss are unknown."""
+    if rules is None or not rules.block_incomplete_scans or not given_up:
+        return []
+    message = (
+        "incomplete code scan: OpenGrep gave up rules for lack of memory or time "
+        f"({given_up} time(s)), findings may be missing"
+    )
+    return [_violation("incomplete_scan", given_up, message)]
 
 
 def lowest_limited_severity(rules: PolicyRules) -> Severity | None:

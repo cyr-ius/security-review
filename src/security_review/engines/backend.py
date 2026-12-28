@@ -8,6 +8,9 @@ refused (``refuse``, default: 503 with Retry-After, the controller stays unloade
 (``local``): SECREVIEW_SCAN_ENGINE_FALLBACK, else the value set on the Activity page. Busy
 engines are never replaced by a local scan: they are alive and ask the clients to come back
 later.
+
+A codebase scan of files, rules and settings already scanned recently is not run again
+(engines.result_cache, SECREVIEW_SCAN_CACHE_TTL_SECONDS).
 """
 
 import logging
@@ -18,7 +21,7 @@ from starlette.types import ASGIApp
 
 from ..config import Settings, get_settings, secret_value
 from ..storage import server_instances
-from . import local
+from . import local, result_cache
 from .local import Source
 
 logger = logging.getLogger("security_review.engines")
@@ -43,7 +46,8 @@ def engine_routes(settings: Settings) -> dict[str, ASGIApp]:
 
 
 def scan(sources: Sequence[Source], fragment: bool = False) -> dict:
-    """Scan ``sources`` here or on the scan engines (see the module docstring).
+    """Scan ``sources`` here or on the scan engines (see the module docstring), or give the
+    result of a recent scan of the same files, never for a ``fragment``.
 
     Returns:
         ``files`` (one entry per source, in the same order) and ``engines``, as local.scan.
@@ -54,9 +58,49 @@ def scan(sources: Sequence[Source], fragment: bool = False) -> dict:
             (remote.ScanEngineError, a busy error: 503 with Retry-After).
     """
     settings = get_settings()
+    ttl = settings.scan_cache_ttl_seconds
+    key = result_cache.scan_key(sources) if ttl and sources and not fragment else None
+    if key is None:
+        return _run(sources, fragment)[0]
+    this_process = result_cache.local_executor(settings)
+    cached = result_cache.CACHE.get(key, _executors(settings, this_process), ttl)
+    if cached is not None:
+        logger.info("Same %d file(s) as a recent scan: result reused", len(sources))
+        return cached
+    result, engine_id = _run(sources, fragment)
+    if result_cache.storable(key, result, local=engine_id is None):
+        result_cache.CACHE.put(key, engine_id or this_process, result, ttl)
+    return result
+
+
+def _executors(settings: Settings, this_process: str) -> list[str]:
+    """Whose results may be reused: the active scan engines, or this process when it is the one
+    that would scan (no engines, or none active and the ``local`` fallback)."""
+    if not secret_value(settings.scan_engine_token):
+        return [this_process]
+    from .. import app_settings
+    from ..auth import engine_clients
+
+    if engines := engine_clients.active_engines(fragment=False):
+        return [engine_id for engine_id, _ in engines]
+    return [this_process] if app_settings.scan_engine_fallback(settings) == "local" else []
+
+
+def _run(sources: Sequence[Source], fragment: bool) -> tuple[dict, str | None]:
+    """Scan ``sources`` here or on the scan engines.
+
+    Returns:
+        The result (see scan) and the id of the engine that scanned (None: this process).
+
+    Raises:
+        ValueError: If an engine refused the files.
+        opengrep.OpenGrepError: If OpenGrep cannot run, is busy, or no engine scanned the files
+            (remote.ScanEngineError, a busy error: 503 with Retry-After).
+    """
+    settings = get_settings()
     token = secret_value(settings.scan_engine_token)
     if not token:
-        return _local_scan(sources, fragment)
+        return _local_scan(sources, fragment), None
     # Imported here: only the controller sends scans to the engines
     from ..auth import engine_clients
     from . import remote
@@ -82,7 +126,7 @@ def scan(sources: Sequence[Source], fragment: bool = False) -> dict:
             logger.warning("Scan engine %s did not scan the files: trying the next one", engine_id)
             continue
         ENGINE_REQUESTS["scanned"] += 1
-        return result
+        return result, engine_id
     if busy:
         ENGINE_REQUESTS["busy"] += 1
         raise remote.ScanEngineBusyError("The scan engines are busy with other scans; retry later")
@@ -94,7 +138,7 @@ def scan(sources: Sequence[Source], fragment: bool = False) -> dict:
         raise remote.ScanEngineUnavailableError(remote.UNAVAILABLE)
     ENGINE_REQUESTS["fallback"] += 1
     logger.warning("No scan engine scanned the files: scanning on the controller")
-    return _local_scan(sources, fragment)
+    return _local_scan(sources, fragment), None
 
 
 def _local_scan(sources: Sequence[Source], fragment: bool) -> dict:

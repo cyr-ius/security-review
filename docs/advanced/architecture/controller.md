@@ -91,6 +91,17 @@ advisories at a time, and a syslog batch is sent once. Set the same `SECREVIEW_S
 every replica. To take the scans off the Controller server rather than adding replicas, use the
 [scan engines](scan-engine.md).
 
+Behind a load balancer:
+
+- No session affinity is needed: the sessions and the
+  [queue of the code scans](ci.md#queue-of-the-code-scans) are in the database.
+- Set the body size, the read timeout (15 minutes) and `SECREVIEW_FORWARDED_ALLOW_IPS` as behind a
+  [reverse proxy](../reverse-proxy.md).
+- Synchronize the clocks of the replicas (NTP): a place in the queue expires after 20 seconds
+  without news of its client.
+- Prefer the scan engines: without them, a scan may reach a replica whose slots are all taken, and
+  its files are sent again until a slot is free.
+
 ## Administration commands
 
 The other commands of `security-review-controller` run where the Controller server runs (same

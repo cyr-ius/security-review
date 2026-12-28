@@ -294,7 +294,19 @@ export class ReportDetailComponent {
     const unchecked = files.filter(
       (f) => f.vulnerability_check && f.vulnerability_check !== 'performed',
     ).length;
-    return { files, scanned: files.length - skipped, skipped, withLeads, dependencies, unchecked };
+    // "rule ×2, other ×1": the rules OpenGrep gave up, '' for a complete scan
+    const incompleteRules = (this.report.value()?.scan_summary?.incomplete_rules ?? [])
+      .map((rule) => `${rule.rule_id || '?'} ×${rule.count}`)
+      .join(', ');
+    return {
+      files,
+      scanned: files.length - skipped,
+      skipped,
+      withLeads,
+      dependencies,
+      unchecked,
+      incompleteRules,
+    };
   });
   /** The rows of the scanned files are only rendered once their section is opened. */
   readonly scannedFilesOpen = signal(false);

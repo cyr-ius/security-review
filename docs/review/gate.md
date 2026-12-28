@@ -33,7 +33,8 @@ The answer (`GET /api/v1/ci/gate`, `GET /api/v1/ide/gate`, tool `check_project_g
 [pull request](#judging-a-pull-request-new-findings-only), null when not given), `fail_on` (null when not given), `policy` (`{id, name}`, or null without a policy),
 `review_required` and `review_report_id` ([agent review](#requiring-an-agent-review)) and
 `violations`: one entry per broken rule, with `rule` (`fail_on`, `max_open`, `max_age`,
-`blocked_category`, `blocked_cwe` or `blocked_rule`), `dimension` (`code`, `dependencies` or
+`blocked_category`, `blocked_cwe`, `blocked_rule` or
+[`incomplete_scan`](policies.md#incomplete-code-scans)), `dimension` (`code`, `dependencies` or
 null), `severity`, `limit`, `value`, `count` and a readable `message`. `security-review-ci gate`
 prints this JSON answer on its standard output and, when the gate fails, explains why on its
 error output, which the CI log shows:

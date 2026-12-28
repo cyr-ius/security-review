@@ -143,6 +143,9 @@ class DiffAwareGateResult(BaseModel):
     head_report_id: int | None
     base_complete: bool
     head_complete: bool
+    # Times OpenGrep gave up a rule in each scan (0: none, or not recorded)
+    base_given_up_rules: int = 0
+    head_given_up_rules: int = 0
     skipped_changed_files: list[str] = Field(default_factory=list)
     # False when both snapshots recorded different exclusion globs: the findings are then
     # indeterminate and the gate blocks (None globs: not recorded by an older client)

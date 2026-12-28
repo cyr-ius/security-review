@@ -35,6 +35,10 @@ buffering, and a read timeout long enough for a review (one hour below).
 `SECREVIEW_MAX_SCAN_REQUEST_MB` (64 MiB) to the Controller server, an MCP request up to
 `SECREVIEW_MAX_MCP_REQUEST_MB` (16 MiB): the proxy limit must not be lower.
 
+**Wait for the scans.** The Controller server answers a code scan once it is over: a read timeout of
+15 minutes, as `security-review-ci` (`--timeout`). The default of nginx (60 seconds) cuts the long
+scans.
+
 **Give the client address.** The proxy sends `X-Forwarded-For` and `X-Forwarded-Proto`; both
 processes trust them only from the addresses of `SECREVIEW_FORWARDED_ALLOW_IPS` (login
 throttling, rate limit, audit log, HSTS). With the Compose files and a proxy on the host, the
@@ -82,6 +86,7 @@ the [built-in TLS](tls.md) of both processes and proxy to `https://…` instead 
         # Controller server: web interface, REST API, OAuth authorization server
         location / {
             proxy_pass http://secreview_controller;
+            proxy_read_timeout 15m;
         }
     }
     ```
@@ -140,7 +145,7 @@ the [built-in TLS](tls.md) of both processes and proxy to `https://…` instead 
     backend secreview_controller
         mode http
         option httpchk GET /healthz
-        timeout server 5m
+        timeout server 15m
         server controller 127.0.0.1:8080 check
     ```
 

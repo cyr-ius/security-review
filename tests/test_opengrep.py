@@ -9,6 +9,7 @@ import pytest
 
 from security_review.config import Settings, get_settings
 from security_review.engines import local, opengrep
+from security_review.engines.protocol import EngineResponse
 from security_review.rules import codescan, opengrep_rule_store
 from security_review.rules.codescan import SourceFile
 from security_review.storage.models import Severity
@@ -191,11 +192,78 @@ def test_interfile_scan_never_loses_a_finding_of_the_scan_without_it(tmp_path, m
     assert "1 TypeScript file(s) out of the interfile graph" in caplog.text
     assert "secret-app" not in caplog.text
 
+    assert found.complete
+
     commands.clear()
     interfile_status = 2
     found = opengrep.scan_files(files, rules_dir=rules)
     assert commands == [True, False]
     assert set(found) == {"a.py", "b.ts"}
+    # Without the interfile analysis, a flow between two files may be missing
+    assert not found.complete
+
+
+@pytest.mark.parametrize(
+    ("message", "complete"),
+    [
+        ("rule x: the interfile search stopped at depth 3 with calls beyond it", True),
+        ("timeout for rule x in interfile analysis", False),
+        ("interfile: rule x failed; surfacing as error", False),
+    ],
+)
+def test_only_an_interfile_search_stopped_at_its_depth_is_complete(message, complete):
+    """The depth is a setting: another scan stops at the same place, unlike a time limit."""
+    assert opengrep._is_complete({"errors": [{"type": "x", "message": message}]}) is complete
+
+
+def test_rules_given_up_by_opengrep_are_logged_without_any_path(tmp_path, monkeypatch, caplog):
+    """OpenGrep exits with 0 when it gives up rules: only its errors tell that findings are lost."""
+    binary = tmp_path / "opengrep"
+    binary.touch()
+    rules = tmp_path / "private-dir"
+    rules.mkdir()
+    (rules / "rules.yaml").write_text("rules: []\n", encoding="utf-8")
+    settings = Settings(opengrep_enabled=True, opengrep_binary=str(binary))
+    monkeypatch.setattr(opengrep, "get_settings", lambda: settings)
+    monkeypatch.setattr(opengrep.shutil, "which", lambda _: str(binary))
+    prefix = ".".join(rules.resolve().parts[1:]) + "."
+
+    def error(kind, rule_id, **fields):
+        message = f"{kind} when running {rule_id} on /src/secret-app/a.py"
+        return {"type": kind, "rule_id": rule_id, "message": message, **fields}
+
+    errors = [
+        error("Out of memory", prefix + "secreview.go.sqli"),
+        error("Out of memory", prefix + "secreview.go.xss"),
+        error("Timeout", prefix + "secreview.go.sqli", path="/src/secret-app/a.py"),
+        error("Timeout", prefix + "secreview.go.sqli", path="/src/secret-app/b.py"),
+        # Only counted: a path or a line break must not reach the log
+        error("Timeout", "other.private-dir.rule"),
+        error("Timeout", prefix + "x\nforged"),
+        {"type": ["PartialParsing", []], "message": "/src/secret-app/c.py"},
+        "unexpected",
+    ]
+    output = json.dumps({"results": [], "errors": errors})
+    monkeypatch.setattr(
+        opengrep, "_run", lambda *_, **__: SimpleNamespace(returncode=0, stdout=output, stderr="")
+    )
+    with caplog.at_level("WARNING", logger="security_review"):
+        found = opengrep.scan_files([("a.py", "x\n")], rules_dir=rules)
+    # Never cached (engines.result_cache)
+    assert found == {} and not found.complete
+    # The same rules go to the client, the report and the gate, through the engine protocol
+    answer = {"files": [], "engines": ["opengrep"], "incomplete_rules": found.incomplete_rules}
+    given_up = EngineResponse.model_validate(answer).incomplete_rules
+    assert [(rule.reason, rule.rule_id, rule.count) for rule in given_up] == [
+        ("out_of_memory", "secreview.go.sqli", 1),
+        ("out_of_memory", "secreview.go.xss", 1),
+        ("timeout", "", 2),
+        ("timeout", "secreview.go.sqli", 2),
+    ]
+    memory, timeout = (record.getMessage() for record in caplog.records)
+    assert "Out of memory x 2" in memory and "secreview.go.sqli, secreview.go.xss" in memory
+    assert "Timeout x 4 (rules: secreview.go.sqli)" in timeout
+    assert not any(text in caplog.text for text in ("secret-app", "private-dir", "forged"))
 
 
 def test_scan_files_rejects_nonzero_exit_and_busy_engine(tmp_path, monkeypatch):

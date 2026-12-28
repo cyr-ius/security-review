@@ -73,6 +73,20 @@ def test_advisories_import_and_status(tmp_path, capsys):
 In CI, `tests.yml` runs the suite on Python 3.14 and 3.15 (see
 [Checks, reviews and releases](checks-and-releases.md)).
 
+## Tests on PostgreSQL
+
+The lock of the scan queue between several Controller servers cannot be tested on SQLite. Its test
+in `tests/test_scan_queue.py` is skipped unless `TEST_POSTGRES_URL` gives a PostgreSQL server; the
+**postgres** job of `tests.yml` starts one. The test creates its own database and drops it at the
+end: the user of the URL must be allowed to create databases. Use a disposable server:
+
+```bash
+docker run --rm -d --name secreview-test-pg -e POSTGRES_PASSWORD=postgres -p 127.0.0.1:5433:5432 postgres:18-alpine
+TEST_POSTGRES_URL=postgresql+psycopg2://postgres:postgres@127.0.0.1:5433/postgres \
+  uv run pytest -n0 tests/test_scan_queue.py
+docker stop secreview-test-pg
+```
+
 ## Default OpenGrep rules
 
 The [default OpenGrep rules](../review/analysis/opengrep.md#default-rules) are YAML files in
@@ -94,3 +108,41 @@ def fetch():
 `test_bundled_rules_match_their_test_cases` runs OpenGrep on these cases and fails when a rule
 misses a `ruleid:` line, matches an `ok:` line, or has no case at all. It needs the `opengrep`
 executable (installed in the devcontainer and in CI) and is skipped without it.
+
+## Detection benchmark
+
+`scripts/detection_benchmark.py` measures the default rules on the OWASP Benchmark and on a corpus of
+real projects, cloned at pinned commits outside this repository. It gives the figures of the
+[detection benchmark](../reference/detection-benchmark.md#method), and is run by hand, never in CI: run
+it again after a change of the taint rules or of the OpenGrep version, and update that page. Never
+adjust a rule to an idiom of the benchmark.
+
+It also shows what the engine logs, including the rules that OpenGrep gave up for lack of memory or
+time (`OpenGrep scan incomplete`): figures with such a warning are incomplete.
+
+## Load test of the codebase scans
+
+`scripts/load_test_scans.py` measures how many `scan-codebase` a deployment sustains, to choose the
+number of [scan engines](../advanced/architecture/scan-engine.md#sizing). It is run by hand, never in
+CI:
+
+```bash
+# Disposable: a controller (SQLite, temporary directory) and two scan engines on this machine
+uv run python scripts/load_test_scans.py ../my-repository --local 2 --concurrency 1,2,4
+
+# A test deployment, with a ci token of the project load-test in SECREVIEW_CI_TOKEN
+uv run python scripts/load_test_scans.py ../my-repository --url https://secreview-test.example.com \
+    --project load-test --concurrency 1,5,20 --output load.json
+```
+
+Each line gives, for a number of clients at once, the scans that succeeded and failed, the `503`
+answers of busy engines, the duration of a scan as a pipeline sees it (median and 95th percentile,
+retries included) and the scans per hour; `--local` adds the peak memory of each engine. `--copies`
+repeats the files to get closer to a large repository.
+
+- `--local` needs `opengrep`, and refuses to start without 4 GiB available per engine
+  (`--engine-memory-gb` lowers it for a small directory).
+- Do not aim it at a production deployment: its scans take the slots of the pipelines.
+- The reports are not saved: the load of the database is not measured.
+- Each scan carries a file of its own, so that no result of a [previous
+  scan](../review/analysis/scan-codebase.md#files-already-scanned) is reused.

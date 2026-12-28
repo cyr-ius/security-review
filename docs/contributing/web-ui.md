@@ -82,6 +82,27 @@ local workstation and port 4200 is forwarded automatically.
   tokens of the cobalt identity (`[data-app-brand='cobalt']`, its fonts bundled from
   `@fontsource-variable`) or keeps the classic ones. A new token gets a value in both.
 
+## Types of the REST API
+
+`core/models/api.generated.ts` is generated from the OpenAPI schema of the Controller server:
+never edit it. After a change of the schemas in `src/security_review/web_api/schemas/`:
+
+```bash
+uv run python scripts/generate_api_types.py          # write the file
+uv run python scripts/generate_api_types.py --check  # exit code 1 when it is not up to date
+```
+
+The components import their types from `core/models/api.models.ts`, which names the generated
+types and holds what the schema does not describe (query parameters, constants, functions):
+
+- `export type About = Api.About;` when the generated type is enough;
+- `Refine<Api.AuditEvent, { action: AuditAction }>` when a field is more precise in the interface
+  (a union instead of a string). The build fails when this field leaves the schema or changes to
+  an incompatible type.
+
+Every field of an answer is required, since the API always sends it; the fields of a request that
+have a default value are optional.
+
 ## Interface translations
 
 The interface is translated into English, French and Spanish by an in-house service

@@ -36,6 +36,10 @@ async def project_tokens(identity: TokensManager) -> list[ProjectToken]:
   `schemas/`, jamais `-> dict`. FastAPI le documente dans OpenAPI et retire tout champ non
   déclaré (aucune empreinte ni secret ne fuit par erreur) ;
   `test_openapi_documents_the_response_of_every_json_route` échoue sur un `dict` brut.
+- **Types de l'interface web** : après un changement d'un modèle de requête ou de réponse, lancez
+  `uv run python scripts/generate_api_types.py` et commitez
+  `web/src/app/core/models/api.generated.ts` ; `tests/test_generate_api_types.py` échoue quand il
+  n'est pas à jour (voir [Interface web](web-ui.md#types-de-lapi-rest)).
 - **Permissions** : l'identité vient d'une dépendance de `deps.py`, en général un alias
   construit avec `require(Permission.…)` (`TokensManager`, `Triager`, `RulesManager`…), qui
   répond `403` sans la permission. Restreignez les résultats aux projets de l'appelant

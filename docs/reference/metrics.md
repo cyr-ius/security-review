@@ -45,6 +45,7 @@ scrape_configs:
 | `secreview_new_code_dependency_findings` | `classification` | Dependency findings in the stored New Code evaluations: `new` (brought by the change), `existing`, `indeterminate` |
 | `secreview_auth_rejections_total` | `reason` | Requests rejected by the authentication of the process that answers, since its start: `invalid_token`, `token_expired`, `insufficient_scope` |
 | `secreview_scan_engine_requests_total` | `outcome` | Scans sent to the [scan engines](../advanced/architecture/scan-engine.md) by the process that answers, since its start: `scanned`, `busy`, `unavailable` (refused), `fallback` (scanned by the Controller server), `refused` (files above the bounds of the engine) |
+| `secreview_scan_queue_places` | `state` | Code scans in the [queue](../advanced/architecture/ci.md#queue-of-the-code-scans): `waiting`, `turn` (a slot is kept for the client), `scanning`. Many `waiting` for a long time: add scan engines |
 
 Every value except `secreview_auth_rejections_total` and `secreview_scan_engine_requests_total` comes from the database. The metrics hold
 counts and project names, never a finding, a token label or a secret; label values are

@@ -36,6 +36,10 @@ async def project_tokens(identity: TokensManager) -> list[ProjectToken]:
   never `-> dict`. FastAPI documents it in OpenAPI and drops any field that is not declared
   (no hash nor secret leaks by mistake);
   `test_openapi_documents_the_response_of_every_json_route` fails on a bare `dict`.
+- **Types of the web interface**: after a change of a request or response model, run
+  `uv run python scripts/generate_api_types.py` and commit
+  `web/src/app/core/models/api.generated.ts`; `tests/test_generate_api_types.py` fails when it
+  is not up to date (see [Web interface](web-ui.md#types-of-the-rest-api)).
 - **Permissions**: the identity comes from a dependency of `deps.py`, usually an alias built
   with `require(Permission.…)` (`TokensManager`, `Triager`, `RulesManager`…), which answers
   `403` without the permission. Restrict the results to the projects of the caller

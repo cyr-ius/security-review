@@ -79,8 +79,9 @@ vulnérabilité.
    non. Activez-y aussi OpenGrep (`SECREVIEW_OPENGREP_ENABLED=true`) pour les scans qu'il exécute
    quand aucun moteur ne répond.
 
-Un moteur refuse de démarrer sans le secret ou sans `SECREVIEW_CONTROLLER_URL`. `SECREVIEW_PUBLIC_URL`, si elle est définie sur un moteur, l'emporte
-sur `SECREVIEW_CONTROLLER_URL`.
+Un moteur refuse de démarrer sans le secret ou sans `SECREVIEW_CONTROLLER_URL`, lue dans
+son environnement uniquement, jamais dans un fichier `.env`. `SECREVIEW_PUBLIC_URL`, si elle est
+définie sur un moteur, l'emporte sur `SECREVIEW_CONTROLLER_URL`.
 
 | Variable | Défaut | Où | Rôle |
 |---|---|---|---|
@@ -188,6 +189,26 @@ le considère comme indisponible (voir plus bas). Ces requêtes ne sont pas soum
 [limitation des requêtes](../../reference/configuration.md#limitation-des-requetes) de l'API REST : seules
 les requêtes refusées (jeton d'accès invalide) comptent.
 
+## Fichiers déjà scannés
+
+Le serveur Controller [reprend le résultat d'un scan
+récent](../../review/analysis/scan-codebase.md#fichiers-deja-scannes) des mêmes fichiers avec les mêmes
+règles, sans appeler de moteur. La version d'OpenGrep et les réglages des moteurs peuvent différer, et
+le serveur Controller ne les connaît pas : il garde chaque résultat sous l'identifiant du moteur qui l'a
+trouvé.
+
+- Un moteur reçoit un nouvel identifiant à chaque démarrage : après une mise à jour ou un changement de
+  ses réglages, ses anciens résultats ne servent plus. Ceux d'un moteur arrêté, révoqué ou inactif non
+  plus.
+- Avec des moteurs réglés différemment, le résultat repris est celui de l'un des moteurs actifs, dont
+  n'importe lequel aurait pu recevoir le scan.
+- Un moteur indique avec chaque résultat si OpenGrep a abandonné des règles et quelles règles il a
+  utilisées. Un résultat trouvé avec d'autres règles que les règles actuelles n'est pas gardé, ni aucun
+  résultat d'un moteur d'une version antérieure, qui n'indique ni l'un ni l'autre : mettez à jour les
+  moteurs avec le serveur Controller.
+
+`secreview_scan_engine_requests_total` ne compte pas un résultat repris : aucun moteur n'a été appelé.
+
 ## Quand un moteur ne répond pas
 
 | Situation | Réponse au client |
@@ -199,7 +220,10 @@ les requêtes refusées (jeton d'accès invalide) comptent.
 
 Pour un fragment de `scan_code`, un `503` fait scanner le serveur MCP avec ses propres règles,
 comme lorsque le serveur Controller ne peut pas répondre. `security-review-ci` renvoie un scan
-refusé avec `503` et `Retry-After` (`--busy-retries`, voir [Client de pipeline](ci.md)).
+refusé avec `503` et `Retry-After` (`--busy-retries`, voir [Client de pipeline](ci.md)). Il est
+rarement refusé : il attend d'abord son tour dans la
+[file d'attente des scans de code](ci.md#file-dattente-des-scans-de-code), qui laisse tourner autant de
+scans que les moteurs actifs ont de créneaux.
 
 Les scans envoyés aux moteurs sont comptés par `secreview_scan_engine_requests_total` (voir
 [Métriques Prometheus](../../reference/metrics.md)).
@@ -214,6 +238,69 @@ des réplicas plutôt que d'augmenter ces valeurs. Un moteur ne garde aucun éta
 retirer des réplicas à tout moment (chaque nouveau réplica s'enrôle, un réplica disparu ne reçoit
 plus de scans 90 secondes après son dernier battement de cœur). Chaque scan coûte au serveur
 Controller deux requêtes courtes (`304` si les règles n'ont pas changé).
+
+### Durée et mémoire d'un scan
+
+C'est la quantité de code qui compte, plus que le nombre de fichiers. Un scan complet par un moteur
+avec les réglages par défaut (2 jobs, analyse entre fichiers), hors attente :
+
+| Code envoyé | Exemple | Durée | Mémoire du moteur | Scans par heure et par moteur |
+|---|---|---|---|---|
+| Jusqu'à 5 Mo, 1 000 fichiers, 130 000 lignes | RailsGoat, Juice Shop, WebGoat | 10 s à 2 min 30 | 0,5 à 1 Gio | 25 à 300 |
+| 15 à 25 Mo, 2 000 à 4 000 fichiers, 300 000 à 600 000 lignes | BookStack, Django, Gitea | 1 à 2 min | 1 à 2 Gio | 30 à 60 |
+| 32 Mo, 10 000 fichiers, 800 000 lignes | Spring Boot | 2 min | 1,7 Gio | 28 |
+| 45 Mo, 2 800 fichiers | Mattermost, serveur seul | 3 min 50 | 2,5 Gio | 16 |
+| 96 Mo, 10 000 fichiers, 2,4 millions de lignes | Mattermost, entier | 6 min | 3,5 Gio | Refusé par défaut : au-dessus de `SECREVIEW_MAX_SCAN_REQUEST_MB` (64) |
+
+Un projet qui contient beaucoup de JavaScript recopié (WebGoat) prend plus de temps que sa taille ne
+le laisse penser : excluez le code tiers (`--exclude`).
+
+Le nombre de moteurs pour l'heure de pointe, avec 30 % de marge, est le nombre de scans de cette heure
+× les minutes d'un scan ÷ 60 ÷ 0,7 :
+
+| Scans dans l'heure de pointe | Scans de 1 min | Scans de 2 min | Scans de 4 min |
+|---|---|---|---|
+| 20 | 1 | 1 | 2 |
+| 60 | 2 | 3 | 6 |
+| 200 | 5 | 10 | 20 |
+
+Avec moins de moteurs, aucun scan n'est perdu : il attend son tour plus longtemps. Un moteur a tenu
+60 scans de BookStack par heure avec 1, 2 ou 4 clients simultanés, sans refus ; avec 4 clients, le
+dernier a attendu 4 minutes. Son client abandonne après `--queue-wait` (15 minutes par défaut).
+
+**Placez les moteurs sur des machines différentes.** Deux moteurs sur la même machine à 8 cœurs ont
+donné 82 à 89 scans par heure au lieu de 60 avec un seul, et non 120 : ils se ralentissent.
+
+**Plus de jobs aide peu**, et prend plus de mémoire (OpenGrep et règles intégrées, en secondes) :
+
+| Projet | 2 jobs | 4 jobs | 8 jobs |
+|---|---|---|---|
+| Django | 109 s, 1,0 Gio | 85 s, 1,1 Gio | 77 s, 1,3 Gio |
+| Gitea | 114 s, 1,9 Gio | 86 s, 1,9 Gio | 89 s, 2,2 Gio |
+| Spring Boot | 124 s, 1,5 Gio | 96 s, 1,7 Gio | 93 s, 2,0 Gio |
+| Mattermost, entier | 363 s, 3,5 Gio | 279 s, 3,4 Gio | 200 s, 3,0 Gio, **findings perdus** |
+
+!!! warning "Très gros projets : règles abandonnées, scan réussi quand même"
+    `SECREVIEW_OPENGREP_MAX_MEMORY_MB` (2048) borne l'analyse de tout le scan, tous jobs confondus.
+    Quand la limite est atteinte, OpenGrep abandonne des règles et le scan réussit quand même. Le
+    processus qui lance OpenGrep (le moteur de scan, ou le serveur Controller sans moteur) journalise
+    alors l'avertissement `OpenGrep scan incomplete, findings may be missing`, avec le nombre d'erreurs
+    `Out of memory` et `Timeout` et les identifiants des règles, jamais les chemins du code.
+    `security-review-ci` affiche un avertissement et le rapport liste les règles ; une politique peut
+    [bloquer la gate](../../review/policies.md#scans-de-code-incomplets). Sur
+    Mattermost entier, c'est arrivé avec 2 jobs (aucune alerte perdue) et avec 8 jobs, où
+    le scan a donné 73 alertes au lieu de 126. Ce n'est pas arrivé à 2 jobs sur les six autres projets
+    vérifiés, jusqu'à 32 Mo. Avec 6144 Mio et 2 jobs, aucune règle n'a été abandonnée faute de
+    mémoire, mais le scan a pris 12 min 30 et 7,2 Gio, au-dessus du
+    `SECREVIEW_OPENGREP_TIMEOUT_SECONDS` par défaut (600). Au-dessus de 40 Mo, excluez le code
+    généré et tiers, scannez les parties du dépôt séparément et gardez 2 à 4 jobs. Cela réduit les
+    pertes sans garantie : les fichiers Go de Mattermost scannés seuls ont encore perdu une règle.
+
+Mesuré le 28/12/2026 avec OpenGrep 2.2.0 et les 297 règles par défaut (commit `fc35565b`), sur un AMD
+Ryzen 7 5700G (8 cœurs, 16 threads) avec 15 Gio de mémoire, un passage par chiffre, avec
+[`scripts/detection_benchmark.py` et `scripts/load_test_scans.py`](../../contributing/tests.md#test-de-charge-des-scans-du-depot).
+La mémoire est celle du processus du moteur et d'OpenGrep ensemble. Mesurez vos propres dépôts avec le
+second script avant de choisir.
 
 ## Sécurité
 

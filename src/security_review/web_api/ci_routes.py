@@ -8,8 +8,10 @@ store the result as a report: they need a ``ci`` or ``admin`` token (see deps.sc
 a personal one saving only on the projects of ``reports.write`` of its user, and their body is
 bounded by http_server.BodyLimit (see body_limit) before it is parsed. A scan ticket of the MCP
 tool scan_codebase (see auth.scan_tickets) reaches them too, as a ``ci`` token of its
-project, once each. ``/reports`` stores a whole review written by an agent without MCP (see
-clients.skill_bundle), with the checks of a scan that saves; a scan ticket never reaches it.
+project, once each. A code scan waits for its turn in the queue (``/scan/queue``, see
+engines.scan_queue) before its files are sent. ``/reports`` stores a whole review written by an
+agent without MCP (see clients.skill_bundle), with the checks of a scan that saves; a scan ticket
+never reaches it.
 """
 
 import logging
@@ -17,12 +19,13 @@ from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
+from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request, status
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import JSONResponse, PlainTextResponse, Response
 
 from ..auth import scan_tickets
 from ..deps import depscan
+from ..engines import scan_queue
 from ..engines.opengrep import OpenGrepBusyError, OpenGrepError
 from ..reports import services, trends
 from ..reports.services.diff_gate import (
@@ -32,7 +35,7 @@ from ..reports.services.diff_gate import (
 )
 from ..rules import codescan
 from ..storage import server_instances
-from ..storage.models import MAX_BRANCH_CHARS, Severity, UnbranchedReports, utcnow
+from ..storage.models import MAX_BRANCH_CHARS, IncompleteRule, Severity, UnbranchedReports, utcnow
 from .deps import (
     PipelineIdentity,
     ScanIdentity,
@@ -58,6 +61,8 @@ from .schemas import (
     Granularity,
     ReviewReportRequest,
     ReviewReportSaved,
+    ScanQueuePlace,
+    ScanQueueRequest,
     Trend,
 )
 
@@ -65,6 +70,8 @@ logger = logging.getLogger("security_review.web")
 
 # Bound of the commits of a change given to the gate: MAX_REVIEW_COMMITS full SHA-256 ids
 MAX_REVIEW_COMMITS_CHARS = services.MAX_REVIEW_COMMITS * 65
+
+_TICKET_USED = "This scan ticket was already used or has expired: ask the agent for a new one"
 
 router = APIRouter(prefix="/api/v1/ci", tags=["ci"], dependencies=[Depends(pipeline_identity)])
 
@@ -227,10 +234,7 @@ async def _ticket_use(request: Request, kind: scan_tickets.Kind) -> AsyncIterato
         yield
         return
     if not await run_in_threadpool(scan_tickets.consume, ticket_id, kind):
-        raise HTTPException(
-            status.HTTP_401_UNAUTHORIZED,
-            "This scan ticket was already used or has expired: ask the agent for a new one",
-        )
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, _TICKET_USED)
     try:
         yield
     except BaseException:
@@ -238,16 +242,43 @@ async def _ticket_use(request: Request, kind: scan_tickets.Kind) -> AsyncIterato
         raise
 
 
-def _verdict(findings: list, request: CodeScanRequest | DependencyScanRequest) -> dict:
+def _verdict(
+    findings: list,
+    request: CodeScanRequest | DependencyScanRequest,
+    incomplete_rules: list[IncompleteRule] | None = None,
+) -> dict:
     """Verdict fields of a scan answer: its findings judged by the security policy of the
     project and the ``fail_on`` threshold of the request (see services.scan_verdict)."""
-    return services.scan_verdict(request.project, findings, request.fail_on)
+    return services.scan_verdict(request.project, findings, request.fail_on, incomplete_rules)
 
 
 def _ticket_id(request: Request) -> str | None:
     """Id of the scan ticket that authenticated the request (scan_codebase), if any: the
     review group of the report it saves."""
     return (request.scope.get("state") or {}).get("auth_ticket_id")
+
+
+def _holder(request: Request, client: str) -> str:
+    """Who takes a place in the queue of the code scans: the scan ticket or the token of the
+    request, else (a token that is not stored) its label."""
+    state = request.scope.get("state") or {}
+    for kind in ("ticket", "token"):
+        if identifier := state.get(f"auth_{kind}_id"):
+            return f"{kind}:{identifier}"[:250]
+    return f"client:{client}"[:250]
+
+
+def _busy(exc: OpenGrepError) -> HTTPException:
+    """503 with the generic message of the error, never the output of OpenGrep; a busy engine
+    can be retried."""
+    headers = {"Retry-After": "60"} if isinstance(exc, OpenGrepBusyError) else None
+    return HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, str(exc), headers)
+
+
+def _code_scan_in_turn(place: str | None, holder: str, *args) -> dict:
+    """Run a code scan in its slot of the queue."""
+    with scan_queue.slot(place, holder, args[0].project):
+        return _code_scan(*args)
 
 
 def _code_scan(
@@ -287,7 +318,7 @@ def _code_scan(
             **fields,
         )
     log = codescan.to_sarif(result, request.project, saved, **fields) if request.sarif else None
-    verdict = _verdict(codescan.to_findings(result), request)
+    verdict = _verdict(codescan.to_findings(result), request, codescan.incomplete_rules(result))
     return result | verdict | {"saved_report": saved, "sarif": log}
 
 
@@ -319,6 +350,28 @@ def _dependency_scan(
     return verdict | {"saved_report": saved, "files": slim}
 
 
+@router.post("/scan/queue")
+async def ci_scan_queue(
+    request: ScanQueueRequest, identity: ScanIdentity, http_request: Request
+) -> ScanQueuePlace:
+    """Take a place in the queue of the code scans, or keep it, before sending the files.
+
+    Ask again with ``place`` after ``retry_after`` seconds until ``ready``, then send the scan
+    with ``place`` in the ``X-Scan-Place`` header. 503 when the queue is full or no scan engine
+    is active.
+    """
+    project = scoped_project(identity, request.project)
+    ticket_id = _ticket_id(http_request)
+    if ticket_id is not None and not await run_in_threadpool(scan_tickets.keep, ticket_id):
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, _TICKET_USED)
+    holder = _holder(http_request, identity.client)
+    try:
+        place = await run_in_threadpool(scan_queue.ask, request.place, holder, project)
+    except OpenGrepBusyError as exc:
+        raise _busy(exc) from exc
+    return ScanQueuePlace.model_validate(place)
+
+
 @router.post("/scan/code")
 async def ci_code_scan(
     request: CodeScanRequest,
@@ -326,12 +379,15 @@ async def ci_code_scan(
     owner: TokenOwner,
     writable: WriteProjects,
     http_request: Request,
+    x_scan_place: Annotated[str | None, Header(max_length=32)] = None,
 ) -> CodeScanResult:
     """Pattern-scan the files of a codebase sent by ``security-review-ci scan-codebase``.
 
     The matches are leads to verify. With ``save``, they are stored as a ``scan-codebase`` report of
     the project (the most severe ones, up to SECREVIEW_MAX_FINDINGS_PER_REPORT); ``sarif`` also
     returns them as a SARIF 2.1.0 log. Files above SECREVIEW_MAX_SCAN_FILE_CHARS are skipped.
+    ``X-Scan-Place`` is the place whose turn has come (``/scan/queue``); without it, the scan
+    only runs when a slot is free and nobody waits.
     """
     project = scoped_project(identity, request.project)
     if request.save:
@@ -340,14 +396,18 @@ async def ci_code_scan(
         async with _ticket_use(http_request, "code"):
             with server_instances.track("pipeline"):
                 result = await run_in_threadpool(
-                    _code_scan, request, identity.client, owner, _ticket_id(http_request)
+                    _code_scan_in_turn,
+                    x_scan_place,
+                    _holder(http_request, identity.client),
+                    request,
+                    identity.client,
+                    owner,
+                    _ticket_id(http_request),
                 )
     except ValueError as exc:
         raise unprocessable(exc) from exc
     except OpenGrepError as exc:
-        # Generic messages, never the output of OpenGrep; a busy engine can be retried
-        headers = {"Retry-After": "60"} if isinstance(exc, OpenGrepBusyError) else None
-        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, str(exc), headers) from exc
+        raise _busy(exc) from exc
     logger.info(
         "Code scan of %r by %s: %d file(s), %d match(es), report %s",
         project,

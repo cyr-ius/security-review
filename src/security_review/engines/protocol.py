@@ -23,6 +23,7 @@ import hashlib
 import hmac
 import json
 import re
+from collections.abc import Iterable
 from typing import Literal
 
 from pydantic import BaseModel, Field, field_validator
@@ -30,7 +31,9 @@ from starlette.datastructures import Headers
 from starlette.types import ASGIApp, Receive, Scope, Send
 
 from ..rules.opengrep_rule_store import MAX_RULE_CHARS, RULE_ID
-from ..storage.models import Severity
+from ..rules.rules_loader import rule_entry
+from ..rules.scanner import Rule
+from ..storage.models import MAX_INCOMPLETE_RULES, IncompleteRule, Severity
 from .local import MAX_MATCHES_PER_FILE
 from .opengrep_snapshots import manifest_digest, rule_digest
 
@@ -120,6 +123,13 @@ class EngineResponse(BaseModel):
 
     files: list[EngineFile]
     engines: list[Literal["rules", "opengrep"]] = Field(min_length=1, max_length=2)
+    # For the result cache of the controller (engines.result_cache): whether every rule ran to its
+    # end, and the digests of the rules used. An older engine sends none: never cached
+    complete: bool = False
+    rules_digest: str | None = Field(default=None, max_length=64)
+    opengrep_rules_digest: str | None = Field(default=None, max_length=64)
+    # Rules OpenGrep gave up for lack of memory or time (an older engine sends none)
+    incomplete_rules: list[IncompleteRule] = Field(default=[], max_length=MAX_INCOMPLETE_RULES)
 
 
 class EnrollRequest(BaseModel):
@@ -188,6 +198,16 @@ class EngineRuleSet(BaseModel):
     """The active internal rules of the controller (disabled rules left out)."""
 
     rules: list[EngineRule] = Field(max_length=MAX_ENGINE_RULES)
+
+
+def active_rule_set(rules: Iterable[Rule]) -> dict:
+    """``rules`` as sent to the engines (EngineRuleSet), as in a TOML pack.
+
+    Raises:
+        ValueError: If the rules exceed the bounds of the protocol.
+    """
+    entries = [rule_entry(rule) for rule in rules]
+    return EngineRuleSet.model_validate({"rules": entries}).model_dump(mode="json")
 
 
 class RuleManifest(BaseModel):

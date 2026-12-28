@@ -37,6 +37,10 @@ ci-dessous).
 `SECREVIEW_MAX_SCAN_REQUEST_MB` (64 Mio) au serveur Controller, une requête MCP jusqu'à
 `SECREVIEW_MAX_MCP_REQUEST_MB` (16 Mio) : la limite du proxy ne doit pas être plus basse.
 
+**Attendre les scans.** Le serveur Controller répond à un scan de code une fois celui-ci terminé :
+un délai de lecture de 15 minutes, comme `security-review-ci` (`--timeout`). Le délai par défaut de
+nginx (60 secondes) coupe les scans longs.
+
 **Transmettre l'adresse du client.** Le proxy envoie `X-Forwarded-For` et `X-Forwarded-Proto` ;
 les deux processus ne les croient que depuis les adresses de `SECREVIEW_FORWARDED_ALLOW_IPS`
 (limitation des connexions et des requêtes, journal d'audit, HSTS). Avec les fichiers Compose et
@@ -84,6 +88,7 @@ vers `https://…` au lieu de `http://127.0.0.1`.
         # Serveur Controller : interface web, API REST, serveur d'autorisation OAuth
         location / {
             proxy_pass http://secreview_controller;
+            proxy_read_timeout 15m;
         }
     }
     ```
@@ -142,7 +147,7 @@ vers `https://…` au lieu de `http://127.0.0.1`.
     backend secreview_controller
         mode http
         option httpchk GET /healthz
-        timeout server 5m
+        timeout server 15m
         server controller 127.0.0.1:8080 check
     ```
 

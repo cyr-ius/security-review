@@ -212,7 +212,7 @@ export class SsoSettingsComponent {
 
   /** Placeholder of the client secret field. */
   secretPlaceholder(current: OidcSettings): string {
-    const effective = current.fields.client_secret.effective;
+    const effective = current.fields['client_secret'].effective;
     return this.i18n.translate(effective === SECRET_MASK ? 'sso.secretSet' : 'sso.secretNone');
   }
 

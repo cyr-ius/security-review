@@ -124,6 +124,8 @@ export const reports = defineMessages({
     'report.scannedFiles': 'Scanned files',
     'report.scannedCount': '{count} scanned',
     'report.skippedCount': '{count} not scanned',
+    'report.incompleteRules':
+      'Incomplete scan, findings may be missing: OpenGrep gave up these rules for lack of memory or time.',
     'report.withLeadsCount': '{count} with leads',
     'report.scannedFilesList': 'Files ({count})',
     'report.scannedFile': 'File',
@@ -283,6 +285,8 @@ export const reports = defineMessages({
     'report.scannedFiles': 'Fichiers scannés',
     'report.scannedCount': '{count} scannés',
     'report.skippedCount': '{count} non scannés',
+    'report.incompleteRules':
+      'Scan incomplet, des findings peuvent manquer : OpenGrep a abandonné ces règles faute de mémoire ou de temps.',
     'report.withLeadsCount': '{count} avec des pistes',
     'report.scannedFilesList': 'Fichiers ({count})',
     'report.scannedFile': 'Fichier',
@@ -441,6 +445,8 @@ export const reports = defineMessages({
     'report.scannedFiles': 'Archivos analizados',
     'report.scannedCount': '{count} analizados',
     'report.skippedCount': '{count} no analizados',
+    'report.incompleteRules':
+      'Escaneo incompleto, pueden faltar hallazgos: OpenGrep abandonó estas reglas por falta de memoria o de tiempo.',
     'report.withLeadsCount': '{count} con pistas',
     'report.scannedFilesList': 'Archivos ({count})',
     'report.scannedFile': 'Archivo',

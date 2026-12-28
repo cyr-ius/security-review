@@ -138,8 +138,10 @@ propres règles pour les inclure :
       taint_interfile: true
 ```
 
-L'analyse entre fichiers est activée par défaut (`SECREVIEW_OPENGREP_INTERFILE`). Elle ne perd
-jamais un résultat du scan sans elle :
+L'analyse entre fichiers est activée par défaut (`SECREVIEW_OPENGREP_INTERFILE`). Sauf sur un très
+gros projet, où OpenGrep [abandonne des règles faute de
+mémoire](../../advanced/architecture/scan-engine.md#duree-et-memoire-dun-scan), ce qu'elle ne peut pas
+couvrir est scanné sans elle :
 
 - un fichier qu'OpenGrep laisse hors de son graphe entre fichiers (un projet TypeScript distinct,
   par exemple) ne reçoit aucune règle de propagation entre fichiers : une seconde passe sans
@@ -270,6 +272,10 @@ Controller (`docker compose exec controller security-review-controller opengrep 
   temporaire afin qu'OpenGrep puisse les lire.
 - Si des règles sont installées mais que le binaire OpenGrep est absent, ou si le scan échoue, le scan de code
   échoue explicitement au lieu de signaler silencieusement un succès limité au scanner natif.
+- Quand OpenGrep abandonne des règles faute de mémoire ou de temps, le scan réussit sans leurs
+  findings, et le signale : avertissement de `security-review-ci`, `incomplete_rules` de la réponse et du
+  rapport, journal du processus qui lance OpenGrep (`OpenGrep scan incomplete, findings may be missing`).
+  Une politique peut [bloquer la gate](../policies.md#scans-de-code-incomplets). Voir [les très gros projets](../../advanced/architecture/scan-engine.md#duree-et-memoire-dun-scan).
 
 ## Gestion des règles depuis l’interface web
 

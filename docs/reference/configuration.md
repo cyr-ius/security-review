@@ -76,7 +76,7 @@ Read by `security-review-controller` only.
 | `SECREVIEW_SECRET_KEY` | — | Signing secret of the web interface sessions (accounts and OIDC), at least 32 characters, identical on every replica; unset: a random secret at every start (sessions end at restart) |
 | `SECREVIEW_PUBLIC_URL` | — | Public root URL of the Controller server (`https://…`, without `/ui`), often the same address as `SECREVIEW_CONTROLLER_URL` of [`security-review-ci`](#clients). Copied to the database at each start; the MCP server reads it there (it ignores its own variable) and gives the address of the web interface (`/ui`) to the clients without a valid token (instructions and prompts of the enrollment server, `401` of `/mcp`), so that the user knows where to sign in and create a personal MCP token; the connectors use it for their links. Unset, it is set on the [**General**](../usage/index.md#pages) page; without any, no link is given. `SECREVIEW_CONTROLLER_URL`, its former name, is still read by the Controller server when it is not set, with a warning |
 | `SECREVIEW_SCANCODE_DELEGATED` | — | [Delegation of `scan_code`](../review/analysis/opengrep.md#fragment-scans-scan_code) of the MCP server to the Controller server, with the token of the agent, to apply its rules and OpenGrep rules too: `true` to the public URL (`SECREVIEW_PUBLIC_URL`, required), a root URL to that address as seen by the MCP server (`http://controller:8080` inside Compose), `false` off. Copied to the database at each start, where the MCP server reads it (it needs no variable); set, the **Activity** page cannot change it, and removing a variable that gave an address turns the delegation off. Unset: the switch of the **Activity** page decides (off by default, no outgoing connection of the MCP server) |
-| `SECREVIEW_SCAN_TICKET_TTL_SECONDS` | `600` | Validity of the single-use ticket that [`scan_codebase`](../review/analysis/scan-codebase.md#scan-started-by-the-agent-scan_codebase) gives the agent for `security-review-ci` (60 to 3600) |
+| `SECREVIEW_SCAN_TICKET_TTL_SECONDS` | `600` | Validity of the single-use ticket that [`scan_codebase`](../review/analysis/scan-codebase.md#scan-started-by-the-agent-scan_codebase) gives the agent for `security-review-ci` (60 to 3600), renewed while its scan waits in the [queue](../advanced/architecture/ci.md#queue-of-the-code-scans) |
 | `SECREVIEW_SESSION_HOURS` | `8` | Lifetime of a web interface session (1 to 24 hours) |
 | `SECREVIEW_WEB_UI` | `true` | Serves the [web interface](../usage/index.md) on `/ui`; when `false`, only the REST API |
 | `SECREVIEW_WEB_UI_DIR` | — | Folder of another build of the web interface |
@@ -187,6 +187,7 @@ Read by `security-review-controller` only.
 | `SECREVIEW_MAX_SCAN_REQUEST_MB` | `64` | Maximum size of a request of [`security-review-ci scan-codebase` or `scan-deps`](../review/analysis/scan-codebase.md#limits-of-the-controller-server) (`413` beyond) |
 | `SECREVIEW_MAX_SCAN_FILES` | `10000` | Maximum number of files of a scan request (`422` beyond) |
 | `SECREVIEW_MAX_SCAN_FILE_CHARS` | `1048576` | Size beyond which a file sent by `scan-codebase` is not scanned (listed as skipped) |
+| `SECREVIEW_SCAN_CACHE_TTL_SECONDS` | `86400` | Seconds during which a code scan of [files already scanned](../review/analysis/scan-codebase.md#files-already-scanned), with the same rules and settings, reuses the matches of the previous scan, kept in memory without any file content (0 to 604800; `0`: always scan) |
 | `SECREVIEW_MAX_DEPENDENCY_INVENTORY` | `50000` | Components kept with a dependency scan saved by `scan-deps --save`, compared by the [diff-aware gate](../review/gate.md); above, none is kept and the gate treats the snapshot as incomplete |
 
 ### OpenGrep engine
@@ -233,7 +234,7 @@ database: it gets its rules from the Controller server.
 | Variable | Default | Role |
 |---|---|---|
 | `SECREVIEW_SCAN_ENGINE_TOKEN` | — | Required: the shared secret, the same as on the Controller server ([Scan engines](#scan-engines)) |
-| `SECREVIEW_CONTROLLER_URL` | — | Required: internal address of the Controller server (e.g. `http://controller:8000`), where they [enroll](../advanced/architecture/scan-engine.md#enrollment-and-access-tokens) and [read the rules](../advanced/architecture/scan-engine.md#rules) before each scan, OpenGrep rules copied into their own `SECREVIEW_OPENGREP_RULES_DIR`; the engines read no database |
+| `SECREVIEW_CONTROLLER_URL` | — | Required: internal address of the Controller server (e.g. `http://controller:8000`), where they [enroll](../advanced/architecture/scan-engine.md#enrollment-and-access-tokens) and [read the rules](../advanced/architecture/scan-engine.md#rules) before each scan, OpenGrep rules copied into their own `SECREVIEW_OPENGREP_RULES_DIR`; the engines read no database. Read from the environment only, never from `.env`; `SECREVIEW_PUBLIC_URL`, when set on an engine, takes precedence |
 | `SECREVIEW_SCAN_ENGINE_ADVERTISE_URL` | IP of the host name, listening port | Root URL where the Controller server sends them the scans, given at their enrollment (e.g. `http://10.42.0.17:8000`, the pod IP) |
 
 An engine also reads:

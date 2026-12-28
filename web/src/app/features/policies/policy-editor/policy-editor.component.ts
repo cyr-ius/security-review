@@ -44,6 +44,7 @@ interface PolicyFormModel {
   fix_min_severity: Severity | '';
   /** Days, as typed ('': no periodic full review). */
   codebase_review_interval: string;
+  block_incomplete_scans: boolean;
 }
 
 /** Same limits as the API (reports/policies.py). */
@@ -71,6 +72,7 @@ function emptyModel(): PolicyFormModel {
     blocked_rule_ids: '',
     fix_min_severity: '',
     codebase_review_interval: '',
+    block_incomplete_scans: false,
   };
 }
 
@@ -257,6 +259,7 @@ function toModel(rules: PolicyRules): PolicyFormModel {
     blocked_rule_ids: rules.blocked_rule_ids.join('\n'),
     fix_min_severity: rules.fix_min_severity ?? '',
     codebase_review_interval: rules.codebase_review_interval_days?.toString() ?? '',
+    block_incomplete_scans: rules.block_incomplete_scans,
   };
 }
 
@@ -284,6 +287,7 @@ function toPayload(model: PolicyFormModel): SecurityPolicyWrite {
       blocked_rule_ids: splitList(model.blocked_rule_ids),
       fix_min_severity: model.fix_min_severity || null,
       codebase_review_interval_days: Number(model.codebase_review_interval.trim()) || null,
+      block_incomplete_scans: model.block_incomplete_scans,
     },
   };
 }

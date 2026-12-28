@@ -219,6 +219,29 @@
 
           <fieldset class="col-12 policy-section">
             <legend class="h6 mb-1">
+              <i class="bi bi-hourglass-bottom me-1" aria-hidden="true"></i>
+              {{ 'policies.incompleteScans' | t }}
+            </legend>
+            <div class="form-check form-switch">
+              <input
+                id="policy-incomplete-scans"
+                class="form-check-input"
+                type="checkbox"
+                role="switch"
+                aria-describedby="policy-incomplete-scans-help"
+                [formField]="policyForm.block_incomplete_scans"
+              />
+              <label class="form-check-label" for="policy-incomplete-scans">
+                {{ 'policies.incompleteScansBlock' | t }}
+              </label>
+            </div>
+            <p id="policy-incomplete-scans-help" class="form-text mt-0 mb-0">
+              {{ 'policies.incompleteScansHelp' | t }}
+            </p>
+          </fieldset>
+
+          <fieldset class="col-12 policy-section">
+            <legend class="h6 mb-1">
               <i class="bi bi-slash-circle me-1" aria-hidden="true"></i>
               {{ 'policies.blocked' | t }}
             </legend>

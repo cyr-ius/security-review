@@ -76,6 +76,31 @@ Le client choisit les fichiers ; le serveur Controller ne lit jamais son propre 
 | `SECREVIEW_MAX_SCAN_FILES` | `10000` | Fichiers par requête : au-delà, `422` |
 | `SECREVIEW_MAX_SCAN_FILE_CHARS` | `1048576` | Un fichier plus grand n'est pas scanné et figure parmi les fichiers ignorés |
 
+### Fichiers déjà scannés
+
+Un pipeline envoie souvent des fichiers inchangés depuis un scan récent : commit de documentation sur
+des fichiers exclus, pipeline relancé, fusion. Le serveur Controller reprend alors les correspondances
+de ce scan au lieu de relancer les règles et OpenGrep. La réponse, le journal SARIF, le verdict et les
+droits sont ceux de n'importe quel scan, et `--save` enregistre toujours un rapport, sur le nouveau
+commit.
+
+- **Identiques** veut dire : mêmes chemins, langages et contenus, mêmes règles actives et règles
+  OpenGrep, mêmes réglages et même exécutable OpenGrep, même version de Security Review. Un seul fichier
+  modifié relance tout le scan.
+- Avec des [moteurs de scan](../../advanced/architecture/scan-engine.md#fichiers-deja-scannes), un
+  résultat est repris tant que le moteur qui l'a trouvé est actif.
+- Seules les correspondances sont gardées, jamais le contenu d'un fichier, dans la mémoire du processus
+  du serveur Controller : au plus 256 résultats et 32 Mio, pendant `SECREVIEW_SCAN_CACHE_TTL_SECONDS`
+  (un jour par défaut, `0` désactive la reprise). Un redémarrage vide ce cache, et chaque réplica a le
+  sien.
+- Un scan en échec, ou dans lequel OpenGrep a [abandonné des
+  règles](opengrep.md#securite-operationnelle), n'est jamais repris. Un fragment de `scan_code` non plus.
+- Seul le scan est évité : le client envoie toujours tous les fichiers et attend son tour dans la
+  [file d'attente](../../advanced/architecture/ci.md#file-dattente-des-scans-de-code).
+
+Mesuré sur 200 commits de chaque projet, le temps de scan évité est de 8 % (Gitea), 23 % (Django) et
+42 % (Spring Boot).
+
 ### Seuil et enregistrement
 
 - `--fail-on` ajoute un seuil de blocage en plus de la [politique de sécurité](../policies.md) du projet (défaut : la politique seule ; sans politique, les findings à corriger des projets sans politique, sinon `high`) ; les [règles](../rules.md) de la base et

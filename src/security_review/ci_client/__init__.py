@@ -37,6 +37,7 @@ written anywhere.
 import argparse
 import fnmatch
 import hashlib
+import http.client
 import importlib.metadata
 import json
 import os
@@ -61,8 +62,14 @@ EXIT_ERROR = 2
 
 CI_PATH = "/api/v1/ci"
 DEFAULT_TIMEOUT = 60.0
+# A scan is answered once it is over: above the time limit of a scan engine on the controller
+# (SECREVIEW_SCAN_ENGINE_TIMEOUT_SECONDS, 660 s by default)
+SCAN_TIMEOUT = 900.0
 # Bound of an answer read from the controller (a SARIF log of a large project included)
 MAX_RESPONSE_BYTES = 64 * 1024 * 1024
+# Body above which a connection cut while sending is explained by a size limit: the smallest
+# SECREVIEW_MAX_SCAN_REQUEST_MB
+MIN_LARGE_BODY_BYTES = 1024 * 1024
 # Bound of a dependency file read by scan-deps (the controller applies its own limit)
 MAX_DEPENDENCY_FILE_BYTES = 50 * 1024 * 1024
 # Bound of the error messages taken from the controller
@@ -70,6 +77,11 @@ MAX_ERROR_CHARS = 500
 # Retries of a request refused as busy (503 with Retry-After: every OpenGrep slot or scan engine
 # taken), and the longest wait between two of them in seconds, whatever Retry-After asks
 DEFAULT_BUSY_RETRIES = 3
+# Longest wait of a code scan in the queue of the controller, in seconds
+DEFAULT_QUEUE_WAIT = 900
+# Pause before a scan whose turn has come is sent again to a busy controller: this long, then
+# twice, then three times. Below the 20 s that its place lives meanwhile (engines.scan_queue)
+TURN_RETRY_SECONDS = 5
 MAX_BUSY_WAIT_SECONDS = 60.0
 # Plain HTTP is only accepted to these hosts (the token travels in the request)
 LOOPBACK_HOSTS = ("127.0.0.1", "localhost", "::1")
@@ -143,6 +155,54 @@ class _NoRedirect(urllib.request.HTTPRedirectHandler):
         return None
 
 
+class _EarlyAnswerMixin:
+    """Read the answer of a server that closes the connection before the end of the body.
+
+    The controller refuses (413) a body above its limit without reading it: sending the rest
+    fails, although the answer has often been received already.
+    """
+
+    def endheaders(self, message_body=None, *, encode_chunked=False):  # noqa: ANN001, ANN201
+        """Send the request; a connection cut meanwhile is reported by the read of the answer."""
+        if self.sock is None:
+            # Outside of the try: after a failed TLS handshake, nothing must be read in clear
+            self.connect()
+        try:
+            super().endheaders(message_body, encode_chunked=encode_chunked)
+        except BrokenPipeError, ConnectionResetError:
+            if message_body is None:
+                raise
+
+
+class _HTTPConnection(_EarlyAnswerMixin, http.client.HTTPConnection):
+    """HTTP connection that reads an early answer."""
+
+
+class _HTTPSConnection(_EarlyAnswerMixin, http.client.HTTPSConnection):
+    """HTTPS connection that reads an early answer."""
+
+
+class _HTTPHandler(urllib.request.HTTPHandler):
+    """Open the HTTP requests with ``_HTTPConnection``."""
+
+    def http_open(self, req):  # noqa: ANN001, ANN201
+        """Send the request."""
+        return self.do_open(_HTTPConnection, req)
+
+
+class _HTTPSHandler(urllib.request.HTTPSHandler):
+    """Open the HTTPS requests with ``_HTTPSConnection``."""
+
+    def __init__(self, context: ssl.SSLContext) -> None:
+        """Keep the TLS context, which verifies the certificate and the host name."""
+        super().__init__(context=context)
+        self._tls = context
+
+    def https_open(self, req):  # noqa: ANN001, ANN201
+        """Send the request."""
+        return self.do_open(_HTTPSConnection, req, context=self._tls)
+
+
 def controller_endpoint(controller_url: str, route: str, allow_http: bool = False) -> str:
     """Return the URL of a pipeline route of a controller given by its base URL.
 
@@ -169,9 +229,7 @@ def urllib_fetch(cafile: str | None = None, timeout: float = DEFAULT_TIMEOUT) ->
     """Return a fetch function that verifies the certificate with ``cafile`` (default: the
     system CA bundle), follows no redirect and reads at most MAX_RESPONSE_BYTES."""
     context = ssl.create_default_context(cafile=cafile)
-    opener = urllib.request.build_opener(
-        _NoRedirect(), urllib.request.HTTPSHandler(context=context)
-    )
+    opener = urllib.request.build_opener(_NoRedirect(), _HTTPHandler(), _HTTPSHandler(context))
 
     def fetch(
         method: str, url: str, headers: dict[str, str], body: bytes | None
@@ -199,6 +257,14 @@ def urllib_fetch(cafile: str | None = None, timeout: float = DEFAULT_TIMEOUT) ->
         except (urllib.error.URLError, OSError) as exc:
             # The message never holds the token: it is only in the request headers
             reason = getattr(exc, "reason", exc)
+            cut = isinstance(reason, (BrokenPipeError, ConnectionResetError))
+            if cut and body is not None and len(body) > MIN_LARGE_BODY_BYTES:
+                raise ValueError(
+                    f"Connection to {url} closed while sending {len(body) / 1024**2:.1f} MiB "
+                    f"({reason}): the request is probably above the limit of the controller "
+                    "(SECREVIEW_MAX_SCAN_REQUEST_MB) or of a reverse proxy: exclude files or "
+                    "raise the limit"
+                ) from exc
             raise ValueError(f"Cannot reach {url}: {reason}") from exc
 
     return fetch
@@ -238,6 +304,7 @@ def call(
     allow_http: bool = False,
     payload: dict | None = None,
     busy_retries: int = 0,
+    place: str | None = None,
 ) -> tuple[str, bytes]:
     """Call a pipeline route and return the content type and body of a successful answer.
 
@@ -245,6 +312,7 @@ def call(
     read with a GET request. A 503 with Retry-After (OpenGrep or the scan engines busy) is sent
     again up to ``busy_retries`` times, after the delay it asks for (at most
     MAX_BUSY_WAIT_SECONDS): the controller gives back a scan ticket refused this way.
+    ``place`` is the place of a code scan in the queue (see scan_in_turn).
 
     Raises:
         ValueError: Invalid URL, unreachable controller, refused request or oversized answer.
@@ -258,6 +326,8 @@ def call(
     if query:
         url = f"{url}?{urlencode(query)}"
     headers = {"Authorization": f"Bearer {token}", "Accept": "application/json"}
+    if place:
+        headers["X-Scan-Place"] = place
     data = None
     if payload is not None:
         headers["Content-Type"] = "application/json"
@@ -283,16 +353,120 @@ def call(
     detail = _error_detail(body) or hint
     if busy and busy_retries:
         detail = f"{detail} (still busy after {busy_retries} retries, see --busy-retries)"
-    raise RefusedError(f"The controller refused the request ({status}): {detail}", status)
+    raise RefusedError(f"The controller refused the request ({status}): {detail}", status, busy)
 
 
 class RefusedError(ValueError):
-    """A request the controller answered with an error status (kept in ``status``)."""
+    """A request the controller answered with an error status (kept in ``status``); ``busy``
+    when it asked to retry later (503 with Retry-After)."""
 
-    def __init__(self, message: str, status: int) -> None:
+    def __init__(self, message: str, status: int, busy: bool = False) -> None:
         """Keep the HTTP status of the answer."""
         super().__init__(message)
         self.status = status
+        self.busy = busy
+
+
+def _take_turn(
+    controller_url: str,
+    project: str,
+    token: str,
+    fetch: Fetch,
+    allow_http: bool,
+    queue_wait: float,
+    place: str | None,
+    waited: float,
+) -> tuple[str | None, float]:
+    """Wait in the queue of the code scans until its turn comes: the id of the place, None when
+    the controller has no queue for this scan (older version, queue full, no engine), and the
+    seconds waited so far, ``waited`` included.
+
+    Raises:
+        ValueError: If the turn did not come within ``queue_wait`` seconds, or as ``call``.
+    """
+    shown = None
+    while True:
+        try:
+            payload = {"project": project, "place": place}
+            _, body = call(
+                controller_url, "scan/queue", {}, token, fetch, allow_http, payload=payload
+            )
+        except RefusedError as exc:
+            if exc.status == 429 and place:
+                answer = {"place": place, "ready": False, "retry_after": 15}
+            elif exc.status in (403, 404, 405, 503):
+                # The scan itself is sent as without a queue, and explains its own refusal
+                return None, waited
+            else:
+                raise
+        else:
+            answer = _json(body, "scan/queue")
+        place = answer.get("place")
+        if not isinstance(place, str) or not re.fullmatch(r"[0-9a-f]{32}", place):
+            raise ValueError("Unexpected answer of scan/queue: no 'place' field")
+        if answer.get("ready") is True:
+            return place, waited
+        position, delay = answer.get("position"), answer.get("retry_after")
+        if waited >= queue_wait:
+            raise ValueError(
+                f"The scan is still waiting for its turn after {waited:.0f}s, see --queue-wait"
+            )
+        if isinstance(position, int) and position != shown:
+            print(f"note: the scan waits for its turn (position {position})", file=sys.stderr)
+            shown = position
+        pause = min(max(delay, 1), MAX_BUSY_WAIT_SECONDS) if isinstance(delay, int) else 5
+        _sleep(pause)
+        waited += pause
+
+
+def scan_in_turn(
+    controller_url: str,
+    payload: dict,
+    token: str,
+    fetch: Fetch,
+    allow_http: bool = False,
+    busy_retries: int = 0,
+    queue_wait: float = DEFAULT_QUEUE_WAIT,
+) -> bytes:
+    """Send a code scan once its turn has come in the queue of the controller, so that the files
+    travel once and no scan is overtaken; with ``queue_wait`` 0, or a controller without a queue,
+    send it at once and retry up to ``busy_retries`` times while the controller is busy.
+
+    A load balancer may send a scan whose turn has come to a controller whose own slots are all
+    taken: it is sent again, with its place, until ``queue_wait`` seconds of waiting in all.
+
+    Raises:
+        ValueError: As ``call``, or if the turn does not come in time.
+    """
+    place, waited, refusals = None, 0.0, 0
+    project = str(payload["project"])
+    while queue_wait:
+        place, waited = _take_turn(
+            controller_url, project, token, fetch, allow_http, queue_wait, place, waited
+        )
+        if place is None:
+            break
+        try:
+            return call(
+                controller_url, "scan/code", {}, token, fetch, allow_http, payload, place=place
+            )[1]
+        except RefusedError as exc:
+            # The slot was not free yet, or the place was lost: back to the queue
+            if not exc.busy:
+                raise
+            if waited >= queue_wait:
+                raise RefusedError(
+                    f"{exc} (still busy after {waited:.0f}s, see --queue-wait)", exc.status, True
+                ) from exc
+            refusals += 1
+            pause = TURN_RETRY_SECONDS * min(refusals, 3)
+            print(
+                f"note: the controller is still busy, the scan is sent again in {pause}s",
+                file=sys.stderr,
+            )
+            _sleep(pause)
+            waited += pause
+    return call(controller_url, "scan/code", {}, token, fetch, allow_http, payload, busy_retries)[1]
 
 
 def older_controller(exc: RefusedError) -> bool:
@@ -859,6 +1033,27 @@ def print_verdict(result: dict, file: TextIO | None = None) -> None:
                 print(_clean(f"  - {prefix}{violation.get('message')}"), file=out)
 
 
+def print_incomplete(result: dict) -> None:
+    """Warn on stderr that OpenGrep gave up rules during a code scan, whatever the verdict."""
+    given_up = [rule for rule in result.get("incomplete_rules") or [] if isinstance(rule, dict)]
+    if not given_up:
+        return
+    reasons: dict[str, int] = {}
+    for rule in given_up:
+        reason = str(rule.get("reason", "")).replace("_", " ")
+        reasons[reason] = reasons.get(reason, 0) + int(rule.get("count") or 0)
+    names = sorted({str(rule["rule_id"]) for rule in given_up if rule.get("rule_id")})
+    more = f" and {len(names) - SUMMARY_TOP} more" if len(names) > SUMMARY_TOP else ""
+    counts = ", ".join(f"{reason}: {count}" for reason, count in reasons.items())
+    print(
+        _clean(
+            f"warning: incomplete scan, findings may be missing: OpenGrep gave up rules ({counts})"
+            f": {', '.join(names[:SUMMARY_TOP]) or 'not named'}{more}"
+        ),
+        file=sys.stderr,
+    )
+
+
 def print_code_text(result: dict) -> None:
     """Print a short human-readable summary of a code scan answered by the controller."""
     for entry in result["files"]:
@@ -1346,7 +1541,10 @@ def _parser() -> argparse.ArgumentParser:
         help="allow plain HTTP to a non-loopback controller (the token would travel in clear)",
     )
     common.add_argument(
-        "--timeout", type=float, default=DEFAULT_TIMEOUT, help="seconds (default: 60)"
+        "--timeout",
+        type=float,
+        help=f"seconds without an answer (default: {SCAN_TIMEOUT:g} for scan-codebase and "
+        f"scan-deps, {DEFAULT_TIMEOUT:g} for the others)",
     )
     common.add_argument(
         "--busy-retries",
@@ -1475,6 +1673,14 @@ def _parser() -> argparse.ArgumentParser:
         type=int,
         default=DEFAULT_MAX_FILE_BYTES,
         help="skip larger files (default: 1 MiB)",
+    )
+    code.add_argument(
+        "--queue-wait",
+        type=int,
+        default=DEFAULT_QUEUE_WAIT,
+        metavar="S",
+        help="longest wait for a slot when every one is taken, in seconds "
+        f"(default: {DEFAULT_QUEUE_WAIT}; 0: no queue, only --busy-retries)",
     )
     code.add_argument(
         "--no-git", action="store_true", help="walk the tree instead of using git ls-files"
@@ -2350,6 +2556,7 @@ def _print_code(args: argparse.Namespace, send: Callable[[str, dict], bytes], pa
         raise ValueError("The controller is older than --changed: update it")
     if not isinstance(result.get("blocked"), bool):
         raise ValueError("Unexpected answer of scan/code: no 'blocked' field")
+    print_incomplete(result)
     code = EXIT_BLOCKED if result["blocked"] else EXIT_PASSED
     if args.format in ("text", "summary"):
         printer = print_code_text if args.format == "text" else print_code_summary
@@ -2516,10 +2723,23 @@ def main(argv: list[str] | None = None, fetch: Fetch | None = None) -> int:
         if not args.url:
             raise ValueError(f"No controller URL: give --url or set {URL_VARIABLE}")
         token = _read_token(args.token_stdin)
+        if args.timeout is None:
+            scans = args.command in ("scan-codebase", "scan-deps")
+            args.timeout = SCAN_TIMEOUT if scans else DEFAULT_TIMEOUT
         fetch = fetch or urllib_fetch(args.cafile, args.timeout)
 
         def send(route: str, payload: dict) -> bytes:
             """POST a scan request to the controller and return the answer."""
+            if route == "scan/code":
+                return scan_in_turn(
+                    args.url,
+                    payload,
+                    token,
+                    fetch,
+                    args.allow_http,
+                    args.busy_retries,
+                    args.queue_wait,
+                )
             return call(
                 args.url, route, {}, token, fetch, args.allow_http, payload, args.busy_retries
             )[1]

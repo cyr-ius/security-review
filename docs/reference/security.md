@@ -338,6 +338,15 @@
   number of files (`SECREVIEW_MAX_SCAN_FILES`) and their size; secrets are masked in the
   excerpts and in the stored report, and the dependency scan never echoes the credentials of a
   repository URL (`user:password@`) in its messages or its list of components.
+- **Files already scanned**: to [reuse the result of a recent
+  scan](../review/analysis/scan-codebase.md#files-already-scanned), the Controller server keeps in memory
+  the matches, secrets masked in the excerpts, under a SHA-256 of the files and the rules, never the
+  content of a file. The number, size and lifetime of the results are bounded. A result is found only by
+  sending the same files, after the usual checks of the token and the project.
+- **Queue of the code scans**: `POST /api/v1/ci/scan/queue` needs the same tokens and holds no file,
+  only who waits for which project. The id of a place is not a credential: it only works with the
+  token or ticket and the project that took it. The queue is bounded (500 places, 100 per token), and
+  the rights are checked again when the files arrive.
 - **Reviews of the agents without MCP**: `POST /api/v1/ci/reports` (`security-review-ci
   report`) stores a review with the checks of a scan that saves: a `ci` or `admin` token, never
   a web session nor a scan ticket, a personal token only on the projects of `reports.write` of
@@ -348,7 +357,8 @@
   reaches the code scan and the dependency scan of its project only, **once each** (only the scan
   asked for with `scope` `code` or `deps`; a scan that fails before storing anything gives it
   back), until it expires
-  (`SECREVIEW_SCAN_TICKET_TTL_SECONDS`, 10 minutes by default), with the rights of the token or
+  (`SECREVIEW_SCAN_TICKET_TTL_SECONDS`, 10 minutes by default, renewed while its code scan waits
+  for its turn, one hour at most after its issue), with the rights of the token or
   user that asked for it read again at each use (a revoked token, a revoked OAuth client or
   the OAuth login turned off for a ticket asked with an OAuth access token, or a user who lost
   `reports.write`, invalidates it). The ticket passes through the context of the model, which

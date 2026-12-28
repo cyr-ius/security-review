@@ -193,6 +193,8 @@ from .scans import (  # noqa: F401
     RuleTestResult,
     SavedReport,
     ScanFile,
+    ScanQueuePlace,
+    ScanQueueRequest,
     ScanRequest,
     ScanTicketRequest,
     ScanTicketResult,

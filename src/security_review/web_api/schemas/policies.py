@@ -23,10 +23,17 @@ class PolicyRef(BaseModel):
 
 
 class PolicyViolation(BaseModel):
-    """One rule of the policy (or the ``fail_on`` threshold) that the open findings break."""
+    """One rule of the policy (or the ``fail_on`` threshold) that the open findings, or the
+    latest code scan, break."""
 
     rule: Literal[
-        "fail_on", "max_open", "max_age", "blocked_category", "blocked_cwe", "blocked_rule"
+        "fail_on",
+        "max_open",
+        "max_age",
+        "blocked_category",
+        "blocked_cwe",
+        "blocked_rule",
+        "incomplete_scan",
     ]
     dimension: Dimension | None
     severity: Severity | None
@@ -34,7 +41,7 @@ class PolicyViolation(BaseModel):
     limit: int | None
     # blocked_*: the category, CWE or rule id
     value: str | None
-    # Findings that break the rule
+    # Findings that break the rule; incomplete_scan: times OpenGrep gave up a rule
     count: int
     message: str
 

@@ -85,7 +85,11 @@ def scan(
 
     Returns:
         ``files``: one entry per source, in the same order (``matches``, ``suppressed`` and
-        ``truncated``), and ``engines``: the engines that ran (``rules``, ``opengrep``).
+        ``truncated``), ``engines``: the engines that ran (``rules``, ``opengrep``),
+        ``complete``: False when OpenGrep gave up rules (the result is then never cached),
+        ``incomplete_rules``: those rules (see storage.models.IncompleteRule), and
+        ``opengrep_rules_digest``: the digest of the OpenGrep rules it ran (the name of their
+        snapshot, see engines.opengrep_snapshots).
 
     Raises:
         opengrep.OpenGrepError: If OpenGrep is enabled with rules but cannot run.
@@ -102,6 +106,7 @@ def scan(
             }
         )
     engines = ["rules"]
+    result = {"files": files, "engines": engines, "complete": True, "incomplete_rules": []}
     if settings.opengrep_enabled and (
         not fragment or settings.opengrep_max_concurrent_fragment_scans
     ):
@@ -114,8 +119,13 @@ def scan(
                 rules_dir=opengrep_rules_dir,
             )
             if sources
-            else {}
+            else opengrep.ScanMatches()
         )
+        # Not known to be complete: not complete
+        result["complete"] = getattr(found, "complete", False)
+        result["incomplete_rules"] = getattr(found, "incomplete_rules", [])
+        if opengrep_rules_dir is not None:
+            result["opengrep_rules_digest"] = opengrep_rules_dir.name
         by_path = {source.path: entry for source, entry in zip(sources, files, strict=True)}
         for path, matches in found.items():
             entry = by_path.get(path)
@@ -123,4 +133,4 @@ def scan(
                 continue
             entry["matches"], truncated = _merge(entry["matches"], matches)
             entry["truncated"] = entry["truncated"] or truncated
-    return {"files": files, "engines": engines}
+    return result

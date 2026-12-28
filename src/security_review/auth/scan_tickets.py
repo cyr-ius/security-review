@@ -11,8 +11,9 @@ A ticket is a bearer credential with these limits:
 
 - only its SHA-256 digest is stored; it is shown once, to the agent that asked for it;
 - it reaches the code scan and the dependency scan of its project only (http_server.TICKET_PATHS),
-  each once (``consume``), until it expires (SECREVIEW_SCAN_TICKET_TTL_SECONDS); a ticket asked
-  for one scan only (``scope``) is issued with the other one already used;
+  each once (``consume``), until it expires (SECREVIEW_SCAN_TICKET_TTL_SECONDS, renewed while
+  its code scan waits in the queue, for MAX_QUEUED at most, see ``keep``); a ticket asked for
+  one scan only (``scope``) is issued with the other one already used;
 - it acts as a ``ci`` token of its project, with the rights of the token that asked for it read
   again at each use: the web user of a personal token or of an OAuth grant must still write to
   the project (``reports.write``), a token must still exist, be valid and reach the project, an
@@ -46,6 +47,8 @@ from ..storage.project_names import normalize_project
 PREFIX = "secreview_scan_"
 # Tickets of one caller that may be valid at the same time
 MAX_PENDING_PER_ISSUER = 20
+# Longest life of a ticket whose code scan waits for its turn (see keep), from its issue
+MAX_QUEUED = timedelta(hours=1)
 
 Kind = Literal["code", "deps"]
 Scope = Literal["all", "code", "deps"]
@@ -219,6 +222,22 @@ def consume(ticket_id: str, kind: Kind) -> bool:
             .values({column.key: now})
         )
         return result.rowcount == 1
+
+
+def keep(ticket_id: str) -> bool:
+    """Renew a ticket whose code scan waits in the queue (engines.scan_queue), for MAX_QUEUED at
+    most since its issue: False when it has no code scan left or has expired."""
+    now = utcnow()
+    with session_scope() as session:
+        row = session.get(ScanTicket, ticket_id)
+        if row is None or row.code_used_at is not None or as_utc(row.expires_at) <= now:
+            return False
+        renewed = now + timedelta(seconds=get_settings().scan_ticket_ttl_seconds)
+        renewed = min(renewed, as_utc(row.created_at) + MAX_QUEUED)
+        if renewed > as_utc(row.expires_at):
+            row.expires_at = renewed
+            session.add(row)
+        return True
 
 
 def release(ticket_id: str, kind: Kind) -> None:

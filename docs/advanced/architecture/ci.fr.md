@@ -68,11 +68,34 @@ Toutes leurs options : [Ligne de commande](../../reference/cli.md#security-revie
 
 Options communes (sauf `guard` et `lsp`) : `--url` (par défaut `SECREVIEW_CONTROLLER_URL`), `--token-stdin` (lit le
 jeton sur l'entrée standard au lieu de `SECREVIEW_CI_TOKEN`), `--cafile` (CA du certificat du
-serveur Controller), `--allow-http`, `--timeout` (secondes, 60 par défaut), `--busy-retries`
+serveur Controller), `--allow-http`, `--timeout` (secondes sans réponse,
+900 par défaut pour `scan-codebase` et `scan-deps`, 60 pour les autres), `--busy-retries`
 (3 par défaut).
 
-Quand tous les créneaux OpenGrep ou tous les moteurs de scan sont pris, le serveur Controller
-refuse un scan avec `503` et `Retry-After` : le client le renvoie jusqu'à `--busy-retries` fois,
+### File d'attente des scans de code
+
+`scan-codebase` prend une place dans la file du serveur Controller avant d'envoyer le moindre
+fichier, attend son tour, puis envoie les fichiers une seule fois. Quand un créneau est libre, son
+tour vient aussitôt.
+
+- Les scans sont servis dans l'ordre d'arrivée, un par projet à tour de rôle : un projet qui lance
+  beaucoup de scans ne fait pas attendre les autres jusqu'au dernier.
+- `--queue-wait` (secondes, 900 par défaut) borne l'attente : au-delà, la commande échoue avec le
+  code de sortie `2`. `0` évite la file. Donnez au job une durée limite supérieure à cette attente
+  et au scan lui-même.
+- Avec plusieurs serveurs Controller derrière un répartiteur de charge et sans moteur de scan, le
+  scan peut arriver sur un serveur dont tous les créneaux sont pris : le client garde sa place et
+  renvoie les fichiers, après 5 à 15 secondes, dans la même limite. Avec des
+  [moteurs de scan](scan-engine.md), chaque serveur Controller atteint tout moteur libre.
+- Un client qui s'arrête perd sa place en moins de 2 minutes. Un ticket de scan de `scan_codebase`
+  reste valable pendant que son scan attend, une heure au plus.
+- Les clients d'une version antérieure et les scans des éditeurs ne prennent un créneau que si
+  personne n'attend : mettez à jour `security-review-ci` dans tous les pipelines.
+- `scan-deps` ne passe pas par la file : il ne prend aucun créneau OpenGrep.
+
+Sans place (client antérieur, `--queue-wait 0`, plus de 500 scans dans la file ou 100 pour un même
+jeton, aucun moteur de scan actif), le serveur Controller refuse avec `503` et `Retry-After` un
+scan qui ne trouve aucun créneau libre : le client le renvoie jusqu'à `--busy-retries` fois,
 après le délai demandé (60 secondes au plus), et un ticket de scan de `scan_codebase` reste
 valable pour ces tentatives. Un `503` sans `Retry-After` n'est pas renvoyé : le serveur Controller
 est arrêté, injoignable derrière le reverse proxy, ou sans authentification configurée.
@@ -209,6 +232,7 @@ Ne donnez `--project` que si le projet du serveur Controller ne porte pas le nom
 | Dépendance vulnérable apportée par la modification (dépendance ajoutée, nouvelle version touchée par un avis) | `gate --diff-aware` : la dimension `dependencies` de la politique de sécurité, ou `--fail-on` ajouté à celle-ci |
 | Avis publié depuis contre une dépendance inchangée, ou touchant encore une dépendance mise à jour | Rien par défaut, comme l'existant ; `--overall` le juge avec la politique (`max_age_days`) |
 | Scan de code ou de dépendances absent ou incomplet, fichier du diff ignoré ou non vérifié par le scan | La gate bloque (échec fermé) |
+| Scan de code où OpenGrep a abandonné des règles | Un avertissement par défaut ; la gate bloque avec une politique qui [bloque les scans incomplets](../../review/policies.md#scans-de-code-incomplets) |
 | Revue de l'agent absente | `--require-review`, avec la [gate de tout le projet](#gate-de-tout-le-projet) uniquement : il ne se combine pas encore avec `--diff-aware` |
 
 ### Mise en place et limites

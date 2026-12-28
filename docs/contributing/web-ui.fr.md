@@ -85,6 +85,27 @@ est ouvert sur le poste local et le port 4200 est redirigé automatiquement.
   `@fontsource-variable`) ou garde les jetons classiques. Un nouveau jeton reçoit une valeur dans
   les deux.
 
+## Types de l'API REST
+
+`core/models/api.generated.ts` est généré depuis le schéma OpenAPI du serveur Controller : ne le
+modifiez jamais. Après un changement des schémas de `src/security_review/web_api/schemas/` :
+
+```bash
+uv run python scripts/generate_api_types.py          # écrit le fichier
+uv run python scripts/generate_api_types.py --check  # code de sortie 1 s'il n'est pas à jour
+```
+
+Les composants importent leurs types de `core/models/api.models.ts`, qui nomme les types générés
+et contient ce que le schéma ne décrit pas (paramètres de requête, constantes, fonctions) :
+
+- `export type About = Api.About;` quand le type généré suffit ;
+- `Refine<Api.AuditEvent, { action: AuditAction }>` quand un champ est plus précis dans
+  l'interface (une union au lieu d'une chaîne). Le build échoue quand ce champ disparaît du schéma
+  ou prend un type incompatible.
+
+Tous les champs d'une réponse sont obligatoires, car l'API les envoie toujours ; les champs d'une
+requête qui ont une valeur par défaut sont facultatifs.
+
 ## Traductions de l'interface
 
 L'interface est traduite en anglais, français et espagnol par un service maison

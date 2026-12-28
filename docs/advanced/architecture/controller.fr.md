@@ -94,6 +94,17 @@ télécharge les avis OSV, et un lot syslog n'est envoyé qu'une fois. Donnez le
 `SECREVIEW_SECRET_KEY` à tous les réplicas. Pour retirer les scans du serveur Controller plutôt
 que d'ajouter des réplicas, utilisez les [moteurs de scan](scan-engine.md).
 
+Derrière un répartiteur de charge :
+
+- Aucune affinité de session n'est nécessaire : les sessions et la
+  [file d'attente des scans de code](ci.md#file-dattente-des-scans-de-code) sont en base.
+- Réglez la taille des corps, le délai de lecture (15 minutes) et `SECREVIEW_FORWARDED_ALLOW_IPS`
+  comme derrière un [reverse proxy](../reverse-proxy.md).
+- Synchronisez les horloges des réplicas (NTP) : une place dans la file expire après 20 secondes
+  sans nouvelle de son client.
+- Préférez les moteurs de scan : sans eux, un scan peut arriver sur un réplica dont tous les
+  créneaux sont pris, et ses fichiers sont renvoyés jusqu'à ce qu'un créneau se libère.
+
 ## Commandes d'administration
 
 Les autres commandes de `security-review-controller` s'exécutent là où tourne le serveur Controller

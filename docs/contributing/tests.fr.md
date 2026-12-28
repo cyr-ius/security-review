@@ -73,6 +73,21 @@ def test_advisories_import_and_status(tmp_path, capsys):
 En CI, `tests.yml` lance la suite sur Python 3.14 et 3.15 (voir
 [Vérifications, revues et publication](checks-and-releases.md)).
 
+## Tests sur PostgreSQL
+
+Le verrou de la file des scans entre plusieurs serveurs Controller ne peut pas être testé sur
+SQLite. Son test, dans `tests/test_scan_queue.py`, est ignoré sauf si `TEST_POSTGRES_URL` donne un
+serveur PostgreSQL ; le job **postgres** de `tests.yml` en démarre un. Le test crée sa propre base
+et la supprime à la fin : l'utilisateur de l'URL doit avoir le droit de créer des bases. Utilisez
+un serveur jetable :
+
+```bash
+docker run --rm -d --name secreview-test-pg -e POSTGRES_PASSWORD=postgres -p 127.0.0.1:5433:5432 postgres:18-alpine
+TEST_POSTGRES_URL=postgresql+psycopg2://postgres:postgres@127.0.0.1:5433/postgres \
+  uv run pytest -n0 tests/test_scan_queue.py
+docker stop secreview-test-pg
+```
+
 ## Règles OpenGrep par défaut
 
 Les [règles OpenGrep par défaut](../review/analysis/opengrep.md#regles-par-defaut) sont des
@@ -95,3 +110,41 @@ def fetch():
 `test_bundled_rules_match_their_test_cases` lance OpenGrep sur ces cas et échoue quand une règle
 manque une ligne `ruleid:`, correspond à une ligne `ok:` ou n'a aucun cas. Il a besoin de
 l'exécutable `opengrep` (installé dans le devcontainer et en CI) et est ignoré sans lui.
+
+## Mesure de la détection
+
+`scripts/detection_benchmark.py` mesure les règles par défaut sur l'OWASP Benchmark et sur un corpus de
+projets réels, clonés à des commits figés hors de ce dépôt. Il donne les chiffres de la
+[mesure de la détection](../reference/detection-benchmark.md#methode) et se lance à la main, jamais en
+CI : relancez-le après un changement des règles de propagation ou de la version d'OpenGrep, et mettez
+cette page à jour. N'ajustez jamais une règle à un idiome du benchmark.
+
+Il affiche aussi ce que le moteur journalise, dont les règles qu'OpenGrep a abandonnées faute de
+mémoire ou de temps (`OpenGrep scan incomplete`) : des chiffres accompagnés de cet avertissement sont incomplets.
+
+## Test de charge des scans du dépôt
+
+`scripts/load_test_scans.py` mesure combien de `scan-codebase` un déploiement supporte, pour choisir
+le nombre de [moteurs de scan](../advanced/architecture/scan-engine.md#dimensionnement). Il se lance
+à la main, jamais en CI :
+
+```bash
+# Jetable : un serveur Controller (SQLite, répertoire temporaire) et deux moteurs sur cette machine
+uv run python scripts/load_test_scans.py ../my-repository --local 2 --concurrency 1,2,4
+
+# Un déploiement de test, avec un jeton ci du projet load-test dans SECREVIEW_CI_TOKEN
+uv run python scripts/load_test_scans.py ../my-repository --url https://secreview-test.example.com \
+    --project load-test --concurrency 1,5,20 --output load.json
+```
+
+Chaque ligne donne, pour un nombre de clients simultanés, les scans réussis et échoués, les réponses
+`503` des moteurs occupés, la durée d'un scan vue par un pipeline (médiane et 95e centile, nouveaux
+essais compris) et les scans par heure ; `--local` ajoute le pic de mémoire de chaque moteur.
+`--copies` répète les fichiers pour se rapprocher d'un gros dépôt.
+
+- `--local` a besoin d'`opengrep`, et refuse de démarrer sans 4 Gio disponibles par moteur
+  (`--engine-memory-gb` abaisse ce seuil pour un petit répertoire).
+- Ne le dirigez pas vers un déploiement de production : ses scans prennent les créneaux des pipelines.
+- Les rapports ne sont pas enregistrés : la charge de la base de données n'est pas mesurée.
+- Chaque scan porte un fichier qui lui est propre, pour qu'aucun résultat d'un [scan
+  précédent](../review/analysis/scan-codebase.md#fichiers-deja-scannes) ne soit repris.

@@ -13,6 +13,7 @@ from security_review import ci_client
 from security_review.auth import access_control, web_users
 from security_review.auth.access_control import Permission
 from security_review.config import Settings, get_settings
+from security_review.engines import result_cache
 from security_review.reports.services import update_finding_status
 from security_review.rules import registry, rule_store
 from security_review.storage.database import alembic_config, set_engine
@@ -158,6 +159,7 @@ def reset_settings_fields_set(settings_fields_set):
 def clean_registry():
     """Start every test with an unloaded registry and drop what it loaded."""
     registry.reset()
+    result_cache.CACHE.clear()
     yield
     registry.reset()
 

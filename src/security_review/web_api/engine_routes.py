@@ -22,8 +22,8 @@ from fastapi.responses import JSONResponse, Response
 from .. import app_settings
 from ..auth import engine_clients
 from ..config import get_settings, secret_value
-from ..engines.protocol import manifest_digest
-from ..rules import opengrep_rule_store, registry, rules_loader
+from ..engines.protocol import active_rule_set, manifest_digest
+from ..rules import opengrep_rule_store, registry
 from ..storage import server_instances
 from ..storage.models import ServerKind
 from .deps import Permission, actor_of, engine_identity, require, unprocessable
@@ -60,8 +60,7 @@ def _conditional(request: Request, payload: dict, digest: str) -> Response:
 
 def _rule_set() -> dict:
     """The active internal rules, as in a TOML pack."""
-    rules = [rules_loader.rule_entry(rule) for rule in registry.snapshot().rules]
-    return EngineRuleSet.model_validate({"rules": rules}).model_dump(mode="json")
+    return active_rule_set(registry.snapshot().rules)
 
 
 def _opengrep_manifest() -> dict:
