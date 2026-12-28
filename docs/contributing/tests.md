@@ -117,8 +117,8 @@ real projects, cloned at pinned commits outside this repository. It gives the fi
 it again after a change of the taint rules or of the OpenGrep version, and update that page. Never
 adjust a rule to an idiom of the benchmark.
 
-It also reports the rules that OpenGrep gave up for lack of memory or time, which the product does
-not log: figures with such a warning are incomplete.
+It also shows what the engine logs, including the rules that OpenGrep gave up for lack of memory or
+time (`OpenGrep scan incomplete`): figures with such a warning are incomplete.
 
 ## Load test of the codebase scans
 

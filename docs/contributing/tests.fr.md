@@ -119,8 +119,8 @@ projets réels, clonés à des commits figés hors de ce dépôt. Il donne les c
 CI : relancez-le après un changement des règles de propagation ou de la version d'OpenGrep, et mettez
 cette page à jour. N'ajustez jamais une règle à un idiome du benchmark.
 
-Il signale aussi les règles qu'OpenGrep a abandonnées faute de mémoire ou de temps, ce que le produit
-ne journalise pas : des chiffres accompagnés de cet avertissement sont incomplets.
+Il affiche aussi ce que le moteur journalise, dont les règles qu'OpenGrep a abandonnées faute de
+mémoire ou de temps (`OpenGrep scan incomplete`) : des chiffres accompagnés de cet avertissement sont incomplets.
 
 ## Test de charge des scans du dépôt
 

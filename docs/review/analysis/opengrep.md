@@ -259,6 +259,10 @@ the command in the Controller server container
   to a temporary directory for OpenGrep to read.
 - If rules are installed but the OpenGrep binary is missing, or the scan fails, the code scan
   fails rather than silently reporting a successful built-in-only scan.
+- When OpenGrep gives up some rules for lack of memory or time, the scan succeeds without their
+  findings: only the log of the process that runs OpenGrep tells it
+  (`OpenGrep scan incomplete, findings may be missing`, with the number of errors and the rule ids). See
+  [very large projects](../../advanced/architecture/scan-engine.md#how-long-a-scan-takes-and-how-much-memory).
 
 ## Managing rules from the web interface
 

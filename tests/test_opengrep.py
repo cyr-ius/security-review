@@ -198,6 +198,45 @@ def test_interfile_scan_never_loses_a_finding_of_the_scan_without_it(tmp_path, m
     assert set(found) == {"a.py", "b.ts"}
 
 
+def test_rules_given_up_by_opengrep_are_logged_without_any_path(tmp_path, monkeypatch, caplog):
+    """OpenGrep exits with 0 when it gives up rules: the log is the only sign of lost findings."""
+    binary = tmp_path / "opengrep"
+    binary.touch()
+    rules = tmp_path / "private-dir"
+    rules.mkdir()
+    (rules / "rules.yaml").write_text("rules: []\n", encoding="utf-8")
+    settings = Settings(opengrep_enabled=True, opengrep_binary=str(binary))
+    monkeypatch.setattr(opengrep, "get_settings", lambda: settings)
+    monkeypatch.setattr(opengrep.shutil, "which", lambda _: str(binary))
+    prefix = ".".join(rules.resolve().parts[1:]) + "."
+
+    def error(kind, rule_id, **fields):
+        message = f"{kind} when running {rule_id} on /src/secret-app/a.py"
+        return {"type": kind, "rule_id": rule_id, "message": message, **fields}
+
+    errors = [
+        error("Out of memory", prefix + "secreview.go.sqli"),
+        error("Out of memory", prefix + "secreview.go.xss"),
+        error("Timeout", prefix + "secreview.go.sqli", path="/src/secret-app/a.py"),
+        error("Timeout", prefix + "secreview.go.sqli", path="/src/secret-app/b.py"),
+        # Only counted: a path or a line break must not reach the log
+        error("Timeout", "other.private-dir.rule"),
+        error("Timeout", prefix + "x\nforged"),
+        {"type": ["PartialParsing", []], "message": "/src/secret-app/c.py"},
+        "unexpected",
+    ]
+    output = json.dumps({"results": [], "errors": errors})
+    monkeypatch.setattr(
+        opengrep, "_run", lambda *_, **__: SimpleNamespace(returncode=0, stdout=output, stderr="")
+    )
+    with caplog.at_level("WARNING", logger="security_review"):
+        assert opengrep.scan_files([("a.py", "x\n")], rules_dir=rules) == {}
+    memory, timeout = (record.getMessage() for record in caplog.records)
+    assert "Out of memory x 2" in memory and "secreview.go.sqli, secreview.go.xss" in memory
+    assert "Timeout x 4 (rules: secreview.go.sqli)" in timeout
+    assert not any(text in caplog.text for text in ("secret-app", "private-dir", "forged"))
+
+
 def test_scan_files_rejects_nonzero_exit_and_busy_engine(tmp_path, monkeypatch):
     binary = tmp_path / "opengrep"
     binary.touch()

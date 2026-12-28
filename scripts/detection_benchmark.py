@@ -32,8 +32,7 @@ import sys
 import tempfile
 import time
 from collections import Counter
-from collections.abc import Iterable, Iterator, Mapping, Sequence
-from contextlib import contextmanager
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
@@ -237,7 +236,7 @@ def score(cases: Iterable[Case], found: Mapping[str, set[str]]) -> dict:
 
 
 class _Notes(logging.Handler):
-    """Keep what the engine logs during a scan: a second pass, a time limit, a fallback."""
+    """Keep what the engine logs during a scan: rules given up, a second pass, a fallback."""
 
     def __init__(self) -> None:
         super().__init__(logging.INFO)
@@ -246,31 +245,6 @@ class _Notes(logging.Handler):
     def emit(self, record: logging.LogRecord) -> None:
         """Store the message."""
         self.messages.append(record.getMessage())
-
-
-@contextmanager
-def _dropped_rules() -> Iterator[Counter]:
-    """Count what OpenGrep gave up during the scans, by type (``Out of memory``, ``Timeout``).
-
-    A rule stopped by its memory limit reports nothing, the scan still succeeds and the engine
-    does not log it: figures given without this count could hide lost findings.
-    """
-    dropped: Counter = Counter()
-    run_pass = opengrep._run_pass
-
-    def counted(*args: object) -> dict:
-        """Run the pass and count its errors."""
-        payload = run_pass(*args)
-        for error in payload.get("errors") or []:
-            if (kind := error.get("type")) in ("Out of memory", "Timeout"):
-                dropped[kind] += 1
-        return payload
-
-    opengrep._run_pass = counted
-    try:
-        yield dropped
-    finally:
-        opengrep._run_pass = run_pass
 
 
 def flat_rules(source: Path, directory: Path) -> int:
@@ -287,7 +261,7 @@ def run_opengrep(files: list[dict], rules: Path, interfile: bool, jobs: int) -> 
 
     Returns:
         The findings per path, the seconds, the peak memory (GiB) of this process and OpenGrep,
-        the rules OpenGrep gave up on a file or on the project, and what the engine logged.
+        and what the engine logged (the rules OpenGrep gave up, whose findings are missing).
 
     Raises:
         opengrep.OpenGrepError: If the scan failed.
@@ -305,8 +279,7 @@ def run_opengrep(files: list[dict], rules: Path, interfile: bool, jobs: int) -> 
     started = time.monotonic()
     try:
         sources = [(file["path"], file["content"]) for file in files]
-        with _dropped_rules() as dropped:
-            found = opengrep.scan_files(sources, rules_dir=rules)
+        found = opengrep.scan_files(sources, rules_dir=rules)
         seconds = time.monotonic() - started
     finally:
         peak = memory.stop()[0]
@@ -315,7 +288,6 @@ def run_opengrep(files: list[dict], rules: Path, interfile: bool, jobs: int) -> 
         "found": found,
         "seconds": round(seconds, 1),
         "peak_gib": peak,
-        "dropped": dict(dropped),
         "notes": notes.messages,
     }
 
@@ -396,13 +368,6 @@ def _environment(rules: Path, count: int, jobs: int) -> dict:
     }
 
 
-def _warnings(scan: dict) -> list[str]:
-    """What makes the figures of a scan incomplete."""
-    return [f"{kind}: {count} rule(s) given up" for kind, count in scan["dropped"].items()] + scan[
-        "notes"
-    ]
-
-
 def _print_owasp(name: str, result: dict) -> None:
     """Print the scores of a benchmark as a table."""
     print(f"\n{name}: {result['cases']} test cases")
@@ -410,9 +375,7 @@ def _print_owasp(name: str, result: dict) -> None:
     for mode in MODES:
         scan = result[mode]
         rows += [(f"OpenGrep, {mode}", scan["opengrep"]), (f"both, {mode}", scan["both"])]
-        print(
-            f"  {mode}: {scan['seconds']} s, {scan['peak_gib']} GiB", *_warnings(scan), sep="\n  "
-        )
+        print(f"  {mode}: {scan['seconds']} s, {scan['peak_gib']} GiB", *scan["notes"], sep="\n  ")
     for label, entry in rows:
         print(f"  {label:22} {entry['tpr']:6.1%} {entry['fpr']:6.1%} {entry['score']:7.1%}")
     for category, entry in result["interfile"]["both"]["categories"].items():
@@ -432,7 +395,7 @@ def _print_project(name: str, result: dict, modes: Sequence[str]) -> None:
         print(
             f"  {mode}: {len(scan['alerts'])} alerts, {scan['seconds']} s, {scan['peak_gib']} GiB"
         )
-        for note in _warnings(scan):
+        for note in scan["notes"]:
             print(f"    {note}")
 
 

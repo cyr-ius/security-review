@@ -303,6 +303,45 @@ def _interfile_options(settings: Any) -> list[str]:
     ]
 
 
+# Errors of the JSON output that mean a rule was given up, on a file or on the whole project
+_GIVEN_UP = ("Out of memory", "Timeout")
+_LOGGABLE_RULE_ID = re.compile(r"[a-zA-Z0-9._-]{1,80}")
+# Rule ids named in one log line
+_MAX_LOGGED_RULES = 20
+
+
+def _log_given_up_rules(payload: dict[str, Any], rule_prefix: str) -> None:
+    """Log the rules OpenGrep gave up for lack of memory or time, whose findings are missing.
+
+    OpenGrep still exits with status 0: only the ``errors`` of its output tell it. The counts
+    and the rule ids are logged, never the messages nor the paths of the scanned code. An id
+    without ``rule_prefix`` is only counted: it may hold the path of the rules directory.
+    """
+    errors = payload.get("errors")
+    if not isinstance(errors, list):
+        return
+    for kind in _GIVEN_UP:
+        given_up = [e for e in errors if isinstance(e, dict) and e.get("type") == kind]
+        if not given_up:
+            continue
+        names = set()
+        for error in given_up:
+            rule_id = error.get("rule_id")
+            if isinstance(rule_id, str) and rule_id.startswith(rule_prefix):
+                name = rule_id.removeprefix(rule_prefix)
+                if _LOGGABLE_RULE_ID.fullmatch(name):
+                    names.add(name)
+        shown = sorted(names)[:_MAX_LOGGED_RULES]
+        if len(names) > len(shown):
+            shown.append(f"and {len(names) - len(shown)} more")
+        logger.warning(
+            "OpenGrep scan incomplete, findings may be missing: %s x %s (rules: %s)",
+            kind,
+            len(given_up),
+            ", ".join(shown) or "not named",
+        )
+
+
 _ABSENT_FROM_GRAPH = re.compile(r"(\d+) (\w+) targets under .* absent from the interfile graph")
 
 
@@ -463,6 +502,8 @@ def scan_files(
             if not payloads or _log_interfile_warnings(payloads[0]):
                 payloads.append(_run_pass(binary, rules_dir, workspace, temporary, fragment, False))
             rule_prefix = _check_id_prefix(rules_dir)
+            for payload in payloads:
+                _log_given_up_rules(payload, rule_prefix)
             seen: set[tuple[str, str, Any, Any]] = set()
             for item in (item for payload in payloads for item in payload["results"]):
                 if not isinstance(item, dict):
