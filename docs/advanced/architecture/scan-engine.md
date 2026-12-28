@@ -79,8 +79,9 @@ database.
    not. Enable OpenGrep on it too (`SECREVIEW_OPENGREP_ENABLED=true`) for the scans it runs when
    no engine answers.
 
-An engine refuses to start without the secret or without `SECREVIEW_CONTROLLER_URL`. `SECREVIEW_PUBLIC_URL`, when set on an engine, takes precedence over
-`SECREVIEW_CONTROLLER_URL`.
+An engine refuses to start without the secret or without `SECREVIEW_CONTROLLER_URL`, read from
+its environment only, never from a `.env` file. `SECREVIEW_PUBLIC_URL`, when set on an engine, takes
+precedence over `SECREVIEW_CONTROLLER_URL`.
 
 | Variable | Default | Where | Role |
 |---|---|---|---|

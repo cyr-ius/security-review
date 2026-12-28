@@ -7,7 +7,7 @@ import sys
 import pytest
 from pydantic import ValidationError
 
-from security_review.config import LineSafeFormatter, Settings
+from security_review.config import LineSafeFormatter, Settings, scan_engine_controller_url
 
 
 def test_the_tests_ignore_the_env_file_of_the_working_directory(tmp_path, monkeypatch):
@@ -40,6 +40,19 @@ def test_controller_url_uses_only_the_public_url(monkeypatch):
     assert Settings().controller_url is None
     monkeypatch.setenv("SECREVIEW_PUBLIC_URL", "https://new.example")
     assert Settings().controller_url == "https://new.example"
+
+
+def test_a_scan_engine_reads_the_controller_url_after_the_public_url(monkeypatch):
+    monkeypatch.setenv("SECREVIEW_CONTROLLER_URL", "http://user:secret@controller:8000")
+    with pytest.raises(ValueError, match="SECREVIEW_CONTROLLER_URL") as refused:
+        scan_engine_controller_url(Settings())
+    assert "secret" not in str(refused.value)
+
+    monkeypatch.setenv("SECREVIEW_CONTROLLER_URL", "http://controller:8000")
+    monkeypatch.setenv("SECREVIEW_PUBLIC_URL", "")
+    assert scan_engine_controller_url(Settings()) == "http://controller:8000"
+    monkeypatch.setenv("SECREVIEW_PUBLIC_URL", "https://public.example")
+    assert scan_engine_controller_url(Settings()) == "https://public.example"
 
 
 def test_the_transport_accepts_http_and_any_case(monkeypatch):

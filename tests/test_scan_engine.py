@@ -98,17 +98,19 @@ def _enroll(url: str = URL, free: int = 1) -> str:
     return engine_id
 
 
-def test_worker_logs_when_opengrep_is_enabled(monkeypatch, caplog):
+def test_worker_starts_with_only_the_controller_url_and_logs_opengrep(monkeypatch, caplog):
+    # As in docker-compose.yml: the engines are not given SECREVIEW_PUBLIC_URL
+    monkeypatch.setenv("SECREVIEW_CONTROLLER_URL", "http://controller:8000/")
+    addresses = []
     settings = Settings(
         _env_file=None,
         scan_engine_token=SecretStr(TOKEN),
-        secreview_public_url="http://controller.example",
         opengrep_enabled=True,
     )
 
     class FakeControllerClient:
-        def __init__(self, *args, **kwargs):
-            pass
+        def __init__(self, controller_url, *args, **kwargs):
+            addresses.append(controller_url)
 
         def start(self):
             pass
@@ -133,6 +135,7 @@ def test_worker_logs_when_opengrep_is_enabled(monkeypatch, caplog):
     # The worker stores this cache in a module global; keep it from leaking into later tests.
     monkeypatch.setattr(worker, "_rules", None)
 
+    assert addresses == ["http://controller:8000"]
     assert "OpenGrep enabled for code scans" in caplog.text
 
 

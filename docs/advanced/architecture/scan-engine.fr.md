@@ -79,8 +79,9 @@ vulnérabilité.
    non. Activez-y aussi OpenGrep (`SECREVIEW_OPENGREP_ENABLED=true`) pour les scans qu'il exécute
    quand aucun moteur ne répond.
 
-Un moteur refuse de démarrer sans le secret ou sans `SECREVIEW_CONTROLLER_URL`. `SECREVIEW_PUBLIC_URL`, si elle est définie sur un moteur, l'emporte
-sur `SECREVIEW_CONTROLLER_URL`.
+Un moteur refuse de démarrer sans le secret ou sans `SECREVIEW_CONTROLLER_URL`, lue dans
+son environnement uniquement, jamais dans un fichier `.env`. `SECREVIEW_PUBLIC_URL`, si elle est
+définie sur un moteur, l'emporte sur `SECREVIEW_CONTROLLER_URL`.
 
 | Variable | Défaut | Où | Rôle |
 |---|---|---|---|

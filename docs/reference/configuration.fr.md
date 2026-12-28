@@ -234,7 +234,7 @@ n'ouvre aucune base de données : il reçoit ses règles du serveur Controller.
 | Variable | Défaut | Rôle |
 |---|---|---|
 | `SECREVIEW_SCAN_ENGINE_TOKEN` | — | Obligatoire : le secret partagé, le même que sur le serveur Controller ([Moteurs de scan](#moteurs-de-scan)) |
-| `SECREVIEW_CONTROLLER_URL` | — | Obligatoire : adresse interne du serveur Controller (par ex. `http://controller:8000`), où ils [s'enrôlent](../advanced/architecture/scan-engine.md#enrolement-et-jetons-dacces) et [lisent les règles](../advanced/architecture/scan-engine.md#regles) avant chaque scan, les règles OpenGrep copiées dans leur propre `SECREVIEW_OPENGREP_RULES_DIR` ; les moteurs ne lisent aucune base de données |
+| `SECREVIEW_CONTROLLER_URL` | — | Obligatoire : adresse interne du serveur Controller (par ex. `http://controller:8000`), où ils [s'enrôlent](../advanced/architecture/scan-engine.md#enrolement-et-jetons-dacces) et [lisent les règles](../advanced/architecture/scan-engine.md#regles) avant chaque scan, les règles OpenGrep copiées dans leur propre `SECREVIEW_OPENGREP_RULES_DIR` ; les moteurs ne lisent aucune base de données. Lue dans l'environnement uniquement, jamais dans `.env` ; `SECREVIEW_PUBLIC_URL`, si elle est définie sur un moteur, l'emporte |
 | `SECREVIEW_SCAN_ENGINE_ADVERTISE_URL` | IP du nom d'hôte, port d'écoute | URL racine où le serveur Controller leur envoie les scans, donnée à leur enrôlement (par ex. `http://10.42.0.17:8000`, l'IP du pod) |
 
 Un moteur lit aussi :

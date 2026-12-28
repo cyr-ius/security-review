@@ -233,7 +233,7 @@ database: it gets its rules from the Controller server.
 | Variable | Default | Role |
 |---|---|---|
 | `SECREVIEW_SCAN_ENGINE_TOKEN` | — | Required: the shared secret, the same as on the Controller server ([Scan engines](#scan-engines)) |
-| `SECREVIEW_CONTROLLER_URL` | — | Required: internal address of the Controller server (e.g. `http://controller:8000`), where they [enroll](../advanced/architecture/scan-engine.md#enrollment-and-access-tokens) and [read the rules](../advanced/architecture/scan-engine.md#rules) before each scan, OpenGrep rules copied into their own `SECREVIEW_OPENGREP_RULES_DIR`; the engines read no database |
+| `SECREVIEW_CONTROLLER_URL` | — | Required: internal address of the Controller server (e.g. `http://controller:8000`), where they [enroll](../advanced/architecture/scan-engine.md#enrollment-and-access-tokens) and [read the rules](../advanced/architecture/scan-engine.md#rules) before each scan, OpenGrep rules copied into their own `SECREVIEW_OPENGREP_RULES_DIR`; the engines read no database. Read from the environment only, never from `.env`; `SECREVIEW_PUBLIC_URL`, when set on an engine, takes precedence |
 | `SECREVIEW_SCAN_ENGINE_ADVERTISE_URL` | IP of the host name, listening port | Root URL where the Controller server sends them the scans, given at their enrollment (e.g. `http://10.42.0.17:8000`, the pod IP) |
 
 An engine also reads:

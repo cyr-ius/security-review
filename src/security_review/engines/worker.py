@@ -38,7 +38,13 @@ from starlette.concurrency import run_in_threadpool
 from starlette.types import ASGIApp
 
 from .. import __version__, http_server
-from ..config import Settings, configure_logging, get_settings, secret_value
+from ..config import (
+    Settings,
+    configure_logging,
+    get_settings,
+    scan_engine_controller_url,
+    secret_value,
+)
 from ..rules import registry, scanner
 from . import controller_client, local, opengrep, rule_sync
 from .protocol import (
@@ -235,22 +241,21 @@ def main(argv: list[str] | None = None) -> None:
     token = secret_value(settings.scan_engine_token)
     if not token:
         parser.error("SECREVIEW_SCAN_ENGINE_TOKEN is required (the secret of the controller)")
-    if not settings.controller_url:
+    try:
+        controller_url = scan_engine_controller_url(settings)
+        tls = http_server.tls_options(settings)
+    except ValueError as exc:
+        parser.error(str(exc))
+    if not controller_url:
         parser.error(
             "SECREVIEW_CONTROLLER_URL is required: the internal address of the controller, where "
             "the engine enrolls and reads the rules"
         )
-    try:
-        tls = http_server.tls_options(settings)
-    except ValueError as exc:
-        parser.error(str(exc))
     global _controller_client, _rules
     # Never the database: no rule until the controller gives them
     registry.publish([], ["no rule received from the Controller server yet"])
     advertised = settings.scan_engine_advertise_url or _own_url(args.host, args.port, tls)
-    client = controller_client.ControllerClient(
-        settings.controller_url, token, advertised, status=_status
-    )
+    client = controller_client.ControllerClient(controller_url, token, advertised, status=_status)
     _controller_client = client
     client.start()
     _rules = rule_sync.RuleCache(
