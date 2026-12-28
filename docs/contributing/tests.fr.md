@@ -73,6 +73,21 @@ def test_advisories_import_and_status(tmp_path, capsys):
 En CI, `tests.yml` lance la suite sur Python 3.14 et 3.15 (voir
 [Vérifications, revues et publication](checks-and-releases.md)).
 
+## Tests sur PostgreSQL
+
+Le verrou de la file des scans entre plusieurs serveurs Controller ne peut pas être testé sur
+SQLite. Son test, dans `tests/test_scan_queue.py`, est ignoré sauf si `TEST_POSTGRES_URL` donne un
+serveur PostgreSQL ; le job **postgres** de `tests.yml` en démarre un. Le test crée sa propre base
+et la supprime à la fin : l'utilisateur de l'URL doit avoir le droit de créer des bases. Utilisez
+un serveur jetable :
+
+```bash
+docker run --rm -d --name secreview-test-pg -e POSTGRES_PASSWORD=postgres -p 127.0.0.1:5433:5432 postgres:18-alpine
+TEST_POSTGRES_URL=postgresql+psycopg2://postgres:postgres@127.0.0.1:5433/postgres \
+  uv run pytest -n0 tests/test_scan_queue.py
+docker stop secreview-test-pg
+```
+
 ## Règles OpenGrep par défaut
 
 Les [règles OpenGrep par défaut](../review/analysis/opengrep.md#regles-par-defaut) sont des

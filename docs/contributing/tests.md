@@ -73,6 +73,20 @@ def test_advisories_import_and_status(tmp_path, capsys):
 In CI, `tests.yml` runs the suite on Python 3.14 and 3.15 (see
 [Checks, reviews and releases](checks-and-releases.md)).
 
+## Tests on PostgreSQL
+
+The lock of the scan queue between several Controller servers cannot be tested on SQLite. Its test
+in `tests/test_scan_queue.py` is skipped unless `TEST_POSTGRES_URL` gives a PostgreSQL server; the
+**postgres** job of `tests.yml` starts one. The test creates its own database and drops it at the
+end: the user of the URL must be allowed to create databases. Use a disposable server:
+
+```bash
+docker run --rm -d --name secreview-test-pg -e POSTGRES_PASSWORD=postgres -p 127.0.0.1:5433:5432 postgres:18-alpine
+TEST_POSTGRES_URL=postgresql+psycopg2://postgres:postgres@127.0.0.1:5433/postgres \
+  uv run pytest -n0 tests/test_scan_queue.py
+docker stop secreview-test-pg
+```
+
 ## Default OpenGrep rules
 
 The [default OpenGrep rules](../review/analysis/opengrep.md#default-rules) are YAML files in

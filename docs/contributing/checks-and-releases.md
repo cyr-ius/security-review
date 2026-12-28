@@ -46,7 +46,8 @@ In CI, `lint.yml` runs ruff (**ruff** job) and, in the **web** job, Prettier and
 build; `tests.yml` runs pytest on Python 3.14 and 3.15 with `uv sync --locked` (run `uv lock`
 after a change of dependencies) with the pinned OpenGrep release of
 `.devcontainer/install-opengrep.sh` (for the test of the
-[default OpenGrep rules](tests.md#default-opengrep-rules)), and builds the `security-review-ci`
+[default OpenGrep rules](tests.md#default-opengrep-rules)), tests the scan queue on
+[PostgreSQL](tests.md#tests-on-postgresql) (**postgres** job), and builds the `security-review-ci`
 client alone (**ci-client** job). The **build** job of `docs.yml` runs on every pull request,
 because the protection of `master` requires it, but builds the documentation (`mkdocs build
 --strict`) only when the pull request changes `docs/`, `mkdocs.yml`, `examples/`,
