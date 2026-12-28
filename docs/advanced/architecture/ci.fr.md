@@ -68,7 +68,8 @@ Toutes leurs options : [Ligne de commande](../../reference/cli.md#security-revie
 
 Options communes (sauf `guard` et `lsp`) : `--url` (par défaut `SECREVIEW_CONTROLLER_URL`), `--token-stdin` (lit le
 jeton sur l'entrée standard au lieu de `SECREVIEW_CI_TOKEN`), `--cafile` (CA du certificat du
-serveur Controller), `--allow-http`, `--timeout` (secondes, 60 par défaut), `--busy-retries`
+serveur Controller), `--allow-http`, `--timeout` (secondes sans réponse,
+900 par défaut pour `scan-codebase` et `scan-deps`, 60 pour les autres), `--busy-retries`
 (3 par défaut).
 
 Quand tous les créneaux OpenGrep ou tous les moteurs de scan sont pris, le serveur Controller

@@ -23,7 +23,7 @@ from security_review import ci_client, http_server, web_api
 from security_review.auth import token_store
 from security_review.ci_client import related
 from security_review.clients import skill_bundle
-from security_review.config import get_settings
+from security_review.config import Settings, get_settings
 from security_review.deps import advisories, depscan
 from security_review.engines.opengrep import OpenGrepBusyError
 from security_review.http_server import Role
@@ -2017,6 +2017,25 @@ def test_scan_code_still_busy_is_explained(controller, ci_token, monkeypatch, ca
     error = json.loads(capsys.readouterr().err.splitlines()[-1])["error"]
     assert "(503)" in error and "busy" in error and "--busy-retries" in error
     assert "authentication" not in error
+
+
+def test_a_scan_is_waited_for_longer_than_the_time_limit_of_an_engine(monkeypatch, tmp_path):
+    timeouts = []
+
+    def urllib_fetch(cafile, timeout):
+        timeouts.append(timeout)
+        return lambda *_: (500, "application/json", b"{}", None)
+
+    monkeypatch.setattr(ci_client, "urllib_fetch", urllib_fetch)
+    monkeypatch.setenv(ci_client.TOKEN_VARIABLE, "test-token")
+    (tmp_path / "a.py").write_text("x = 1\n", encoding="utf-8")
+    common = ["--url", URL, "--project", "shop-api"]
+    scan = ["scan-codebase", str(tmp_path), "--no-git", "--branch", "main", *common]
+
+    for argv in (scan, [*scan, "--timeout", "5"], ["trend", *common]):
+        assert ci_client.main(argv) == 2
+    assert timeouts[0] > Settings(_env_file=None).scan_engine_timeout_seconds
+    assert timeouts[1:] == [5, 60]
 
 
 def test_scan_code_of_a_missing_directory_is_a_usage_error(

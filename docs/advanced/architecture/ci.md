@@ -64,7 +64,8 @@ All their options: [Command line](../../reference/cli.md#security-review-ci).
 
 Common options (except `guard` and `lsp`): `--url` (default `SECREVIEW_CONTROLLER_URL`), `--token-stdin` (reads the token
 on stdin instead of `SECREVIEW_CI_TOKEN`), `--cafile` (CA of the Controller server certificate),
-`--allow-http`, `--timeout` (seconds, default 60), `--busy-retries` (default 3).
+`--allow-http`, `--timeout` (seconds without an answer, default 900
+for `scan-codebase` and `scan-deps`, 60 for the others), `--busy-retries` (default 3).
 
 When every OpenGrep slot or scan engine is taken, the Controller server refuses a scan with `503`
 and `Retry-After`: the client sends it again up to `--busy-retries` times, after the delay asked

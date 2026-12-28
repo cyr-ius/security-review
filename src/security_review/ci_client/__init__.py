@@ -61,6 +61,9 @@ EXIT_ERROR = 2
 
 CI_PATH = "/api/v1/ci"
 DEFAULT_TIMEOUT = 60.0
+# A scan is answered once it is over: above the time limit of a scan engine on the controller
+# (SECREVIEW_SCAN_ENGINE_TIMEOUT_SECONDS, 660 s by default)
+SCAN_TIMEOUT = 900.0
 # Bound of an answer read from the controller (a SARIF log of a large project included)
 MAX_RESPONSE_BYTES = 64 * 1024 * 1024
 # Bound of a dependency file read by scan-deps (the controller applies its own limit)
@@ -1346,7 +1349,10 @@ def _parser() -> argparse.ArgumentParser:
         help="allow plain HTTP to a non-loopback controller (the token would travel in clear)",
     )
     common.add_argument(
-        "--timeout", type=float, default=DEFAULT_TIMEOUT, help="seconds (default: 60)"
+        "--timeout",
+        type=float,
+        help=f"seconds without an answer (default: {SCAN_TIMEOUT:g} for scan-codebase and "
+        f"scan-deps, {DEFAULT_TIMEOUT:g} for the others)",
     )
     common.add_argument(
         "--busy-retries",
@@ -2516,6 +2522,9 @@ def main(argv: list[str] | None = None, fetch: Fetch | None = None) -> int:
         if not args.url:
             raise ValueError(f"No controller URL: give --url or set {URL_VARIABLE}")
         token = _read_token(args.token_stdin)
+        if args.timeout is None:
+            scans = args.command in ("scan-codebase", "scan-deps")
+            args.timeout = SCAN_TIMEOUT if scans else DEFAULT_TIMEOUT
         fetch = fetch or urllib_fetch(args.cafile, args.timeout)
 
         def send(route: str, payload: dict) -> bytes:
