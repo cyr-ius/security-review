@@ -92,9 +92,11 @@ export class ProjectProfileComponent {
   readonly exposure = computed<MessageKey>(
     () => EXPOSURE_LABELS[valuesOf(this.card(), 'exposure')[0] ?? 'unknown'],
   );
-  /** Some values come from the agent alone. */
+  /** Some values come from the agent alone; an unknown exposure has nothing to confirm. */
   readonly toConfirm = computed(() =>
-    Object.values(this.card()?.fields ?? {}).some((field) => field.source === 'agent'),
+    Object.values(this.card()?.fields ?? {}).some(
+      (field) => field.source === 'agent' && field.value !== 'unknown',
+    ),
   );
 
   /** Filled with the known values, whoever gave them: saving the form confirms them. */
