@@ -94,3 +94,28 @@ def fetch():
 `test_bundled_rules_match_their_test_cases` runs OpenGrep on these cases and fails when a rule
 misses a `ruleid:` line, matches an `ok:` line, or has no case at all. It needs the `opengrep`
 executable (installed in the devcontainer and in CI) and is skipped without it.
+
+## Load test of the codebase scans
+
+`scripts/load_test_scans.py` measures how many `scan-codebase` a deployment sustains, to choose the
+number of [scan engines](../advanced/architecture/scan-engine.md#sizing). It is run by hand, never in
+CI:
+
+```bash
+# Disposable: a controller (SQLite, temporary directory) and two scan engines on this machine
+uv run python scripts/load_test_scans.py ../my-repository --local 2 --concurrency 1,2,4
+
+# A test deployment, with a ci token of the project load-test in SECREVIEW_CI_TOKEN
+uv run python scripts/load_test_scans.py ../my-repository --url https://secreview-test.example.com \
+    --project load-test --concurrency 1,5,20 --output load.json
+```
+
+Each line gives, for a number of clients at once, the scans that succeeded and failed, the `503`
+answers of busy engines, the duration of a scan as a pipeline sees it (median and 95th percentile,
+retries included) and the scans per hour; `--local` adds the peak memory of each engine. `--copies`
+repeats the files to get closer to a large repository.
+
+- `--local` needs `opengrep`, and refuses to start without 4 GiB available per engine
+  (`--engine-memory-gb` lowers it for a small directory).
+- Do not aim it at a production deployment: its scans take the slots of the pipelines.
+- The reports are not saved: the load of the database is not measured.
