@@ -109,6 +109,17 @@ def fetch():
 misses a `ruleid:` line, matches an `ok:` line, or has no case at all. It needs the `opengrep`
 executable (installed in the devcontainer and in CI) and is skipped without it.
 
+## Detection benchmark
+
+`scripts/detection_benchmark.py` measures the default rules on the OWASP Benchmark and on a corpus of
+real projects, cloned at pinned commits outside this repository. It gives the figures of the
+[detection benchmark](../reference/detection-benchmark.md#method), and is run by hand, never in CI: run
+it again after a change of the taint rules or of the OpenGrep version, and update that page. Never
+adjust a rule to an idiom of the benchmark.
+
+It also reports the rules that OpenGrep gave up for lack of memory or time, which the product does
+not log: figures with such a warning are incomplete.
+
 ## Load test of the codebase scans
 
 `scripts/load_test_scans.py` measures how many `scan-codebase` a deployment sustains, to choose the

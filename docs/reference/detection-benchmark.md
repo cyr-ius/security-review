@@ -11,14 +11,14 @@ run: the built-in pattern rules and the default OpenGrep rules.
 | Engine | Analysis | Role |
 |---|---|---|
 | [Built-in rules](../review/rules.md) (always enabled) | Line-by-line patterns (regular expressions) | Leads: weak algorithms, risky calls, secrets, configuration. Broad, with false positives |
-| [OpenGrep rules](../review/analysis/opengrep.md#default-rules) (`SECREVIEW_OPENGREP_ENABLED=true`) | Syntax tree, and data flow for the taint rules (165 today, 77 when the scores below were measured) | Static analysis (SAST): a value read from the request is followed to a dangerous call, a sanitizer on the way stops it |
+| [OpenGrep rules](../review/analysis/opengrep.md#default-rules) (`SECREVIEW_OPENGREP_ENABLED=true`) | Syntax tree, and data flow for the taint rules (165 of the 297 default rules) | Static analysis (SAST): a value read from the request is followed to a dangerous call, a sanitizer on the way stops it |
 
 The taint analysis follows a value **within a file**: through variables, string building, lists
 and dictionaries, and through the functions of the file (`--taint-intrafile`,
 `SECREVIEW_OPENGREP_TAINT_INTRAFILE`). The
 [cross-file analysis](../review/analysis/opengrep.md#cross-file-analysis), enabled by default,
-also follows it from one file to another (controller, then service, then data access layer): it is
-measured [separately](#cross-file-analysis), the scores below are measured without it. The AI
+also follows it from one file to another (controller, then service, then data access layer): the
+scores below are given with and without it. The AI
 review, guided by the [checklists](../review/checklists.md), and a human reviewer cover the flows
 the scan misses, the business logic and the missing checks (authorization, for example).
 
@@ -27,17 +27,39 @@ the scan misses, the business logic and the missing checks (authorization, for e
 Score of the OWASP Benchmark: **true positive rate (TPR) minus false positive rate (FPR)**, per
 category, then averaged over the categories. A tool that flags everything, or nothing, scores 0 %.
 
-| Benchmark | Test cases | Built-in rules | OpenGrep rules | Both engines |
-|---|---|---|---|---|
-| Java 1.2 | 2,740 | 23 % | 59 % | **67 %** (TPR 85 %, FPR 19 %) |
-| Python 0.1 | 1,230 | 16 % | 31 % | **45 %** (TPR 77 %, FPR 31 %) |
+| Benchmark | Test cases | Built-in rules | OpenGrep rules | Both engines | Both, without the cross-file analysis |
+|---|---|---|---|---|---|
+| Java 1.2 | 2,740 | 23 % | 56 % | **64 %** (TPR 91 %, FPR 27 %) | 61 % (TPR 85 %, FPR 25 %) |
+| Python 0.1 | 1,230 | 16 % | 27 % | **43 %** (TPR 80 %, FPR 38 %) | 43 % (TPR 80 %, FPR 38 %) |
 
-Measured on 2026-11-12 with OpenGrep 1.31.0 and `--taint-intrafile`, and the rules of commit
-`0a0614b1` (147 OpenGrep rules, built-in rules of `default_rules.toml`). Without
-`--taint-intrafile`, Java scores 51 % (TPR 84 %, FPR 34 %): following the value into the helper
-methods of a test case shows when they return a constant. Python is unchanged.
+Measured on 2026-12-28 with OpenGrep 2.2.0 and the default settings (`--taint-intrafile`, cross-file
+analysis of depth 3), and the rules of commit `fc35565b`: 297 OpenGrep rules, of which 165 follow a
+data flow, and the built-in rules of `default_rules.toml`. The benchmarks are pinned to the commits
+`86d670ff` (Java) and `f1291485` (Python).
+
+The cross-file analysis finds more in Java (TPR 85 to 91 %), where the test cases call helper
+classes of the project, and flags slightly more safe cases (FPR 25 to 27 %). It changes nothing in
+Python.
+
+### Why the scores are lower than before
+
+The previous measure (2026-11-12, OpenGrep 1.31.0, commit `0a0614b1`: 147 rules, of which 60 follow a
+data flow) gave 67 % in Java and 45 % in Python, without the cross-file analysis. Replayed with the
+rules and the engine of that date, the script below finds the same scores, so each drop has one
+cause:
+
+| Benchmark | Before | Now, same analysis | Cause |
+|---|---|---|---|
+| Java 1.2 | 67 % | 61 % | **The rules** (commit `19b99b4a`): they follow a value put in a map or a builder. They do not tell the keys of a map apart: the 69 more safe cases flagged all put the request value in a `HashMap` and read another key |
+| Python 0.1 | 45 % | 43 % | **The engine**: OpenGrep 2 analyzes the `match` statement, which OpenGrep 1.31.0 did not follow. It finds more real vulnerabilities (TPR 77 to 80 %) and flags the safe cases whose dangerous branch is never taken (FPR 31 to 38 %). The rules added since change nothing |
+
+Both changes follow flows that exist in real code; no rule was changed to raise the score.
 
 ### With the AI review (estimate)
+
+!!! note "Not measured again"
+    This estimate was made in November 2026 on the alerts of the previous measure (67 % and 45 %).
+    It was not redone with the current rules and engine: do not compare it with the scores above.
 
 The scan produces leads that the [AI review](../review/index.md) confirms or dismisses by
 reading the code. To estimate the score of this whole chain, 394 flagged test cases (209 Java,
@@ -66,47 +88,47 @@ This is an estimate, not a measure of the benchmark:
 
 ### Java, per category (both engines)
 
-| Category | CWE | TPR | FPR | Score |
-|---|---|---|---|---|
-| Command injection | 78 | 63 % | 35 % | 27 % |
-| Weak cipher | 327 | 75 % | 0 % | 75 % |
-| Weak hash | 328 | 69 % | 0 % | 69 % |
-| LDAP injection | 90 | 89 % | 22 % | 67 % |
-| Path traversal | 22 | 82 % | 31 % | 51 % |
-| Insecure cookie | 614 | 100 % | 0 % | 100 % |
-| SQL injection | 89 | 94 % | 26 % | 68 % |
-| Trust boundary violation | 501 | 87 % | 47 % | 40 % |
-| Weak random | 330 | 100 % | 0 % | 100 % |
-| XPath injection | 643 | 93 % | 15 % | 78 % |
-| Cross-site scripting | 79 | 89 % | 32 % | 57 % |
+| Category | CWE | TPR | FPR | Score | Without cross-file |
+|---|---|---|---|---|---|
+| Command injection | 78 | 66 % | 42 % | 24 % | 25 % |
+| Weak cipher | 327 | 75 % | 0 % | 75 % | 75 % |
+| Weak hash | 328 | 69 % | 0 % | 69 % | 69 % |
+| LDAP injection | 90 | 100 % | 41 % | 59 % | 51 % |
+| Path traversal | 22 | 92 % | 47 % | 44 % | 39 % |
+| Insecure cookie | 614 | 100 % | 0 % | 100 % | 100 % |
+| SQL injection | 89 | 100 % | 38 % | 62 % | 58 % |
+| Trust boundary violation | 501 | 100 % | 56 % | 44 % | 31 % |
+| Weak random | 330 | 100 % | 0 % | 100 % | 100 % |
+| XPath injection | 643 | 100 % | 35 % | 65 % | 68 % |
+| Cross-site scripting | 79 | 100 % | 43 % | 57 % | 50 % |
 
 ### Python, per category (both engines)
 
-| Category | CWE | TPR | FPR | Score |
-|---|---|---|---|---|
-| Command injection | 78 | 54 % | 100 % | -46 % |
-| Code injection | 94 | 100 % | 100 % | 0 % |
-| Deserialization | 502 | 100 % | 33 % | 67 % |
-| Weak hash | 328 | 100 % | 0 % | 100 % |
-| LDAP injection | 90 | 50 % | 0 % | 50 % |
-| Path traversal | 22 | 65 % | 43 % | 22 % |
-| Open redirect | 601 | 77 % | 43 % | 34 % |
-| Insecure cookie | 614 | 100 % | 0 % | 100 % |
-| SQL injection | 89 | 60 % | 0 % | 60 % |
-| Trust boundary violation | 501 | 50 % | 26 % | 24 % |
-| Weak random | 330 | 100 % | 0 % | 100 % |
-| XPath injection | 643 | 63 % | 31 % | 32 % |
-| Cross-site scripting | 79 | 58 % | 29 % | 29 % |
-| XML external entities | 611 | 100 % | 35 % | 65 % |
+| Category | CWE | TPR | FPR | Score | Without cross-file |
+|---|---|---|---|---|---|
+| Command injection | 78 | 54 % | 100 % | -46 % | -46 % |
+| Code injection | 94 | 100 % | 100 % | 0 % | 0 % |
+| Deserialization | 502 | 100 % | 33 % | 67 % | 67 % |
+| Weak hash | 328 | 100 % | 0 % | 100 % | 100 % |
+| LDAP injection | 90 | 75 % | 15 % | 60 % | 60 % |
+| Path traversal | 22 | 69 % | 51 % | 18 % | 18 % |
+| Open redirect | 601 | 77 % | 62 % | 15 % | 15 % |
+| Insecure cookie | 614 | 100 % | 0 % | 100 % | 100 % |
+| SQL injection | 89 | 60 % | 0 % | 60 % | 60 % |
+| Trust boundary violation | 501 | 56 % | 53 % | 3 % | 3 % |
+| Weak random | 330 | 100 % | 0 % | 100 % | 100 % |
+| XPath injection | 643 | 71 % | 40 % | 31 % | 31 % |
+| Cross-site scripting | 79 | 61 % | 36 % | 25 % | 25 % |
+| XML external entities | 611 | 100 % | 35 % | 65 % | 65 % |
 
 ## Reading the results
 
 - **Most remaining false positives come from conditions and containers.** A test case is safe
   when the value is dropped or replaced along the way (a branch that is never taken, a list
-  element that is not the one read back, a value replaced in a dictionary). OpenGrep does not
-  evaluate conditions and does not tell the keys of a container apart: such a case is flagged,
-  and left to the review. Helper methods that return a constant are no longer flagged, since the
-  analysis follows the functions of the file.
+  element or a map key that is not the one read back). OpenGrep does not evaluate conditions and
+  does not tell the keys of a container apart: such a case is flagged, and left to the review.
+  Helper methods that return a constant are not flagged, since the analysis follows the functions
+  of the file.
 - **The two engines complement each other.** The strict OpenGrep rules flag a weak hash or a
   weak random value only for a named secret (password, token, key); the broad built-in rules flag
   every use, which is what the benchmark expects. The gate does not block these medium leads at
@@ -126,6 +148,10 @@ WebGoat, Spring PetClinic, Django, Flask, Express, OWASP Juice Shop, eShopOnWeb,
 Rust (Axum, SQLx) application, plus non-web Python projects (httpie, black, pip, uvicorn), on
 which command line arguments and the environment are not sources.
 
+The figures of this section were measured again on 2026-12-28, on the projects and commits pinned in
+`scripts/detection_benchmark.py` (the Rust application is not one of them). The commits of the
+previous measures were not recorded: a difference with them can come from the project.
+
 ### PHP, Ruby, Kotlin, Android and Terraform
 
 These families have no OWASP Benchmark: each one is measured on a deliberately vulnerable
@@ -134,60 +160,83 @@ built-in rules (the families of the language, plus `CFG-*` for Terraform).
 
 | Language | Vulnerable application | Alerts | Real application | Alerts |
 |---|---|---|---|---|
-| PHP | DVWA | 41 | BookStack (Laravel) | 0 `PHP-*` |
-| Ruby, Rails | RailsGoat | 18 | Lobsters | 18 |
+| PHP | DVWA | 40 `PHP-*` | BookStack (Laravel) | 0 `PHP-*` |
+| Ruby, Rails | RailsGoat | 18 | Lobsters | 25 |
 | Kotlin, Android | AndroGoat | 14 | Now in Android | 2 (`allowBackup`) |
 | Terraform | TerraGoat | 29 | terraform-aws-eks | 6 |
 
-Measured on 2026-11-21 with the rules of the commit that adds them. The first run found false
-positives on the real applications, now corrected and covered by a test: MySQL identifiers in
+These rules have not changed since they were added (2026-11-21), when the first run found false
+positives on the real applications, corrected and covered by a test: MySQL identifiers in
 backticks read as shell commands (`PHP-001`, `RB-001`), `raw` on a fixed string (`RB-005`), a
 string hash key read as a SQL fragment (`RB-002`), and a comment ending in `from IRSA` read as a
 Dockerfile `FROM` (`CFG-003`). The remaining alerts on the real applications are leads to check:
-`raw` with an interpolated user name, a command run through a shell, `0.0.0.0/0` in an egress rule
-(`CFG-004` does not tell ingress from egress), backups allowed.
+HTML marked as safe (`RB-005`, 19 of the 25 alerts of Lobsters), a command run through a shell,
+`0.0.0.0/0` in an egress rule (`CFG-004` does not tell ingress from egress), backups allowed.
 
-A line-by-line rule does not follow a value. The OpenGrep taint rules of PHP and Ruby do, within a
-file:
+A line-by-line rule does not follow a value. The OpenGrep taint rules do. Their alerts, with the
+cross-file analysis:
 
-| Application | OpenGrep alerts | Detail |
+| Application | Taint alerts | Detail |
 |---|---|---|
-| DVWA | 38 | Command 9, SQL 8, XSS 6, redirect 3, `eval` 2, path 10 |
-| BookStack | 3 | A redirect guarded by a same-origin check, two `unlink` |
-| RailsGoat | 9 | Every known flow: SQL, `Marshal.load`, `constantize`, `send_file`, redirects, `html_safe` |
-| Lobsters | 2 | A duration interpolated into SQL, a `send_file` |
+| DVWA | 53 | SQL 12, path 10, command 9, response header 8, XSS 6, upload 3, redirect 3, `eval` 2 |
+| BookStack | 9 | File upload 3, mass assignment 3, SQL 2, a redirect guarded by a same-origin check |
+| RailsGoat | 12 | `constantize` 3, redirect 2, path 2, command, SQL, `Marshal.load`, mass assignment, `html_safe` |
+| Lobsters | 1 | A request value in a JavaScript log |
 
 The first run on the real applications found false positives, corrected and covered by a test: a
 Laravel `$request->query()` read as a database query, `php://input` read as a path, redirects to a
 URL built by the application (`$page->getUrl()`, `redirect_to @post`, `user_path(params[:id])`,
-a relative path), Active Record `or()` and records found with `find_by`. A flow that crosses files
-is still missed: DVWA builds its XSS in one file and prints it from another.
+a relative path), Active Record `or()` and records found with `find_by`. A flow that goes
+through an included file is still missed: DVWA builds its XSS in one file and prints it from another.
 
 ### Cross-file analysis
 
 Each project of the corpus was scanned with the default OpenGrep rules twice, without and with
 the [cross-file analysis](../review/analysis/opengrep.md#cross-file-analysis)
-(`--enable-interfile --interfile-depth 3`, `--taint-intrafile` in both runs, 2 jobs). The first
-run found mostly false positives on the real applications; the rules were then corrected, each
-correction covered by a test:
+(`--enable-interfile --interfile-depth 3`, `--taint-intrafile` in both runs, 2 jobs):
 
-| Project | Added alerts, first run | Added alerts, corrected rules | Of which real | Duration | Peak memory |
-|---|---|---|---|---|---|
-| RailsGoat | 2 | 2 | 2 (command and path in a model called by a controller) | 3 → 10 s | 259 → 319 MiB |
-| WebGoat | 4 | 4 | 1 or 2 (a user name concatenated into SQL, validated on input) | 25 → 134 s | 528 → 986 MiB |
-| OWASP Juice Shop | 7 | 1 | 0 (a prototype pollution unreachable in practice) | 15 → 67 s | 525 → 767 MiB |
-| DVWA, PyGoat, Spring PetClinic, Flask | 0 | 0 | | × 2 to 3 | + 10 to 25 % |
-| eShopOnWeb | 3 | 0 | | × 2 | + 20 % |
-| Lobsters | 1 | 0 | | × 3.5 | + 55 % |
-| BookStack | 24 | 5 | 0 | 14 → 48 s | 286 → 897 MiB |
-| Django | 7 | 0 | | 27 → 96 s | 311 → 855 MiB |
-| Gitea | 5 | 1 | A lead (open redirect) | 43 → 96 s | 300 MiB → 1.9 GiB |
+| Project | Files | Alerts without → with | Added | Removed | Duration | Peak memory |
+|---|---|---|---|---|---|---|
+| RailsGoat | 179 | 15 → 17 | 2 | 0 | 3.1 → 8.7 s | 0.3 → 0.4 GiB |
+| WebGoat | 1,076 | 65 → 68 | 4 | 1 | 28 → 145 s | 0.6 → 1.0 GiB |
+| OWASP Juice Shop | 886 | 272 → 273 | 1 | 0 | 22 → 103 s | 0.6 → 0.9 GiB |
+| DVWA | 197 | 68 → 68 | 0 | 0 | 1.8 → 4.9 s | 0.3 → 0.4 GiB |
+| PyGoat | 333 | 114 → 114 | 0 | 0 | 3.1 → 8.4 s | 0.3 → 0.4 GiB |
+| Spring PetClinic | 88 | 12 → 12 | 0 | 0 | 0.8 → 1.4 s | 0.2 → 0.3 GiB |
+| Flask | 117 | 1 → 1 | 0 | 0 | 1.9 → 5.9 s | 0.3 → 0.3 GiB |
+| Express | 157 | 9 → 9 | 0 | 0 | 1.4 → 3.0 s | 0.3 → 0.3 GiB |
+| eShopOnWeb | 324 | 21 → 21 | 0 | 0 | 1.3 → 3.6 s | 0.3 → 0.3 GiB |
+| httpie | 157 | 29 → 30 | 1 | 0 | 2.5 → 6.4 s | 0.3 → 0.4 GiB |
+| black | 521 | 4 → 4 | 0 | 0 | 12 → 52 s | 0.6 → 0.7 GiB |
+| pip | 783 | 13 → 16 | 3 | 0 | 22 → 84 s | 0.5 → 0.8 GiB |
+| uvicorn | 96 | 16 → 16 | 0 | 0 | 7.6 → 28 s | 0.3 → 0.4 GiB |
+| Lobsters | 726 | 9 → 8 | 0 | 1 | 3.4 → 11 s | 0.3 → 0.5 GiB |
+| BookStack | 2,238 | 53 → 58 | 5 | 0 | 18 → 52 s | 0.4 → 1.0 GiB |
+| Django | 3,454 | 44 → 38 | 0 | 6 | 27 → 93 s | 0.4 → 1.0 GiB |
+| Gitea | 3,829 | 47 → 44 | 1 | 4 | 68 → 104 s | 0.4 → 1.9 GiB |
+| Spring Boot | 9,628 | 141 → 143 | 2 | 0 | 48 → 108 s | 0.5 → 1.5 GiB |
+| Mattermost | 9,584 | 130 → 126 | 0 | 4 | 340 → 310 s | 0.8 → 3.5 GiB |
 
-Measured on 2026-12-20 with OpenGrep 2.2.0, on the files that `scan-codebase` sends for Juice Shop and
-Gitea (source files only). The corrected rules lose no finding of the scan without the cross-file
-analysis on the deliberately vulnerable applications, and the cross-file analysis also removes
-false positives: six open redirects on Django (URLs built by its admin), four DOM XSS on Gitea
-(HTML returned by its own server), a `send_file` on Lobsters.
+Measured on 2026-12-28 with OpenGrep 2.2.0, on the files that `scan-codebase` sends. The duration is
+that of OpenGrep; the memory is that of the whole scan process, files included. Large projects are
+measured with more jobs in [Scan engines: sizing](../advanced/architecture/scan-engine.md#sizing).
+
+- **Mattermost** is above the size that a deployment accepts by default, and OpenGrep
+  [gave up some rules for lack of memory](../advanced/architecture/scan-engine.md#how-long-a-scan-takes-and-how-much-memory)
+  with the cross-file analysis: its figures are incomplete.
+- **Added alerts.** The two of RailsGoat are real (a command and a path, in a model called by a
+  controller). On WebGoat, one is a lead: a user name concatenated into SQL, validated on input. The
+  others are not vulnerabilities: a path checked before use, a utility run by hand and a log at debug
+  level (WebGoat), a file name taken from a response header and cleaned (httpie), the HTTP client
+  copied into pip, a prototype pollution unreachable in practice (Juice Shop), two logs of the error
+  handler of Spring Boot. The open redirect of Gitea is a lead.
+- **Removed alerts.** They are false positives: URLs built by the admin of Django, HTML returned by
+  the own server of Gitea, redirects validated by a function of another file (Mattermost), a
+  `send_file` on Lobsters.
+
+A first measure, on 2026-12-20, found mostly false positives on the real applications (24 on
+BookStack, 7 on Django, 5 on Gitea); the rules were then corrected, each correction covered by a
+test.
 
 The corrections make the default taint rules more precise, with or without the cross-file
 analysis:
@@ -207,9 +256,20 @@ follow. The cross-file analysis is enabled by default.
 
 ## Method
 
-1. Scan the source of the benchmark with the default OpenGrep rules of the language
-   (`opengrep scan --json --taint-intrafile --config src/security_review/rules/opengrep/<language> <benchmark>`),
-   and each test file with the built-in rules (`scanner.scan_content_detailed`).
+`scripts/detection_benchmark.py` clones the OWASP Benchmark and the projects of the corpus at the
+commits it pins, scans them with the code of the product and prints these figures. The projects are
+only read, never run nor built; neither the database nor the `.env` file is used:
+
+```bash
+uv run python scripts/detection_benchmark.py owasp --workdir /tmp/bench --output owasp.json
+uv run python scripts/detection_benchmark.py corpus django gitea --workdir /tmp/bench --jobs 2
+```
+
+`--rules` measures the rules of another commit (from `git archive`), to tell the effect of the rules
+from that of the engine. For the OWASP Benchmark:
+
+1. Scan the files that `scan-codebase` sends with all the default OpenGrep rules, without then with
+   the cross-file analysis, and with the built-in rules (`scanner.scan_content_detailed`).
 2. A test case is **flagged** when a finding on its file has the CWE of its category, or a child
    CWE (338 for 330, 95 for 94, 77 for 78, 80 for 79, 326 for 327, 916 for 328).
 3. Compare with `expectedresults-<version>.csv` of the benchmark: a flagged real vulnerability is

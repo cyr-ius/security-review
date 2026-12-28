@@ -11,15 +11,14 @@ tournent : les règles par motifs intégrées et les règles OpenGrep par défau
 | Moteur | Analyse | Rôle |
 |---|---|---|
 | [Règles intégrées](../review/rules.md) (toujours actives) | Motifs ligne par ligne (expressions régulières) | Pistes : algorithmes faibles, appels risqués, secrets, configuration. Larges, avec des faux positifs |
-| [Règles OpenGrep](../review/analysis/opengrep.md#regles-par-defaut) (`SECREVIEW_OPENGREP_ENABLED=true`) | Arbre syntaxique, et flux de données pour les règles de propagation (taint) (165 aujourd'hui, 77 lors de la mesure des scores ci-dessous) | Analyse statique (SAST) : une valeur lue dans la requête est suivie jusqu'à un appel dangereux, un assainissement en chemin l'arrête |
+| [Règles OpenGrep](../review/analysis/opengrep.md#regles-par-defaut) (`SECREVIEW_OPENGREP_ENABLED=true`) | Arbre syntaxique, et flux de données pour les règles de propagation (taint) (165 des 297 règles par défaut) | Analyse statique (SAST) : une valeur lue dans la requête est suivie jusqu'à un appel dangereux, un assainissement en chemin l'arrête |
 
 L'analyse de propagation suit une valeur **dans un fichier** : à travers les variables, la
 construction de chaînes, les listes et les dictionnaires, et à travers les fonctions du fichier
 (`--taint-intrafile`, `SECREVIEW_OPENGREP_TAINT_INTRAFILE`).
 L'[analyse entre fichiers](../review/analysis/opengrep.md#analyse-entre-fichiers), activée par
 défaut, la suit aussi d'un fichier à l'autre (contrôleur, puis service, puis couche d'accès aux
-données) : elle est mesurée [à part](#analyse-entre-fichiers), les scores ci-dessous sont mesurés
-sans elle. La revue par l'IA, guidée par les [checklists](../review/checklists.md), et une
+données) : les scores ci-dessous sont donnés avec et sans elle. La revue par l'IA, guidée par les [checklists](../review/checklists.md), et une
 relecture humaine couvrent les flux que le scan manque, la logique métier et les contrôles absents
 (autorisation, par exemple).
 
@@ -28,17 +27,41 @@ relecture humaine couvrent les flux que le scan manque, la logique métier et le
 Score de l'OWASP Benchmark : **taux de vrais positifs (TPR) moins taux de faux positifs (FPR)**,
 par catégorie, puis moyenne des catégories. Un outil qui signale tout, ou rien, obtient 0 %.
 
-| Benchmark | Cas de test | Règles intégrées | Règles OpenGrep | Les deux moteurs |
-|---|---|---|---|---|
-| Java 1.2 | 2 740 | 23 % | 59 % | **67 %** (TPR 85 %, FPR 19 %) |
-| Python 0.1 | 1 230 | 16 % | 31 % | **45 %** (TPR 77 %, FPR 31 %) |
+| Benchmark | Cas de test | Règles intégrées | Règles OpenGrep | Les deux moteurs | Les deux, sans l'analyse entre fichiers |
+|---|---|---|---|---|---|
+| Java 1.2 | 2 740 | 23 % | 56 % | **64 %** (TPR 91 %, FPR 27 %) | 61 % (TPR 85 %, FPR 25 %) |
+| Python 0.1 | 1 230 | 16 % | 27 % | **43 %** (TPR 80 %, FPR 38 %) | 43 % (TPR 80 %, FPR 38 %) |
 
-Mesuré le 12/11/2026 avec OpenGrep 1.31.0 et `--taint-intrafile`, et les règles du commit
-`0a0614b1` (147 règles OpenGrep, règles intégrées de `default_rules.toml`). Sans
-`--taint-intrafile`, Java obtient 51 % (TPR 84 %, FPR 34 %) : suivre la valeur dans les méthodes
-d'aide d'un cas de test montre quand elles renvoient une constante. Python est inchangé.
+Mesuré le 28/12/2026 avec OpenGrep 2.2.0 et les réglages par défaut (`--taint-intrafile`, analyse
+entre fichiers de profondeur 3), et les règles du commit `fc35565b` : 297 règles OpenGrep, dont 165
+suivent un flux de données, et les règles intégrées de `default_rules.toml`. Les benchmarks sont
+figés aux commits `86d670ff` (Java) et `f1291485` (Python).
+
+L'analyse entre fichiers trouve davantage en Java (TPR de 85 à 91 %), où les cas de test appellent
+des classes d'aide du projet, et signale un peu plus de cas sûrs (FPR de 25 à 27 %). Elle ne change
+rien en Python.
+
+### Pourquoi les scores baissent
+
+La mesure précédente (12/11/2026, OpenGrep 1.31.0, commit `0a0614b1` : 147 règles, dont 60 suivent un
+flux de données) donnait 67 % en Java et 45 % en Python, sans l'analyse entre fichiers. Rejoué avec
+les règles et le moteur de cette date, le script ci-dessous retrouve les mêmes scores : chaque baisse
+a donc une seule cause.
+
+| Benchmark | Avant | Maintenant, même analyse | Cause |
+|---|---|---|---|
+| Java 1.2 | 67 % | 61 % | **Les règles** (commit `19b99b4a`) : elles suivent une valeur placée dans une map ou un builder. Elles ne distinguent pas les clés d'une map : les 69 cas sûrs signalés en plus placent tous la valeur de la requête dans une `HashMap` et relisent une autre clé |
+| Python 0.1 | 45 % | 43 % | **Le moteur** : OpenGrep 2 analyse l'instruction `match`, qu'OpenGrep 1.31.0 ne suivait pas. Il trouve plus de vraies vulnérabilités (TPR de 77 à 80 %) et signale les cas sûrs dont la branche dangereuse n'est jamais prise (FPR de 31 à 38 %). Les règles ajoutées depuis ne changent rien |
+
+Ces deux évolutions suivent des flux qui existent dans du vrai code ; aucune règle n'a été modifiée
+pour remonter le score.
 
 ### Avec la revue par l'IA (estimation)
+
+!!! note "Non remesuré"
+    Cette estimation date de novembre 2026 et porte sur les alertes de la mesure précédente (67 % et
+    45 %). Elle n'a pas été refaite avec les règles et le moteur actuels : ne la comparez pas aux
+    scores ci-dessus.
 
 Le scan produit des pistes que la [revue par l'IA](../review/index.md) confirme ou écarte
 en lisant le code. Pour estimer le score de cette chaîne complète, 394 cas de test signalés
@@ -70,47 +93,47 @@ C'est une estimation, pas une mesure du benchmark :
 
 ### Java, par catégorie (les deux moteurs)
 
-| Catégorie | CWE | TPR | FPR | Score |
-|---|---|---|---|---|
-| Injection de commande | 78 | 63 % | 35 % | 27 % |
-| Chiffrement faible | 327 | 75 % | 0 % | 75 % |
-| Hachage faible | 328 | 69 % | 0 % | 69 % |
-| Injection LDAP | 90 | 89 % | 22 % | 67 % |
-| Traversée de chemin | 22 | 82 % | 31 % | 51 % |
-| Cookie non sécurisé | 614 | 100 % | 0 % | 100 % |
-| Injection SQL | 89 | 94 % | 26 % | 68 % |
-| Violation de frontière de confiance | 501 | 87 % | 47 % | 40 % |
-| Aléa faible | 330 | 100 % | 0 % | 100 % |
-| Injection XPath | 643 | 93 % | 15 % | 78 % |
-| Cross-site scripting | 79 | 89 % | 32 % | 57 % |
+| Catégorie | CWE | TPR | FPR | Score | Sans analyse entre fichiers |
+|---|---|---|---|---|---|
+| Injection de commande | 78 | 66 % | 42 % | 24 % | 25 % |
+| Chiffrement faible | 327 | 75 % | 0 % | 75 % | 75 % |
+| Hachage faible | 328 | 69 % | 0 % | 69 % | 69 % |
+| Injection LDAP | 90 | 100 % | 41 % | 59 % | 51 % |
+| Traversée de chemin | 22 | 92 % | 47 % | 44 % | 39 % |
+| Cookie non sécurisé | 614 | 100 % | 0 % | 100 % | 100 % |
+| Injection SQL | 89 | 100 % | 38 % | 62 % | 58 % |
+| Violation de frontière de confiance | 501 | 100 % | 56 % | 44 % | 31 % |
+| Aléa faible | 330 | 100 % | 0 % | 100 % | 100 % |
+| Injection XPath | 643 | 100 % | 35 % | 65 % | 68 % |
+| Cross-site scripting | 79 | 100 % | 43 % | 57 % | 50 % |
 
 ### Python, par catégorie (les deux moteurs)
 
-| Catégorie | CWE | TPR | FPR | Score |
-|---|---|---|---|---|
-| Injection de commande | 78 | 54 % | 100 % | -46 % |
-| Injection de code | 94 | 100 % | 100 % | 0 % |
-| Désérialisation | 502 | 100 % | 33 % | 67 % |
-| Hachage faible | 328 | 100 % | 0 % | 100 % |
-| Injection LDAP | 90 | 50 % | 0 % | 50 % |
-| Traversée de chemin | 22 | 65 % | 43 % | 22 % |
-| Redirection ouverte | 601 | 77 % | 43 % | 34 % |
-| Cookie non sécurisé | 614 | 100 % | 0 % | 100 % |
-| Injection SQL | 89 | 60 % | 0 % | 60 % |
-| Violation de frontière de confiance | 501 | 50 % | 26 % | 24 % |
-| Aléa faible | 330 | 100 % | 0 % | 100 % |
-| Injection XPath | 643 | 63 % | 31 % | 32 % |
-| Cross-site scripting | 79 | 58 % | 29 % | 29 % |
-| Entités externes XML | 611 | 100 % | 35 % | 65 % |
+| Catégorie | CWE | TPR | FPR | Score | Sans analyse entre fichiers |
+|---|---|---|---|---|---|
+| Injection de commande | 78 | 54 % | 100 % | -46 % | -46 % |
+| Injection de code | 94 | 100 % | 100 % | 0 % | 0 % |
+| Désérialisation | 502 | 100 % | 33 % | 67 % | 67 % |
+| Hachage faible | 328 | 100 % | 0 % | 100 % | 100 % |
+| Injection LDAP | 90 | 75 % | 15 % | 60 % | 60 % |
+| Traversée de chemin | 22 | 69 % | 51 % | 18 % | 18 % |
+| Redirection ouverte | 601 | 77 % | 62 % | 15 % | 15 % |
+| Cookie non sécurisé | 614 | 100 % | 0 % | 100 % | 100 % |
+| Injection SQL | 89 | 60 % | 0 % | 60 % | 60 % |
+| Violation de frontière de confiance | 501 | 56 % | 53 % | 3 % | 3 % |
+| Aléa faible | 330 | 100 % | 0 % | 100 % | 100 % |
+| Injection XPath | 643 | 71 % | 40 % | 31 % | 31 % |
+| Cross-site scripting | 79 | 61 % | 36 % | 25 % | 25 % |
+| Entités externes XML | 611 | 100 % | 35 % | 65 % | 65 % |
 
 ## Lecture des résultats
 
 - **La plupart des faux positifs restants viennent des conditions et des conteneurs.** Un cas
   de test est sûr quand la valeur est abandonnée ou remplacée en chemin (une branche jamais
-  prise, un élément de liste qui n'est pas celui relu, une valeur remplacée dans un
-  dictionnaire). OpenGrep n'évalue pas les conditions et ne distingue pas les clés d'un
-  conteneur : un tel cas est signalé, et laissé à la revue. Les méthodes d'aide qui renvoient une
-  constante ne sont plus signalées, puisque l'analyse suit les fonctions du fichier.
+  prise, un élément de liste ou une clé de map qui n'est pas celui relu). OpenGrep n'évalue pas les
+  conditions et ne distingue pas les clés d'un conteneur : un tel cas est signalé, et laissé à la
+  revue. Les méthodes d'aide qui renvoient une constante ne sont pas signalées, puisque l'analyse
+  suit les fonctions du fichier.
 - **Les deux moteurs se complètent.** Les règles OpenGrep strictes ne signalent un hachage ou un
   aléa faible que pour un secret nommé (mot de passe, jeton, clé) ; les règles intégrées, larges,
   signalent chaque usage, ce qu'attend le benchmark. Le gate ne bloque pas ces pistes de
@@ -132,6 +155,10 @@ eShopOnWeb, Gitea et une application Rust (Axum, SQLx), plus des projets Python 
 (httpie, black, pip, uvicorn), sur lesquels les arguments de la ligne de commande et
 l'environnement ne sont pas des sources.
 
+Les chiffres de cette section ont été remesurés le 28/12/2026, sur les projets et les commits figés
+dans `scripts/detection_benchmark.py` (l'application Rust n'en fait pas partie). Les commits des
+mesures précédentes n'avaient pas été notés : un écart avec elles peut venir du projet.
+
 ### PHP, Ruby, Kotlin, Android et Terraform
 
 Ces familles n'ont pas d'OWASP Benchmark : chacune est mesurée sur une application volontairement
@@ -140,63 +167,87 @@ avec les règles intégrées (les familles du langage, plus `CFG-*` pour Terrafo
 
 | Langage | Application vulnérable | Alertes | Application réelle | Alertes |
 |---|---|---|---|---|
-| PHP | DVWA | 41 | BookStack (Laravel) | 0 `PHP-*` |
-| Ruby, Rails | RailsGoat | 18 | Lobsters | 18 |
+| PHP | DVWA | 40 `PHP-*` | BookStack (Laravel) | 0 `PHP-*` |
+| Ruby, Rails | RailsGoat | 18 | Lobsters | 25 |
 | Kotlin, Android | AndroGoat | 14 | Now in Android | 2 (`allowBackup`) |
 | Terraform | TerraGoat | 29 | terraform-aws-eks | 6 |
 
-Mesuré le 2026-11-21 avec les règles du commit qui les ajoute. Une première passe a trouvé des
-faux positifs sur les applications réelles, désormais corrigés et couverts par un test :
-identifiants MySQL entre backticks lus comme des commandes shell (`PHP-001`, `RB-001`), `raw` sur
-une chaîne fixe (`RB-005`), clé de hash sous forme de chaîne lue comme un fragment SQL (`RB-002`),
-et commentaire finissant par `from IRSA` lu comme un `FROM` de Dockerfile (`CFG-003`). Les
-alertes restantes sur les applications réelles sont des pistes à vérifier : `raw` avec un nom
-d'utilisateur interpolé, commande lancée par un shell, `0.0.0.0/0` dans une règle de sortie
-(`CFG-004` ne distingue pas l'entrée de la sortie), sauvegardes autorisées.
+Ces règles n'ont pas changé depuis leur ajout (21/11/2026), où une première passe avait trouvé des
+faux positifs sur les applications réelles, corrigés et couverts par un test : identifiants MySQL
+entre backticks lus comme des commandes shell (`PHP-001`, `RB-001`), `raw` sur une chaîne fixe
+(`RB-005`), clé de hash sous forme de chaîne lue comme un fragment SQL (`RB-002`), et commentaire
+finissant par `from IRSA` lu comme un `FROM` de Dockerfile (`CFG-003`). Les alertes restantes sur les
+applications réelles sont des pistes à vérifier : HTML marqué comme sûr (`RB-005`, 19 des 25 alertes
+de Lobsters), commande lancée par un shell, `0.0.0.0/0` dans une règle de sortie (`CFG-004` ne
+distingue pas l'entrée de la sortie), sauvegardes autorisées.
 
-Une règle ligne par ligne ne suit pas une valeur. Les règles OpenGrep de propagation de PHP et Ruby
-le font, au sein d'un fichier :
+Une règle ligne par ligne ne suit pas une valeur. Les règles OpenGrep de propagation le font. Leurs
+alertes, avec l'analyse entre fichiers :
 
-| Application | Alertes OpenGrep | Détail |
+| Application | Alertes de propagation | Détail |
 |---|---|---|
-| DVWA | 38 | Commande 9, SQL 8, XSS 6, redirection 3, `eval` 2, chemin 10 |
-| BookStack | 3 | Une redirection protégée par un contrôle de même origine, deux `unlink` |
-| RailsGoat | 9 | Tous les flux connus : SQL, `Marshal.load`, `constantize`, `send_file`, redirections, `html_safe` |
-| Lobsters | 2 | Une durée interpolée dans du SQL, un `send_file` |
+| DVWA | 53 | SQL 12, chemin 10, commande 9, en-tête de réponse 8, XSS 6, téléversement 3, redirection 3, `eval` 2 |
+| BookStack | 9 | Téléversement de fichier 3, affectation de masse 3, SQL 2, une redirection protégée par un contrôle de même origine |
+| RailsGoat | 12 | `constantize` 3, redirection 2, chemin 2, commande, SQL, `Marshal.load`, affectation de masse, `html_safe` |
+| Lobsters | 1 | Une valeur de la requête dans un journal JavaScript |
 
 La première passe sur les applications réelles a trouvé des faux positifs, corrigés et couverts
 par un test : `$request->query()` de Laravel lu comme une requête de base, `php://input` lu comme
 un chemin, redirections vers une URL construite par l'application (`$page->getUrl()`,
 `redirect_to @post`, `user_path(params[:id])`, chemin relatif), `or()` d'Active Record et
-enregistrements trouvés par `find_by`. Un flux qui traverse plusieurs fichiers reste manqué : DVWA
+enregistrements trouvés par `find_by`. Un flux qui passe par un fichier inclus reste manqué : DVWA
 construit son XSS dans un fichier et l'affiche depuis un autre.
 
 ### Analyse entre fichiers
 
 Chaque projet du corpus a été scanné deux fois avec les règles OpenGrep par défaut, sans puis avec
 l'[analyse entre fichiers](../review/analysis/opengrep.md#analyse-entre-fichiers)
-(`--enable-interfile --interfile-depth 3`, `--taint-intrafile` dans les deux passes, 2 jobs). La
-première passe a trouvé surtout des faux positifs sur les applications réelles ; les règles ont
-ensuite été corrigées, chaque correction couverte par un test :
+(`--enable-interfile --interfile-depth 3`, `--taint-intrafile` dans les deux passes, 2 jobs) :
 
-| Projet | Alertes ajoutées, première passe | Alertes ajoutées, règles corrigées | Dont réelles | Durée | Mémoire maximale |
-|---|---|---|---|---|---|
-| RailsGoat | 2 | 2 | 2 (commande et chemin dans un modèle appelé par un contrôleur) | 3 → 10 s | 259 → 319 Mio |
-| WebGoat | 4 | 4 | 1 ou 2 (un nom d'utilisateur concaténé dans du SQL, validé en entrée) | 25 → 134 s | 528 → 986 Mio |
-| OWASP Juice Shop | 7 | 1 | 0 (une pollution de prototype inatteignable en pratique) | 15 → 67 s | 525 → 767 Mio |
-| DVWA, PyGoat, Spring PetClinic, Flask | 0 | 0 | | × 2 à 3 | + 10 à 25 % |
-| eShopOnWeb | 3 | 0 | | × 2 | + 20 % |
-| Lobsters | 1 | 0 | | × 3,5 | + 55 % |
-| BookStack | 24 | 5 | 0 | 14 → 48 s | 286 → 897 Mio |
-| Django | 7 | 0 | | 27 → 96 s | 311 → 855 Mio |
-| Gitea | 5 | 1 | Une piste (redirection ouverte) | 43 → 96 s | 300 Mio → 1,9 Gio |
+| Projet | Fichiers | Alertes sans → avec | Ajoutées | Retirées | Durée | Mémoire maximale |
+|---|---|---|---|---|---|---|
+| RailsGoat | 179 | 15 → 17 | 2 | 0 | 3,1 → 8,7 s | 0,3 → 0,4 Gio |
+| WebGoat | 1 076 | 65 → 68 | 4 | 1 | 28 → 145 s | 0,6 → 1,0 Gio |
+| OWASP Juice Shop | 886 | 272 → 273 | 1 | 0 | 22 → 103 s | 0,6 → 0,9 Gio |
+| DVWA | 197 | 68 → 68 | 0 | 0 | 1,8 → 4,9 s | 0,3 → 0,4 Gio |
+| PyGoat | 333 | 114 → 114 | 0 | 0 | 3,1 → 8,4 s | 0,3 → 0,4 Gio |
+| Spring PetClinic | 88 | 12 → 12 | 0 | 0 | 0,8 → 1,4 s | 0,2 → 0,3 Gio |
+| Flask | 117 | 1 → 1 | 0 | 0 | 1,9 → 5,9 s | 0,3 → 0,3 Gio |
+| Express | 157 | 9 → 9 | 0 | 0 | 1,4 → 3,0 s | 0,3 → 0,3 Gio |
+| eShopOnWeb | 324 | 21 → 21 | 0 | 0 | 1,3 → 3,6 s | 0,3 → 0,3 Gio |
+| httpie | 157 | 29 → 30 | 1 | 0 | 2,5 → 6,4 s | 0,3 → 0,4 Gio |
+| black | 521 | 4 → 4 | 0 | 0 | 12 → 52 s | 0,6 → 0,7 Gio |
+| pip | 783 | 13 → 16 | 3 | 0 | 22 → 84 s | 0,5 → 0,8 Gio |
+| uvicorn | 96 | 16 → 16 | 0 | 0 | 7,6 → 28 s | 0,3 → 0,4 Gio |
+| Lobsters | 726 | 9 → 8 | 0 | 1 | 3,4 → 11 s | 0,3 → 0,5 Gio |
+| BookStack | 2 238 | 53 → 58 | 5 | 0 | 18 → 52 s | 0,4 → 1,0 Gio |
+| Django | 3 454 | 44 → 38 | 0 | 6 | 27 → 93 s | 0,4 → 1,0 Gio |
+| Gitea | 3 829 | 47 → 44 | 1 | 4 | 68 → 104 s | 0,4 → 1,9 Gio |
+| Spring Boot | 9 628 | 141 → 143 | 2 | 0 | 48 → 108 s | 0,5 → 1,5 Gio |
+| Mattermost | 9 584 | 130 → 126 | 0 | 4 | 340 → 310 s | 0,8 → 3,5 Gio |
 
-Mesuré le 2026-12-20 avec OpenGrep 2.2.0, sur les fichiers qu'envoie `scan-codebase` pour Juice Shop
-et Gitea (fichiers source uniquement). Les règles corrigées ne perdent aucun résultat du scan sans
-analyse entre fichiers sur les applications volontairement vulnérables, et l'analyse entre fichiers
-retire aussi des faux positifs : six redirections ouvertes sur Django (URL construites par son
-interface d'administration), quatre XSS DOM sur Gitea (HTML renvoyé par son propre serveur), un
-`send_file` sur Lobsters.
+Mesuré le 28/12/2026 avec OpenGrep 2.2.0, sur les fichiers qu'envoie `scan-codebase`. La durée est
+celle d'OpenGrep ; la mémoire est celle de tout le processus de scan, fichiers compris. Les gros
+projets sont mesurés avec plus de jobs dans
+[Moteurs de scan : dimensionnement](../advanced/architecture/scan-engine.md#dimensionnement).
+
+- **Mattermost** dépasse la taille qu'un déploiement accepte par défaut, et OpenGrep a
+  [abandonné des règles faute de mémoire](../advanced/architecture/scan-engine.md#duree-et-memoire-dun-scan)
+  avec l'analyse entre fichiers : ses chiffres sont incomplets.
+- **Alertes ajoutées.** Les deux de RailsGoat sont réelles (une commande et un chemin, dans un modèle
+  appelé par un contrôleur). Sur WebGoat, une est une piste : un nom d'utilisateur concaténé dans du
+  SQL, validé en entrée. Les autres ne sont pas des vulnérabilités : un chemin contrôlé avant usage,
+  un utilitaire lancé à la main et un journal de niveau debug (WebGoat), un nom de fichier tiré d'un
+  en-tête de réponse et nettoyé (httpie), le client HTTP recopié dans pip, une pollution de prototype
+  inatteignable en pratique (Juice Shop), deux journaux du gestionnaire d'erreurs de Spring Boot. La
+  redirection ouverte de Gitea est une piste.
+- **Alertes retirées.** Ce sont des faux positifs : URL construites par l'administration de Django,
+  HTML renvoyé par le propre serveur de Gitea, redirections validées par une fonction d'un autre
+  fichier (Mattermost), un `send_file` sur Lobsters.
+
+Une première mesure, le 20/12/2026, avait trouvé surtout des faux positifs sur les applications
+réelles (24 sur BookStack, 7 sur Django, 5 sur Gitea) ; les règles ont ensuite été corrigées, chaque
+correction couverte par un test.
 
 Les corrections rendent les règles de propagation par défaut plus précises, avec ou sans analyse
 entre fichiers :
@@ -218,9 +269,21 @@ inclut, ce que l'analyse ne suit pas. L'analyse entre fichiers est activée par 
 
 ## Méthode
 
-1. Scanner le code du benchmark avec les règles OpenGrep par défaut du langage
-   (`opengrep scan --json --taint-intrafile --config src/security_review/rules/opengrep/<language> <benchmark>`),
-   et chaque fichier de test avec les règles intégrées (`scanner.scan_content_detailed`).
+`scripts/detection_benchmark.py` clone l'OWASP Benchmark et les projets du corpus aux commits qu'il
+fige, les scanne avec le code du produit et affiche ces chiffres. Les projets sont seulement lus,
+jamais exécutés ni compilés ; ni la base de données ni le fichier `.env` ne sont utilisés :
+
+```bash
+uv run python scripts/detection_benchmark.py owasp --workdir /tmp/bench --output owasp.json
+uv run python scripts/detection_benchmark.py corpus django gitea --workdir /tmp/bench --jobs 2
+```
+
+`--rules` mesure les règles d'un autre commit (issues de `git archive`), pour distinguer l'effet des
+règles de celui du moteur. Pour l'OWASP Benchmark :
+
+1. Scanner les fichiers qu'envoie `scan-codebase` avec toutes les règles OpenGrep par défaut, sans
+   puis avec l'analyse entre fichiers, et avec les règles intégrées
+   (`scanner.scan_content_detailed`).
 2. Un cas de test est **signalé** quand un finding sur son fichier porte la CWE de sa catégorie,
    ou une CWE fille (338 pour 330, 95 pour 94, 77 pour 78, 80 pour 79, 326 pour 327, 916 pour
    328).

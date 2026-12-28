@@ -138,8 +138,10 @@ propres règles pour les inclure :
       taint_interfile: true
 ```
 
-L'analyse entre fichiers est activée par défaut (`SECREVIEW_OPENGREP_INTERFILE`). Elle ne perd
-jamais un résultat du scan sans elle :
+L'analyse entre fichiers est activée par défaut (`SECREVIEW_OPENGREP_INTERFILE`). Sauf sur un très
+gros projet, où OpenGrep [abandonne des règles faute de
+mémoire](../../advanced/architecture/scan-engine.md#duree-et-memoire-dun-scan), ce qu'elle ne peut pas
+couvrir est scanné sans elle :
 
 - un fichier qu'OpenGrep laisse hors de son graphe entre fichiers (un projet TypeScript distinct,
   par exemple) ne reçoit aucune règle de propagation entre fichiers : une seconde passe sans

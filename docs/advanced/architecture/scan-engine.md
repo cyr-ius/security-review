@@ -209,6 +209,64 @@ any time (each new one enrolls, one gone stops receiving scans 90 seconds after 
 heartbeat). Each scan costs the Controller server two short requests (`304` when the rules did
 not change).
 
+### How long a scan takes, and how much memory
+
+What counts is the amount of code, more than the number of files. A whole scan by one engine with the
+default settings (2 jobs, cross-file analysis), waiting time excluded:
+
+| Code sent | Example | Duration | Engine memory | Scans per hour and per engine |
+|---|---|---|---|---|
+| Up to 5 MB, 1,000 files, 130,000 lines | RailsGoat, Juice Shop, WebGoat | 10 s to 2 min 30 | 0.5 to 1 GiB | 25 to 300 |
+| 15 to 25 MB, 2,000 to 4,000 files, 300,000 to 600,000 lines | BookStack, Django, Gitea | 1 to 2 min | 1 to 2 GiB | 30 to 60 |
+| 32 MB, 10,000 files, 800,000 lines | Spring Boot | 2 min | 1.7 GiB | 28 |
+| 45 MB, 2,800 files | Mattermost, server only | 3 min 50 | 2.5 GiB | 16 |
+| 96 MB, 10,000 files, 2.4 million lines | Mattermost, whole | 6 min | 3.5 GiB | Refused by default: above `SECREVIEW_MAX_SCAN_REQUEST_MB` (64) |
+
+A project with much JavaScript copied into it (WebGoat) takes longer than its size suggests: exclude
+the third-party code (`--exclude`).
+
+The number of engines for the peak hour, with 30 % of margin, is the scans of that hour × the minutes
+of a scan ÷ 60 ÷ 0.7:
+
+| Scans in the peak hour | Scans of 1 min | Scans of 2 min | Scans of 4 min |
+|---|---|---|---|
+| 20 | 1 | 1 | 2 |
+| 60 | 2 | 3 | 6 |
+| 200 | 5 | 10 | 20 |
+
+With fewer engines no scan is lost: it waits longer for its turn. One engine kept 60 scans of
+BookStack per hour with 1, 2 or 4 clients at once, none refused; with 4 clients, the last one waited
+4 minutes. Its client gives up after `--queue-wait` (15 minutes by default).
+
+**Put the engines on different machines.** Two engines on the same 8-core machine gave 82 to 89 scans
+per hour instead of 60 with one, not 120: they slow each other down.
+
+**More jobs help little**, and take more memory (OpenGrep and built-in rules, in seconds):
+
+| Project | 2 jobs | 4 jobs | 8 jobs |
+|---|---|---|---|
+| Django | 109 s, 1.0 GiB | 85 s, 1.1 GiB | 77 s, 1.3 GiB |
+| Gitea | 114 s, 1.9 GiB | 86 s, 1.9 GiB | 89 s, 2.2 GiB |
+| Spring Boot | 124 s, 1.5 GiB | 96 s, 1.7 GiB | 93 s, 2.0 GiB |
+| Mattermost, whole | 363 s, 3.5 GiB | 279 s, 3.4 GiB | 200 s, 3.0 GiB, **findings lost** |
+
+!!! warning "Very large projects: rules given up without an error"
+    `SECREVIEW_OPENGREP_MAX_MEMORY_MB` (2048) bounds the analysis of the whole scan, all jobs together.
+    When it is reached, OpenGrep gives up rules and the scan still succeeds, without a log. On the
+    whole of Mattermost it happened with 2 jobs (no alert lost) and with 8 jobs, where the scan gave
+    73 alerts instead of 126. It did not happen at 2 jobs on the six other projects checked, up to 32 MB. With
+    6144 MiB and 2 jobs no rule was given up for lack of memory, but the scan took 12 min 30 and
+    7.2 GiB, above the default `SECREVIEW_OPENGREP_TIMEOUT_SECONDS` (600). Above 40 MB,
+    exclude the generated and third-party code, scan the parts of the repository separately, and keep
+    2 to 4 jobs. This reduces the losses without a guarantee: the Go files of Mattermost scanned alone
+    still gave up one rule.
+
+Measured on 2026-12-28 with OpenGrep 2.2.0 and the 297 default rules (commit `fc35565b`), on an AMD
+Ryzen 7 5700G (8 cores, 16 threads) with 15 GiB of memory, one run per figure, with
+[`scripts/detection_benchmark.py` and `scripts/load_test_scans.py`](../../contributing/tests.md#load-test-of-the-codebase-scans).
+The memory is that of the engine process and OpenGrep together. Measure your own repositories with the
+second script before you choose.
+
 ## Security
 
 - The shared secret goes as a bearer token from the Controller server to the URL of an enrolled

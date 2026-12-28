@@ -111,6 +111,17 @@ def fetch():
 manque une ligne `ruleid:`, correspond à une ligne `ok:` ou n'a aucun cas. Il a besoin de
 l'exécutable `opengrep` (installé dans le devcontainer et en CI) et est ignoré sans lui.
 
+## Mesure de la détection
+
+`scripts/detection_benchmark.py` mesure les règles par défaut sur l'OWASP Benchmark et sur un corpus de
+projets réels, clonés à des commits figés hors de ce dépôt. Il donne les chiffres de la
+[mesure de la détection](../reference/detection-benchmark.md#methode) et se lance à la main, jamais en
+CI : relancez-le après un changement des règles de propagation ou de la version d'OpenGrep, et mettez
+cette page à jour. N'ajustez jamais une règle à un idiome du benchmark.
+
+Il signale aussi les règles qu'OpenGrep a abandonnées faute de mémoire ou de temps, ce que le produit
+ne journalise pas : des chiffres accompagnés de cet avertissement sont incomplets.
+
 ## Test de charge des scans du dépôt
 
 `scripts/load_test_scans.py` mesure combien de `scan-codebase` un déploiement supporte, pour choisir
