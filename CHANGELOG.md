@@ -1,5 +1,32 @@
 # Changelog
 
+## [15.11.0](https://github.com/sec-review/security-review/compare/v15.10.1...v15.11.0) (2026-12-28)
+
+
+### Features
+
+* queue the codebase scans so that each one gets its turn ([21a0330](https://github.com/sec-review/security-review/commit/21a03309371110547bb2bfab9a5620d777d6dade))
+* queue the codebase scans so that each one gets its turn ([f1b788a](https://github.com/sec-review/security-review/commit/f1b788a391d893a3f5375e8a9a444a59f2e1db62))
+* report the code scans where OpenGrep gave up rules, and let a policy block them ([3a58cbe](https://github.com/sec-review/security-review/commit/3a58cbe9d209b068a5bbbbc37c9e6c62a86cbd24))
+* reuse the result of a recent codebase scan of identical files ([0aa2d85](https://github.com/sec-review/security-review/commit/0aa2d85213877bbc67de969dbddfcefdc6e1294b))
+
+
+### Bug Fixes
+
+* keep trying a scan whose turn has come on a busy controller ([20592ca](https://github.com/sec-review/security-review/commit/20592cae4332c9b5a2689dbb7947887c60776c3a))
+* log the rules OpenGrep gives up for lack of memory or time ([3d1ebaf](https://github.com/sec-review/security-review/commit/3d1ebafa3c4e9f45ee234f54d19881635050a0e1))
+* read SECREVIEW_CONTROLLER_URL on the scan engines ([488e34d](https://github.com/sec-review/security-review/commit/488e34d2c8144c382a79290e456003a449ba8627))
+* tell that a scan request is too large instead of a connection reset ([9cf22b2](https://github.com/sec-review/security-review/commit/9cf22b29332078959aca7eb25fa96bc3bd63a82c))
+* wait 15 minutes for the answer of a scan in security-review-ci ([6ed3055](https://github.com/sec-review/security-review/commit/6ed30556996c3b427d19135507eb318ffd8274d4))
+* **web:** do not ask to confirm an unknown exposure ([fc35565](https://github.com/sec-review/security-review/commit/fc35565bcfb87a520701919caa8ee446c69ea870))
+
+
+### Documentation
+
+* estimate the AI review again on the alerts of the current scan ([92111d7](https://github.com/sec-review/security-review/commit/92111d707d0a2d2caf6bb44649702453bd7cf939))
+* explain several Controller servers behind a load balancer ([a715671](https://github.com/sec-review/security-review/commit/a71567170ac5ee06c74d29c8d4e191a0a70ed61a))
+* measure the detection and the scan times again, with a reusable script ([8497c53](https://github.com/sec-review/security-review/commit/8497c535871e5f694dc4eaa0534a09938844d651))
+
 ## [15.10.1](https://github.com/sec-review/security-review/compare/v15.10.0...v15.10.1) (2026-12-27)
 
 
