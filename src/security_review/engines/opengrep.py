@@ -41,6 +41,12 @@ class OpenGrepError(RuntimeError):
     """OpenGrep could not complete a scan or returned invalid output."""
 
 
+class ScanMatches(dict[str, list[dict[str, Any]]]):
+    """Matches of a scan by relative path, and whether OpenGrep ran every rule to its end."""
+
+    complete = True
+
+
 class OpenGrepBusyError(OpenGrepError):
     """Every OpenGrep scan slot is taken: the caller should retry later."""
 
@@ -310,6 +316,34 @@ _LOGGABLE_RULE_ID = re.compile(r"[a-zA-Z0-9._-]{1,80}")
 _MAX_LOGGED_RULES = 20
 
 
+# Errors after which another scan of the same files may find more: a limit of time or memory
+_LIMIT_REACHED = re.compile(r"time.?out|memory|overflow", re.IGNORECASE)
+# The depth of the interfile search is a setting: another scan stops at the same place
+_STOPPED_AT_DEPTH = "interfile search stopped at depth"
+
+
+def _is_complete(payload: dict[str, Any]) -> bool:
+    """False when the output reports rules given up for lack of time or memory, or an interfile
+    analysis that failed or ran out of time.
+
+    A file left out of the interfile graph does not count: the second pass covers it.
+    """
+    errors = payload.get("errors")
+    for error in errors if isinstance(errors, list) else []:
+        if not isinstance(error, dict):
+            continue
+        if _LIMIT_REACHED.search(str(error.get("type", ""))):
+            return False
+        message = str(error.get("message", ""))
+        if (
+            "interfile" in message.lower()
+            and not _ABSENT_FROM_GRAPH.search(message)
+            and _STOPPED_AT_DEPTH not in message
+        ):
+            return False
+    return True
+
+
 def _log_given_up_rules(payload: dict[str, Any], rule_prefix: str) -> None:
     """Log the rules OpenGrep gave up for lack of memory or time, whose findings are missing.
 
@@ -440,7 +474,7 @@ def _run_pass(
 
 def scan_files(
     files: list[tuple[str, str]], fragment: bool = False, rules_dir: Path | None = None
-) -> dict[str, list[dict[str, Any]]]:
+) -> ScanMatches:
     """Run OpenGrep on bounded source files and return matches indexed by relative path.
 
     The rules are the files of ``rules_dir``, a copy of the rules of the database (see
@@ -454,22 +488,25 @@ def scan_files(
     Without any YAML rule installed there is nothing to run: the engine is skipped, so that it
     can be enabled before an administrator adds rules.
 
+    The matches are not ``complete`` when OpenGrep gave up rules, or when its interfile analysis
+    failed: another scan of the same files may find more.
+
     Raises:
         OpenGrepError: If rules are installed but the executable or scan output is unavailable.
     """
     settings = get_settings()
     if not settings.opengrep_enabled:
-        return {}
+        return ScanMatches()
     if rules_dir is None:
-        return {}
+        return ScanMatches()
     rules_dir = rules_dir.resolve()
     if not rules_dir.is_dir() or not any(rules_dir.rglob("*.y*ml")):
-        return {}
+        return ScanMatches()
     binary = shutil.which(settings.opengrep_binary)
     if not binary or not Path(binary).is_file():
         raise OpenGrepError("OpenGrep rules are installed but its executable is unavailable")
 
-    matches: dict[str, list[dict[str, Any]]] = {}
+    matches = ScanMatches()
     try:
         with (
             _scan_slot(
@@ -497,6 +534,7 @@ def scan_files(
                 except OpenGrepError as exc:
                     # The interfile analysis must never cost the scan: same scan without it
                     logger.warning("%s with the interfile analysis; scanning without it", exc)
+                    matches.complete = False
             # A file left out of the interfile graph got no taint rule: the scan without the
             # interfile analysis covers it, so that enabling the option never loses a finding
             if not payloads or _log_interfile_warnings(payloads[0]):
@@ -504,6 +542,7 @@ def scan_files(
             rule_prefix = _check_id_prefix(rules_dir)
             for payload in payloads:
                 _log_given_up_rules(payload, rule_prefix)
+                matches.complete = matches.complete and _is_complete(payload)
             seen: set[tuple[str, str, Any, Any]] = set()
             for item in (item for payload in payloads for item in payload["results"]):
                 if not isinstance(item, dict):

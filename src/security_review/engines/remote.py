@@ -80,7 +80,8 @@ def scan(
     """Scan ``sources`` on the engines at ``engine_url``, as engines.local.scan does.
 
     Returns:
-        ``files`` (one entry per source, in the same order) and ``engines``.
+        ``files`` (one entry per source, in the same order), ``engines``, ``complete`` and the
+        digests of the rules the engine used.
 
     Raises:
         ValueError: If the engine refused the files (422), with its reason.
@@ -142,6 +143,9 @@ def scan(
             _file(entry.model_dump(mode="json", exclude_unset=True)) for entry in result.files
         ],
         "engines": result.engines,
+        "complete": result.complete,
+        "rules_digest": result.rules_digest,
+        "opengrep_rules_digest": result.opengrep_rules_digest,
     }
 
 

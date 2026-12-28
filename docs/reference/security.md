@@ -338,6 +338,11 @@
   number of files (`SECREVIEW_MAX_SCAN_FILES`) and their size; secrets are masked in the
   excerpts and in the stored report, and the dependency scan never echoes the credentials of a
   repository URL (`user:password@`) in its messages or its list of components.
+- **Files already scanned**: to [reuse the result of a recent
+  scan](../review/analysis/scan-codebase.md#files-already-scanned), the Controller server keeps in memory
+  the matches, secrets masked in the excerpts, under a SHA-256 of the files and the rules, never the
+  content of a file. The number, size and lifetime of the results are bounded. A result is found only by
+  sending the same files, after the usual checks of the token and the project.
 - **Queue of the code scans**: `POST /api/v1/ci/scan/queue` needs the same tokens and holds no file,
   only who waits for which project. The id of a place is not a credential: it only works with the
   token or ticket and the project that took it. The queue is bounded (500 places, 100 per token), and

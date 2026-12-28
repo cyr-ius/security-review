@@ -144,3 +144,5 @@ repeats the files to get closer to a large repository.
   (`--engine-memory-gb` lowers it for a small directory).
 - Do not aim it at a production deployment: its scans take the slots of the pipelines.
 - The reports are not saved: the load of the database is not measured.
+- Each scan carries a file of its own, so that no result of a [previous
+  scan](../review/analysis/scan-codebase.md#files-already-scanned) is reused.

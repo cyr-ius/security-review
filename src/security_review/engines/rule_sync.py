@@ -105,6 +105,11 @@ class RuleCache:
         with self._lock:
             self._refresh()
 
+    @property
+    def rules_digest(self) -> str | None:
+        """Digest of the internal rules published (None: none yet, or being replaced)."""
+        return self._rules_digest
+
     def _ready(self) -> bool:
         """True once the engine has a copy of every rule set it needs."""
         return self._rules_digest is not None and (self._snapshots is None or self._snapshots.ready)
@@ -157,6 +162,8 @@ class RuleCache:
                 logger.warning(
                     "Ignoring the rule %s of the Controller server: %s", entry["id"], exc
                 )
+        # Never the digest of the previous rules with the new ones (see rules_digest)
+        self._rules_digest = None
         self.publish(rules, errors)
         self._rules_digest = manifest_digest(entries)
         logger.info("Internal rules of the Controller server: %d rule(s)", len(rules))

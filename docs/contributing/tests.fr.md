@@ -146,3 +146,5 @@ essais compris) et les scans par heure ; `--local` ajoute le pic de mémoire de 
   (`--engine-memory-gb` abaisse ce seuil pour un petit répertoire).
 - Ne le dirigez pas vers un déploiement de production : ses scans prennent les créneaux des pipelines.
 - Les rapports ne sont pas enregistrés : la charge de la base de données n'est pas mesurée.
+- Chaque scan porte un fichier qui lui est propre, pour qu'aucun résultat d'un [scan
+  précédent](../review/analysis/scan-codebase.md#fichiers-deja-scannes) ne soit repris.

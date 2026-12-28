@@ -190,12 +190,28 @@ def test_interfile_scan_never_loses_a_finding_of_the_scan_without_it(tmp_path, m
     assert {path: len(items) for path, items in found.items()} == {"a.py": 1, "b.ts": 1}
     assert "1 TypeScript file(s) out of the interfile graph" in caplog.text
     assert "secret-app" not in caplog.text
+    assert found.complete
 
     commands.clear()
     interfile_status = 2
     found = opengrep.scan_files(files, rules_dir=rules)
     assert commands == [True, False]
     assert set(found) == {"a.py", "b.ts"}
+    # Without the interfile analysis, a flow between two files may be missing
+    assert not found.complete
+
+
+@pytest.mark.parametrize(
+    ("message", "complete"),
+    [
+        ("rule x: the interfile search stopped at depth 3 with calls beyond it", True),
+        ("timeout for rule x in interfile analysis", False),
+        ("interfile: rule x failed; surfacing as error", False),
+    ],
+)
+def test_only_an_interfile_search_stopped_at_its_depth_is_complete(message, complete):
+    """The depth is a setting: another scan stops at the same place, unlike a time limit."""
+    assert opengrep._is_complete({"errors": [{"type": "x", "message": message}]}) is complete
 
 
 def test_rules_given_up_by_opengrep_are_logged_without_any_path(tmp_path, monkeypatch, caplog):
@@ -230,7 +246,9 @@ def test_rules_given_up_by_opengrep_are_logged_without_any_path(tmp_path, monkey
         opengrep, "_run", lambda *_, **__: SimpleNamespace(returncode=0, stdout=output, stderr="")
     )
     with caplog.at_level("WARNING", logger="security_review"):
-        assert opengrep.scan_files([("a.py", "x\n")], rules_dir=rules) == {}
+        found = opengrep.scan_files([("a.py", "x\n")], rules_dir=rules)
+    # Never cached (engines.result_cache)
+    assert found == {} and not found.complete
     memory, timeout = (record.getMessage() for record in caplog.records)
     assert "Out of memory x 2" in memory and "secreview.go.sqli, secreview.go.xss" in memory
     assert "Timeout x 4 (rules: secreview.go.sqli)" in timeout

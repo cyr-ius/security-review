@@ -75,6 +75,9 @@ def build_payload(path: str, excludes: list[str], copies: int, project: str) -> 
 def scan_once(fetch: ci_client.Fetch, url: str, token: str, payload: dict, args) -> Outcome:
     """Send one scan as ``security-review-ci`` does: in the queue of the controller, or with
     ``--queue-wait 0`` retried while the controller is busy."""
+    # A file of its own: the controller would reuse the result of the previous identical scan
+    marker = {"path": f"load_test_{secrets.token_hex(8)}.py", "content": "\n"}
+    payload = payload | {"files": [*payload.get("files", []), marker]}
     started = time.monotonic()
     busy = 0
 

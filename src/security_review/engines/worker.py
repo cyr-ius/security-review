@@ -139,11 +139,15 @@ def _status() -> EngineHeartbeat:
 
 def _scan(sources: list[local.Source], fragment: bool) -> dict:
     """Scan ``sources`` with the rules of the controller, brought up to date first (see
-    engines.rule_sync)."""
+    engines.rule_sync), and tell which rules were used, unless they changed meanwhile."""
     if _rules is None:
         return local.scan(sources, fragment)
     with _rules.use() as opengrep_rules:
-        return local.scan(sources, fragment, opengrep_rules)
+        digest, published = _rules.rules_digest, registry.snapshot()
+        result = local.scan(sources, fragment, opengrep_rules)
+        if _rules.rules_digest == digest and registry.snapshot() is published:
+            result["rules_digest"] = digest
+        return result
 
 
 def _sources(request: EngineRequest, settings: Settings) -> list[local.Source]:

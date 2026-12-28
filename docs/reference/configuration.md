@@ -187,6 +187,7 @@ Read by `security-review-controller` only.
 | `SECREVIEW_MAX_SCAN_REQUEST_MB` | `64` | Maximum size of a request of [`security-review-ci scan-codebase` or `scan-deps`](../review/analysis/scan-codebase.md#limits-of-the-controller-server) (`413` beyond) |
 | `SECREVIEW_MAX_SCAN_FILES` | `10000` | Maximum number of files of a scan request (`422` beyond) |
 | `SECREVIEW_MAX_SCAN_FILE_CHARS` | `1048576` | Size beyond which a file sent by `scan-codebase` is not scanned (listed as skipped) |
+| `SECREVIEW_SCAN_CACHE_TTL_SECONDS` | `86400` | Seconds during which a code scan of [files already scanned](../review/analysis/scan-codebase.md#files-already-scanned), with the same rules and settings, reuses the matches of the previous scan, kept in memory without any file content (0 to 604800; `0`: always scan) |
 | `SECREVIEW_MAX_DEPENDENCY_INVENTORY` | `50000` | Components kept with a dependency scan saved by `scan-deps --save`, compared by the [diff-aware gate](../review/gate.md); above, none is kept and the gate treats the snapshot as incomplete |
 
 ### OpenGrep engine

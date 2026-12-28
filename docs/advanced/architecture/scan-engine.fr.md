@@ -189,6 +189,26 @@ le considère comme indisponible (voir plus bas). Ces requêtes ne sont pas soum
 [limitation des requêtes](../../reference/configuration.md#limitation-des-requetes) de l'API REST : seules
 les requêtes refusées (jeton d'accès invalide) comptent.
 
+## Fichiers déjà scannés
+
+Le serveur Controller [reprend le résultat d'un scan
+récent](../../review/analysis/scan-codebase.md#fichiers-deja-scannes) des mêmes fichiers avec les mêmes
+règles, sans appeler de moteur. La version d'OpenGrep et les réglages des moteurs peuvent différer, et
+le serveur Controller ne les connaît pas : il garde chaque résultat sous l'identifiant du moteur qui l'a
+trouvé.
+
+- Un moteur reçoit un nouvel identifiant à chaque démarrage : après une mise à jour ou un changement de
+  ses réglages, ses anciens résultats ne servent plus. Ceux d'un moteur arrêté, révoqué ou inactif non
+  plus.
+- Avec des moteurs réglés différemment, le résultat repris est celui de l'un des moteurs actifs, dont
+  n'importe lequel aurait pu recevoir le scan.
+- Un moteur indique avec chaque résultat si OpenGrep a abandonné des règles et quelles règles il a
+  utilisées. Un résultat trouvé avec d'autres règles que les règles actuelles n'est pas gardé, ni aucun
+  résultat d'un moteur d'une version antérieure, qui n'indique ni l'un ni l'autre : mettez à jour les
+  moteurs avec le serveur Controller.
+
+`secreview_scan_engine_requests_total` ne compte pas un résultat repris : aucun moteur n'a été appelé.
+
 ## Quand un moteur ne répond pas
 
 | Situation | Réponse au client |

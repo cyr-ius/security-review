@@ -180,6 +180,24 @@ copy yet, it cannot scan and the Controller server treats it as unavailable (see
 requests are not subject to the [rate limit](../../reference/configuration.md#rate-limiting) of
 the REST API: only refused ones (an invalid access token) count.
 
+## Files already scanned
+
+The Controller server [reuses the result of a recent
+scan](../../review/analysis/scan-codebase.md#files-already-scanned) of the same files with the same
+rules, without calling an engine. The OpenGrep version and the settings of the engines may differ, and
+the Controller server does not know them: it keeps each result under the id of the engine that found
+it.
+
+- An engine gets a new id at each start: after an update or a change of its settings, its former results
+  are no longer used. Nor are those of an engine that is stopped, revoked or inactive.
+- With engines set differently, the result reused is that of one of the active engines, any of which
+  could have received the scan.
+- An engine tells with each result whether OpenGrep gave up rules and which rules it used. A result
+  found with other rules than the current ones is not kept, nor any result of an engine of an earlier
+  version, which tells neither: update the engines with the Controller server.
+
+`secreview_scan_engine_requests_total` does not count a reused result: no engine was called.
+
 ## When an engine does not answer
 
 | Situation | Answer to the client |

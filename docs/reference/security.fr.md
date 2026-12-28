@@ -359,6 +359,12 @@
   comme le nombre de fichiers (`SECREVIEW_MAX_SCAN_FILES`) et leur taille ; les secrets sont
   masqués dans les extraits et dans le rapport enregistré, et le scan des dépendances ne reprend
   jamais les identifiants d'une URL de dépôt (`user:password@`) dans ses messages ni dans sa liste de composants.
+- **Fichiers déjà scannés** : pour [reprendre le résultat d'un scan
+  récent](../review/analysis/scan-codebase.md#fichiers-deja-scannes), le serveur Controller garde en
+  mémoire les correspondances, secrets masqués dans les extraits, sous un SHA-256 des fichiers et des
+  règles, jamais le contenu d'un fichier. Le nombre, la taille et la durée de vie des résultats sont
+  bornés. Un résultat ne se retrouve qu'en envoyant les mêmes fichiers, après les contrôles habituels du
+  jeton et du projet.
 - **File d'attente des scans de code** : `POST /api/v1/ci/scan/queue` demande les mêmes jetons et ne
   garde aucun fichier, seulement qui attend pour quel projet. L'identifiant d'une place n'est pas un
   secret : il ne sert qu'avec le jeton ou le ticket et le projet qui l'ont prise. La file est bornée

@@ -577,6 +577,11 @@ class Settings(BaseSettings):
     max_scan_request_mb: int = Field(default=64, ge=1, le=1024)
     max_scan_files: int = Field(default=10_000, ge=1)
     max_scan_file_chars: int = Field(default=1_048_576, ge=1)
+    # Controller only: a codebase scan of the same files, with the same rules and settings, as a
+    # scan of the last N seconds reuses its matches instead of running the rules and OpenGrep
+    # again (commit of documentation, pipeline started again); 0: always scan. In the memory of
+    # each process, matches only, never the content of a file; an incomplete scan is not kept
+    scan_cache_ttl_seconds: int = Field(default=86_400, ge=0, le=604_800)
     # Controller only: components kept with a saved dependency scan (its inventory, compared by
     # the diff-aware gate); above, none is kept and the gate treats the snapshot as incomplete
     max_dependency_inventory: int = Field(default=50_000, ge=0)
