@@ -11,7 +11,7 @@ or proposes the status of a finding.
 import logging
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from fastapi.concurrency import run_in_threadpool
 
 from ..config import get_settings
@@ -28,7 +28,7 @@ from ..storage.models import (
     effective_status,
 )
 from ..storage.projects import project_exists
-from .ci_routes import _code_scan
+from .ci_routes import _code_scan_in_turn, _holder
 from .deps import IdeIdentity, ide_identity, scoped_project, unprocessable
 from .report_routes import ProjectQuery, _codebase_review_state
 from .schemas import (
@@ -223,7 +223,9 @@ async def ide_codebase_review(project: ProjectQuery, identity: IdeIdentity) -> C
 
 
 @router.post("/scan")
-async def ide_scan(request: IdeScanRequest, identity: IdeIdentity) -> CodeScanResult:
+async def ide_scan(
+    request: IdeScanRequest, identity: IdeIdentity, http_request: Request
+) -> CodeScanResult:
     """Pattern-scan one file of the editor, as /api/v1/ci/scan/code with one file, never saved.
 
     Its language is detected from its path (a file of an unsupported type is counted in
@@ -240,7 +242,11 @@ async def ide_scan(request: IdeScanRequest, identity: IdeIdentity) -> CodeScanRe
     )
     try:
         with server_instances.track("pipeline"):
-            result = await run_in_threadpool(_code_scan, scan, identity.client, None)
+            # Without a place: never ahead of the scans that wait for their turn
+            holder = _holder(http_request, identity.client)
+            result = await run_in_threadpool(
+                _code_scan_in_turn, None, holder, scan, identity.client, None
+            )
     except ValueError as exc:
         raise unprocessable(exc) from exc
     except OpenGrepError as exc:

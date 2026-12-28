@@ -826,6 +826,32 @@ class ScanEngine(SQLModel, table=True):
     last_seen_at: datetime = Field(default_factory=utcnow, index=True)
 
 
+class ScanPlaceState(StrEnum):
+    """State of a place in the queue of the codebase scans."""
+
+    WAITING = "waiting"
+    # A slot is kept for the client, which must send its files
+    TURN = "turn"
+    SCANNING = "scanning"
+
+
+class ScanPlace(SQLModel, table=True):
+    """A place in the queue of the codebase scans (see engines.scan_queue): no file, only who
+    waits. Deleted when the scan ends, or at ``expires_at`` without news of it."""
+
+    id: str = Field(primary_key=True, max_length=32)
+    # The token, scan ticket or client that took the place, the only one that may use it
+    holder: str = Field(index=True, max_length=250)
+    project: str = Field(max_length=200)
+    state: ScanPlaceState = Field(
+        default=ScanPlaceState.WAITING, sa_type=String(20), index=True, max_length=20
+    )
+    # Places are served by round, one per project in each
+    round: int = Field(default=0)
+    created_at: datetime = Field(default_factory=utcnow)
+    expires_at: datetime = Field(index=True)
+
+
 class ServerKind(StrEnum):
     """Kind of a running server process that keeps a heartbeat in the database."""
 

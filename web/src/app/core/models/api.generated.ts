@@ -2346,6 +2346,20 @@ export interface ScanFile {
   content: string;
 }
 
+/** A place in the queue of the code scans. */
+export interface ScanQueuePlace {
+  place: string;
+  ready: boolean;
+  position: number;
+  retry_after: number;
+}
+
+/** A place in the queue of the code scans, asked for before sending the files. */
+export interface ScanQueueRequest {
+  project: string;
+  place?: string | null;
+}
+
 /**
  * Counts of the files of a code or dependency scan, stored with its report so that the
  * reports linked to it show them without reading its list of files.
