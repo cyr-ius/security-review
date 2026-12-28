@@ -83,6 +83,10 @@ tour vient aussitôt.
 - `--queue-wait` (secondes, 900 par défaut) borne l'attente : au-delà, la commande échoue avec le
   code de sortie `2`. `0` évite la file. Donnez au job une durée limite supérieure à cette attente
   et au scan lui-même.
+- Avec plusieurs serveurs Controller derrière un répartiteur de charge et sans moteur de scan, le
+  scan peut arriver sur un serveur dont tous les créneaux sont pris : le client garde sa place et
+  renvoie les fichiers, après 5 à 15 secondes, dans la même limite. Avec des
+  [moteurs de scan](scan-engine.md), chaque serveur Controller atteint tout moteur libre.
 - Un client qui s'arrête perd sa place en moins de 2 minutes. Un ticket de scan de `scan_codebase`
   reste valable pendant que son scan attend, une heure au plus.
 - Les clients d'une version antérieure et les scans des éditeurs ne prennent un créneau que si

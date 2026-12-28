@@ -75,6 +75,9 @@ MAX_ERROR_CHARS = 500
 DEFAULT_BUSY_RETRIES = 3
 # Longest wait of a code scan in the queue of the controller, in seconds
 DEFAULT_QUEUE_WAIT = 900
+# Pause before a scan whose turn has come is sent again to a busy controller: this long, then
+# twice, then three times. Below the 20 s that its place lives meanwhile (engines.scan_queue)
+TURN_RETRY_SECONDS = 5
 MAX_BUSY_WAIT_SECONDS = 60.0
 # Plain HTTP is only accepted to these hosts (the token travels in the request)
 LOOPBACK_HOSTS = ("127.0.0.1", "localhost", "::1")
@@ -292,16 +295,18 @@ def call(
     detail = _error_detail(body) or hint
     if busy and busy_retries:
         detail = f"{detail} (still busy after {busy_retries} retries, see --busy-retries)"
-    raise RefusedError(f"The controller refused the request ({status}): {detail}", status)
+    raise RefusedError(f"The controller refused the request ({status}): {detail}", status, busy)
 
 
 class RefusedError(ValueError):
-    """A request the controller answered with an error status (kept in ``status``)."""
+    """A request the controller answered with an error status (kept in ``status``); ``busy``
+    when it asked to retry later (503 with Retry-After)."""
 
-    def __init__(self, message: str, status: int) -> None:
+    def __init__(self, message: str, status: int, busy: bool = False) -> None:
         """Keep the HTTP status of the answer."""
         super().__init__(message)
         self.status = status
+        self.busy = busy
 
 
 def _take_turn(
@@ -312,14 +317,16 @@ def _take_turn(
     allow_http: bool,
     queue_wait: float,
     place: str | None,
-) -> str | None:
+    waited: float,
+) -> tuple[str | None, float]:
     """Wait in the queue of the code scans until its turn comes: the id of the place, None when
-    the controller has no queue for this scan (older version, queue full, no engine).
+    the controller has no queue for this scan (older version, queue full, no engine), and the
+    seconds waited so far, ``waited`` included.
 
     Raises:
         ValueError: If the turn did not come within ``queue_wait`` seconds, or as ``call``.
     """
-    waited, shown = 0.0, None
+    shown = None
     while True:
         try:
             payload = {"project": project, "place": place}
@@ -331,7 +338,7 @@ def _take_turn(
                 answer = {"place": place, "ready": False, "retry_after": 15}
             elif exc.status in (403, 404, 405, 503):
                 # The scan itself is sent as without a queue, and explains its own refusal
-                return None
+                return None, waited
             else:
                 raise
         else:
@@ -340,7 +347,7 @@ def _take_turn(
         if not isinstance(place, str) or not re.fullmatch(r"[0-9a-f]{32}", place):
             raise ValueError("Unexpected answer of scan/queue: no 'place' field")
         if answer.get("ready") is True:
-            return place
+            return place, waited
         position, delay = answer.get("position"), answer.get("retry_after")
         if waited >= queue_wait:
             raise ValueError(
@@ -365,17 +372,20 @@ def scan_in_turn(
 ) -> bytes:
     """Send a code scan once its turn has come in the queue of the controller, so that the files
     travel once and no scan is overtaken; with ``queue_wait`` 0, or a controller without a queue,
-    send it at once and retry while the controller is busy.
+    send it at once and retry up to ``busy_retries`` times while the controller is busy.
+
+    A load balancer may send a scan whose turn has come to a controller whose own slots are all
+    taken: it is sent again, with its place, until ``queue_wait`` seconds of waiting in all.
 
     Raises:
         ValueError: As ``call``, or if the turn does not come in time.
     """
-    place = None
-    for attempt in range(busy_retries + 1):
-        if queue_wait:
-            place = _take_turn(
-                controller_url, str(payload["project"]), token, fetch, allow_http, queue_wait, place
-            )
+    place, waited, refusals = None, 0.0, 0
+    project = str(payload["project"])
+    while queue_wait:
+        place, waited = _take_turn(
+            controller_url, project, token, fetch, allow_http, queue_wait, place, waited
+        )
         if place is None:
             break
         try:
@@ -384,9 +394,20 @@ def scan_in_turn(
             )[1]
         except RefusedError as exc:
             # The slot was not free yet, or the place was lost: back to the queue
-            if exc.status != 503 or attempt == busy_retries:
+            if not exc.busy:
                 raise
-            _sleep(5)
+            if waited >= queue_wait:
+                raise RefusedError(
+                    f"{exc} (still busy after {waited:.0f}s, see --queue-wait)", exc.status, True
+                ) from exc
+            refusals += 1
+            pause = TURN_RETRY_SECONDS * min(refusals, 3)
+            print(
+                f"note: the controller is still busy, the scan is sent again in {pause}s",
+                file=sys.stderr,
+            )
+            _sleep(pause)
+            waited += pause
     return call(controller_url, "scan/code", {}, token, fetch, allow_http, payload, busy_retries)[1]
 
 
@@ -1579,7 +1600,7 @@ def _parser() -> argparse.ArgumentParser:
         type=int,
         default=DEFAULT_QUEUE_WAIT,
         metavar="S",
-        help="longest wait for the turn of the scan when every slot is taken, in seconds "
+        help="longest wait for a slot when every one is taken, in seconds "
         f"(default: {DEFAULT_QUEUE_WAIT}; 0: no queue, only --busy-retries)",
     )
     code.add_argument(

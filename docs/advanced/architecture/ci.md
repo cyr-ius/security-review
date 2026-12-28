@@ -76,6 +76,10 @@ for its turn, then sends the files once. When a slot is free, its turn comes at 
   not make the others wait for all of them.
 - `--queue-wait` (seconds, default 900) bounds the wait: beyond, the command fails with exit code
   `2`. `0` skips the queue. Give the job a time limit above this wait and the scan itself.
+- With several Controller servers behind a load balancer and no scan engine, the scan may reach one
+  whose slots are all taken: the client keeps its place and sends the files again, after 5 to 15
+  seconds, within the same limit. With [scan engines](scan-engine.md), any Controller server
+  reaches any free engine.
 - A client that stops loses its place within 2 minutes. A scan ticket of `scan_codebase` stays
   valid while its scan waits, for one hour at most.
 - The clients of an earlier version and the scans of the editors take a slot only when nobody

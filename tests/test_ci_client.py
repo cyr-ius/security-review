@@ -1980,7 +1980,8 @@ def busy_controller(monkeypatch, busy_answers: int) -> list[float]:
 
 
 def test_scan_code_retries_a_busy_controller(controller, ci_token, monkeypatch, capsys, tmp_path):
-    waits = busy_controller(monkeypatch, busy_answers=2)
+    # More refusals than --busy-retries: a load balancer chose a controller without a free slot
+    waits = busy_controller(monkeypatch, busy_answers=5)
     (tmp_path / "a.py").write_text("x = 1\n", encoding="utf-8")
     argv = [
         "scan-codebase",
@@ -1993,8 +1994,9 @@ def test_scan_code_retries_a_busy_controller(controller, ci_token, monkeypatch, 
     ]
 
     assert run(controller, monkeypatch, argv, ci_token) == 0
-    # The place in the queue is kept: tried again soon
-    assert waits == [5, 5]
+    # The place in the queue is kept meanwhile: every pause is shorter than its life
+    assert waits == [5, 10, 15, 15, 15]
+    assert max(waits) < scan_queue.ALIVE.total_seconds()
     capsys.readouterr()
 
     # Without the queue: Retry-After of the controller (60 s), bounded by the client
@@ -2002,6 +2004,12 @@ def test_scan_code_retries_a_busy_controller(controller, ci_token, monkeypatch, 
     assert run(controller, monkeypatch, [*argv, "--queue-wait", "0"], ci_token) == 0
     assert waits == [ci_client.MAX_BUSY_WAIT_SECONDS] * 2
     assert "busy" in capsys.readouterr().err
+
+    # Bounded by --queue-wait
+    waits = busy_controller(monkeypatch, busy_answers=99)
+    assert run(controller, monkeypatch, [*argv, "--queue-wait", "30"], ci_token) == 2
+    assert waits == [5, 10, 15]
+    assert "--queue-wait" in capsys.readouterr().err
 
 
 def test_scan_code_still_busy_is_explained(controller, ci_token, monkeypatch, capsys, tmp_path):
