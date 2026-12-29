@@ -133,6 +133,7 @@ The request reaches the agent of the `reviewAgent` setting:
 In VS Code, a click on the status bar opens a menu with these reviews, **Report of the findings**
 and **Refresh findings**. When you are not signed in, or when the token was refused, it only offers
 **Sign in** and **Set token**; without a valid **Controller server URL**, it only opens that setting.
+When the language server is stopped, it only offers **Restart server**.
 The request only holds the name of the prompt, the project, the folder name of the repository
 (review before the push, in VS Code), the paths of the files (refused if they hold a backtick, a
 quote, a newline or `..`) and the lines of the selection: never the content of a file, which the
@@ -267,8 +268,9 @@ and severity, then the explanation of each finding, worst first: the same card a
 
 | Symptom | Cause | Fix |
 |---|---|---|
-| `secreview: not started`, "cannot start the server" | `security-review-ci` not found, or a version without the `lsp` command | Install `uv` or `security-review-ci` 14.2.2 or later, or set **Server path** |
-| "security-review-ci ... is older than ..." | The language server is older than the extension expects | `uv tool upgrade security-review-ci`, or update the environment of **Server path** |
+| `secreview: not started`, "cannot start the server" | `security-review-ci` not found, or a version without the `lsp` command | Install `uv` or `security-review-ci` 14.2.2 or later, or set **Server path**; in VS Code, then run **Security Review: Restart server** |
+| "the server is not running" (VS Code) | The language server crashed several times in a row and is no longer started again | Read the **Security Review** output channel, then run **Security Review: Restart server** |
+| "security-review-ci ... is older than ..." | The language server is older than the extension expects | `uv tool upgrade security-review-ci`, or update the environment of **Server path**; in VS Code, then run **Security Review: Restart server** |
 | `secreview: !` | Controller server unreachable, URL refused (HTTP to a remote host) or token refused (401) | Read the logs; check **Controller server URL**; run **Set token** or **Sign in** again |
 | `secreview: !`, "Project '...' not found on the Controller server" | The name of the repository (git remote `origin`) is not the project of the reports | Set **Project** to the name shown in the web interface |
 | No finding, `secreview: 0` | Wrong project, no report on this branch nor on a base branch found in the git history (shallow clone: set **Base branches**), or **Minimum severity** too high | Check **Project** and the tooltip (branch shown); open the project in the web interface |

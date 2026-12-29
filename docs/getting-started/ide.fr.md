@@ -136,6 +136,7 @@ La demande arrive à l'agent du réglage `reviewAgent` :
 Dans VS Code, un clic sur la barre d'état ouvre un menu avec ces revues, **Report of the findings**
 et **Refresh findings**. Si vous n'êtes pas connecté, ou si le jeton a été refusé, il ne propose
 que **Sign in** et **Set token** ; sans **Controller server URL** valide, il ouvre seulement ce réglage.
+Quand le serveur de langage est arrêté, il ne propose que **Restart server**.
 La demande ne contient que le nom du prompt, le projet, le nom du dossier du dépôt (revue avant le
 push, dans VS Code), les chemins des fichiers (refusés s'ils contiennent un accent grave, un
 guillemet, un saut de ligne ou `..`) et les lignes de la sélection : jamais le contenu d'un
@@ -277,8 +278,9 @@ extrait, comment corriger, lien vers sa page).
 
 | Symptôme | Cause | Solution |
 |---|---|---|
-| `secreview: not started`, « cannot start the server » | `security-review-ci` introuvable, ou une version sans la commande `lsp` | Installez `uv` ou `security-review-ci` 14.2.2 ou plus récent, ou réglez **Server path** |
-| « security-review-ci ... is older than ... » | Le serveur de langage est plus ancien que ce qu'attend l'extension | `uv tool upgrade security-review-ci`, ou mettez à jour l'environnement de **Server path** |
+| `secreview: not started`, « cannot start the server » | `security-review-ci` introuvable, ou une version sans la commande `lsp` | Installez `uv` ou `security-review-ci` 14.2.2 ou plus récent, ou réglez **Server path** ; dans VS Code, lancez ensuite **Security Review: Restart server** |
+| « the server is not running » (VS Code) | Le serveur de langage a planté plusieurs fois de suite et n'est plus relancé | Lisez le canal de sortie **Security Review**, puis lancez **Security Review: Restart server** |
+| « security-review-ci ... is older than ... » | Le serveur de langage est plus ancien que ce qu'attend l'extension | `uv tool upgrade security-review-ci`, ou mettez à jour l'environnement de **Server path** ; dans VS Code, lancez ensuite **Security Review: Restart server** |
 | `secreview: !` | Serveur Controller injoignable, URL refusée (HTTP vers un hôte distant) ou jeton refusé (401) | Lisez les journaux ; vérifiez **Controller server URL** ; relancez **Set token** ou **Sign in** |
 | `secreview: !`, « Project '...' not found on the Controller server » | Le nom du dépôt (remote git `origin`) n'est pas le projet des rapports | Réglez **Project** sur le nom affiché dans l'interface web |
 | Aucun finding, `secreview: 0` | Mauvais projet, aucun rapport sur cette branche ni sur une branche de base trouvée dans l'historique git (clone superficiel : renseignez **Base branches**), ou **Minimum severity** trop haute | Vérifiez **Project** et l'infobulle (branche affichée) ; ouvrez le projet dans l'interface web |
