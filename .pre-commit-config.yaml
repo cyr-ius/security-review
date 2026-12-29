@@ -1,5 +1,6 @@
-# `prek install` installs the pre-commit hooks
-default_install_hook_types: [pre-commit, pre-push]
+# Installed by scripts/install-hooks.sh, with the pre-push gate (scripts/secreview-gate.sh), which
+# prek must not run: it stashes the uncommitted changes during a hook
+default_install_hook_types: [pre-commit]
 repos:
   - repo: https://github.com/pre-commit/pre-commit-hooks
     rev: v6.0.0
@@ -31,10 +32,3 @@ repos:
         entry: npm --prefix web exec --no -- prettier --write --ignore-unknown
         language: system
         files: ^(web/src/.*\.(ts|html|css)|.*\.(ya?ml|json))$
-      - id: secreview-gate
-        name: security-review diff-aware gate
-        entry: scripts/secreview-gate.sh
-        language: system
-        pass_filenames: false
-        always_run: true
-        stages: [pre-push]

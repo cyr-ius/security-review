@@ -14,7 +14,7 @@ npm --prefix web run build                            # interface servie par le 
 uv run security-review-controller db upgrade
 ```
 
-Sans la build Angular, le serveur Controller ne sert que l'API REST (`/api/v1`). `prek install`
+Sans la build Angular, le serveur Controller ne sert que l'API REST (`/api/v1`). `scripts/install-hooks.sh`
 (facultatif), linters, formateurs et revues de sécurité : voir
 [Vérifications, revues et publication](checks-and-releases.md).
 
@@ -47,7 +47,7 @@ le nom `db` et conservée dans le volume `secreview-dev-pg` entre deux reconstru
 PostgreSQL. Les tests, eux, utilisent toujours une base SQLite en mémoire et ignorent votre
 fichier `.env` et les variables `SECREVIEW_*` du shell.
 
-À sa création, le devcontainer installe le client `psql`, les hooks `prek` et l'environnement
+À sa création, le devcontainer installe le client `psql`, les hooks Git et l'environnement
 complet (`uv sync --extra dev --extra docs --extra postgres`, `npm --prefix web ci`), puis migre la base. Il redirige les
 ports 8000 (serveur MCP), 8080 (serveur Controller), 4200 (serveur de dev Angular), 8001 (doc) et 5432
 (PostgreSQL, identifiants de développement `secreview` / `secreview`).

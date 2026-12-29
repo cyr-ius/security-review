@@ -8,8 +8,7 @@ relance toutes les vérifications (`lint.yml`, `tests.yml`, `docs.yml`, `docker.
 ```bash
 uv run ruff check --fix . && uv run ruff format .           # Python
 npm --prefix web exec --no -- prettier --check <files>      # web/src/, YAML et JSON
-prek install          # mêmes contrôles avant chaque commit, scan des dépendances si
-                      # SECREVIEW_CONTROLLER_URL est défini
+scripts/install-hooks.sh     # mêmes contrôles avant chaque commit (prek), et la gate avant chaque push
 ```
 
 Le hook `prettier` formate les fichiers YAML et JSON et les sources de `web/src/` avec la
@@ -18,8 +17,9 @@ dans `web/` avant le premier commit. La CI vérifie les mêmes fichiers (`lint.y
 `.prettierrc` fixe la largeur à 100 colonnes, comme ruff ; les fichiers de verrouillage sont
 listés dans `.prettierignore`.
 
-`prek install` installe aussi un hook **pre-push**, `scripts/secreview-gate.sh` : il enregistre
-un `scan-codebase` et un `scan-deps` du commit que le remote a déjà et du `HEAD` poussé, chacun extrait dans un
+`scripts/install-hooks.sh` installe aussi un hook **pre-push**, `scripts/secreview-gate.sh` : pour
+chaque branche poussée, il enregistre
+un `scan-codebase` et un `scan-deps` du commit que le remote a déjà et du commit poussé, chacun extrait dans un
 worktree détaché temporaire (supprimé à la sortie) pour que chaque scan soit un
 [snapshot exact](../advanced/architecture/ci.md#snapshots-exacts), avec les exclusions
 d'[AGENTS.md](https://github.com/sec-review/security-review/blob/dev/AGENTS.md) (`--skip-if-saved` :
@@ -30,6 +30,14 @@ branche avec `--base-commit` : tous les commits poussés sont du New Code, pas s
 dernier. Pour la sauter une fois : `SKIP=secreview-gate git push`. La gate juge aussi les
 [dépendances](../advanced/architecture/ci.md#dependances-dans-la-gate-new-code), ce qui demande
 le `scan-deps` des deux commits.
+
+Git lance ce hook lui-même, sans prek : prek met de côté les modifications non commitées pendant
+un hook, et échoue (en annulant les modifications faites entre-temps) quand un fichier change. La
+gate dure plusieurs minutes, mais ne lit que les worktrees figés : vous, ou un autre agent, pouvez
+continuer à modifier et à committer dans le même dossier pendant un push. Un commit fait
+entre-temps ne fait pas partie du push. Dans un clone antérieur à ce changement, lancez
+`scripts/install-hooks.sh` une fois : il retire le hook pre-push de prek. Il s'arrête sans changer
+le hook quand `core.hooksPath` est défini ou qu'un autre hook pre-push existe.
 
 ### Vérifications selon les fichiers modifiés
 
