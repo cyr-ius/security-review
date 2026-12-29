@@ -721,7 +721,8 @@ class LspServer:
             if failures >= len(STREAM_RETRY_SECONDS):
                 self._give_up_events(number, reason)
                 return
-            delay = STREAM_RETRY_SECONDS[failures] * random.uniform(1, 1.5)
+            jitter = random.uniform(1, 1.5)  # secreview:ignore PY-008 (retry spreading, no secret)
+            delay = STREAM_RETRY_SECONDS[failures] * jitter
             with self._lock:
                 if self._listening == number:
                     self._stream_retry = self._timer(
@@ -767,7 +768,8 @@ class LspServer:
                 return
             # Changes in a row make a single refresh, and the editors do not all ask at once
             wait = max(0.0, self._refreshed_at + EVENT_REFRESH_SECONDS - self._now())
-            self._event_refresh = self._timer(wait + random.uniform(0, 1), self._refresh_on_event)
+            jitter = random.uniform(0, 1)  # secreview:ignore PY-008 (refresh spreading, no secret)
+            self._event_refresh = self._timer(wait + jitter, self._refresh_on_event)
 
     def _refresh_on_event(self) -> None:
         """Refresh asked by the stream, after the one in progress if any: that one may have read

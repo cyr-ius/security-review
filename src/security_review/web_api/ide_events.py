@@ -60,7 +60,8 @@ async def _revision(project: str) -> str:
 
 async def _events(project: str) -> AsyncIterator[ServerSentEvent]:
     """The current revision, then each new one, until the end of the stream."""
-    end = time.monotonic() + random.uniform(*LIFETIME_SECONDS)  # noqa: S311 (no secret)
+    lifetime = random.uniform(*LIFETIME_SECONDS)  # secreview:ignore PY-008 (spreading, no secret)
+    end = time.monotonic() + lifetime
     sent = None
     while time.monotonic() < end:
         try:
