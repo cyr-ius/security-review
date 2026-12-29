@@ -286,7 +286,8 @@ C'est un outil de sécurité : un écart ici est un bug bloquant.
   imbriqués) ; `rules_loader` les valide pour les règles internes.
 - Jetons Bearer : seules les empreintes SHA-256 sont conservées, comparaison en temps constant.
 - **Un agent ne ferme jamais un finding** : aucun outil MCP ne change un statut
-  (`propose_finding_status` enregistre seulement une proposition). `accepted` et
+  (`propose_finding_status` enregistre seulement une proposition). Un marqueur `secreview:ignore`
+  motivé non plus : un scan enregistré en tire une proposition (`triage.propose_marked`). `accepted` et
   `false_positive` sont décidés par une personne connectée à l'interface (session, jamais un
   jeton Bearer), qui est enregistrée comme approbateur ; une acceptation exige aussi un motif et
   une date d'expiration (elle peut en être dépourvue tant que

@@ -17,6 +17,8 @@ Worth knowing:
 - **An agent may make a proposal**: it shows on the finding in a separate box, with its author,
   date and reason. The proposal comes from an agent that read the code: check it before
   applying it.
+    - A [`secreview:ignore` comment](../review/rules.md#effect-on-a-finding-already-recorded) with a
+      reason also makes a proposal, signed `secreview:ignore`.
     - **Apply** takes the proposal over (the form opens for an acceptance or a false positive).
     - **Reject** removes the proposal.
     - On the **Findings** page, the **Proposals** view lists the findings waiting for this check.
@@ -56,7 +58,7 @@ The page has four views, for one project or for every project you read. Each tab
 |---|---|
 | **Code** | The open findings of the code, worst first, expired acceptances included; the status filter shows the past decisions |
 | **Dependencies (SCA)** | The open [vulnerabilities of the dependencies](#code-and-dependencies), which the first view does not list |
-| **Proposals** | The findings an agent proposed a status for, whatever their status; a filter keeps one proposal (**Fixed**, **False positive**...) |
+| **Proposals** | The findings an agent, or a `secreview:ignore` comment, proposed a status for, whatever their status; a filter keeps one proposal (**Fixed**, **False positive**...) |
 | **Accepted risks** | The [risk acceptances](#risk-acceptances), nearest expiry first |
 
 A finding is one row, with its details and the triage actions under it. They are unfolded for the
@@ -157,7 +159,7 @@ and severity filters and the search apply to every acceptance.
 |---|---|
 | Risk acceptance | Ends at its expiry date (at most one year): the finding counts as open again, until it is renewed |
 | False positive, acceptance with **No expiry** | Never expire: they last until someone reopens the finding |
-| Agent proposal | Removed by any decision on the finding, or by **Reject** |
+| Proposal of an agent or of a comment | Removed by any decision on the finding, or by **Reject** |
 | Previous occurrence of a finding reported again | Kept in its report, but no longer counted |
 | Report without findings | Deleted after 90 days by default, except the latest report of each project ([retention](../advanced/database.md#retention-of-reports-without-findings)) |
 | Report with findings, comments | Never deleted automatically, whatever the status of the findings |

@@ -13,8 +13,8 @@ lui-même : un événement existe exactement quand le changement a été validé
 | Action | Écrite quand |
 |---|---|
 | `finding.status_changed` | Une personne enregistre une décision de triage dans l'interface web (`PATCH /api/v1/findings/{id}`) : statut précédent, nouveau statut, motif, date d'expiration et proposition d'agent tranchée |
-| `finding.status_proposed` | Un agent propose un statut avec `propose_finding_status` (jamais appliqué) |
-| `finding.proposal_rejected` | Un trieur rejette la proposition d'un agent |
+| `finding.status_proposed` | Un agent propose un statut avec `propose_finding_status` (jamais appliqué), ou un scan enregistré lit un [commentaire `secreview:ignore`](../review/rules.md#effet-sur-un-finding-deja-enregistre) motivé (`proposed_by` dans le détail) |
+| `finding.proposal_rejected` | Un trieur rejette une proposition |
 | `finding.commented` | Une personne commente un finding (`POST /api/v1/findings/{id}/comments`) : le commentaire, secrets masqués |
 | `finding.severity_changed` | Un analyste de sécurité relève la criticité d'un finding, ou rétablit celle du rapport (`PATCH /api/v1/findings/{id}/severity`) : criticité précédente, nouvelle et d'origine, justification |
 | `token.created` | Un jeton est créé (CLI `token create`, page **Jetons**) |

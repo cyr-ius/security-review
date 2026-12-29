@@ -118,8 +118,9 @@ export const projects = defineMessages({
     'project.colNumber': 'No.',
     'project.openFinding': 'Show finding F{id} among the findings of the project',
     'project.pendingProposals': 'Proposals to review',
-    'project.pendingProposalsHint': 'Statuses proposed by the agents, waiting for a decision',
-    'project.proposalPending': 'An agent proposes "{status}": open the finding to review it',
+    'project.pendingProposalsHint':
+      'Statuses proposed by the agents or by comments in the code, waiting for a decision',
+    'project.proposalPending': 'Proposed status "{status}": open the finding to review it',
     'project.colSeverity': 'Severity',
     'project.colFinding': 'Finding',
     'project.colLocation': 'Location',
@@ -183,7 +184,7 @@ export const projects = defineMessages({
     'projectFindings.subtitleDependencies':
       'Open vulnerabilities of the dependencies, fixed by upgrading a package.',
     'projectFindings.subtitleProposals':
-      'Statuses proposed by the agents: check each one, then apply or reject it.',
+      'Statuses proposed by the agents or by comments in the code: check each one, then apply or reject it.',
     'projectFindings.noneProposed': 'No proposal is waiting for a decision.',
     'projectFindings.filterProposal': 'Proposal',
     'projectFindings.allProposals': 'Every proposal',
@@ -342,8 +343,9 @@ export const projects = defineMessages({
     'project.colNumber': 'N°',
     'project.openFinding': 'Afficher le finding F{id} parmi les findings du projet',
     'project.pendingProposals': 'Propositions à examiner',
-    'project.pendingProposalsHint': 'Statuts proposés par les agents, en attente de décision',
-    'project.proposalPending': "Un agent propose « {status} » : ouvrir le finding pour l'examiner",
+    'project.pendingProposalsHint':
+      'Statuts proposés par les agents ou par des commentaires du code, en attente de décision',
+    'project.proposalPending': "Statut proposé « {status} » : ouvrir le finding pour l'examiner",
     'project.colSeverity': 'Sévérité',
     'project.colFinding': 'Finding',
     'project.colLocation': 'Emplacement',
@@ -410,7 +412,7 @@ export const projects = defineMessages({
     'projectFindings.subtitleDependencies':
       'Vulnérabilités ouvertes des dépendances, corrigées en mettant un paquet à jour.',
     'projectFindings.subtitleProposals':
-      'Statuts proposés par les agents : vérifiez chacun, puis appliquez-le ou rejetez-le.',
+      'Statuts proposés par les agents ou par des commentaires du code : vérifiez chacun, puis appliquez-le ou rejetez-le.',
     'projectFindings.noneProposed': "Aucune proposition n'attend de décision.",
     'projectFindings.filterProposal': 'Proposition',
     'projectFindings.allProposals': 'Toutes les propositions',
@@ -571,8 +573,9 @@ export const projects = defineMessages({
     'project.colNumber': 'N.º',
     'project.openFinding': 'Mostrar el hallazgo F{id} entre los hallazgos del proyecto',
     'project.pendingProposals': 'Propuestas por revisar',
-    'project.pendingProposalsHint': 'Estados propuestos por los agentes, pendientes de decisión',
-    'project.proposalPending': 'Un agente propone «{status}»: abrir el hallazgo para revisarlo',
+    'project.pendingProposalsHint':
+      'Estados propuestos por los agentes o por comentarios del código, pendientes de decisión',
+    'project.proposalPending': 'Estado propuesto «{status}»: abrir el hallazgo para revisarlo',
     'project.colSeverity': 'Severidad',
     'project.colFinding': 'Hallazgo',
     'project.colLocation': 'Ubicación',
@@ -640,7 +643,7 @@ export const projects = defineMessages({
     'projectFindings.subtitleDependencies':
       'Vulnerabilidades abiertas de las dependencias, corregidas actualizando un paquete.',
     'projectFindings.subtitleProposals':
-      'Estados propuestos por los agentes: compruebe cada uno y aplíquelo o rechácelo.',
+      'Estados propuestos por los agentes o por comentarios del código: compruebe cada uno y aplíquelo o rechácelo.',
     'projectFindings.noneProposed': 'Ninguna propuesta espera una decisión.',
     'projectFindings.filterProposal': 'Propuesta',
     'projectFindings.allProposals': 'Todas las propuestas',

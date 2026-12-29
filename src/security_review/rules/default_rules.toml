@@ -305,7 +305,7 @@ title = "Container image uses :latest"
 severity = "low"
 cwe = "CWE-1357"
 languages = ["config", "docker", "yaml"]
-pattern = '(^|\s)(image\s*:|(?-i:FROM))\s+[\w./-]+(:latest)?\s*$'
+pattern = '(^|\s)(image\s*:|(?-i:FROM))\s+[\w./-]+(:latest)?\s*(\s#.*)?$'
 advice = "Pin images by version or, better, by digest."
 
 [[rules]]

@@ -134,6 +134,36 @@ def test_save_stores_a_code_scan_report():
     assert files["app/ok.py"].matches == 0 and files["app/ok.py"].reason is None
 
 
+def test_a_marker_proposes_a_status_once_and_never_closes_the_finding():
+    def scan(marker: str) -> dict:
+        source = SourceFile("app.py", f"import subprocess\nsubprocess.run(c, shell=True){marker}\n")
+        saved = codescan.save(codescan.scan_files([source]), "demo", submitted_by="ci")
+        return services.get_report(saved["report_id"]).findings
+
+    found = next(f for f in scan("") if f.rule_id == "PY-004")
+    read = lambda: services.get_project_finding(found.id)  # noqa: E731
+
+    # No reason, or the text the editors insert: nothing to decide on
+    for marker in ("  # secreview:ignore PY-004", "  # secreview:ignore PY-004 (justify)"):
+        scan(marker)
+        assert read()["proposed_status"] is None
+    # A reason: proposed (secrets masked), but the finding stays open and in the gate
+    reason = "fixed command, password = 'Sup3rSecret99'"
+    scan(f"  # secreview:ignore PY-004 ({reason})")
+    item = read()
+    assert (item["status"], item["proposed_status"]) == ("open", "false_positive")
+    assert item["proposed_by"] == "secreview:ignore"
+    assert item["proposed_reason"].startswith("fixed command")
+    assert "Sup3rSecret99" not in item["proposed_reason"]
+    assert services.evaluate_gate("demo", Severity.LOW)["passed"] is False
+    # Rejected: the same reason does not come back, another one does
+    services.clear_finding_proposal(found.id, "alice")
+    scan(f"  # secreview:ignore PY-004 ({reason})")
+    assert read()["proposed_status"] is None
+    scan("  # secreview:ignore PY-004 constant command, no user input")
+    assert read()["proposed_reason"] == "constant command, no user input"
+
+
 def test_save_keeps_most_severe_within_limit(monkeypatch):
     monkeypatch.setattr(get_settings(), "max_findings_per_report", 1)
     saved = codescan.save(codescan.scan_files(FILES), "demo")

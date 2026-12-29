@@ -962,6 +962,7 @@ ADDITIONAL_RULES = [
     ),
     ("ruby", 'User.where("id = #{params[:id]}")', 'scope.where("#{type}_id": nil)', "RB-002"),
     ("yaml", "image: nginx:latest", "# this role is different from IRSA", "CFG-003"),
+    ("yaml", "image: nginx:latest  # web", "image: nginx:1.29  # web", "CFG-003"),
     # FastAPI / Starlette
     (
         "python",

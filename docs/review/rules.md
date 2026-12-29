@@ -186,3 +186,19 @@ Without an identifier, every rule of the line is ignored.
 Suppressions are **not hidden**: `scan_code` returns them in `suppressed`, and the prompts ask
 the agent to report any unjustified suppression (a merge request author could otherwise hide a
 vulnerability).
+
+### Effect on a finding already recorded
+
+The comment **does not close** a finding a previous scan recorded: it stays open, and in the gate of
+the project, until a person decides. When a saved scan (`scan-codebase --save`) reads the comment,
+the Controller server **proposes** the **False positive** status with your reason, signed
+`secreview:ignore`. A person then applies or rejects it in the
+[**Proposals** view](../usage/triage.md).
+
+- Write a real reason, of at least 10 characters. Without one, or with the `(justify)` text the
+  editors insert, nothing is proposed.
+- A rejected proposal does not come back with the same reason; a new reason makes a new proposal.
+- When the rule still matches another line of the file, nothing is proposed: the new report
+  replaces the previous findings of this rule in the file.
+- The comment only applies to the internal rules (`PY-*`, `CFG-*`...), not to the
+  [OpenGrep](analysis/opengrep.md) results.

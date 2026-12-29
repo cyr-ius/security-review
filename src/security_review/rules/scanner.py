@@ -86,6 +86,9 @@ MAX_LINE_CHARS = 2000  # longer lines are truncated before matching (bounds rege
 
 _SUPPRESS_RE = re.compile(r"secreview:ignore(?P<rest>[^\n]*)", re.IGNORECASE)
 _RULE_ID_RE = re.compile(r"\b[A-Z][A-Z0-9]*(?:-[A-Z0-9]+)+\b")
+# Rule id written first after the marker, and end of a block comment written after the reason
+_MARKER_ID_RE = re.compile(r"[\s,:]*(?:OPENGREP:[\w.-]+|[A-Z][A-Z0-9]*(?:-[A-Z0-9]+)+\b)")
+_COMMENT_END_RE = re.compile(r"(?:\*/|-->|#\}|%>)\s*$")
 
 
 def normalize_language(language: str) -> str:
@@ -109,6 +112,21 @@ def _suppressed_ids(line: str) -> set[str] | None:
     if not found:
         return None
     return set(_RULE_ID_RE.findall(found.group("rest")))
+
+
+def marker_reason(line: str) -> str:
+    """Reason written after an inline ``secreview:ignore [RULE-ID ...]`` marker (secrets masked,
+    hidden characters revealed), empty without a marker or a reason."""
+    found = _SUPPRESS_RE.search(line[:MAX_LINE_CHARS])
+    if not found:
+        return ""
+    reason = found.group("rest")
+    while rule := _MARKER_ID_RE.match(reason):
+        reason = reason[rule.end() :]
+    reason = _COMMENT_END_RE.sub("", reason).strip(" \t,:-")
+    if reason.startswith("(") and reason.endswith(")"):
+        reason = reason[1:-1].strip()
+    return sanitize_untrusted(reason)
 
 
 def _excerpt(line: str) -> str:

@@ -13,8 +13,8 @@ exists exactly when the change was committed.
 | Action | Written when |
 |---|---|
 | `finding.status_changed` | A person records a triage decision in the web interface (`PATCH /api/v1/findings/{id}`): previous status, new status, reason, expiry date and agent proposal it settled |
-| `finding.status_proposed` | An agent proposes a status with `propose_finding_status` (never applied) |
-| `finding.proposal_rejected` | A triager rejects the proposal of an agent |
+| `finding.status_proposed` | An agent proposes a status with `propose_finding_status` (never applied), or a saved scan reads a justified [`secreview:ignore` comment](../review/rules.md#effect-on-a-finding-already-recorded) (`proposed_by` in the details) |
+| `finding.proposal_rejected` | A triager rejects a proposal |
 | `finding.commented` | A person comments a finding (`POST /api/v1/findings/{id}/comments`): the comment, secrets masked |
 | `finding.severity_changed` | A security analyst raises the severity of a finding, or restores the report's one (`PATCH /api/v1/findings/{id}/severity`): previous, new and original severity, justification |
 | `token.created` | A token is created (CLI `token create`, **Tokens** page) |

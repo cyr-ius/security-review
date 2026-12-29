@@ -339,11 +339,14 @@ class Finding(FindingBase, table=True):
     status_reason: str | None = Field(default=None, max_length=MAX_STATUS_REASON_CHARS)
     status_approver: str | None = Field(default=None, max_length=200)
     status_expires_at: datetime | None = Field(default=None, index=True)
-    # Status proposed by an agent (MCP propose_finding_status): stored, never applied
+    # Status proposed by an agent (MCP propose_finding_status) or by a ``secreview:ignore``
+    # marker (triage.propose_marked): stored, never applied
     proposed_status: FindingStatus | None = Field(default=None, sa_type=String(20))
     proposed_reason: str | None = Field(default=None, max_length=MAX_STATUS_REASON_CHARS)
     proposed_by: str | None = Field(default=None, max_length=200)
     proposed_at: datetime | None = Field(default=None)
+    # Reason of the last ``secreview:ignore`` marker that proposed a status: never proposed twice
+    marker_reason: str | None = Field(default=None, max_length=MAX_STATUS_REASON_CHARS)
     # Severity raised by a security analyst in the web interface, with its justification:
     # ``severity`` holds the raised value, ``original_severity`` the one of the report
     original_severity: Severity | None = Field(default=None, sa_type=String(10))

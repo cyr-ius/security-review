@@ -18,13 +18,16 @@ from ...storage.models import (
     SEVERITY_RANK,
     Finding,
     FindingComment,
+    FindingCreate,
     FindingPublic,
     FindingStatus,
+    SecurityReport,
     Severity,
     as_utc,
     effective_status,
     utcnow,
 )
+from ..sarif import issue_fingerprint
 from .core import (
     MIN_STATUS_REASON_CHARS,
     NotFoundError,
@@ -390,6 +393,83 @@ def propose_finding_status(
         session.flush()
         logger.info("Status %s proposed for finding %s", status, finding_id)
         return FindingPublic.model_validate(finding, from_attributes=True)
+
+
+# Author shown for a proposal that comes from a marker in the code
+MARKER_PROPOSER = "secreview:ignore"
+
+
+def propose_marked(
+    session: Session,
+    project: str,
+    marked: list[tuple[FindingCreate, str]],
+    submitted_by: str | None,
+    now: datetime,
+) -> None:
+    """Propose ``false_positive`` for the open findings that a ``secreview:ignore`` marker now
+    hides from the scans, with the reason written in the marker (no commit).
+
+    ``marked`` holds the matches a saved scan suppressed and the reason of each. The status and
+    the gate do not change: a triager decides, since the author of the code writes the marker.
+    Nothing is proposed without a real reason (``(justify)``, inserted by the editors, is too
+    short), over a pending proposal, or twice for the same reason, so that a refused proposal
+    does not come back at each scan. As in persistence._match_occurrences, the occurrences of an
+    issue are paired in line order when their number is unchanged, else only on the same line.
+    """
+    issues: dict[str, list[tuple[int, str]]] = {}
+    for match, reason in marked:
+        lines = issues.setdefault(issue_fingerprint(project, match), [])
+        lines.append((match.line_start or 0, reason[:MAX_STATUS_REASON_CHARS]))
+    usable = [
+        digest
+        for digest, lines in issues.items()
+        if any(len(reason) >= MIN_STATUS_REASON_CHARS for _line, reason in lines)
+    ][: get_settings().max_findings_per_report]
+    if not usable:
+        return
+    current: dict[str, list[Finding]] = {}
+    for finding in session.exec(
+        select(Finding)
+        .join(SecurityReport, col(SecurityReport.id) == col(Finding.report_id))
+        .where(SecurityReport.project == project, col(Finding.fingerprint).in_(usable), _current())
+        .order_by(col(Finding.line_start), col(Finding.id))
+    ).all():
+        current.setdefault(str(finding.fingerprint), []).append(finding)
+    for digest, findings in current.items():
+        lines = sorted(issues[digest])
+        if len(lines) == len(findings):
+            reasons = [reason for _line, reason in lines]
+        else:
+            by_line = dict(lines)
+            reasons = [by_line.get(finding.line_start or 0, "") for finding in findings]
+        for finding, reason in zip(findings, reasons, strict=True):
+            if (
+                len(reason) < MIN_STATUS_REASON_CHARS
+                or reason == finding.marker_reason
+                or finding.proposed_status is not None
+                or effective_status(finding.status, finding.status_expires_at, now)
+                != FindingStatus.OPEN
+            ):
+                continue
+            finding.proposed_status = FindingStatus.FALSE_POSITIVE
+            finding.proposed_reason = finding.marker_reason = reason
+            finding.proposed_by = MARKER_PROPOSER
+            finding.proposed_at = now
+            session.add(finding)
+            audit.record(
+                session,
+                audit.AuditAction.FINDING_STATUS_PROPOSED,
+                audit.token_actor(submitted_by or "unknown"),
+                "finding",
+                finding.id,
+                project,
+                {
+                    "status": FindingStatus.FALSE_POSITIVE.value,
+                    "reason": reason,
+                    "proposed_by": MARKER_PROPOSER,
+                },
+            )
+            logger.info("Marker proposes false_positive for finding %s", finding.id)
 
 
 def clear_finding_proposal(finding_id: int, actor: str | None = None) -> FindingPublic:
