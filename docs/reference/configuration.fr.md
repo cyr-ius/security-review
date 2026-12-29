@@ -93,6 +93,7 @@ Lues par `security-review-controller` uniquement.
 | `SECREVIEW_RATE_LIMIT_WINDOW_SECONDS` | `60` | Fenêtre des limites, en secondes (1 à 3600) |
 | `SECREVIEW_RATE_LIMIT_MAX_REQUESTS` | `600` | Requêtes d'une adresse vers `/api/` par fenêtre (les routes des moteurs de scan, `/api/v1/engine/`, ne sont pas comptées) |
 | `SECREVIEW_RATE_LIMIT_AUTH_MAX_REQUESTS` | `30` | Requêtes d'une adresse vers les routes de connexion (`/api/v1/auth/`) par fenêtre ; aussi les requêtes refusées (`401`, `403`) d'une adresse vers `/api/v1/engine/`, au-delà desquelles toutes ses requêtes y reçoivent `429` : un moteur de scan authentifié n'est jamais limité |
+| `SECREVIEW_IDE_EVENTS_MAX_STREAMS` | `500` | Serveur Controller : [flux d'événements des éditeurs](../advanced/ide.md#mises-a-jour-en-direct) que chaque processus garde ouverts, un par fenêtre d'éditeur et par dossier (0 à 10000) ; au-delà, ou avec `0` (désactivés), les éditeurs ne se rafraîchissent que périodiquement |
 
 ### Connexion OIDC
 

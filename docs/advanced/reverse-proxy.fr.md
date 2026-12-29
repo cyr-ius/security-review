@@ -41,6 +41,12 @@ ci-dessous).
 un délai de lecture de 15 minutes, comme `security-review-ci` (`--timeout`). Le délai par défaut de
 nginx (60 secondes) coupe les scans longs.
 
+**Laisser passer les événements des éditeurs.** `/api/v1/ide/events` est aussi un flux
+([mises à jour en direct](ide.md#mises-a-jour-en-direct)), avec un signal toutes les 15 secondes. Le
+serveur Controller demande à nginx de ne pas le mettre en mémoire tampon (`X-Accel-Buffering: no`) ;
+désactivez cette mise en tampon pour ce chemin sur un proxy qui ignore cet en-tête. Si le flux est
+retenu, les éditeurs reviennent à leur rafraîchissement périodique.
+
 **Transmettre l'adresse du client.** Le proxy envoie `X-Forwarded-For` et `X-Forwarded-Proto` ;
 les deux processus ne les croient que depuis les adresses de `SECREVIEW_FORWARDED_ALLOW_IPS`
 (limitation des connexions et des requêtes, journal d'audit, HSTS). Avec les fichiers Compose et

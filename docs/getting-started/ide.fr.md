@@ -67,7 +67,7 @@ actions dans **Tools > Security Review**.
 | `securityReview.project` | Project | Projet des findings | nom du dépôt |
 | `securityReview.scanOnSave` | Scan on save | Scanner le fichier à l'enregistrement | désactivé |
 | `securityReview.minSeverity` | Minimum severity | Sévérité minimale affichée | `low` |
-| `securityReview.refreshMinutes` | Refresh every (minutes) | Intervalle d'actualisation des findings | `10` |
+| `securityReview.refreshMinutes` | Refresh every (minutes) | Délai maximal entre deux actualisations des findings ; une fois connecté, ils sont aussi actualisés [dès qu'un rapport est enregistré](../advanced/ide.md#mises-a-jour-en-direct) | `10` |
 | `securityReview.fallbackBranch` | Base branches | Branches de base dont hériter les findings, séparées par des virgules, par ordre de préférence ; vide : trouvée dans l'historique git | aucune (trouvée dans l'historique git) |
 | `securityReview.serverPath` | Server path | Chemin de `security-review-ci` | `PATH`, puis `uvx` |
 | `securityReview.reviewAgent` | (aucun) | Agent qui reçoit les demandes (revues, correction d'un finding) : `copilot` (chat de VS Code) ou `claude-code` | `copilot` |

@@ -1,6 +1,7 @@
 """Tests of the language server of the IDE integration (``security-review-ci lsp``)."""
 
 import http.client
+import http.server
 import io
 import json
 import threading
@@ -978,3 +979,80 @@ def test_a_window_follows_the_sign_in_of_another_window(tmp_path):
     out.value = None
     session.send("secreview/secretChanged", {})
     assert session.sent("secreview/status")[-1]["authenticated"] is False
+
+
+def test_event_stream_refreshes_the_findings_and_falls_back_to_the_periodic_refresh(tmp_path):
+    """A new revision refreshes the findings once; a lost stream is opened again after a delay;
+    a refused one leaves the periodic refresh, which tries it again."""
+    calls: list = []
+    secret = json.dumps({"client_id": "cid", "refresh_token": REFRESH})
+    session = Session(tmp_path, oauth_controller(calls), {}, env={lsp.IDE_SECRET_VARIABLE: secret})
+    streams: list = [
+        [("revision", "1-0-0"), ("", ""), ("revision", "2-0-0"), ("revision", "3-0-0")],
+        [("revision", "3-0-0")],
+        ci_client.StreamRefusedError(502),
+        ci_client.StreamRefusedError(404),
+        ci_client.StreamRefusedError(404),
+    ]
+    opened: list[str] = []
+
+    def stream(url, headers):
+        assert headers["Authorization"].startswith("Bearer sr_a")
+        opened.append(url)
+        answer = streams.pop(0)
+        if isinstance(answer, Exception):
+            raise answer
+        yield from answer
+
+    def refreshes() -> int:
+        return len(session.sent("secreview/status"))
+
+    session.server._stream = stream
+    session.start()
+    assert opened == [f"{URL}/api/v1/ide/events?project=shop"]
+    # The first revision is the state just read; the two next ones make a single refresh
+    refresh, retry, periodic = session.timers
+    assert refreshes() == 1 and refresh.delay <= lsp.EVENT_REFRESH_SECONDS + 1
+    assert retry.delay >= lsp.STREAM_RETRY_SECONDS[0] and periodic.delay == 600
+    refresh.function()
+    assert refreshes() == 2 and len(opened) == 1  # a retry is planned: no second stream
+    # Opened again on the same revision: nothing to read
+    retry.function()
+    assert len(opened) == 2 and refreshes() == 2
+    # A proxy without its server (restart) is a lost stream
+    session.timers[-1].function()
+    assert len(opened) == 3 and session.timers[-1].delay >= lsp.STREAM_RETRY_SECONDS[2]
+    # Refused (older Controller server): no more retry, only the periodic refresh
+    session.timers[-1].function()
+    assert len(opened) == 4 and session.timers[-1].cancelled is False
+    assert "No live updates" in session.sent("window/logMessage")[-1]["message"]
+    periodic.function()
+    assert refreshes() == 3 and len(opened) == 5
+    assert session.timers[-1].delay == 600
+
+
+def test_event_stream_client_reads_events_and_refuses_another_answer():
+    """The events and keep-alives of a real answer; anything but an event stream is refused."""
+
+    class Handler(http.server.BaseHTTPRequestHandler):
+        def do_GET(self):
+            events = self.path == "/events"
+            self.send_response(200)
+            self.send_header("Content-Type", "text/event-stream" if events else "text/html")
+            self.end_headers()
+            self.wfile.write(b"event: revision\ndata: 1-2-3\n\n: ping\n\n")
+
+        def log_message(self, *args):
+            pass
+
+    server = http.server.HTTPServer(("127.0.0.1", 0), Handler)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    try:
+        base = f"http://127.0.0.1:{server.server_port}"
+        events = [e for e in ci_client.urllib_stream()(f"{base}/events", {}) if e != ("", "")]
+        assert events == [("revision", "1-2-3")]
+        with pytest.raises(ci_client.StreamRefusedError):
+            list(ci_client.urllib_stream()(f"{base}/login", {}))
+    finally:
+        server.shutdown()
+        server.server_close()

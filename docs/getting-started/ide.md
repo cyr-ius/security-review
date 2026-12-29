@@ -65,7 +65,7 @@ Plugin from Disk**). The settings are in **Settings > Tools > Security Review**,
 | `securityReview.project` | Project | Project of the findings | name of the repository |
 | `securityReview.scanOnSave` | Scan on save | Scan the file when it is saved | off |
 | `securityReview.minSeverity` | Minimum severity | Lowest severity displayed | `low` |
-| `securityReview.refreshMinutes` | Refresh every (minutes) | Refresh interval of the findings | `10` |
+| `securityReview.refreshMinutes` | Refresh every (minutes) | Longest time between two refreshes of the findings; signed in, they are also refreshed [as soon as a report is saved](../advanced/ide.md#live-updates) | `10` |
 | `securityReview.fallbackBranch` | Base branches | Base branches to inherit findings from, comma separated, in order of preference; empty: detected from the git history | none (detected from the git history) |
 | `securityReview.serverPath` | Server path | Path of `security-review-ci` | `PATH`, then `uvx` |
 | `securityReview.reviewAgent` | (none) | Agent that receives the requests (reviews, fix of a finding): `copilot` (VS Code chat) or `claude-code` | `copilot` |

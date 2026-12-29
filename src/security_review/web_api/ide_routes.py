@@ -13,6 +13,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from fastapi.concurrency import run_in_threadpool
+from sse_starlette import EventSourceResponse
 
 from ..config import get_settings
 from ..engines.opengrep import OpenGrepBusyError, OpenGrepError
@@ -30,6 +31,7 @@ from ..storage.models import (
 from ..storage.projects import project_exists
 from .ci_routes import _code_scan_in_turn, _holder
 from .deps import IdeIdentity, ide_identity, scoped_project, unprocessable
+from .ide_events import EventsUnavailableError, project_events
 from .report_routes import ProjectQuery, _codebase_review_state
 from .schemas import (
     CodebaseReviewState,
@@ -208,6 +210,20 @@ async def ide_branches(project: ProjectQuery, identity: IdeIdentity) -> IdeBranc
     return IdeBranches(
         project=project, branches=[IdeBranch.model_validate(item) for item in branches]
     )
+
+
+@router.get("/events", response_class=EventSourceResponse)
+async def ide_events(project: ProjectQuery, identity: IdeIdentity) -> EventSourceResponse:
+    """Server-Sent Events telling an editor to read its findings again: ``revision`` events whose
+    data is an opaque value, the current one first, then each new one (report, triage decision,
+    New Code evaluation). No finding goes through the stream. It ends after a few minutes: the
+    editor opens it again, which checks its token and its projects again. 503 when the streams
+    are disabled or too many are open (SECREVIEW_IDE_EVENTS_MAX_STREAMS)."""
+    project = await run_in_threadpool(_known_project, identity, project)
+    try:
+        return project_events(project, identity.client)
+    except EventsUnavailableError as exc:
+        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, str(exc)) from exc
 
 
 @router.get("/codebase-review")

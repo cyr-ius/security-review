@@ -47,6 +47,26 @@ VS Code.
 - Notification `secreview/secretChanged`, envoyée par l'éditeur : le coffre a changé (connexion,
   déconnexion ou renouvellement dans une autre fenêtre) ; le serveur le relit.
 
+## Mises à jour en direct
+
+Connecté avec OAuth, le serveur garde un flux ouvert vers le serveur Controller
+(`GET /api/v1/ide/events`, server-sent events). Quand un rapport est enregistré ou un finding
+trié, les findings sont relus en quelques secondes (au plus un rafraîchissement toutes les 10 secondes).
+
+Le flux dit seulement que le projet a changé : les findings sont lus par les routes habituelles. Le
+serveur Controller le ferme après 4 à 5 minutes et le serveur le rouvre, ce qui vérifie à nouveau
+le jeton et ses projets.
+
+**Le rafraîchissement périodique (`refreshMinutes`, 10 minutes par défaut) reste toujours actif.** Il est le
+seul :
+
+- avec un jeton `ci`, qui n'atteint pas le flux ;
+- avec un serveur Controller plus ancien, ou quand `SECREVIEW_IDE_EVENTS_MAX_STREAMS` vaut `0` ou est atteint ;
+- quand un proxy retient ou coupe le flux : le serveur réessaie 3 fois, puis à chaque
+  rafraîchissement périodique. `No live updates` dans son journal en donne la raison.
+
+Il prend aussi en compte ce qui n'envoie aucun événement, comme une acceptation qui expire.
+
 ## Findings affichés
 
 - La branche courante, avec les rapports enregistrés **sans branche** (par exemple

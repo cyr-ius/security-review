@@ -39,6 +39,11 @@ buffering, and a read timeout long enough for a review (one hour below).
 15 minutes, as `security-review-ci` (`--timeout`). The default of nginx (60 seconds) cuts the long
 scans.
 
+**Let the events of the editors through.** `/api/v1/ide/events` is a stream too
+([live updates](ide.md#live-updates)), with a keep-alive every 15 seconds. The Controller server asks
+nginx not to buffer it (`X-Accel-Buffering: no`); turn buffering off for this path on a proxy that
+ignores this header. Held back, the editors fall back to their periodic refresh.
+
 **Give the client address.** The proxy sends `X-Forwarded-For` and `X-Forwarded-Proto`; both
 processes trust them only from the addresses of `SECREVIEW_FORWARDED_ALLOW_IPS` (login
 throttling, rate limit, audit log, HSTS). With the Compose files and a proxy on the host, the

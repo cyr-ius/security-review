@@ -143,6 +143,11 @@ _BUSY_HINT = "OpenGrep or the scan engines are busy with other scans; retry late
 # Sends a request (method, URL, headers, JSON body or None) and returns (HTTP status, content
 # type, body, Retry-After header or None); tests replace it
 Fetch = Callable[[str, str, dict[str, str], bytes | None], tuple[int, str, bytes, str | None]]
+# Opens an event stream: (url, headers) -> its (event, data) pairs
+Stream = Callable[[str, dict[str, str]], Iterator[tuple[str, str]]]
+# Longest silence of an event stream: the controller sends a keep-alive every 15 seconds
+STREAM_SILENCE_SECONDS = 45.0
+MAX_STREAM_LINE_BYTES = 4096
 # Wait between two tries of a busy controller; replaced by the tests
 _sleep = time.sleep
 
@@ -268,6 +273,57 @@ def urllib_fetch(cafile: str | None = None, timeout: float = DEFAULT_TIMEOUT) ->
             raise ValueError(f"Cannot reach {url}: {reason}") from exc
 
     return fetch
+
+
+class StreamRefusedError(Exception):
+    """The controller did not open an event stream; ``status`` is the one of its answer."""
+
+    def __init__(self, status: int) -> None:
+        """Keep the status of the answer."""
+        super().__init__(f"event stream refused ({status})")
+        self.status = status
+
+
+def urllib_stream(cafile: str | None = None) -> Stream:
+    """Return a function that opens a Server-Sent Events stream and gives its events, with the
+    same checks as ``urllib_fetch`` (certificate verified, no redirect, bounded lines)."""
+    context = ssl.create_default_context(cafile=cafile)
+    opener = urllib.request.build_opener(_NoRedirect(), _HTTPHandler(), _HTTPSHandler(context))
+
+    def stream(url: str, headers: dict[str, str]) -> Iterator[tuple[str, str]]:
+        """Yield the (event, data) pairs of the stream, and ("", "") for each keep-alive, until
+        the server closes it.
+
+        Raises:
+            StreamRefusedError: The answer is not an event stream.
+            ValueError: Unreachable server, or a stream cut, silent or malformed.
+        """
+        request = urllib.request.Request(url, headers=headers, method="GET")
+        try:
+            with opener.open(request, timeout=STREAM_SILENCE_SECONDS) as response:
+                content_type = response.headers.get("Content-Type", "")
+                if response.status != 200 or not content_type.startswith("text/event-stream"):
+                    raise StreamRefusedError(response.status)
+                event = data = ""
+                while line := response.readline(MAX_STREAM_LINE_BYTES):
+                    if not line.endswith(b"\n"):
+                        raise ValueError("Event stream cut or malformed")
+                    field, _, value = line.decode("utf-8", "replace").rstrip("\r\n").partition(":")
+                    if field == "event":
+                        event = value.strip()
+                    elif field == "data":
+                        data = value.strip()  # the controller sends a single line of data
+                    elif not field:  # comment (keep-alive) or blank line (end of an event)
+                        yield event, data
+                        event = data = ""
+        except urllib.error.HTTPError as exc:
+            with exc:
+                raise StreamRefusedError(exc.code) from exc
+        except (urllib.error.URLError, http.client.HTTPException, OSError) as exc:
+            # The message never holds the token: it is only in the request headers
+            raise ValueError(f"Event stream lost: {getattr(exc, 'reason', exc)}") from exc
+
+    return stream
 
 
 def _error_detail(body: bytes) -> str:
