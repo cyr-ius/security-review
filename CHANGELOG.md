@@ -1,5 +1,26 @@
 # Changelog
 
+## [15.12.0](https://github.com/sec-review/security-review/compare/v15.11.0...v15.12.0) (2026-12-29)
+
+
+### Features
+
+* refresh the editors when a report is saved ([47f7de0](https://github.com/sec-review/security-review/commit/47f7de0682a66933b42de1fe40284e2b0c709e56))
+
+
+### Bug Fixes
+
+* **dev:** add limit for builder cache ([b072067](https://github.com/sec-review/security-review/commit/b072067775e31b3e3259d23a900bcdd70b10523f))
+* **dev:** install the Git hooks from a linked worktree too ([07fa23b](https://github.com/sec-review/security-review/commit/07fa23bb3c75de31e019e2eeaf5a899f854a9394))
+* **dev:** judge the pushed commit when the branch moves during a push ([16beff4](https://github.com/sec-review/security-review/commit/16beff4ec97ef8babb685e2d724a4a9b4b0420da))
+* **dev:** Update devcontainer ([38a7406](https://github.com/sec-review/security-review/commit/38a7406e74b9fac80c4f322a1ae84367711b88b9))
+
+
+### Documentation
+
+* describe the Restart server command of the VS Code extension ([e3cf063](https://github.com/sec-review/security-review/commit/e3cf063edd270cbf12dc18b04ba26ab7cb82f1d4))
+* describe the VS Code windows with several folders ([1a003e6](https://github.com/sec-review/security-review/commit/1a003e6522f20aec40002680b1aaf3308b55be9c))
+
 ## [15.11.0](https://github.com/sec-review/security-review/compare/v15.10.1...v15.11.0) (2026-12-28)
 
 
