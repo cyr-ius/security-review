@@ -383,6 +383,10 @@ class Settings(BaseSettings):
     rate_limit_window_seconds: int = Field(default=60, ge=1, le=3600)
     rate_limit_max_requests: int = Field(default=600, ge=1)
     rate_limit_auth_max_requests: int = Field(default=30, ge=1)
+    # Controller only: event streams (/api/v1/ide/events) each process keeps open, one per editor
+    # window, that tell the editors to read their findings again; 0 disables them, the editors
+    # then only refresh periodically.
+    ide_events_max_streams: int = Field(default=500, ge=0, le=10_000)
 
     # Controller: REST API on /api/v1 and, with web_ui, the Angular application on /ui.
     # web_ui_dir overrides the directory of the built application (default: bundled files).

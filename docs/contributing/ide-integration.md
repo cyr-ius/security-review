@@ -126,7 +126,8 @@ The token is **never** an LSP option or a command argument: the wrapper passes i
 
 ### Open findings
 
-At startup, then every `refreshMinutes`, on each branch change and on command, the server
+At startup, then every `refreshMinutes`, on each branch change, on command and on each new revision
+of the [event stream](../advanced/ide.md#live-updates) (`ide` token), the server
 reads the open findings **of the current branch** and publishes diagnostics
 (`textDocument/publishDiagnostics`):
 
@@ -412,6 +413,7 @@ See [OAuth login, editors](../advanced/mcp-oauth.md#editors-ide-scope).
 | `GET /api/v1/ide/gate?project=&branch=&unbranched=&fail_on=` | `ide`, web roles | Gate, as `/api/v1/ci/gate`, restricted to the reports of the branch when given and, by default (`unbranched=include`), to those without a branch |
 | `GET /api/v1/ide/codebase-review?project=` | `ide`, web roles | Whether a review of the whole repository is due, as `GET /api/v1/projects/{project}/codebase-review` (read only) |
 | `GET /api/v1/ide/new-code?project=&branch=&head_commit=` | `ide`, web roles | Latest [New Code evaluation](../review/gate.md#diff-aware-new-code-gate) of the branch and its head commit (full SHA), as `GET /api/v1/projects/{project}/new-code`; 404 until the commit is evaluated |
+| `GET /api/v1/ide/events?project=` | `ide`, web roles | Server-sent events `revision`, whose data is an opaque value: the current one first, then each new one (report, triage, New Code evaluation). No finding in the stream, closed after 4 to 5 minutes; 503 when disabled or too many are open |
 | `POST /api/v1/ide/scan` | `ide`, web roles | Scan of a single file `{project, path, content, fail_on?}`, never saved, bounded size; answer of `/api/v1/ci/scan/code` (without `fail_on`, its verdict uses the threshold of the [gate](../review/gate.md)) |
 
 Each declares its response model in `web_api/schemas/ide.py` (the scan and gate reuse

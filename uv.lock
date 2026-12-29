@@ -1209,6 +1209,7 @@ dependencies = [
     { name = "pyjwt", extra = ["crypto"] },
     { name = "pyyaml" },
     { name = "sqlmodel" },
+    { name = "sse-starlette" },
     { name = "tomlkit" },
 ]
 
@@ -1245,6 +1246,7 @@ requires-dist = [
     { name = "pyyaml", specifier = ">=6.0.2" },
     { name = "ruff", marker = "extra == 'dev'", specifier = ">=0.17.3" },
     { name = "sqlmodel", specifier = ">=0.0.22" },
+    { name = "sse-starlette", specifier = ">=3.5" },
     { name = "tomlkit", specifier = ">=0.13" },
 ]
 provides-extras = ["postgres", "dev", "docs"]

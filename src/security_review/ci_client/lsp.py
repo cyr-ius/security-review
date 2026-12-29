@@ -13,12 +13,14 @@ line or a message. Standard library and relative imports only, like the rest of 
 
 import json
 import os
+import random
 import re
 import subprocess
 import sys
 import threading
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
+from functools import partial
 from pathlib import Path
 from typing import IO, Any
 from urllib.parse import unquote, urlencode, urlsplit
@@ -31,9 +33,12 @@ from . import (
     GUARD_MAX_FILE_BYTES,
     SEVERITIES,
     SKIPPED_DIRS,
+    STREAM_SILENCE_SECONDS,
     TOKEN_VARIABLE,
     URL_VARIABLE,
     Fetch,
+    Stream,
+    StreamRefusedError,
     _busy_wait,
     _error_detail,
     _read_source,
@@ -43,6 +48,7 @@ from . import (
     guard_matches,
     repository_name,
     urllib_fetch,
+    urllib_stream,
 )
 from .oauth import OAuthError, OAuthTokenProvider, TokenProvider, VaultError, parse_secret
 
@@ -55,6 +61,12 @@ SCAN_DEBOUNCE_SECONDS = 2.0
 DEFAULT_REFRESH_MINUTES = 10
 MAX_REFRESH_MINUTES = 24 * 60
 DEFAULT_BACKOFF_SECONDS = 30.0
+# Event stream of the Controller server: shortest time between two refreshes it asks for, and
+# waits before opening it again once lost; after them, the next periodic refresh opens it
+EVENT_REFRESH_SECONDS = 10.0
+STREAM_RETRY_SECONDS = (5.0, 15.0, 60.0)
+# A stream that ends sooner counts as lost, even after an event
+STREAM_STABLE_SECONDS = 30.0
 GIT_TIMEOUT_SECONDS = 10
 REQUEST_TIMEOUT_SECONDS = 30.0
 MAX_DIAGNOSTICS_PER_FILE = 500
@@ -316,8 +328,10 @@ class LspServer:
         now: Callable[[], float] = time.monotonic,
         git: Git | None = None,
         environ: dict[str, str] | None = None,
+        stream: Stream | None = None,
     ) -> None:
-        """Create a server over the two streams; the other arguments are replaced by the tests."""
+        """Create a server over the two streams; the other arguments are replaced by the tests.
+        Without ``stream``, the findings are only refreshed periodically."""
         self._rfile = rfile
         self._wfile = wfile
         self._fetch = fetch
@@ -355,6 +369,15 @@ class LspServer:
         # Findings of the branches read to choose the base branch, during one refresh
         self._probed: dict[str, dict] = {}
         self._refresh_timer: Cancelable | None = None
+        # Event stream: its number while one is listened to or about to be opened again (0:
+        # none), the last revision received, and the refresh it asked for
+        self._stream = stream
+        self._stream_count = 0
+        self._listening = 0
+        self._revision: str | None = None
+        self._stream_retry: Cancelable | None = None
+        self._event_refresh: Cancelable | None = None
+        self._refreshed_at = float("-inf")
         # Diagnostics by source, keyed by the resolved path of the file
         self._stored: dict[Path, list[dict]] = {}
         # Stored findings as read, by file: (diagnostic, commit, first line, last line), so that
@@ -428,6 +451,7 @@ class LspServer:
             if self._refresh_timer:
                 self._refresh_timer.cancel()
             self._refresh_timer = None
+            self._close_events()
             for handle in self._pending.values():
                 handle.cancel()
             self._pending.clear()
@@ -645,6 +669,115 @@ class LspServer:
         self.refresh()
         self._arm_refresh()
 
+    # ── Event stream of the Controller server ───────────────────────────────
+
+    def _open_events(self) -> None:
+        """Listen to the events of the project, unless it is already done. Called after each
+        refresh: a stream given up (older Controller server, proxy) is tried again there."""
+        if self._stream is None or not self._use_ide():
+            return
+        with self._lock:
+            if self._shutdown or self._listening:
+                return
+            self._stream_count += 1
+            number = self._listening = self._stream_count
+        self._spawn(lambda: self._listen(number, 0))
+
+    def _close_events(self) -> None:
+        """Forget the stream: its thread ends at the next event or keep-alive, ignored."""
+        with self._lock:
+            self._listening = 0
+            self._revision = None
+            for handle in (self._stream_retry, self._event_refresh):
+                if handle:
+                    handle.cancel()
+            self._stream_retry = self._event_refresh = None
+
+    def _listen(self, number: int, failures: int) -> None:
+        """Read the stream until it ends, then open it again: at once when the server ended it
+        after a while, later when it was lost, at the next periodic refresh when it was refused."""
+        project = self._project_name()
+        while True:
+            started = self._now()
+            reason = "closed by the server"
+            try:
+                for event, data in self._stream_events(project):
+                    if self._listening != number:
+                        return
+                    if event == "revision" and data:
+                        self._on_revision(data)
+                if self._now() - started >= STREAM_STABLE_SECONDS:
+                    failures = 0
+                    continue  # normal end: the server checks the token again
+            except StreamRefusedError as exc:
+                if exc.status not in (502, 504):  # a proxy, while the server restarts
+                    self._give_up_events(number, str(exc))
+                    return
+                reason = str(exc)
+            except (RequestError, ValueError) as exc:
+                reason = str(exc)
+                if self._now() - started >= STREAM_STABLE_SECONDS + STREAM_SILENCE_SECONDS:
+                    failures = 0  # it worked for a while: restart of the server, sleep...
+            if failures >= len(STREAM_RETRY_SECONDS):
+                self._give_up_events(number, reason)
+                return
+            delay = STREAM_RETRY_SECONDS[failures] * random.uniform(1, 1.5)
+            with self._lock:
+                if self._listening == number:
+                    self._stream_retry = self._timer(
+                        delay, partial(self._listen, number, failures + 1)
+                    )
+            return
+
+    def _give_up_events(self, number: int, reason: str) -> None:
+        """Leave the updates to the periodic refresh, which will try the stream again."""
+        with self._lock:
+            if self._listening != number:
+                return
+            self._listening = 0
+        self._log(
+            f"No live updates ({reason}): findings refreshed every "
+            f"{self._refresh_seconds / 60:g} minutes"
+        )
+
+    def _stream_events(self, project: str) -> Iterator[tuple[str, str]]:
+        """Open the stream, with a renewed token after a 401."""
+        provider = self._oauth
+        token = provider.bearer() if provider else None
+        if self._stream is None or provider is None or not token:
+            raise RequestError("Not signed in")
+        url = f"{self._endpoint('ide/events')}?{urlencode({'project': project})}"
+        for attempt in (1, 2):
+            headers = {"Authorization": f"Bearer {token}", "Accept": "text/event-stream"}
+            try:
+                yield from self._stream(url, headers)
+                return
+            except StreamRefusedError as exc:
+                renewed = provider.rejected(token) if exc.status == 401 and attempt == 1 else None
+                if not renewed:
+                    raise
+                token = renewed
+
+    def _on_revision(self, revision: str) -> None:
+        """Refresh when the project changed since the last revision. The first one only says
+        where the project is: the findings have just been read."""
+        with self._lock:
+            known, self._revision = self._revision, revision
+            if known in (None, revision) or self._event_refresh or self._shutdown:
+                return
+            # Changes in a row make a single refresh, and the editors do not all ask at once
+            wait = max(0.0, self._refreshed_at + EVENT_REFRESH_SECONDS - self._now())
+            self._event_refresh = self._timer(wait + random.uniform(0, 1), self._refresh_on_event)
+
+    def _refresh_on_event(self) -> None:
+        """Refresh asked by the stream, after the one in progress if any: that one may have read
+        the findings before the change."""
+        with self._lock:
+            self._event_refresh = None  # a revision received from now on asks for another one
+            if self._shutdown or not self._listening:
+                return
+        self.refresh(wait=True)
+
     # ── Requests to the Controller server ───────────────────────────────────
 
     def _api(
@@ -821,15 +954,17 @@ class LspServer:
         marker = "/api/v1/ci/x"
         return controller_endpoint(self._controller_url, "x").removesuffix(marker)
 
-    def refresh(self) -> None:
+    def refresh(self, wait: bool = False) -> None:
         """Read the findings of the current branch and the gate, publish the diagnostics and
         send ``secreview/status``."""
-        if not self._refresh_lock.acquire(blocking=False):
+        if not self._refresh_lock.acquire(blocking=wait):
             return
         try:
+            self._refreshed_at = self._now()
             self._refresh()
         finally:
             self._refresh_lock.release()
+        self._open_events()
 
     def _refresh(self) -> None:
         """Body of ``refresh``."""
@@ -1929,6 +2064,7 @@ class LspServer:
 
     def _sign_out(self) -> None:
         """``secreview.signOut``: revoke the grant, then fall back to the ``ci`` token."""
+        self._close_events()
         provider, self._oauth = self._oauth, None
         if provider is not None:
             provider.sign_out()
@@ -2055,4 +2191,4 @@ def run(fetch: Fetch | None = None) -> int:
     """Run the language server on the standard streams and return the exit code."""
     out = sys.stdout.buffer
     sys.stdout = sys.stderr  # a stray print must never corrupt the protocol channel
-    return LspServer(sys.stdin.buffer, out, fetch=fetch).serve()
+    return LspServer(sys.stdin.buffer, out, fetch=fetch, stream=urllib_stream()).serve()

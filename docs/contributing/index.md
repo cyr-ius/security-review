@@ -14,7 +14,7 @@ npm --prefix web run build                            # interface served by the 
 uv run security-review-controller db upgrade
 ```
 
-Without the Angular build, the Controller server only serves the REST API (`/api/v1`). `prek install`
+Without the Angular build, the Controller server only serves the REST API (`/api/v1`). `scripts/install-hooks.sh`
 (optional), linters, formatters and security reviews: see
 [Checks, reviews and releases](checks-and-releases.md).
 
@@ -47,7 +47,7 @@ from `app` under the `db` name and kept in the `secreview-dev-pg` volume between
 PostgreSQL. The tests always use an in-memory SQLite database, and ignore your `.env` file and
 the `SECREVIEW_*` variables of the shell.
 
-At creation, the devcontainer installs the `psql` client, the `prek` hooks and the full
+At creation, the devcontainer installs the `psql` client, the Git hooks and the full
 environment (`uv sync --extra dev --extra docs --extra postgres`, `npm --prefix web ci`), then migrates the database. It
 forwards ports 8000 (MCP server), 8080 (Controller server), 4200 (Angular dev server), 8001 (docs) and
 5432 (PostgreSQL, development credentials `secreview` / `secreview`).

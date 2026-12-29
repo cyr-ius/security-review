@@ -65,7 +65,7 @@ Plugin from Disk**). The settings are in **Settings > Tools > Security Review**,
 | `securityReview.project` | Project | Project of the findings | name of the repository |
 | `securityReview.scanOnSave` | Scan on save | Scan the file when it is saved | off |
 | `securityReview.minSeverity` | Minimum severity | Lowest severity displayed | `low` |
-| `securityReview.refreshMinutes` | Refresh every (minutes) | Refresh interval of the findings | `10` |
+| `securityReview.refreshMinutes` | Refresh every (minutes) | Longest time between two refreshes of the findings; signed in, they are also refreshed [as soon as a report is saved](../advanced/ide.md#live-updates) | `10` |
 | `securityReview.fallbackBranch` | Base branches | Base branches to inherit findings from, comma separated, in order of preference; empty: detected from the git history | none (detected from the git history) |
 | `securityReview.serverPath` | Server path | Path of `security-review-ci` | `PATH`, then `uvx` |
 | `securityReview.reviewAgent` | (none) | Agent that receives the requests (reviews, fix of a finding): `copilot` (VS Code chat) or `claude-code` | `copilot` |
@@ -76,7 +76,9 @@ The token is never a setting: it stays in the vault of the editor.
 In VS Code, `controllerUrl`, `mcpUrl` and `serverPath` are *machine* settings: set them in
 the **user** settings (or the **Remote** settings of a remote window). A value in the
 `settings.json` of a workspace is ignored, so an opened repository can neither start another
-program nor send your token to another server. The other settings can be set per workspace.
+program nor send your token to another server. The other settings can be set per workspace;
+`project`, `scanOnSave`, `minSeverity` and `fallbackBranch` can also be set per folder (see
+[Several folders in a window](#several-folders-in-a-window)).
 
 ### Example (VS Code)
 
@@ -106,6 +108,23 @@ and, if needed, in the `settings.json` of the workspace:
   when your `.vscode/mcp.json` already declares it (see [Connecting the host](host.md)), to avoid
   a duplicate.
 
+### Several folders in a window
+
+In a VS Code window with several folders (multi-root workspace), each folder has its own project,
+branch and findings, with one sign-in for all of them:
+
+- the status bar shows the folder of the active file (`secreview [web]: 3`);
+- the **Security Review** view groups the findings by folder;
+- a review is about one folder: the one of the active file, else the one you pick. **Report of the
+  findings** always asks for the folder.
+
+Set `securityReview.project` in the settings of the **folder** (its `.vscode/settings.json`), not
+in those of the workspace, which would give the same project to every folder.
+
+Each folder starts its own language server. A folder inside another one shares its server, unless it
+is a git repository itself. Open the root of a repository rather than several of its subfolders: the
+paths of the findings are relative to that root.
+
 ## Reviews on demand
 
 The extension hands a review prompt of the MCP server to your coding agent. The agent does
@@ -133,6 +152,7 @@ The request reaches the agent of the `reviewAgent` setting:
 In VS Code, a click on the status bar opens a menu with these reviews, **Report of the findings**
 and **Refresh findings**. When you are not signed in, or when the token was refused, it only offers
 **Sign in** and **Set token**; without a valid **Controller server URL**, it only opens that setting.
+When the language server is stopped, it only offers **Restart server**.
 The request only holds the name of the prompt, the project, the folder name of the repository
 (review before the push, in VS Code), the paths of the files (refused if they hold a backtick, a
 quote, a newline or `..`) and the lines of the selection: never the content of a file, which the
@@ -267,8 +287,9 @@ and severity, then the explanation of each finding, worst first: the same card a
 
 | Symptom | Cause | Fix |
 |---|---|---|
-| `secreview: not started`, "cannot start the server" | `security-review-ci` not found, or a version without the `lsp` command | Install `uv` or `security-review-ci` 14.2.2 or later, or set **Server path** |
-| "security-review-ci ... is older than ..." | The language server is older than the extension expects | `uv tool upgrade security-review-ci`, or update the environment of **Server path** |
+| `secreview: not started`, "cannot start the server" | `security-review-ci` not found, or a version without the `lsp` command | Install `uv` or `security-review-ci` 14.2.2 or later, or set **Server path**; in VS Code, then run **Security Review: Restart server** |
+| "the server is not running" (VS Code) | The language server crashed several times in a row and is no longer started again | Read the **Security Review** output channel, then run **Security Review: Restart server** |
+| "security-review-ci ... is older than ..." | The language server is older than the extension expects | `uv tool upgrade security-review-ci`, or update the environment of **Server path**; in VS Code, then run **Security Review: Restart server** |
 | `secreview: !` | Controller server unreachable, URL refused (HTTP to a remote host) or token refused (401) | Read the logs; check **Controller server URL**; run **Set token** or **Sign in** again |
 | `secreview: !`, "Project '...' not found on the Controller server" | The name of the repository (git remote `origin`) is not the project of the reports | Set **Project** to the name shown in the web interface |
 | No finding, `secreview: 0` | Wrong project, no report on this branch nor on a base branch found in the git history (shallow clone: set **Base branches**), or **Minimum severity** too high | Check **Project** and the tooltip (branch shown); open the project in the web interface |

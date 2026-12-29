@@ -43,7 +43,7 @@ from security_review.storage.models import (
     ScannedFile,
     Severity,
 )
-from security_review.web_api import report_routes
+from security_review.web_api import ide_events, report_routes
 from security_review.web_api.body_limit import MAX_BODY_BYTES
 
 # Bearer value of each role, set by the ``secured`` fixture: the raw secret of a token for the
@@ -4320,6 +4320,49 @@ def test_ide_routes_read_the_open_findings_of_a_branch_and_scan_without_saving(
     for role in ("mcp", "ci", "metrics"):
         refused = secured.post("/api/v1/ide/scan", json=body, headers=auth(role))
         assert refused.status_code == 403, role
+
+
+def test_ide_events_give_a_revision_that_follows_reports_and_triage(
+    secured, web_sessions, ci_token, reports, monkeypatch
+):
+    """The stream starts with the revision of the project, which changes with a report or a
+    triage decision of this project only; it is bounded and refuses the other tokens."""
+    monkeypatch.setattr(ide_events, "POLL_SECONDS", 0.01)
+    monkeypatch.setattr(ide_events, "LIFETIME_SECONDS", (0.05, 0.05))
+    url = "/api/v1/ide/events"
+
+    def revision() -> str:
+        answer = secured.get(url, params={"project": "shop-api"}, headers=auth("reader"))
+        assert answer.status_code == 200, answer.text
+        assert answer.headers["content-type"].startswith("text/event-stream")
+        assert answer.headers["x-accel-buffering"] == "no"
+        (event,) = [block for block in answer.text.split("\n\n") if block]  # sent once
+        name, data = event.split("\n")
+        assert name == "event: revision"
+        return data.removeprefix("data: ")
+
+    first = revision()
+    services.save_report("billing", "Another project", [make_finding()])
+    assert revision() == first
+    services.save_report("shop-api", "New", [make_finding(title="New issue")])
+    second = revision()
+    assert second != first
+    finding = services.list_project_findings("shop-api")["findings"][0]
+    services.propose_finding_status(
+        finding["id"], FindingStatus.FIXED, "Fixed in the code", "agent"
+    )
+    assert revision() != second
+    assert not ide_events._open  # every place is given back
+
+    params = {"project": "nowhere"}
+    assert secured.get(url, params=params, headers=auth("admin")).status_code == 404
+    params = {"project": "shop-api"}
+    for role in ("mcp", "ci", "metrics"):
+        assert secured.get(url, params=params, headers=auth(role)).status_code == 403, role
+    monkeypatch.setattr(ide_events, "MAX_STREAMS_PER_CLIENT", 0)
+    assert secured.get(url, params=params, headers=auth("reader")).status_code == 503
+    monkeypatch.setattr(get_settings(), "ide_events_max_streams", 0)
+    assert secured.get(url, params=params, headers=auth("reader")).status_code == 503
 
 
 def test_ide_routes_show_the_reports_without_a_branch_with_those_of_the_branch(

@@ -92,6 +92,7 @@ Read by `security-review-controller` only.
 | `SECREVIEW_RATE_LIMIT_WINDOW_SECONDS` | `60` | Window of the limits, in seconds (1 to 3600) |
 | `SECREVIEW_RATE_LIMIT_MAX_REQUESTS` | `600` | Requests of an address to `/api/` per window (the routes of the scan engines, `/api/v1/engine/`, are not counted) |
 | `SECREVIEW_RATE_LIMIT_AUTH_MAX_REQUESTS` | `30` | Requests of an address to the login routes (`/api/v1/auth/`) per window; also the refused requests (`401`, `403`) of an address to `/api/v1/engine/`, after which all its requests there get `429`: an authenticated scan engine is never limited |
+| `SECREVIEW_IDE_EVENTS_MAX_STREAMS` | `500` | Controller server: [event streams of the editors](../advanced/ide.md#live-updates) each process keeps open, one per editor window and folder (0 to 10000); over the limit, or with `0` (disabled), the editors only refresh periodically |
 
 ### OIDC login
 

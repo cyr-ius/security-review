@@ -1,5 +1,22 @@
 #!/usr/bin/env bash
+# Git pre-push hook (scripts/install-hooks.sh), run by Git itself and not by prek: prek stashes the
+# uncommitted changes while a hook runs and fails when a file changes meanwhile, but this gate
+# takes minutes and other sessions work in the same directory. Everything is judged in frozen
+# worktrees of the pushed commits. Run by hand, without argument, it judges HEAD against HEAD^.
 set -euo pipefail
+
+# Same variable as prek and pre-commit: SKIP=secreview-gate git push
+if [[ ",${SKIP:-}," == *",secreview-gate,"* ]]; then
+  echo "SKIP=secreview-gate: the diff-aware gate is skipped." >&2
+  exit 0
+fi
+
+# Git gives "<local ref> <local commit> <remote ref> <remote commit>" on stdin, one line per
+# pushed ref: read them all first, the commands below must not consume them.
+pushed=()
+if [[ $# -gt 0 ]]; then
+  mapfile -t pushed
+fi
 
 echo "Running the diff-aware gate for Security Review CI..."
 
@@ -40,44 +57,9 @@ fi
 : "${SECREVIEW_CONTROLLER_URL:?SECREVIEW_CONTROLLER_URL must be defined}"
 : "${SECREVIEW_CI_TOKEN:?SECREVIEW_CI_TOKEN must be defined}"
 
-branch="$(git branch --show-current)"
-if [[ -z "$branch" ]]; then
-  echo "The diff-aware gate requires a current Git branch." >&2
-  exit 2
-fi
-
-head_commit="$(git rev-parse HEAD)"
-
-# In a pre-push hook, prek (like pre-commit) reads the refs Git gives on stdin and exports the
-# pushed range: PRE_COMMIT_FROM_REF is what the remote already has (or the parent of the first
-# new commit of a new branch), PRE_COMMIT_TO_REF the pushed commit. Every pushed commit is New
-# Code, not only the last one. Outside a hook, the previous commit is the baseline.
-to_ref="${PRE_COMMIT_TO_REF:-}"
-from_ref="${PRE_COMMIT_FROM_REF:-}"
-if [[ -n "$to_ref" ]]; then
-  to_commit="$(git rev-parse --verify --quiet --end-of-options "$to_ref^{commit}" || true)"
-  if [[ "$to_commit" != "$head_commit" ]]; then
-    echo "The pushed commit is not the checked-out HEAD: the diff-aware gate is skipped." >&2
-    exit 0
-  fi
-fi
-base_commit=""
-if [[ -n "$from_ref" ]] && from_commit="$(git rev-parse --verify --quiet --end-of-options "$from_ref^{commit}")"; then
-  # After a force push, the remote commit is no ancestor: compare with the common ancestor.
-  base_commit="$(git merge-base "$from_commit" "$head_commit" || true)"
-fi
-if [[ -z "$base_commit" ]]; then
-  if ! base_commit="$(git rev-parse --verify --quiet HEAD^)"; then
-    echo "The diff-aware gate requires a previous commit." >&2
-    exit 2
-  fi
-fi
-if [[ "$base_commit" == "$head_commit" ]]; then
-  echo "No new commit to judge: the diff-aware gate is skipped." >&2
-  exit 0
-fi
 # A hook may export GIT_DIR and GIT_WORK_TREE: git commands run in a scanned worktree would
 # then read the repository's working tree (and its changes) instead.
+cd "$repo_root"
 unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE
 tmp_dir="$(mktemp -d)"
 worktrees=()
@@ -91,11 +73,16 @@ cleanup() {
 }
 trap cleanup EXIT
 
-# Scan each commit in a detached worktree of its own: a clean checkout of exactly that commit,
-# so that the scan is marked exact (never the current working tree under two different SHAs).
+# Commit of a ref or SHA, empty when this clone does not have it (or for the zeros of Git).
+commit_of() {
+  git rev-parse --verify --quiet --end-of-options "$1^{commit}" || true
+}
+
+# Scan a commit in a detached worktree of its own: a clean checkout of exactly that commit, so
+# that the scan is marked exact (never the current working tree under two different SHAs).
 # The hooks of the repository (post-checkout...) are not run for these throwaway checkouts.
-for commit in "$base_commit" "$head_commit"; do
-  tree_dir="$tmp_dir/${commit:0:12}"
+scan_commit() {
+  local branch="$1" commit="$2" tree_dir="$3" scan scan_status excludes
   git -c core.hooksPath=/dev/null worktree add --quiet --detach "$tree_dir" "$commit"
   worktrees+=("$tree_dir")
   # The gate compares the dependency snapshots of both commits too: save both scans.
@@ -116,8 +103,61 @@ for commit in "$base_commit" "$head_commit"; do
       exit "$scan_status"
     fi
   done
-done
+}
 
-# Without --project, security-review-ci names the project after the origin remote.
-security-review-ci gate \
-  --new-only --diff-aware --branch-mode --base-commit "$base_commit"
+# judge <branch> <head commit> <commit the remote already has, or empty>: every pushed commit is
+# New Code, not only the last one.
+judge() {
+  local branch="$1" head_commit="$2" remote_commit="$3" base_commit="" new_commits trees
+  if [[ -n "$remote_commit" ]]; then
+    # After a force push, the remote commit is no ancestor: compare with the common ancestor.
+    base_commit="$(git merge-base "$remote_commit" "$head_commit" || true)"
+  fi
+  if [[ -z "$base_commit" ]]; then
+    # New branch: the parent of its first commit that no remote branch has. All the remotes
+    # count: a push to a URL has no remote name.
+    new_commits="$(git rev-list --topo-order --reverse "$head_commit" --not --remotes)"
+    if [[ -z "$new_commits" ]]; then
+      base_commit="$head_commit"
+    else
+      base_commit="$(commit_of "${new_commits%%$'\n'*}^")"
+    fi
+  fi
+  if [[ -z "$base_commit" ]]; then
+    base_commit="$(commit_of "$head_commit^")"
+  fi
+  if [[ -z "$base_commit" ]]; then
+    echo "The diff-aware gate requires a previous commit." >&2
+    exit 2
+  fi
+  if [[ "$base_commit" == "$head_commit" ]]; then
+    echo "No new commit to judge on $branch: the diff-aware gate is skipped." >&2
+    return
+  fi
+  trees="$(mktemp -d "$tmp_dir/XXXXXX")"
+  scan_commit "$branch" "$base_commit" "$trees/base"
+  scan_commit "$branch" "$head_commit" "$trees/head"
+  # Run from the frozen checkout: the gate judges the HEAD of its directory, and the one of the
+  # repository moves when someone commits during the scans.
+  # Without --project, security-review-ci names the project after the origin remote.
+  (cd "$trees/head" && security-review-ci gate \
+    --new-only --diff-aware --branch-mode --branch "$branch" --base-commit "$base_commit")
+}
+
+if [[ $# -eq 0 ]]; then
+  branch="$(git branch --show-current)"
+  if [[ -z "$branch" ]]; then
+    echo "The diff-aware gate requires a current Git branch." >&2
+    exit 2
+  fi
+  judge "$branch" "$(git rev-parse HEAD)" "$(commit_of HEAD^)"
+fi
+
+for line in "${pushed[@]}"; do
+  read -r _ local_oid remote_ref remote_oid <<<"$line"
+  # Only branches are judged: not a tag, nor a deleted branch (Git gives zeros).
+  if [[ "$remote_ref" != refs/heads/* || "$local_oid" =~ ^0+$ ]]; then
+    continue
+  fi
+  judge "${remote_ref#refs/heads/}" "$local_oid" "$(commit_of "$remote_oid")"
+done

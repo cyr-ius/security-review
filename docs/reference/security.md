@@ -30,6 +30,7 @@
   `metrics`). The `ide` role is never stored: it marks the OAuth access token of an editor
   ([`ide` scope](../advanced/mcp-oauth.md#editors-ide-scope), off by default), which reaches
   only `/api/v1/ide/*` (reading the open findings and the gate of the projects its user reads,
+  a stream that says when a project changed, whose token is checked again at most 5 minutes later,
   scanning a file without saving it), never the MCP server nor another route; an `mcp` or `ci`
   token never reaches `/api/v1/ide/*`. An `api` token only holds rights of the access control, read at each request: those
   of its user (personal token, deleted with the user, never rotated by someone else, whose new

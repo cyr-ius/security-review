@@ -8,8 +8,7 @@ What runs before a change is merged, and how a version is published. CI runs eve
 ```bash
 uv run ruff check --fix . && uv run ruff format .           # Python
 npm --prefix web exec --no -- prettier --check <files>      # web/src/, YAML and JSON
-prek install         # same checks before every commit, and the dependency scan when
-                     # SECREVIEW_CONTROLLER_URL is set
+scripts/install-hooks.sh     # same checks before every commit (prek), and the gate before every push
 ```
 
 The `prettier` hook formats the YAML and JSON files and the sources of `web/src/` with the
@@ -17,8 +16,9 @@ Prettier version locked by `web/package-lock.json` (the one of CI): run `npm ci`
 before the first commit. CI checks the same files (`lint.yml`, **web** job). `.prettierrc` sets
 the width to 100 columns, like ruff; lock files are listed in `.prettierignore`.
 
-`prek install` also installs a **pre-push** hook, `scripts/secreview-gate.sh`: it saves a
-`scan-codebase` and a `scan-deps` of the commit the remote already has and of the pushed `HEAD`, each checked out
+`scripts/install-hooks.sh` also installs a **pre-push** hook, `scripts/secreview-gate.sh`: for each
+pushed branch, it saves a
+`scan-codebase` and a `scan-deps` of the commit the remote already has and of the pushed commit, each checked out
 in a temporary detached worktree (removed on exit) so that each scan is an
 [exact snapshot](../advanced/architecture/ci.md#exact-snapshots), with the exclusions of
 [AGENTS.md](https://github.com/sec-review/security-review/blob/dev/AGENTS.md) (`--skip-if-saved`:
@@ -29,6 +29,13 @@ mode with `--base-commit`: every pushed commit is New Code, not only the last on
 with `SKIP=secreview-gate git push`. The gate judges the
 [dependencies](../advanced/architecture/ci.md#dependencies-in-the-new-code-gate) too, which needs
 the `scan-deps` of both commits.
+
+Git runs this hook itself, not prek: prek stashes the uncommitted changes while a hook runs, and
+fails (undoing the edits made meanwhile) when a file changes. The gate takes minutes, but only
+reads the frozen worktrees: you, or another agent, can keep editing and committing in the same
+directory during a push. A commit made meanwhile is not part of the push. In a clone made before
+this change, run `scripts/install-hooks.sh` once: it removes the pre-push hook of prek. It stops
+without changing the hook when `core.hooksPath` is set or when another pre-push hook exists.
 
 ### Checks by changed files
 

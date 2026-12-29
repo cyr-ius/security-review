@@ -63,6 +63,7 @@ ciblez d'abord les tests du module modifié (`uv run pytest tests/test_<module>.
 
 ```bash
 uv sync --extra dev --extra docs --extra postgres   # environnement complet
+scripts/install-hooks.sh           # hooks Git : pre-commit (prek), gate pre-push (jamais par prek)
 uv run pytest                      # tests (aucun accès réseau, base SQLite en mémoire)
 uv run pytest tests/test_scanner.py -k python   # cibler un test
 uv run ruff check --fix . && uv run ruff format .

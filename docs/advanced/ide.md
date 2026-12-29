@@ -21,6 +21,9 @@ The token is never an option or an argument. The editor gives the other settings
 and `readSecret: true` when it answers `secreview/readSecret`.
 The answer carries `serverInfo` with the version of the client.
 
+A server handles **one folder**: the first of `workspaceFolders`, else `rootUri`. For a window with
+several folders, the editor starts one server per folder, as the VS Code extension does.
+
 ## What it offers
 
 - `textDocument/publishDiagnostics`: the open findings of the current branch, of its base branch and of the reports without a branch (source `secreview`; each message ends with `Report of branch <name>`, followed by `(inherited)` for another branch, or `Report without branch`),
@@ -38,6 +41,25 @@ The answer carries `serverInfo` with the version of the client.
   the vault too, and a window takes the tokens another one has renewed.
 - Notification `secreview/secretChanged`, from the editor: the vault changed (sign-in, sign-out or
   renewal in another window); the server reads it again.
+
+## Live updates
+
+Signed in with OAuth, the server keeps a stream open on the Controller server
+(`GET /api/v1/ide/events`, server-sent events). When a report is saved or a finding is triaged,
+the findings are read again within a few seconds (at most one refresh every 10 seconds).
+
+The stream only says that the project changed: the findings are read by the usual routes. The
+Controller server closes it after 4 to 5 minutes and the server opens it again, which checks the
+token and its projects again.
+
+**The periodic refresh (`refreshMinutes`, 10 minutes by default) always stays on.** It is the only one:
+
+- with a `ci` token, which does not reach the stream;
+- with an older Controller server, or when `SECREVIEW_IDE_EVENTS_MAX_STREAMS` is `0` or reached;
+- when a proxy holds back or cuts the stream: the server tries again 3 times, then at each
+  periodic refresh. `No live updates` in its log gives the reason.
+
+It also picks up what sends no event, such as an acceptance that expires.
 
 ## Which findings are shown
 

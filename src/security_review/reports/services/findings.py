@@ -18,6 +18,7 @@ from ...storage.models import (
     MAX_COMMENT_CHARS,
     SEVERITY_RANK,
     AcceptanceState,
+    AuditEvent,
     Finding,
     FindingComment,
     FindingCommentPublic,
@@ -25,6 +26,7 @@ from ...storage.models import (
     FindingPublic,
     FindingStatus,
     FindingStatusFilter,
+    NewCodeEvaluation,
     ReviewType,
     SecurityReport,
     Severity,
@@ -428,6 +430,33 @@ def list_project_branches(project: str, limit: int = MAX_PROJECT_BRANCHES) -> li
                 {"branch": branch, "commit_sha": commit or None, "last_report_at": last_report_at}
             )
     return branches
+
+
+# Audited changes that may change what an editor shows: triage, gate and policy of the project
+_REVISION_TARGETS = ("finding", "project")
+
+
+def project_revision(project: str) -> str:
+    """Opaque value that changes when a report, a New Code evaluation or an audited change of a
+    finding (triage, proposal, comment) or of the project is recorded: an editor compares it
+    to know when to read its findings again. An acceptance that expires does not change it."""
+    project = normalize_project(project)
+    with session_scope() as session:
+        latest = [
+            session.exec(
+                select(func.max(SecurityReport.id)).where(SecurityReport.project == project)
+            ).one(),
+            session.exec(
+                select(func.max(NewCodeEvaluation.id)).where(NewCodeEvaluation.project == project)
+            ).one(),
+            session.exec(
+                select(func.max(AuditEvent.id)).where(
+                    AuditEvent.project == project,
+                    col(AuditEvent.target_type).in_(_REVISION_TARGETS),
+                )
+            ).one(),
+        ]
+    return "-".join(str(value or 0) for value in latest)
 
 
 def _scanned_paths(scanned_files: str) -> set[str]:

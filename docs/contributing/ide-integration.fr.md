@@ -126,8 +126,8 @@ la variable d'environnement `SECREVIEW_CI_TOKEN` au lancement du processus (voir
 
 ### Findings ouverts
 
-Au démarrage, puis tous les `refreshMinutes`, à chaque changement de branche et sur
-commande, le serveur lit les findings ouverts **de la branche courante** et publie des
+Au démarrage, puis tous les `refreshMinutes`, à chaque changement de branche, sur commande et à
+chaque nouvelle révision du [flux d'événements](../advanced/ide.md#mises-a-jour-en-direct) (jeton `ide`), le serveur lit les findings ouverts **de la branche courante** et publie des
 diagnostics (`textDocument/publishDiagnostics`) :
 
 | Champ LSP | Valeur |
@@ -417,6 +417,7 @@ paramètre distinct). Voir [Connexion OAuth, éditeurs](../advanced/mcp-oauth.md
 | `GET /api/v1/ide/gate?project=&branch=&unbranched=&fail_on=` | `ide`, rôles web | Gate, comme `/api/v1/ci/gate`, limité aux rapports de la branche quand elle est donnée et, par défaut (`unbranched=include`), à ceux sans branche |
 | `GET /api/v1/ide/codebase-review?project=` | `ide`, rôles web | Si une revue de tout le dépôt est due, comme `GET /api/v1/projects/{project}/codebase-review` (lecture seule) |
 | `GET /api/v1/ide/new-code?project=&branch=&head_commit=` | `ide`, rôles web | Dernière [évaluation New Code](../review/gate.md#gate-new-code-tenant-compte-du-diff) de la branche et de son commit de tête (SHA complet), comme `GET /api/v1/projects/{project}/new-code` ; 404 tant que le commit n'est pas évalué |
+| `GET /api/v1/ide/events?project=` | `ide`, rôles web | Server-sent events `revision`, dont la donnée est une valeur opaque : la valeur courante d'abord, puis chaque nouvelle (rapport, triage, évaluation New Code). Aucun finding dans le flux, fermé après 4 à 5 minutes ; 503 s'il est désactivé ou si trop de flux sont ouverts |
 | `POST /api/v1/ide/scan` | `ide`, rôles web | Scan d'un fichier `{project, path, content, fail_on?}`, jamais enregistré, taille bornée ; réponse de `/api/v1/ci/scan/code` (sans `fail_on`, son verdict suit le seuil de la [gate](../review/gate.md)) |
 
 Chacune déclare son modèle de réponse dans `web_api/schemas/ide.py` (le scan et le gate

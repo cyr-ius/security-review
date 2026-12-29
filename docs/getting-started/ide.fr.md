@@ -67,7 +67,7 @@ actions dans **Tools > Security Review**.
 | `securityReview.project` | Project | Projet des findings | nom du dépôt |
 | `securityReview.scanOnSave` | Scan on save | Scanner le fichier à l'enregistrement | désactivé |
 | `securityReview.minSeverity` | Minimum severity | Sévérité minimale affichée | `low` |
-| `securityReview.refreshMinutes` | Refresh every (minutes) | Intervalle d'actualisation des findings | `10` |
+| `securityReview.refreshMinutes` | Refresh every (minutes) | Délai maximal entre deux actualisations des findings ; une fois connecté, ils sont aussi actualisés [dès qu'un rapport est enregistré](../advanced/ide.md#mises-a-jour-en-direct) | `10` |
 | `securityReview.fallbackBranch` | Base branches | Branches de base dont hériter les findings, séparées par des virgules, par ordre de préférence ; vide : trouvée dans l'historique git | aucune (trouvée dans l'historique git) |
 | `securityReview.serverPath` | Server path | Chemin de `security-review-ci` | `PATH`, puis `uvx` |
 | `securityReview.reviewAgent` | (aucun) | Agent qui reçoit les demandes (revues, correction d'un finding) : `copilot` (chat de VS Code) ou `claude-code` | `copilot` |
@@ -79,7 +79,9 @@ Dans VS Code, `controllerUrl`, `mcpUrl` et `serverPath` sont des réglages *mach
 renseignez-les dans les réglages **utilisateur** (ou les réglages **Remote** d'une fenêtre
 distante). Une valeur dans le `settings.json` d'un espace de travail est ignorée : un dépôt ouvert
 ne peut ni lancer un autre programme ni envoyer votre jeton à un autre serveur. Les autres
-réglages peuvent être définis par espace de travail.
+réglages peuvent être définis par espace de travail ; `project`, `scanOnSave`, `minSeverity` et
+`fallbackBranch` peuvent aussi l'être par dossier (voir
+[Plusieurs dossiers dans une fenêtre](#plusieurs-dossiers-dans-une-fenetre)).
 
 ### Exemple (VS Code)
 
@@ -109,6 +111,23 @@ et, si besoin, dans le `settings.json` de l'espace de travail :
   si votre `.vscode/mcp.json` le déclare déjà (voir [Connexion de l'hôte](host.md)), pour éviter un
   doublon.
 
+### Plusieurs dossiers dans une fenêtre
+
+Dans une fenêtre VS Code à plusieurs dossiers (espace de travail multi-racine), chaque dossier a son
+projet, sa branche et ses findings, avec une seule connexion pour tous :
+
+- la barre d'état montre le dossier du fichier actif (`secreview [web]: 3`) ;
+- la vue **Security Review** regroupe les findings par dossier ;
+- une revue porte sur un seul dossier : celui du fichier actif, sinon celui que vous choisissez.
+  **Report of the findings** demande toujours le dossier.
+
+Renseignez `securityReview.project` dans les réglages du **dossier** (son `.vscode/settings.json`),
+pas dans ceux de l'espace de travail, qui donneraient le même projet à tous les dossiers.
+
+Chaque dossier lance son propre serveur de langage. Un dossier placé dans un autre partage son
+serveur, sauf s'il est lui-même un dépôt git. Ouvrez la racine d'un dépôt plutôt que plusieurs de ses
+sous-dossiers : les chemins des findings sont relatifs à cette racine.
+
 ## Revues à la demande
 
 L'extension confie un prompt de revue du serveur MCP à votre agent de code. L'agent fait
@@ -136,6 +155,7 @@ La demande arrive à l'agent du réglage `reviewAgent` :
 Dans VS Code, un clic sur la barre d'état ouvre un menu avec ces revues, **Report of the findings**
 et **Refresh findings**. Si vous n'êtes pas connecté, ou si le jeton a été refusé, il ne propose
 que **Sign in** et **Set token** ; sans **Controller server URL** valide, il ouvre seulement ce réglage.
+Quand le serveur de langage est arrêté, il ne propose que **Restart server**.
 La demande ne contient que le nom du prompt, le projet, le nom du dossier du dépôt (revue avant le
 push, dans VS Code), les chemins des fichiers (refusés s'ils contiennent un accent grave, un
 guillemet, un saut de ligne ou `..`) et les lignes de la sélection : jamais le contenu d'un
@@ -277,8 +297,9 @@ extrait, comment corriger, lien vers sa page).
 
 | Symptôme | Cause | Solution |
 |---|---|---|
-| `secreview: not started`, « cannot start the server » | `security-review-ci` introuvable, ou une version sans la commande `lsp` | Installez `uv` ou `security-review-ci` 14.2.2 ou plus récent, ou réglez **Server path** |
-| « security-review-ci ... is older than ... » | Le serveur de langage est plus ancien que ce qu'attend l'extension | `uv tool upgrade security-review-ci`, ou mettez à jour l'environnement de **Server path** |
+| `secreview: not started`, « cannot start the server » | `security-review-ci` introuvable, ou une version sans la commande `lsp` | Installez `uv` ou `security-review-ci` 14.2.2 ou plus récent, ou réglez **Server path** ; dans VS Code, lancez ensuite **Security Review: Restart server** |
+| « the server is not running » (VS Code) | Le serveur de langage a planté plusieurs fois de suite et n'est plus relancé | Lisez le canal de sortie **Security Review**, puis lancez **Security Review: Restart server** |
+| « security-review-ci ... is older than ... » | Le serveur de langage est plus ancien que ce qu'attend l'extension | `uv tool upgrade security-review-ci`, ou mettez à jour l'environnement de **Server path** ; dans VS Code, lancez ensuite **Security Review: Restart server** |
 | `secreview: !` | Serveur Controller injoignable, URL refusée (HTTP vers un hôte distant) ou jeton refusé (401) | Lisez les journaux ; vérifiez **Controller server URL** ; relancez **Set token** ou **Sign in** |
 | `secreview: !`, « Project '...' not found on the Controller server » | Le nom du dépôt (remote git `origin`) n'est pas le projet des rapports | Réglez **Project** sur le nom affiché dans l'interface web |
 | Aucun finding, `secreview: 0` | Mauvais projet, aucun rapport sur cette branche ni sur une branche de base trouvée dans l'historique git (clone superficiel : renseignez **Base branches**), ou **Minimum severity** trop haute | Vérifiez **Project** et l'infobulle (branche affichée) ; ouvrez le projet dans l'interface web |

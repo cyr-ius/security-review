@@ -37,6 +37,7 @@ from .findings import (  # noqa: F401
     list_projects,
     list_risk_acceptances,
     project_posture,
+    project_revision,
 )
 from .persistence import (  # noqa: F401
     get_report,
