@@ -19,6 +19,7 @@ import math
 import threading
 import time
 from collections.abc import Callable
+from dataclasses import dataclass
 
 from fastapi.concurrency import run_in_threadpool
 from sqlalchemy import delete, update
@@ -167,11 +168,23 @@ class RateLimit:
             )
 
 
+@dataclass(frozen=True)
+class LoginAttempt:
+    """Places a login holds in the counts of LoginThrottle while its password is checked."""
+
+    username: str
+    address: str
+    user_window: int
+    address_window: int
+
+
 class LoginThrottle:
     """Failed logins of the last ``window`` seconds, shared by every worker and replica.
 
     A username is locked for an address after ``max_per_user`` failures, an address after
-    ``max_per_address`` failures on any username.
+    ``max_per_address`` failures on any username. An attempt counts as a failure from
+    ``reserve``, before its password is checked, so that attempts sent at the same time cannot
+    all read the counts under the limit; it is given back when it turns out not to be one.
     """
 
     def __init__(
@@ -187,21 +200,30 @@ class LoginThrottle:
         self._users = RateLimit("login-user", window, clock)
         self._addresses = RateLimit("login-address", window, clock)
 
-    def blocked(self, username: str, address: str) -> bool:
-        """True when this login must be refused without checking the password."""
-        return (
-            self._users.count(username.lower(), address) >= self.max_per_user
-            or self._addresses.count(address) >= self.max_per_address
-        )
+    def reserve(self, username: str, address: str) -> LoginAttempt | None:
+        """Count a login before its password is checked; None when it must be refused without
+        checking the password (a refused login does not count). Nothing more to do when the
+        password is wrong."""
+        username = username.lower()
+        user_window, user_count = self._users.reserve(username, address)
+        address_window, address_count = self._addresses.reserve(address)
+        attempt = LoginAttempt(username, address, user_window, address_window)
+        # The counts include this attempt
+        if user_count - 1 >= self.max_per_user or address_count - 1 >= self.max_per_address:
+            self.release(attempt)
+            return None
+        return attempt
 
-    def failed(self, username: str, address: str) -> None:
-        """Record a failed login."""
-        self._users.hit(username.lower(), address)
-        self._addresses.hit(address)
+    def release(self, attempt: LoginAttempt) -> None:
+        """Take back an attempt that is not a failed login (an error, a right password)."""
+        self._users.release(attempt.user_window, attempt.username, attempt.address)
+        self._addresses.release(attempt.address_window, attempt.address)
 
-    def succeeded(self, username: str, address: str) -> None:
-        """Forget the failures of a username for an address after a successful login."""
-        self._users.reset(username.lower(), address)
+    def succeeded(self, attempt: LoginAttempt) -> None:
+        """Take back a successful login and forget the failures of its username for its
+        address."""
+        self.release(attempt)
+        self._users.reset(attempt.username, attempt.address)
 
 
 class RateLimitMiddleware:

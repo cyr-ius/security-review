@@ -279,7 +279,8 @@ sont pas partagées entre répliques. Définissez-le en production (en Kubernete
 
 Les échecs de connexion sont limités : après **5 échecs en 15 minutes** pour un identifiant
 depuis une même adresse, ou **20 échecs** depuis une adresse tous identifiants confondus, la
-connexion est refusée (`429`, en-tête `Retry-After`), même avec le bon mot de passe. Les
+connexion est refusée (`429`, en-tête `Retry-After`), même avec le bon mot de passe. Une tentative compte avant
+la vérification de son mot de passe : des tentatives simultanées ne peuvent pas dépasser la limite. Les
 compteurs sont tenus en base : tous les workers et réplicas du serveur Controller les partagent. Chaque
 adresse est aussi limitée sur toute l'API REST (par défaut 600 requêtes par minute, 30 sur les
 routes de connexion, voir [`SECREVIEW_RATE_LIMIT_*`](../../reference/configuration.md#limitation-des-requetes)). Derrière un reverse proxy, l'adresse vue est celle du
