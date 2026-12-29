@@ -1,5 +1,20 @@
 # Changelog
 
+## [15.13.0](https://github.com/sec-review/security-review/compare/v15.12.0...v15.13.0) (2026-12-29)
+
+
+### Features
+
+* propose a status from a justified secreview:ignore marker ([eaa5420](https://github.com/sec-review/security-review/commit/eaa54207afa555d513d74154eb78994370301c88))
+* **web:** list the OAuth applications with their users in one table ([f437ba2](https://github.com/sec-review/security-review/commit/f437ba234763bd7d14a0ab678759f554288de871))
+
+
+### Bug Fixes
+
+* accept every end of an HTML comment after a marker reason ([5edaf94](https://github.com/sec-review/security-review/commit/5edaf948830eef833ee7a2dec2a95891990541cd))
+* count a login attempt before checking its password ([505b08d](https://github.com/sec-review/security-review/commit/505b08d283a857dbc4cc3d98cc5fefa53625f1dc))
+* **ide:** ignore the branches created from the current one as its base ([71897bc](https://github.com/sec-review/security-review/commit/71897bca40582e4326abe7745fa2ed44f4c13a30))
+
 ## [15.12.0](https://github.com/sec-review/security-review/compare/v15.11.0...v15.12.0) (2026-12-29)
 
 
