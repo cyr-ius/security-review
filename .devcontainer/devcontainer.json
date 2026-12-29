@@ -12,9 +12,15 @@
     "ghcr.io/devcontainers-extra/features/prek:1": {},
     "ghcr.io/devcontainers-extra/features/uv:1": {},
     "ghcr.io/devcontainers/features/node:2.1.2": {},
-    "ghcr.io/devcontainers/features/docker-in-docker:4": {
+    "ghcr.io/devcontainers/features/docker-in-docker:4.1.4": {
       "moby": false
     }
+  },
+  "mounts": [
+    "source=${localWorkspaceFolder}/.devcontainer/daemon.json,target=/etc/docker/daemon.json,type=bind,readonly"
+  ],
+  "containerEnv": {
+    "SECREVIEW_DATABASE_URL": "sqlite:///${containerWorkspaceFolder}/.devcontainer/data/security_reports.db"
   },
   // Same ports for the VS Code launch configurations and for docker compose
   "forwardPorts": [8000, 8080, 4200, 8001, "db:5432"],
