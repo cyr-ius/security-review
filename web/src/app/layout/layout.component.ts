@@ -18,6 +18,7 @@ import { describeGrants } from '../shared/utils/permission-utils';
 import { scanEngineOutage } from '../shared/utils/scan-engine-outage';
 import { GlobalSearchComponent } from './global-search/global-search.component';
 import { SessionExpiredComponent } from './session-expired/session-expired.component';
+import { UserAvatarComponent } from '../shared/components/user-avatar/user-avatar.component';
 
 /** Below Bootstrap's lg breakpoint the sidebar is a rail of icons. */
 const NARROW_QUERY = '(max-width: 991.98px)';
@@ -55,6 +56,7 @@ interface NavItem {
     TranslatePipe,
     SessionExpiredComponent,
     BrandMarkComponent,
+    UserAvatarComponent,
   ],
   templateUrl: './layout.component.html',
   styleUrl: './layout.component.css',
@@ -295,13 +297,6 @@ export class LayoutComponent {
   readonly permissions = computed(() =>
     describeGrants(this.auth.identity()?.permissions ?? {}, this.i18n).join('\n'),
   );
-
-  /** Up to two initials of the client name, for the avatar. */
-  readonly initials = computed(() => {
-    const words = (this.auth.identity()?.client ?? '').split(/[^\p{L}\p{N}]+/u).filter(Boolean);
-    const letters = words.length > 1 ? words[0][0] + words[1][0] : (words[0] ?? '?').slice(0, 2);
-    return letters.toUpperCase();
-  });
 
   constructor() {
     // The theme kept in the account of the user replaces the one of this browser

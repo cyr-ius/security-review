@@ -175,6 +175,8 @@ Avec la permission `tokens.manage`, la page **Clients MCP** du menu Administrati
 
  - **Supprimer** retire un client avec toutes ses autorisations, et le client devra se réenregistrer.
 
+La page appelle les clients des applications, agents et éditeurs confondus. Le tableau **Applications** liste les clients qui se sont déclarés auprès du serveur, autorisés ou non, chacun suivi des utilisateurs qui lui ont donné accès, une ligne par autorisation. La recherche de la barre du haut trouve une application avec tous ses utilisateurs, ou un utilisateur avec ses seuls accès. Cliquez sur un en-tête de colonne pour trier ; le navigateur mémorise ce choix. Par défaut, les applications utilisées le plus récemment apparaissent en premier (une application jamais utilisée compte à partir de son enregistrement).
+
 La section reste disponible quand la connexion est désactivée : les autorisations, alors suspendues, peuvent toujours être révoquées.
 
 

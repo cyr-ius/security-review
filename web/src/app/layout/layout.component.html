@@ -232,7 +232,7 @@
               [title]="permissions()"
               (click)="userMenuOpen.set(!userMenuOpen())"
             >
-              <span class="avatar" aria-hidden="true">{{ initials() }}</span>
+              <app-user-avatar [name]="identity.client" />
               <span class="user-text d-none d-md-flex">
                 <span class="user-name">{{ identity.client }}</span>
                 <span class="user-role">

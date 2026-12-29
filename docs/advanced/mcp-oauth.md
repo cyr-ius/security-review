@@ -168,6 +168,8 @@ With the `tokens.manage` permission, the **MCP clients** page of the Administrat
 
  - **Delete** removes a client with all its grants, and the client must register again.
 
+The page calls the clients applications, agents and editors alike. The **Applications** table lists the clients that registered with the server, approved or not, each with the users who gave it access below it, one row per approval. The search of the top bar finds an application with all its users, or a user with its accesses only. Click a column header to sort; the browser remembers the choice. By default, the most recently used applications come first (an application never used counts from its registration).
+
 The section stays available while the login is off: the grants, then suspended, can still be revoked.
 
 

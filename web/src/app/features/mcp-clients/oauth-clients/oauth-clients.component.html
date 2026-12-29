@@ -9,7 +9,7 @@
 @if (overview.value(); as data) {
   @let settings = data.settings;
   @let editable = canManage();
-  @if (data.enabled || editable || data.grants.length || data.clients.length) {
+  @if (data.enabled || editable || data.grants.length || data.clients.length || listMessage()) {
     <section class="card card-body mb-4" aria-labelledby="oauth-clients-title">
       <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
         <h2 id="oauth-clients-title" class="h6 mb-0 me-auto">
@@ -134,12 +134,12 @@
       </dl>
     </section>
 
-    @if (data.enabled || data.grants.length || data.clients.length) {
-      <section class="card card-body mb-4" aria-labelledby="oauth-grants-title">
+    @if (data.enabled || data.grants.length || data.clients.length || listMessage()) {
+      <section class="card card-body mb-4" aria-labelledby="oauth-registered-title">
         <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
-          <h2 id="oauth-grants-title" class="h6 mb-0 me-auto">
-            <i class="bi bi-person-check me-2" aria-hidden="true"></i
-            >{{ 'oauth.grantsAdminTitle' | t }}
+          <h2 id="oauth-registered-title" class="h6 mb-0 me-auto">
+            <i class="bi bi-app-indicator me-2" aria-hidden="true"></i
+            >{{ 'oauth.clientsTitle' | t }}
           </h2>
           @if (data.grants.length) {
             <button
@@ -153,113 +153,150 @@
             </button>
           }
         </div>
+        @if (listError(); as text) {
+          <div class="alert alert-danger py-2" role="alert">{{ text | t }}</div>
+        }
+        @if (listMessage(); as text) {
+          <div class="alert alert-success py-2" role="status">{{ text | t }}</div>
+        }
+        <p class="text-body-secondary small">{{ 'oauth.clientsHelp' | t }}</p>
         @if (!data.enabled && data.grants.length) {
           <p class="text-body-secondary small">{{ 'oauth.suspended' | t }}</p>
         }
-        @if (data.grants.length) {
-          <div class="table-responsive mb-3">
-            <table class="table table-hover align-middle">
-              <thead>
-                <tr>
-                  <th scope="col">{{ 'oauth.client' | t }}</th>
-                  <th scope="col">{{ 'oauth.user' | t }}</th>
-                  <th scope="col">{{ 'common.createdAt' | t }}</th>
-                  <th scope="col">{{ 'oauth.lastUsed' | t }}</th>
-                  <th scope="col">{{ 'tokens.expiresAt' | t }}</th>
-                  <th scope="col" class="text-end">{{ 'common.action' | t }}</th>
-                </tr>
-              </thead>
-              <tbody>
-                @for (grant of data.grants; track grant.id) {
-                  <tr>
-                    <td>{{ name(grant) }}</td>
-                    <td>{{ grant.username }}</td>
-                    <td>{{ grant.created_at | date: 'dd/MM/yyyy HH:mm' }}</td>
-                    <td>
-                      {{
-                        grant.last_used_at
-                          ? (grant.last_used_at | date: 'dd/MM/yyyy HH:mm')
-                          : ('oauth.neverUsed' | t)
-                      }}
-                    </td>
-                    <td>{{ grant.expires_at | date: 'dd/MM/yyyy' }}</td>
-                    <td class="text-end">
-                      <button
-                        type="button"
-                        class="btn btn-sm btn-outline-danger"
-                        [disabled]="busy()"
-                        [attr.aria-label]="'oauth.revokeClient' | t: { client: name(grant) }"
-                        (click)="revokeGrant(grant)"
-                      >
-                        <i class="bi bi-trash3" aria-hidden="true"></i>
-                        {{ 'oauth.revoke' | t }}
-                      </button>
-                    </td>
-                  </tr>
-                }
-              </tbody>
-            </table>
-          </div>
-        } @else {
-          <p class="text-body-secondary small mb-0">{{ 'oauth.noGrants' | t }}</p>
-        }
-      </section>
-
-      <section class="card card-body mb-4" aria-labelledby="oauth-registered-title">
-        <h2 id="oauth-registered-title" class="h6">
-          <i class="bi bi-app-indicator me-2" aria-hidden="true"></i>{{ 'oauth.clientsTitle' | t }}
-        </h2>
         @if (data.clients.length) {
-          <div class="table-responsive">
-            <table class="table table-hover align-middle">
-              <thead>
-                <tr>
-                  <th scope="col">{{ 'oauth.client' | t }}</th>
-                  <th scope="col">{{ 'oauth.redirectUris' | t }}</th>
-                  <th scope="col">{{ 'common.createdAt' | t }}</th>
-                  <th scope="col">{{ 'oauth.approvals' | t }}</th>
-                  <th scope="col" class="text-end">{{ 'common.action' | t }}</th>
-                </tr>
-              </thead>
-              <tbody>
-                @for (client of data.clients; track client.client_id) {
+          <app-table-controls
+            idPrefix="oauth-applications"
+            [search]="search()"
+            [searchPlaceholder]="'oauth.search' | t"
+            (searchChange)="search.set($event)"
+          >
+            <span aria-live="polite">{{
+              'oauth.count' | t: { count: applications().length }
+            }}</span>
+          </app-table-controls>
+          @if (applications().length) {
+            <div class="table-responsive table-scroll-capped">
+              <table class="table align-middle">
+                <thead>
                   <tr>
-                    <td>
-                      {{ name(client) }}
-                      <div class="text-body-secondary small font-monospace">
-                        {{ client.client_id }}
-                      </div>
-                    </td>
-                    <td class="small">
-                      @for (uri of client.redirect_uris; track uri) {
-                        <div class="font-monospace text-break">{{ uri }}</div>
-                      }
-                    </td>
-                    <td>{{ client.created_at | date: 'dd/MM/yyyy HH:mm' }}</td>
-                    <td>
-                      @if (client.grants) {
-                        {{ client.grants }}
-                      } @else {
-                        <span class="badge text-bg-secondary">{{ 'oauth.unapproved' | t }}</span>
-                      }
-                    </td>
-                    <td class="text-end">
-                      <button
-                        type="button"
-                        class="btn btn-sm btn-outline-danger"
-                        [disabled]="busy()"
-                        [attr.aria-label]="'oauth.deleteClientLabel' | t: { client: name(client) }"
-                        (click)="deleteClient(client)"
-                      >
-                        <i class="bi bi-trash3" aria-hidden="true"></i>
-                        {{ 'common.delete' | t }}
-                      </button>
-                    </td>
+                    <th scope="col" [appSortHeader]="sort" sortKey="client">
+                      {{ 'oauth.applicationUsers' | t }}
+                    </th>
+                    <th scope="col" [appSortHeader]="sort" sortKey="created">
+                      {{ 'common.createdAt' | t }}
+                    </th>
+                    <th scope="col" [appSortHeader]="sort" sortKey="lastUsed">
+                      {{ 'oauth.lastUsed' | t }}
+                    </th>
+                    <th scope="col">{{ 'tokens.expiresAt' | t }}</th>
+                    <th scope="col" class="text-end">{{ 'common.action' | t }}</th>
                   </tr>
+                </thead>
+                @for (row of applications(); track row.client.client_id) {
+                  @let client = row.client;
+                  @let expanded = searching() || !collapsed().has(client.client_id);
+                  <tbody>
+                    <tr class="table-active">
+                      <td>
+                        <div class="d-flex gap-2">
+                          @if (client.grants) {
+                            <button
+                              type="button"
+                              class="btn btn-sm btn-link p-0 align-self-start"
+                              [disabled]="searching()"
+                              [attr.aria-expanded]="expanded"
+                              [attr.aria-label]="'oauth.usersOf' | t: { client: name(client) }"
+                              (click)="toggleUsers(client.client_id)"
+                            >
+                              <i
+                                class="bi"
+                                [class.bi-chevron-down]="expanded"
+                                [class.bi-chevron-right]="!expanded"
+                                aria-hidden="true"
+                              ></i>
+                            </button>
+                          }
+                          <div>
+                            <span class="fw-semibold">{{ name(client) }}</span>
+                            <div class="text-body-secondary small font-monospace text-break">
+                              {{ client.client_id }}
+                              @for (uri of client.redirect_uris; track uri) {
+                                <div>{{ uri }}</div>
+                              }
+                            </div>
+                          </div>
+                        </div>
+                      </td>
+                      <td>{{ client.created_at | date: 'dd/MM/yyyy HH:mm' }}</td>
+                      <td>
+                        @if (!client.grants) {
+                          <span class="badge text-bg-secondary">{{ 'oauth.unapproved' | t }}</span>
+                        } @else if (row.lastUsed) {
+                          {{ row.lastUsed | date: 'dd/MM/yyyy HH:mm' }}
+                        } @else {
+                          {{ 'oauth.neverUsed' | t }}
+                        }
+                      </td>
+                      <td></td>
+                      <td class="text-end">
+                        <button
+                          type="button"
+                          class="btn btn-sm btn-outline-danger"
+                          [disabled]="busy()"
+                          [attr.aria-label]="
+                            'oauth.deleteClientLabel' | t: { client: name(client) }
+                          "
+                          (click)="deleteClient(client)"
+                        >
+                          <i class="bi bi-trash3" aria-hidden="true"></i>
+                          {{ 'common.delete' | t }}
+                        </button>
+                      </td>
+                    </tr>
+                    @if (expanded) {
+                      @for (grant of row.grants; track grant.id) {
+                        <tr>
+                          <td class="ps-5">
+                            <div class="d-flex align-items-center gap-2">
+                              <app-user-avatar [name]="grant.username" [small]="true" />{{
+                                grant.username
+                              }}
+                            </div>
+                          </td>
+                          <td>{{ grant.created_at | date: 'dd/MM/yyyy HH:mm' }}</td>
+                          <td>
+                            {{
+                              grant.last_used_at
+                                ? (grant.last_used_at | date: 'dd/MM/yyyy HH:mm')
+                                : ('oauth.neverUsed' | t)
+                            }}
+                          </td>
+                          <td>{{ grant.expires_at | date: 'dd/MM/yyyy' }}</td>
+                          <td class="text-end">
+                            <button
+                              type="button"
+                              class="btn btn-sm btn-outline-danger"
+                              [disabled]="busy()"
+                              [attr.aria-label]="
+                                'oauth.revokeGrantLabel'
+                                  | t: { client: name(grant), user: grant.username }
+                              "
+                              (click)="revokeGrant(grant)"
+                            >
+                              <i class="bi bi-x-circle" aria-hidden="true"></i>
+                              {{ 'oauth.revoke' | t }}
+                            </button>
+                          </td>
+                        </tr>
+                      }
+                    }
+                  </tbody>
                 }
-              </tbody>
-            </table>
-          </div>
+              </table>
+            </div>
+          } @else {
+            <p class="text-body-secondary small mb-0">{{ 'common.noMatches' | t }}</p>
+          }
         } @else {
           <p class="text-body-secondary small mb-0">{{ 'oauth.noClients' | t }}</p>
         }
