@@ -2,8 +2,9 @@
 
 ## Environnement de développement
 
-Il faut Python 3.14, [uv](https://docs.astral.sh/uv/) et Node.js 24 (le
-[devcontainer](#devcontainer) les fournit et installe les dépendances à sa création) :
+Il faut Python 3.14 ou plus récent (le devcontainer et l'image Docker utilisent la 3.15),
+[uv](https://docs.astral.sh/uv/) et Node.js 24 (le [devcontainer](#devcontainer) les fournit et
+installe les dépendances à sa création) :
 
 ```bash
 git clone https://github.com/sec-review/security-review.git

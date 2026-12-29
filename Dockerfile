@@ -46,7 +46,7 @@ RUN npm run build
 # ---------------------------------------------------------------------------
 # Build stage: resolve dependencies from uv.lock into a self-contained venv
 # ---------------------------------------------------------------------------
-FROM python:3.14-slim AS builder
+FROM python:3.15-slim AS builder
 
 COPY --from=uv /uv /bin/uv
 
@@ -93,7 +93,7 @@ FROM opengrep-${TARGETARCH} AS opengrep-binary
 # ---------------------------------------------------------------------------
 # Runtime stage: no build tools, no sources, non-root user
 # ---------------------------------------------------------------------------
-FROM python:3.14-slim AS runtime
+FROM python:3.15-slim AS runtime
 
 LABEL org.opencontainers.image.title="security-review" \
       org.opencontainers.image.description="Security code review: MCP server and controller (REST API, web interface, CI/CD gate)"

@@ -56,7 +56,7 @@ jobs:
           persist-credentials: false
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
-          python-version: "3.14"
+          python-version: "3.15"
           enable-cache: true
       - run: uv sync --locked --extra dev --extra postgres
       - run: uv run --no-sync pytest -n0 tests/test_scan_queue.py
@@ -72,7 +72,7 @@ jobs:
           persist-credentials: false
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
-          python-version: "3.14"
+          python-version: "3.15"
       - run: uv run --no-project python scripts/build_ci_client.py build/security-review-ci
       - run: uv build build/security-review-ci --out-dir dist
       # Without a controller URL, the client stops with the error exit code 2
