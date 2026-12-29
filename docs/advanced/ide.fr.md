@@ -84,7 +84,10 @@ Il prend aussi en compte ce qui n'envoie aucun événement, comme une acceptatio
   exemple après sa fusion, est ignorée ; lancez `git fetch --prune` pour oublier celles supprimées
   du dépôt distant. Git compare le commit de ce rapport quand le clone l'a, sinon la pointe de
   `origin/<branche>` ; un clone superficiel peut n'en trouver aucune : renseignez alors
-  `fallbackBranch`. Avec un jeton `ci`, la branche par défaut du dépôt (`origin/HEAD`) quand elle a
+  `fallbackBranch`. Une branche dont le premier rapport est postérieur au premier de la branche
+  courante en est issue, et non l'inverse : elle est ignorée aussi, sauf la branche par défaut du
+  dépôt. Sur `dev`, une branche `feat/x` fusionnée mais encore présente n'est donc pas une base.
+  Avec un jeton `ci`, la branche par défaut du dépôt (`origin/HEAD`) quand elle a
   des rapports.
 - Un finding hérité trouvé par un scan (`scan-codebase`, `scan-deps`) dont un scan plus récent de la
   branche courante a couvert le fichier sans le retrouver est **probablement corrigé** sur la

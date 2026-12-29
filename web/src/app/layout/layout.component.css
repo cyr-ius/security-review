@@ -157,19 +157,6 @@
   outline-offset: 2px;
 }
 
-.avatar {
-  display: grid;
-  place-items: center;
-  flex: none;
-  width: 2rem;
-  height: 2rem;
-  border-radius: 50%;
-  color: var(--bs-white);
-  font-size: 0.75rem;
-  font-weight: 700;
-  background: var(--app-brand-avatar);
-}
-
 .user-name {
   max-width: 12rem;
   overflow: hidden;

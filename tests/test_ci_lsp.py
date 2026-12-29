@@ -922,6 +922,55 @@ def test_new_branch_inherits_nearest_branch_from_git_history(tmp_path):
     assert [c for c in git.calls if c[0] == "rev-list"] == counted
 
 
+@pytest.mark.parametrize(
+    ("master_first_report", "expected"),
+    [(None, None), ("2026-12-28T00:00:00Z", "master")],
+)
+def test_branch_created_from_the_current_one_is_not_its_base(
+    tmp_path, master_first_report, expected
+):
+    """On dev, a feature branch merged but not deleted, first reported after dev, is not its base
+    even when it is the closest; the default branch is one whenever it was first reported."""
+    reported = [("feat-x", "c1c1c1c", "2026-12-27T00:00:00Z"), ("dev", "aaaaaaa1", "2026-11-01")]
+    if master_first_report:
+        reported.append(("master", "b2b2b2b", master_first_report))
+    branches = [
+        {"branch": name, "commit_sha": commit, "first_report_at": first}
+        for name, commit, first in reported
+    ]
+
+    def answers(route, query):
+        if route == "token":
+            body = {"access_token": ACCESS, "refresh_token": REFRESH, "expires_in": 3600}
+            return ok(json.dumps(body | {"scope": "ide"}).encode())
+        if route == "ide/branches":
+            return ok(json.dumps({"project": "shop", "branches": branches}).encode())
+        if route == "ide/findings":
+            base = parse_qs(query).get("base", [None])[0]
+            return ok(json.dumps({"total": 0, "base": base, "findings": []}).encode())
+        return 404, "application/json", b"{}", None
+
+    git = {
+        ("rev-parse", "--abbrev-ref", "HEAD"): (0, "dev\n"),
+        ("rev-parse", "HEAD"): (0, "aaaaaaa1\n"),
+        ("symbolic-ref", "--short", "refs/remotes/origin/HEAD"): (0, "origin/master\n"),
+        ("for-each-ref", "--format=%(refname)", "refs/heads", "refs/remotes/origin"): (
+            0,
+            "refs/heads/dev\nrefs/heads/feat-x\nrefs/remotes/origin/master\n",
+        ),
+        ("rev-parse", "--verify", "--quiet", "c1c1c1c^{commit}"): (0, "c1c1c1c\n"),
+        ("rev-parse", "--verify", "--quiet", "b2b2b2b^{commit}"): (0, "b2b2b2b\n"),
+        ("rev-list", "--left-right", "--count", "c1c1c1c...HEAD"): (0, "0\t2\n"),
+        ("rev-list", "--left-right", "--count", "b2b2b2b...HEAD"): (0, "0\t25\n"),
+    }
+    secret = json.dumps({"client_id": "cid", "refresh_token": REFRESH})
+    session = Session(tmp_path, answers, git, token=None, env={lsp.IDE_SECRET_VARIABLE: secret})
+    session.start()
+    status = session.sent("secreview/status")[-1]
+    assert status["error"] is None and status["branch"] == "dev"
+    assert status["baseBranch"] == expected
+
+
 def test_unknown_project_is_reported_with_the_name_used(tmp_path):
     """A project the Controller server does not know (the repository name differs from the
     project of the reports) is an error naming the project, not zero findings and a passed

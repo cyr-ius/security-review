@@ -994,13 +994,14 @@ export interface HealthStatus {
 
 /**
  * A branch of the reports of a project: the date and commit of its latest report (the
- * latest one with a commit), for an editor to find in its git history the branch it was
- * created from.
+ * latest one with a commit) and the date of its first one, for an editor to find in its git
+ * history the branch it was created from.
  */
 export interface IdeBranch {
   branch: string;
   commit_sha: string | null;
   last_report_at: string;
+  first_report_at: string;
 }
 
 /** The branches of the reports of a project, the latest report first. */

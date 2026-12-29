@@ -76,6 +76,18 @@ def _without_context(files: list[dict], context: Collection[str]) -> list[dict]:
     return kept
 
 
+def _with_reasons(content: str, suppressed: list[dict]) -> list[dict]:
+    """The suppressed matches with the reason their ``secreview:ignore`` marker gives (copies:
+    the matches may come from the result cache)."""
+    if not suppressed:
+        return []
+    lines = content.splitlines()
+    return [
+        match | {"reason": scanner.marker_reason("".join(lines[match["line"] - 1 : match["line"]]))}
+        for match in suppressed
+    ]
+
+
 def scan_files(
     files: Sequence[SourceFile],
     skipped: Sequence[tuple[str, str]] = (),
@@ -129,6 +141,7 @@ def scan_files(
             "language": source.language,
             "lines": len(source.content.splitlines()),
             **entry,
+            "suppressed": _with_reasons(source.content, entry["suppressed"]),
         }
         for source, entry in zip(sources, scanned["files"], strict=True)
     ]
@@ -236,33 +249,49 @@ def _category(language: str, cwe: str | None) -> str:
     return "code"
 
 
+def _to_finding(entry: dict, match: dict) -> FindingCreate:
+    """Convert a match of a file to a finding."""
+    return FindingCreate(
+        title=match["title"],
+        severity=Severity(match["severity"]),
+        rule_id=match["rule_id"],
+        category=_category(entry["language"], match["cwe"]),
+        cwe=match["cwe"] or None,
+        file_path=entry["file"],
+        line_start=match["line"],
+        line_end=match.get("line_end", match["line"]),
+        description=match.get(
+            "description",
+            f"{match['title']}: pattern match found by the codebase scan. "
+            "It is a lead: confirm it by reading the surrounding code.",
+        ),
+        evidence=match["excerpt"],
+        analysis_evidence=match.get("analysis_evidence"),
+        recommendation=match["advice"],
+    )
+
+
 def to_findings(result: dict) -> list[FindingCreate]:
     """Convert the matches to findings, most severe first (ready for ``save_report``)."""
-    findings: list[FindingCreate] = []
-    for entry in result["files"]:
-        for match in entry["matches"]:
-            findings.append(
-                FindingCreate(
-                    title=match["title"],
-                    severity=Severity(match["severity"]),
-                    rule_id=match["rule_id"],
-                    category=_category(entry["language"], match["cwe"]),
-                    cwe=match["cwe"] or None,
-                    file_path=entry["file"],
-                    line_start=match["line"],
-                    line_end=match.get("line_end", match["line"]),
-                    description=match.get(
-                        "description",
-                        f"{match['title']}: pattern match found by the codebase scan. "
-                        "It is a lead: confirm it by reading the surrounding code.",
-                    ),
-                    evidence=match["excerpt"],
-                    analysis_evidence=match.get("analysis_evidence"),
-                    recommendation=match["advice"],
-                )
-            )
+    findings = [
+        _to_finding(entry, match) for entry in result["files"] for match in entry["matches"]
+    ]
     findings.sort(key=lambda f: -SEVERITY_RANK[f.severity])
     return findings
+
+
+def _marked_findings(result: dict) -> list[tuple[FindingCreate, str]]:
+    """The suppressed matches as findings, with the reason of their marker. A rule that still
+    matches elsewhere in the file is left out: its new findings replace the previous ones."""
+    marked = []
+    for entry in result["files"]:
+        reported = {match["rule_id"] for match in entry["matches"]}
+        marked += [
+            (_to_finding(entry, match), match["reason"])
+            for match in entry["suppressed"]
+            if match["rule_id"] not in reported
+        ]
+    return marked
 
 
 def incomplete_rules(result: dict) -> list[IncompleteRule]:
@@ -360,6 +389,7 @@ def save(
         scan_excludes=excludes,
         incomplete_rules=given_up,
         started_at=started_at,
+        marked=_marked_findings(result),
     )
 
 

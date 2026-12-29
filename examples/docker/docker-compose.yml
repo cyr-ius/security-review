@@ -42,7 +42,7 @@ services:
       - no-new-privileges:true
 
   controller:
-    image: ghcr.io/sec-review/security-review:latest
+    image: ghcr.io/sec-review/security-review:latest # secreview:ignore CFG-003 (example, pin a version in production)
     restart: unless-stopped
     # The image starts the Controller server with the `controller` command
     command: ["controller"]
@@ -81,7 +81,7 @@ services:
       - no-new-privileges:true
 
   mcp:
-    image: ghcr.io/sec-review/security-review:latest
+    image: ghcr.io/sec-review/security-review:latest # secreview:ignore CFG-003 (example, pin a version in production)
     restart: unless-stopped
     # The image starts the MCP server with the `mcp` command (its default): streamable HTTP on
     # /mcp (SECREVIEW_TRANSPORT)

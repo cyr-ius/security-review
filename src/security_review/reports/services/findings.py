@@ -400,8 +400,8 @@ _RESCAN_TYPES = (ReviewType.SCAN_CODEBASE, ReviewType.DEPENDENCY_SCAN)
 
 def list_project_branches(project: str, limit: int = MAX_PROJECT_BRANCHES) -> list[dict]:
     """Branches of the reports of a project, the latest report first (at most ``limit``): its
-    date and the commit of its latest report that has one, so that an editor finds in its git
-    history the branch its own branch was created from."""
+    date, the commit of its latest report that has one and the date of its first report, so
+    that an editor finds in its git history the branch its own branch was created from."""
     project = normalize_project(project)
     limit = max(1, min(limit, MAX_PROJECT_BRANCHES))
     named = (
@@ -411,14 +411,18 @@ def list_project_branches(project: str, limit: int = MAX_PROJECT_BRANCHES) -> li
     )
     with session_scope() as session:
         latest = session.exec(
-            select(SecurityReport.branch, func.max(SecurityReport.created_at))
+            select(
+                SecurityReport.branch,
+                func.max(SecurityReport.created_at),
+                func.min(SecurityReport.created_at),
+            )
             .where(*named)
             .group_by(SecurityReport.branch)
             .order_by(func.max(SecurityReport.created_at).desc(), SecurityReport.branch)
             .limit(limit)
         ).all()
         branches = []
-        for branch, last_report_at in latest:
+        for branch, last_report_at, first_report_at in latest:
             commit = session.exec(
                 select(SecurityReport.commit_sha)
                 .where(*named, SecurityReport.branch == branch)
@@ -427,7 +431,12 @@ def list_project_branches(project: str, limit: int = MAX_PROJECT_BRANCHES) -> li
                 .limit(1)
             ).first()
             branches.append(
-                {"branch": branch, "commit_sha": commit or None, "last_report_at": last_report_at}
+                {
+                    "branch": branch,
+                    "commit_sha": commit or None,
+                    "last_report_at": last_report_at,
+                    "first_report_at": first_report_at,
+                }
             )
     return branches
 

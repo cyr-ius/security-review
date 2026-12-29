@@ -56,6 +56,7 @@ from .core import (
     _values,
     compute_risk_level,
 )
+from .triage import propose_marked
 
 # Lists of files of a report (thousands of paths), loaded only with the report itself
 _DEFERRED_LISTS = (
@@ -99,6 +100,7 @@ def _carry_over(previous: Finding, first_seen: datetime, row: Finding, now: date
     """
     status = effective_status(previous.status, previous.status_expires_at, now)
     row.first_seen_at = None if status == FindingStatus.FIXED else first_seen
+    row.marker_reason = previous.marker_reason
     if previous.original_severity is not None and (
         SEVERITY_RANK[previous.severity] > SEVERITY_RANK[row.severity]
     ):
@@ -360,6 +362,7 @@ def save_report(
     incomplete_rules: list[IncompleteRule] | None = None,
     dependency_inventory: dict | None = None,
     started_at: datetime | None = None,
+    marked: list[tuple[FindingCreate, str]] | None = None,
 ) -> dict:
     """Persist a security report and its findings.
 
@@ -404,6 +407,8 @@ def save_report(
             depscan.dependency_inventory); its paths are masked and cut like scanned files.
         started_at: Timezone-aware start of the review (declared by the agent, from
             request_project) or of the scan (measured by the controller): gives the duration.
+        marked: For a code scan, the matches hidden by a ``secreview:ignore`` marker with its
+            reason: not stored, they only propose a status (see triage.propose_marked).
 
     Returns:
         Identifier, risk level and finding counts of the stored report; with declared
@@ -516,6 +521,8 @@ def save_report(
         session.add(report)
         session.flush()  # assigns ids before the commit
         _supersede(session, pairs)
+        if marked:
+            propose_marked(session, project, marked, submitted_by, now)
         result = {
             "report_id": report.id,
             "project": report.project,

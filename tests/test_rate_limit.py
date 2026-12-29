@@ -9,8 +9,8 @@ from starlette.responses import PlainTextResponse
 from starlette.routing import Route
 from starlette.testclient import TestClient
 
-from security_review import http_server
-from security_review.auth import rate_limit, token_store
+from security_review import http_server, web_api
+from security_review.auth import oidc, rate_limit, token_store, web_users
 from security_review.config import Settings
 from security_review.storage.models import RateLimitCounter
 
@@ -39,36 +39,43 @@ def no_throttled_purge(monkeypatch):
 # ── Login throttling ─────────────────────────────────────────────────────────
 
 
+def blocked(throttle: rate_limit.LoginThrottle, username: str, address: str) -> bool:
+    """Whether a login would be refused (the place it takes is given back)."""
+    attempt = throttle.reserve(username, address)
+    if attempt is not None:
+        throttle.release(attempt)
+    return attempt is None
+
+
 def test_throttle_locks_a_username_per_address(clock):
     throttle = rate_limit.LoginThrottle(max_per_user=2, max_per_address=10, clock=clock)
 
-    throttle.failed("Alice", "10.0.0.1")
-    assert not throttle.blocked("alice", "10.0.0.1")
-    throttle.failed("alice", "10.0.0.1")
-    assert throttle.blocked("ALICE", "10.0.0.1")
+    throttle.reserve("Alice", "10.0.0.1")
+    assert not blocked(throttle, "alice", "10.0.0.1")
+    throttle.reserve("alice", "10.0.0.1")
+    assert blocked(throttle, "ALICE", "10.0.0.1")
     # Another address is not locked out by these failures
-    assert not throttle.blocked("alice", "10.0.0.2")
+    assert not blocked(throttle, "alice", "10.0.0.2")
 
 
 def test_throttle_locks_an_address_trying_many_usernames(clock):
     throttle = rate_limit.LoginThrottle(max_per_user=5, max_per_address=3, clock=clock)
 
     for name in ("a", "b", "c"):
-        throttle.failed(name, "10.0.0.1")
+        throttle.reserve(name, "10.0.0.1")
 
-    assert throttle.blocked("d", "10.0.0.1")
+    assert blocked(throttle, "d", "10.0.0.1")
 
 
 def test_throttle_forgets_old_failures_and_successes(clock):
     throttle = rate_limit.LoginThrottle(max_per_user=1, max_per_address=10, clock=clock)
-    throttle.failed("alice", "10.0.0.1")
-    assert throttle.blocked("alice", "10.0.0.1")
+    throttle.reserve("alice", "10.0.0.1")
+    assert blocked(throttle, "alice", "10.0.0.1")
     clock.now += 2 * throttle.window
-    assert not throttle.blocked("alice", "10.0.0.1")
-
-    throttle.failed("alice", "10.0.0.1")
-    throttle.succeeded("alice", "10.0.0.1")
-    assert not throttle.blocked("alice", "10.0.0.1")
+    attempt = throttle.reserve("alice", "10.0.0.1")
+    assert attempt is not None
+    throttle.succeeded(attempt)
+    assert not blocked(throttle, "alice", "10.0.0.1")
 
 
 def test_throttle_is_shared_by_every_worker(clock):
@@ -76,19 +83,63 @@ def test_throttle_is_shared_by_every_worker(clock):
     first = rate_limit.LoginThrottle(max_per_user=2, max_per_address=10, clock=clock)
     second = rate_limit.LoginThrottle(max_per_user=2, max_per_address=10, clock=clock)
 
-    first.failed("alice", "10.0.0.1")
-    second.failed("alice", "10.0.0.1")
+    first.reserve("alice", "10.0.0.1")
+    second.reserve("alice", "10.0.0.1")
 
-    assert first.blocked("alice", "10.0.0.1") and second.blocked("alice", "10.0.0.1")
+    assert blocked(first, "alice", "10.0.0.1") and blocked(second, "alice", "10.0.0.1")
 
 
 def test_neither_usernames_nor_addresses_are_stored(database, clock):
-    rate_limit.LoginThrottle(clock=clock).failed("alice", "10.0.0.1")
+    rate_limit.LoginThrottle(clock=clock).reserve("alice", "10.0.0.1")
 
     with Session(database) as session:
         keys = session.exec(select(RateLimitCounter.key)).all()
     assert len(keys) == 2
     assert all(len(key) == 64 and "alice" not in key and "10.0.0.1" not in key for key in keys)
+
+
+@pytest.mark.parametrize("route", ["login", "password"])
+def test_simultaneous_logins_cannot_exceed_the_limit(monkeypatch, route):
+    # A login sent while the password of the first one is checked must see its place taken: the
+    # failure is counted before the check, not after it
+    web_users.create_user(
+        "alice", "Correct-horse-42!", all_projects_permissions=["reports.read"], administrator=True
+    )
+    signer = oidc.SessionSigner("s" * 40)
+    app = http_server.build_controller_app(
+        web_api.create_app(signer=signer),
+        token_store.DatabaseTokenStore(include_users=True),
+        web_users.SessionVerifier(signer),
+    )
+    client = TestClient(app, base_url="http://127.0.0.1")
+
+    def login(password: str = "wrong"):
+        return client.post("/api/v1/auth/login", json={"username": "alice", "password": password})
+
+    session = login("Correct-horse-42!").json()["session"]
+
+    def change(password: str = "wrong"):
+        return client.put(
+            "/api/v1/me/password",
+            json={"current_password": password, "new_password": "Another-horse-43!"},
+            headers={"Authorization": f"Bearer {session}"},
+        )
+
+    attempt, refused = (login, 401) if route == "login" else (change, 422)
+    for _ in range(4):
+        assert attempt().status_code == refused
+    check, nested = web_users.verify_password, []
+
+    def slow_check(password: str, stored: str) -> bool:
+        if not nested:
+            nested.append(0)
+            nested[0] = attempt().status_code
+        return check(password, stored)
+
+    monkeypatch.setattr(web_users, "verify_password", slow_check)
+
+    assert attempt().status_code == refused
+    assert nested == [429]
 
 
 # ── Sliding window ───────────────────────────────────────────────────────────

@@ -156,7 +156,9 @@ diagnostics (`textDocument/publishDiagnostics`) :
   récemment analysée d'abord) dont le commit manque le moins de commits de `HEAD`
   (`git rev-list --left-right --count <commit>...HEAD`), puis la plus proche, puis la plus
   récemment analysée. Une branche sans référence locale ni `origin/<branche>` est ignorée :
-  supprimée après sa fusion, ses rapports en feraient la plus proche. Le commit est celui de son dernier rapport quand le clone l'a, sinon
+  supprimée après sa fusion, ses rapports en feraient la plus proche. Une branche dont le
+  `first_report_at` est postérieur à celui de la branche courante en est issue : elle est ignorée
+  aussi, sauf la branche par défaut (`origin/HEAD`). Le commit est celui de son dernier rapport quand le clone l'a, sinon
   `origin/<branche>` ou la branche locale. Le résultat est gardé tant que `HEAD`, la liste
   et les branches existantes ne changent pas. Avec le jeton `ci` (pas de liste), le premier candidat de `fallbackBranch` qui a
   des rapports qui lui sont propres, sinon la branche par défaut du dépôt quand elle en a ;

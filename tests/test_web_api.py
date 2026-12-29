@@ -4468,6 +4468,7 @@ def test_ide_routes_merge_the_issues_of_the_base_branch(secured, web_sessions):
     assert branches.status_code == 200, branches.text
     listed = [(b["branch"], b["commit_sha"]) for b in branches.json()["branches"]]
     assert listed == [("feat-x", "f0f0f0f"), ("feat-y", None), ("dev", "c1c1c1c")]
+    assert all(b["first_report_at"] <= b["last_report_at"] for b in branches.json()["branches"])
     refused = secured.get(
         "/api/v1/ide/branches", params={"project": "shop-api"}, headers=auth("mcp")
     )

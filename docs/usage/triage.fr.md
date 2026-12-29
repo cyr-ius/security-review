@@ -18,6 +18,8 @@ Pour utiliser l'API REST, voir [Triage par l'API REST](../advanced/reports/triag
 - **Un agent peut faire une proposition** : elle s'affiche sur le finding dans un encadré
   distinct, avec son auteur, sa date et son motif. La proposition vient d'un agent qui a lu le
   code : vérifiez-la avant de l'appliquer.
+    - Un [commentaire `secreview:ignore`](../review/rules.md#effet-sur-un-finding-deja-enregistre)
+      motivé crée aussi une proposition, signée `secreview:ignore`.
     - **Appliquer** reprend la proposition (le formulaire s'ouvre pour une acceptation ou un faux
       positif).
     - **Rejeter** supprime la proposition.
@@ -63,7 +65,7 @@ affiche son nombre :
 |---|---|
 | **Code** | Les findings ouverts du code, du plus grave au moins grave, acceptations expirées comprises ; le filtre de statut montre les décisions passées |
 | **Dépendances (SCA)** | Les [vulnérabilités des dépendances](#code-et-dependances) ouvertes, que la première vue ne liste pas |
-| **Propositions** | Les findings dont un agent propose un statut, quel que soit leur statut actuel ; un filtre garde un type de proposition (**Corrigé**, **Faux positif**...) |
+| **Propositions** | Les findings dont un agent, ou un commentaire `secreview:ignore`, propose un statut, quel que soit leur statut actuel ; un filtre garde un type de proposition (**Corrigé**, **Faux positif**...) |
 | **Risques acceptés** | Les [acceptations de risque](#acceptations-de-risque), de l'expiration la plus proche à la plus lointaine |
 
 Un finding tient sur une ligne, avec ses détails et les actions de triage dessous. Ils sont
@@ -167,7 +169,7 @@ sévérité et la recherche portent sur toutes les acceptations.
 |---|---|
 | Acceptation de risque | Prend fin à sa date d'expiration (un an au plus) : le finding compte de nouveau comme ouvert, jusqu'à son renouvellement |
 | Faux positif, acceptation **Sans expiration** | N'expirent jamais : ils durent jusqu'à ce que quelqu'un rouvre le finding |
-| Proposition d'un agent | Supprimée par toute décision sur le finding, ou par **Rejeter** |
+| Proposition d'un agent ou d'un commentaire | Supprimée par toute décision sur le finding, ou par **Rejeter** |
 | Occurrence précédente d'un finding signalé de nouveau | Conservée dans son rapport, mais plus comptée |
 | Rapport sans findings | Supprimé après 90 jours par défaut, sauf le dernier rapport de chaque projet ([conservation](../advanced/database.md#conservation-des-rapports-sans-findings)) |
 | Rapport avec findings, commentaires | Jamais supprimés automatiquement, quel que soit le statut des findings |

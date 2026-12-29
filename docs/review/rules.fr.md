@@ -194,3 +194,20 @@ Sans identifiant, toutes les règles de la ligne sont ignorées.
 Les suppressions ne sont **pas cachées** : `scan_code` les renvoie dans `suppressed`, et les
 prompts demandent à l'agent de signaler toute suppression injustifiée (un auteur de MR pourrait
 sinon masquer une faille).
+
+### Effet sur un finding déjà enregistré
+
+Le commentaire **ne ferme pas** un finding enregistré par un scan précédent : il reste ouvert, et
+dans la gate du projet, jusqu'à la décision d'une personne. Quand un scan enregistré
+(`scan-codebase --save`) lit le commentaire, le serveur Controller **propose** le statut **Faux
+positif** avec votre motif, signé `secreview:ignore`. Une personne l'applique ou le rejette ensuite
+dans la [vue **Propositions**](../usage/triage.md).
+
+- Écrivez un vrai motif, d'au moins 10 caractères. Sans motif, ou avec le texte `(justify)` inséré
+  par les éditeurs, rien n'est proposé.
+- Une proposition rejetée ne revient pas avec le même motif ; un nouveau motif crée une nouvelle
+  proposition.
+- Quand la règle détecte encore une autre ligne du fichier, rien n'est proposé : le nouveau rapport
+  remplace les findings précédents de cette règle dans le fichier.
+- Le commentaire ne s'applique qu'aux règles internes (`PY-*`, `CFG-*`...), pas aux résultats
+  d'[OpenGrep](analysis/opengrep.md).

@@ -269,7 +269,8 @@ in production (in Kubernetes, from a `Secret`: see [Kubernetes](../deployment/ku
 
 Login failures are limited: after **5 failures in 15 minutes** for a user name from the same
 address, or **20 failures** from an address all user names together, the login is refused
-(`429`, `Retry-After` header), even with the right password. The counters are kept in the
+(`429`, `Retry-After` header), even with the right password. An attempt counts before its password
+is checked, so that simultaneous attempts cannot exceed the limit. The counters are kept in the
 database: every worker and replica of the Controller server shares them. Every address is also limited
 on the whole REST API (by default 600 requests a minute, 30 on the login routes, see
 [`SECREVIEW_RATE_LIMIT_*`](../../reference/configuration.md#rate-limiting)). Behind a reverse proxy, the address seen is the proxy's, and the limit would then

@@ -210,7 +210,8 @@ async def change_password(
         )
     throttle: rate_limit.LoginThrottle = request.app.state.login_throttle
     address = client_address(request)
-    if await run_in_threadpool(throttle.blocked, identity.client, address):
+    attempt = await run_in_threadpool(throttle.reserve, identity.client, address)
+    if attempt is None:
         raise HTTPException(
             status.HTTP_429_TOO_MANY_REQUESTS,
             "Too many failed attempts: try again later",
@@ -221,9 +222,13 @@ async def change_password(
             web_users.change_own_password, user_id, body.current_password, body.new_password
         )
     except ValueError as exc:
-        if "current password" in str(exc):
-            await run_in_threadpool(throttle.failed, identity.client, address)
+        if "current password" not in str(exc):
+            await run_in_threadpool(throttle.release, attempt)
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from exc
+    except Exception:
+        await run_in_threadpool(throttle.release, attempt)
+        raise
+    await run_in_threadpool(throttle.release, attempt)
     result = await open_session(request, user["id"], response)
     logger.info("Password of web user %s changed by the user", user["username"])
     return result

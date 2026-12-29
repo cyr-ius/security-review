@@ -242,7 +242,9 @@
   agents](../review/analysis/opengrep.md#regles-proposees-par-les-agents)).
 - **Les agents ne ferment jamais un finding** : le serveur MCP n'offre que
   `propose_finding_status`, qui enregistre une proposition (motif masqué et borné, auteur tiré du
-  jeton) sans changer le statut ni la gate. Le code relu est non fiable : une injection de prompt
+  jeton) sans changer le statut ni la gate. Un commentaire `secreview:ignore` motivé fait de même à
+  l'enregistrement d'un scan : il masque la correspondance du scan, mais ne fait que proposer un
+  statut. Le code relu est non fiable : une injection de prompt
   ne peut pas neutraliser un finding. Seule exception, en mode local (stdio, sans interface
   web) : `decide_finding_status` applique une décision énoncée par le développeur, une fois que
   celui-ci l'a confirmée par l'hôte (elicitation MCP), à laquelle le modèle ne peut pas

@@ -229,7 +229,8 @@
   agents](../review/analysis/opengrep.md#rules-proposed-by-agents)).
 - **Agents never close a finding**: the MCP server only offers `propose_finding_status`, which
   stores a proposal (reason masked and bounded, author taken from the token) without changing
-  the status nor the gate. The reviewed code is untrusted: a prompt injection cannot dismiss a
+  the status nor the gate. A justified `secreview:ignore` comment does the same when a scan is
+  saved: it hides the match from the scan but only proposes a status. The reviewed code is untrusted: a prompt injection cannot dismiss a
   finding. Only exception, in local mode (stdio, no web interface): `decide_finding_status`
   applies a decision the developer stated, once the developer confirms it through the host
   (MCP elicitation), which the model cannot answer; it does not exist over HTTP ([decision of

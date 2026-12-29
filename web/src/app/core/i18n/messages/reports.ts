@@ -91,7 +91,7 @@ export const reports = defineMessages({
     'report.supersededBy': 'Reported again: see finding F{id}',
     'report.proposalBy': '{by} proposes "{status}" ({date})',
     'report.proposalUntrusted':
-      'Proposed by an agent: its reason may come from the reviewed code. Check it before applying.',
+      'Proposed by an agent or by a comment in the code: its reason is not verified. Check it before applying.',
     'report.proposalApply': 'Apply',
     'report.proposalReject': 'Reject',
     'report.dismissTitle': 'Mark as "{status}"',
@@ -251,7 +251,7 @@ export const reports = defineMessages({
     'report.supersededBy': 'Signalé de nouveau : voir le finding F{id}',
     'report.proposalBy': '{by} propose « {status} » ({date})',
     'report.proposalUntrusted':
-      'Proposé par un agent : son motif peut venir du code relu. Vérifiez-le avant de l’appliquer.',
+      'Proposé par un agent ou par un commentaire du code : son motif n’est pas vérifié. Contrôlez-le avant de l’appliquer.',
     'report.proposalApply': 'Appliquer',
     'report.proposalReject': 'Rejeter',
     'report.dismissTitle': 'Passer en « {status} »',
@@ -412,7 +412,7 @@ export const reports = defineMessages({
     'report.supersededBy': 'Notificado de nuevo: ver el hallazgo F{id}',
     'report.proposalBy': '{by} propone «{status}» ({date})',
     'report.proposalUntrusted':
-      'Propuesto por un agente: su motivo puede venir del código revisado. Verifíquelo antes de aplicarlo.',
+      'Propuesto por un agente o por un comentario del código: su motivo no está verificado. Compruébelo antes de aplicarlo.',
     'report.proposalApply': 'Aplicar',
     'report.proposalReject': 'Rechazar',
     'report.dismissTitle': 'Marcar como «{status}»',

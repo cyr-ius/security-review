@@ -147,7 +147,8 @@ async def password_login(request: Request, body: PasswordLogin, response: Respon
         raise HTTPException(
             status.HTTP_403_FORBIDDEN, "Local logins are disabled: use single sign-on"
         )
-    if await run_in_threadpool(throttle.blocked, username, address):
+    attempt = await run_in_threadpool(throttle.reserve, username, address)
+    if attempt is None:
         logger.warning(
             "Web login of %s from %s refused: too many failures", _log_name(username), address
         )
@@ -156,12 +157,15 @@ async def password_login(request: Request, body: PasswordLogin, response: Respon
             "Too many failed logins: try again later",
             headers={"Retry-After": str(int(throttle.window))},
         )
-    user = await run_in_threadpool(web_users.authenticate, username, body.password, address)
+    try:
+        user = await run_in_threadpool(web_users.authenticate, username, body.password, address)
+    except Exception:
+        await run_in_threadpool(throttle.release, attempt)
+        raise
     if user is None:
-        await run_in_threadpool(throttle.failed, username, address)
         logger.warning("Failed web login of %s from %s", _log_name(username), address)
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Invalid username or password")
-    await run_in_threadpool(throttle.succeeded, username, address)
+    await run_in_threadpool(throttle.succeeded, attempt)
     result = await open_session(request, user["id"], response)
     logger.info("Web login of %s from %s", result.username, address)
     return result

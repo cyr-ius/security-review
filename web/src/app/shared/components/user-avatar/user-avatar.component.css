@@ -1,0 +1,18 @@
+:host {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 2rem;
+  height: 2rem;
+  border-radius: 50%;
+  color: var(--bs-white);
+  font-size: 0.75rem;
+  font-weight: 700;
+  background: var(--app-brand-avatar);
+}
+
+:host(.small-avatar) {
+  width: 1.5rem;
+  height: 1.5rem;
+  font-size: 0.6rem;
+}
