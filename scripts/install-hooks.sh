@@ -4,7 +4,9 @@
 # - pre-push: scripts/secreview-gate.sh, run by Git itself (see the reason in that script).
 set -euo pipefail
 
-cd "$(git rev-parse --show-toplevel)"
+# The hooks are shared by the linked worktrees: install them from the main working tree, else prek
+# registers them for the current worktree only
+cd "$(git rev-parse --git-common-dir)/.."
 if git config --get core.hooksPath >/dev/null; then
   echo "install-hooks: core.hooksPath is set, Git would ignore the hooks of this clone." >&2
   exit 1
@@ -14,8 +16,8 @@ prek install --overwrite
 # Older clones: prek ran the gate too
 prek uninstall --hook-type pre-push
 
-# Shared by the linked worktrees; each one runs its own version of the script
-hook="$(git rev-parse --git-common-dir)/hooks/pre-push"
+# Each worktree runs its own version of the script
+hook=".git/hooks/pre-push"
 marker="# Installed by scripts/install-hooks.sh"
 if [[ -e "$hook" ]] && ! grep -qF "$marker" "$hook"; then
   echo "install-hooks: $hook exists and is not ours: remove it first." >&2
