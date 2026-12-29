@@ -156,7 +156,9 @@ reads the open findings **of the current branch** and publishes diagnostics
   without that option, the branch of that list (at most 20, the latest reported first) whose commit
   lacks the fewest commits of `HEAD` (`git rev-list --left-right --count <commit>...HEAD`), then
   the closest, then the latest reported. A branch without a local ref nor `origin/<branch>` is
-  ignored: deleted after its merge, its reports would make it the closest one. The commit is the one of its latest report when the clone
+  ignored: deleted after its merge, its reports would make it the closest one. A branch whose
+  `first_report_at` is later than that of the current branch was created from it and is ignored too,
+  except the default branch (`origin/HEAD`). The commit is the one of its latest report when the clone
   has it, else `origin/<branch>` or the local branch. The result is kept until `HEAD`, the list
   or the existing branches change. With the `ci` token (no list), the first `fallbackBranch` candidate with reports of its
   own, else the default branch of the repository when it has some;

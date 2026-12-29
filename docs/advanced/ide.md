@@ -76,7 +76,10 @@ It also picks up what sends no event, such as an acceptance that expires.
   then the closest one. A branch deleted from the clone (neither local nor `origin/<branch>`), for
   example after its merge, is ignored; run `git fetch --prune` to forget those deleted on the
   remote. Git compares the commit of that report when the clone has it, else the
-  tip of `origin/<branch>`; a shallow clone may find none: set `fallbackBranch` then. With a
+  tip of `origin/<branch>`; a shallow clone may find none: set `fallbackBranch` then. A branch whose
+  first report is later than the first one of the current branch was created from it, not the
+  reverse: it is ignored too, except the default branch of the repository. On `dev`, a merged
+  `feat/x` that still exists is thus not a base. With a
   `ci` token, the default branch of the repository (`origin/HEAD`) when it has reports.
 - An inherited finding found by a scan (`scan-codebase`, `scan-deps`) whose file a later scan of the
   current branch covered without finding it again is **probably fixed** on the branch: it is

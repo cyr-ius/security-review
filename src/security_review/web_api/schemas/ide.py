@@ -71,12 +71,13 @@ class IdeScanRequest(BaseModel):
 
 class IdeBranch(BaseModel):
     """A branch of the reports of a project: the date and commit of its latest report (the
-    latest one with a commit), for an editor to find in its git history the branch it was
-    created from."""
+    latest one with a commit) and the date of its first one, for an editor to find in its git
+    history the branch it was created from."""
 
     branch: str
     commit_sha: str | None
     last_report_at: datetime
+    first_report_at: datetime
 
 
 class IdeBranches(BaseModel):

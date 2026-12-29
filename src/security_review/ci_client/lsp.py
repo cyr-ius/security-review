@@ -20,6 +20,7 @@ import sys
 import threading
 import time
 from collections.abc import Callable, Iterator
+from datetime import UTC, datetime
 from functools import partial
 from pathlib import Path
 from typing import IO, Any
@@ -232,6 +233,16 @@ def read_message(stream: IO[bytes]) -> dict | None:
     if not isinstance(message, dict):
         raise ValueError("Message is not a JSON object")
     return message
+
+
+def _report_date(value: Any) -> datetime | None:
+    """Date of a report given by the Controller server (UTC without an offset), None when absent
+    or invalid."""
+    try:
+        date = datetime.fromisoformat(value)
+    except TypeError, ValueError:
+        return None
+    return date if date.tzinfo else date.replace(tzinfo=UTC)
 
 
 def _u16(text: str) -> int:
@@ -1115,12 +1126,13 @@ class LspServer:
 
         The first ``fallbackBranch`` candidate with reports of its own wins. Without one, the
         branch of the reports the current branch was created from, found in the git history
-        among the branches of ``ide/branches``; with the ``ci`` token (or a Controller server
-        without that route), the default branch of the repository when it has reports.
+        among the branches of ``ide/branches`` (see _possible_bases); with the ``ci`` token
+        (or a Controller server without that route), the default branch of the repository when
+        it has reports.
         """
         self._probed = {}
         known = self._known_branches(project) if ide else None
-        names = {name for name, _commit in known} if known is not None else None
+        names = {name for name, _commit, _first in known} if known is not None else None
         for candidate in self._fallback_candidates(branch):
             if names is not None:
                 if candidate in names:
@@ -1128,13 +1140,29 @@ class LspServer:
             elif self._probe(project, candidate, ide):
                 return candidate, "setting"
         if known is not None:
-            others = [(name, commit) for name, commit in known if name != branch]
-            nearest = self._nearest_branch(others)
+            nearest = self._nearest_branch(self._possible_bases(known, branch))
             return (nearest, "auto") if nearest else (None, None)
         default = self._default_branch()
         if default and default != branch and self._probe(project, default, ide):
             return default, "auto"
         return None, None
+
+    def _possible_bases(
+        self, known: list[tuple[str, str | None, datetime | None]], branch: str | None
+    ) -> list[tuple[str, str | None]]:
+        """Branches of the reports the current branch may have been created from.
+
+        A branch first reported after the current one is a branch created from it (a feature
+        branch merged into ``dev`` but not deleted), never its base: the git history alone
+        cannot tell them apart. The default branch is kept whatever its first report."""
+        started = next((first for name, _commit, first in known if name == branch), None)
+        default = self._default_branch() if started else None
+        return [
+            (name, commit)
+            for name, commit, first in known
+            if name != branch
+            and (started is None or first is None or first <= started or name == default)
+        ]
 
     def _probe(self, project: str, candidate: str, ide: bool) -> bool:
         """Whether a branch has findings of reports of its own; its findings are kept for the
@@ -1148,9 +1176,10 @@ class LspServer:
         log = self._probed.pop(branch, None) if branch else None
         return log if log is not None else self._findings(project, branch, ide)
 
-    def _known_branches(self, project: str) -> list[tuple[str, str | None]] | None:
-        """Branches of the reports of the project and the commit of their latest report, the
-        latest first; None when the Controller server cannot list them (an older one)."""
+    def _known_branches(self, project: str) -> list[tuple[str, str | None, datetime | None]] | None:
+        """Branches of the reports of the project, the commit of their latest report and the date
+        of their first one (None from an older Controller server), the latest reported first;
+        None when the Controller server cannot list them (an older one)."""
         try:
             answer = self._api_json("ide/branches", {"project": project})
         except RequestError as exc:
@@ -1164,7 +1193,8 @@ class LspServer:
             name = item.get("branch") if isinstance(item, dict) else None
             if isinstance(name, str) and name:
                 commit = item.get("commit_sha")
-                known.append((name, commit if isinstance(commit, str) and commit else None))
+                commit = commit if isinstance(commit, str) and commit else None
+                known.append((name, commit, _report_date(item.get("first_report_at"))))
         return known
 
     def _view_findings(self, project: str, branch: str | None, base: str | None, ide: bool) -> dict:
