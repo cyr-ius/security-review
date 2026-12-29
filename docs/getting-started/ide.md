@@ -76,7 +76,9 @@ The token is never a setting: it stays in the vault of the editor.
 In VS Code, `controllerUrl`, `mcpUrl` and `serverPath` are *machine* settings: set them in
 the **user** settings (or the **Remote** settings of a remote window). A value in the
 `settings.json` of a workspace is ignored, so an opened repository can neither start another
-program nor send your token to another server. The other settings can be set per workspace.
+program nor send your token to another server. The other settings can be set per workspace;
+`project`, `scanOnSave`, `minSeverity` and `fallbackBranch` can also be set per folder (see
+[Several folders in a window](#several-folders-in-a-window)).
 
 ### Example (VS Code)
 
@@ -105,6 +107,23 @@ and, if needed, in the `settings.json` of the workspace:
 - **MCP server URL** (`securityReview.mcpUrl`) declares the MCP server to VS Code: leave it empty
   when your `.vscode/mcp.json` already declares it (see [Connecting the host](host.md)), to avoid
   a duplicate.
+
+### Several folders in a window
+
+In a VS Code window with several folders (multi-root workspace), each folder has its own project,
+branch and findings, with one sign-in for all of them:
+
+- the status bar shows the folder of the active file (`secreview [web]: 3`);
+- the **Security Review** view groups the findings by folder;
+- a review is about one folder: the one of the active file, else the one you pick. **Report of the
+  findings** always asks for the folder.
+
+Set `securityReview.project` in the settings of the **folder** (its `.vscode/settings.json`), not
+in those of the workspace, which would give the same project to every folder.
+
+Each folder starts its own language server. A folder inside another one shares its server, unless it
+is a git repository itself. Open the root of a repository rather than several of its subfolders: the
+paths of the findings are relative to that root.
 
 ## Reviews on demand
 

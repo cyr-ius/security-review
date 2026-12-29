@@ -79,7 +79,9 @@ Dans VS Code, `controllerUrl`, `mcpUrl` et `serverPath` sont des réglages *mach
 renseignez-les dans les réglages **utilisateur** (ou les réglages **Remote** d'une fenêtre
 distante). Une valeur dans le `settings.json` d'un espace de travail est ignorée : un dépôt ouvert
 ne peut ni lancer un autre programme ni envoyer votre jeton à un autre serveur. Les autres
-réglages peuvent être définis par espace de travail.
+réglages peuvent être définis par espace de travail ; `project`, `scanOnSave`, `minSeverity` et
+`fallbackBranch` peuvent aussi l'être par dossier (voir
+[Plusieurs dossiers dans une fenêtre](#plusieurs-dossiers-dans-une-fenetre)).
 
 ### Exemple (VS Code)
 
@@ -108,6 +110,23 @@ et, si besoin, dans le `settings.json` de l'espace de travail :
 - **MCP server URL** (`securityReview.mcpUrl`) déclare le serveur MCP à VS Code : laissez-le vide
   si votre `.vscode/mcp.json` le déclare déjà (voir [Connexion de l'hôte](host.md)), pour éviter un
   doublon.
+
+### Plusieurs dossiers dans une fenêtre
+
+Dans une fenêtre VS Code à plusieurs dossiers (espace de travail multi-racine), chaque dossier a son
+projet, sa branche et ses findings, avec une seule connexion pour tous :
+
+- la barre d'état montre le dossier du fichier actif (`secreview [web]: 3`) ;
+- la vue **Security Review** regroupe les findings par dossier ;
+- une revue porte sur un seul dossier : celui du fichier actif, sinon celui que vous choisissez.
+  **Report of the findings** demande toujours le dossier.
+
+Renseignez `securityReview.project` dans les réglages du **dossier** (son `.vscode/settings.json`),
+pas dans ceux de l'espace de travail, qui donneraient le même projet à tous les dossiers.
+
+Chaque dossier lance son propre serveur de langage. Un dossier placé dans un autre partage son
+serveur, sauf s'il est lui-même un dépôt git. Ouvrez la racine d'un dépôt plutôt que plusieurs de ses
+sous-dossiers : les chemins des findings sont relatifs à cette racine.
 
 ## Revues à la demande
 

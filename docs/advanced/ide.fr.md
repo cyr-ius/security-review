@@ -21,6 +21,10 @@ Le jeton n'est jamais une option ni un argument. L'éditeur donne les autres ré
 et `readSecret: true` quand il répond à `secreview/readSecret`.
 La réponse porte `serverInfo` avec la version du client.
 
+Un serveur gère **un seul dossier** : le premier de `workspaceFolders`, sinon `rootUri`. Pour une
+fenêtre à plusieurs dossiers, l'éditeur lance un serveur par dossier, comme le fait l'extension
+VS Code.
+
 ## Ce qu'il offre
 
 - `textDocument/publishDiagnostics` : les findings ouverts de la branche courante, de sa branche de

@@ -21,6 +21,9 @@ The token is never an option or an argument. The editor gives the other settings
 and `readSecret: true` when it answers `secreview/readSecret`.
 The answer carries `serverInfo` with the version of the client.
 
+A server handles **one folder**: the first of `workspaceFolders`, else `rootUri`. For a window with
+several folders, the editor starts one server per folder, as the VS Code extension does.
+
 ## What it offers
 
 - `textDocument/publishDiagnostics`: the open findings of the current branch, of its base branch and of the reports without a branch (source `secreview`; each message ends with `Report of branch <name>`, followed by `(inherited)` for another branch, or `Report without branch`),
