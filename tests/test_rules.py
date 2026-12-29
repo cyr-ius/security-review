@@ -4,7 +4,7 @@ import pytest
 
 from security_review import prompts
 from security_review.reports.frameworks import OWASP_TOP_10, matching_requirements
-from security_review.rules import registry, rule_store
+from security_review.rules import registry, rule_store, scanner
 from security_review.rules.rules_loader import default_content, parse_pack
 
 VALID_PACK = """
@@ -1225,6 +1225,12 @@ def test_suppression_without_ids_hides_every_rule_on_the_line():
     matches, suppressed = registry.scan(code, "python")
     assert matches == []
     assert {"PY-001", "PY-004"} <= ids(suppressed)
+
+
+@pytest.mark.parametrize("end", ["", " */", " -->", " --!>"])
+def test_marker_reason_leaves_out_the_rule_ids_and_the_end_of_the_comment(end):
+    line = f"x  secreview:ignore PY-004, GEN-001 (fixed command, no input){end}"
+    assert scanner.marker_reason(line) == "fixed command, no input"
 
 
 def test_suppressing_another_rule_does_not_hide_the_match():

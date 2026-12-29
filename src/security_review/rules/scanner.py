@@ -88,7 +88,7 @@ _SUPPRESS_RE = re.compile(r"secreview:ignore(?P<rest>[^\n]*)", re.IGNORECASE)
 _RULE_ID_RE = re.compile(r"\b[A-Z][A-Z0-9]*(?:-[A-Z0-9]+)+\b")
 # Rule id written first after the marker, and end of a block comment written after the reason
 _MARKER_ID_RE = re.compile(r"[\s,:]*(?:OPENGREP:[\w.-]+|[A-Z][A-Z0-9]*(?:-[A-Z0-9]+)+\b)")
-_COMMENT_END_RE = re.compile(r"(?:\*/|-->|#\}|%>)\s*$")
+_COMMENT_END_RE = re.compile(r"(?:\*/|--!?>|#\}|%>)\s*$")
 
 
 def normalize_language(language: str) -> str:
