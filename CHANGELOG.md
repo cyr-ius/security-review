@@ -1,5 +1,18 @@
 # Changelog
 
+## [15.14.0](https://github.com/sec-review/security-review/compare/v15.13.0...v15.14.0) (2026-12-30)
+
+
+### Features
+
+* describe an application and show what to do on the page of its project ([83a0eb9](https://github.com/sec-review/security-review/commit/83a0eb9658e04a91ef8bf5084dd9c3aa8d5bc15e))
+* describe an application and show what to do on the page of its project ([aa50461](https://github.com/sec-review/security-review/commit/aa50461a4259f10ec4794096e65c631fb3e2fc86))
+
+
+### Documentation
+
+* tell which VS Code settings apply in a remote window ([3ce974f](https://github.com/sec-review/security-review/commit/3ce974fa86f49094e1c9dfb80af4fc3a4913de37))
+
 ## [15.13.0](https://github.com/sec-review/security-review/compare/v15.12.0...v15.13.0) (2026-12-29)
 
 
