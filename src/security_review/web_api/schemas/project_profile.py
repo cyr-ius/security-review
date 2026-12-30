@@ -11,7 +11,7 @@ from ...reports.waf import Measure
 class ProfileValue(BaseModel):
     """One known field of the identity card of a project."""
 
-    # One value for the reference and the exposure, a list for the other fields
+    # One value for the reference, the description and the exposure, a list for the other fields
     value: str | list[str]
     # Confirmed by a person, else reported by the MCP agent
     source: Literal["person", "agent"]
@@ -27,6 +27,8 @@ class ProjectProfile(BaseModel):
     project: str
     fields: dict[ProfileField, ProfileValue]
     internet_exposed: bool
+    # Some values come from the agent alone
+    to_confirm: bool
     # Fields the agent is asked to report at its next review
     missing: list[ProfileField]
     reported_at: str | None

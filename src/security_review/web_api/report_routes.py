@@ -119,19 +119,20 @@ async def project_trend(project: str, days: int, granularity: Granularity) -> di
 
 def _known_projects() -> list[dict]:
     """Projects with reports, then the known projects without any report, with whether their
-    autojoin is blocked, whether a codebase review is due and whether they are exposed on
-    the Internet."""
+    autojoin is blocked, whether a codebase review is due, whether they are exposed on
+    the Internet and whether their identity card waits for a confirmation."""
     with session_scope() as session:
         known = project_store.known_projects(session)
         blocked = access_control.autojoin_blocked_projects(session)
         due = codebase_review.due_projects(session)
-        exposed = project_profile.internet_exposed_projects(session)
+        cards = project_profile.known_states(session)
     return [
         item
         | {
             "autojoin_blocked": item["project"] in blocked,
             "codebase_review_due": item["project"] in due,
-            "internet_exposed": item["project"] in exposed,
+            "internet_exposed": cards.get(item["project"], {}).get("internet_exposed", False),
+            "profile_to_confirm": cards.get(item["project"], {}).get("to_confirm", False),
         }
         for item in services.list_projects(known)
     ]

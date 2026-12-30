@@ -457,28 +457,28 @@ function applicationTable(profile: ProjectProfile, options: ReportOptions, t: Re
   return table(
     [130, '*', 130],
     [t('auditReport.colInformation'), t('auditReport.colValue'), t('auditReport.colOrigin')],
-    // Many companies have no software inventory: no line without a reference
-    PROFILE_FIELDS.filter((field) => field !== 'reference' || profile.fields[field]).map(
-      (field) => {
-        const known = profile.fields[field];
-        if (!known || known.value === 'unknown') {
-          return [t(FIELD_LABELS[field]), { text: t('profile.unknown'), color: MUTED }, '–'];
-        }
-        const values = [known.value].flat().map((value) => profileValue(field, value, t));
-        return [
-          t(FIELD_LABELS[field]),
-          field === 'urls' && !options.urls
-            ? { text: t('auditReport.urlsLeftOut'), color: MUTED }
-            : values.join(field === 'urls' ? '\n' : ', '),
-          t(known.source === 'person' ? 'auditReport.byPerson' : 'auditReport.byAgent'),
-        ];
-      },
-    ),
+    // No line without a reference (many companies have no software inventory) nor a description
+    PROFILE_FIELDS.filter(
+      (field) => (field !== 'reference' && field !== 'description') || profile.fields[field],
+    ).map((field) => {
+      const known = profile.fields[field];
+      if (!known || known.value === 'unknown') {
+        return [t(FIELD_LABELS[field]), { text: t('profile.unknown'), color: MUTED }, '–'];
+      }
+      const values = [known.value].flat().map((value) => profileValue(field, value, t));
+      return [
+        t(FIELD_LABELS[field]),
+        field === 'urls' && !options.urls
+          ? { text: t('auditReport.urlsLeftOut'), color: MUTED }
+          : values.join(field === 'urls' ? '\n' : ', '),
+        t(known.source === 'person' ? 'auditReport.byPerson' : 'auditReport.byAgent'),
+      ];
+    }),
   );
 }
 
 function profileValue(field: ProfileField, value: string, t: ReportText): string {
-  if (field === 'reference' || field === 'urls') {
+  if (field === 'reference' || field === 'description' || field === 'urls') {
     return printable(value);
   }
   const labels = field === 'exposure' ? EXPOSURE_LABELS : CHOICE_LABELS[field];

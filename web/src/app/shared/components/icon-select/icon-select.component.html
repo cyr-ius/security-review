@@ -1,0 +1,45 @@
+<!-- A press keeps the focus where it is: Safari does not give it to a button, which would close the
+list before the click -->
+<div class="dropdown" (mousedown)="$event.preventDefault()">
+  <button
+    #button
+    type="button"
+    class="form-select form-select-sm text-start text-truncate"
+    aria-haspopup="listbox"
+    [id]="buttonId()"
+    [disabled]="disabled()"
+    [attr.aria-labelledby]="labelledBy() + ' ' + buttonId()"
+    [attr.aria-expanded]="open()"
+    [attr.aria-controls]="open() ? buttonId() + '-list' : null"
+    (click)="toggle()"
+    (keydown)="onButtonKey($event)"
+  >
+    @if (current(); as option) {
+      <i [class]="'bi me-1 ' + option.icon" aria-hidden="true"></i>
+      {{ option.label }}
+    }
+  </button>
+  @if (open()) {
+    <div
+      class="dropdown-menu show"
+      role="listbox"
+      [id]="buttonId() + '-list'"
+      [attr.aria-labelledby]="labelledBy()"
+      (keydown)="onListKey($event)"
+    >
+      @for (option of options(); track option.value) {
+        <button
+          type="button"
+          class="dropdown-item small"
+          role="option"
+          tabindex="-1"
+          [class.active]="option.value === value()"
+          [attr.aria-selected]="option.value === value()"
+          (click)="choose(option.value)"
+        >
+          <i [class]="'bi me-2 ' + option.icon" aria-hidden="true"></i>{{ option.label }}
+        </button>
+      }
+    </div>
+  }
+</div>

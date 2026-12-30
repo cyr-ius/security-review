@@ -203,12 +203,13 @@ curl -X PUT -H "Authorization: Bearer $SESSION" -H "Content-Type: application/js
 
 `GET /api/v1/projects/{project}/profile` gives the [identity card](../usage/projects.md#identity-card) of a project
 the caller reads: `fields` (for each known field, `value`, `source` (`person` or `agent`), `evidence` and
-`reported_value` when the agent reports another value), `internet_exposed`, `missing` (what the agent is asked
-to report), `reported_at` and `confirmed_at`. `PUT` on the same route confirms the whole card; a
+`reported_value` when the agent reports another value), `internet_exposed`,
+`to_confirm` (some values come from the agent alone), `missing` (what the agent is asked to report), `reported_at` and `confirmed_at`. `PUT` on the same route confirms the whole card; a
 field left out or `null` is no longer confirmed. It needs `findings.triage` on the project and a session of the
 web interface (a Bearer token gets `403`); a project outside the scope of the caller gives `404`, an invalid
 value `422`. The values are `reference` (internal reference, given by a person only: at most 64 letters,
-digits and `. _ / : # -`, without spaces), `kinds` (`api`, `web_app`, `library`, `cli`, `worker`, `mobile`,
+digits and `. _ / : # -`, without spaces), `description` (500 characters at most, stored as one
+paragraph, secrets masked), `kinds` (`api`, `web_app`, `library`, `cli`, `worker`, `mobile`,
 `infrastructure`), `exposure` (`internet`, `partner`, `internal`, `not_deployed`), `urls` (at most 20,
 without credentials, query nor fragment), `authentication` (`none`, `session`, `oidc`, `api_key`, `mtls`),
 `sensitive_data` (`none`, `personal`, `payment`, `health`) and `protections` (`none`, `waf`, `cdn`,
@@ -221,7 +222,8 @@ curl -X PUT -H "Authorization: Bearer $SESSION" -H "Content-Type: application/js
 ```
 
 `GET /api/v1/projects/{project}/waf` gives its [WAF recommendations](../usage/projects.md#waf-recommendations), and
-`GET /api/v1/projects` shows `"internet_exposed": true` for an exposed project.
+`GET /api/v1/projects` shows `"internet_exposed": true` for an exposed project and
+`"profile_to_confirm": true` while its card has values to confirm.
 
 ### Security frameworks of a project
 

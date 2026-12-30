@@ -230,7 +230,7 @@
 - **Carte d'identité d'un projet** : ce qu'un agent signale ne réduit jamais une exposition et ne remplace jamais ce
   qu'une personne a confirmé (session de l'interface web avec `findings.triage`, jamais un jeton Bearer). Les
   URL ne sont ni contactées ni résolues ; les identifiants, les paramètres et le texte libre y sont refusés, car
-  elles parviennent à d'autres agents. Une recommandation WAF ne change jamais un statut, une sévérité ni le gate.
+  elles parviennent à d'autres agents. La description, texte libre, n'est jamais donnée à un agent. Une recommandation WAF ne change jamais un statut, une sévérité ni le gate.
 - **Les agents n'installent jamais une règle de scan** : `propose_opengrep_rule` enregistre
   seulement une proposition (une règle, préfixe réservé `secreview.` refusé, ni secret ni
   caractère invisible, motif masqué, propositions en attente bornées par

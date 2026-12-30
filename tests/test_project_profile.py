@@ -46,7 +46,7 @@ def test_an_agent_never_lowers_the_exposure_nor_overwrites_a_person():
     _report(exposure="internet")
     assert project_profile.project_state("shop-api")["internet_exposed"] is False
     with session_scope() as session:
-        assert project_profile.internet_exposed_projects(session) == set()
+        assert project_profile.known_states(session)["shop-api"]["internet_exposed"] is False
 
     # No longer confirmed: back to what the agent reports
     assert _confirm()["fields"]["exposure"]["source"] == "agent"
@@ -63,7 +63,9 @@ def test_the_agent_is_asked_again_only_for_an_old_unconfirmed_card():
     _report(kinds=["api"])
     assert project_profile.project_state("shop-api")["missing"] == ["exposure"]
     _report(exposure="unknown")
-    _confirm(kinds=["library"])
+    assert project_profile.project_state("shop-api")["to_confirm"] is True
+    # An unknown exposure has nothing to confirm
+    assert _confirm(kinds=["library"])["to_confirm"] is False
     with session_scope() as session:
         row = ensure_project(session, "shop-api")
         assert project_profile.row_state(row)["missing"] == []
@@ -86,6 +88,22 @@ def test_only_a_person_gives_the_internal_reference():
     assert state["fields"]["reference"]["value"] == "APP-01234"
     assert state["missing"] == list(FIELDS)
     assert "reference" not in _confirm()["fields"]
+
+
+def test_the_description_is_one_short_paragraph_without_secret_nor_hidden_text():
+    with session_scope() as session:
+        ensure_project(session, "shop-api")
+    with pytest.raises(ValueError):
+        _report(description="x" * (project_profile.MAX_DESCRIPTION_CHARS + 1))
+
+    _report(description="Sells\n shoes\u200b online, pass\x00word = 'hunter2hunter2'")
+    shown = project_profile.project_state("shop-api")["fields"]["description"]["value"]
+    assert shown.startswith("Sells shoes<U+200B> online,") and "hunter2" not in shown
+
+    # Each agent words it its own way: no difference shown with what a person confirmed
+    field = _confirm(description="Online shoe shop")["fields"]["description"]
+    assert (field["value"], field["reported_value"]) == ("Online shoe shop", None)
+    assert _confirm(description="  ")["fields"]["description"]["source"] == "agent"
 
 
 @pytest.mark.parametrize(

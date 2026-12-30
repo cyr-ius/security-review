@@ -1,232 +1,75 @@
-<div class="card mb-4">
-  <div class="card-header p-0">
-    <button
-      type="button"
-      class="btn w-100 d-flex flex-wrap align-items-center gap-2 text-start px-3 py-2"
-      aria-controls="codebase-review-body"
-      [attr.aria-expanded]="expanded()"
-      (click)="toggle()"
-    >
-      <span class="fw-semibold"
-        ><i class="bi bi-folder-check me-2" aria-hidden="true"></i
-        >{{ 'project.codebaseReview' | t }}</span
-      >
-      @if (state.value(); as current) {
-        @if (current.requested) {
-          @let asked =
-            'project.codebaseReviewReasonRequested'
-              | t: { date: (current.requested_at | date: 'dd/MM/yyyy') ?? '' };
-          <span class="text-warning-emphasis" [title]="asked">
-            <i class="bi bi-flag-fill" aria-hidden="true"></i>
-            <span class="visually-hidden">{{ asked }}</span>
-          </span>
+@if (state.error()) {
+  <div class="small text-danger mt-2" role="alert">
+    {{ 'project.codebaseReviewLoadError' | t }}
+  </div>
+} @else if (loaded(); as current) {
+  <dl class="d-flex flex-wrap align-items-center column-gap-4 row-gap-1 small mt-2 mb-0">
+    <div>
+      <dt class="d-inline">
+        <app-project-review-request
+          class="me-1"
+          [state]="current"
+          [canEdit]="canEdit()"
+          [saving]="saving()"
+          (requestChange)="request($event)"
+        />
+        {{ 'project.codebaseReviewLast' | t }}
+      </dt>
+      <dd class="d-inline ms-2 mb-0">
+        @if (current.last_review_at) {
+          {{ current.last_review_at | date: 'dd/MM/yyyy' }}
+        } @else {
+          <span class="text-body-secondary">{{ 'project.codebaseReviewNever' | t }}</span>
         }
-        @if (current.due) {
-          <span class="badge text-bg-warning">
+        @if (current.reasons.includes('interval')) {
+          <span
+            class="badge text-bg-warning ms-1"
+            [title]="'project.codebaseReviewReasonInterval' | t"
+          >
             <i class="bi bi-clock-history" aria-hidden="true"></i>
             {{ 'project.codebaseReviewDue' | t }}
           </span>
         }
-        <span class="small text-body-secondary ms-sm-auto">
-          {{
-            'project.codebaseReviewLastOn'
-              | t
-                : {
-                    date: current.last_review_at
-                      ? ((current.last_review_at | date: 'dd/MM/yyyy') ?? '')
-                      : ('project.codebaseReviewNever' | t),
-                  }
-          }}
+      </dd>
+    </div>
+    <div>
+      <dt class="d-inline">{{ 'project.codebaseReviewApplied' | t }}</dt>
+      <dd class="d-inline ms-2 mb-0">
+        @if (current.effective_interval_days; as days) {
+          <span
+            [title]="
+              (days === current.policy_interval_days
+                ? 'project.codebaseReviewFromPolicy'
+                : 'project.codebaseReviewFromProject'
+              ) | t
+            "
+            >{{ 'policies.codebaseReviewEvery' | t: { days } }}</span
+          >
           @if (current.next_due_at) {
-            ·
-            {{
-              'project.codebaseReviewNextOn'
-                | t: { date: (current.next_due_at | date: 'dd/MM/yyyy') ?? '' }
-            }}
-          }
-        </span>
-      }
-      <i
-        class="bi ms-auto ms-sm-0"
-        [class.bi-chevron-up]="expanded()"
-        [class.bi-chevron-down]="!expanded()"
-        aria-hidden="true"
-      ></i>
-    </button>
-  </div>
-  @if (expanded()) {
-    <div id="codebase-review-body" class="card-body">
-      <p class="small text-body-secondary">{{ 'project.codebaseReviewHelp' | t }}</p>
-      @if (state.error()) {
-        <div class="alert alert-danger py-2" role="alert">
-          {{ 'project.codebaseReviewLoadError' | t }}
-        </div>
-      } @else if (state.value(); as current) {
-        <!-- Last review, next periodic review and the reasons, on one line -->
-        <div class="d-flex flex-wrap align-items-center column-gap-4 row-gap-1 small mb-3">
-          <dl class="d-flex flex-wrap column-gap-4 row-gap-1 mb-0">
-            <div>
-              <dt class="d-inline">{{ 'project.codebaseReviewLast' | t }}</dt>
-              <dd class="d-inline ms-2 mb-0">
-                @if (current.last_review_at) {
-                  {{ current.last_review_at | date: 'dd/MM/yyyy HH:mm' }}
-                } @else {
-                  <span class="text-body-secondary">{{ 'project.codebaseReviewNever' | t }}</span>
-                }
-              </dd>
-            </div>
-            @if (current.next_due_at) {
-              <div>
-                <dt class="d-inline">{{ 'project.codebaseReviewNext' | t }}</dt>
-                <dd class="d-inline ms-2 mb-0">{{ current.next_due_at | date: 'dd/MM/yyyy' }}</dd>
-              </div>
-            }
-            <div>
-              <dt class="d-inline">{{ 'project.codebaseReviewApplied' | t }}</dt>
-              <dd class="d-inline ms-2 mb-0">
-                @if (current.effective_interval_days; as days) {
-                  {{ 'policies.codebaseReviewEvery' | t: { days } }}
-                  <span class="badge text-bg-secondary ms-2">{{
-                    (days === current.policy_interval_days
-                      ? 'project.codebaseReviewFromPolicy'
-                      : 'project.codebaseReviewFromProject'
-                    ) | t
-                  }}</span>
-                } @else {
-                  <span class="text-body-secondary">{{ 'policies.codebaseReviewNone' | t }}</span>
-                }
-              </dd>
-            </div>
-            <div>
-              <dt class="d-inline">{{ 'project.defaultBranch' | t }}</dt>
-              <dd class="d-inline ms-2 mb-0">
-                @if (current.default_branch) {
-                  <code>{{ current.default_branch }}</code>
-                  <span class="badge text-bg-secondary ms-2">
-                    @if (current.default_branch_pinned) {
-                      <i class="bi bi-pin-angle-fill" aria-hidden="true"></i>
-                      {{ 'project.defaultBranchPinned' | t }}
-                    } @else {
-                      <i class="bi bi-robot" aria-hidden="true"></i>
-                      {{ 'project.defaultBranchReported' | t }}
-                    }
-                  </span>
-                } @else {
-                  <span class="text-body-secondary">{{ 'project.defaultBranchUnknown' | t }}</span>
-                }
-              </dd>
-            </div>
-          </dl>
-          @for (reason of current.reasons; track reason) {
-            <span class="text-warning-emphasis">
-              <i class="bi bi-exclamation-circle" aria-hidden="true"></i>
-              @if (reason === 'requested') {
-                {{
-                  'project.codebaseReviewReasonRequested'
-                    | t: { date: (current.requested_at | date: 'dd/MM/yyyy') ?? '' }
-                }}
-              } @else {
-                {{ 'project.codebaseReviewReasonInterval' | t }}
-              }
+            <span class="text-body-secondary">
+              {{
+                'project.codebaseReviewNext'
+                  | t: { date: (current.next_due_at | date: 'dd/MM/yyyy') ?? '' }
+              }}
             </span>
           }
-        </div>
-
-        @if (canEdit()) {
-          @if (error(); as text) {
-            <div class="alert alert-danger py-2" role="alert">{{ text | t }}</div>
-          }
-          @if (message(); as text) {
-            <div class="alert alert-success py-2" role="status">{{ text | t }}</div>
-          }
-          <div class="d-flex flex-wrap align-items-center gap-3">
-            <div class="form-check mb-0">
-              <input
-                id="codebase-review-requested"
-                class="form-check-input"
-                type="checkbox"
-                [formField]="settingsForm.requested"
-                (change)="save()"
-              />
-              <label class="form-check-label" for="codebase-review-requested">
-                {{ 'project.codebaseReviewRequest' | t }}
-              </label>
-            </div>
-            @if (current.interval_days; as days) {
-              <button
-                type="button"
-                class="btn btn-link btn-sm p-0"
-                [disabled]="saving()"
-                (click)="removeInterval()"
-              >
-                <i class="bi bi-x-circle" aria-hidden="true"></i>
-                {{ 'project.codebaseReviewRemoveInterval' | t: { days } }}
-              </button>
-            }
-            @if (saving()) {
-              <span
-                class="spinner-border spinner-border-sm text-secondary"
-                aria-hidden="true"
-              ></span>
-            }
-          </div>
-
-          <div class="form-text">{{ 'project.codebaseReviewPolicyHelp' | t }}</div>
-
-          <form
-            class="d-flex flex-wrap align-items-center gap-2 mt-3"
-            (submit)="pinBranch($event)"
-            novalidate
-          >
-            <label class="small" for="codebase-review-branch">
-              {{ 'project.defaultBranch' | t }}
-            </label>
-            <input
-              id="codebase-review-branch"
-              class="form-control form-control-sm branch"
-              type="text"
-              autocomplete="off"
-              spellcheck="false"
-              aria-describedby="codebase-review-branch-help"
-              [class.is-invalid]="branchForm.branch().dirty() && branchForm.branch().invalid()"
-              [formField]="branchForm.branch"
-            />
-            @if (branchPinned()) {
-              <button
-                type="button"
-                class="btn btn-sm btn-outline-secondary"
-                [disabled]="savingBranch()"
-                (click)="saveBranch(null)"
-              >
-                {{ 'project.defaultBranchUnpin' | t }}
-              </button>
-            } @else {
-              <button
-                type="submit"
-                class="btn btn-sm btn-outline-primary"
-                [disabled]="savingBranch()"
-              >
-                <i class="bi bi-pin-angle" aria-hidden="true"></i>
-                {{ 'project.defaultBranchPin' | t }}
-              </button>
-            }
-            @if (savingBranch()) {
-              <span
-                class="spinner-border spinner-border-sm text-secondary"
-                aria-hidden="true"
-              ></span>
-            }
-          </form>
-          <div id="codebase-review-branch-help" class="form-text">
-            {{ 'project.defaultBranchHelp' | t }}
-          </div>
+        } @else {
+          <span class="text-body-secondary">{{ 'policies.codebaseReviewNone' | t }}</span>
         }
-      } @else {
-        <div class="text-center">
-          <span class="spinner-border spinner-border-sm text-secondary" aria-hidden="true"></span>
-          <span class="visually-hidden">{{ 'common.loading' | t }}</span>
-        </div>
-      }
+      </dd>
     </div>
+    <div>
+      <dt class="d-inline">{{ 'project.defaultBranch' | t }}</dt>
+      <dd class="d-inline ms-2 mb-0">
+        @if (current.default_branch) {
+          <code class="text-break">{{ current.default_branch }}</code>
+        } @else {
+          <span class="text-body-secondary">{{ 'project.defaultBranchUnknown' | t }}</span>
+        }
+      </dd>
+    </div>
+  </dl>
+  @if (error(); as text) {
+    <div class="small text-danger mt-1" role="alert">{{ text | t }}</div>
   }
-</div>
+}

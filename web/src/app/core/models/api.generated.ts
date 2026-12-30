@@ -1657,6 +1657,8 @@ export interface ProcessingPublic {
 
 /** Identity card as a person confirms it, with what no code shows. */
 export interface ProfileConfirmation {
+  /** What the application does and for whom, in one or two plain sentences, in the report language: no secret, host name nor weakness */
+  description?: string | null;
   kinds?: Array<AppKind> | null;
   /** Widest exposure of the application, from its deployment files */
   exposure?: Exposure | null;
@@ -1850,9 +1852,10 @@ export interface ProjectPosture {
 /** Identity card of a project (GET and PUT /projects/{project}/profile). */
 export interface ProjectProfile {
   project: string;
-  fields: Partial<Record<"reference" | "kinds" | "exposure" | "urls" | "authentication" | "sensitive_data" | "protections", ProfileValue>>;
+  fields: Partial<Record<"reference" | "description" | "kinds" | "exposure" | "urls" | "authentication" | "sensitive_data" | "protections", ProfileValue>>;
   internet_exposed: boolean;
-  missing: Array<"reference" | "kinds" | "exposure" | "urls" | "authentication" | "sensitive_data" | "protections">;
+  to_confirm: boolean;
+  missing: Array<"reference" | "description" | "kinds" | "exposure" | "urls" | "authentication" | "sensitive_data" | "protections">;
   reported_at: string | null;
   confirmed_at: string | null;
 }
@@ -1884,6 +1887,7 @@ export interface ProjectSummary {
   autojoin_blocked: boolean;
   codebase_review_due: boolean;
   internet_exposed: boolean;
+  profile_to_confirm: boolean;
   gate_passed: boolean;
   gate_blocking_findings: number;
   gate_policy: string | null;

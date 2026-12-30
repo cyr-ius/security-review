@@ -31,7 +31,7 @@ from security_review.connectors import transport
 from security_review.deps import advisory_sync
 from security_review.http_server import Role
 from security_review.observability import audit
-from security_review.reports import policies, services
+from security_review.reports import policies, project_profile, services
 from security_review.rules import agent_guidance, opengrep_proposals, registry, rule_store
 from security_review.storage.database import session_scope
 from security_review.storage.models import (
@@ -1280,6 +1280,7 @@ def test_a_web_user_with_projects_create_creates_a_project(accounts, reports):
         "autojoin_blocked": False,
         "codebase_review_due": False,
         "internet_exposed": False,
+        "profile_to_confirm": False,
         "gate_passed": True,
         "gate_blocking_findings": 0,
         "gate_policy": None,
@@ -1957,6 +1958,10 @@ def test_a_triager_confirms_the_identity_card_of_a_project(secured, reports):
         "urls": ["shop.example.com"],
     }
 
+    project_profile.report_profile("shop-api", project_profile.ProfileReport(kinds=["api"]))
+    listed = secured.get("/api/v1/projects", headers=headers).json()
+    assert [item["profile_to_confirm"] for item in listed] == [True]
+
     response = secured.put(url, json=body, headers=headers)
 
     assert response.status_code == 200, response.text
@@ -1968,6 +1973,7 @@ def test_a_triager_confirms_the_identity_card_of_a_project(secured, reports):
     assert secured.get(url, headers=session_headers(secured, "rita")).json() == card
     listed = secured.get("/api/v1/projects", headers=headers).json()
     assert [item["internet_exposed"] for item in listed] == [True]
+    assert [item["profile_to_confirm"] for item in listed] == [False]
     waf = secured.get("/api/v1/projects/shop-api/waf", headers=headers)
     assert waf.json()["status"] == "recommended"
 

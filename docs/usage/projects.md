@@ -191,7 +191,7 @@ needed.
 
 ## Identity card
 
-The **Identity card** of a project says what its application is and how it is reached: kind (API, web
+The **Identity card** of a project says what its application is and how it is reached: description, kind (API, web
 application, library...), **exposure** (Internet, partners or VPN, internal network, not deployed),
 URLs or domain names, authentication, sensitive data and upstream protections (WAF, CDN, API gateway).
 
@@ -206,12 +206,33 @@ The **internal reference** is the identifier of the application in the software 
 (CMDB, application portfolio...), for example `APP-01234`. A person alone enters it: the agent neither
 reports it, is asked for it nor gets it. The PDF report shows it.
 
+The **description** says what the application does and for whom, in one paragraph of 500 characters at most. The
+agent suggests it, you correct and confirm it. As it is free text, no agent ever gets it: it cannot carry
+instructions from one agent to another. It is shown under the name of the project, at the top of the page, with a
+robot icon until somebody confirms it, and in the PDF report.
+
 With `findings.triage` on the project, from a session of the web interface only, unfold the card, correct what
-is wrong and select **Confirm the card**. A confirmed value wins: the agent never changes it, and the
+is wrong and select **Confirm the card**. The button shows once you change a field, or while values of
+the agent are to confirm. A confirmed value wins: the agent never changes it, and the
 card shows what the agent reports when it differs. A field left empty is not confirmed. When a
 repository holds several applications, give the widest exposure.
 
-A project **exposed on the Internet** has a badge, and a filter on the **Projects** page. The agent then also
+The card also holds the [default branch](#default-branch) of the project, saved on its own.
+
+While a value reported by the agent is not confirmed, the card shows **To confirm**, the
+field says so in yellow, and the **Projects**
+page shows a card icon next to the name of the project. For a person with `findings.triage`, the card is
+already unfolded on the page of the project when it has values to confirm or when the default branch is
+unknown.
+
+**None** says that somebody checked and there is none; it unticks the other values. With nothing ticked, the
+card shows **Not specified**: the field is not confirmed, and the agent is asked to report it.
+
+The header of the card shows the exposure with its icon, the same as in the list, then one icon for each kind of **sensitive data** (personal,
+payment, health), named by its tooltip.
+
+A project **exposed on the Internet** has a badge and a filter on the **Projects** page, and its exposure is
+highlighted in the header of the card. The agent then also
 walks through the [`internet-exposed` checklist](../review/checklists.md), and the card gives the
 WAF recommendations.
 
@@ -227,27 +248,33 @@ of it (WAF, origin that only accepts its traffic, rate limits, administration ro
 families of the [OWASP Core Rule Set](https://coreruleset.org/) that filter attacks on the **open
 findings** of the code, on the default branch. The agent gets the same with `get_waf_recommendations`.
 
+While **WAF** is not ticked in the upstream protections, the card strongly recommends to set one up. Once it
+is, the first measure becomes to check its settings.
+
 **A WAF fixes nothing**: it changes neither the status nor the severity of a finding, nor the gate. The
 card counts the open findings that no rule filters, such as a missing access control. The
 vulnerable dependencies are not counted: upgrade them.
 
 ## Full codebase review
 
-On the page of a project, the **Full codebase review** card shows the latest full review of the
-repository, the next one and the applied interval. **Ask for a one-off full review** asks the MCP
-agent to review the whole repository, not only a diff, for instance after an incident or a new rule.
+Under the name of a project, its page shows the **Latest full review** of the repository, the **Applied
+interval** with the date of the next review, and the [default branch](#default-branch). The **flag** in front
+of them asks the MCP agent to review the whole repository, not only a diff, for instance after an
+incident or a new rule. It is filled while the request is pending, with its date in the tooltip; click it
+again to cancel the request. The same button stands next to
+**Refresh**, at the top of the page.
 
 The periodic review is set by the
 [security policy](../review/policies.md#periodic-full-codebase-review) of the project;
 [override the policy](#security-policy) to change it for this project alone. An interval set on the
 project itself, by an earlier version or the [API](../advanced/access-control-api.md#full-codebase-review-of-a-project),
-still applies when it is shorter: the card shows it with its origin (**security policy** or
-**project**) and a button to remove it.
+still applies when it is shorter: the tooltip of the interval tells where it comes from, and the
+**Security policy** card has a button to remove it.
 
 With `findings.triage` on the project, from a session of the web interface only: an agent never
-asks it of itself nor withdraws it. The card is folded: its header shows the
-latest full review, the next periodic one and a flag while a request is pending; unfold it to see why
-a review is due and to ask for one. The **Projects** page shows a clock icon next to the project; its tooltip explains it.
+asks it of itself nor withdraws it. **Due** shows next to the latest review once the periodic one is
+late. A reader without this permission sees the flag only while a request is pending. The **Projects** page shows a clock icon
+next to the project; its tooltip explains it.
 
 At the start of its next review, `request_project` tells the agent (and so does `save_security_report`, for an agent that skipped `request_project`), which offers the developer
 the `codebase-review` prompt once its task is done, on the [default branch](#default-branch). Only a full review that went through the
@@ -265,10 +292,11 @@ nothing is recorded, and the first call after the approval records it. Once it i
 review whose code scan (`scan_codebase`, or `security-review-ci scan-codebase --branch`) is on that
 branch meets the request; until then, any branch counts.
 
-The **Full codebase review** card shows the branch and whether the agent reported it or a person
-pinned it. With `findings.triage` on the project, from a session of the web interface only, you can
+The [identity card](#identity-card) shows the branch and whether the agent reported it or a person
+pinned it; the top of the page recalls it. With `findings.triage` on the project, from a session of the web interface only, you can
 pin another branch, which the agent then never changes, or unpin it: the branch is kept until the
-agent reports another one. A pinned branch is read-only: unpin it first to pin another one.
+agent reports another one. The branch is saved on its own with **Pin**, not with **Confirm the card**. A
+pinned branch is read-only: unpin it first to pin another one.
 
 ## Points to watch
 

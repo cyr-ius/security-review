@@ -88,3 +88,13 @@
     min-width: 0;
   }
 }
+
+/* A long description wraps next to the buttons instead of pushing them below */
+.project-heading {
+  flex: 1 1 24rem;
+  min-width: 0;
+}
+
+.description {
+  max-width: 80ch;
+}

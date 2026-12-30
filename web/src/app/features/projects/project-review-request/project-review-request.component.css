@@ -1,0 +1,10 @@
+/* The flag is a quiet button: its background only shows under the pointer or the focus */
+.flag-button {
+  padding: 0 0.3rem;
+  border: 0;
+}
+
+.flag-button:hover,
+.flag-button:focus-visible {
+  background-color: var(--bs-secondary-bg);
+}
