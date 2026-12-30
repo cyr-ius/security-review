@@ -326,10 +326,13 @@ def test_about_update_reports_a_newer_release_through_the_proxy(secured, web_ses
     assert used == ["http://proxy.internal:3128"]  # the proxy set in the web interface
 
 
-def test_documentation_uses_the_web_interface_favicon():
-    # The MkDocs site (docs/assets/favicon.svg) must show the same icon as the web interface
-    docs_icon = Path(__file__).parents[1] / "docs" / "assets" / "favicon.svg"
-    assert docs_icon.read_bytes() == web_api.FAVICON
+def test_documentation_uses_the_default_identity():
+    # The MkDocs site shows the logo and the icon of the default identity of the web interface
+    root = Path(__file__).parents[1]
+    brand = root / "brands" / "cobalt" / "logo"
+    assets = root / "docs" / "assets"
+    assert (assets / "favicon.svg").read_bytes() == (brand / "favicon.svg").read_bytes()
+    assert (assets / "logo.svg").read_bytes() == (brand / "symbol-dark.svg").read_bytes()
 
 
 def test_projects(client, reports):
