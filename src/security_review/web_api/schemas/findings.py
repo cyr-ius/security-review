@@ -46,6 +46,8 @@ class ProjectSummary(BaseModel):
     codebase_review_due: bool = False
     # Exposed on the Internet, confirmed or reported by the agent (see reports.project_profile)
     internet_exposed: bool = False
+    # Its identity card holds values reported by the agent that nobody confirmed
+    profile_to_confirm: bool = False
     # Gate of the project without fail_on (see services.gate_states): its security policy and
     # the severity threshold it applies (gate_fail_on: the findings to fix of the policy, else
     # of the projects without a policy)

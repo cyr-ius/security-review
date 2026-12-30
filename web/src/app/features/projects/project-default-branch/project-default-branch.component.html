@@ -1,0 +1,63 @@
+<div class="row g-2" role="group" aria-labelledby="default-branch-label">
+  <div class="col-md-3 fw-semibold small" id="default-branch-label">
+    {{ 'project.defaultBranch' | t }}
+  </div>
+  <div class="col-md-9">
+    @if (canEdit()) {
+      <form class="d-flex flex-wrap align-items-center gap-2" (submit)="pin($event)" novalidate>
+        <input
+          class="form-control form-control-sm branch mw-100"
+          type="text"
+          autocomplete="off"
+          spellcheck="false"
+          aria-labelledby="default-branch-label"
+          aria-describedby="default-branch-help"
+          [placeholder]="'project.defaultBranchUnknown' | t"
+          [class.is-invalid]="branchForm.branch().dirty() && branchForm.branch().invalid()"
+          [formField]="branchForm.branch"
+        />
+        @if (pinned()) {
+          <button
+            type="button"
+            class="btn btn-sm btn-outline-secondary"
+            [disabled]="saving()"
+            (click)="save(null)"
+          >
+            {{ 'project.defaultBranchUnpin' | t }}
+          </button>
+        } @else {
+          <button type="submit" class="btn btn-sm btn-outline-primary" [disabled]="saving()">
+            <i class="bi bi-pin-angle" aria-hidden="true"></i>
+            {{ 'project.defaultBranchPin' | t }}
+          </button>
+        }
+        @if (saving()) {
+          <span class="spinner-border spinner-border-sm text-secondary" aria-hidden="true"></span>
+        }
+      </form>
+      <div id="default-branch-help" class="form-text">{{ 'project.defaultBranchHelp' | t }}</div>
+    } @else if (state().default_branch; as name) {
+      <code>{{ name }}</code>
+    }
+    <div class="small text-body-secondary">
+      @if (!state().default_branch) {
+        <!-- The placeholder of the field says it to those who edit it -->
+        @if (!canEdit()) {
+          {{ 'project.defaultBranchUnknown' | t }}
+        }
+      } @else if (pinned()) {
+        <i class="bi bi-pin-angle-fill" aria-hidden="true"></i>
+        {{ 'project.defaultBranchPinned' | t }}
+      } @else {
+        <i class="bi bi-robot" aria-hidden="true"></i>
+        {{ 'project.defaultBranchReported' | t }}
+      }
+    </div>
+    @if (error(); as text) {
+      <div class="alert alert-danger py-2 mt-2 mb-0" role="alert">{{ text | t }}</div>
+    }
+    @if (message(); as text) {
+      <div class="alert alert-success py-2 mt-2 mb-0" role="status">{{ text | t }}</div>
+    }
+  </div>
+</div>

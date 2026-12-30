@@ -195,7 +195,7 @@ gardent leur accès : retirez-les de ses [membres](#membres) si nécessaire.
 
 ## Carte d'identité
 
-La **Carte d’identité** d'un projet dit ce qu'est son application et comment on y accède : type (API,
+La **Carte d’identité** d'un projet dit ce qu'est son application et comment on y accède : description, type (API,
 application web, bibliothèque...), **exposition** (Internet, partenaires ou VPN, réseau interne, non déployé), URL
 ou noms de domaine, authentification, données sensibles et protections en amont (WAF, CDN, passerelle d'API).
 
@@ -210,12 +210,33 @@ La **référence interne** est l'identifiant de l'application dans le référent
 (CMDB, portefeuille applicatif...), par exemple `APP-01234`. Seule une personne la saisit : l'agent ne la
 signale pas, on ne la lui demande pas et il ne la reçoit pas. Le rapport PDF l'affiche.
 
+La **description** dit ce que fait l'application et pour qui, en un paragraphe de 500 caractères au plus. L'agent
+la propose, vous la corrigez et la confirmez. Comme c'est du texte libre, aucun agent ne la reçoit : elle ne peut
+pas transmettre d'instructions d'un agent à un autre. Elle s'affiche sous le nom du projet, en haut de la page, avec
+une icône de robot tant que personne ne l'a confirmée, et dans le rapport PDF.
+
 Avec `findings.triage` sur le projet, depuis une session de l'interface web uniquement, dépliez la carte, corrigez
-ce qui est faux et choisissez **Confirmer la carte**. Une valeur confirmée l'emporte : l'agent ne la
+ce qui est faux et choisissez **Confirmer la carte**. Le bouton apparaît dès que vous modifiez un champ, ou
+tant que des valeurs de l'agent sont à confirmer. Une valeur confirmée l'emporte : l'agent ne la
 modifie jamais, et la carte affiche ce que l'agent signale quand il y a un écart. Un champ laissé vide
 n'est pas confirmé. Quand un dépôt contient plusieurs applications, donnez l'exposition la plus large.
 
-Un projet **exposé sur Internet** porte un badge, et la page **Projets** a un filtre. L'agent parcourt alors aussi
+La carte contient aussi la [branche par défaut](#branche-par-defaut) du projet, enregistrée à part.
+
+Tant qu'une valeur signalée par l'agent n'est pas confirmée, la carte affiche **À confirmer**, le
+champ l'indique en jaune, et la page
+**Projets** affiche une icône de carte à côté du nom du projet. Pour une personne avec `findings.triage`, la
+carte est déjà dépliée sur la page du projet quand elle a des valeurs à confirmer ou quand la branche par
+défaut est inconnue.
+
+**Aucune** indique qu'une personne a vérifié et qu'il n'y en a pas ; elle décoche les autres valeurs. Si rien
+n'est coché, la carte affiche **Non renseigné** : le champ n'est pas confirmé, et l'agent est invité à le signaler.
+
+L'en-tête de la carte affiche l'exposition avec son icône, la même que dans la liste, puis une icône par type de **données sensibles** (personnelles,
+paiement, santé), que son infobulle nomme.
+
+Un projet **exposé sur Internet** a un badge et un filtre sur la page **Projets**, et son exposition est mise en
+évidence dans l'en-tête de la carte. L'agent parcourt alors aussi
 la [checklist `internet-exposed`](../review/checklists.md), et la carte donne les recommandations WAF.
 
 - **Un agent ne réduit jamais l'exposition** qu'il a signalée : le code qu'il lit peut être hostile. Seule une
@@ -231,30 +252,33 @@ Pour une API ou une application web exposée sur Internet, la carte liste les me
 familles de règles de l'[OWASP Core Rule Set](https://coreruleset.org/) qui filtrent les attaques sur les
 **findings ouverts** du code, sur la branche par défaut. L'agent obtient la même chose avec `get_waf_recommendations`.
 
+Tant que **WAF** n'est pas coché dans les protections en amont, la carte recommande fortement d'en mettre un en
+œuvre. Une fois coché, la première mesure devient la vérification de son réglage.
+
 **Un WAF ne corrige rien** : il ne change ni le statut ni la sévérité d'un finding, ni le gate. La carte compte
 les findings ouverts qu'aucune règle ne filtre, comme un contrôle d'accès manquant. Les dépendances
 vulnérables ne sont pas comptées : mettez-les à jour.
 
 ## Revue complète du code
 
-Sur la page d'un projet, la carte **Revue complète du code** affiche la dernière revue complète du
-dépôt, la prochaine et l'intervalle appliqué. **Demander une revue complète exceptionnelle** demande
-à l'agent MCP une revue de tout le dépôt, pas seulement d'un diff, par exemple après un incident ou
-une nouvelle règle.
+Sous le nom d'un projet, sa page affiche la **Dernière revue complète** du dépôt, l'**Intervalle
+appliqué** avec la date de la prochaine revue, et la [branche par défaut](#branche-par-defaut).
+Le **drapeau** placé devant demande à l'agent MCP une revue de tout le dépôt, pas seulement d'un diff,
+par exemple après un incident ou une nouvelle règle. Il est plein tant que la demande est en attente,
+avec sa date dans l'infobulle ; cliquez de nouveau dessus pour annuler la demande.
+Le même bouton est placé à côté d'**Actualiser**, en haut de la page.
 
 La revue périodique se règle dans la
 [politique de sécurité](../review/policies.md#revue-complete-periodique) du projet ;
 [surchargez la politique](#politique-de-securite) pour la changer sur ce seul projet. Un intervalle
 réglé sur le projet lui-même, par une version antérieure ou par l'[API](../advanced/access-control-api.md#revue-complete-du-code-dun-projet),
-s'applique encore quand il est plus court : la carte l'affiche avec son origine (**politique de
-sécurité** ou **projet**) et un bouton pour le retirer.
+s'applique encore quand il est plus court : l'infobulle de l'intervalle indique son origine, et la carte
+**Politique de sécurité** a un bouton pour le retirer.
 
 Avec `findings.triage` sur le projet, depuis une session de l'interface web uniquement : un agent
-ne se la demande jamais lui-même et ne la retire pas. La carte est
-repliée : son bandeau affiche la dernière revue complète, la prochaine revue périodique et un drapeau
-tant qu'une demande est en attente ; dépliez-la pour voir pourquoi une revue est attendue et en
-demander une. La page **Projets** affiche une icône d'horloge à côté du projet ; son
-infobulle l'explique.
+ne se la demande jamais lui-même et ne la retire pas. **Attendue** s'affiche à côté de la dernière revue
+dès que la revue périodique est en retard. Un lecteur sans cette permission ne voit le drapeau que
+si une demande est en attente. La page **Projets** affiche une icône d'horloge à côté du projet ; son infobulle l'explique.
 
 Au début de sa revue suivante, `request_project` prévient l'agent (`save_security_report` aussi, pour un agent qui n'a pas appelé `request_project`), qui propose au développeur le
 prompt `codebase-review` une fois sa tâche terminée, sur la [branche par défaut](#branche-par-defaut). Seule une revue complète passée par le
@@ -273,11 +297,12 @@ fois connue, seule une revue dont le scan de code (`scan_codebase`, ou
 `security-review-ci scan-codebase --branch`) porte sur cette branche satisfait la demande ; d'ici
 là, toute branche compte.
 
-La carte **Revue complète du code** affiche la branche et indique si l'agent l'a signalée ou si une
-personne l'a fixée. Avec `findings.triage` sur le projet, depuis une session de l'interface web
+La [carte d'identité](#carte-didentite) affiche la branche et indique si l'agent l'a signalée ou si une
+personne l'a fixée ; le haut de la page la rappelle. Avec `findings.triage` sur le projet, depuis une session de l'interface web
 uniquement, vous pouvez fixer une autre branche, que l'agent ne modifie alors plus, ou la libérer :
-la branche est gardée jusqu'à ce que l'agent en signale une autre. Une branche fixée est en lecture
-seule : libérez-la d'abord pour en fixer une autre.
+la branche est gardée jusqu'à ce que l'agent en signale une autre. La branche s'enregistre
+à part avec **Fixer**, et non avec **Confirmer la carte**. Une branche fixée est en lecture seule :
+libérez-la d'abord pour en fixer une autre.
 
 ## Points d'attention
 

@@ -22,6 +22,7 @@ import { ProjectCodebaseReviewComponent } from '../project-codebase-review/proje
 import { ProjectGateComponent } from '../project-gate/project-gate.component';
 import { ProjectProfileComponent } from '../project-profile/project-profile.component';
 import { ProjectPolicyComponent } from '../project-policy/project-policy.component';
+import { ProjectReviewRequestComponent } from '../project-review-request/project-review-request.component';
 import { ProjectMembersComponent } from '../project-members/project-members.component';
 import { RefreshButtonComponent } from '../../../shared/components/refresh-button/refresh-button.component';
 import { SeverityBadgeComponent } from '../../../shared/components/severity-badge/severity-badge.component';
@@ -74,6 +75,7 @@ const TOP_BLOCKING_FINDINGS = 20;
     ProjectGateComponent,
     ProjectPolicyComponent,
     ProjectProfileComponent,
+    ProjectReviewRequestComponent,
     ProjectMembersComponent,
     CwePieComponent,
     RefreshButtonComponent,

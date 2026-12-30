@@ -450,6 +450,7 @@ export type CodebaseReviewState = Api.CodebaseReviewState;
 /** Fields of the identity card of a project, in the order they are shown. */
 export const PROFILE_FIELDS = [
   'reference',
+  'description',
   'kinds',
   'exposure',
   'urls',
@@ -469,6 +470,7 @@ export type ProjectProfile = Api.ProjectProfile;
 export interface ProjectProfileFacts {
   /** Identifier in the software inventory of the company, given by a person only. */
   reference: string | null;
+  description: string | null;
   kinds: string[] | null;
   exposure: string | null;
   urls: string[] | null;

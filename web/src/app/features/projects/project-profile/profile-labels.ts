@@ -13,7 +13,7 @@ export const EXPOSURE_LABELS: Labels = {
 };
 
 /** Fields whose value is a choice of several fixed values. */
-export type ChoiceField = Exclude<ProfileField, 'reference' | 'exposure' | 'urls'>;
+export type ChoiceField = Exclude<ProfileField, 'reference' | 'description' | 'exposure' | 'urls'>;
 
 export const CHOICE_LABELS: Record<ChoiceField, Labels> = {
   kinds: {
@@ -46,8 +46,26 @@ export const CHOICE_LABELS: Record<ChoiceField, Labels> = {
   },
 };
 
+/** Icon of each exposure, in the header of the card and in its list. */
+export const EXPOSURE_ICONS: Record<string, string> = {
+  internet: 'bi-globe2',
+  partner: 'bi-people',
+  internal: 'bi-building',
+  not_deployed: 'bi-cloud-slash',
+  unknown: 'bi-question-circle',
+};
+
+/** Icon of each kind of sensitive data, in the header of the card and in its form ("none" has
+ * none). */
+export const DATA_ICONS: Record<string, string> = {
+  personal: 'bi-person-lock',
+  payment: 'bi-credit-card',
+  health: 'bi-heart-pulse',
+};
+
 export const FIELD_LABELS: Record<ProfileField, MessageKey> = {
   reference: 'profile.reference',
+  description: 'profile.description',
   kinds: 'profile.kinds',
   exposure: 'profile.exposure',
   urls: 'profile.urls',

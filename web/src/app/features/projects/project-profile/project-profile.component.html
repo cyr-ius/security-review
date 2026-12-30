@@ -11,21 +11,30 @@
         ><i class="bi bi-person-vcard me-2" aria-hidden="true"></i>{{ 'profile.title' | t }}</span
       >
       @if (state.hasValue()) {
-        @if (state.value().internet_exposed) {
-          <span class="badge text-bg-warning">
-            <i class="bi bi-globe2" aria-hidden="true"></i>
-            {{ 'profile.exposed' | t }}
-          </span>
-        }
-        @if (toConfirm()) {
+        @if (state.value().to_confirm) {
           <span class="badge text-bg-secondary">
             <i class="bi bi-robot" aria-hidden="true"></i>
             {{ 'profile.toConfirm' | t }}
           </span>
         }
         <span class="small text-body-secondary ms-sm-auto">
-          {{ 'profile.exposure' | t }}: {{ exposure() | t }}
+          {{ 'profile.exposure' | t }}:
+          <span [class.text-warning-emphasis]="state.value().internet_exposed">
+            <i [class]="'bi ' + exposure().icon" aria-hidden="true"></i>
+            {{ exposure().label | t }}
+          </span>
         </span>
+        @if (sensitiveData().length) {
+          <span class="d-inline-flex gap-2 border-start ps-3 ms-1">
+            @for (data of sensitiveData(); track data.value) {
+              @let label = ('profile.sensitiveData' | t) + ': ' + (data.label | t);
+              <span class="text-body-secondary" [title]="label">
+                <i [class]="'bi ' + data.icon" aria-hidden="true"></i>
+                <span class="visually-hidden">{{ label }}</span>
+              </span>
+            }
+          </span>
+        }
       }
       <i
         class="bi ms-auto ms-sm-0"
@@ -62,7 +71,12 @@
                   }
                 } @else if (choiceField(field); as choice) {
                   @for (option of choices[choice]; track option[0]) {
-                    <div class="form-check form-check-inline">
+                    <!-- "None" excludes the other values: set apart from them -->
+                    <div
+                      class="form-check form-check-inline"
+                      [class.border-end]="option[0] === 'none'"
+                      [class.pe-3]="option[0] === 'none'"
+                    >
                       <input
                         class="form-check-input"
                         type="checkbox"
@@ -71,12 +85,16 @@
                         [disabled]="saving()"
                         (change)="choose(choice, option[0], $event)"
                       />
-                      <label
-                        class="form-check-label"
-                        [for]="'profile-' + field + '-' + option[0]"
-                        >{{ option[1] | t }}</label
-                      >
+                      <label class="form-check-label" [for]="'profile-' + field + '-' + option[0]">
+                        @if (choice === 'sensitive_data' && dataIcons[option[0]]; as icon) {
+                          <i [class]="'bi ' + icon" aria-hidden="true"></i>
+                        }
+                        {{ option[1] | t }}
+                      </label>
                     </div>
+                  }
+                  @if (!selected()[choice].length) {
+                    <span class="small text-body-secondary">{{ 'profile.notSet' | t }}</span>
                   }
                 } @else if (field === 'reference') {
                   <input
@@ -91,17 +109,24 @@
                   <div id="profile-reference-help" class="form-text">
                     {{ 'profile.referenceHelp' | t }}
                   </div>
+                } @else if (field === 'description') {
+                  <textarea
+                    class="form-control form-control-sm"
+                    rows="2"
+                    aria-labelledby="profile-label-description"
+                    aria-describedby="profile-description-help"
+                    [formField]="profileForm.description"
+                  ></textarea>
+                  <div id="profile-description-help" class="form-text">
+                    {{ 'profile.descriptionHelp' | t }}
+                  </div>
                 } @else if (field === 'exposure') {
-                  <select
-                    class="form-select form-select-sm w-auto mw-100"
-                    aria-labelledby="profile-label-exposure"
+                  <app-icon-select
+                    buttonId="profile-exposure"
+                    labelledBy="profile-label-exposure"
+                    [options]="exposures()"
                     [formField]="profileForm.exposure"
-                  >
-                    <option value="">{{ 'profile.unknown' | t }}</option>
-                    @for (option of exposures; track option[0]) {
-                      <option [value]="option[0]">{{ option[1] | t }}</option>
-                    }
-                  </select>
+                  />
                 } @else {
                   <textarea
                     class="form-control form-control-sm urls"
@@ -114,18 +139,22 @@
                   <div id="profile-urls-help" class="form-text">{{ 'profile.urlsHelp' | t }}</div>
                 }
                 @if (known) {
-                  <div class="small text-body-secondary text-break">
-                    @if (known.source === 'person') {
-                      <i class="bi bi-person-check" aria-hidden="true"></i>
-                      {{ 'profile.confirmed' | t }}
-                    } @else {
-                      <i class="bi bi-robot" aria-hidden="true"></i>
-                      {{ 'profile.reported' | t }}
-                    }
-                    @if (known.evidence) {
-                      · <code>{{ known.evidence }}</code>
-                    }
-                  </div>
+                  <!-- Only what needs attention: a confirmed value says nothing more. An unknown
+                       exposure has nothing to confirm -->
+                  @let pending = known.source === 'agent' && known.value !== 'unknown';
+                  @if (pending || known.evidence) {
+                    <div class="small text-body-secondary text-break">
+                      @if (pending) {
+                        <span class="text-warning-emphasis">
+                          <i class="bi bi-robot" aria-hidden="true"></i>
+                          {{ 'profile.reported' | t }}
+                        </span>
+                      }
+                      @if (known.evidence) {
+                        <code>{{ known.evidence }}</code>
+                      }
+                    </div>
+                  }
                   @if (known.reported_value) {
                     <div class="small text-warning-emphasis text-break">
                       <i class="bi bi-exclamation-circle" aria-hidden="true"></i>
@@ -139,20 +168,33 @@
           @if (error(); as text) {
             <div class="alert alert-danger py-2" role="alert">{{ text | t }}</div>
           }
-          @if (message(); as text) {
-            <div class="alert alert-success py-2" role="status">{{ text | t }}</div>
+          @if (!changed()) {
+            @if (message(); as text) {
+              <div class="alert alert-success py-2" role="status">{{ text | t }}</div>
+            }
           }
-          @if (canEdit()) {
-            <button type="submit" class="btn btn-sm btn-primary" [disabled]="saving()">
-              @if (saving()) {
-                <span class="spinner-border spinner-border-sm" aria-hidden="true"></span>
-              } @else {
-                <i class="bi bi-check-lg" aria-hidden="true"></i>
-              }
-              {{ 'profile.confirm' | t }}
-            </button>
+          @if (canEdit() && canSave()) {
+            <div class="d-flex justify-content-end">
+              <button type="submit" class="btn btn-sm btn-primary" [disabled]="saving()">
+                @if (saving()) {
+                  <span class="spinner-border spinner-border-sm" aria-hidden="true"></span>
+                } @else {
+                  <i class="bi bi-check-lg" aria-hidden="true"></i>
+                }
+                {{ 'profile.confirm' | t }}
+              </button>
+            </div>
           }
         </form>
+
+        @if (review(); as current) {
+          <hr />
+          <app-project-default-branch
+            [project]="project()"
+            [state]="current"
+            (stateChange)="reviewChange.emit($event)"
+          />
+        }
 
         @if (waf.error()) {
           <div class="alert alert-danger py-2 mt-3 mb-0" role="alert">
@@ -164,6 +206,13 @@
           <h2 class="h6">
             <i class="bi bi-bricks" aria-hidden="true"></i> {{ 'profile.waf' | t }}
           </h2>
+          <!-- No WAF declared in the upstream protections -->
+          @if (advice.measures.includes('add_waf')) {
+            <p class="small mb-2">
+              <i class="bi bi-exclamation-triangle-fill text-warning" aria-hidden="true"></i>
+              {{ 'profile.wafAdvised' | t }}
+            </p>
+          }
           <p class="small text-body-secondary">{{ 'profile.wafHelp' | t }}</p>
           <ol class="small">
             @for (measure of advice.measures; track measure) {

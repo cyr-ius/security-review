@@ -11,8 +11,8 @@
         ><i class="bi bi-shield-lock me-2" aria-hidden="true"></i
         >{{ 'policies.projectSection' | t }}</span
       >
-      @if (state.value(); as current) {
-        <span class="small text-body-secondary ms-sm-auto">
+      <span class="small text-body-secondary ms-sm-auto">
+        @if (loaded(); as current) {
           @if (!current.policy) {
             {{ 'policies.projectNone' | t }}
           } @else if (current.assigned) {
@@ -23,8 +23,8 @@
           @if (current.override && current.policy) {
             <span class="badge text-bg-warning ms-1">{{ 'policies.projectOverridden' | t }}</span>
           }
-        </span>
-      }
+        }
+      </span>
       <i
         class="bi ms-auto ms-sm-0"
         [class.bi-chevron-up]="expanded()"
@@ -39,7 +39,7 @@
         <div class="alert alert-danger py-2 mb-0" role="alert">
           {{ 'policies.projectLoadError' | t }}
         </div>
-      } @else if (state.value(); as current) {
+      } @else if (loaded(); as current) {
         @if (current.policy; as policy) {
           @if (policy.description) {
             <p class="small text-body-secondary">{{ policy.description }}</p>
@@ -128,14 +128,25 @@
               }
             </div>
           </div>
-          <div aria-live="polite">
-            @if (error(); as text) {
-              <div class="text-danger small mt-1">{{ text | t }}</div>
-            } @else if (message(); as text) {
-              <div class="text-success small mt-1">{{ text | t }}</div>
-            }
-          </div>
         }
+        @if (ownInterval(); as days) {
+          <button
+            type="button"
+            class="btn btn-link btn-sm p-0 mt-2"
+            [disabled]="saving()"
+            (click)="removeInterval()"
+          >
+            <i class="bi bi-x-circle" aria-hidden="true"></i>
+            {{ 'project.codebaseReviewRemoveInterval' | t: { days } }}
+          </button>
+        }
+        <div aria-live="polite">
+          @if (error(); as text) {
+            <div class="text-danger small mt-1">{{ text | t }}</div>
+          } @else if (message(); as text) {
+            <div class="text-success small mt-1">{{ text | t }}</div>
+          }
+        </div>
       }
     </div>
   }

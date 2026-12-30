@@ -10,11 +10,15 @@ export const projectProfile = defineMessages({
     'profile.toConfirm': 'To confirm',
     'profile.unknown': 'Unknown',
     'profile.none': 'None',
+    'profile.notSet': 'Not specified',
     'profile.reference': 'Internal reference',
     'profile.referenceHelp':
       'Identifier of the application in the software inventory of your company, for example APP-01234. The agent never gets it.',
     'profile.invalidReference':
       'Invalid internal reference: 64 characters at most, letters, digits and . _ / : # - without spaces, starting with a letter or a digit.',
+    'profile.description': 'Description',
+    'profile.descriptionHelp':
+      'What the application does and for whom, in one or two sentences (500 characters at most). An agent may suggest it, but never gets it.',
     'profile.kinds': 'Kind of application',
     'profile.kind.api': 'API',
     'profile.kind.web_app': 'Web application',
@@ -43,8 +47,7 @@ export const projectProfile = defineMessages({
     'profile.protection.waf': 'WAF',
     'profile.protection.cdn': 'CDN',
     'profile.protection.api_gateway': 'API gateway',
-    'profile.confirmed': 'confirmed by a person',
-    'profile.reported': 'reported by the agent',
+    'profile.reported': 'reported by the agent, to confirm',
     'profile.differs': 'The agent reports: {value}',
     'profile.confirm': 'Confirm the card',
     'profile.saved': 'Identity card confirmed.',
@@ -53,6 +56,8 @@ export const projectProfile = defineMessages({
       'Invalid URL: give http(s)://host/path or a domain name, without credentials or parameters (20 at most).',
     'profile.loadError': 'Could not load the identity card.',
     'profile.waf': 'WAF recommendations',
+    'profile.wafAdvised':
+      'This application is exposed on the Internet and no WAF is declared: we strongly recommend that you set one up.',
     'profile.wafHelp':
       'A WAF is a second line of defense: it fixes no finding and changes neither its status nor the gate.',
     'profile.wafLoadError': 'Could not load the WAF recommendations.',
@@ -102,11 +107,15 @@ export const projectProfile = defineMessages({
     'profile.toConfirm': 'À confirmer',
     'profile.unknown': 'Inconnu',
     'profile.none': 'Aucune',
+    'profile.notSet': 'Non renseigné',
     'profile.reference': 'Référence interne',
     'profile.referenceHelp':
       'Identifiant de l’application dans le référentiel logiciel de votre entreprise, par exemple APP-01234. L’agent ne la reçoit jamais.',
     'profile.invalidReference':
       'Référence interne invalide : 64 caractères au plus, lettres non accentuées, chiffres et . _ / : # - sans espace, en commençant par une lettre ou un chiffre.',
+    'profile.description': 'Description',
+    'profile.descriptionHelp':
+      'Ce que fait l’application et pour qui, en une ou deux phrases (500 caractères au plus). Un agent peut la proposer, mais ne la reçoit jamais.',
     'profile.kinds': 'Type d’application',
     'profile.kind.api': 'API',
     'profile.kind.web_app': 'Application web',
@@ -135,8 +144,7 @@ export const projectProfile = defineMessages({
     'profile.protection.waf': 'WAF',
     'profile.protection.cdn': 'CDN',
     'profile.protection.api_gateway': 'Passerelle d’API',
-    'profile.confirmed': 'confirmé par une personne',
-    'profile.reported': 'signalé par l’agent',
+    'profile.reported': 'signalé par l’agent, à confirmer',
     'profile.differs': 'L’agent signale : {value}',
     'profile.confirm': 'Confirmer la carte',
     'profile.saved': 'Carte d’identité confirmée.',
@@ -145,6 +153,8 @@ export const projectProfile = defineMessages({
       'URL invalide : indiquez http(s)://hôte/chemin ou un nom de domaine, sans identifiants ni paramètres (20 au plus).',
     'profile.loadError': 'Impossible de charger la carte d’identité.',
     'profile.waf': 'Recommandations WAF',
+    'profile.wafAdvised':
+      'Cette application est exposée sur Internet et aucun WAF n’est déclaré : nous vous recommandons fortement d’en mettre un en œuvre.',
     'profile.wafHelp':
       'Un WAF est une seconde ligne de défense : il ne corrige aucun finding et ne change ni son statut ni le gate.',
     'profile.wafLoadError': 'Impossible de charger les recommandations WAF.',
@@ -194,11 +204,15 @@ export const projectProfile = defineMessages({
     'profile.toConfirm': 'Por confirmar',
     'profile.unknown': 'Desconocido',
     'profile.none': 'Ninguna',
+    'profile.notSet': 'Sin especificar',
     'profile.reference': 'Referencia interna',
     'profile.referenceHelp':
       'Identificador de la aplicación en el inventario de software de su empresa, por ejemplo APP-01234. El agente nunca la recibe.',
     'profile.invalidReference':
       'Referencia interna no válida: 64 caracteres como máximo, letras sin acento, cifras y . _ / : # - sin espacios, empezando por una letra o una cifra.',
+    'profile.description': 'Descripción',
+    'profile.descriptionHelp':
+      'Qué hace la aplicación y para quién, en una o dos frases (500 caracteres como máximo). Un agente puede proponerla, pero nunca la recibe.',
     'profile.kinds': 'Tipo de aplicación',
     'profile.kind.api': 'API',
     'profile.kind.web_app': 'Aplicación web',
@@ -227,8 +241,7 @@ export const projectProfile = defineMessages({
     'profile.protection.waf': 'WAF',
     'profile.protection.cdn': 'CDN',
     'profile.protection.api_gateway': 'Pasarela de API',
-    'profile.confirmed': 'confirmado por una persona',
-    'profile.reported': 'indicado por el agente',
+    'profile.reported': 'indicado por el agente, por confirmar',
     'profile.differs': 'El agente indica: {value}',
     'profile.confirm': 'Confirmar la ficha',
     'profile.saved': 'Ficha de identidad confirmada.',
@@ -237,6 +250,8 @@ export const projectProfile = defineMessages({
       'URL no válida: indique http(s)://host/ruta o un nombre de dominio, sin credenciales ni parámetros (20 como máximo).',
     'profile.loadError': 'No se pudo cargar la ficha de identidad.',
     'profile.waf': 'Recomendaciones de WAF',
+    'profile.wafAdvised':
+      'Esta aplicación está expuesta en Internet y no se ha declarado ningún WAF: le recomendamos encarecidamente que implante uno.',
     'profile.wafHelp':
       'Un WAF es una segunda línea de defensa: no corrige ningún hallazgo ni cambia su estado ni el gate.',
     'profile.wafLoadError': 'No se pudieron cargar las recomendaciones de WAF.',

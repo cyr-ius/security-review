@@ -9,7 +9,8 @@ what a person confirmed, a difference is only shown.
 The agent reads code that may be hostile: what it reports can make a review stricter, never
 looser. It raises the exposure of a project, it never lowers it (a person does), and the agents
 are told not to rely on a value nobody confirmed to skip a check. The URLs are data: nothing ever
-connects to them nor resolves them. They reach other agents, so their characters are restricted.
+connects to them nor resolves them. They reach other agents, so their characters are restricted;
+the description is free text, so it never reaches one.
 This module imports nothing from the controller: the MCP server uses it.
 """
 
@@ -18,13 +19,14 @@ import re
 from datetime import datetime, timedelta
 from enum import StrEnum
 from typing import Annotated, Any, Literal
+from unicodedata import category
 from urllib.parse import urlsplit
 
 from pydantic import AfterValidator, BaseModel, ConfigDict, Field
 from sqlmodel import Session, col, or_, select
 
 from ..observability import audit
-from ..rules.scanner import redact_secrets
+from ..rules.scanner import redact_secrets, sanitize_untrusted
 from ..storage.database import session_scope
 from ..storage.models import Project, as_utc, utcnow
 from ..storage.project_names import normalize_project
@@ -34,6 +36,7 @@ MAX_URLS = 20
 MAX_URL_CHARS = 300
 MAX_EVIDENCE_CHARS = 200
 MAX_REFERENCE_CHARS = 64
+MAX_DESCRIPTION_CHARS = 500
 # Days after which the agent is asked again to check what nobody confirmed
 STALE_DAYS = 180
 
@@ -166,6 +169,16 @@ def _clean_reference(value: str) -> str:
     return text
 
 
+def _clean_description(value: str | None) -> str | None:
+    """``value`` as one paragraph, its secrets masked and its hidden characters revealed (None
+    when it is empty)."""
+    text = " ".join((value or "").split())
+    # Before the secrets are masked: a control character could cut one in two
+    text = sanitize_untrusted("".join(char for char in text if category(char) != "Cc"))
+    # A mask or a marker may be longer than what it replaces
+    return text[:MAX_DESCRIPTION_CHARS].rstrip() or None
+
+
 def _unique(values: list | None) -> list | None:
     """The values once each, without ``none`` next to another one (None for an empty list)."""
     unique = list(dict.fromkeys(values or []))
@@ -178,7 +191,13 @@ CleanUrl = Annotated[str, Field(max_length=MAX_URL_CHARS), AfterValidator(clean_
 _Unique = AfterValidator(_unique)
 # What the MCP agent reports and a person confirms
 ReportedField = Literal[
-    "kinds", "exposure", "urls", "authentication", "sensitive_data", "protections"
+    "description",
+    "kinds",
+    "exposure",
+    "urls",
+    "authentication",
+    "sensitive_data",
+    "protections",
 ]
 ProfileField = Literal["reference", ReportedField]
 
@@ -188,6 +207,15 @@ class ProfileFacts(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
+    description: Annotated[
+        str | None,
+        Field(
+            max_length=MAX_DESCRIPTION_CHARS,
+            description="What the application does and for whom, in one or two plain sentences, "
+            "in the report language: no secret, host name nor weakness",
+        ),
+        AfterValidator(_clean_description),
+    ] = None
     kinds: Annotated[list[AppKind] | None, Field(max_length=10), _Unique] = None
     exposure: Annotated[
         Exposure | None,
@@ -233,6 +261,8 @@ class ProfileReport(ProfileFacts):
 
 
 FIELDS: tuple[ReportedField, ...] = tuple(ProfileFacts.model_fields)  # type: ignore[assignment]
+# What request_project gives to an agent: never the free text written by another one
+AGENT_FIELDS: tuple[ReportedField, ...] = tuple(name for name in FIELDS if name != "description")
 # With the fields only a person gives
 ALL_FIELDS: tuple[ProfileField, ...] = ("reference", *FIELDS)
 
@@ -350,9 +380,11 @@ def row_state(row: Project, now: datetime | None = None) -> dict[str, Any]:
 
     ``fields`` gives, for each known field, its ``value``, its ``source`` (``person`` when
     confirmed, else ``agent``), the ``evidence`` of the agent, and ``reported_value`` when the
-    agent reports another value than the confirmed one. ``missing`` lists what the agent is
+    agent reports another value than the confirmed one (never for the description, that each
+    agent words its own way). ``missing`` lists what the agent is
     asked to report: the fields nobody confirmed, until it reported the card within STALE_DAYS;
-    the exposure, until it is known or reported as ``unknown``.
+    the exposure, until it is known or reported as ``unknown``. ``to_confirm`` tells that some
+    values come from the agent alone; an unknown exposure has nothing to confirm.
     """
     reported, confirmed = _load(row.profile_reported), _load(row.profile_confirmed)
     fields: dict[str, dict[str, Any]] = {}
@@ -367,7 +399,7 @@ def row_state(row: Project, now: datetime | None = None) -> dict[str, Any]:
             "source": "person" if by_person else "agent",
             "evidence": by_agent.get("evidence") if by_agent else None,
             "reported_value": other
-            if other != value and other not in (None, Exposure.UNKNOWN)
+            if name != "description" and other not in (None, value, Exposure.UNKNOWN)
             else None,
         }
     now = now or utcnow()
@@ -377,6 +409,10 @@ def row_state(row: Project, now: datetime | None = None) -> dict[str, Any]:
         "project": row.name,
         "fields": fields,
         "internet_exposed": fields.get("exposure", {}).get("value") == Exposure.INTERNET,
+        "to_confirm": any(
+            field["source"] == "agent" and field["value"] != Exposure.UNKNOWN
+            for field in fields.values()
+        ),
         "missing": [
             name
             for name in FIELDS
@@ -410,8 +446,8 @@ def value_of(state: dict[str, Any], name: ProfileField) -> Any:
     return state["fields"].get(name, {}).get("value")
 
 
-def internet_exposed_projects(session: Session) -> set[str]:
-    """Projects exposed on the Internet, confirmed or as the agent reports them."""
+def known_states(session: Session) -> dict[str, dict[str, Any]]:
+    """The cards (see row_state) of the projects that have one, by project."""
     rows = session.exec(
         select(Project).where(
             or_(
@@ -420,4 +456,4 @@ def internet_exposed_projects(session: Session) -> set[str]:
             )
         )
     ).all()
-    return {row.name for row in rows if row_state(row)["internet_exposed"]}
+    return {row.name: row_state(row) for row in rows}

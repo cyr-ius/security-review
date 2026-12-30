@@ -14,6 +14,7 @@ import { firstValueFrom, of } from 'rxjs';
 import { I18nService, Message, msg } from '../../../core/i18n/i18n.service';
 import { TranslatePipe } from '../../../core/i18n/translate.pipe';
 import {
+  CodebaseReviewState,
   DimensionRules,
   PolicyRules,
   ProjectPolicy,
@@ -32,7 +33,8 @@ function selectionOf(state: ProjectPolicy | undefined): { policyId: string } {
 /**
  * Security policy that judges the gate of one project: shown to every reader, chosen by a
  * holder of policies.manage, who may also override its rules for this project alone (the
- * policy dialog of the Policies page). Folded by default, as the codebase review card.
+ * policy dialog of the Policies page), folded by default. An interval of the codebase
+ * review once set on the project itself can only be removed, by a holder of findings.triage.
  */
 @Component({
   selector: 'app-project-policy',
@@ -46,6 +48,9 @@ export class ProjectPolicyComponent {
   private readonly editor = viewChild.required(PolicyEditorComponent);
 
   readonly project = input.required<string>();
+  /** State of the codebase review, for the interval set on the project; undefined until loaded. */
+  readonly review = input<CodebaseReviewState>();
+  readonly reviewChange = output<CodebaseReviewState>();
   /** Emitted once the policy of the project changed: the gate and the codebase review follow it. */
   readonly changed = output<void>();
 
@@ -53,7 +58,12 @@ export class ProjectPolicyComponent {
     params: () => this.project(),
     stream: ({ params }) => this.api.projectPolicy(params),
   });
+  readonly loaded = computed(() => (this.state.hasValue() ? this.state.value() : undefined));
   readonly canEdit = computed(() => this.auth.can('policies.manage'));
+  /** Days between two codebase reviews set on the project itself, for who may remove them. */
+  readonly ownInterval = computed(() =>
+    this.auth.can('findings.triage', this.project()) ? this.review()?.interval_days : null,
+  );
   /** The policies to choose from, loaded only for a holder of policies.manage. */
   readonly policies = rxResource({
     params: () => this.canEdit(),
@@ -65,7 +75,7 @@ export class ProjectPolicyComponent {
   readonly saving = signal(false);
   readonly error = signal<Message | null>(null);
   readonly message = signal<Message | null>(null);
-  readonly model = linkedSignal(() => selectionOf(this.state.value()));
+  readonly model = linkedSignal(() => selectionOf(this.loaded()));
   readonly selectionForm = form(this.model, (path) => {
     disabled(path.policyId, () => this.saving());
   });
@@ -102,7 +112,7 @@ export class ProjectPolicyComponent {
       this.message.set(msg('policies.projectSaved'));
       this.changed.emit();
     } catch {
-      this.model.set(selectionOf(this.state.value()));
+      this.model.set(selectionOf(this.loaded()));
       this.error.set(msg('policies.failed'));
     } finally {
       this.saving.set(false);
@@ -136,6 +146,25 @@ export class ProjectPolicyComponent {
       this.changed.emit();
     } catch {
       this.error.set(msg('policies.failed'));
+    } finally {
+      this.saving.set(false);
+    }
+  }
+
+  /** Remove the interval set on the project: only its security policy applies from then on. */
+  async removeInterval(): Promise<void> {
+    this.saving.set(true);
+    this.error.set(null);
+    this.message.set(null);
+    try {
+      this.reviewChange.emit(
+        await firstValueFrom(
+          this.api.setCodebaseReview(this.project(), this.review()?.requested ?? false, null),
+        ),
+      );
+      this.message.set(msg('project.codebaseReviewSaved'));
+    } catch {
+      this.error.set(msg('project.codebaseReviewSaveFailed'));
     } finally {
       this.saving.set(false);
     }
