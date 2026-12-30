@@ -75,9 +75,10 @@ actions dans **Tools > Security Review**.
 
 Le jeton n'est jamais un réglage : il reste dans le coffre de l'éditeur.
 
-Dans VS Code, `controllerUrl`, `mcpUrl` et `serverPath` sont des réglages *machine* :
-renseignez-les dans les réglages **utilisateur** (ou les réglages **Remote** d'une fenêtre
-distante). Une valeur dans le `settings.json` d'un espace de travail est ignorée : un dépôt ouvert
+Dans VS Code, renseignez `controllerUrl`, `mcpUrl` et `serverPath` dans les réglages
+**utilisateur**. Dans une fenêtre distante (dev container, SSH, WSL), les réglages **Remote**
+surchargent les deux URL, et `serverPath`, un chemin de la machine distante, n'est lu que là. Une
+valeur de ces trois réglages dans le `settings.json` d'un espace de travail est ignorée : un dépôt ouvert
 ne peut ni lancer un autre programme ni envoyer votre jeton à un autre serveur. Les autres
 réglages peuvent être définis par espace de travail ; `project`, `scanOnSave`, `minSeverity` et
 `fallbackBranch` peuvent aussi l'être par dossier (voir
