@@ -22,6 +22,7 @@ from .api import (
     Connector,
     ConnectorField,
 )
+from .artifactory import ArtifactorySource
 from .github import GitHubConnector
 from .gitlab import GitLabConnector
 from .jira import JiraConnector
@@ -35,6 +36,9 @@ BUILTINS: tuple[type[Connector], ...] = (
     GitHubConnector,
     GitLabConnector,
 )
+# Import sources: they share the connection of the connectors but never receive a finding, so that
+# they are kept out of connectors() and get() (see artifactory)
+SOURCES: tuple[type[Connector], ...] = (ArtifactorySource,)
 # Field names the controller gives to every connector
 RESERVED_FIELDS = frozenset({URL_FIELD, "destination"})
 MAX_PLUGINS = 20
@@ -107,9 +111,10 @@ def _load_plugins(names: list[str]) -> list[Connector]:
 def _connectors(plugins: str) -> dict[str, Connector]:
     """Connectors by kind for one value of SECREVIEW_CONNECTORS_PLUGINS."""
     connectors: dict[str, Connector] = {}
+    reserved = {cls.kind for cls in SOURCES}
     for connector in [cls() for cls in BUILTINS] + _load_plugins(plugin_names(plugins)):
         check_connector(connector, connector.__class__.__name__)
-        if connector.kind in connectors:
+        if connector.kind in connectors or connector.kind in reserved:
             raise ValueError(f"two connectors have the kind {connector.kind}")
         connectors[connector.kind] = connector
     return connectors
@@ -136,9 +141,31 @@ def get(kind: str, settings: Settings | None = None) -> Connector:
     return found
 
 
+@lru_cache(maxsize=1)
+def sources() -> dict[str, Connector]:
+    """Import sources, by kind."""
+    found = [cls() for cls in SOURCES]
+    for connector in found:
+        check_connector(connector, connector.__class__.__name__)
+    return {connector.kind: connector for connector in found}
+
+
+def source(kind: str) -> Connector:
+    """The import source of ``kind`` (LookupError when unknown)."""
+    found = sources().get(kind)
+    if found is None:
+        raise LookupError(f"unknown import source: {kind}")
+    return found
+
+
+def is_source(connector: Connector) -> bool:
+    """True for an import source: nothing is ever sent through it."""
+    return type(connector) in SOURCES
+
+
 def is_builtin(connector: Connector) -> bool:
     """True for a connector shipped with the server."""
-    return type(connector) in BUILTINS
+    return type(connector) in BUILTINS or is_source(connector)
 
 
 def clear_cache() -> None:

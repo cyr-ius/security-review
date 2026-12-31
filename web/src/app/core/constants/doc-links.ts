@@ -86,6 +86,7 @@ export const DOC_LINKS = {
   },
   vulnerabilities: { path: 'usage/vulnerabilities/' },
   connectors: { path: 'usage/connectors/' },
+  artifacts: { path: 'usage/connectors/artifactory/' },
   audit: { path: 'usage/audit-metrics/' },
   syslog: {
     path: 'usage/audit-metrics/',

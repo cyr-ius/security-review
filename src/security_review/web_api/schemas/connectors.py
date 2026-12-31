@@ -1,7 +1,7 @@
 """Schemas of the connectors."""
 
 from datetime import datetime
-from typing import Annotated
+from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
@@ -48,10 +48,12 @@ class ConnectorFieldState(ConnectorFieldInfo):
 
 
 class ConnectorInfo(BaseModel):
-    """A connector: its connection and what a project chooses (``destination``)."""
+    """A connector: its connection and what a project chooses (``destination``). ``purpose``:
+    ``export`` sends findings, ``import`` reads delivered applications (see connectors.imports)."""
 
     kind: str
     name: str
+    purpose: Literal["export", "import"]
     builtin: bool
     configured: bool
     # Switched on: findings may be sent (see connectors.connections.enabled)

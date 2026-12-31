@@ -38,10 +38,16 @@ export class HealthService {
   }
 }
 
-/** True for an error that means the controller does not answer (network, proxy or timeout). */
+/**
+ * True for an error that means the controller does not answer (network, proxy or timeout). A 502
+ * with a ``detail`` is its own answer: an external system (Jira, Artifactory...) failed, not it.
+ */
 export function isUnreachable(error: unknown): boolean {
   if (!(error instanceof HttpErrorResponse)) {
     return true;
+  }
+  if (error.status === 502 && typeof error.error?.detail === 'string') {
+    return false;
   }
   return error.status === 0 || error.status === 502 || error.status === 504;
 }

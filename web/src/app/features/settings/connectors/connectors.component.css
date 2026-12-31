@@ -55,6 +55,11 @@
   color: var(--bs-warning-text-emphasis);
 }
 
+.connector-logo.logo-artifactory {
+  background: var(--bs-success-bg-subtle);
+  color: var(--bs-success-text-emphasis);
+}
+
 .min-w-0 {
   min-inline-size: 0;
 }

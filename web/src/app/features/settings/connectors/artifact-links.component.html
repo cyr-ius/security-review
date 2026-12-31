@@ -1,0 +1,134 @@
+<p class="text-body-secondary small">{{ 'artifacts.linksHelp' | t }}</p>
+@if (error(); as text) {
+  <div class="alert alert-danger py-2 text-break" role="alert">{{ text | t }}</div>
+}
+@if (message(); as text) {
+  <div class="alert alert-success py-2" role="status">{{ text | t }}</div>
+}
+
+@if (links().length) {
+  <div class="table-responsive mb-3">
+    <table class="table table-sm align-middle mb-0">
+      <thead>
+        <tr>
+          <th scope="col">{{ 'connectors.project' | t }}</th>
+          <th scope="col">{{ 'artifacts.application' | t }}</th>
+          <th scope="col">{{ 'artifacts.lastImport' | t }}</th>
+          <th scope="col">
+            <span class="visually-hidden">{{ 'common.delete' | t }}</span>
+          </th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (link of links(); track link.id) {
+          <tr>
+            <td class="text-break">{{ link.project }}</td>
+            <td class="font-monospace text-break">{{ link.application }}</td>
+            <td class="small text-body-secondary">
+              {{ (link.imported_at | date: 'dd/MM/yyyy') ?? ('artifacts.never' | t) }}
+            </td>
+            <td class="text-end">
+              @let label =
+                'artifacts.unlink' | t: { application: link.application, project: link.project };
+              <button
+                type="button"
+                class="btn btn-sm btn-outline-danger"
+                [disabled]="busy()"
+                [title]="label"
+                [attr.aria-label]="label"
+                (click)="unlink(link)"
+              >
+                <i class="bi bi-trash" aria-hidden="true"></i>
+              </button>
+            </td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  </div>
+} @else {
+  <p class="text-body-secondary">{{ 'artifacts.linksNone' | t }}</p>
+}
+
+@if (!enabled()) {
+  <p class="small text-body-secondary mb-0">{{ 'artifacts.switchedOff' | t }}</p>
+} @else {
+  <form class="mb-3" (submit)="search($event)" novalidate>
+    <label class="form-label small mb-1" for="artifact-search">{{ 'artifacts.search' | t }}</label>
+    <div class="input-group input-group-sm">
+      <input
+        id="artifact-search"
+        class="form-control form-control-sm font-monospace"
+        type="text"
+        autocomplete="off"
+        spellcheck="false"
+        placeholder="acme/orders"
+        aria-describedby="artifact-search-help"
+        [formField]="searchForm.text"
+      />
+      <button
+        type="submit"
+        class="btn btn-sm btn-outline-secondary"
+        [disabled]="busy() || searchForm().invalid()"
+        [title]="'artifacts.search' | t"
+        [attr.aria-label]="'artifacts.search' | t"
+      >
+        @if (busy()) {
+          <span class="spinner-border spinner-border-sm" aria-hidden="true"></span>
+        } @else {
+          <i class="bi bi-search" aria-hidden="true"></i>
+        }
+      </button>
+    </div>
+    <div class="form-text" id="artifact-search-help">{{ 'artifacts.searchHelp' | t }}</div>
+  </form>
+
+  @if (found(); as applications) {
+    @if (applications.length === 0) {
+      <p class="text-body-secondary mb-0" role="status">{{ 'artifacts.searchNone' | t }}</p>
+    } @else {
+      <form class="row g-2 align-items-end" (submit)="link($event)" novalidate>
+        <div class="col-12 col-md-7">
+          <label class="form-label small mb-1" for="artifact-application">{{
+            'artifacts.application' | t
+          }}</label>
+          <select
+            id="artifact-application"
+            class="form-select form-select-sm"
+            [formField]="linkForm.application"
+          >
+            <option value="">{{ 'artifacts.choose' | t }}</option>
+            @for (item of applications; track item.application) {
+              <option [value]="item.application">{{ item.application }} ({{ item.latest }})</option>
+            }
+          </select>
+        </div>
+        <div class="col-12 col-md-5">
+          <label class="form-label small mb-1" for="artifact-project">{{
+            'connectors.project' | t
+          }}</label>
+          <select
+            id="artifact-project"
+            class="form-select form-select-sm"
+            [formField]="linkForm.project"
+          >
+            <option value="">-</option>
+            @for (name of projectNames(); track name) {
+              <option [value]="name">{{ name }}</option>
+            }
+          </select>
+        </div>
+        <div class="col-12">
+          <button
+            type="submit"
+            class="btn btn-sm btn-primary"
+            [disabled]="busy() || linkForm().invalid()"
+          >
+            <i class="bi bi-link-45deg" aria-hidden="true"></i>
+            {{ 'artifacts.link' | t }}
+          </button>
+        </div>
+      </form>
+    }
+  }
+}

@@ -18,6 +18,7 @@ import { TranslatePipe } from '../../../core/i18n/translate.pipe';
 import { ProjectFinding, SEVERITIES, Severity, Trend } from '../../../core/models/api.models';
 import { ApiService } from '../../../core/services/api.service';
 import { AuthService } from '../../../core/services/auth.service';
+import { ProjectArtifactsComponent } from '../project-artifacts/project-artifacts.component';
 import { ProjectCodebaseReviewComponent } from '../project-codebase-review/project-codebase-review.component';
 import { ProjectGateComponent } from '../project-gate/project-gate.component';
 import { ProjectProfileComponent } from '../project-profile/project-profile.component';
@@ -71,6 +72,7 @@ const TOP_BLOCKING_FINDINGS = 20;
     RouterLink,
     DatePipe,
     DecimalPipe,
+    ProjectArtifactsComponent,
     ProjectCodebaseReviewComponent,
     ProjectGateComponent,
     ProjectPolicyComponent,

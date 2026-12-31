@@ -165,7 +165,11 @@
   quick actions); the secrets entered on the **Connectors** page are stored in clear
   and never returned (`***`) and stay bound to the host of their URL; a third-party connector
   is only loaded when `SECREVIEW_CONNECTORS_PLUGINS` names it and only reaches its configured
-  URL through the client of the Controller server, see [connectors](../advanced/connectors.md#security). With
+  URL through the client of the Controller server, see [connectors](../advanced/connectors.md#security).
+  The [Artifactory](../advanced/connectors.md#artifactory) connector, off by default too, only reads: the
+  SBOMs of the versions delivered, in the listed repositories, answers bounded to 20 MiB, 60 second
+  timeout; only an administrator searches them, a member of a project only sees the applications linked
+  to it. With
   `SECREVIEW_AUDIT_SYSLOG_ADDRESS` or a server set on the **Audit log** page (disabled by
   default; `settings.manage` permission, `udp://`, `tcp://` or `tls://` only, the change
   audited), the Controller server sends the

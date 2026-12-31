@@ -29,6 +29,15 @@ from .access import (  # noqa: F401
     WebUserUpdate,
     WebUserWithPassword,
 )
+from .artifacts import (  # noqa: F401
+    ArtifactApplication,
+    ArtifactImported,
+    ArtifactImportRequest,
+    ArtifactLinkCreate,
+    ArtifactLinkPublic,
+    ArtifactVersion,
+    ProjectArtifacts,
+)
 from .audit import (  # noqa: F401
     AuditEvent,
     AuditPage,

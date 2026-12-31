@@ -1,0 +1,228 @@
+"""Import of the delivered applications from Artifactory, against a fake JFrog platform."""
+
+import io
+import json
+import urllib.error
+import zipfile
+from urllib.parse import unquote, urlsplit
+
+import pytest
+from conftest import make_user
+from starlette.testclient import TestClient
+from test_advisories import osv
+from test_depscan import load
+from test_web_api import USER_PASSWORD, auth, secured, ui_dir, web_sessions  # noqa: F401
+
+from security_review.connectors import registry, transport
+from security_review.deps import exposure
+
+TOKEN = "jfrog-test-token-not-real"
+CONNECTION = {
+    "url": "https://jfrog.acme.example",
+    "token": TOKEN,
+    "repositories": "docker-prod, libs-release",
+}
+ORDERS = "docker-prod/acme/orders"
+BILLING = "libs-release/com/acme/billing"
+WEB = "docker-prod/acme/web"
+OLD_WEB = "docker-prod/acme/old-web"
+
+
+def _maven(name: str, version: str) -> dict:
+    return {"name": name, "version": version, "purl": f"pkg:maven/org.acme/{name}@{version}"}
+
+
+class JFrog:
+    """Answers of Artifactory and Xray, as their documentation describes them."""
+
+    files = {
+        f"{ORDERS}/1.9.0/manifest.json": [_maven("core", "1.0")],
+        f"{ORDERS}/1.10.0/manifest.json": [_maven("core", "2.0")],
+        f"{BILLING}/3.1/billing-3.1.war": [_maven("util", "1.0")],
+        f"{WEB}/5/manifest.json": [],
+        f"{OLD_WEB}/4/manifest.json": [],
+    }
+
+    def __init__(self) -> None:
+        self.requests: list = []
+
+    def open(self, request, timeout):
+        self.requests.append(request)
+        assert request.get_header("Authorization") == f"Bearer {TOKEN}"
+        parts = urlsplit(request.full_url)
+        assert parts.netloc == "jfrog.acme.example"
+        answer = self.answer(unquote(parts.path), request.data)
+        if answer is None:
+            raise urllib.error.HTTPError(request.full_url, 404, "", {}, io.BytesIO(b"{}"))
+        return io.BytesIO(answer if isinstance(answer, bytes) else json.dumps(answer).encode())
+
+    def answer(self, path, data):
+        if path == "/artifactory/api/search/aql":
+            rows = [
+                dict(zip(("repo", "path"), file.split("/", 1), strict=True)) for file in self.files
+            ]
+            for day, row in enumerate(rows):
+                row["path"], row["name"] = row["path"].rsplit("/", 1)
+                row["created"] = f"2025-01-0{day + 1}T00:00:00.000Z"
+            # The filter of the path is the one of the query, the rest is checked by the caller
+            query = json.loads(data.decode().split("items.find(")[1].split(").include")[0])
+            wanted = [c["path"]["$match"].strip("*") for c in query["$and"] if "path" in c]
+            found = [r for r in rows if all(w in r["path"] + "/" for w in wanted)]
+            return {"results": found[::-1]}
+        if path == "/xray/api/v1/system/version":
+            return {"xray_version": "3.140.0"}
+        if path == "/xray/api/v1/summary/artifact":
+            [name] = json.loads(data)["paths"]
+            general = {"name": "x:1", "pkg_type": "Docker", "path": name}
+            return {"artifacts": [{"general": general}]}
+        if path == "/xray/api/v2/component/exportDetails":
+            system = {"name": "bash", "purl": "pkg:rpm/redhat/bash@5.1"}
+            jar = {"name": "app.jar", "components": self.files[json.loads(data)["path"]]}
+            archive = io.BytesIO()
+            with zipfile.ZipFile(archive, "w") as content:
+                sbom = {"bomFormat": "CycloneDX", "components": [system, jar]}
+                content.writestr("sbom.json", json.dumps(sbom))
+            return archive.getvalue()
+        if path.startswith("/artifactory/api/storage/"):
+            number = path.split("/")[-2]
+            return {"properties": {"build.name": ["acme web"], "build.number": [number]}}
+        if path.startswith("/artifactory/api/build/acme web/"):
+            packages = [
+                {"id": "@angular/core:17.0.0", "scopes": ["prod"]},
+                {"id": "vite:5.0.0", "scopes": ["dev"]},
+            ]
+            modules = [{"type": "npm", "dependencies": packages}] if path.endswith("/5") else []
+            vcs = [{"url": "https://ci:s3cret@git.acme.example/web.git", "revision": "abc123"}]
+            return {"buildInfo": {"modules": modules, "vcs": vcs}}
+        return None
+
+
+@pytest.fixture
+def jfrog(monkeypatch) -> JFrog:
+    """The fake platform, reached by the client of the connection."""
+    platform = JFrog()
+    monkeypatch.setattr(transport, "_opener", lambda settings: platform)
+    return platform
+
+
+@pytest.fixture
+def client(web_sessions, jfrog, tmp_path) -> TestClient:  # noqa: F811
+    """The controller with the source configured and switched on, and two projects."""
+    load(
+        osv("GHSA-core", ecosystem="Maven", package="org.acme:core", fixed="2.0"),
+        osv("GHSA-vite", ecosystem="npm", package="vite", fixed="5.1.0"),
+        tmp_path=tmp_path,
+    )
+    source = "/api/v1/settings/connectors/artifactory"
+    admin = auth("admin")
+    assert web_sessions.put(source, headers=admin, json=CONNECTION).status_code == 200
+    assert web_sessions.post(f"{source}/test", headers=admin, json={}).json()["ok"] is True
+    # Off until an administrator switches it on
+    search = "/api/v1/artifacts/applications?search=orders"
+    assert web_sessions.get(search, headers=admin).status_code == 409
+    switched = web_sessions.put(f"{source}/enabled", headers=admin, json={"enabled": True})
+    assert switched.status_code == 200
+    return web_sessions
+
+
+def link(client, project: str, application: str):
+    body = {"application": application}
+    return client.post(f"/api/v1/projects/{project}/artifacts", headers=auth("admin"), json=body)
+
+
+def member(client, *projects: str) -> dict[str, str]:
+    """Session of a user who may save reports on these projects only."""
+    make_user("dev", USER_PASSWORD, "reviewer", projects=list(projects))
+    body = {"username": "dev", "password": USER_PASSWORD}
+    session = client.post("/api/v1/auth/login", json=body).json()["session"]
+    return {"Authorization": f"Bearer {session}"}
+
+
+def test_a_member_imports_the_versions_in_production_of_its_project(client):
+    admin = auth("admin")
+    found = client.get("/api/v1/artifacts/applications?search=orders", headers=admin).json()
+    assert [(item["application"], item["latest"]) for item in found] == [(ORDERS, "1.10.0")]
+    orders, billing = link(client, "shop", ORDERS), link(client, "shop", BILLING)
+    assert (orders.status_code, billing.status_code) == (201, 201)
+    assert link(client, "shop", ORDERS).status_code == 422  # already linked
+    dev = member(client, "shop")
+    url = "/api/v1/projects/shop/artifacts"
+    assert client.get(url, headers=dev).json()["importable"] is True
+    listed = client.get(f"{url}/{orders.json()['id']}/versions", headers=dev).json()
+    assert [item["version"] for item in listed] == ["1.10.0", "1.9.0"]
+
+    # Every application at once: the last scan alone is the inventory of the project
+    old = f"{ORDERS}/1.9.0/manifest.json"
+    war = f"{BILLING}/3.1/billing-3.1.war"
+    assert client.post(f"{url}/import", headers=dev, json={"versions": [old]}).status_code == 422
+    saved = client.post(f"{url}/import", headers=dev, json={"versions": [old, war]})
+    assert saved.status_code == 201, saved.text
+    assert (saved.json()["components"], saved.json()["vulnerabilities"]) == (2, 1)
+    report = client.get(f"/api/v1/reports/{saved.json()['report_id']}", headers=dev).json()
+    assert (report["review_type"], report["branch"]) == ("dependency-scan", "production")
+    assert report["findings"][0]["file_path"] == f"{ORDERS}/bom.json"
+    [advisory] = exposure.list_vulnerabilities({"shop"})["advisories"]
+    assert advisory["advisory_id"] == "GHSA-core"
+    applications = client.get(url, headers=dev).json()["applications"]
+    assert {item["imported_path"] for item in applications} == {old, war}
+
+
+def test_a_member_only_reaches_the_applications_of_its_projects(client, jfrog):
+    link(client, "shop", ORDERS)
+    other = link(client, "secret", BILLING).json()["id"]
+    dev = member(client, "shop")
+    sent = len(jfrog.requests)
+
+    assert client.get("/api/v1/projects/secret/artifacts", headers=dev).status_code == 404
+    for project in ("shop", "secret"):  # its own project does not give the link of another one
+        path = f"/api/v1/projects/{project}/artifacts/{other}/versions"
+        assert client.get(path, headers=dev).status_code == 404
+    body = {"versions": [f"{BILLING}/3.1/billing-3.1.war"]}
+    refused = client.post("/api/v1/projects/shop/artifacts/import", headers=dev, json=body)
+    assert refused.status_code == 422
+    assert client.get("/api/v1/artifacts/links", headers=dev).status_code == 403
+    path = "/api/v1/artifacts/applications?search=acme"
+    assert client.get(path, headers=dev).status_code == 403
+    assert (
+        client.post(
+            "/api/v1/projects/shop/artifacts", headers=dev, json={"application": BILLING}
+        ).status_code
+        == 403
+    )
+    # A reader sees the applications but imports nothing
+    reader = auth("reader")
+    assert (
+        client.get("/api/v1/projects/shop/artifacts", headers=reader).json()["importable"] is False
+    )
+    path = "/api/v1/projects/shop/artifacts/import"
+    assert client.post(path, headers=reader, json=body).status_code == 403
+    # A repository the connection does not list is never read, even by an administrator
+    assert link(client, "shop", "hr-private/acme/payroll").status_code == 422
+    assert len(jfrog.requests) == sent
+
+
+def test_a_compiled_front_end_is_read_from_its_build_info_or_not_at_all(client):
+    link(client, "web", WEB)
+    link(client, "old-web", OLD_WEB)
+    dev = member(client, "web", "old-web")
+
+    def run(project, path):
+        url = f"/api/v1/projects/{project}/artifacts/import"
+        return client.post(url, headers=dev, json={"versions": [path]})
+
+    saved = run("web", f"{WEB}/5/manifest.json")
+    assert saved.status_code == 201, saved.text
+    assert (saved.json()["components"], saved.json()["vulnerabilities"]) == (2, 1)
+
+    # An empty inventory would look like a safe project: the commit to scan is given instead
+    refused = run("old-web", f"{OLD_WEB}/4/manifest.json")
+    assert refused.status_code == 422
+    assert "https://git.acme.example/web.git at commit abc123" in refused.json()["detail"]
+    assert "s3cret" not in refused.text
+    assert exposure.list_vulnerabilities({"old-web"})["projects_unchecked"] == ["old-web"]
+
+
+def test_nothing_is_ever_sent_to_a_source():
+    assert "artifactory" not in registry.connectors()
+    with pytest.raises(LookupError):
+        registry.get("artifactory")

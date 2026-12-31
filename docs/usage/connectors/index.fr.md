@@ -12,6 +12,9 @@ interne... Ce que le connecteur crée dans cet outil est l'**enregistrement** du
 | GitLab (gitlab.com ou autogéré) | Ticket confidentiel | [GitLab](gitlab.md) |
 | Tiers | Ce que crée le connecteur | [Connecteurs tiers](third-party.md) |
 
+Le connecteur [**Artifactory**](artifactory.md) va dans l'autre sens : il importe les dépendances des
+applications déjà livrées. La suite de cette page concerne l'envoi des findings.
+
 Les variables, les garanties et l'API REST sont dans
 [Connecteurs en détail](../../advanced/connectors.md).
 

@@ -4,7 +4,8 @@ import { defineMessages } from '../catalog';
 export const connectors = defineMessages({
   en: {
     'connectors.title': 'Connectors',
-    'connectors.subtitle': 'Send findings to the tools of your teams.',
+    'connectors.subtitle':
+      'Send findings to the tools of your teams, and import the applications they delivered.',
     'connectors.loadError': 'Could not load the connectors.',
     'connectors.locked':
       'SECREVIEW_CONNECTORS_ENABLED is false: the operator locked every connector off.',
@@ -19,6 +20,8 @@ export const connectors = defineMessages({
       'Open a GitHub issue for each finding, in the repository of your choice.',
     'connectors.about.gitlab':
       'Open a confidential GitLab issue for each finding, in the project of your choice.',
+    'connectors.about.artifactory':
+      'Import from Artifactory the dependencies of the applications already delivered, with Xray.',
     'connectors.about.plugin': 'Third-party connector allowed by SECREVIEW_CONNECTORS_PLUGINS.',
     'connectors.state.on': 'Active',
     'connectors.state.off': 'Inactive',
@@ -57,7 +60,8 @@ export const connectors = defineMessages({
   },
   fr: {
     'connectors.title': 'Connecteurs',
-    'connectors.subtitle': 'Envoyez les findings vers les outils de vos équipes.',
+    'connectors.subtitle':
+      'Envoyez les findings vers les outils de vos équipes, et importez les applications qu’elles ont livrées.',
     'connectors.loadError': 'Impossible de charger les connecteurs.',
     'connectors.locked':
       "SECREVIEW_CONNECTORS_ENABLED vaut false : l'opérateur a verrouillé tous les connecteurs.",
@@ -73,6 +77,8 @@ export const connectors = defineMessages({
       'Ouvre une issue GitHub pour chaque finding, dans le dépôt de votre choix.',
     'connectors.about.gitlab':
       'Ouvre un ticket GitLab confidentiel pour chaque finding, dans le projet de votre choix.',
+    'connectors.about.artifactory':
+      'Importe depuis Artifactory les dépendances des applications déjà livrées, avec Xray.',
     'connectors.about.plugin': 'Connecteur tiers autorisé par SECREVIEW_CONNECTORS_PLUGINS.',
     'connectors.state.on': 'Actif',
     'connectors.state.off': 'Inactif',
@@ -111,7 +117,8 @@ export const connectors = defineMessages({
   },
   es: {
     'connectors.title': 'Conectores',
-    'connectors.subtitle': 'Envíe los hallazgos a las herramientas de sus equipos.',
+    'connectors.subtitle':
+      'Envíe los hallazgos a las herramientas de sus equipos e importe las aplicaciones que entregaron.',
     'connectors.loadError': 'No se pudieron cargar los conectores.',
     'connectors.locked':
       'SECREVIEW_CONNECTORS_ENABLED vale false: el operador bloqueó todos los conectores.',
@@ -127,6 +134,8 @@ export const connectors = defineMessages({
       'Abre una issue de GitHub por cada hallazgo, en el repositorio que elija.',
     'connectors.about.gitlab':
       'Abre una incidencia confidencial de GitLab por cada hallazgo, en el proyecto que elija.',
+    'connectors.about.artifactory':
+      'Importa de Artifactory las dependencias de las aplicaciones ya entregadas, con Xray.',
     'connectors.about.plugin': 'Conector de terceros autorizado por SECREVIEW_CONNECTORS_PLUGINS.',
     'connectors.state.on': 'Activo',
     'connectors.state.off': 'Inactivo',

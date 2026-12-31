@@ -82,7 +82,8 @@ security-review-ci scan-deps uv.lock web/package-lock.json --project my-project 
 - La [purge](../advanced/database.md#conservation-des-rapports-sans-findings) conserve ces scans,
   même sans findings.
 - Une application déjà en production, sans pipeline, peut être vérifiée
-  [à partir de son image](../advanced/delivered-images.md).
+  à partir d'Artifactory, dans l'[interface web](connectors/artifactory.md) ou avec un
+  [script](../advanced/delivered-images.md).
 
 La date de publication (**Publié le**) et le score CVSS sont vides pour les avis importés avant la
 version 15.15, jusqu'à la prochaine mise à jour de la base.

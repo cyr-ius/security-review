@@ -82,6 +82,9 @@ class AuditAction(StrEnum):
     # The identity card of a project reported by the MCP agent, or confirmed by a person (see
     # reports.project_profile)
     PROJECT_PROFILE_CHANGED = "project.profile_changed"
+    # An application of Artifactory linked to a project or unlinked, or its versions imported (see
+    # connectors.imports)
+    PROJECT_ARTIFACTS_CHANGED = "project.artifacts_changed"
     # Roles of a user on every project, and on projects (see access_control)
     USER_ROLES_CHANGED = "user.roles_changed"
     USER_PROJECTS_CHANGED = "user.projects_changed"

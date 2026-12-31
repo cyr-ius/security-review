@@ -120,6 +120,28 @@ class ConnectionClient:
         query: Mapping[str, str] | None = None,
     ) -> dict[str, Any]:
         """Send a request to the system and return its JSON answer (see api.HttpClient)."""
+        raw = self.fetch(method, path, json_body=json_body, query=query)
+        try:
+            document = json.loads(raw)
+        except ValueError:
+            raise ConnectorError("invalid", f"{self.name} sent invalid JSON") from None
+        if not isinstance(document, dict):
+            raise ConnectorError("invalid", f"{self.name} sent an unexpected answer")
+        return document
+
+    def fetch(
+        self,
+        method: str,
+        path: str,
+        *,
+        json_body: Mapping[str, Any] | None = None,
+        text_body: str | None = None,
+        query: Mapping[str, str] | None = None,
+        max_bytes: int = MAX_RESPONSE_BYTES,
+        timeout: float = HTTP_TIMEOUT,
+    ) -> bytes:
+        """Send a request, with the same checks, and return its raw answer (an archive, a large
+        JSON document): for the import sources, not part of the API of the connectors."""
         if method not in METHODS:
             raise ConnectorError("invalid", f"{self.name}: method {method} not allowed")
         headers = {
@@ -131,27 +153,24 @@ class ConnectionClient:
         if json_body is not None:
             data = json.dumps(json_body).encode("utf-8")
             headers["Content-Type"] = "application/json"
+        elif text_body is not None:
+            data = text_body.encode("utf-8")
+            headers["Content-Type"] = "text/plain"
         request = urllib.request.Request(
             self._url(path, query), data=data, headers=headers, method=method
         )
         try:
-            with _opener(self.settings).open(request, timeout=HTTP_TIMEOUT) as response:
-                raw = response.read(MAX_RESPONSE_BYTES + 1)
+            with _opener(self.settings).open(request, timeout=timeout) as response:
+                raw = response.read(max_bytes + 1)
         except urllib.error.HTTPError as exc:
             self._raise_http(exc)
         except (urllib.error.URLError, OSError) as exc:
             raise ConnectorError(
                 "unreachable", self.scrub(f"{self.name} unreachable: {exc}")[:MAX_ERROR_CHARS]
             ) from None
-        if len(raw) > MAX_RESPONSE_BYTES:
+        if len(raw) > max_bytes:
             raise ConnectorError("invalid", f"{self.name} answer too large")
-        try:
-            document = json.loads(raw)
-        except ValueError:
-            raise ConnectorError("invalid", f"{self.name} sent invalid JSON") from None
-        if not isinstance(document, dict):
-            raise ConnectorError("invalid", f"{self.name} sent an unexpected answer")
-        return document
+        return raw
 
     def _raise_http(self, exc: urllib.error.HTTPError) -> None:
         """Raise the ConnectorError of an HTTP error answer."""

@@ -174,7 +174,11 @@
   dans la page **Connecteurs** sont stockés en clair, jamais renvoyés (`***`) et liés à l'hôte de
   leur URL ; un connecteur tiers n'est chargé que si `SECREVIEW_CONNECTORS_PLUGINS` le nomme et
   ne joint que son URL configurée par le client du serveur Controller, voir
-  [connecteurs](../advanced/connectors.md#securite). Avec
+  [connecteurs](../advanced/connectors.md#securite). Le connecteur
+  [Artifactory](../advanced/connectors.md#artifactory), lui aussi désactivé par défaut, ne fait que lire :
+  les SBOM des versions livrées, dans les dépôts listés, réponses bornées à 20 Mio, délai de
+  60 secondes ; seul un administrateur y recherche, un membre d'un projet ne voit que les applications
+  associées à ce projet. Avec
   `SECREVIEW_AUDIT_SYSLOG_ADDRESS` ou un serveur défini sur la page **Journal d'audit**
   (désactivé par défaut ; permission `settings.manage`, `udp://`, `tcp://` ou `tls://`
   uniquement, modification inscrite au journal d'audit), le serveur Controller envoie les

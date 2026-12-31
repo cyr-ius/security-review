@@ -1,0 +1,158 @@
+"""Routes of the import from Artifactory (see connectors.imports): an administrator links the
+applications to the projects, the members who may save reports import the version in production."""
+
+import logging
+from collections.abc import Callable
+from typing import Annotated
+
+from fastapi import APIRouter, Depends, HTTPException, Path, Query, Response, status
+from fastapi.concurrency import run_in_threadpool
+
+from .. import app_settings
+from ..config import Settings, get_settings
+from ..connectors import ConnectorError, artifactory, imports
+from ..reports.services import NotFoundError
+from ..storage.project_names import ProjectName
+from .deps import (
+    CurrentIdentity,
+    Permission,
+    SettingsManager,
+    actor_of,
+    has_permission,
+    require,
+    unprocessable,
+)
+from .schemas import (
+    ArtifactApplication,
+    ArtifactImported,
+    ArtifactImportRequest,
+    ArtifactLinkCreate,
+    ArtifactLinkPublic,
+    ArtifactVersion,
+    Identity,
+    ProjectArtifacts,
+)
+
+logger = logging.getLogger("security_review.web")
+
+router = APIRouter(tags=["artifacts"])
+
+ProjectPath = Annotated[ProjectName, Path()]
+ReportWriter = Annotated[Identity, Depends(require(Permission.REPORTS_WRITE))]
+# The configuration or another import is at fault, not Artifactory
+_CONFLICT_CODES = frozenset({"disabled", "not_configured", "in_progress"})
+# This application or version cannot be imported
+_CONTENT_CODES = frozenset({"not_listed", "not_indexed", "no_dependency"})
+
+
+async def _call[T](function: Callable[..., T], *args: object) -> T:
+    """Run a function of ``imports`` and turn its errors into HTTP errors (404, 409, 422, 502)."""
+    try:
+        return await run_in_threadpool(function, *args)
+    except NotFoundError as exc:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, str(exc)) from exc
+    except ConnectorError as exc:
+        code = status.HTTP_502_BAD_GATEWAY
+        if exc.code in _CONFLICT_CODES:
+            code = status.HTTP_409_CONFLICT
+        elif exc.code in _CONTENT_CODES:
+            code = status.HTTP_422_UNPROCESSABLE_CONTENT
+        raise HTTPException(code, f"{exc.code}: {exc}") from exc
+    except ValueError as exc:
+        raise unprocessable(exc) from exc
+
+
+async def _settings() -> Settings:
+    """Settings with those of the web interface (outgoing proxy)."""
+    return await run_in_threadpool(app_settings.effective_settings, get_settings())
+
+
+def _reachable(identity: Identity, permission: Permission, project: str) -> None:
+    """Refuse (404) a project outside the permission of the caller, like an unknown one."""
+    if not has_permission(identity, permission, project):
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Not found")
+
+
+@router.get("/artifacts/applications")
+async def search_applications(
+    identity: SettingsManager,
+    search: Annotated[str, Query(pattern=f"^{artifactory.SEARCH.pattern}$", max_length=100)],
+) -> list[ArtifactApplication]:
+    """Applications of the allowed repositories whose path contains ``search`` (50 at most)."""
+    found = await _call(imports.search, await _settings(), search)
+    return [ArtifactApplication.model_validate(item) for item in found]
+
+
+@router.get("/artifacts/links")
+async def artifact_links(identity: SettingsManager) -> list[ArtifactLinkPublic]:
+    """Applications linked to every project."""
+    found = await run_in_threadpool(imports.list_links)
+    return [ArtifactLinkPublic.model_validate(item) for item in found]
+
+
+@router.post("/projects/{project}/artifacts", status_code=status.HTTP_201_CREATED)
+async def link_application(
+    project: ProjectPath, body: ArtifactLinkCreate, identity: SettingsManager
+) -> ArtifactLinkPublic:
+    """Link an application of Artifactory to a project: its members may then import it."""
+    link = await _call(
+        imports.add_link, await _settings(), project, body.application, actor_of(identity)
+    )
+    logger.info("Application linked to %s by %s", project, identity.client)
+    return ArtifactLinkPublic.model_validate(link)
+
+
+@router.delete("/projects/{project}/artifacts/{link_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def unlink_application(
+    project: ProjectPath, link_id: int, identity: SettingsManager
+) -> Response:
+    """Unlink an application of a project (the reports already imported are kept)."""
+    await _call(imports.delete_link, project, link_id, actor_of(identity))
+    logger.info("Application unlinked from %s by %s", project, identity.client)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.get("/projects/{project}/artifacts")
+async def project_artifacts(project: ProjectPath, identity: CurrentIdentity) -> ProjectArtifacts:
+    """Applications linked to a project, their last version imported, and whether the caller may
+    import one now."""
+    _reachable(identity, Permission.REPORTS_READ, project)
+    links = await run_in_threadpool(imports.list_links, project)
+    available = await run_in_threadpool(imports.available, await _settings())
+    return ProjectArtifacts(
+        importable=available and has_permission(identity, Permission.REPORTS_WRITE, project),
+        applications=[ArtifactLinkPublic.model_validate(link) for link in links],
+    )
+
+
+@router.get("/projects/{project}/artifacts/{link_id}/versions")
+async def artifact_versions(
+    project: ProjectPath, link_id: int, identity: ReportWriter
+) -> list[ArtifactVersion]:
+    """Versions delivered of an application linked to a project, the most recent first."""
+    _reachable(identity, Permission.REPORTS_WRITE, project)
+    found = await _call(imports.versions, await _settings(), project, link_id)
+    return [ArtifactVersion.model_validate(item) for item in found]
+
+
+@router.post("/projects/{project}/artifacts/import", status_code=status.HTTP_201_CREATED)
+async def import_artifacts(
+    project: ProjectPath, body: ArtifactImportRequest, identity: ReportWriter
+) -> ArtifactImported:
+    """Save the dependency scan of the version in production of every application of a project.
+
+    409 when the import is switched off or another one runs, 422 when a version has no SBOM or no
+    application dependency (nothing is saved then), 502 when Artifactory cannot be read.
+    """
+    _reachable(identity, Permission.REPORTS_WRITE, project)
+    author = identity.client if identity.auth_source is not None else None
+    result = await _call(
+        imports.import_versions,
+        await _settings(),
+        project,
+        body.versions,
+        actor_of(identity),
+        author,
+    )
+    logger.info("Report %s of %s imported by %s", result["report_id"], project, identity.client)
+    return ArtifactImported.model_validate(result)

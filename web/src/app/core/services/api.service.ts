@@ -88,6 +88,11 @@ import {
   OpenGrepRuleWrite,
   OpenGrepRuleValidation,
   StandardPackImportResult,
+  ArtifactApplication,
+  ArtifactImported,
+  ArtifactLink,
+  ArtifactVersion,
+  ProjectArtifacts,
   ConnectorDestination,
   ConnectorSystem,
   ConnectorKind,
@@ -945,6 +950,43 @@ export class ApiService {
 
   exportFinding(id: number, kind: ConnectorKind): Observable<FindingExport> {
     return this.http.post<FindingExport>(`${API_URL}/findings/${id}/exports/${kind}`, {});
+  }
+
+  /** Applications of the allowed repositories of Artifactory whose path contains ``search``. */
+  searchArtifacts(search: string): Observable<ArtifactApplication[]> {
+    return this.http.get<ArtifactApplication[]>(`${API_URL}/artifacts/applications`, {
+      params: { search },
+    });
+  }
+
+  /** Applications of Artifactory linked to every project (settings.manage). */
+  artifactLinks(): Observable<ArtifactLink[]> {
+    return this.http.get<ArtifactLink[]>(`${API_URL}/artifacts/links`);
+  }
+
+  linkArtifact(project: string, application: string): Observable<ArtifactLink> {
+    return this.http.post<ArtifactLink>(this.artifactsUrl(project), { application });
+  }
+
+  unlinkArtifact(project: string, id: number): Observable<void> {
+    return this.http.delete<void>(`${this.artifactsUrl(project)}/${id}`);
+  }
+
+  projectArtifacts(project: string): Observable<ProjectArtifacts> {
+    return this.http.get<ProjectArtifacts>(this.artifactsUrl(project));
+  }
+
+  artifactVersions(project: string, id: number): Observable<ArtifactVersion[]> {
+    return this.http.get<ArtifactVersion[]>(`${this.artifactsUrl(project)}/${id}/versions`);
+  }
+
+  /** Import one version of each application of a project, by path. */
+  importArtifacts(project: string, versions: string[]): Observable<ArtifactImported> {
+    return this.http.post<ArtifactImported>(`${this.artifactsUrl(project)}/import`, { versions });
+  }
+
+  private artifactsUrl(project: string): string {
+    return `${API_URL}/projects/${encodeURIComponent(project)}/artifacts`;
   }
 
   advisories(): Observable<AdvisoryOverview> {

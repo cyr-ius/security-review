@@ -14,8 +14,10 @@ nouvelle vulnérabilité touche.
 - **[Syft](https://github.com/anchore/syft)**, qui télécharge l'image et l'analyse, quel que soit
   son registre (Harbor, Nexus, GitLab, Artifactory sans Xray...).
 
-C'est un script à lancer vous-même, pas une fonction des serveurs : ni le serveur Controller ni le
-serveur MCP ne se connectent à Artifactory, à Xray ou au registre.
+C'est un script à lancer vous-même : utilisez-le sans Xray, ou pour de nombreuses applications à la
+fois. Avec Artifactory et Xray, le
+[connecteur Artifactory](../usage/connectors/artifactory.md) importe les versions en production d'un
+projet depuis l'interface web.
 
 ## Ce que dit une image
 

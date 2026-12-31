@@ -55,6 +55,11 @@ def _connector(kind: str) -> Connector:
         raise HTTPException(status.HTTP_404_NOT_FOUND, str(exc)) from exc
 
 
+def _connection(kind: str) -> Connector:
+    """The connector or the import source of ``kind``: both have a connection (404 when unknown)."""
+    return registry.sources().get(kind) or _connector(kind)
+
+
 def _describe() -> dict:
     """Connector settings and every connection."""
     settings = get_settings()
@@ -65,7 +70,11 @@ def _describe() -> dict:
         "plugins": registry.plugin_names(settings.connectors_plugins),
         "connectors": [
             connections.describe(connector, registry.is_builtin(connector), settings)
-            for connector in registry.connectors(settings).values()
+            | {"purpose": "import" if registry.is_source(connector) else "export"}
+            for connector in [
+                *registry.connectors(settings).values(),
+                *registry.sources().values(),
+            ]
         ],
     }
 
@@ -91,7 +100,7 @@ async def set_connector(
     ``null`` or ``""`` deletes the stored value, a secret sent back as ``***`` is kept. Refused
     (422) for a value whose variable is set, or a new host without its secrets entered again.
     The change is recorded in the audit log, secrets masked."""
-    connector = _connector(kind)
+    connector = _connection(kind)
     try:
         await run_in_threadpool(connections.set_connection, connector, body, actor_of(identity))
     except ValueError as exc:
@@ -108,7 +117,7 @@ async def switch_connector(
     """Switch a connector on or off: nothing is sent through a connector switched off. Refused
     (422) when SECREVIEW_CONNECTORS_ENABLED is false, or to switch on a connection that is not
     configured. The change is recorded in the audit log."""
-    connector = _connector(kind)
+    connector = _connection(kind)
     try:
         await run_in_threadpool(
             connections.set_enabled, connector, body.enabled, actor_of(identity), get_settings()
@@ -127,7 +136,7 @@ async def test_connector(
     """Test the connection with the stored values and those of the body (not stored), with a
     read-only request to the system, the connector switched on or not. The same checks as a
     change apply."""
-    connector = _connector(kind)
+    connector = _connection(kind)
     try:
         state = await run_in_threadpool(connections.candidate, connector, body)
     except ValueError as exc:

@@ -319,11 +319,12 @@ def save(
     review_group: str | None = None,
     exact: bool | None = None,
     started_at: datetime | None = None,
+    reviewer: str = REVIEWER,
 ) -> dict:
     """Store the vulnerabilities and hygiene issues of the scans as one report.
     ``review_group`` is the id of the scan ticket that sent the files, if any; ``exact`` tells
     whether the client checked that they are those of ``commit_sha`` (None: not checked);
-    ``started_at`` is the start of the scan, for its duration.
+    ``started_at`` is the start of the scan, for its duration; ``reviewer`` what made it.
 
     Raises:
         ValueError: Too many findings or invalid report fields (author...).
@@ -341,7 +342,7 @@ def save(
         snapshot_exact=exact,
         dependency_inventory=dependency_inventory(results),
         started_at=started_at,
-        **report_content(results),
+        **report_content(results, reviewer),
     )
 
 

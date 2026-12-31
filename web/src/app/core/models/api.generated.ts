@@ -142,8 +142,54 @@ export interface AppSettings {
   osv: OsvSettings;
 }
 
+/** An application found in Artifactory: the folder of its versions, and the last one. */
+export interface ArtifactApplication {
+  application: string;
+  latest: string;
+  delivered_at: string;
+}
+
+/**
+ * Body of POST /projects/{project}/artifacts/import: the path of the version in production
+ * of each application linked to the project.
+ */
+export interface ArtifactImportRequest {
+  versions: Array<string>;
+}
+
+/** The report saved by an import. */
+export interface ArtifactImported {
+  report_id: number;
+  components: number;
+  vulnerabilities: number;
+}
+
+/** Body of POST /projects/{project}/artifacts. */
+export interface ArtifactLinkCreate {
+  application: string;
+}
+
+/** An application linked to a project, and the last version imported (``null``: none). */
+export interface ArtifactLinkPublic {
+  id: number;
+  project: string;
+  application: string;
+  created_at: string;
+  created_by: string | null;
+  imported_path: string | null;
+  imported_at: string | null;
+  imported_by: string | null;
+}
+
+/** A version delivered: ``path`` is the file in Artifactory, to send to the import. */
+export interface ArtifactVersion {
+  path: string;
+  version: string;
+  delivered_at: string;
+}
+
 /** Kinds of audit events (stored as text: a new kind needs no migration). */
-export type AuditAction = "finding.status_changed" | "finding.status_proposed" | "finding.proposal_rejected" | "finding.commented" | "finding.severity_changed" | "token.created" | "token.rotated" | "token.revoked" | "token.projects_changed" | "enrollment.requested" | "enrollment.approved" | "enrollment.rejected" | "role.created" | "role.updated" | "role.deleted" | "group.created" | "group.updated" | "group.deleted" | "group.roles_changed" | "group.members_changed" | "user.groups_changed" | "project.created" | "project.deleted" | "project.renamed" | "project.joined" | "project.autojoin_changed" | "project.codebase_review_changed" | "project.default_branch_changed" | "project.profile_changed" | "user.roles_changed" | "user.projects_changed" | "oidc.mappings_changed" | "access.denied" | "user.login" | "user.login_failed" | "user.logout" | "audit_syslog.changed" | "controller_url.changed" | "mcp_scan_delegation.changed" | "scan_engine_fallback.changed" | "agent_scans.changed" | "osv_download.changed" | "osv_ecosystems.changed" | "finding.exported" | "connector.target_changed" | "connector.changed" | "oauth.client_registered" | "oauth.grant_approved" | "oauth.grant_denied" | "oauth.grant_revoked" | "oauth.refresh_reused" | "mcp_oauth.changed" | "opengrep_rule.proposed" | "opengrep_rule.approved" | "opengrep_rule.rejected" | "scan_ticket.issued" | "scan_engine.enrolled" | "scan_engine.revoked" | "scan_engine.left" | "scan_engine.expired" | "policy.created" | "policy.updated" | "policy.deleted" | "project.policy_changed" | "project.policy_overridden" | "fix_severity.changed";
+export type AuditAction = "finding.status_changed" | "finding.status_proposed" | "finding.proposal_rejected" | "finding.commented" | "finding.severity_changed" | "token.created" | "token.rotated" | "token.revoked" | "token.projects_changed" | "enrollment.requested" | "enrollment.approved" | "enrollment.rejected" | "role.created" | "role.updated" | "role.deleted" | "group.created" | "group.updated" | "group.deleted" | "group.roles_changed" | "group.members_changed" | "user.groups_changed" | "project.created" | "project.deleted" | "project.renamed" | "project.joined" | "project.autojoin_changed" | "project.codebase_review_changed" | "project.default_branch_changed" | "project.profile_changed" | "project.artifacts_changed" | "user.roles_changed" | "user.projects_changed" | "oidc.mappings_changed" | "access.denied" | "user.login" | "user.login_failed" | "user.logout" | "audit_syslog.changed" | "controller_url.changed" | "mcp_scan_delegation.changed" | "scan_engine_fallback.changed" | "agent_scans.changed" | "osv_download.changed" | "osv_ecosystems.changed" | "finding.exported" | "connector.target_changed" | "connector.changed" | "oauth.client_registered" | "oauth.grant_approved" | "oauth.grant_denied" | "oauth.grant_revoked" | "oauth.refresh_reused" | "mcp_oauth.changed" | "opengrep_rule.proposed" | "opengrep_rule.approved" | "opengrep_rule.rejected" | "scan_ticket.issued" | "scan_engine.enrolled" | "scan_engine.revoked" | "scan_engine.left" | "scan_engine.expired" | "policy.created" | "policy.updated" | "policy.deleted" | "project.policy_changed" | "project.policy_overridden" | "fix_severity.changed";
 
 /** One entry of the audit log (details never hold a secret). */
 export interface AuditEvent {
@@ -370,10 +416,14 @@ export interface ConnectorFieldState {
   effective: string | null;
 }
 
-/** A connector: its connection and what a project chooses (``destination``). */
+/**
+ * A connector: its connection and what a project chooses (``destination``). ``purpose``:
+ * ``export`` sends findings, ``import`` reads delivered applications (see connectors.imports).
+ */
 export interface ConnectorInfo {
   kind: string;
   name: string;
+  purpose: "export" | "import";
   builtin: boolean;
   configured: boolean;
   enabled: boolean;
@@ -1691,6 +1741,12 @@ export interface ProfileValue {
   source: "person" | "agent";
   evidence: string | null;
   reported_value: string | Array<string> | null;
+}
+
+/** Applications of a project; ``importable``: the caller may import a version now. */
+export interface ProjectArtifacts {
+  importable: boolean;
+  applications: Array<ArtifactLinkPublic>;
 }
 
 /** Whether the autojoin of a project is blocked (PUT /projects/{project}/autojoin). */

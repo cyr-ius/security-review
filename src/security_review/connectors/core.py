@@ -77,7 +77,7 @@ def validate_settings(settings: Settings) -> None:
             variable of the former ticketing name is still set.
     """
     _refuse_former_variables()
-    for connector in registry.connectors(settings).values():
+    for connector in [*registry.connectors(settings).values(), *registry.sources().values()]:
         connections.validate_environment(connector)
 
 

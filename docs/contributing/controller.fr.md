@@ -99,6 +99,10 @@ passe uniquement par l'ORM (SQLModel, paramètres liés), jamais par une chaîne
 proxy, sans redirection, réponse bornée). Voir les
 [connecteurs tiers](../usage/connectors/third-party.md).
 
+Une **source** (`connectors/artifactory.py`) lit au lieu d'envoyer. Elle reprend la connexion,
+l'interrupteur et le client HTTP, mais reste à part dans le registre (`registry.sources`) : elle n'est
+jamais proposée pour envoyer un finding, et ne fait pas partie du contrat des connecteurs tiers.
+
 ## Tests
 
 `tests/test_web_api.py` fournit les fixtures de l'API :

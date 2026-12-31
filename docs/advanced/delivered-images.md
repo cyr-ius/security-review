@@ -13,8 +13,9 @@ vulnerability affects.
 - **[Syft](https://github.com/anchore/syft)**, which downloads the image and analyzes it, whatever
   its registry (Harbor, Nexus, GitLab, Artifactory without Xray...).
 
-It is a script to run yourself, not a function of the servers: neither the Controller server nor the
-MCP server connects to Artifactory, Xray or the registry.
+It is a script to run yourself: use it without Xray, or for many applications at once. With
+Artifactory and Xray, the [Artifactory connector](../usage/connectors/artifactory.md) imports the
+versions in production of a project from the web interface.
 
 ## What an image tells
 
