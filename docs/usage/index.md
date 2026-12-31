@@ -15,76 +15,123 @@ opens the interface: tokens are for the agents and the pipelines.
 A page is missing? You do not hold its permission: ask an administrator (see
 [permissions](access-control.md#permissions)).
 
+## What do you want to do?
+
+| To... | Go to |
+|---|---|
+| See the state of a project | **Projects**, then click the project |
+| Decide on a finding | **Findings** ([triage](triage.md)) |
+| Approve a project asked by an agent | **Pending projects** on **Projects** |
+| Know which projects a CVE affects | **Vulnerabilities** ([vulnerabilities](vulnerabilities.md)) |
+| Create a token for a pipeline | **Tokens** ([tokens](tokens.md)) |
+| Give someone access | **Users** ([user accounts](user-accounts.md)) |
+
 ## Finding your way
 
-- The **sidebar** groups the pages in four sections: **Supervision** (projects),
-  **Review** (findings, proposals and accepted risks, vulnerabilities, with `reports.read`), **Reference** (rules,
-  checklists, standards, OSV database) and **Administration**. You only see the pages your
-  permissions allow. **Findings** shows the number of open findings in the projects you read and,
-  with an hourglass, the risk acceptances expired or about to expire.
-- **Backspace** goes up the breadcrumb: from a finding to the findings of its project, then to the
-  project, then to the projects. It does nothing while you type or fill in a form.
-- The **search field** in the middle of the top bar is the only one, and adapts to the page. On a
-  page with a list (findings, reports, rules, projects, users...), Ctrl+K (⌘K on a Mac) searches
-  this page: the text filters the list. The magnifier above the list leads to the field too, and is
-  highlighted while a text filters the list; on a page with several lists, each magnifier searches its
-  own. Ctrl+Shift+K (⌘⇧K) searches the whole site; if your browser
-  keeps this shortcut for itself, press Ctrl+K a second time or click **Page** in the field, which
-  then shows **Whole site**. The field goes back to the page when you leave it. On a page without a
-  list, it always searches the whole site.
+### Menu
 
-    The search of the whole site looks in the findings and the reports in your projects, and offers
-    the projects whose name contains the text (open the project, its findings or its reports). While
-    you type, the list shows the first open findings (5) and the latest reports (3) found, with the
-    number of matching findings; Enter opens the first suggestion:
+The **sidebar** groups the pages in four sections. You only see the pages your permissions
+allow.
 
-    | Type | To |
-    |---|---|
-    | `sql injection` | Search the findings (title, rule, CWE, file, description, project, branch, token of the report, and its author for a manager of the users or tokens), the reports, the rules, the checklists or the standards for the text (the last three without filter, according to your permissions) |
-    | `#R12`, `#report:12` | Open report 12 (the interface numbers the reports `R12` and the findings `F34`) |
-    | `xss #R12`, `xss #report:12` | Open report 12, its findings searched for "xss" |
-    | `#F34`, `#finding:34` | Open finding 34 among the findings of its project, whatever its status |
-    | `#5` | Offer finding F5 and report R5 |
-    | `#PY-004`, `#PY-01` | Offer the rule, the checklist item and the findings of that id (the rules and checklists need `rules.read`) |
-    | `scan code #GEN-007`, `xss #F12`, `#R12 #PY-004` | The words in the findings of that rule, of that number or of that report (a rule id needs a digit or `*`: `#include` stays text) |
-    | `#F1*`, `#R2*`, `#AI*` | The findings or reports whose number starts with 1 or 2, the rules, checklist items and findings whose id starts with `AI` (`*` after any `#`) |
-    | `#report:text`, `xss #F*` | Search only the reports, or only the findings |
-    | `#R*`, `#F*`, `*` (or `#report:*`, `#finding:*`) | List every report, every finding, or offer both |
-    | `sql project:shop` | Only in project `shop` |
-    | `date:2026-11`, `date:>=2026-11-01`, `date:<2026` | Only the reports and findings of that day, month or year (UTC), or after (`>`, `>=`) or before (`<`, `<=`) it; two of them make a range |
-    | `author:alice`, `xss author:ali*` | Only the reports and findings of that author, or of the authors starting with `ali` (for a manager of the users or tokens; for anyone else, searched as text) |
-    | `severity:high,critical` (or `sev:`) | Only these severities (risk level of the reports) |
-    | `status:accepted` | Findings with this status (`open`, `unread`, `fixed`, `accepted`, `false_positive`, `acknowledged`) instead of every status (without it, the search finds the findings whatever their status) |
-    | `CVE-2021-44228`, `lodash@4.17.20`, `vuln:lodash` | An advisory or a package in the vulnerability database, with the [projects affected](vulnerabilities.md) |
-    | `rule:PY-004`, `cwe:89` | Searched as text |
+- **Supervision**: projects.
+- **Review**
 
-    Filters and text combine in any order: `sql project:shop sev:high #F*`. One
-    `#report:` or `#finding:` (`#R`, `#F`) per search; the rest of the text is searched. An unknown filter
-    value (`sev:urgent`) is searched as text. A project name typed in full comes first. The
-    findings need `reports.read`.
-- At the bottom of the menu, always visible: **About** (version, links, status of the Controller server; the documentation opens in French for a French interface, else in English). Your name,
-  at the right of the top bar, opens **My account** and **Log out**. **My account** holds the password, the personal tokens and the **Display** card: language (English,
-  French, Spanish), visual identity (**Cobalt**, the default, or **Classic**: palette, fonts and
-  logo) and theme (automatic, light, dark). The language only changes the interface: the language
-  of the reports is set in **Activity**. Your account keeps the theme for every browser; the
-  browser remembers the language and the visual identity, which the login page also offers.
-- A yellow banner at the top of every page asks the administrators (`settings.manage`) to update
-  quickly when a newer version fixes a critical or high vulnerability of the running one, with links
-  to the version and the security advisory. It needs
-  [`SECREVIEW_UPDATE_CHECK_ENABLED=true`](../reference/configuration.md) and disappears once the
-  server is updated.
-- Click a column header to sort a table; the browser remembers the sort.
-- A long list scrolls in its table: the title, the filters, the column headers and **Load more**
-  stay in view. In a small window, the whole page scrolls.
-- **Projects**, **Findings**, **Reports** and **Audit log** read their data again when you come
-  back to the browser tab, so that the reviews saved meanwhile show up (not after **Load more**,
-  nor on **Findings** once a finding was triaged on the page: **Refresh**, the circular arrow at the top of the page, does it then). The
-  pages of settings and reference data, only changed on the page itself, have no **Refresh**.
-- The circled question mark next to a title opens the page of this documentation that explains
-  the page (in French for a French interface, else in English).
-- If the Controller server stops answering, the **Backend unavailable** page opens: it checks again
-  on its own (after 5 s, then with a delay doubled after each failure, up to 60 s, paused while the
-  tab is hidden) or when you click **Retry**, and brings you back to your page once it answers again.
+**Findings** and **Vulnerabilities** need `reports.read`. **Reports** is open to every user.
+Each shows only the projects you read. Open **Reports** from the search field (`#report:*`) or
+with **All reports** on **Findings**.
+
+**Findings** shows the number of open findings in your projects. An hourglass counts the risk
+acceptances expired or about to expire.
+
+Press **Backspace** to go up one level: finding, project, then projects. It does nothing while
+you type.
+
+### Searching
+
+The **search field** in the top bar adapts to the page.
+
+- On a page with a list, press **Ctrl+K** (⌘K on a Mac): the text filters the list.
+- Press **Ctrl+Shift+K** (⌘⇧K) to search the whole site. If your browser keeps this shortcut,
+  press Ctrl+K a second time, or click **Page** in the field, which then shows **Whole site**.
+- On a page without a list, the field always searches the whole site.
+
+The magnifier above a list leads to the field too, and is highlighted while a filter applies.
+With several lists on a page, each magnifier searches its own. The field goes back to the page
+when you leave it.
+
+A search of the whole site looks in the findings and reports of your projects, and offers the
+projects whose name contains the text. It shows the first 5 open findings and the latest 3
+reports. **Enter** opens the first suggestion.
+
+| Type | To |
+|---|---|
+| `sql injection` | Search findings, reports, rules, checklists and standards |
+| `#R12`, `#report:12` | Open report 12 |
+| `xss #R12`, `xss #report:12` | Open report 12 and search "xss" in its findings |
+| `#F34`, `#finding:34` | Open finding 34 among those of its project, whatever its status |
+| `#5` | Offer finding F5 and report R5 |
+| `#PY-004`, `#PY-01` | Offer the rule, checklist item and findings of that id |
+| `scan code #GEN-007`, `xss #F12`, `#R12 #PY-004` | Search these words in the findings of that rule, number or report |
+| `#F1*`, `#R2*`, `#AI*` | Find numbers or ids starting with `1`, `2` or `AI` (`*` after any `#`) |
+| `#report:text`, `xss #F*` | Search only the reports, or only the findings |
+| `#R*`, `#F*`, `*` (or `#report:*`, `#finding:*`) | List every report, every finding, or offer both |
+| `sql project:shop` | Search only in project `shop` |
+| `date:2026-11`, `date:>=2026-11-01`, `date:<2026` | Filter by day, month or year (UTC), after (`>`, `>=`) or before (`<`, `<=`) |
+| `author:alice`, `xss author:ali*` | Filter by author, or authors starting with `ali` |
+| `severity:high,critical` (or `sev:`) | Keep these severities (risk level for reports) |
+| `status:accepted` | Keep findings of this status |
+| `CVE-2021-44228`, `lodash@4.17.20`, `vuln:lodash` | Find an advisory or package, with the [projects affected](vulnerabilities.md) |
+| `rule:PY-004`, `cwe:89` | Search this as plain text |
+
+Good to know:
+
+- The text search covers title, rule, CWE, file, description, project, branch and token of the
+  report. Managers of users or tokens can also search the author; `author:` is plain text for
+  others.
+- Rules, checklists and standards are searched without filter, according to your permissions.
+  Rules and checklists need `rules.read`; findings need `reports.read`.
+- Reports are numbered `R12` and findings `F34`. A rule id needs a digit or `*`: `#include` stays
+  text.
+- Statuses are `open`, `unread`, `fixed`, `accepted`, `false_positive`, `acknowledged`. Without
+  `status:`, every status is found. Two `date:` filters make a range.
+- Filters and text combine in any order: `sql project:shop sev:high #F*`. Use one `#report:` or
+  `#finding:` (`#R`, `#F`) per search.
+- An unknown filter value (`sev:urgent`) is searched as text. A project name typed in full comes
+  first.
+
+### Your account and the display
+
+Your name, at the right of the top bar, opens **My account** and **Log out**. **My account**
+holds your password, your personal tokens and the **Display** card:
+
+- language: English, French, Spanish;
+- visual identity: **Cobalt** (default) or **Classic**;
+- theme: automatic, light, dark.
+
+The language only changes the interface: the language of reports is set in **Activity**. Your
+account keeps the theme everywhere; the browser remembers the language and identity, also
+offered on the login page.
+
+**About**, at the bottom of the menu, shows the version, links and the state of the Controller
+server. The documentation opens in French for a French interface, else in English.
+
+The question mark next to a title opens the documentation of the page.
+
+### Tables, updates and outages
+
+- Click a column header to sort; the browser remembers it.
+- A long list scrolls in its table, with title, filters, headers and **Load more** still visible.
+  In a small window, the whole page scrolls.
+- **Projects**, **Findings**, **Reports** and **Audit log** reload when you come back to the
+  browser tab. Not after **Load more**, nor on **Findings** once you triaged there: use
+  **Refresh** (circular arrow). Settings and reference pages have no **Refresh**.
+- If the Controller server stops answering, **Backend unavailable** opens. It retries after 5 s,
+  then up to every 60 s (paused while hidden), or when you click **Retry**, and brings you back.
+
+A yellow banner asks administrators (`settings.manage`) to update when a newer version fixes a
+critical or high vulnerability. It links to the version and the advisory, and disappears after
+the update. It needs
+[`SECREVIEW_UPDATE_CHECK_ENABLED=true`](../reference/configuration.md).
 
 ![The page of a project: open findings by severity, trend, open findings](../assets/screenshots/project-overview.png)
 
@@ -94,16 +141,63 @@ A page is missing? You do not hold its permission: ask an administrator (see
 
 | Page | What for |
 |---|---|
-| **Projects** | Every project with its open findings by severity: a tile opens the open findings of that severity in every project, a count of the table those of the project, the number of reports its reports. The up and down arrows move from one project to the next, also from the search field, and Enter opens the highlighted one. The starting point: open a project, approve the **Pending projects** requested by the agents |
-| **Project** | Open findings by severity (a tile opens those of the project), security gate (the icon at the bottom right of its card downloads the [SARIF export](../advanced/reports/sarif.md)), trend, most frequent CWEs as a labeled pie, age of the oldest open findings, findings that block the gate (the 20 worst, in a card folded when none blocks it; the [advisories of one vulnerable dependency](../review/analysis/dependencies.md#reading-the-result) folded in one row), **Security frameworks** button to the [summary by framework](projects.md#security-frameworks) (OWASP Top 10, CRA), the [estimated risk](projects.md#estimated-risk) and the PDF report. When the page opens, Enter goes to **Review open findings** |
+| **Projects** | Every project with its open findings by severity. Start here |
+| **Project** | State of one project: findings, gate, trend |
+
+**Projects**: click a severity tile to list those findings in every project, a count in the
+table for one project, the number of reports for its reports. Approve the **Pending projects**
+here. Up and down arrows move between projects, also from the search field; **Enter** opens the
+highlighted one.
+
+**Project** shows:
+
+- open findings by severity; a tile opens those of the project;
+- the security gate, with the [SARIF export](../advanced/reports/sarif.md) icon at the bottom
+  right of its card;
+- the trend, a labeled pie of the most frequent CWEs, the age of the oldest open findings;
+- the 20 worst findings that block the gate, in a card folded when none does (the
+  [advisories of one vulnerable dependency](../review/analysis/dependencies.md#reading-the-result)
+  on one row);
+- **Security frameworks** ([OWASP Top 10, CRA](projects.md#security-frameworks)), with the
+  [estimated risk](projects.md#estimated-risk) and the PDF report.
+
+When the page opens, **Enter** goes to **Review open findings**.
 
 **Review**: **Findings** and **Vulnerabilities** for the users holding `reports.read` (on the projects they read); **Reports** for every user (on the projects they read), opened from the search field (`#report:*`) or **All reports** on the **Findings** page
 
 | Page | What for |
 |---|---|
-| **Findings** | The findings of a project or of every project, once each, in [four views](triage.md#the-findings-page): **Code** (the open ones of the code, worst first), **Dependencies (SCA)** (the open ones of the dependencies), **Proposals** (a status proposed by an agent) and **Accepted risks** (with their expiry date). **All reports**, next to the refresh button, opens the reports of the listed projects. This is where you triage: click a row to fold or unfold its details (a finding also opens at [`/ui/findings/<id>`](triage.md#opening-a-finding-directly)). The search field (title, rule, CWE, file path, description, project, branch, token of the report, and its author for a manager of the users or tokens, `#report:<number>` for the findings of one report, as in the global search, `#R<number>` for the same, `#F<number>` alone for one finding, `#PY-004` alone for the findings of one rule, a `*` at the end for the numbers or ids starting so (`#F1*`, `#AI*`), and the filters `project:`, `sev:`, `status:` (which replaces the status filter), `date:` and `author:`, as the findings listed on the page of a project link to it) narrows the list; the tabs [separate the code findings from the dependency vulnerabilities](triage.md#code-and-dependencies); the project, status, severity and review type filters accept several values. The [advisories of one vulnerable dependency](../review/analysis/dependencies.md#reading-the-result) are folded in one row, whose box selects them all for a bulk decision; when an agent proposes the same status with the same reason for all of them, the unfolded row shows that proposal, applied or rejected once for the whole group |
-| **Vulnerabilities** | The known vulnerabilities that affect your projects, and the search of a package or a CVE in the whole OSV database ([vulnerabilities](vulnerabilities.md)) |
-| **Reports**, **Report** | Every saved review, filtered by one or several projects and risk levels (the search also reads `#R12`, `#R1*`, `project:`, `sev:`, `date:` and `author:`), and its detail: summary, [duration](../reference/prompts-tools.md#duration-of-a-report), [review coverage](../reference/prompts-tools.md#review-coverage), related reports of a codebase review, scanned files of a [code](../review/analysis/scan-codebase.md) or [dependency](../review/analysis/dependencies.md) scan, the New Code evaluation of the [diff-aware gate](../review/gate.md#diff-aware-new-code-gate) for the commit of the report (verdict, classification of each finding, merge base of a fallback, files of the diff a scan skipped), findings (searched by text, filtered by severity and status, the advisories of one vulnerable dependency grouped), Markdown and SARIF download |
+| **Findings** | Triage, in [four views](triage.md#the-findings-page) |
+| **Vulnerabilities** | Known [vulnerabilities](vulnerabilities.md) of your projects, and the OSV database search |
+| **Reports**, **Report** | Every saved review and its detail |
+
+**Findings** shows each finding once, for one project or all, in **Code**, **Dependencies (SCA)**,
+**Proposals** and **Accepted risks**. Click a row to fold or unfold it. **All reports** opens the
+reports of the listed projects.
+
+- Narrow the list with the search field (same syntax as [above](#searching)) and the project,
+  status, severity and review type filters, which accept several values.
+- `status:` replaces the status filter.
+- On this page, `#report:<number>` or `#R<number>` lists the findings of that report. `#F<number>`
+  alone shows one finding, `#PY-004` alone the findings of one rule.
+- [Code and dependencies](triage.md#code-and-dependencies) are on separate tabs.
+- The advisories of one vulnerable dependency are folded in one row, whose box selects them all.
+  When an agent proposes the same status and reason for all, apply or reject it once.
+- A finding also opens at [`/ui/findings/<id>`](triage.md#opening-a-finding-directly).
+
+**Reports** filters by project and risk level (its search also reads `#R12`, `#R1*`,
+`project:`, `sev:`, `date:` and `author:`). A **Report** shows:
+
+- summary, [duration](../reference/prompts-tools.md#duration-of-a-report),
+  [review coverage](../reference/prompts-tools.md#review-coverage) and related reports of a
+  codebase review;
+- files scanned by a [code](../review/analysis/scan-codebase.md) or
+  [dependency](../review/analysis/dependencies.md) scan;
+- the New Code result of the
+  [diff-aware gate](../review/gate.md#diff-aware-new-code-gate) for its commit: verdict,
+  classification of each finding, merge base of a fallback, diff files skipped;
+- findings, searchable and filtered by severity and status;
+- Markdown and SARIF downloads.
 
 **Reference**, edited by the administrators (**Export** and **Import** exchange the rules, checklists and standards as TOML files)
 
@@ -112,13 +206,12 @@ A page is missing? You do not hold its permission: ask an administrator (see
 | **Security policies** | The [security policies](../review/policies.md) the gate applies (code and dependencies) and the findings the agent must fix, with `policies.manage` |
 | **Rules** | The rules of the code scan, one tab per engine: **Pattern rules** ([rules](../review/rules.md)) and **OpenGrep rules**, with the rules proposed by the agents ([OpenGrep](../review/analysis/opengrep.md#managing-rules-from-the-web-interface)) |
 | **Checklists** | The check items followed by the agents ([checklists](../review/checklists.md)) |
-| **Standards** | The development standards given to the AI assistants, and the [guidance](../review/standards.md#agent-guidance) they already get ([standards](../review/standards.md)) |
+| **Standards** | The development standards given to the AI agents, and the [guidance](../review/standards.md#agent-guidance) they already get ([standards](../review/standards.md)) |
 | **OSV database** | State and update of the vulnerability database, automatic download (on/off, interval), choice of the downloaded ecosystems ([dependencies](../review/analysis/dependencies.md#automatic-update-by-the-controller-server)) (`settings.manage`) |
 
-In the edit form, the long text fields (content of a standard, advice of a rule, checkpoint of a
-checklist item) have a full screen button: the text opens in a large editor, next to its
-Markdown preview (**Edit**, **Side by side** or **Preview**); side by side, both panes scroll
-together. The changes go to the form, which still saves or cancels them.
+In the edit form, long text fields (standard content, rule advice, checklist point) have a
+full screen button. It opens a large editor with a Markdown preview: **Edit**, **Side by side**
+or **Preview**. The form still saves or cancels the changes.
 
 **Administration**
 
@@ -140,10 +233,10 @@ delegation of the code scans, the settings of the agents and the scan engines. S
 ## Points to watch
 
 - **An agent never closes a finding.** A blinking robot icon in the **Proposal** column marks a
-  status proposed by an agent: a person with the triage permission applies or rejects it. On the
-  row of a vulnerable dependency, the icon opens it on the **Findings** page. At the top of the page
-  of a project, the **Proposals to review** button counts all its pending proposals and opens them;
-  it is hidden when there are none.
+  status it proposes: a person with the triage permission applies or rejects it.
+    - On a vulnerable dependency row, the icon opens it on **Findings**.
+    - On a project page, **Proposals to review** counts and opens them; it is hidden when there
+      are none.
 - **An accepted risk expires.** Past its date, the finding counts as open again (gate, trends):
   check the **Accepted risks** view of **Findings** regularly.
 - **The secret of a token is shown only once.** Copy it at once. If it is lost or leaked,

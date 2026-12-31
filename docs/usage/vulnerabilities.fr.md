@@ -90,23 +90,5 @@ version 15.15, jusqu'à la prochaine mise à jour de la base.
 
 ## API REST
 
-`GET /api/v1/vulnerabilities` renvoie les mêmes données, par exemple pour un script qui surveille
-les nouveaux avis, avec un [jeton API](tokens.md) :
-
-```bash
-curl -H "Authorization: Bearer $TOKEN" \
-  "https://secreview.example.com/api/v1/vulnerabilities?search=CVE-2021-44228"
-```
-
-| Paramètre | Valeur |
-|---|---|
-| `search` | Paquet, `paquet@version` ou identifiant d'avis ; absent : ce qui touche les projets |
-| `project` | Uniquement ce qui touche ce projet, peut être répété |
-| `severity` | `critical`, `high`, `medium` ou `low`, peut être répété |
-| `sort_by`, `sort_direction` | `published` (par défaut) ou `severity` ; `desc` (par défaut) ou `asc` |
-| `limit`, `offset` | Page (50 par défaut, au plus `SECREVIEW_MAX_LIST_LIMIT`) |
-
-Chaque avis a son `cvss_score` (CVSS v3, `null` si inconnu) et ses `impacts` (projet, paquet, version, fichier, `recommended_upgrade`,
-`report_id`) ; `projects_unchecked` nomme les projets non vérifiés, à traiter comme « inconnus ».
-`GET /api/v1/vulnerabilities/csv` prend les mêmes recherche, filtre et tri et renvoie l'export CSV ;
-son en-tête `X-Export-Truncated` vaut `true` quand il a été coupé.
+Un script peut lire les mêmes données, par exemple pour surveiller les nouveaux avis : voir
+[API des vulnérabilités](../advanced/reports/triage-api.md#api-des-vulnerabilites).

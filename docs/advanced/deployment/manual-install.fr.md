@@ -5,7 +5,7 @@ Docker : le **serveur Controller**, le **serveur MCP** et leur **base SQLite** t
 machine, avec le même utilisateur. Elle convient à un essai, à une petite équipe ou à un
 serveur où les conteneurs ne sont pas autorisés.
 
-Pour un déploiement d'équipe, préférez [Docker Compose](../../getting-started/deploy.md#avec-docker-compose)
+Pour un déploiement d'équipe, préférez [Docker Compose](../../getting-started/deploy.md#avec-docker)
 ou [Kubernetes](kubernetes.md) : PostgreSQL est inclus, et les services redémarrent seuls.
 
 ```text
@@ -93,13 +93,17 @@ security-review-controller token create --label alice   # jeton mcp, affiché un
 
 Ensuite, deux façons de donner un jeton à chaque développeur et à chaque pipeline :
 
-- **Jeton personnel** (avec l'enrôlement, activé par défaut) : le développeur connecte son hôte
-  sans jeton, l'agent l'envoie vers l'interface web à la première revue, où il crée un jeton
-  MCP personnel ; à la revue suivante, l'agent demande le projet, qu'un administrateur valide
-  (page **Projets**), ce qui lui en donne l'accès. Définissez
-  `SECREVIEW_PUBLIC_URL` sur le serveur Controller (ou la page **Général**) pour que
-  l'agent donne le lien : voir
-  [Obtenir un jeton](../../getting-started/host.md#obtenir-un-jeton).
+- **Jeton personnel** (avec l'enrôlement, activé par défaut) :
+    1. le développeur connecte son hôte sans jeton ;
+    2. à la première revue, l'agent l'envoie vers l'interface web, où il crée un jeton MCP
+       personnel ;
+    3. à la revue suivante, l'agent demande le projet ;
+    4. un administrateur le valide (page **Projets**), ce qui lui en donne l'accès.
+
+    Définissez `SECREVIEW_PUBLIC_URL` sur le serveur Controller (ou la page **Général**) pour
+    que l'agent donne le lien : voir
+    [Obtenir un jeton](../../getting-started/host.md#obtenir-un-jeton).
+
 - **Créé par l'administrateur** : `security-review-controller token create --label <nom>`, par
   exemple pour un pipeline, puis remis à son propriétaire.
 

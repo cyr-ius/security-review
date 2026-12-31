@@ -1,12 +1,16 @@
 # Scan engines
 
-With many developers, the code scans of the pipelines (`security-review-ci scan-codebase`, and
-[`scan_codebase`](../../review/analysis/scan-codebase.md#scan-started-by-the-agent-scan_codebase)
-of the agents) and the [`scan_code` fragments delegated by the MCP server](../../review/analysis/opengrep.md#fragment-scans-scan_code)
-take the CPU and memory of the Controller server: the internal rules run in its process,
-OpenGrep in its sub-processes. The **scan engines** (`security-review-scan-engine`) take this
-work over, as many replicas as needed. They are **optional**: without them, the Controller server
-scans itself, as before.
+**Scan engines** (`security-review-scan-engine`) run the code scans outside the Controller server,
+on as many replicas as needed. They are **optional**: without them, the Controller server scans
+itself.
+
+With many developers, these scans take the CPU and memory of the Controller server (internal rules
+in its process, OpenGrep in sub-processes):
+
+- the pipelines (`security-review-ci scan-codebase`);
+- [`scan_codebase`](../../review/analysis/scan-codebase.md#scan-started-by-the-agent-scan_codebase)
+  of the agents;
+- the [`scan_code` fragments delegated by the MCP server](../../review/analysis/opengrep.md#fragment-scans-scan_code).
 
 ```mermaid
 flowchart LR
@@ -50,7 +54,7 @@ database.
     ```
 
 2. Give it to the Controller server: it turns the engines on. **No address of the engines** is
-   needed, nor a load balancer in front of them:
+   needed, nor a load balancer:
 
     ```bash
     SECREVIEW_SCAN_ENGINE_TOKEN=<secret>
@@ -66,18 +70,24 @@ database.
     security-review-scan-engine --host 0.0.0.0 --port 8000
     ```
 
-    With the image: `docker run -e SECREVIEW_OPENGREP_ENABLED=true ... ghcr.io/sec-review/security-review:latest scan-engine`;
-    with Compose: the file [`examples/docker/docker-compose.scan-engines.yml`](https://github.com/sec-review/security-review/blob/{{ release_tag }}/examples/docker/docker-compose.scan-engines.yml), the complete
-    deployment with two engines (see [Docker](../deployment/docker.md#scan-engines)); on
-    Kubernetes: [`examples/kubernetes/scan-engine.yaml`](https://github.com/sec-review/security-review/blob/{{ release_tag }}/examples/kubernetes/scan-engine.yaml) (two replicas, Deployment and
-    NetworkPolicy, the pod IP given in `SECREVIEW_SCAN_ENGINE_ADVERTISE_URL`, see
-    [Kubernetes](../deployment/kubernetes.md#scan-engines)).
+    Other ways to start them:
 
-4. The engines get the OpenGrep rules from the database of the Controller server: the default
-   rules are installed there at its start. Run it with the same version as the engines; its
-   image validates the OpenGrep rules created or edited in the web interface, OpenGrep enabled or
-   not. Enable OpenGrep on it too (`SECREVIEW_OPENGREP_ENABLED=true`) for the scans it runs when
-   no engine answers.
+    - with the image: `docker run -e SECREVIEW_OPENGREP_ENABLED=true ... ghcr.io/sec-review/security-review:latest scan-engine`;
+    - with Compose:
+      [`examples/docker/docker-compose.scan-engines.yml`](https://github.com/sec-review/security-review/blob/{{ release_tag }}/examples/docker/docker-compose.scan-engines.yml),
+      two engines (see [Docker](../deployment/docker.md#scan-engines));
+    - on Kubernetes:
+      [`examples/kubernetes/scan-engine.yaml`](https://github.com/sec-review/security-review/blob/{{ release_tag }}/examples/kubernetes/scan-engine.yaml),
+      two replicas with a NetworkPolicy, the pod IP in `SECREVIEW_SCAN_ENGINE_ADVERTISE_URL`
+      (see [Kubernetes](../deployment/kubernetes.md#scan-engines)).
+
+4. The engines get the OpenGrep rules from the Controller server, which installs the default ones
+   at its start:
+
+    - run it with the same version as the engines;
+    - its image validates the rules edited in the web interface, OpenGrep enabled or not;
+    - enable OpenGrep on it too (`SECREVIEW_OPENGREP_ENABLED=true`) for the scans it runs when no
+      engine answers.
 
 An engine refuses to start without the secret or without `SECREVIEW_CONTROLLER_URL`, read from
 its environment only, never from a `.env` file. `SECREVIEW_PUBLIC_URL`, when set on an engine, takes
@@ -85,48 +95,62 @@ precedence over `SECREVIEW_CONTROLLER_URL`.
 
 | Variable | Default | Where | Role |
 |---|---|---|---|
-| `SECREVIEW_SCAN_ENGINE_TOKEN` | — | both | Shared secret, at least 32 characters: the scans sent to the engines, and their enrollment. Set on the Controller server, it turns the engines on; unset: the Controller server scans itself |
+| `SECREVIEW_SCAN_ENGINE_TOKEN` | — | both | Shared secret (32 characters at least) for scans and enrollment |
 | `SECREVIEW_SCAN_ENGINE_NETWORKS` | private and loopback networks | Controller server | Networks (CIDR) where the engines may advertise their address: an IP address in one of them, never a host name |
 | `SECREVIEW_SCAN_ENGINE_TIMEOUT_SECONDS` | `660` | Controller server | Time limit of a scan by an engine, above `SECREVIEW_OPENGREP_TIMEOUT_SECONDS` of the engines |
 | `SECREVIEW_SCAN_ENGINE_FALLBACK` | `refuse` | Controller server | When no engine answers: `refuse` the scan, or scan `local`ly; unset, set on the [**Activity**](../../usage/activity.md#scan-engines) page |
 | `SECREVIEW_SCAN_ENGINE_ACCESS_TOKEN_MINUTES` | `15` | Controller server | Validity of the OAuth access token of an engine (1 to 1440) |
 | `SECREVIEW_SCAN_ENGINE_RETENTION_DAYS` | `7` | Controller server | An engine not seen for this many days is deleted (1 to 365) |
 | `SECREVIEW_CONTROLLER_URL` | — | Scan engine | Internal address of the Controller server, where the engine enrolls and reads the rules (required) |
-| `SECREVIEW_SCAN_ENGINE_ADVERTISE_URL` | IP address of the host name and listening port | Scan engine | Root URL where the Controller server sends the scans to this engine, given at its enrollment (e.g. `http://10.42.0.17:8000`, the pod IP) |
+| `SECREVIEW_SCAN_ENGINE_ADVERTISE_URL` | IP address of the host name and listening port | Scan engine | Root URL where the Controller server sends the scans to this engine |
+
+- `SECREVIEW_SCAN_ENGINE_TOKEN`, set on the Controller server, turns the engines on; unset, the
+  Controller server scans itself.
+- `SECREVIEW_SCAN_ENGINE_ADVERTISE_URL` is given at enrollment, e.g. `http://10.42.0.17:8000` (the
+  pod IP).
 
 ## Enrollment and access tokens
 
 An engine reads no database. At its start, each replica:
 
 1. **enrolls** with the Controller server: `POST /engine/v1/enroll` with the shared secret, its
-   name (host name), its version and **its URL**, where the Controller server sends it the scans. The Controller server gives it its own OAuth client, a
-   client id (`eng_…`) and a client secret, given once and kept in the memory of the engine only;
+   name (host name), its version and **its URL**, where the scans will be sent.
+
+    The Controller server gives it its own OAuth client: a client id (`eng_…`) and a client secret,
+    given once and kept in the memory of the engine only;
 2. gets an **access token** with the OAuth 2.0 `client_credentials` grant
    (`POST /engine/v1/token`, client authenticated by HTTP Basic), valid
-   `SECREVIEW_SCAN_ENGINE_ACCESS_TOKEN_MINUTES`. It renews it before it expires, in the
-   background, which also tells the Controller server it is alive;
-3. sends a **heartbeat** with its free OpenGrep slots, its capacity, the scans and files it is
-   processing now, and what it did since it started (code scans, fragments, files, failures,
-   scans refused when busy) (`POST /api/v1/engine/heartbeat`): every 30 seconds when idle, every
-   5 seconds while it scans, and at once (at most once a second) when a scan starts or ends;
+   `SECREVIEW_SCAN_ENGINE_ACCESS_TOKEN_MINUTES`. It renews it in the background before it expires,
+   which also tells the Controller server it is alive;
+3. sends a **heartbeat** (`POST /api/v1/engine/heartbeat`): every 30 seconds when idle, every
+   5 seconds while it scans, and at once (at most once a second) when a scan starts or ends.
+
+    It carries the free OpenGrep slots, the capacity, the scans and files in progress, and what was
+    done since the start (code scans, fragments, files, failures, scans refused when busy);
 4. reads the rules with this token through the REST API of the Controller server
    (`/api/v1/engine/*`, see [Rules](#rules));
-5. when it stops (`SIGTERM`: rolling update, node drained, scale down), once its scans in
-   progress are over, **leaves** the Controller server (`DELETE /api/v1/engine/self` with its
-   access token), which forgets it at once. At its next start, on the same node or another one,
-   it enrolls as a new engine: the stopped engines do not pile up on the **Activity** page.
+5. when it stops (`SIGTERM`: rolling update, node drained, scale down), once its scans are over,
+   **leaves** (`DELETE /api/v1/engine/self` with its access token). The Controller server forgets it
+   at once.
+
+    At its next start it enrolls as a new engine: stopped engines do not pile up on the
+    **Activity** page.
 
 ## How the scans reach the engines
 
-The Controller server needs no address of the engines: it sends each code scan or `scan_code`
-fragment to `POST /engine/v1/scan` at the URL of an **active** engine, one whose heartbeat is less
-than 90 seconds old, **the one with the most free slots** of the kind of scan first (random order
-among equals). A busy or unreachable engine is replaced by the next one, up to 3 engines per scan.
-Several Controller server replicas share this list (it is in the database).
+The Controller server needs no address of the engines. It sends each code scan or `scan_code`
+fragment to `POST /engine/v1/scan` at the URL of an engine.
+
+- Only **active** engines are used: last heartbeat less than 90 seconds old.
+- The one with **the most free slots** of that kind of scan comes first (random order among equals).
+- A busy or unreachable engine is replaced by the next one, up to 3 engines per scan.
+- Several Controller server replicas share this list (it is in the database).
 
 The URL of an engine must have an **IP address** as host, in `SECREVIEW_SCAN_ENGINE_NETWORKS`
 (private and loopback networks by default), checked at its enrollment: the files of the code
-scans never go to a host name, nor outside these networks. Without
+scans never go to a host name, nor outside these networks.
+
+Without
 `SECREVIEW_SCAN_ENGINE_ADVERTISE_URL`, an engine gives the IP address of its host name (the IP of
 its pod or container) and its listening port, `https` when [TLS](../tls.md) is enabled on it.
 
@@ -139,15 +163,18 @@ scan.
 
 ## Administration
 
-The enrolled engines are listed and revoked in the **Scan engines** section of the
-[**Activity**](../../usage/activity.md) page (permission `settings.manage`), which also shows the
-[activity diagram](../../usage/activity.md#activity-diagram), and by `security-review-controller engine list`: name, version,
-state (active while its heartbeat is recent), URL, free slots, enrollment date and last activity,
-never a secret.
+The enrolled engines are listed and revoked:
+
+- in the **Scan engines** section of the [**Activity**](../../usage/activity.md) page (permission
+  `settings.manage`), with the [activity diagram](../../usage/activity.md#activity-diagram);
+- with `security-review-controller engine list`.
+
+Both show name, version, state (active while its heartbeat is recent), URL, free slots, enrollment
+date and last activity, never a secret.
 
 - **Revoke** an engine (page, or `security-review-controller engine revoke <id>`): its client and
-  its access token stop working at once, it receives no more scans, and its scans fail. It does not enroll again by itself:
-  it enrolls again only when it restarts. To shut every engine out, change the shared secret.
+  token stop working at once, it receives no more scans and its scans fail. It only enrolls again
+  when it restarts. To shut every engine out, change the shared secret.
 - An engine that stops normally leaves by itself: there is nothing to revoke.
 - An engine not seen for `SECREVIEW_SCAN_ENGINE_RETENTION_DAYS` (a replica gone without leaving:
   crash, killed process, lost node, Controller server out of reach when it stopped) is deleted
@@ -165,28 +192,34 @@ Before each scan, an engine brings its copy of the rules of the Controller serve
   Unchanged, the Controller server answers `304`. Otherwise it answers the active rules (disabled
   rules left out), which the engine validates again (regular expressions included) before using
   them.
-- **OpenGrep rules** (when OpenGrep is enabled on the engine): `GET /api/v1/engine/opengrep-rules`
-  answers the SHA-256 of each rule, or `304` when unchanged. The engine compares them with its
-  copy and downloads **only the new and changed rules** (`POST`, by batches of 20), checks each one
-  against its digest, and drops the deleted ones. It writes this new version of the rules beside
-  the previous one in `SECREVIEW_OPENGREP_RULES_DIR` (a local cache, writable by the engine):
-  the scans already running keep the rules they started with, and the previous version is
-  deleted when the last of them ends.
+- **OpenGrep rules** (when OpenGrep is enabled on the engine):
 
-The rules changed on the Controller server (web interface, CLI, approved OpenGrep proposals) thus
-reach the engines **at their next scan**. When the Controller server does not answer, the engine
-scans with the copy it has (and logs a warning), without asking again for 10 seconds; without any
-copy yet, it cannot scan and the Controller server treats it as unavailable (see below). These
-requests are not subject to the [rate limit](../../reference/configuration.md#rate-limiting) of
-the REST API: only refused ones (an invalid access token) count.
+    - `GET /api/v1/engine/opengrep-rules` answers the SHA-256 of each rule, or `304` when unchanged;
+    - the engine downloads **only the new and changed rules** (`POST`, by batches of 20), checks
+      each against its digest, and drops the deleted ones;
+    - it writes this new version beside the previous one in `SECREVIEW_OPENGREP_RULES_DIR` (a local
+      cache, writable by the engine). Running scans keep their rules; the previous version is
+      deleted when the last of them ends.
+
+Rules changed on the Controller server (web interface, CLI, approved OpenGrep proposals) thus
+reach the engines **at their next scan**.
+
+When the Controller server does not answer, the engine scans with the copy it has, logs a warning,
+and does not ask again for 10 seconds. Without any copy yet, it cannot scan and is treated as
+unavailable (see below).
+
+These requests are not subject to the
+[rate limit](../../reference/configuration.md#rate-limiting) of the REST API: only refused ones
+(an invalid access token) count.
 
 ## Files already scanned
 
 The Controller server [reuses the result of a recent
 scan](../../review/analysis/scan-codebase.md#files-already-scanned) of the same files with the same
-rules, without calling an engine. The OpenGrep version and the settings of the engines may differ, and
-the Controller server does not know them: it keeps each result under the id of the engine that found
-it.
+rules, without calling an engine.
+
+Engines may run different OpenGrep versions and settings, which the Controller server does not know.
+It therefore keeps each result under the id of the engine that found it.
 
 - An engine gets a new id at each start: after an update or a change of its settings, its former results
   are no longer used. Nor are those of an engine that is stopped, revoked or inactive.
@@ -208,24 +241,30 @@ it.
 | Files above the bounds of the engine | `422` with the reason |
 
 For a `scan_code` fragment, a `503` makes the MCP server scan with its own rules, as when the
-Controller server cannot answer. `security-review-ci` retries a scan refused with `503` and
-`Retry-After` (`--busy-retries`, see [Pipeline client](ci.md)). It is rarely refused: it first waits
-for its turn in the [queue of the code scans](ci.md#queue-of-the-code-scans), which holds as many
-running scans as the active engines have slots.
+Controller server cannot answer.
+
+`security-review-ci` retries a scan refused with `503` and `Retry-After` (`--busy-retries`, see
+[Pipeline client](ci.md)). It is rarely refused: it first waits for its turn in the
+[queue of the code scans](ci.md#queue-of-the-code-scans), which lets as many scans run as the active
+engines have slots.
 
 The scans sent to the engines are counted by `secreview_scan_engine_requests_total` (see
 [Prometheus metrics](../../reference/metrics.md)).
 
 ## Sizing
 
-Each engine runs `SECREVIEW_OPENGREP_MAX_CONCURRENT_SCANS` codebase scans and
-`SECREVIEW_OPENGREP_MAX_CONCURRENT_FRAGMENT_SCANS` fragments at the same time: a codebase scan
-with `SECREVIEW_OPENGREP_JOBS` cores and `SECREVIEW_OPENGREP_MAX_MEMORY_MB` of memory, a fragment
-with one core and `SECREVIEW_OPENGREP_FRAGMENT_MAX_MEMORY_MB` (4 GiB in all by default). Add
-replicas rather than raising these values. An engine keeps no state: replicas can be added or removed at
-any time (each new one enrolls, one gone stops receiving scans 90 seconds after its last
-heartbeat). Each scan costs the Controller server two short requests (`304` when the rules did
-not change).
+Each engine runs at the same time:
+
+| Scan | Number | Cores and memory |
+|---|---|---|
+| Codebase scan | `SECREVIEW_OPENGREP_MAX_CONCURRENT_SCANS` | `SECREVIEW_OPENGREP_JOBS` cores, `SECREVIEW_OPENGREP_MAX_MEMORY_MB` |
+| Fragment | `SECREVIEW_OPENGREP_MAX_CONCURRENT_FRAGMENT_SCANS` | 1 core, `SECREVIEW_OPENGREP_FRAGMENT_MAX_MEMORY_MB` |
+
+That is 4 GiB in all by default. Add replicas rather than raising these values.
+
+An engine keeps no state, so replicas can be added or removed at any time. A new one enrolls; one
+gone stops receiving scans 90 seconds after its last heartbeat. Each scan costs the Controller
+server two short requests (`304` when the rules did not change).
 
 ### How long a scan takes, and how much memory
 
@@ -269,20 +308,26 @@ per hour instead of 60 with one, not 120: they slow each other down.
 | Mattermost, whole | 363 s, 3.5 GiB | 279 s, 3.4 GiB | 200 s, 3.0 GiB, **findings lost** |
 
 !!! warning "Very large projects: rules given up, scan still successful"
-    `SECREVIEW_OPENGREP_MAX_MEMORY_MB` (2048) bounds the analysis of the whole scan, all jobs together.
-    When it is reached, OpenGrep gives up rules and the scan still succeeds. The process that runs
-    OpenGrep (the scan engine, or the Controller server without one) then logs the warning
-    `OpenGrep scan incomplete, findings may be missing`, with the number of `Out of memory` and
-    `Timeout` errors and the ids of the rules, never the paths of the code. `security-review-ci` prints
-    a warning, and the report lists the rules; a policy can
-    [block the gate](../../review/policies.md#incomplete-code-scans). On the
-    whole of Mattermost it happened with 2 jobs (no alert lost) and with 8 jobs, where the scan gave
-    73 alerts instead of 126. It did not happen at 2 jobs on the six other projects checked, up to 32 MB. With
-    6144 MiB and 2 jobs no rule was given up for lack of memory, but the scan took 12 min 30 and
-    7.2 GiB, above the default `SECREVIEW_OPENGREP_TIMEOUT_SECONDS` (600). Above 40 MB,
-    exclude the generated and third-party code, scan the parts of the repository separately, and keep
-    2 to 4 jobs. This reduces the losses without a guarantee: the Go files of Mattermost scanned alone
-    still gave up one rule.
+    `SECREVIEW_OPENGREP_MAX_MEMORY_MB` (2048) bounds the analysis of the whole scan, all jobs
+    together. When it is reached, OpenGrep gives up rules and the scan still succeeds.
+
+The process that runs OpenGrep (the scan engine, or the Controller server without one) then logs
+`OpenGrep scan incomplete, findings may be missing`, with the number of `Out of memory` and
+`Timeout` errors and the ids of the rules, never the paths of the code. `security-review-ci` prints
+a warning, the report lists the rules, and a policy can
+[block the gate](../../review/policies.md#incomplete-code-scans).
+
+Observed:
+
+- On the whole of Mattermost it happened with 2 jobs (no alert lost) and with 8 jobs, where the scan
+  gave 73 alerts instead of 126.
+- It did not happen at 2 jobs on the six other projects checked, up to 32 MB.
+- With 6144 MiB and 2 jobs no rule was given up for lack of memory, but the scan took 12 min 30 and
+  7.2 GiB, above the default `SECREVIEW_OPENGREP_TIMEOUT_SECONDS` (600).
+
+Above 40 MB, exclude the generated and third-party code, scan the parts of the repository
+separately, and keep 2 to 4 jobs. This reduces the losses without a guarantee: the Go files of
+Mattermost scanned alone still gave up one rule.
 
 Measured on 2026-12-28 with OpenGrep 2.2.0 and the 297 default rules (commit `fc35565b`), on an AMD
 Ryzen 7 5700G (8 cores, 16 threads) with 15 GiB of memory, one run per figure, with
@@ -293,18 +338,19 @@ second script before you choose.
 ## Security
 
 - The shared secret goes as a bearer token from the Controller server to the URL of an enrolled
-  engine only (an IP address of `SECREVIEW_SCAN_ENGINE_NETWORKS`), and from an engine to `/engine/v1/enroll` only, without proxy nor redirect; each side
-  keeps its SHA-256 digest, compares it in constant time, and refuses (`401`) a request without
-  it **before reading its body**. Only `/healthz` answers without it on an engine.
+  engine only (an IP address of `SECREVIEW_SCAN_ENGINE_NETWORKS`), and from an engine to
+  `/engine/v1/enroll` only, without proxy or redirect.
+- Each side keeps its SHA-256 digest, compares it in constant time, and refuses (`401`) a request
+  without it **before reading its body**. Only `/healthz` answers without it on an engine.
 - An engine authenticates to the REST API with its own access token only, of the `engine` role,
   short-lived and renewed; the Controller server keeps the SHA-256 digests of the client secret and
   of the current access token only, compared in constant time. A revoked engine is refused at
   once.
-- An engine reads no database, serves no documentation nor other route, writes nothing but its
-  copy of the OpenGrep rules, and loads none of the modules of the Controller server. Its only
-  outgoing connection is to `SECREVIEW_CONTROLLER_URL`, without proxy nor redirect, with a time
-  limit; the answers are bounded and validated (rule ids only, which become file names, each
-  OpenGrep rule checked against its SHA-256, each internal rule validated again).
+- An engine reads no database, serves no documentation or other route, writes nothing but its copy
+  of the OpenGrep rules, and loads none of the modules of the Controller server.
+- Its only outgoing connection is to `SECREVIEW_CONTROLLER_URL`, without proxy or redirect, with a
+  time limit. Answers are bounded and validated: rule ids only (they become file names), each
+  OpenGrep rule checked against its SHA-256, each internal rule validated again.
 - The enrollment and the token endpoint are served only with `SECREVIEW_SCAN_ENGINE_TOKEN`, outside
   the tokens of the Controller server; their bodies are bounded, and at most 1000 engines are
   enrolled at the same time.

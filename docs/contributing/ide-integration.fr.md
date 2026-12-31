@@ -146,22 +146,8 @@ diagnostics (`textDocument/publishDiagnostics`) :
 - les findings des rapports de cette branche sont affichés, avec ceux des rapports enregistrés
   sans branche (`scan-deps` ou `report` sans `--branch`, anciens rapports) : `unbranched=include` ;
 - les findings hérités de la **branche de base** (celle dont la branche courante est partie) sont
-  toujours ajoutés, que la branche courante ait des rapports qui lui soient propres ou non :
-  `base=<branche>` de `ide/findings` et `ide/gate`, qui garde les problèmes connus sur l'une ou
-  l'autre branche (par empreinte) quelle que soit la branche de leur dernière occurrence. Un
-  serveur Controller qui ne répond pas `base` (plus ancien), ou le SARIF du jeton `ci`, donne
-  chaque branche à part : le serveur fusionne les deux listes, chaque finding une fois ;
-- la branche de base est le premier candidat de `fallbackBranch` listé par
-  `GET /api/v1/ide/branches` ; sans cette option, la branche de cette liste (20 au plus, la plus
-  récemment analysée d'abord) dont le commit manque le moins de commits de `HEAD`
-  (`git rev-list --left-right --count <commit>...HEAD`), puis la plus proche, puis la plus
-  récemment analysée. Une branche sans référence locale ni `origin/<branche>` est ignorée :
-  supprimée après sa fusion, ses rapports en feraient la plus proche. Une branche dont le
-  `first_report_at` est postérieur à celui de la branche courante en est issue : elle est ignorée
-  aussi, sauf la branche par défaut (`origin/HEAD`). Le commit est celui de son dernier rapport quand le clone l'a, sinon
-  `origin/<branche>` ou la branche locale. Le résultat est gardé tant que `HEAD`, la liste
-  et les branches existantes ne changent pas. Avec le jeton `ci` (pas de liste), le premier candidat de `fallbackBranch` qui a
-  des rapports qui lui sont propres, sinon la branche par défaut du dépôt quand elle en a ;
+  toujours ajoutés, que la branche courante ait des rapports qui lui soient propres ou non (voir
+  [Branche de base](#branche-de-base)) ;
 - un finding hérité d'un rapport de scan (`scan-codebase`, `dependency-scan`) dont un rapport plus
   récent du même type sur la branche courante a scanné le fichier porte `fixed_on_branch_at` :
   si le scan l'avait retrouvé, son occurrence l'aurait remplacé. Son diagnostic est un indice
@@ -170,6 +156,38 @@ diagnostics (`textDocument/publishDiagnostics`) :
   branche seuls (`unbranched=only`), jamais toutes les branches mélangées. La gate suit le même
   périmètre ;
 - chaque diagnostic nomme la branche de son propre rapport (ou « sans branche »).
+
+#### Branche de base
+
+La requête est `base=<branche>` de `ide/findings` et `ide/gate`. Elle garde les problèmes connus sur
+l'une ou l'autre branche (par empreinte), quelle que soit la branche de leur dernière occurrence.
+Un serveur Controller qui ne répond pas `base` (plus ancien), ou le SARIF du jeton `ci`, donne
+chaque branche à part : le serveur fusionne les deux listes, chaque finding une fois.
+
+**Comment la branche est choisie**
+
+Avec la liste de `GET /api/v1/ide/branches`, c'est le premier candidat de `fallbackBranch` qui y
+figure. Sans cette option, le serveur prend, dans la liste (20 au plus, la plus récemment analysée
+d'abord) :
+
+1. la branche dont le commit manque le moins de commits de `HEAD`
+   (`git rev-list --left-right --count <commit>...HEAD`) ;
+2. puis la plus proche ;
+3. puis la plus récemment analysée.
+
+Deux sortes de branches sont ignorées :
+
+- une branche sans référence locale ni `origin/<branche>` : supprimée après sa fusion, ses rapports
+  en feraient la plus proche ;
+- une branche dont le `first_report_at` est postérieur à celui de la branche courante : elle en est
+  issue (sauf la branche par défaut, `origin/HEAD`).
+
+Le commit est celui du dernier rapport de la branche quand le clone l'a, sinon `origin/<branche>` ou
+la branche locale. Le résultat est gardé tant que `HEAD`, la liste et les branches existantes ne
+changent pas.
+
+Avec le jeton `ci` (pas de liste), c'est le premier candidat de `fallbackBranch` qui a des rapports
+qui lui sont propres, sinon la branche par défaut du dépôt quand elle en a.
 
 **Source v0** : `GET /api/v1/ci/sarif?project=...&branch=...`. Cette route donne déjà les
 findings ouverts (décisions expirées comprises), avec leur emplacement, leur sévérité et
@@ -270,27 +288,42 @@ L'enveloppe compare cette version à sa version minimale.
 }
 ```
 
-`baseBranch` est la branche de base dont les findings sont hérités (`null` : aucune) et
-`baseSource` la façon dont elle a été choisie (`auto` : historique git ou branche par défaut,
-`setting` : `fallbackBranch`). `inheritedFindings` compte les diagnostics des rapports d'une autre
-branche que la branche courante (pas ceux sans branche), `fixedOnBranch` ceux d'entre eux qui
-portent `fixed_on_branch_at`.
-`hiddenFindings` compte les findings ouverts des autres branches écartés par le filtre de branche (`other_branches` de `ide/findings`) ; il vaut `null` avec le jeton `ci` (route SARIF) ou un serveur Controller plus ancien. `authenticated` vaut `false` sans jeton ou quand le serveur Controller l'a refusé (401) : VS Code ne propose alors que la connexion dans son menu. `gate` vaut `null` quand il n'a pas pu être lu ; `error` est un message court, sans jeton ni
-URL avec identifiants. L'enveloppe l'affiche dans la barre d'état. `codebaseReview` indique si
-une [revue de tout le dépôt](../usage/projects.md#revue-complete-du-code) est due (`reasons` :
-`requested` et/ou `interval`) ; il n'est lu qu'avec le jeton OAuth, et vaut `null` sinon ou s'il
-n'a pas pu être lu. Les enveloppes l'affichent dans la barre d'état et proposent la revue.
-`newCode` est le verdict de la [gate diff-aware](../review/gate.md#gate-new-code-tenant-compte-du-diff)
-pour le `HEAD` extrait (`ide/new-code`) : la gate qu'appliquent un hook pre-push ou une pull
-request, que `gate` (la gate historique des rapports enregistrés) peut contredire. Il n'est lu
-qu'avec le jeton OAuth, et vaut `null` sinon, sur un `HEAD` détaché, quand `HEAD` n'a pas été
-évalué ou avec un serveur Controller plus ancien.
-`summary` compte les findings ouverts de la branche affichée à partir de `minSeverity`, par groupe
-et par sévérité, même quand le fichier manque en local : `dependency` pour les
-findings de catégorie `dependency` (dépendances vulnérables), `code` pour toutes les autres
-catégories. Il vaut `null` quand le rafraîchissement a échoué. `findings` reste le nombre de
-diagnostics affichés. Les diagnostics des findings `dependency` ont la source
-`secreview (dependency)`, les autres `secreview`.
+Les champs de cette notification :
+
+| Champ | Signification |
+|---|---|
+| `baseBranch` | Branche de base dont les findings sont hérités (`null` : aucune) |
+| `baseSource` | Façon dont elle a été choisie : `auto` (historique git ou branche par défaut) ou `setting` (`fallbackBranch`) |
+| `inheritedFindings` | Diagnostics des rapports d'une autre branche que la courante (pas ceux sans branche) |
+| `fixedOnBranch` | Ceux d'entre eux qui portent `fixed_on_branch_at` |
+| `hiddenFindings` | Findings ouverts des autres branches écartés par le filtre de branche |
+| `authenticated` | `false` sans jeton ou quand le serveur Controller l'a refusé (401) |
+| `gate` | `null` quand il n'a pas pu être lu |
+| `error` | Message court, sans jeton ni URL avec identifiants |
+| `codebaseReview` | Indique si une revue de tout le dépôt est due |
+| `newCode` | Verdict de la gate diff-aware pour le `HEAD` extrait |
+| `summary` | Findings ouverts de la branche affichée, par groupe et sévérité |
+| `findings` | Nombre de diagnostics affichés |
+
+- **`hiddenFindings`** vient de `other_branches` de `ide/findings`. Il vaut `null` avec le jeton
+  `ci` (route SARIF) ou un serveur Controller plus ancien.
+- **`authenticated`** : à `false`, VS Code ne propose que la connexion dans son menu.
+- **`error`** : l'enveloppe l'affiche dans la barre d'état.
+- **`codebaseReview`** :
+  [revue de tout le dépôt](../usage/projects.md#revue-complete-du-code), avec `reasons` à
+  `requested` et/ou `interval`. Il n'est lu qu'avec le jeton OAuth, et vaut `null` sinon ou s'il n'a
+  pas pu être lu. Les enveloppes l'affichent dans la barre d'état et proposent la revue.
+- **`newCode`** : la [gate diff-aware](../review/gate.md#gate-new-code-tenant-compte-du-diff) de
+  `ide/new-code`, qu'appliquent un hook pre-push ou une pull request, et que `gate` (la gate
+  historique des rapports enregistrés) peut contredire. Il n'est lu qu'avec le jeton OAuth, et vaut
+  `null` sinon, sur un `HEAD` détaché, quand `HEAD` n'a pas été évalué ou avec un serveur
+  Controller plus ancien.
+- **`summary`** compte à partir de `minSeverity`, même quand le fichier manque en local :
+  `dependency` pour les findings de catégorie `dependency` (dépendances vulnérables), `code` pour
+  toutes les autres catégories. Il vaut `null` quand le rafraîchissement a échoué.
+
+Les diagnostics des findings `dependency` ont la source `secreview (dependency)`, les autres
+`secreview`.
 
 **Requête du client `secreview/findings`** (sans paramètre) : les findings ouverts lus au dernier
 rafraîchissement, quel que soit `minSeverity`, pour une vue de l'enveloppe. Du plus grave au moins grave, 5000 au plus quel que soit le jeton (le résumé de `secreview/status` n'est pas plafonné, mais écarte ceux sous `minSeverity`) :
@@ -315,13 +348,17 @@ rafraîchissement, quel que soit `minSeverity`, pour une vue de l'enveloppe. Du 
 réussi. Quand il est renseigné, `findings` est la liste du rafraîchissement précédent, vide s'il n'y
 en a pas eu : l'enveloppe doit afficher l'erreur, jamais « aucun finding ouvert ».
 
-`branch` est la branche du rapport du finding, `null` pour un rapport sans branche ;
-`inherited` indique que c'est une autre branche que la branche courante, et `fixedOnBranchAt`
-donne la date du scan de la branche courante qui ne l'a plus trouvé. `uri` vaut `null` quand le fichier manque en local ; `url` est la page du finding, `null` sans
-URL du Controller ou sans identifiant de finding. Avant le premier rafraîchissement, `findings`
-est vide. Chaque finding porte aussi son explication, `null` quand elle est inconnue :
-`description` (pourquoi c'est un problème), `evidence` (l'extrait, secrets masqués),
-`recommendation`, `cwe`, `owasp` et `reportId` (pour `get_security_report`).
+Champs de chaque finding :
+
+- `branch` : branche du rapport du finding, `null` pour un rapport sans branche ;
+- `inherited` : c'est une autre branche que la branche courante ;
+- `fixedOnBranchAt` : date du scan de la branche courante qui ne l'a plus trouvé ;
+- `uri` : `null` quand le fichier manque en local ;
+- `url` : page du finding, `null` sans URL du Controller ou sans identifiant de finding.
+
+Avant le premier rafraîchissement, `findings` est vide. Chaque finding porte aussi son explication,
+`null` quand elle est inconnue : `description` (pourquoi c'est un problème), `evidence` (l'extrait,
+secrets masqués), `recommendation`, `cwe`, `owasp` et `reportId` (pour `get_security_report`).
 
 **Survol** (`textDocument/hover`, `hoverProvider`) : sur la ligne d'un finding enregistré, une
 fiche Markdown : sévérité, règle, CWE (lien vers MITRE), OWASP, titre, pourquoi c'est un problème,
@@ -415,19 +452,31 @@ paramètre distinct). Voir [Connexion OAuth, éditeurs](../advanced/mcp-oauth.md
 
 | Route | Rôles | Effet |
 |---|---|---|
-| `GET /api/v1/ide/findings?project=&branch=&unbranched=&file=&limit=&offset=` | `ide`, rôles web | Findings ouverts, paginés, bornés par `SECREVIEW_MAX_LIST_LIMIT`, avec l'URL du finding (`url` : `/ui/findings/<id>`, relative), sa catégorie, sa description, son extrait, sa CWE, son OWASP et sa recommandation |
+| `GET /api/v1/ide/findings?project=&branch=&unbranched=&file=&limit=&offset=` | `ide`, rôles web | Findings ouverts, paginés (voir ci-dessous) |
 | `GET /api/v1/ide/gate?project=&branch=&unbranched=&fail_on=` | `ide`, rôles web | Gate, comme `/api/v1/ci/gate`, limité aux rapports de la branche quand elle est donnée et, par défaut (`unbranched=include`), à ceux sans branche |
 | `GET /api/v1/ide/codebase-review?project=` | `ide`, rôles web | Si une revue de tout le dépôt est due, comme `GET /api/v1/projects/{project}/codebase-review` (lecture seule) |
 | `GET /api/v1/ide/new-code?project=&branch=&head_commit=` | `ide`, rôles web | Dernière [évaluation New Code](../review/gate.md#gate-new-code-tenant-compte-du-diff) de la branche et de son commit de tête (SHA complet), comme `GET /api/v1/projects/{project}/new-code` ; 404 tant que le commit n'est pas évalué |
-| `GET /api/v1/ide/events?project=` | `ide`, rôles web | Server-sent events `revision`, dont la donnée est une valeur opaque : la valeur courante d'abord, puis chaque nouvelle (rapport, triage, évaluation New Code). Aucun finding dans le flux, fermé après 4 à 5 minutes ; 503 s'il est désactivé ou si trop de flux sont ouverts |
+| `GET /api/v1/ide/events?project=` | `ide`, rôles web | Flux qui signale que le projet a changé (voir ci-dessous) |
 | `POST /api/v1/ide/scan` | `ide`, rôles web | Scan d'un fichier `{project, path, content, fail_on?}`, jamais enregistré, taille bornée ; réponse de `/api/v1/ci/scan/code` (sans `fail_on`, son verdict suit le seuil de la [gate](../review/gate.md)) |
 
-Chacune déclare son modèle de réponse dans `web_api/schemas/ide.py` (le scan et le gate
+**`ide/findings`** est borné par `SECREVIEW_MAX_LIST_LIMIT`. Chaque finding vient avec son URL
+(`url` : `/ui/findings/<id>`, relative), sa catégorie, sa description, son extrait, sa CWE, son
+OWASP et sa recommandation. `unbranched` (`include` par défaut) est renvoyé, et `other_branches`
+compte les findings ouverts du projet (et de `file`) écartés par le filtre de branche (0 sans
+filtre).
+
+**`ide/events`** envoie des Server-sent events `revision`, dont la donnée est une valeur opaque : la
+valeur courante d'abord, puis chaque nouvelle (rapport, triage, évaluation New Code). Aucun finding
+n'est dans le flux. Il est fermé après 4 à 5 minutes, et répond 503 s'il est désactivé ou si trop de
+flux sont ouverts.
+
+Chaque route déclare son modèle de réponse dans `web_api/schemas/ide.py` (le scan et le gate
 reprennent `CodeScanResult` et `GateResult`). Le filtre par branche et par fichier évite de
-télécharger tout le SARIF d'un gros projet. `ide/findings`, `ide/gate` et `ide/branches`
-répondent 404 pour un projet qui n'existe pas, comme pour un projet que l'appelant ne lit pas :
-le serveur de langage signale alors le nom de projet utilisé (`error` de `secreview/status`) au
-lieu d'afficher aucun finding et une gate passée.
+télécharger tout le SARIF d'un gros projet.
+
+`ide/findings`, `ide/gate` et `ide/branches` répondent 404 pour un projet qui n'existe pas, comme
+pour un projet que l'appelant ne lit pas. Le serveur de langage signale alors le nom de projet
+utilisé (`error` de `secreview/status`) au lieu d'afficher aucun finding et une gate passée.
 
 Choix faits pendant la réalisation de M4 :
 
@@ -448,12 +497,14 @@ Choix faits à l'implémentation côté LSP (`ci_client/oauth.py`) :
 
 - **Secret conservé par le wrapper** : JSON compact
   `{"issuer":"https://...","client_id":"...","refresh_token":"..."}`
-  (`value` de `storeSecret` et `SECREVIEW_IDE_REFRESH_TOKEN`), avec `access_token` et `expires_at`
-  (secondes epoch) quand `readSecret` vaut `true`, pour qu'un redémarrage se
-  rafraîchisse sans nouvel enregistrement. `issuer` est l'URL du serveur Controller qui a émis les
-  jetons : un serveur de langage réglé sur une autre URL ne les envoie pas et ne les efface pas. Un
-  secret sans `issuer` (version antérieure) est accepté, puis complété à la rotation suivante. Chaque connexion enregistre un nouveau client (le port
-  de la boucle locale change).
+  (`value` de `storeSecret` et `SECREVIEW_IDE_REFRESH_TOKEN`).
+    - Quand `readSecret` vaut `true`, il contient aussi `access_token` et `expires_at` (secondes
+      epoch), pour qu'un redémarrage se rafraîchisse sans nouvel enregistrement.
+    - `issuer` est l'URL du serveur Controller qui a émis les jetons : un serveur de langage réglé
+      sur une autre URL ne les envoie pas et ne les efface pas.
+    - Un secret sans `issuer` (version antérieure) est accepté, puis complété à la rotation
+      suivante.
+    - Chaque connexion enregistre un nouveau client (le port de la boucle locale change).
 - **Connexion** : un écouteur à usage unique sur `127.0.0.1` (port éphémère, 5 minutes) prend le
   premier `GET /callback` ; un `state` incorrect met fin à la connexion. Si l'éditeur refuse
   `window/showDocument`, l'adresse est affichée avec `window/showMessage`.
@@ -484,7 +535,7 @@ Toutes deux sont dans le dépôt [sec-review/security-review-ide](https://github
 - Client LSP : l'API LSP de la plateforme, ou le plugin LSP4IJ s'il faut couvrir les éditions
   où cette API n'est pas disponible (à vérifier, voir [Questions ouvertes](#questions-ouvertes)).
 - Jeton dans `PasswordSafe`, page de réglages.
-- La connexion MCP dépend de l'assistant utilisé dans IntelliJ : hors v0, documentée seulement.
+- La connexion MCP dépend de l'agent utilisé dans IntelliJ : hors v0, documentée seulement.
 - Publié sur le JetBrains Marketplace.
 
 ## Sécurité

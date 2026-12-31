@@ -1,10 +1,9 @@
 # Métriques Prometheus
 
-Les métriques sont lues dans la base partagée avec le serveur MCP : toutes les répliques du
-serveur Controller répondent la même chose (voir aussi le [journal d'audit](../advanced/audit-log.md)).
+Suivez l'activité de Security Review avec Prometheus.
 
-`GET /metrics` sur le **serveur Controller** répond au format texte de Prometheus (`0.0.4`). Le serveur
-MCP n'a pas d'endpoint de métriques. Il faut un jeton de rôle `metrics`, qui n'atteint rien
+`GET /metrics` sur le **serveur Controller** répond au format texte de Prometheus (`0.0.4`). Le
+serveur MCP n'a pas d'endpoint de métriques. Il faut un jeton de rôle `metrics`, qui n'atteint rien
 d'autre (ni l'API REST, ni MCP), ou `admin` :
 
 ```bash
@@ -47,13 +46,18 @@ scrape_configs:
 | `secreview_scan_engine_requests_total` | `outcome` | Scans envoyés aux [moteurs de scan](../advanced/architecture/scan-engine.md) par le processus qui répond, depuis son démarrage : `scanned`, `busy`, `unavailable` (refusé), `fallback` (scanné par le serveur Controller), `refused` (fichiers au-delà des limites du moteur) |
 | `secreview_scan_queue_places` | `state` | Scans de code dans la [file d'attente](../advanced/architecture/ci.md#file-dattente-des-scans-de-code) : `waiting` (en attente), `turn` (créneau gardé pour le client), `scanning` (en cours). Beaucoup de `waiting` durablement : ajoutez des moteurs de scan |
 
-Toutes les valeurs sauf `secreview_auth_rejections_total` viennent de la base. Les métriques
-contiennent des nombres et des noms de projets, jamais un finding, un label de jeton ou un
-secret ; les valeurs des labels sont échappées, si bien qu'un nom de projet ne peut pas ajouter
-de lignes à la réponse. `SECREVIEW_METRICS_ENABLED=false` désactive l'endpoint (`404`).
+Toutes les valeurs sauf `secreview_auth_rejections_total` et `secreview_scan_engine_requests_total`
+viennent de la base, partagée avec le serveur MCP : toutes les répliques du serveur Controller
+répondent la même chose (voir aussi le [journal d'audit](../advanced/audit-log.md)).
 
-Exemples d'alertes : `secreview_tokens_expiring_soon > 0`,
-`secreview_acceptances_expiring_soon > 0`,
-`secreview_open_findings{severity="critical"} > 0`,
-`time() - secreview_advisory_last_update_timestamp_seconds > 2 * 86400`,
-`rate(secreview_auth_rejections_total{reason="invalid_token"}[5m]) > 1`.
+Les métriques contiennent des nombres et des noms de projets, jamais un finding, un label de jeton
+ou un secret ; les valeurs des labels sont échappées, si bien qu'un nom de projet ne peut pas
+ajouter de lignes à la réponse. `SECREVIEW_METRICS_ENABLED=false` désactive l'endpoint (`404`).
+
+## Exemples d'alertes
+
+- `secreview_tokens_expiring_soon > 0`
+- `secreview_acceptances_expiring_soon > 0`
+- `secreview_open_findings{severity="critical"} > 0`
+- `time() - secreview_advisory_last_update_timestamp_seconds > 2 * 86400`
+- `rate(secreview_auth_rejections_total{reason="invalid_token"}[5m]) > 1`

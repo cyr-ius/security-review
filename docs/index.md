@@ -1,53 +1,70 @@
 # Security Review
 
-**The Security Review server performs AI-assisted security code reviews by providing an MCP
-server.**
+**Security Review is an MCP server for AI-assisted security code review.**
 
-Security Review turns the AI assistants of your developers into security reviewers that
-follow your rules, and gives your security team a central view of everything they find.
+Security Review turns the AI agents of your developers into security reviewers that follow your
+rules. Your security team gets a central view of everything they find.
 
-Your teams already write code with AI assistants (GitHub Copilot, Claude, Cursor...). Security
-Review plugs into these assistants through **MCP** (Model Context Protocol, the open standard
-that lets an assistant use external tools). Every change can then be reviewed for
-vulnerabilities and misconfigurations **while the code is being written**, and every result is
-recorded in one place, where your security team reads it, triages it and follows it up.
+The agents your teams already use (GitHub Copilot, Claude, Cursor...) connect to the server through
+**MCP** (Model Context Protocol). There they find the review method, your rules and a way to store
+their reports.
+
+Each change can then be reviewed **while the code is being written**. Every result is recorded in one
+place, where your security team reads it, triages it and follows it up.
+
+The MCP server comes ready to use, with **more than 300 [points to check](review/checklists.md)** and
+**more than 330 [scan rules](review/rules.md)**, sorted by technology. The agent only uses those that
+concern the code to review.
+
+In shared mode, 297 [static analysis](review/analysis/opengrep.md) rules can be added.
 
 ## Why adopt it
 
-- **Security from the first line of code.** Flaws are found in the editor, by the developer,
-  when fixing them costs the least, not weeks later during an audit or in production.
-- **Your requirements, applied by every assistant.** The security team manages the [scan
-  rules](review/rules.md), the [review checklists](review/checklists.md) and the [development standards](review/standards.md) in one place; every assistant of
-  every project receives the same ones, without training each developer.
-- **A central and lasting view.** Reports are stored in a database (SQLite or PostgreSQL). The
-  [web interface](usage/index.md) shows, for each project, the open findings, the security posture and its trend
-  over time ([trend report](advanced/architecture/ci.md#trend-report)).
-- **People decide, not the AI.** An assistant can only *propose* to close a finding. A risk
-  acceptance or a false positive is decided by a signed-in person, recorded as the approver; a
-  risk acceptance also carries a reason and an expiry date, according to your policy: every decision can be traced for an audit
-  ([triage of findings](usage/triage.md)).
-- **Built into your delivery chain.** A [gate](review/gate.md) blocks a deployment while serious findings remain
-  open; the results are exported in [SARIF](advanced/reports/sarif.md) (GitHub code scanning, Jenkins); the [dependencies](review/analysis/dependencies.md) are
-  checked against an OSV vulnerability database, even without Internet access.
-- **Connected to your company tools.** [Single sign-on (OIDC)](usage/sso.md) with your identity provider,
-  [roles and projects of each account](usage/access-control.md), findings sent to
+### Find and follow flaws
+
+- **From the first line of code.** The developer finds flaws in the editor, when fixing them costs
+  the least.
+- **The same requirements everywhere.** You manage the [scan rules](review/rules.md), the
+  [review checklists](review/checklists.md) and the
+  [development standards](review/standards.md) in one place. Every agent receives them.
+- **A lasting view.** Reports are stored in SQLite or PostgreSQL. The [web interface](usage/index.md) shows, per project, the open findings, the
+  security posture and its [trend](advanced/architecture/ci.md#trend-report).
+- **People decide, not the AI.** An agent can only *propose* to close a finding. A signed-in
+  person decides and is recorded as the approver. A risk acceptance also carries a reason and an
+  expiry date, per your policy, for audits ([triage](usage/triage.md)).
+
+### Fit into your tools
+
+- **In your delivery chain.** A [gate](review/gate.md) blocks a deployment while serious findings
+  remain open.
+- **Exports and dependencies.** Results export to [SARIF](advanced/reports/sarif.md) (GitHub code scanning, Jenkins). The
+  [dependencies](review/analysis/dependencies.md) are checked against OSV, even without Internet.
+- **Company tools.** [Single sign-on (OIDC)](usage/sso.md),
+  [roles and projects](usage/access-control.md), findings sent to
   [Jira, ServiceNow, GitHub or GitLab](usage/connectors/index.md),
-  [audit log forwarded to syslog, Prometheus metrics](usage/audit-metrics.md).
-- **Your code stays with you.** The product is self-hosted: the MCP server makes no outgoing
-  connection, secrets are masked before being stored, and it installs offline. It is open
-  source (Apache 2.0 license). See [Security and limits](reference/security.md).
-- **A broad coverage.** Rules for Python (FastAPI), Java (Spring), TypeScript / Node.js,
-  Angular, Go, C#, Rust, PHP, Ruby, Kotlin, Terraform, configuration files and CI pipelines (GitLab CI, Jenkins...), plus the
-  detection of hidden instructions aimed at AI assistants.
+  [syslog and Prometheus](usage/audit-metrics.md).
+
+### Keep control
+
+- **Your code stays with you.** Self-hosted, installable offline, open source (Apache 2.0). The MCP
+  server makes no outgoing connection and secrets are masked before storage
+  ([Security and limits](reference/security.md)).
+- **Broad coverage.** Python (FastAPI), Java (Spring), TypeScript / Node.js, Angular, Go, C#, Rust,
+  PHP, Ruby, Kotlin, Terraform, configuration files, CI pipelines, and hidden instructions aimed at AI
+  agents. The optional [static analysis](review/analysis/opengrep.md) follows the data through the
+  code.
 
 ## How it works, in three steps
 
-1. **The developer asks for a review** ("review my changes for security"). The assistant
+1. **The developer asks for a review** ("review my changes for security"). The agent
    follows the review method of the server: prompts, checklists, pattern scan.
-2. **The assistant saves its report**: each finding with its severity, its file, its evidence
+2. **The agent saves its report**: each finding with its severity, its file, its evidence
    and a recommendation.
 3. **The security team triages** the findings in the web interface, and the pipeline checks
    with the gate that no serious finding remains open before deploying.
+
+Who does what, an example, and the choice between local and shared mode:
+[How it works](services.md).
 
 ## Where to go next
 
@@ -56,9 +73,9 @@ The documentation follows the order of a set-up. **Getting started**, **Security
 
 | Step | Page |
 |---|---|
-| 1. Deploy the Controller server and the MCP server (Docker Compose or Kubernetes), create the first accounts | [Deploying the server](getting-started/deploy.md) |
+| 1. Deploy the Controller server and the MCP server (Docker Compose or Kubernetes), create the first accounts | [Server setup](getting-started/deploy.md) |
 | 2. Connect VS Code or Claude, get a token | [Connecting the host](getting-started/host.md) |
-| 3. Ask the agent to review and to follow the standards | [The AGENTS.md file](getting-started/agents-md.md) |
+| 3. Reinforce the instructions given to the agent (optional) | [The AGENTS.md file](getting-started/agents-md.md) |
 | 4. Run a review | [How a review works](review/index.md) (rules, checklists), [Prompts and tools](reference/prompts-tools.md) |
 | 5. Read and triage the reports | [Web interface](usage/index.md) |
 | 6. Block a deployment on open findings | [Gate](review/gate.md) |
@@ -70,17 +87,3 @@ The documentation follows the order of a set-up. **Getting started**, **Security
 | Log in with the company identity provider | [OIDC login](usage/sso.md) |
 | Scan a whole repository, the dependencies, add my company's rules | [Whole codebase analysis](review/analysis/scan-codebase.md), [Dependency analysis](review/analysis/dependencies.md), [Rules](review/rules.md) |
 | SARIF, trends, audit log, Prometheus | [SARIF export](advanced/reports/sarif.md), [Trend report](advanced/architecture/ci.md#trend-report), [Audit log](usage/audit-metrics.md), [Prometheus metrics](reference/metrics.md) |
-
-!!! warning "What the static analysis covers"
-    With the [OpenGrep engine](review/analysis/opengrep.md) (shipped in the Docker image, enabled by
-    `SECREVIEW_OPENGREP_ENABLED`), Security Review
-    runs a **static analysis (SAST)** that follows the data flow within a file, across its
-    functions, and, in a codebase scan, from one file to another
-    ([cross-file analysis](review/analysis/opengrep.md#cross-file-analysis), enabled by default):
-    297 rules, 165 of them taint rules, on Java, Kotlin, Python, JavaScript/TypeScript, C#, Go,
-    Rust, PHP and Ruby, [measured on the OWASP Benchmark](reference/detection-benchmark.md).
-    Without it, the pattern scan only produces **leads**, with false positives. The analysis does
-    not build a full semantic model of the program (complete call graph, dependency injection,
-    reflection) and does not see business logic or a missing check: that remains the work of the
-    AI review and of a human reviewer. It is not a full SCA analysis either. See
-    [Security and limits](reference/security.md).

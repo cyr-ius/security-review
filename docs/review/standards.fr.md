@@ -3,7 +3,7 @@
 Les **normes de développement** sont les conventions de votre organisation pour chaque
 technologie (Python, Angular, FastAPI, Spring…) : nommage, structure, typage, tests, gestion des
 erreurs, dépendances, sécurité. Les administrateurs les rédigent dans
-l'[interface web](../usage/index.md#pages) ; le serveur MCP les transmet à l'assistant IA du
+l'[interface web](../usage/index.md#pages) ; le serveur MCP les transmet à l'agent IA du
 développeur **avant qu'il écrive du code**, pour que le code produit les respecte dès le départ.
 
 Elles complètent la revue de sécurité : les normes guident l'écriture, les prompts de revue
@@ -45,11 +45,14 @@ déroulé propre à l'équipe. Les normes ne remplacent que les règles de code.
 | Champ | Rôle |
 |---|---|
 | Identifiant (`slug`) | Nom court et stable, en minuscules : `python`, `angular`, `node.js`, `c++`. Il sert dans l'URL de la ressource `standard://<slug>` et ne peut pas être changé |
-| Titre, description | Affichés dans la liste et dans le catalogue transmis à l'assistant |
+| Titre, description | Affichés dans la liste et dans le catalogue transmis à l'agent |
 | Technologies | Noms et alias reconnus, séparés par des virgules (`python, fastapi`). L'identifiant est toujours reconnu |
-| Motifs de fichiers | Globs qui révèlent la technologie (`*.py`, `pyproject.toml`, `angular.json`, `Dockerfile*`). Sans tenir compte de la casse, un motif contenant `/` (`.github/workflows/*`) est comparé au chemin complet, les autres au nom du fichier |
+| Motifs de fichiers | Globs qui révèlent la technologie (`*.py`, `angular.json`, `Dockerfile*`) |
 | Contenu | Les règles, en Markdown (50 000 caractères au plus) |
-| Active | Une norme désactivée reste visible des administrateurs mais n'est plus servie aux assistants |
+| Active | Une norme désactivée reste visible des administrateurs mais n'est plus servie aux agents |
+
+Les motifs ignorent la casse. Un motif contenant `/` (`.github/workflows/*`) est comparé au
+chemin complet, les autres (comme `pyproject.toml`) au nom du fichier.
 
 Exemple de contenu :
 
@@ -65,92 +68,69 @@ Exemple de contenu :
 - Un test `pytest` par comportement modifié ; pas d'accès réseau.
 ```
 
-Rédigez des règles **courtes, vérifiables et impératives** : l'assistant reçoit le texte tel
+Rédigez des règles **courtes, vérifiables et impératives** : l'agent reçoit le texte tel
 quel. Une norme ne doit jamais affaiblir la sécurité ; le prompt demande d'ailleurs à
-l'assistant de garder le comportement sûr et de signaler le conflit le cas échéant.
+l'agent de garder le comportement sûr et de signaler le conflit le cas échéant.
 
 ## Côté développeur (MCP)
 
+Demandez à votre agent, par exemple : « Applique les normes de développement (prompt
+`development-standards`) puis ajoute l'endpoint de recherche. »
+
 | Élément | Rôle |
 |---|---|
-| Prompt `development-standards` | Arguments `technologies` (par ex. `python, angular`), `files` (par ex. `pyproject.toml, angular.json`), `task`, `context`, tous facultatifs. Avec des technologies ou des fichiers, le prompt contient les normes correspondantes ; sans argument, il contient le catalogue et demande à l'assistant de détecter la pile de l'espace de travail puis d'appeler `get_development_standards` |
-| Outil `list_development_standards` | Catalogue des normes actives (sans le contenu) |
-| Outil `get_development_standards` | Normes à appliquer pour une liste de `technologies` et/ou de `files` (Markdown par défaut, ou JSON). Indique aussi les technologies qu'aucune norme ne couvre |
+| Prompt `development-standards` | Donne les normes avant d'écrire le code |
+| Outil `list_development_standards` | Catalogue des normes actives, sans le contenu |
+| Outil `get_development_standards` | Normes pour des `technologies` et/ou `files` (Markdown ou JSON), et technologies non couvertes |
 | Ressource `standards://catalog` | Catalogue, en Markdown |
 | Ressource `standard://{slug}` | Une norme, en Markdown |
 | [Agent Skill](../reference/prompts-tools.md#agent-skills) `skill://secreview/<slug>-standard/SKILL.md` | Une norme, pour les hôtes qui lisent les skills par MCP |
 
-Exemple de demande à l'assistant : « Applique les normes de développement (prompt
-`development-standards`) puis ajoute l'endpoint de recherche. »
+Le prompt accepte `technologies` (`python, angular`), `files` (`pyproject.toml, angular.json`),
+`task` et `context`, tous facultatifs. Sans technologies ni fichiers, il donne le catalogue et
+demande à l'agent de détecter votre pile.
 
-Les instructions du serveur MCP demandent à l'assistant de lire, une fois au début de chaque session,
-les normes de la technologie `agents` : mettez-y les règles communes à tous les dépôts (branches,
-commits, exceptions de l'équipe). Créez cette norme avec `agents` dans ses technologies ; sans
-elle, l'appel ne renvoie aucune norme et la session continue.
+**Règles communes à tous les dépôts.** Créez une norme avec `agents` dans ses technologies :
+l'agent la lit une fois au début de chaque session. Mettez-y branches, commits et exceptions
+de l'équipe. Sans elle, la session continue simplement.
 
-Les normes sont lues en base à chaque appel : une modification faite dans l'interface web
-s'applique immédiatement à toutes les instances du serveur MCP. Elles ne sont pas limitées par
-projet : tout client autorisé sur `/mcp` les lit.
+Les changements s'appliquent aussitôt à tous les serveurs MCP. Les normes ne sont pas limitées
+par projet : tout client autorisé sur `/mcp` les lit.
 
 ## Gestion (interface web et API REST)
 
-La page **Normes** de l'interface web liste les normes avec leurs technologies et motifs de
-fichiers, et permet de les rechercher, contenu compris, et de lire chacune, avec son rendu
-Markdown (permission
-`standards.read`). Les utilisateurs avec `standards.manage` les créent, les modifient, les
-désactivent ou les suppriment. Le champ du contenu s'ouvre en plein écran, à côté de son aperçu
-Markdown. Les assistants IA, eux, reçoivent les normes actives par le serveur MCP (prompt et
-outils ci-dessus), quel que soit le rôle web de l'utilisateur.
+La page **Normes** liste les normes avec leurs technologies et motifs de fichiers. Avec
+`standards.read`, vous les recherchez (contenu compris) et les lisez. Avec `standards.manage`,
+vous les créez, modifiez, désactivez ou supprimez.
+
+Le champ du contenu s'ouvre en plein écran, à côté de son aperçu Markdown. Les agents
+reçoivent les normes actives quel que soit votre rôle web.
 
 ### Consignes de l'agent
 
-Avant d'écrire une norme, vérifiez que les agents ne reçoivent pas déjà la consigne : le bouton
-**Consignes de l'agent** (présent aussi dans le formulaire d'une norme) affiche, en lecture
-seule, ce que le serveur MCP donne à chaque agent :
+Avant d'écrire une norme, vérifiez que les agents ne reçoivent pas déjà la consigne. Le bouton
+**Consignes de l'agent** affiche, en lecture seule :
 
 - les **instructions** données à chaque connexion, avec les réglages en vigueur ;
-- la **méthode de revue** que l'outil `request_project` renvoie avant chaque revue et qui les
-  complète ;
-- les **prompts** (`security-review`, `codebase-review`...), tels qu'un agent les reçoit sans
-  argument.
+- la **méthode de revue** que `request_project` renvoie avant chaque revue ;
+- les **prompts** (`security-review`, `codebase-review`...), sans argument.
 
-Les [checklists](checklists.md) et les [règles de scan](rules.md) couvrent déjà de nombreux
-points de sécurité : le panneau renvoie à leurs pages (permission `rules.read`) et ne répète pas
-les checklists que contiennent les prompts de revue. Chaque texte affiche son nombre de
-caractères, sans ces checklists.
-
-Le panneau utilise les réglages du serveur Controller. Si le serveur MCP est lancé avec une autre
-valeur de `SECREVIEW_SCAN_CODE_MAX_LINES`, `SECREVIEW_AGENT_CI_CLIENT_ENABLED`,
-`SECREVIEW_REPORT_LANGUAGE` ou `SECREVIEW_FIX_MIN_SEVERITY`, les agents reçoivent un texte
-légèrement différent. Le fichier `AGENTS.md` d'un dépôt et les instructions de l'hôte ne sont pas
-affichés.
+Il renvoie aux pages des [checklists](checklists.md) et des [règles de scan](rules.md)
+(`rules.read`) au lieu de les répéter. Chaque texte affiche son nombre de caractères.
+[Réglages utilisés](../advanced/rules.md#reglages-des-consignes-de-lagent).
 
 ### API REST
 
-| Méthode | Route | Rôle requis |
-|---|---|---|
-| `GET` | `/api/v1/agent-guidance` | `standards.read` (instructions et prompts donnés aux agents) |
-| `GET` | `/api/v1/standards` | `standards.read` (normes désactivées comprises) |
-| `GET` | `/api/v1/standards/{slug}` | `standards.read` |
-| `POST` | `/api/v1/standards` | `standards.manage` (`409` si l'identifiant existe déjà) |
-| `PUT` | `/api/v1/standards/{slug}` | `standards.manage` (l'identifiant ne change pas) |
-| `DELETE` | `/api/v1/standards/{slug}` | `standards.manage` |
-
-```bash
-curl -X POST https://secreview.example.com/api/v1/standards \
-  -H "Authorization: Bearer $ADMIN_TOKEN" -H "Content-Type: application/json" \
-  -d '{"slug": "python", "title": "Normes Python", "technologies": ["python", "fastapi"],
-       "file_patterns": ["*.py", "pyproject.toml"], "content": "- PEP 8, ruff, typage."}'
-```
+Voir [les normes par l'API REST](../advanced/rules.md#normes-de-developpement).
 
 ### Import et export
 
-Le bouton **Exporter** de la page **Normes** télécharge toutes les normes, désactivées
-comprises, dans un fichier TOML (`security-review-standards.toml`), sans les champs d'audit
-(auteur et date de la dernière modification). Le bouton **Importer** lit un tel fichier, **tout
-ou rien** : une norme est créée, ou remplacée si son identifiant (`slug`) existe ; les autres
-normes sont conservées. Utilisez-le pour copier les normes d'un serveur à l'autre, ou pour les
-versionner dans un dépôt.
+Il sert à copier les normes d'un serveur à l'autre, ou à les versionner dans un dépôt.
+
+- **Exporter** (page **Normes**) télécharge toutes les normes, désactivées comprises, dans
+  `security-review-standards.toml`, sans l'auteur ni la date de la dernière modification.
+- **Importer** lit un tel fichier, **tout ou rien** : une norme est créée, ou remplacée si son
+  `slug` existe. Les autres sont conservées.
 
 ```toml
 [[standards]]
@@ -165,15 +145,10 @@ content = """
 """
 ```
 
-| Méthode | Route | Rôle |
-|---|---|---|
-| `GET` | `/api/v1/packs/standards` | `standards.read` : fichier TOML de toutes les normes |
-| `POST` | `/api/v1/packs/standards` | `standards.manage` : corps `{"name": "standards.toml", "content": "<TOML>"}` ; renvoie les identifiants créés (`created`) et remplacés (`updated`), `422` avec les erreurs si le fichier est invalide |
-
 ## Limites
 
 - 200 normes au plus ; 32 technologies et 32 motifs de fichiers par norme.
 - Un fichier importé est limité à 4 Mio.
 - Recherche par l'outil ou le prompt : 50 technologies et 500 noms de fichiers au plus, et
   `SECREVIEW_MAX_CONTENT_CHARS` caractères au total.
-- Le contenu est du texte transmis à l'assistant : n'y mettez ni secret ni donnée sensible.
+- Le contenu est du texte transmis à l'agent : n'y mettez ni secret ni donnée sensible.

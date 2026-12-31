@@ -50,12 +50,14 @@ throttling, rate limit, audit log, HSTS). With the Compose files and a proxy on 
 containers see the address of the Docker bridge, not `127.0.0.1`: set for instance
 `SECREVIEW_FORWARDED_ALLOW_IPS=172.16.0.0/12` (the range of your Docker networks).
 
-The examples use a single host `secreview.example.com`, TLS terminated by the proxy and the ports
-of the Compose files on `127.0.0.1`. For one host per process, keep the Controller server part on
-`secreview.example.com` and give the MCP part its own host, without path rule. When the proxy
-runs on another machine than the processes, the tokens would cross the network in clear: enable
-the [built-in TLS](tls.md) of both processes and proxy to `https://…` instead of
-`http://127.0.0.1`.
+The examples use a single host `secreview.example.com`, TLS terminated by the proxy and the
+ports of the Compose files on `127.0.0.1`.
+
+- For one host per process, keep the Controller server part on `secreview.example.com` and give
+  the MCP part its own host, without path rule.
+- When the proxy runs on another machine than the processes, the tokens would cross the network
+  in clear: enable the [built-in TLS](tls.md) of both processes and proxy to `https://…`
+  instead of `http://127.0.0.1`.
 
 ## Configuration examples
 

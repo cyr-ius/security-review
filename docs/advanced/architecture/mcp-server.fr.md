@@ -34,22 +34,39 @@ En HTTP, `security-review-mcp serve` :
 3. sert `/mcp`. Tant qu'aucun jeton n'existe, il reste **fermé** : un client n'atteint que
    le serveur d'enrôlement, sauf si le serveur écoute sur localhost ou avec
    `SECREVIEW_ALLOW_UNAUTHENTICATED=true` (voir [Jetons Bearer](../bearer-tokens.md)) ;
-4. entretient un **battement de cœur** en base : toutes les 5 secondes, et aussitôt (au plus une
-   fois par seconde) quand une requête d'un agent commence ou se termine, avec son nom d'hôte, sa
-   version, l'état de la délégation de `scan_code` au serveur Controller, le plus grand nombre de
-   requêtes simultanées depuis le battement précédent par famille (scans de code : `scan_code`,
-   `scan_codebase` ; scans de dépendances : `scan_dependencies` ; rapports et triage :
-   `save_security_report`, `propose_finding_status`, `propose_opengrep_rule`, `request_project` ;
-   lectures : les autres outils, les prompts et les ressources), et les agents qui lui ont envoyé
-   une requête dans les 5 dernières minutes (50 au plus). Un agent est une clé opaque (un HMAC de
-   l'identifiant de son jeton et du nom de son client, avec un secret tiré au démarrage du
-   processus : ni réversible, ni comparable d'un serveur à l'autre) et le nom et la version que
-   son client MCP donne au début de la session (`clientInfo`) ; jamais le nom d'une personne ni
-   d'un jeton. Le serveur Controller l'affiche
-   sur la page [**Activité**](../../usage/activity.md). Il le supprime à son arrêt ;
-   un serveur disparu sans s'arrêter quitte la page au bout de 30 secondes.
+4. entretient un [battement de cœur](#battement-de-cur) en base.
 
 En stdio, `security-review-mcp local` migre lui-même sa base locale.
+
+### Battement de cœur
+
+Le battement de cœur alimente la page [**Activité**](../../usage/activity.md) du serveur
+Controller.
+
+Il est écrit toutes les 5 secondes. Il l'est aussi aussitôt quand une requête d'un agent
+commence ou se termine (au plus une fois par seconde). Il contient :
+
+- le nom d'hôte et la version du serveur MCP ;
+- l'état de la délégation de `scan_code` au serveur Controller ;
+- le plus grand nombre de requêtes simultanées depuis le battement précédent, par famille ;
+- les agents qui lui ont envoyé une requête dans les 5 dernières minutes (50 au plus).
+
+| Famille | Requêtes comptées |
+|---|---|
+| Scans de code | `scan_code`, `scan_codebase` |
+| Scans de dépendances | `scan_dependencies` |
+| Rapports et triage | `save_security_report`, `propose_finding_status`, `propose_opengrep_rule`, `request_project` |
+| Lectures | les autres outils, les prompts et les ressources |
+
+Un agent n'est décrit que par deux éléments :
+
+- une clé opaque : un HMAC de l'identifiant de son jeton et du nom de son client, avec un
+  secret tiré au démarrage du processus. Elle n'est ni réversible, ni comparable d'un serveur à
+  l'autre ;
+- le nom et la version que son client MCP donne au début de la session (`clientInfo`).
+
+Le battement ne contient jamais le nom d'une personne ni d'un jeton. Un serveur le supprime à
+son arrêt. Un serveur disparu sans s'arrêter quitte la page au bout de 30 secondes.
 
 ## Ce que reçoit un agent
 
@@ -68,20 +85,37 @@ Cette section est la référence technique de ce que le serveur MCP expose à un
 jeton valide (en stdio, à l'hôte local). Quand s'en servir pendant une revue :
 [Prompts et outils](../../reference/prompts-tools.md).
 
-À la connexion, le serveur envoie des **instructions** que l'hôte montre au modèle. Leur
-première règle demande une revue de sécurité de toute modification de code, de configuration ou
-de dépendances avant que l'agent dise la tâche terminée, même sans demande et quel que soit le
-dépôt : projet nommé d'après le dépôt, `scan_code`, `scan_changes` ou `scan_diff` sur les fichiers modifiés, les checklists de
-leurs langages, `scan_dependencies` sur les manifestes modifiés, puis `save_security_report` une
-seule fois avec la branche et le commit, même si rien n'a été trouvé. Avant un push, elles
-demandent une revue approfondie de tout le diff à pousser, et elles réservent `scan_codebase` à
-une revue de tout le dépôt. Les instructions du dépôt (`AGENTS.md`) peuvent ajouter
-des étapes, jamais supprimer la revue. Ce qui affine une revue (checklists selon le contenu,
-profondeur avant un push, variantes, langue du rapport) vient de `request_project`, dans `review_method` : certains hôtes coupent les instructions
-après 4 096 caractères. Les instructions demandent aussi de lire, une fois au début de la session, les
-[normes](../../review/standards.md) de la technologie `agents`. Les autres règles indiquent quel prompt lance une revue,
-`request_project` avant de relire, et `propose_finding_status` qui ne change jamais un statut.
-L'hôte décide de montrer les instructions, et le modèle peut encore les ignorer : seul le
+### Instructions
+
+À la connexion, le serveur envoie des **instructions** que l'hôte montre au modèle.
+
+Leur première règle demande une revue de sécurité de toute modification de code, de
+configuration ou de dépendances, avant que l'agent dise la tâche terminée. Elle vaut même sans
+demande, et quel que soit le dépôt :
+
+1. un projet nommé d'après le dépôt ;
+2. `scan_code`, `scan_changes` ou `scan_diff` sur les fichiers modifiés ;
+3. les checklists de leurs langages ;
+4. `scan_dependencies` sur les manifestes modifiés ;
+5. `save_security_report` une seule fois, avec la branche et le commit, même si rien n'a été
+   trouvé.
+
+Elles demandent aussi :
+
+- une revue approfondie de tout le diff avant un push ;
+- de réserver `scan_codebase` à une revue de tout le dépôt ;
+- de lire, une fois au début de la session, les [normes](../../review/standards.md) de la
+  technologie `agents` ;
+- et indiquent quel prompt lance une revue, d'appeler `request_project` avant de relire, et que
+  `propose_finding_status` ne change jamais un statut.
+
+Les instructions du dépôt (`AGENTS.md`) peuvent ajouter des étapes, jamais supprimer la revue.
+
+Ce qui affine une revue vient de `request_project`, dans `review_method` : checklists selon le
+contenu, profondeur avant un push, variantes, langue du rapport. Certains hôtes coupent les
+instructions après 4 096 caractères.
+
+L'hôte décide de montrer les instructions, et le modèle peut encore les ignorer. Seul le
 [gate](../../review/gate.md) du pipeline rend la revue obligatoire.
 
 ### Prompts
@@ -120,18 +154,53 @@ aucun outil ne supprime de données). Une erreur attendue (entrée invalide, obj
 que le jeton n'atteint pas) est renvoyée au modèle comme erreur d'outil avec sa raison ; le
 message de toute autre erreur lui est masqué.
 
-**Checklists, scan et règles**
+**Checklists et règles**
 
 | Outil | Type | Paramètres | Renvoie |
 |---|---|---|---|
 | `list_checklists` | lecture seule | aucun | Domaines (intégrés et internes) avec leur nombre d'éléments |
-| `get_review_checklist` | lecture seule | `domain` | La checklist en Markdown, suivie de la langue des rapports, si elle est configurée, et des findings à corriger |
-| `scan_code` | lecture seule | `content` (au plus `SECREVIEW_MAX_CONTENT_CHARS`), `language` (`python`, `java`, `typescript`, `javascript`, `angular`, `go`…) | `matches` (règle, ligne, extrait masqué), `suppressed` (lignes marquées `secreview:ignore`), compteurs, `engines` (`rules`, `opengrep` quand il est [délégué au serveur Controller](../../review/analysis/opengrep.md#scans-de-fragments-scan_code)), `controller_error`, `report_language`, `fix_min_severity` ; des pistes à vérifier, pas un SAST complet |
-| `scan_changes` | écriture | `project`, `branch` | `scan_command` (`security-review-ci scan-codebase . --changed`, ticket à usage unique sur l'entrée standard, jamais enregistré), `expires_at` ; demande la délégation de `scan_code` ([scan d'un changement](../../review/analysis/scan-codebase.md#scan-dun-changement-scan_changes-scan_diff)) ; absent quand [`security-review-ci` est désactivé](../../review/analysis/scan-codebase.md#postes-sans-security-review-ci) |
-| `scan_diff` | lecture seule | `diff` (sortie de `git diff`, au plus `SECREVIEW_MAX_CONTENT_CHARS` et 50 fichiers) | `files` (`matches` et `suppressed` comme `scan_code`, avec `added`), `not_scanned`, `engines`, `controller_error`, `report_language`, `fix_min_severity` |
-| `scan_codebase` | écriture | `project`, `branch` (obligatoire pour tous les scopes), `scope` (`all` par défaut, `code` ou `deps`) | `scan_code_command` (avec `--with-deps` pour `all`), ou `scan_deps_command` pour `deps` (`security-review-ci` lancé avec `uvx`, ticket à usage unique sur l'entrée standard), `expires_at` ; demande la délégation de `scan_code` ([scan lancé par l'agent](../../review/analysis/scan-codebase.md#scan-lance-par-lagent-scan_codebase)) ; absent quand [`security-review-ci` est désactivé](../../review/analysis/scan-codebase.md#postes-sans-security-review-ci) |
+| `get_review_checklist` | lecture seule | `domain` | La checklist en Markdown, puis la langue des rapports (si configurée) et les findings à corriger |
 | `list_rules` | lecture seule | `language` (facultatif) | Règles actives, `disabled_rules`, `load_errors` des règles internes |
-| `reload_rules` | écriture | aucun | Relit aussitôt les règles en base (sinon en 5 secondes) ; refusé à un jeton restreint à des projets |
+| `reload_rules` | écriture | aucun | Relit aussitôt les règles en base |
+
+Sans `reload_rules`, les règles sont relues en 5 secondes. Un jeton restreint à des projets ne
+peut pas l'appeler.
+
+**Scans de code**
+
+| Outil | Type | Paramètres |
+|---|---|---|
+| `scan_code` | lecture seule | `content` (au plus `SECREVIEW_MAX_CONTENT_CHARS`), `language` (`python`, `java`, `typescript`, `javascript`, `angular`, `go`…) |
+| `scan_diff` | lecture seule | `diff` (sortie de `git diff`, au plus `SECREVIEW_MAX_CONTENT_CHARS` et 50 fichiers) |
+| `scan_changes` | écriture | `project`, `branch` |
+| `scan_codebase` | écriture | `project`, `branch` (obligatoire pour tous les scopes), `scope` (`all` par défaut, `code` ou `deps`) |
+
+`scan_code` renvoie des pistes à vérifier, pas un SAST complet :
+
+- `matches` (règle, ligne, extrait masqué), `suppressed` (lignes marquées `secreview:ignore`)
+  et des compteurs ;
+- `engines` : `rules`, plus `opengrep` quand le scan est
+  [délégué au serveur Controller](../../review/analysis/opengrep.md#scans-de-fragments-scan_code) ;
+- `controller_error`, `report_language`, `fix_min_severity`.
+
+`scan_diff` renvoie `files` (`matches` et `suppressed` comme `scan_code`, avec `added`),
+`not_scanned`, `engines`, `controller_error`, `report_language` et `fix_min_severity`.
+
+`scan_changes` renvoie une `scan_command` et `expires_at` :
+
+- la commande est `security-review-ci scan-codebase . --changed`, avec un ticket à usage unique
+  sur l'entrée standard ; son résultat n'est jamais enregistré ;
+- voir [scan d'un changement](../../review/analysis/scan-codebase.md#scan-dun-changement-scan_changes-scan_diff).
+
+`scan_codebase` renvoie `scan_code_command` (avec `--with-deps` pour `all`), ou
+`scan_deps_command` pour `deps`, et `expires_at` :
+
+- la commande lance `security-review-ci` avec `uvx`, avec un ticket à usage unique sur l'entrée
+  standard ;
+- voir [scan lancé par l'agent](../../review/analysis/scan-codebase.md#scan-lance-par-lagent-scan_codebase).
+
+`scan_changes` et `scan_codebase` demandent la délégation de `scan_code`. Ils sont absents quand
+[`security-review-ci` est désactivé](../../review/analysis/scan-codebase.md#postes-sans-security-review-ci).
 
 **Normes de développement**
 
@@ -142,14 +211,57 @@ message de toute autre erreur lui est masqué.
 
 **Projets et rapports**
 
-| Outil | Type | Paramètres | Renvoie |
-|---|---|---|---|
-| `request_project` | écriture | `project` ; facultatif `default_branch` (branche par défaut du dépôt, [enregistrée sur le projet](../../usage/projects.md#branche-par-defaut)) | `status` : `accessible`, `created`, `joined` ou `requested` avec `next_steps` ([enrôlement](#enrolement-jeton-personnel-et-demande-de-projet)) ; `review_method` (comment relire un changement) ; rappels `findings_to_fix` et `codebase_review`, carte d'identité `project_profile` ([détails](../../reference/prompts-tools.md#outils)) ; jamais de jeton |
-| `save_security_report` | écriture | `project`, `summary`, `findings` (au plus `SECREVIEW_MAX_FINDINGS_PER_REPORT`) ; facultatifs `repository`, `branch`, `commit_sha`, `reviewer`, `scope`, `risk_level` (ne peut que relever le risque calculé), `review_type`, `author`, `checklist_results` (500 au plus), `scan_rules` (500 au plus), `project_profile` ([carte d'identité](../../usage/projects.md#carte-didentite)) | Identifiant du rapport, niveau de risque, comptes par sévérité, `gate` ([débloquer la gate](../../reference/prompts-tools.md#debloquer-la-gate)) et couverture de la revue ([rapport enregistré](../../reference/prompts-tools.md#rapport-enregistre)) |
-| `get_security_report` | lecture seule | `report_id`, `format` (`markdown` par défaut, ou `json`) | Le rapport et ses findings, sans son auteur |
-| `list_security_reports` | lecture seule | `project`, `risk_level`, `review_type`, `limit` (1 à 100, `20` par défaut), `offset` | Les rapports, du plus récent au plus ancien, sans leur auteur (`author` : obsolète, ignoré) |
-| `propose_finding_status` | écriture | `finding_id`, `status` (`fixed`, `accepted` ou `false_positive` ; jamais `accepted` pour un finding `info`), `reason` (10 à 1 000 caractères) | Le finding avec sa proposition ; son statut ne change pas tant qu'une personne n'a pas décidé ([statut d'un finding](../../reference/prompts-tools.md#statut-dun-finding)) |
-| `propose_opengrep_rule` | écriture | `project`, `rule_id`, `content` (une règle YAML, au plus 256 Kio), `reason` (10 à 1 000 caractères), `test_code` (au plus `SECREVIEW_MAX_CONTENT_CHARS`) | La proposition en attente, `test` (`status` `passed` ou `untested`, `detail`) et `next_steps` ; refusée quand son [test](../../review/analysis/opengrep.md#test-dune-regle-proposee) échoue ; la règle n'est installée qu'après l'approbation d'une personne ([règles proposées par les agents](../../review/analysis/opengrep.md#regles-proposees-par-les-agents)) |
+| Outil | Type | Renvoie |
+|---|---|---|
+| `request_project` | écriture | `status` du projet, façon de relire un changement et rappels ; jamais de jeton |
+| `save_security_report` | écriture | Identifiant du rapport, niveau de risque, comptes par sévérité, `gate` et couverture de la revue |
+| `get_security_report` | lecture seule | Le rapport et ses findings, sans son auteur |
+| `list_security_reports` | lecture seule | Les rapports, du plus récent au plus ancien, sans leur auteur |
+| `propose_finding_status` | écriture | Le finding avec sa proposition |
+| `propose_opengrep_rule` | écriture | La proposition en attente, `test` et `next_steps` |
+
+**`request_project`**
+
+- Paramètres : `project`, et en option `default_branch` (branche par défaut du dépôt,
+  [enregistrée sur le projet](../../usage/projects.md#branche-par-defaut)).
+- `status` : `accessible`, `created`, `joined` ou `requested` avec `next_steps`
+  ([enrôlement](#enrolement-jeton-personnel-et-demande-de-projet)).
+- `review_method` (comment relire un changement), rappels `findings_to_fix` et
+  `codebase_review`, carte d'identité `project_profile`
+  ([détails](../../reference/prompts-tools.md#outils)).
+
+**`save_security_report`**
+
+- Paramètres : `project`, `summary`, `findings` (au plus
+  `SECREVIEW_MAX_FINDINGS_PER_REPORT`).
+- Facultatifs : `repository`, `branch`, `commit_sha`, `reviewer`, `scope`, `risk_level` (ne peut
+  que relever le risque calculé), `review_type`, `author`, `checklist_results` (500 au plus),
+  `scan_rules` (500 au plus), `project_profile`
+  ([carte d'identité](../../usage/projects.md#carte-didentite)).
+- Voir [débloquer la gate](../../reference/prompts-tools.md#debloquer-la-gate) et
+  [rapport enregistré](../../reference/prompts-tools.md#rapport-enregistre).
+
+**Lire les rapports**
+
+- `get_security_report` : `report_id`, `format` (`markdown` par défaut, ou `json`).
+- `list_security_reports` : `project`, `risk_level`, `review_type`, `limit` (1 à 100, `20` par
+  défaut), `offset`. Le paramètre `author` est obsolète et ignoré.
+
+**`propose_finding_status`**
+
+- Paramètres : `finding_id`, `status` (`fixed`, `accepted` ou `false_positive` ; jamais
+  `accepted` pour un finding `info`), `reason` (10 à 1 000 caractères).
+- Le statut ne change pas tant qu'une personne n'a pas décidé
+  ([statut d'un finding](../../reference/prompts-tools.md#statut-dun-finding)).
+
+**`propose_opengrep_rule`**
+
+- Paramètres : `project`, `rule_id`, `content` (une règle YAML, au plus 256 Kio), `reason` (10 à
+  1 000 caractères), `test_code` (au plus `SECREVIEW_MAX_CONTENT_CHARS`).
+- `test` donne un `status` (`passed` ou `untested`) et un `detail`. La proposition est refusée
+  quand son [test](../../review/analysis/opengrep.md#test-dune-regle-proposee) échoue.
+- La règle n'est installée qu'après l'approbation d'une personne
+  ([règles proposées par les agents](../../review/analysis/opengrep.md#regles-proposees-par-les-agents)).
 
 **Posture, gate, exports et tendances**
 
@@ -190,19 +302,24 @@ Un objet inconnu renvoie une erreur « ressource introuvable », un identifiant 
 erreur de ressource.
 
 Le [serveur d'enrôlement](../../reference/prompts-tools.md#serveur-denrolement), servi à un client
-sans jeton, n'expose aucun de ces outils ni ressources : seulement les cinq prompts de revue,
+sans jeton, n'expose aucun de ces outils ni ressources : seulement trois prompts de
+revue (`security-review`, `codebase-review`, `dependency-review`),
 sans argument, qui expliquent comment obtenir un jeton.
 
 ## Ce qu'il ne fait jamais
 
-- Il ne fait **aucune connexion sortante** (la base OSV est importée par le serveur Controller), et ne
-  charge aucun module du serveur Controller. Seule exception, désactivée par défaut : `scan_code`
-  [délégué au serveur Controller](../../review/analysis/opengrep.md#scans-de-fragments-scan_code)
+- Il ne fait **aucune connexion sortante** (la base OSV est importée par le serveur
+  Controller), et ne charge aucun module du serveur Controller.
+- La seule exception est désactivée par défaut : des requêtes vers le serveur Controller, avec
+  le jeton de l'agent, une fois `scan_code`
+  [délégué](../../review/analysis/opengrep.md#scans-de-fragments-scan_code)
   (`SECREVIEW_SCANCODE_DELEGATED` sur le serveur Controller, ou l'interrupteur de la page
-  **Activité**), avec le jeton de l'agent, et `scan_codebase`, qui demande de la même façon un
-  [ticket de scan](../../review/analysis/scan-codebase.md#scan-lance-par-lagent-scan_codebase),
-  et `propose_opengrep_rule` le
-  [test de sa règle](../../review/analysis/opengrep.md#test-dune-regle-proposee).
+  **Activité**). Elles servent à `scan_code` lui-même, au
+  [ticket de scan](../../review/analysis/scan-codebase.md#scan-lance-par-lagent-scan_codebase)
+  de `scan_codebase` et au
+  [test de la règle](../../review/analysis/opengrep.md#test-dune-regle-proposee) de
+  `propose_opengrep_rule`.
+
 - Ses outils **ne lisent jamais le disque** à partir d'un chemin donné par le client : ils
   travaillent sur le contenu transmis.
 - Toute entrée est bornée (`SECREVIEW_MAX_CONTENT_CHARS`, `SECREVIEW_MAX_FINDINGS_PER_REPORT`,
@@ -238,51 +355,75 @@ Toutes leurs options : [Ligne de commande](../../reference/cli.md#security-revie
 
 ## Enrôlement : jeton personnel et demande de projet
 
-Le serveur MCP **ne crée jamais de jeton** et n'écrit rien pour un client sans jeton. Le
-serveur d'enrôlement répond dès que l'URL publique du serveur Controller est connue
+Le serveur MCP **ne crée jamais de jeton** et n'écrit rien pour un client sans jeton. Les
+demandes de projet (`request_project`) sont toujours disponibles.
+
+Le serveur d'enrôlement répond dès que l'URL publique du serveur Controller est connue
 ([`SECREVIEW_PUBLIC_URL`](../../reference/configuration.md#interface-web-et-sessions) ou la page
-**Général**), même avant la création du premier jeton (sauf sur un
-[serveur ouvert](../bearer-tokens.md), qui n'a pas besoin de jeton) : sans cette URL, il ne
-pourrait pas dire où créer un jeton, et un client sans jeton reçoit donc `401`. Avec la
-[connexion OAuth](../mcp-oauth.md) active, il reçoit le `401` qui lance la connexion. Les demandes
-de projet (`request_project`) sont toujours disponibles.
+**Général**), même avant la création du premier jeton. Un
+[serveur ouvert](../bearer-tokens.md), qui n'a pas besoin de jeton, fait exception.
+
+| Situation | Ce que reçoit un client sans jeton |
+|---|---|
+| URL publique connue | le serveur d'enrôlement |
+| URL publique inconnue | `401` : le serveur ne pourrait pas dire où créer un jeton |
+| [Connexion OAuth](../mcp-oauth.md) active | le `401` qui lance la connexion |
+
+L'enrôlement se fait en trois étapes.
 
 1. **Jeton personnel.** Un client MCP qui se connecte **sans** en-tête `Authorization` n'est
-   pas rejeté : il atteint un serveur MCP restreint (même nom `security-review`) **sans aucun
-   outil**, dont les prompts sont nommés comme les revues (`security-review`,
-   `codebase-review`…). Ils invitent l'utilisateur à se connecter à l'interface web (son URL
-   vient de la base, où le serveur Controller recopie sa
-   [`SECREVIEW_PUBLIC_URL`](../../reference/configuration.md#interface-web-et-sessions), suivie de `/ui`, ou la page
-   **Général** l'enregistre ; relue au plus toutes les 30 secondes ; aucune :
-   pas de lien), à créer un
-   **jeton MCP personnel** dans **Mon compte** (voir
-   [jetons MCP personnels](../../usage/tokens.md#jetons-mcp-et-ci-personnels)) et à le placer dans
-   la [configuration de l'hôte](../../getting-started/host.md#obtenir-un-jeton). Le jeton atteint
-   les projets que l'utilisateur peut lire, et n'enregistre de rapport ni de proposition que sur
-   ceux de `reports.write`, relus à chaque requête.
+   pas rejeté.
+
+    - Il atteint un serveur MCP restreint (même nom `security-review`) **sans aucun outil**,
+      dont les prompts sont nommés comme les revues (`security-review`, `codebase-review`…).
+    - Ces prompts invitent l'utilisateur à se connecter à l'interface web, à créer un **jeton
+      MCP personnel** dans **Mon compte** (voir
+      [jetons MCP personnels](../../usage/tokens.md#jetons-mcp-et-ci-personnels)) et à le placer
+      dans la [configuration de l'hôte](../../getting-started/host.md#obtenir-un-jeton).
+    - Le lien est l'URL publique du serveur Controller suivie de `/ui`. Elle vient de la base :
+      recopiée depuis
+      [`SECREVIEW_PUBLIC_URL`](../../reference/configuration.md#interface-web-et-sessions), ou
+      enregistrée par la page **Général**. Elle est relue au plus toutes les 30 secondes. Aucune
+      URL : pas de lien.
+    - Le jeton atteint les projets que l'utilisateur peut lire. Il n'enregistre de rapport ni de
+      proposition que sur ceux de `reports.write`, relus à chaque requête.
+
 2. **Projet de la revue.** Chaque prompt de revue commence par l'outil `request_project`, avec
    le nom du projet (en général le nom du dépôt) :
-    - le jeton peut déjà enregistrer des rapports sur le projet (`reports.write`) : `accessible`,
-      la revue continue ;
-    - le projet est nouveau et l'utilisateur porte `projects.create` : il est **créé**
-      immédiatement, avec sa lecture et son écriture pour l'utilisateur, et la revue continue ;
-    - le projet existe, l'utilisateur ne le lit pas encore et porte `projects.autojoin` : il le
-      **rejoint** immédiatement (`joined`, lecture et écriture, jamais le tri), sauf si un utilisateur portant
-      `projects.create` a [bloqué son adhésion automatique](../../usage/projects.md#blocage-de-ladhesion-automatique),
-      et la revue continue. Un utilisateur lit au plus 200 projets de cette façon ;
-    - sinon la réponse est `requested`, et l'agent s'arrête avant la revue, pour qu'aucune revue
-      ne soit perdue. Un nouveau projet est **en attente** : ce n'est pas encore un projet et il
-      ne donne aucun accès. Pour un projet qui existe déjà, y compris un projet que l'utilisateur
-      lit sans `reports.write`, l'utilisateur **demande l'accès** de la même façon (jamais immédiatement, même avec `projects.create`, sauf avec `projects.autojoin`). La réponse est la même
-      dans les deux cas, pour ne pas révéler quels projets existent. Un utilisateur dépose une
-      demande par projet ; rien n'est enregistré pour un jeton sans utilisateur sur un projet
-      existant, ni pour un utilisateur qui y écrit déjà.
+
+    | Cas | `status` | Effet |
+    |---|---|---|
+    | Le jeton peut déjà enregistrer des rapports sur le projet (`reports.write`) | `accessible` | La revue continue |
+    | Projet nouveau, et l'utilisateur porte `projects.create` | `created` | Créé immédiatement, avec sa lecture et son écriture pour l'utilisateur |
+    | Projet existant que l'utilisateur ne lit pas encore, et il porte `projects.autojoin` | `joined` | L'utilisateur le rejoint immédiatement |
+    | Tous les autres cas | `requested` | L'agent s'arrête avant la revue, pour qu'aucune revue ne soit perdue |
+
+    Sur l'adhésion à un projet :
+
+    - elle donne la lecture et l'écriture, jamais le tri ;
+    - un utilisateur portant `projects.create` peut
+      [bloquer l'adhésion automatique](../../usage/projects.md#blocage-de-ladhesion-automatique)
+      d'un projet ;
+    - un utilisateur lit au plus 200 projets de cette façon.
+
+    Sur une réponse `requested` :
+
+    - un nouveau projet est **en attente** : ce n'est pas encore un projet et il ne donne aucun
+      accès ;
+    - pour un projet existant, y compris un projet que l'utilisateur lit sans `reports.write`,
+      l'utilisateur **demande l'accès** de la même façon. Il n'est jamais accordé
+      immédiatement, même avec `projects.create`, sauf avec `projects.autojoin` ;
+    - la réponse est la même dans les deux cas, pour ne pas révéler quels projets existent ;
+    - un utilisateur dépose une demande par projet ;
+    - rien n'est enregistré pour un jeton sans utilisateur sur un projet existant, ni pour un
+      utilisateur qui y écrit déjà.
+
 3. **Validation.** Un utilisateur qui porte `projects.create` (entre autres le rôle `admin`)
-   valide ou refuse la demande dans la section **Projets en attente** de la page **Projets**,
-   où chaque demande est marquée **Nouveau projet** ou **Demande d'accès**, ou en CLI
-   (`existing` : `true` pour une demande d'accès). Valider une demande d'accès demande aussi
-   `users.manage`, comme donner un rôle : `projects.create` seul n'ouvre jamais
-   un projet existant.
+   valide ou refuse la demande :
+
+    - dans la section **Projets en attente** de la page **Projets**, où chaque demande est
+      marquée **Nouveau projet** ou **Demande d'accès** ;
+    - ou en CLI (`existing` : `true` pour une demande d'accès).
 
     ```bash
     security-review-controller project list          # demandeur, adresse, expiration
@@ -290,36 +431,46 @@ de projet (`request_project`) sont toujours disponibles.
     security-review-controller project reject 4
     ```
 
+    Valider une demande d'accès demande aussi `users.manage`, comme donner un rôle :
+    `projects.create` seul n'ouvre jamais un projet existant.
+
     La validation donne au **demandeur** la lecture et l'écriture du projet (voir
-    [membres](../../usage/projects.md#membres)), créé pour un nouveau projet : son
-    jeton personnel atteint le projet dès la requête suivante, sans reconfiguration. Une demande
-    déposée avec un jeton sans utilisateur affiche ce jeton à la place d'un demandeur : sa
-    validation ne fait que créer le projet, le jeton l'atteint une fois qu'un administrateur lui
-    ajoute le projet (page **Jetons**). Une demande
-    que personne n'a validée sous `SECREVIEW_PROJECT_ENROLLMENT_TTL_DAYS` (7 jours par défaut)
-    est supprimée.
+    [membres](../../usage/projects.md#membres)), et crée un nouveau projet. Son jeton personnel
+    l'atteint dès la requête suivante, sans reconfiguration.
+
+    Une demande déposée avec un jeton sans utilisateur affiche ce jeton à la place d'un
+    demandeur. Sa validation ne fait que créer le projet : le jeton l'atteint une fois qu'un
+    administrateur lui ajoute le projet (page **Jetons**).
+
+    Une demande que personne n'a validée sous `SECREVIEW_PROJECT_ENROLLMENT_TTL_DAYS` (7 jours
+    par défaut) est supprimée.
 
 `save_security_report` refuse un projet que le jeton n'atteint pas et renvoie vers
 `request_project`. Quand un utilisateur portant `projects.create`
 [crée le projet](../../usage/projects.md#creation-dun-projet) depuis la page **Projets**, sa propre
 demande en attente est soldée ; celles des autres utilisateurs deviennent des demandes d'accès.
 
-Garde-fous : au plus 20 demandes sont en attente à la fois, un utilisateur (ou un jeton sans
-utilisateur) demande au plus 5 projets par heure, et une demande en attente expire après
-`SECREVIEW_PROJECT_ENROLLMENT_TTL_DAYS`. Chaque demande, validation, refus et expiration est
-écrit dans le [journal d'audit](../audit-log.md) (`enrollment.requested`,
-`enrollment.approved`, `enrollment.rejected`, avec le jeton, l'utilisateur demandeur et
-serveur MCP journalise un avertissement quand elle est définie).
+Garde-fous :
+
+- au plus 20 demandes sont en attente à la fois ;
+- un utilisateur (ou un jeton sans utilisateur) demande au plus 5 projets par heure ;
+- une demande en attente expire après `SECREVIEW_PROJECT_ENROLLMENT_TTL_DAYS`.
+
+Chaque demande, validation, refus et expiration est écrit dans le
+[journal d'audit](../audit-log.md) (`enrollment.requested`, `enrollment.approved`,
+`enrollment.rejected`, avec le jeton, l'utilisateur demandeur et l'adresse du client).
 
 ## Jeton refusé : se reconnecter
 
 Un client dont le jeton est **inconnu, révoqué ou expiré** reçoit `401` sur `/mcp`
-(`error="invalid_token"`) : la description invite l'utilisateur à se connecter à l'interface web
-(avec son URL quand elle est connue, comme ci-dessus) et à créer un nouveau jeton MCP personnel,
-puis à le remplacer dans la [configuration de l'hôte](../../getting-started/host.md#obtenir-un-jeton).
-Un tel client n'atteint jamais les outils de revue ni le serveur d'enrôlement. Le refus est
-journalisé en avertissement par le serveur MCP (`Rejected unauthenticated request` /
-`Rejected expired token`).
+(`error="invalid_token"`).
+
+- La description invite l'utilisateur à se connecter à l'interface web (avec son URL quand
+  elle est connue, comme ci-dessus), à créer un nouveau jeton MCP personnel et à remplacer
+  l'ancien dans la [configuration de l'hôte](../../getting-started/host.md#obtenir-un-jeton).
+- Un tel client n'atteint jamais les outils de revue ni le serveur d'enrôlement.
+- Le serveur MCP journalise le refus en avertissement (`Rejected unauthenticated request` /
+  `Rejected expired token`).
 
 Avec la [connexion OAuth](../mcp-oauth.md) active, ce `401` porte aussi le paramètre
 `resource_metadata` dans son défi `WWW-Authenticate`, pour qu'un hôte qui gère OAuth se

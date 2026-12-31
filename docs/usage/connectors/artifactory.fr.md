@@ -60,7 +60,9 @@ Une application refusée reste dans la liste avec sa raison ; les autres sont as
 ### Demandes des membres
 
 Un membre autorisé à enregistrer des rapports clique sur **Demander une application** dans la page de
-son projet et donne le chemin de l'application. Rien ne lui dit si elle existe : un membre n'explore
+son projet et donne le chemin de l'application.
+
+Rien ne lui dit si elle existe : un membre n'explore
 pas les dépôts. Les administrateurs voient un badge à côté de **Connecteurs** dans le menu, puis
 approuvent ou rejettent la demande dans l'onglet **Projets**. Une application sans aucune version est
 refusée.

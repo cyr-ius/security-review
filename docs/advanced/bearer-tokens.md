@@ -37,14 +37,19 @@ of a token is written to the [audit log](audit-log.md), with who made it.
 
 ## Before the first token
 
-While no token exists, the Controller server API answers `503` and the MCP server **stays closed**: a
-client without a token only reaches the [enrollment server](architecture/mcp-server.md#enrollment-personal-token-and-project-requests) (no tool),
-any other request gets `401`, whatever the bearer value (a warning is logged at start-up). `/mcp`
-is only open in that case when the server listens on localhost (`127.0.0.1`, `::1`) or when
-`SECREVIEW_ALLOW_UNAUTHENTICATED=true`, to keep for tests on an isolated network: as soon as a
-token exists, it is required in every case. With the [OAuth login](mcp-oauth.md) on, `/mcp` is
-never open: a client without a token gets the `401` that starts the login. `token revoke` warns on stderr when it deletes the
-last token.
+While no token exists:
+
+- the Controller server API answers `503`;
+- the MCP server **stays closed**: a client without a token only reaches the
+  [enrollment server](architecture/mcp-server.md#enrollment-personal-token-and-project-requests)
+  (no tool), any other request gets `401`, whatever the bearer value. A warning is logged at
+  start-up.
+
+`/mcp` is open without a token only if the server listens on localhost (`127.0.0.1`, `::1`) or
+`SECREVIEW_ALLOW_UNAUTHENTICATED=true` (tests on an isolated network). As soon as a token exists,
+it is required in every case. With the [OAuth login](mcp-oauth.md) on, `/mcp` is never open: a
+client without a token gets the `401` that starts the login. `token revoke` warns on stderr when
+it deletes the last token.
 
 ## Expiry and rotation of tokens
 
@@ -61,14 +66,17 @@ security-review-controller token rotate shop-ci --grace-hours 24     # new secre
 # {"id": "6f1c…", "label": "shop-ci", …, "expires_at": "…", "rotated_at": "…", "grace_until": "…", "token": "pX4q…"}
 ```
 
-A rotation replaces the secret of a token: it keeps its id, label, role and projects, and gets a
-new validity (`--expires-in-days`, default as at creation). During `--grace-hours` (`0` by
-default, at most `168`) the previous secret keeps working, the time to update the clients
-(`grace_until` in `token list`); after that, only the new one authenticates. The previous secret
-of an expired token never comes back. After a leak, rotate without a grace period (or revoke):
-the leaked secret then stops at once. A personal token cannot be rotated: its user creates a
-new one. In the web interface, the **Tokens** page rotates the project tokens (button
-**Rotate**, grace period chosen above the list).
+A rotation replaces the secret of a token:
+
+- it keeps its id, label, role and projects, and gets a new validity (`--expires-in-days`,
+  default as at creation);
+- during `--grace-hours` (`0` by default, at most `168`) the previous secret keeps working, the
+  time to update the clients (`grace_until` in `token list`);
+- the previous secret of an expired token never comes back.
+
+After a leak, rotate without a grace period, or revoke: the leaked secret stops at once. A
+personal token cannot be rotated: its user creates a new one. On the **Tokens** page, **Rotate**
+rotates project tokens, with the grace period chosen above the list.
 
 Expired tokens still count as configured tokens: a server whose tokens have all expired stays
 closed, it never becomes open.
@@ -119,11 +127,16 @@ Its status changes are limited to `open` and `fixed`, like those of an `api` tok
 ([triage through the REST API](reports/triage-api.md)).
 
 The REST API lists the findings of a project across all its reports, open by default, worst
-first (`status`, `severity` and `review_type` filter, each repeatable: any of the values
-matches; `status=open` keeps the open risks and `status=unread` the open `info` findings, the
-observations nobody has read yet; `search`, at most 200 characters, keeps the findings whose title, rule, CWE, file,
-description, project or branch contains it, case-insensitive; `report_id` keeps the findings of one report and `proposed=true` those carrying a status proposed by an agent; `limit` is capped by `SECREVIEW_MAX_LIST_LIMIT`, `total` gives the number of matching findings for paging). Without
-`project`, it lists the findings of every project the caller reads (`"project": null`):
+first. Without `project`, it lists every project the caller reads (`"project": null`).
+
+| Parameter | Effect |
+|---|---|
+| `status`, `severity`, `review_type` | Filters, each repeatable (any value matches) |
+| `status=open`, `status=unread` | Open risks; open `info` findings nobody has read |
+| `search` | At most 200 characters, case-insensitive: title, rule, CWE, file, description, project, branch |
+| `report_id` | Findings of one report |
+| `proposed=true` | Findings with a status proposed by an agent |
+| `limit` | Capped by `SECREVIEW_MAX_LIST_LIMIT`; `total` gives the number of matches |
 
 ```bash
 curl -H "Authorization: Bearer $TOKEN" \
@@ -134,10 +147,13 @@ curl -H "Authorization: Bearer $TOKEN" \
 `GET /api/v1/findings/{id}` returns one finding in the same form, with its `report_id`; a
 finding outside the projects of the caller answers `404`, like a missing one.
 
-`GET /api/v1/reports` lists the reports (`project`, `risk_level`, `review_type` and `author`
-filter; the first three are repeatable, at most 50 projects), each with its `author` and `submitted_by`. The `author` is returned, filtered, searched
-and sorted only for a caller holding `users.manage` or `tokens.manage`: for the others it is
-`null` (in the report and its Markdown export too) and the `author` filter is ignored:
+`GET /api/v1/reports` lists the reports with their `author` and `submitted_by`. It filters by
+`project`, `risk_level`, `review_type` and `author`; the first three are repeatable (at most 50
+projects).
+
+The `author` is returned, filtered, searched and sorted only for a caller holding `users.manage`
+or `tokens.manage`. For others it is `null` (in the report and its Markdown export too) and the
+`author` filter is ignored:
 
 ```bash
 curl -H "Authorization: Bearer $TOKEN" \
@@ -167,13 +183,15 @@ curl -H "Authorization: Bearer $TOKEN" https://secreview.example.com/api/v1/me
 
 ## Tokens created from the interface
 
-A token never grants more than its creator holds: creating a token, changing its projects,
-rotating its secret or revoking it needs `reports.read` on every project of the token, before
-and after a change of its projects, `reports.write` there for an `mcp` or `ci` token (it saves
-reports), and, for a role `api` token, each permission of its role and
-each of its per-project permissions on these projects. The **Tokens** page only lists the tokens of the projects the user reads. Its
-**Validity** goes from 30 days to 1 year, or the default of the server
-(`SECREVIEW_TOKEN_MAX_DAYS`).
+A token never grants more than its creator holds. Creating it, changing its projects, rotating
+or revoking it needs, on every project of the token (before and after a change):
+
+- `reports.read`;
+- `reports.write` for an `mcp` or `ci` token, which saves reports;
+- for a role `api` token, each permission of its role and each of its per-project permissions.
+
+The **Tokens** page only lists tokens of the projects the user reads. Its **Validity** goes from
+30 days to 1 year, or the default of the server (`SECREVIEW_TOKEN_MAX_DAYS`).
 
 ## Personal tokens
 
@@ -187,15 +205,18 @@ rules:
   **Tokens** page.
 
 Every account may create a personal `mcp` or `ci` token, unless
-`SECREVIEW_PERSONAL_TOKENS_ENABLED=false` (`422`): the tokens already created are then refused
-(`401`) by the MCP server and the Controller server, but kept, and work again once it is `true`.
-It reaches the projects of `reports.read` of the account: every project when it reads every
-project, none when it has none. It saves reports and proposes a status only on the projects of
-`reports.write` (`save_security_report` and `propose_finding_status` answer with an error, a
-scan with `save` gets a `403` elsewhere), so that an account that only reads a project cannot
-write to it through its agent. When the
-server refuses it (unknown, revoked or expired), the agent receives a `401` that tells the user
-to sign in again and create a new one.
+`SECREVIEW_PERSONAL_TOKENS_ENABLED=false` (`422`). Tokens already created are then refused
+(`401`) by the MCP server and the Controller server, but kept: they work again once it is `true`.
+
+A personal token:
+
+- reaches the projects of `reports.read` of the account (every project if it reads all, none if
+  it has none);
+- saves reports and proposes statuses only on those of `reports.write`: elsewhere
+  `save_security_report` and `propose_finding_status` answer with an error, and a scan with
+  `save` gets `403`;
+- when refused (unknown, revoked or expired), gives the agent a `401` asking the user to sign in
+  again and create a new one.
 
 Each personal token has one usage: a personal `mcp` token only reaches `/mcp`, a personal `ci`
 token (offered in **My account**, for `security-review-ci` through `SECREVIEW_CI_TOKEN`) only the

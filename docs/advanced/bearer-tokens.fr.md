@@ -37,22 +37,28 @@ son auteur.
 
 ## Avant le premier jeton
 
-Tant qu'aucun jeton n'existe, l'API du serveur Controller répond `503` et le serveur MCP **reste
-fermé** : un client sans jeton n'atteint que le [serveur d'enrôlement](architecture/mcp-server.md#enrolement-jeton-personnel-et-demande-de-projet) (sans outil),
-toute autre requête reçoit `401`, quelle que soit la valeur Bearer (un avertissement est
-journalisé au démarrage). `/mcp` n'est ouvert dans ce cas que si le serveur écoute sur localhost
-(`127.0.0.1`, `::1`) ou avec `SECREVIEW_ALLOW_UNAUTHENTICATED=true`, à réserver aux tests sur un
-réseau isolé : dès qu'un jeton existe, il est exigé dans tous les cas. Avec la
-[connexion OAuth](mcp-oauth.md) active, `/mcp` n'est jamais ouvert : un client sans jeton reçoit
-le `401` qui lance la connexion. `token revoke` avertit sur
-stderr quand il supprime le dernier jeton.
+Tant qu'aucun jeton n'existe :
+
+- l'API du serveur Controller répond `503` ;
+- le serveur MCP **reste fermé** : un client sans jeton n'atteint que le
+  [serveur d'enrôlement](architecture/mcp-server.md#enrolement-jeton-personnel-et-demande-de-projet)
+  (aucun outil), toute autre requête reçoit `401`, quelle que soit la valeur Bearer. Un
+  avertissement est journalisé au démarrage.
+
+`/mcp` n'est ouvert sans jeton que si le serveur écoute sur localhost (`127.0.0.1`, `::1`) ou
+avec `SECREVIEW_ALLOW_UNAUTHENTICATED=true` (tests sur un réseau isolé). Dès qu'un jeton existe,
+il est exigé dans tous les cas. Avec la [connexion OAuth](mcp-oauth.md) activée, `/mcp` n'est
+jamais ouvert : un client sans jeton reçoit le `401` qui lance la connexion. `token revoke`
+avertit sur stderr quand il supprime le dernier jeton.
 
 ## Expiration et renouvellement des jetons
 
 Un jeton peut expirer : après sa date d'expiration il n'authentifie plus rien (`401`,
 `error="invalid_token"`, description `The bearer token has expired`, suivie sur `/mcp` de la
 façon d'[en obtenir un nouveau](architecture/mcp-server.md#jeton-refuse-se-reconnecter)), mais il reste listé pour
-qu'un administrateur le renouvelle ou le révoque. `SECREVIEW_TOKEN_MAX_DAYS` (`0` par défaut)
+qu'un administrateur le renouvelle ou le révoque.
+
+`SECREVIEW_TOKEN_MAX_DAYS` (`0` par défaut)
 fixe la validité maximale d'un jeton créé ou renouvelé, et sa validité par défaut ; à `0`, les
 jetons n'expirent pas, sauf validité demandée.
 
@@ -62,15 +68,18 @@ security-review-controller token rotate shop-ci --grace-hours 24     # nouveau s
 # {"id": "6f1c…", "label": "shop-ci", …, "expires_at": "…", "rotated_at": "…", "grace_until": "…", "token": "pX4q…"}
 ```
 
-Un renouvellement remplace le secret d'un jeton : il garde son id, son label, son rôle et ses
-projets, et reçoit une nouvelle validité (`--expires-in-days`, défaut comme à la création).
-Pendant `--grace-hours` (`0` par défaut, `168` au plus), l'ancien secret reste valable, le temps
-de mettre à jour les clients (`grace_until` dans `token list`) ; ensuite, seul le nouveau
-authentifie. L'ancien secret d'un jeton expiré ne revient jamais. Après une fuite, renouvelez sans délai de
-grâce (ou révoquez) : le secret divulgué cesse alors immédiatement de fonctionner. Un jeton personnel ne peut pas
-être renouvelé : son utilisateur en crée un nouveau. Dans l'interface web, la page **Jetons**
-renouvelle les jetons de projet (bouton **Renouveler**, délai de grâce choisi au-dessus de la
-liste).
+Un renouvellement remplace le secret d'un jeton :
+
+- il garde son id, son label, son rôle et ses projets, et reçoit une nouvelle validité
+  (`--expires-in-days`, par défaut comme à la création) ;
+- pendant `--grace-hours` (`0` par défaut, au plus `168`), l'ancien secret reste valable, le
+  temps de mettre les clients à jour (`grace_until` dans `token list`) ;
+- l'ancien secret d'un jeton expiré ne revient jamais.
+
+Après une fuite, renouvelez sans délai de grâce, ou révoquez : le secret divulgué cesse aussitôt
+de fonctionner. Un jeton personnel ne se renouvelle pas : son utilisateur en crée un nouveau. Sur
+la page **Jetons**, **Renouveler** renouvelle les jetons de projet, avec le délai de grâce choisi
+au-dessus de la liste.
 
 Les jetons expirés comptent toujours comme jetons configurés : un serveur dont tous les jetons
 ont expiré reste fermé, il ne devient jamais ouvert.
@@ -121,14 +130,18 @@ Ses changements de statut se limitent à `open` et `fixed`, comme ceux d'un jeto
 `findings.triage` : `accepted`, `false_positive` et `acknowledged` exigent une session
 ([triage par l'API REST](reports/triage-api.md)).
 
-L'API REST liste les findings d'un projet sur l'ensemble de ses rapports, ouverts par défaut,
-du plus grave au moins grave (filtres `status`, `severity` et `review_type`, chacun répétable :
-l'une des valeurs suffit ; `status=open` garde les risques ouverts et `status=unread` les
-findings `info` ouverts, les observations que personne n'a encore lues ; `search`, 200 caractères au plus, garde les findings dont le titre,
-la règle, la CWE, le fichier, la description, le projet ou la branche le contient, sans
-distinguer majuscules et minuscules ; `report_id` garde les findings d'un rapport et `proposed=true` ceux qui portent un statut proposé par un agent ; `limit` plafonné par `SECREVIEW_MAX_LIST_LIMIT`, `total` donne le nombre de findings correspondants pour paginer).
-Sans `project`, elle liste les findings de tous les projets que lit l'appelant
-(`"project": null`) :
+L'API REST liste les findings d'un projet sur tous ses rapports, ouverts par défaut, les plus
+graves d'abord. Sans `project`, elle liste tous les projets que l'appelant lit
+(`"project": null`).
+
+| Paramètre | Effet |
+|---|---|
+| `status`, `severity`, `review_type` | Filtres répétables (une des valeurs suffit) |
+| `status=open`, `status=unread` | Risques ouverts ; findings `info` ouverts que personne n'a lus |
+| `search` | 200 caractères au plus, casse ignorée : titre, règle, CWE, fichier, description, projet, branche |
+| `report_id` | Findings d'un rapport |
+| `proposed=true` | Findings avec un statut proposé par un agent |
+| `limit` | Plafonné par `SECREVIEW_MAX_LIST_LIMIT` ; `total` donne le nombre de résultats |
 
 ```bash
 curl -H "Authorization: Bearer $TOKEN" \
@@ -139,11 +152,13 @@ curl -H "Authorization: Bearer $TOKEN" \
 `GET /api/v1/findings/{id}` renvoie un finding sous la même forme, avec son `report_id` ; un
 finding hors des projets de l'appelant répond `404`, comme un finding inexistant.
 
-`GET /api/v1/reports` liste les rapports (filtres `project`, `risk_level`, `review_type` et
-`author` ; les trois premiers sont répétables, 50 projets au plus), chacun avec son `author` et son `submitted_by`. L'`author` n'est renvoyé, filtré,
-recherché et trié que pour un appelant qui détient `users.manage` ou `tokens.manage` : pour les
-autres, il vaut `null` (dans le rapport et son export Markdown aussi) et le filtre `author` est
-ignoré :
+`GET /api/v1/reports` liste les rapports avec leur `author` et `submitted_by`. Il filtre sur
+`project`, `risk_level`, `review_type` et `author` ; les trois premiers sont répétables (50
+projets au plus).
+
+L'`author` n'est renvoyé, filtré, cherché et trié que pour un appelant ayant `users.manage` ou
+`tokens.manage`. Pour les autres, il vaut `null` (dans le rapport et son export Markdown aussi) et
+le filtre `author` est ignoré :
 
 ```bash
 curl -H "Authorization: Bearer $TOKEN" \
@@ -173,13 +188,15 @@ curl -H "Authorization: Bearer $TOKEN" https://secreview.example.com/api/v1/me
 
 ## Jetons créés depuis l'interface
 
-Un jeton ne donne jamais plus que ce que détient son créateur : créer un jeton, changer ses
-projets, renouveler son secret ou le révoquer demande `reports.read` sur tous les projets du
-jeton, avant et après un changement de ses projets, `reports.write` sur ces projets pour un
-jeton `mcp` ou `ci` (il enregistre des rapports), et, pour un jeton `api` de rôle, chaque
-permission de son rôle et chacun de ses droits par projet sur ces projets. La page **Jetons** ne liste que les jetons des projets
-que l'utilisateur lit. Sa **Validité** va de 30 jours à 1 an, ou le défaut du serveur
-(`SECREVIEW_TOKEN_MAX_DAYS`).
+Un jeton ne donne jamais plus que ce que détient son créateur. Le créer, changer ses projets, le
+renouveler ou le révoquer exige, sur chaque projet du jeton (avant et après un changement) :
+
+- `reports.read` ;
+- `reports.write` pour un jeton `mcp` ou `ci`, qui enregistre des rapports ;
+- pour un jeton `api` de rôle, chaque permission de son rôle et chacun de ses droits par projet.
+
+La page **Jetons** ne liste que les jetons des projets que l'utilisateur lit. Sa **Validité** va
+de 30 jours à 1 an, ou le défaut du serveur (`SECREVIEW_TOKEN_MAX_DAYS`).
 
 ## Jetons personnels
 
@@ -193,15 +210,19 @@ règles :
   depuis la page **Jetons**.
 
 Tout compte peut créer un jeton `mcp` ou `ci` personnel, sauf avec
-`SECREVIEW_PERSONAL_TOKENS_ENABLED=false` (`422`) : les jetons déjà créés sont alors refusés
-(`401`) par le serveur MCP et le serveur Controller, mais conservés, et fonctionnent de nouveau
-une fois la variable à `true`. Il atteint les projets de `reports.read` du compte : tous les projets quand
-il lit tous les projets, aucun quand il n'en a pas. Il n'enregistre de rapport et ne propose de
-statut que sur les projets de `reports.write` (`save_security_report` et `propose_finding_status`
-répondent par une erreur, un scan avec `save` reçoit un `403` ailleurs) : un compte qui ne fait
-que lire un projet ne peut pas y écrire par son agent. Quand le
-serveur le refuse (inconnu, révoqué ou expiré), l'agent reçoit un `401` qui invite
-l'utilisateur à se reconnecter pour en créer un nouveau.
+`SECREVIEW_PERSONAL_TOKENS_ENABLED=false` (`422`). Les jetons déjà créés sont alors refusés
+(`401`) par le serveur MCP et le serveur Controller, mais conservés : ils fonctionnent de nouveau
+une fois la variable à `true`.
+
+Un jeton personnel :
+
+- atteint les projets de `reports.read` du compte (tous s'il les lit tous, aucun s'il n'en a
+  pas) ;
+- n'enregistre de rapports et ne propose de statuts que sur ceux de `reports.write` : ailleurs,
+  `save_security_report` et `propose_finding_status` répondent par une erreur, et un scan avec
+  `save` reçoit `403` ;
+- refusé (inconnu, révoqué ou expiré), il vaut à l'agent un `401` qui invite à se reconnecter pour
+  en créer un nouveau.
 
 Chaque jeton personnel a un seul usage : un jeton `mcp` personnel n'atteint que `/mcp`, un jeton
 `ci` personnel (proposé dans **Mon compte**, pour `security-review-ci` par `SECREVIEW_CI_TOKEN`)

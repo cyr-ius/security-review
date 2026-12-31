@@ -34,21 +34,37 @@ In HTTP, `security-review-mcp serve`:
 3. serves `/mcp`. While no token exists, it stays **closed**: a client only reaches the
    enrollment server, unless the server listens on localhost or
    `SECREVIEW_ALLOW_UNAUTHENTICATED=true` (see [Bearer tokens](../bearer-tokens.md));
-4. keeps a **heartbeat** in the database: every 5 seconds, and at once (at most once a second)
-   when a request of an agent starts or ends, with its host name, its version, whether
-   `scan_code` is delegated to the Controller server, the most requests it ran at once since the
-   previous heartbeat by family (code scans: `scan_code`, `scan_codebase`; dependency
-   scans: `scan_dependencies`; reports and triage: `save_security_report`,
-   `propose_finding_status`, `propose_opengrep_rule`, `request_project`; reads: the other tools,
-   the prompts and the resources), and the agents that sent it a request in the last 5 minutes (at most
-   50). An agent is an opaque key (an HMAC of its token id and client name, with a secret drawn
-   at the start of the process: neither reversible nor comparable between servers) and the name
-   and version its MCP client gives at the start of the session (`clientInfo`); never the name of
-   a person nor of a token. The Controller server shows it on the
-   [**Activity**](../../usage/activity.md) page. It deletes it when it stops; a
-   server gone without stopping disappears from the page after 30 seconds.
+4. keeps a [heartbeat](#heartbeat) in the database.
 
 In stdio, `security-review-mcp local` migrates its local database itself.
+
+### Heartbeat
+
+The heartbeat feeds the [**Activity**](../../usage/activity.md) page of the Controller server.
+
+It is written every 5 seconds. It is also written at once when a request of an agent starts or
+ends (at most once a second). It holds:
+
+- the host name and the version of the MCP server;
+- whether `scan_code` is delegated to the Controller server;
+- the most requests it ran at once since the previous heartbeat, by family;
+- the agents that sent it a request in the last 5 minutes (at most 50).
+
+| Family | Requests counted |
+|---|---|
+| Code scans | `scan_code`, `scan_codebase` |
+| Dependency scans | `scan_dependencies` |
+| Reports and triage | `save_security_report`, `propose_finding_status`, `propose_opengrep_rule`, `request_project` |
+| Reads | the other tools, the prompts and the resources |
+
+An agent is described by two things only:
+
+- an opaque key: an HMAC of its token id and client name, with a secret drawn at the start of
+  the process. It is neither reversible nor comparable between servers;
+- the name and version its MCP client gives at the start of the session (`clientInfo`).
+
+The heartbeat never holds the name of a person nor of a token. A server deletes it when it
+stops. A server gone without stopping disappears from the page after 30 seconds.
 
 ## What an agent gets
 
@@ -67,21 +83,37 @@ This section is the technical reference of what the MCP server exposes to a clie
 token (in stdio, to the local host). When to use them in a review:
 [Prompts and tools](../../reference/prompts-tools.md).
 
-At connection, the server sends **instructions** that the host shows the model. Their first
-rule asks for a security review of every change of code, configuration or dependencies before
-the agent says the task is done, even when nobody asks and whatever the repository: project named
-after the repository, `scan_code`, `scan_changes` or `scan_diff` on the changed files, the checklists of their languages,
-`scan_dependencies` on the changed manifests, then `save_security_report` once with the branch and
-the commit, even when nothing was found. Before a push, they ask for an in-depth review of the
-whole diff to push, and they keep `scan_codebase` for a review of the whole repository. The
-instructions of the repository (`AGENTS.md`) can add steps, never skip the review. What refines a
-review (checklists by content, depth before a push, variants, report language) comes from
-`request_project`, in `review_method`: some hosts cut the instructions after 4,096 characters. The instructions
-also ask to read, once at the start of a session, the [standards](../../review/standards.md) of the `agents`
-technology. The other rules give which prompt starts a review, `request_project` before reviewing, and
-`propose_finding_status` that never changes a status. The host decides whether it shows the
-instructions, and the model can still skip them: only the [gate](../../review/gate.md) of the
-pipeline makes the review mandatory.
+### Instructions
+
+At connection, the server sends **instructions** that the host shows the model.
+
+Their first rule asks for a security review of every change of code, configuration or
+dependencies, before the agent says the task is done. This applies even when nobody asks, and
+whatever the repository:
+
+1. a project named after the repository;
+2. `scan_code`, `scan_changes` or `scan_diff` on the changed files;
+3. the checklists of their languages;
+4. `scan_dependencies` on the changed manifests;
+5. `save_security_report` once, with the branch and the commit, even when nothing was found.
+
+They also:
+
+- ask for an in-depth review of the whole diff before a push;
+- keep `scan_codebase` for a review of the whole repository;
+- ask to read, once at the start of a session, the [standards](../../review/standards.md) of
+  the `agents` technology;
+- tell which prompt starts a review, to call `request_project` before reviewing, and that
+  `propose_finding_status` never changes a status.
+
+The instructions of the repository (`AGENTS.md`) can add steps, never skip the review.
+
+What refines a review comes from `request_project`, in `review_method`: checklists by content,
+depth before a push, variants, report language. Some hosts cut the instructions after 4,096
+characters.
+
+The host decides whether it shows the instructions, and the model can still skip them. Only the
+[gate](../../review/gate.md) of the pipeline makes the review mandatory.
 
 ### Prompts
 
@@ -118,18 +150,52 @@ deletes data). An expected error (invalid input, unknown object, project the tok
 reach) is returned to the model as a tool error with its reason; the message of any other
 error is hidden from it.
 
-**Checklists, scan and rules**
+**Checklists and rules**
 
 | Tool | Type | Parameters | Returns |
 |---|---|---|---|
 | `list_checklists` | read-only | none | Domains (built-in and internal) with their number of items |
-| `get_review_checklist` | read-only | `domain` | The checklist in Markdown, followed by the report language and the findings to fix |
-| `scan_code` | read-only | `content` (at most `SECREVIEW_MAX_CONTENT_CHARS`), `language` (`python`, `java`, `typescript`, `javascript`, `angular`, `go`…) | `matches` (rule, line, masked excerpt), `suppressed` (lines marked `secreview:ignore`), counts, `engines` (`rules`, `opengrep` when [delegated to the Controller server](../../review/analysis/opengrep.md#fragment-scans-scan_code)), `controller_error`, `report_language`, `fix_min_severity`; leads to check, not a full SAST |
-| `scan_changes` | write | `project`, `branch` | `scan_command` (`security-review-ci scan-codebase . --changed`, single-use ticket on stdin, never saved), `expires_at`; needs the delegation of `scan_code` ([scan of a change](../../review/analysis/scan-codebase.md#scan-of-a-change-scan_changes-scan_diff)); absent when [`security-review-ci` is turned off](../../review/analysis/scan-codebase.md#workstations-without-security-review-ci) |
-| `scan_diff` | read-only | `diff` (output of `git diff`, at most `SECREVIEW_MAX_CONTENT_CHARS` and 50 files) | `files` (`matches` and `suppressed` as `scan_code`, with `added`), `not_scanned`, `engines`, `controller_error`, `report_language`, `fix_min_severity` |
-| `scan_codebase` | write | `project`, `branch` (required for every scope), `scope` (`all` by default, `code` or `deps`) | `scan_code_command` (with `--with-deps` for `all`), or `scan_deps_command` for `deps` (`security-review-ci` run with `uvx`, single-use ticket on stdin), `expires_at`; needs the delegation of `scan_code` ([scan started by the agent](../../review/analysis/scan-codebase.md#scan-started-by-the-agent-scan_codebase)); absent when [`security-review-ci` is turned off](../../review/analysis/scan-codebase.md#workstations-without-security-review-ci) |
+| `get_review_checklist` | read-only | `domain` | The checklist in Markdown, then the report language (if set) and the findings to fix |
 | `list_rules` | read-only | `language` (optional) | Active rules, `disabled_rules`, `load_errors` of the internal rules |
-| `reload_rules` | write | none | Reads the rules of the database again at once (otherwise within 5 seconds); refused to a token restricted to projects |
+| `reload_rules` | write | none | Reads the rules of the database again at once |
+
+Without `reload_rules`, the rules are read again within 5 seconds. A token restricted to
+projects cannot call it.
+
+**Code scans**
+
+| Tool | Type | Parameters |
+|---|---|---|
+| `scan_code` | read-only | `content` (at most `SECREVIEW_MAX_CONTENT_CHARS`), `language` (`python`, `java`, `typescript`, `javascript`, `angular`, `go`…) |
+| `scan_diff` | read-only | `diff` (output of `git diff`, at most `SECREVIEW_MAX_CONTENT_CHARS` and 50 files) |
+| `scan_changes` | write | `project`, `branch` |
+| `scan_codebase` | write | `project`, `branch` (required for every scope), `scope` (`all` by default, `code` or `deps`) |
+
+`scan_code` returns leads to check, not a full SAST:
+
+- `matches` (rule, line, masked excerpt), `suppressed` (lines marked `secreview:ignore`) and
+  counts;
+- `engines`: `rules`, plus `opengrep` when the scan is
+  [delegated to the Controller server](../../review/analysis/opengrep.md#fragment-scans-scan_code);
+- `controller_error`, `report_language`, `fix_min_severity`.
+
+`scan_diff` returns `files` (`matches` and `suppressed` as `scan_code`, with `added`),
+`not_scanned`, `engines`, `controller_error`, `report_language` and `fix_min_severity`.
+
+`scan_changes` returns a `scan_command` and `expires_at`:
+
+- the command is `security-review-ci scan-codebase . --changed`, with a single-use ticket on
+  stdin; its result is never saved;
+- see [scan of a change](../../review/analysis/scan-codebase.md#scan-of-a-change-scan_changes-scan_diff).
+
+`scan_codebase` returns `scan_code_command` (with `--with-deps` for `all`), or
+`scan_deps_command` for `deps`, and `expires_at`:
+
+- the command runs `security-review-ci` with `uvx`, with a single-use ticket on stdin;
+- see [scan started by the agent](../../review/analysis/scan-codebase.md#scan-started-by-the-agent-scan_codebase).
+
+`scan_changes` and `scan_codebase` need the delegation of `scan_code`. They are absent when
+[`security-review-ci` is turned off](../../review/analysis/scan-codebase.md#workstations-without-security-review-ci).
 
 **Development standards**
 
@@ -140,14 +206,57 @@ error is hidden from it.
 
 **Projects and reports**
 
-| Tool | Type | Parameters | Returns |
-|---|---|---|---|
-| `request_project` | write | `project`; optional `default_branch` (default branch of the repository, [recorded on the project](../../usage/projects.md#default-branch)) | `status`: `accessible`, `created`, `joined` or `requested` with `next_steps` ([enrollment](#enrollment-personal-token-and-project-requests)); `review_method` (how to review a change); reminders `findings_to_fix` and `codebase_review`, identity card `project_profile` ([details](../../reference/prompts-tools.md#tools)); never a token |
-| `save_security_report` | write | `project`, `summary`, `findings` (at most `SECREVIEW_MAX_FINDINGS_PER_REPORT`); optional `repository`, `branch`, `commit_sha`, `reviewer`, `scope`, `risk_level` (can only raise the computed risk), `review_type`, `author`, `checklist_results` (at most 500), `scan_rules` (at most 500), `project_profile` ([identity card](../../usage/projects.md#identity-card)) | Report id, risk level, counts by severity, `gate` ([unblock the gate](../../reference/prompts-tools.md#unblock-the-gate)) and review coverage ([stored report](../../reference/prompts-tools.md#stored-report)) |
-| `get_security_report` | read-only | `report_id`, `format` (`markdown` by default, or `json`) | The report and its findings, without its author |
-| `list_security_reports` | read-only | `project`, `risk_level`, `review_type`, `limit` (1 to 100, `20` by default), `offset` | Reports, newest first, without their author (`author`: deprecated, ignored) |
-| `propose_finding_status` | write | `finding_id`, `status` (`fixed`, `accepted` or `false_positive`; never `accepted` for an `info` finding), `reason` (10 to 1,000 characters) | The finding with its proposal; its status does not change until a person decides ([status of a finding](../../reference/prompts-tools.md#status-of-a-finding)) |
-| `propose_opengrep_rule` | write | `project`, `rule_id`, `content` (one YAML rule, at most 256 KiB), `reason` (10 to 1,000 characters), `test_code` (at most `SECREVIEW_MAX_CONTENT_CHARS`) | The pending proposal, `test` (`status` `passed` or `untested`, `detail`) and `next_steps`; refused when its [test](../../review/analysis/opengrep.md#test-of-a-proposed-rule) fails; the rule is installed only once a person approves it ([rules proposed by agents](../../review/analysis/opengrep.md#rules-proposed-by-agents)) |
+| Tool | Type | Returns |
+|---|---|---|
+| `request_project` | write | `status` of the project, how to review a change, and reminders; never a token |
+| `save_security_report` | write | Report id, risk level, counts by severity, `gate` and review coverage |
+| `get_security_report` | read-only | The report and its findings, without its author |
+| `list_security_reports` | read-only | Reports, newest first, without their author |
+| `propose_finding_status` | write | The finding with its proposal |
+| `propose_opengrep_rule` | write | The pending proposal, `test` and `next_steps` |
+
+**`request_project`**
+
+- Parameters: `project`, and optionally `default_branch` (default branch of the repository,
+  [recorded on the project](../../usage/projects.md#default-branch)).
+- `status`: `accessible`, `created`, `joined` or `requested` with `next_steps`
+  ([enrollment](#enrollment-personal-token-and-project-requests)).
+- `review_method` (how to review a change), reminders `findings_to_fix` and
+  `codebase_review`, identity card `project_profile`
+  ([details](../../reference/prompts-tools.md#tools)).
+
+**`save_security_report`**
+
+- Parameters: `project`, `summary`, `findings` (at most
+  `SECREVIEW_MAX_FINDINGS_PER_REPORT`).
+- Optional: `repository`, `branch`, `commit_sha`, `reviewer`, `scope`, `risk_level` (can only
+  raise the computed risk), `review_type`, `author`, `checklist_results` (at most 500),
+  `scan_rules` (at most 500), `project_profile`
+  ([identity card](../../usage/projects.md#identity-card)).
+- See [unblock the gate](../../reference/prompts-tools.md#unblock-the-gate) and
+  [stored report](../../reference/prompts-tools.md#stored-report).
+
+**Reading reports**
+
+- `get_security_report`: `report_id`, `format` (`markdown` by default, or `json`).
+- `list_security_reports`: `project`, `risk_level`, `review_type`, `limit` (1 to 100, `20` by
+  default), `offset`. The `author` parameter is deprecated and ignored.
+
+**`propose_finding_status`**
+
+- Parameters: `finding_id`, `status` (`fixed`, `accepted` or `false_positive`; never
+  `accepted` for an `info` finding), `reason` (10 to 1,000 characters).
+- The status does not change until a person decides
+  ([status of a finding](../../reference/prompts-tools.md#status-of-a-finding)).
+
+**`propose_opengrep_rule`**
+
+- Parameters: `project`, `rule_id`, `content` (one YAML rule, at most 256 KiB), `reason` (10
+  to 1,000 characters), `test_code` (at most `SECREVIEW_MAX_CONTENT_CHARS`).
+- `test` gives a `status` (`passed` or `untested`) and a `detail`. The proposal is refused
+  when its [test](../../review/analysis/opengrep.md#test-of-a-proposed-rule) fails.
+- The rule is installed only once a person approves it
+  ([rules proposed by agents](../../review/analysis/opengrep.md#rules-proposed-by-agents)).
 
 **Posture, gate, exports and trends**
 
@@ -188,19 +297,24 @@ tools.
 An unknown object returns a "resource not found" error, an invalid identifier a resource error.
 
 The [enrollment server](../../reference/prompts-tools.md#enrollment-server), served to a client
-without a token, exposes none of these tools nor resources: only the five review prompts,
+without a token, exposes none of these tools nor resources: only three review prompts
+(`security-review`, `codebase-review`, `dependency-review`),
 without argument, which explain how to get a token.
 
 ## What it never does
 
-- It makes **no outgoing connection** (the OSV database is imported by the Controller server), and loads
-  no module of the Controller server. Only exception, disabled by default: `scan_code`
-  [delegated to the Controller server](../../review/analysis/opengrep.md#fragment-scans-scan_code)
+- It makes **no outgoing connection** (the OSV database is imported by the Controller server),
+  and loads no module of the Controller server.
+- The only exception is disabled by default: requests to the Controller server, with the token
+  of the agent, once `scan_code` is
+  [delegated](../../review/analysis/opengrep.md#fragment-scans-scan_code)
   (`SECREVIEW_SCANCODE_DELEGATED` on the Controller server, or the switch of the **Activity**
-  page), with the token of the agent, and `scan_codebase`, which asks the same way for a
-  [scan ticket](../../review/analysis/scan-codebase.md#scan-started-by-the-agent-scan_codebase),
-  and `propose_opengrep_rule` for the
-  [test of its rule](../../review/analysis/opengrep.md#test-of-a-proposed-rule).
+  page). They serve `scan_code` itself, the
+  [scan ticket](../../review/analysis/scan-codebase.md#scan-started-by-the-agent-scan_codebase)
+  of `scan_codebase` and the
+  [test of the rule](../../review/analysis/opengrep.md#test-of-a-proposed-rule) of
+  `propose_opengrep_rule`.
+
 - Its tools **never read the disk** from a path given by the client: they work on the content
   sent.
 - Every input is bounded (`SECREVIEW_MAX_CONTENT_CHARS`, `SECREVIEW_MAX_FINDINGS_PER_REPORT`,
@@ -235,51 +349,73 @@ All their options: [Command line](../../reference/cli.md#security-review-mcp).
 
 ## Enrollment: personal token and project requests
 
-The MCP server **never creates a token** and writes nothing for a client without a token. The
-enrollment server answers as soon as the public URL of the Controller server is known
+The MCP server **never creates a token** and writes nothing for a client without a token.
+Project requests (`request_project`) are always available.
+
+The enrollment server answers as soon as the public URL of the Controller server is known
 ([`SECREVIEW_PUBLIC_URL`](../../reference/configuration.md#web-interface-and-sessions) or the
-**General** page), even before the first token is created (except on an
-[open server](../bearer-tokens.md), which needs no token): without that URL it could not tell
-where to create a token, so a client without a token gets `401`. With the
-[OAuth login](../mcp-oauth.md) on, it gets the `401` that starts the login. Project requests
-(`request_project`) are always available.
+**General** page), even before the first token is created. An
+[open server](../bearer-tokens.md), which needs no token, is the exception.
+
+| Situation | What a client without a token gets |
+|---|---|
+| Public URL known | the enrollment server |
+| Public URL unknown | `401`: the server could not tell where to create a token |
+| [OAuth login](../mcp-oauth.md) on | the `401` that starts the login |
+
+The enrollment goes in three steps.
 
 1. **Personal token.** An MCP client that connects **without** an `Authorization` header is
-   not rejected: it reaches a restricted MCP server (same `security-review` name) **without any
-   tool**, whose prompts are named like the reviews (`security-review`, `codebase-review`…).
-   They tell the user to sign in to the web interface (its URL comes from
-   the database, where the Controller server copies its
-   [`SECREVIEW_PUBLIC_URL`](../../reference/configuration.md#web-interface-and-sessions), followed by `/ui`, or the
-   **General** page stores it; read again at most every 30 seconds; none: no
-   link), to create a
-   **personal MCP token** in **My account** (see
-   [personal MCP tokens](../../usage/tokens.md#personal-mcp-and-ci-tokens)) and to put it in the
-   [host configuration](../../getting-started/host.md#getting-a-token). The token reaches the
-   projects the user may read, and saves reports and proposals only on those of
-   `reports.write`, read at each request.
+   not rejected.
+
+    - It reaches a restricted MCP server (same `security-review` name) **without any tool**,
+      whose prompts are named like the reviews (`security-review`, `codebase-review`…).
+    - These prompts tell the user to sign in to the web interface, to create a **personal MCP
+      token** in **My account** (see
+      [personal MCP tokens](../../usage/tokens.md#personal-mcp-and-ci-tokens)) and to put it in
+      the [host configuration](../../getting-started/host.md#getting-a-token).
+    - The link is the public URL of the Controller server followed by `/ui`. It comes from the
+      database: copied there from
+      [`SECREVIEW_PUBLIC_URL`](../../reference/configuration.md#web-interface-and-sessions), or
+      stored by the **General** page. It is read again at most every 30 seconds. No URL: no
+      link.
+    - The token reaches the projects the user may read. It saves reports and proposals only on
+      those of `reports.write`, read at each request.
+
 2. **Project of the review.** Every review prompt starts with the `request_project` tool, with
    the project name (usually the repository name):
-    - the token may already save reports on the project (`reports.write`): `accessible`, the
-      review goes on;
-    - the project is new and the user holds `projects.create`: it is **created** at once, with
-      its reading and writing for the user, and the review goes on;
-    - the project exists, the user does not read it yet and holds `projects.autojoin`: the user
-      **joins** it at once (`joined`, reading and writing, never triage), unless a user with `projects.create` has
-      [blocked its autojoin](../../usage/projects.md#blocking-the-autojoin), and the review
-      goes on. A user reads at most 200 projects this way;
-    - otherwise the answer is `requested`, and the agent stops before reviewing, so that no
-      review is lost. A new project is **pending**: it is not a project yet and gives no access.
-      For a project that already exists, including one the user reads without `reports.write`,
-      the user **requests access** to it the same way
-      (never at once, even with `projects.create`, except with `projects.autojoin`). The answer is the same in both cases, so
-      that it does not tell which projects exist. A user files one request per project; nothing
-      is recorded for a token without a user on an existing project, or for a user who already
-      writes to it.
+
+    | Case | `status` | Effect |
+    |---|---|---|
+    | The token may already save reports on the project (`reports.write`) | `accessible` | The review goes on |
+    | New project, and the user holds `projects.create` | `created` | Created at once, with its reading and writing for the user |
+    | Existing project the user does not read yet, and the user holds `projects.autojoin` | `joined` | The user joins at once |
+    | Any other case | `requested` | The agent stops before reviewing, so that no review is lost |
+
+    About joining a project:
+
+    - it gives reading and writing, never triage;
+    - a user with `projects.create` can
+      [block the autojoin](../../usage/projects.md#blocking-the-autojoin) of a project;
+    - a user reads at most 200 projects this way.
+
+    About a `requested` answer:
+
+    - a new project is **pending**: it is not a project yet and gives no access;
+    - for an existing project, including one the user reads without `reports.write`, the user
+      **requests access** the same way. It is never granted at once, even with
+      `projects.create`, except with `projects.autojoin`;
+    - the answer is the same in both cases, so that it does not tell which projects exist;
+    - a user files one request per project;
+    - nothing is recorded for a token without a user on an existing project, or for a user who
+      already writes to it.
+
 3. **Approval.** A user holding `projects.create` (the `admin` role among others) approves or
-   rejects the request in the **Pending projects** section of the **Projects** page, where
-   each request is marked **New project** or **Access request**, or from the CLI (`existing`:
-   `true` for an access request). Approving an access request also takes `users.manage`, as
-   giving a role does: `projects.create` alone never opens an existing project.
+   rejects the request:
+
+    - in the **Pending projects** section of the **Projects** page, where each request is marked
+      **New project** or **Access request**;
+    - or from the CLI (`existing`: `true` for an access request).
 
     ```bash
     security-review-controller project list          # requester, address, expiry
@@ -287,35 +423,46 @@ where to create a token, so a client without a token gets `401`. With the
     security-review-controller project reject 4
     ```
 
+    Approving an access request also takes `users.manage`, as giving a role does:
+    `projects.create` alone never opens an existing project.
+
     The approval gives the **requester** the reading and writing of the project (see
-    [members](../../usage/projects.md#members)), created for a new project: their
-    personal token reaches the project from the next request, without reconfiguration. A
-    request filed with a token without a user shows that token instead of a requester: its
-    approval only creates the project, the token reaches it once an administrator adds the
-    project to it (**Tokens** page). A
-    request nobody approved within `SECREVIEW_PROJECT_ENROLLMENT_TTL_DAYS` (7 days by default)
-    is deleted.
+    [members](../../usage/projects.md#members)), and creates a new project. Their personal token
+    reaches it from the next request, without reconfiguration.
+
+    A request filed with a token without a user shows that token instead of a requester. Its
+    approval only creates the project: the token reaches it once an administrator adds the
+    project to it (**Tokens** page).
+
+    A request nobody approved within `SECREVIEW_PROJECT_ENROLLMENT_TTL_DAYS` (7 days by
+    default) is deleted.
 
 `save_security_report` refuses a project the token does not reach and points to
 `request_project`. When a user with `projects.create`
 [creates the project](../../usage/projects.md#creating-a-project) on the **Projects** page, its
 own pending request is settled; those of other users become access requests.
 
-Safeguards: at most 20 requests are pending at a time, a user (or a token without a user)
-requests at most 5 projects per hour, and a pending request expires after
-`SECREVIEW_PROJECT_ENROLLMENT_TTL_DAYS`. Every request, approval, rejection and expiry is
-written to the [audit log](../audit-log.md) (`enrollment.requested`, `enrollment.approved`,
+Safeguards:
+
+- at most 20 requests are pending at a time;
+- a user (or a token without a user) requests at most 5 projects per hour;
+- a pending request expires after `SECREVIEW_PROJECT_ENROLLMENT_TTL_DAYS`.
+
+Every request, approval, rejection and expiry is written to the
+[audit log](../audit-log.md) (`enrollment.requested`, `enrollment.approved`,
 `enrollment.rejected`, with the token, the requesting user and the client address).
-warning when it is set).
 
 ## Rejected token: sign in again
 
 A client whose token is **unknown, revoked or expired** gets `401` on `/mcp`
-(`error="invalid_token"`): the description tells the user to sign in to the web interface (with
-its URL when it is known, as above) and to create a new personal MCP token, then to replace
-it in the [host configuration](../../getting-started/host.md#getting-a-token). Such a client never
-reaches the review tools nor the enrollment server. The rejection is logged as a warning by the
-MCP server (`Rejected unauthenticated request` / `Rejected expired token`).
+(`error="invalid_token"`).
+
+- The description tells the user to sign in to the web interface (with its URL when it is
+  known, as above), to create a new personal MCP token and to replace the old one in the
+  [host configuration](../../getting-started/host.md#getting-a-token).
+- Such a client never reaches the review tools nor the enrollment server.
+- The MCP server logs the rejection as a warning (`Rejected unauthenticated request` /
+  `Rejected expired token`).
 
 With the [OAuth login](../mcp-oauth.md) on, this `401` also carries the
 `resource_metadata` parameter in its `WWW-Authenticate` challenge, so that a host that supports

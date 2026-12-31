@@ -147,21 +147,8 @@ reads the open findings **of the current branch** and publishes diagnostics
 - the findings of the reports of this branch are shown, with those of the reports saved
   without a branch (`scan-deps` or `report` without `--branch`, older reports): `unbranched=include`;
 - the findings inherited from the **base branch** (the branch the current one was created from)
-  are always added, whether the current branch has reports of its own or not: `base=<branch>` of
-  `ide/findings` and `ide/gate`, which keeps the issues known on either branch (by fingerprint)
-  whatever the branch of their latest occurrence. A Controller server that does not answer `base`
-  (older), or the SARIF of the `ci` token, gives each branch apart: the server merges the two lists,
-  each finding once;
-- the base branch is the first `fallbackBranch` candidate listed by `GET /api/v1/ide/branches`;
-  without that option, the branch of that list (at most 20, the latest reported first) whose commit
-  lacks the fewest commits of `HEAD` (`git rev-list --left-right --count <commit>...HEAD`), then
-  the closest, then the latest reported. A branch without a local ref nor `origin/<branch>` is
-  ignored: deleted after its merge, its reports would make it the closest one. A branch whose
-  `first_report_at` is later than that of the current branch was created from it and is ignored too,
-  except the default branch (`origin/HEAD`). The commit is the one of its latest report when the clone
-  has it, else `origin/<branch>` or the local branch. The result is kept until `HEAD`, the list
-  or the existing branches change. With the `ci` token (no list), the first `fallbackBranch` candidate with reports of its
-  own, else the default branch of the repository when it has some;
+  are always added, whether the current branch has reports of its own or not (see
+  [Base branch](#base-branch));
 - an inherited finding of a scan report (`scan-codebase`, `dependency-scan`) whose file a later report
   of the same kind on the current branch scanned carries `fixed_on_branch_at`: had the scan found
   it again, its occurrence would have replaced it. Its diagnostic is a hint
@@ -169,6 +156,37 @@ reads the open findings **of the current branch** and publishes diagnostics
 - a detached HEAD (rebase in progress, tag checkout) shows the base branch, else the reports without
   a branch alone (`unbranched=only`), never every branch mixed. The gate uses the same scope;
 - each diagnostic names the branch of its own report (or "without branch").
+
+#### Base branch
+
+The request is `base=<branch>` of `ide/findings` and `ide/gate`. It keeps the issues known on
+either branch (by fingerprint), whatever the branch of their latest occurrence. A Controller server
+that does not answer `base` (older), or the SARIF of the `ci` token, gives each branch apart: the
+server merges the two lists, each finding once.
+
+**How the branch is chosen**
+
+With the list of `GET /api/v1/ide/branches`, it is the first `fallbackBranch` candidate listed
+there. Without that option, the server takes, in the list (at most 20, the latest reported first):
+
+1. the branch whose commit lacks the fewest commits of `HEAD`
+   (`git rev-list --left-right --count <commit>...HEAD`);
+2. then the closest;
+3. then the latest reported.
+
+Two kinds of branch are ignored:
+
+- a branch without a local ref nor `origin/<branch>`: deleted after its merge, its reports would
+  make it the closest one;
+- a branch whose `first_report_at` is later than that of the current branch: it was created from
+  it (except the default branch, `origin/HEAD`).
+
+The commit is the one of the latest report of the branch when the clone has it, else
+`origin/<branch>` or the local branch. The result is kept until `HEAD`, the list or the existing
+branches change.
+
+With the `ci` token (no list), it is the first `fallbackBranch` candidate with reports of its own,
+else the default branch of the repository when it has some.
 
 **v0 source**: `GET /api/v1/ci/sarif?project=...&branch=...`. This route already returns the
 open findings (expired decisions included), with their location, their severity and
@@ -268,25 +286,41 @@ The wrapper compares this version with its minimum version.
 }
 ```
 
-`baseBranch` is the base branch whose findings are inherited (`null`: none) and `baseSource` how
-it was chosen (`auto`: git history or default branch, `setting`: `fallbackBranch`).
-`inheritedFindings` counts the diagnostics of the reports of another branch than the current one
-(not those without a branch), `fixedOnBranch` those of them carrying `fixed_on_branch_at`.
-`hiddenFindings` counts the open findings of other branches left out by the branch filter (`other_branches` of `ide/findings`); it is `null` with the `ci` token (SARIF route) or an older Controller server. `authenticated` is `false` without a token or when the Controller server refused it (401): VS Code then only offers the sign-in in its menu. `gate` is `null` when it could not be read; `error` is a short message, without a token or a
-URL with credentials. The wrapper shows it in the status bar. `codebaseReview` tells whether a
-[review of the whole repository](../usage/projects.md#full-codebase-review) is due (`reasons`:
-`requested` and/or `interval`); it is read with the OAuth token only, and is `null` otherwise or
-when it could not be read. The wrappers show it in the status bar and offer the review.
-`newCode` is the verdict of the [diff-aware gate](../review/gate.md#diff-aware-new-code-gate)
-for the checked-out `HEAD` (`ide/new-code`): the gate a pre-push hook or a pull request applies,
-which `gate` (the historical gate of the stored reports) may contradict. It is read with the OAuth
-token only, and is `null` otherwise, on a detached `HEAD`, when `HEAD` was not evaluated or with an
-older Controller server.
-`summary` counts the open findings of the shown branch from `minSeverity` up, by group and
-severity, even when the file is missing locally: `dependency` for the findings of category
-`dependency` (vulnerable dependencies), `code` for every other category. It is `null` when the
-refresh failed. `findings` stays the count of the diagnostics shown. The diagnostics of the
-`dependency` findings have the source `secreview (dependency)`, the others `secreview`.
+The fields of this notification:
+
+| Field | Meaning |
+|---|---|
+| `baseBranch` | Base branch whose findings are inherited (`null`: none) |
+| `baseSource` | How it was chosen: `auto` (git history or default branch) or `setting` (`fallbackBranch`) |
+| `inheritedFindings` | Diagnostics of the reports of another branch than the current one (not those without a branch) |
+| `fixedOnBranch` | Those of them carrying `fixed_on_branch_at` |
+| `hiddenFindings` | Open findings of other branches left out by the branch filter |
+| `authenticated` | `false` without a token or when the Controller server refused it (401) |
+| `gate` | `null` when it could not be read |
+| `error` | Short message, without a token or a URL with credentials |
+| `codebaseReview` | Whether a review of the whole repository is due |
+| `newCode` | Verdict of the diff-aware gate for the checked-out `HEAD` |
+| `summary` | Open findings of the shown branch, by group and severity |
+| `findings` | Count of the diagnostics shown |
+
+- **`hiddenFindings`** comes from `other_branches` of `ide/findings`. It is `null` with the `ci`
+  token (SARIF route) or an older Controller server.
+- **`authenticated`**: when `false`, VS Code only offers the sign-in in its menu.
+- **`error`**: the wrapper shows it in the status bar.
+- **`codebaseReview`**:
+  [review of the whole repository](../usage/projects.md#full-codebase-review), with `reasons`
+  `requested` and/or `interval`. It is read with the OAuth token only, and is `null` otherwise or
+  when it could not be read. The wrappers show it in the status bar and offer the review.
+- **`newCode`**: the [diff-aware gate](../review/gate.md#diff-aware-new-code-gate) of `ide/new-code`,
+  which a pre-push hook or a pull request applies, and which `gate` (the historical gate of the
+  stored reports) may contradict. It is read with the OAuth token only, and is `null` otherwise, on
+  a detached `HEAD`, when `HEAD` was not evaluated or with an older Controller server.
+- **`summary`** counts from `minSeverity` up, even when the file is missing locally: `dependency`
+  for the findings of category `dependency` (vulnerable dependencies), `code` for every other
+  category. It is `null` when the refresh failed.
+
+The diagnostics of the `dependency` findings have the source `secreview (dependency)`, the others
+`secreview`.
 
 **Client request `secreview/findings`** (no parameter): the open findings read by the last
 refresh, whatever `minSeverity`, for a view of the wrapper. Worst first, at most 5000 whatever the token (the summary of `secreview/status` is not capped, but leaves out those below `minSeverity`):
@@ -311,13 +345,17 @@ refresh, whatever `minSeverity`, for a view of the wrapper. Worst first, at most
 it is set, `findings` is the list of the previous refresh, empty when there was none: the wrapper
 must show the error, never "no open finding".
 
-`branch` is the branch of the report of the finding, `null` for a report without a branch;
-`inherited` tells that it is another branch than the current one, and `fixedOnBranchAt` gives the
-date of the scan of the current branch that no longer found it. `uri` is `null` when the file is missing locally; `url` is the page of the finding, `null`
-without a Controller URL or a finding id. Before the first refresh, `findings` is empty. Each
-finding also carries its explanation, `null` when unknown: `description` (why it matters),
-`evidence` (the excerpt, secrets masked), `recommendation`, `cwe`, `owasp` and `reportId` (for
-`get_security_report`).
+Fields of each finding:
+
+- `branch`: branch of the report of the finding, `null` for a report without a branch;
+- `inherited`: it is another branch than the current one;
+- `fixedOnBranchAt`: date of the scan of the current branch that no longer found it;
+- `uri`: `null` when the file is missing locally;
+- `url`: page of the finding, `null` without a Controller URL or a finding id.
+
+Before the first refresh, `findings` is empty. Each finding also carries its explanation, `null`
+when unknown: `description` (why it matters), `evidence` (the excerpt, secrets masked),
+`recommendation`, `cwe`, `owasp` and `reportId` (for `get_security_report`).
 
 **Hover** (`textDocument/hover`, `hoverProvider`): on the line of a stored finding, a Markdown
 card: severity, rule, CWE (link to MITRE), OWASP, title, why it matters, the excerpt in a code
@@ -411,19 +449,29 @@ See [OAuth login, editors](../advanced/mcp-oauth.md#editors-ide-scope).
 
 | Route | Roles | Effect |
 |---|---|---|
-| `GET /api/v1/ide/findings?project=&branch=&unbranched=&file=&limit=&offset=` | `ide`, web roles | Open findings, paginated, bounded by `SECREVIEW_MAX_LIST_LIMIT`, with the URL of the finding (`url`: `/ui/findings/<id>`, relative), its category, description, excerpt, CWE, OWASP and recommendation; `unbranched` (`include` by default) is echoed, and `other_branches` counts the open findings of the project (and of `file`) that the branch filter left out (0 without a filter) |
+| `GET /api/v1/ide/findings?project=&branch=&unbranched=&file=&limit=&offset=` | `ide`, web roles | Open findings, paginated (see below) |
 | `GET /api/v1/ide/gate?project=&branch=&unbranched=&fail_on=` | `ide`, web roles | Gate, as `/api/v1/ci/gate`, restricted to the reports of the branch when given and, by default (`unbranched=include`), to those without a branch |
 | `GET /api/v1/ide/codebase-review?project=` | `ide`, web roles | Whether a review of the whole repository is due, as `GET /api/v1/projects/{project}/codebase-review` (read only) |
 | `GET /api/v1/ide/new-code?project=&branch=&head_commit=` | `ide`, web roles | Latest [New Code evaluation](../review/gate.md#diff-aware-new-code-gate) of the branch and its head commit (full SHA), as `GET /api/v1/projects/{project}/new-code`; 404 until the commit is evaluated |
-| `GET /api/v1/ide/events?project=` | `ide`, web roles | Server-sent events `revision`, whose data is an opaque value: the current one first, then each new one (report, triage, New Code evaluation). No finding in the stream, closed after 4 to 5 minutes; 503 when disabled or too many are open |
+| `GET /api/v1/ide/events?project=` | `ide`, web roles | Stream that says when the project changed (see below) |
 | `POST /api/v1/ide/scan` | `ide`, web roles | Scan of a single file `{project, path, content, fail_on?}`, never saved, bounded size; answer of `/api/v1/ci/scan/code` (without `fail_on`, its verdict uses the threshold of the [gate](../review/gate.md)) |
 
-Each declares its response model in `web_api/schemas/ide.py` (the scan and gate reuse
-`CodeScanResult` and `GateResult`). The filter by branch and by file avoids downloading the
-whole SARIF of a large project. `ide/findings`, `ide/gate` and `ide/branches` answer 404 for a
-project that does not exist, as for one the caller does not read: the language server then
-reports the project name it used (`error` of `secreview/status`) instead of showing no finding
-and a passed gate.
+**`ide/findings`** is bounded by `SECREVIEW_MAX_LIST_LIMIT`. Each finding comes with its URL
+(`url`: `/ui/findings/<id>`, relative), category, description, excerpt, CWE, OWASP and
+recommendation. `unbranched` (`include` by default) is echoed, and `other_branches` counts the open
+findings of the project (and of `file`) that the branch filter left out (0 without a filter).
+
+**`ide/events`** sends server-sent events `revision`, whose data is an opaque value: the current one
+first, then each new one (report, triage, New Code evaluation). No finding is in the stream. It is
+closed after 4 to 5 minutes, and answers 503 when disabled or when too many streams are open.
+
+Each route declares its response model in `web_api/schemas/ide.py` (the scan and gate reuse
+`CodeScanResult` and `GateResult`). The branch and file filter avoids downloading the whole SARIF of
+a large project.
+
+`ide/findings`, `ide/gate` and `ide/branches` answer 404 for a project that does not exist, as for a
+project the caller does not read. The language server then reports the project name it used
+(`error` of `secreview/status`) instead of showing no finding and a passed gate.
 
 Choices made while implementing M4:
 
@@ -444,11 +492,13 @@ Choices made while implementing the LSP side (`ci_client/oauth.py`):
 
 - **Secret kept by the wrapper**: compact JSON
   `{"issuer":"https://...","client_id":"...","refresh_token":"..."}`
-  (`storeSecret` `value`, and `SECREVIEW_IDE_REFRESH_TOKEN`), with `access_token` and `expires_at`
-  (epoch seconds) when `readSecret` is `true`, so that a restart refreshes
-  without registering again. `issuer` is the URL of the Controller server that issued the tokens: a
-  language server set to another URL neither sends nor erases them. A secret without `issuer` (older version)
-  is accepted, and completed at the next rotation. Each sign-in registers a new client (the loopback port changes).
+  (`storeSecret` `value`, and `SECREVIEW_IDE_REFRESH_TOKEN`).
+    - With `readSecret` set to `true`, it also holds `access_token` and `expires_at` (epoch
+      seconds), so that a restart refreshes without registering again.
+    - `issuer` is the URL of the Controller server that issued the tokens: a language server set to
+      another URL neither sends nor erases them.
+    - A secret without `issuer` (older version) is accepted, and completed at the next rotation.
+    - Each sign-in registers a new client (the loopback port changes).
 - **Sign-in**: a one-shot listener on `127.0.0.1` (ephemeral port, 5 minutes) takes the first
   `GET /callback`; a wrong `state` ends the sign-in. If the editor refuses `window/showDocument`,
   the URL is shown with `window/showMessage`.
@@ -479,7 +529,7 @@ repository.
 - LSP client: the platform's LSP API, or the LSP4IJ plugin if the editions
   where this API is not available must be covered (to be verified, see [Open questions](#open-questions)).
 - Token in `PasswordSafe`, settings page.
-- The MCP connection depends on the assistant used in IntelliJ: out of v0, documented only.
+- The MCP connection depends on the agent used in IntelliJ: out of v0, documented only.
 - Published on the JetBrains Marketplace.
 
 ## Security

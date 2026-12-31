@@ -54,11 +54,13 @@ un proxy sur l'hôte, les conteneurs voient l'adresse du pont Docker, pas `127.0
 par exemple `SECREVIEW_FORWARDED_ALLOW_IPS=172.16.0.0/12` (la plage de vos réseaux Docker).
 
 Les exemples utilisent un seul hôte `secreview.example.com`, le TLS terminé par le proxy et les
-ports des fichiers Compose sur `127.0.0.1`. Pour un hôte par processus, gardez la partie
-serveur Controller sur `secreview.example.com` et donnez à la partie MCP son propre hôte, sans règle de
-chemin. Quand le proxy tourne sur une autre machine que les processus, les jetons traverseraient
-le réseau en clair : activez le [TLS intégré](tls.md) des deux processus et pointez le proxy
-vers `https://…` au lieu de `http://127.0.0.1`.
+ports des fichiers Compose sur `127.0.0.1`.
+
+- Pour un hôte par processus, gardez la partie serveur Controller sur `secreview.example.com` et
+  donnez à la partie MCP son propre hôte, sans règle de chemin.
+- Quand le proxy tourne sur une autre machine que les processus, les jetons traverseraient le
+  réseau en clair : activez le [TLS intégré](tls.md) des deux processus et pointez le proxy
+  vers `https://…` au lieu de `http://127.0.0.1`.
 
 ## Exemples de configuration
 

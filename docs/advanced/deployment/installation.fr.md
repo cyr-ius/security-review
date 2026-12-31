@@ -1,6 +1,6 @@
 # Installation : autres cas
 
-Les installations courantes sont décrites dans [Mise en service du serveur](../../getting-started/deploy.md)
+Les installations courantes sont décrites dans [Mise en service](../../getting-started/deploy.md)
 (conteneurs) et [Mode local (stdio)](../../getting-started/stdio.md) (paquet PyPI, lancé par `uvx`).
 Cette page couvre le mode local sans `uvx`, l'installation depuis les sources et sans accès Internet.
 

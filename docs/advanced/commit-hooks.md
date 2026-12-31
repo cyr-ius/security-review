@@ -9,9 +9,15 @@ The hook is optional: during a review, the agent already checks the dependency f
 changed. The hook adds an automatic check at every commit, without an agent, and blocks the
 commit above the threshold.
 
-| Hook | When | What it does | Blocks the commit |
-|---|---|---|---|
-| `scan-deps` | before the commit, when a manifest or a lockfile changes | Sends the dependency files to the Controller server, which checks them against its advisory database ([dependency analysis](../review/analysis/dependencies.md)) | Yes, when a vulnerable dependency reaches the threshold (`--fail-on`) or breaks the [security policy](../review/policies.md) (without a policy: the findings to fix of the projects without a policy, else `high`) |
+The `scan-deps` hook:
+
+- runs before the commit, when a manifest or a lockfile changes;
+- sends the dependency files to the Controller server, which checks them against its advisory
+  database ([dependency analysis](../review/analysis/dependencies.md));
+- blocks the commit when a vulnerable dependency reaches the threshold (`--fail-on`) or breaks the
+  [security policy](../review/policies.md).
+
+Without a policy, the threshold is the findings to fix of the projects without a policy, else `high`.
 
 ## 1. Prepare the workstation (once)
 

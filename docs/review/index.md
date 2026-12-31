@@ -1,7 +1,7 @@
 # How a review works
 
 This page explains how the agent reviews the security of the code. It explains when each check
-runs. It specifies how to guide the agent with an `AGENTS.md` file.
+runs.
 
 ## The three building blocks
 
@@ -105,7 +105,8 @@ The choice depends on the **prompt** you run, then on the agent's judgment.
 - The checklist of a **framework** is added when you name it (`python, django`) or when the code
   given to the prompt imports it; otherwise the agent fetches it.
 - **Without a prompt**, nothing is included up front. The agent must call `list_checklists`
-  then `get_review_checklist` itself. Your `AGENTS.md` must ask it to (see below).
+  then `get_review_checklist` itself. The instructions of the MCP server ask
+  it to.
 
 When the report is saved, the server compares the declared coverage with the active
 checklists. A forgotten item is marked `not_covered`. A person can thus see whether the review
@@ -125,20 +126,21 @@ The prompts are available to the developer through the agent of their IDE.
 | Prompt | What it does |
 |---|---|
 | `development-standards` | Gives the agent the development standards of its stack, before it writes code |
-| `security-review` | General review of the code (Python, Java, Go, C#, Rust, PHP, Ruby, Kotlin, TypeScript/Node.js, Angular), of a REST API (OWASP API Top 10) or of a configuration (Dockerfile, CI/CD, YAML...) |
+| `security-review` | Review of code, of a REST API (OWASP API Top 10) or of a configuration (Dockerfile, CI/CD, YAML...) |
 | `dependency-review` | Review of the manifests and lockfiles (supply chain) |
 | `codebase-review` | Review of the whole repository, not only a diff ([asked of the agent](../usage/projects.md#full-codebase-review) once or periodically) |
 | `triage-report` | Re-qualifies the findings of a stored report |
+
+`security-review` covers Python, Java, Go, C#, Rust, PHP, Ruby, Kotlin, TypeScript/Node.js and Angular.
 
 For an important review, prefer the prompt.
 
 ## The `AGENTS.md` file
 
-!!! danger "Fill in the `AGENTS.md` file"
-    It is the only way for the agent to run the security reviews **automatically**, without the
-    developer having to start a prompt before each commit.
+The MCP server already asks the agent to run the reviews **automatically**, without the developer
+having to start a prompt. An `AGENTS.md` file in the repository reinforces this instruction.
 
-Its content and a full example: [The AGENTS.md file](../getting-started/agents-md.md).
+A short example to copy: [The AGENTS.md file](../getting-started/agents-md.md).
 
 ## Which check, at which moment
 

@@ -70,23 +70,25 @@ la variable n'est pas définie :
   manquant ou non HTTPS, scopes sans `openid`...) : rien n'est alors
   enregistré. Une configuration incomplète peut être préparée tant que le OIDC reste désactivé.
 
-Le changement s'applique à la connexion suivante, sur toutes les répliques (le serveur Controller relit
-la configuration à chaque connexion et reconstruit le flux OIDC quand elle change). Les sessions
-déjà ouvertes restent valides jusqu'à leur expiration. Restent des variables uniquement :
-`SECREVIEW_OIDC_CAFILE` (un fichier du déploiement) et les réglages de session
-(`SECREVIEW_SECRET_KEY`, `SECREVIEW_SESSION_HOURS`). Si une variable modifiée après coup rend
-invalide la combinaison avec les valeurs enregistrées, le serveur Controller démarre quand même : la
-connexion OIDC est désactivée et l'erreur journalisée, à corriger dans la page ou dans les
-variables.
+Le changement s'applique à la connexion suivante, sur toutes les répliques : le serveur
+Controller relit la configuration à chaque connexion et reconstruit le flux OIDC quand elle
+change. Les sessions ouvertes restent valides jusqu'à leur expiration.
 
-Par l'API (`/api/v1/oidc/settings`, permission `users.manage`) : `GET` décrit chaque réglage (`value`
-enregistrée ou `null`, `env`, `env_set` : la variable est définie et prioritaire, `effective` ;
-un secret défini vaut `***`), `PUT` modifie les champs envoyés (`null` supprime la valeur
-enregistrée, un champ absent est inchangé, un champ dont la variable est définie est refusé
-avec `422`) et
-`POST /api/v1/oidc/settings/test` teste le fournisseur sans rien enregistrer. `PUT` et le test
-sont réservés à un [administrateur](../usage/access-control.md#permissions-protegees) (`403`
-sinon) :
+Certains réglages ne sont que des variables : `SECREVIEW_OIDC_CAFILE` (un fichier du
+déploiement), `SECREVIEW_SECRET_KEY` et `SECREVIEW_SESSION_HOURS`. Si une variable changée plus
+tard rend invalide la combinaison avec les valeurs enregistrées, le serveur Controller démarre
+quand même : la connexion OIDC est désactivée et l'erreur journalisée.
+
+Par l'API (`/api/v1/oidc/settings`, `users.manage`) :
+
+- `GET` décrit chaque réglage : `value` enregistrée ou `null`, `env`, `env_set` (la variable est
+  définie et prioritaire), `effective` ; un secret défini se lit `***` ;
+- `PUT` modifie les champs envoyés (`null` supprime la valeur enregistrée, un champ absent est
+  inchangé, un champ dont la variable est définie est refusé avec `422`) ;
+- `POST /api/v1/oidc/settings/test` teste le fournisseur sans rien enregistrer.
+
+`PUT` et le test sont réservés à un
+[administrateur](../usage/access-control.md#permissions-protegees) (`403` sinon) :
 
 ```bash
 curl -X PUT https://secreview.example.com/api/v1/oidc/settings \
@@ -99,12 +101,13 @@ curl -X PUT https://secreview.example.com/api/v1/oidc/settings \
 
 ## Comptes OIDC
 
-Chaque utilisateur OIDC est un compte de la page **Utilisateurs** (badge **OIDC**), **identifié par
-l'émetteur et le claim `sub`** liés à sa première connexion, jamais par un nom. Il est nommé à sa
-création par la valeur du claim `SECREVIEW_OIDC_USERNAME_CLAIM` (`preferred_username` par défaut), comparée
-exactement, casse comprise. Il n'y a pas de repli sur `email` ou `sub`, et une valeur qui n'est
-pas un identifiant valide (caractère de contrôle ou invisible, espace, plus de 64 caractères) est
-refusée.
+Chaque utilisateur OIDC est un compte de la page **Utilisateurs** (badge **OIDC**), **identifié
+par l'issuer et le claim `sub`** liés à sa première connexion, jamais par un nom.
+
+Il est nommé à sa création par le claim de `SECREVIEW_OIDC_USERNAME_CLAIM`
+(`preferred_username` par défaut), comparé exactement, casse comprise. Il n'y a pas de repli sur
+`email` ou `sub`. Un identifiant invalide (caractère de contrôle ou invisible, espace, plus de 64
+caractères) est refusé.
 
 À la connexion, le serveur Controller cherche d'abord le compte lié à l'émetteur et au `sub` de la
 connexion : il s'ouvre, quoi que dise maintenant le claim d'identifiant (un nom changé chez le
@@ -121,31 +124,36 @@ cherchée par son identifiant :
 | Compte OIDC lié à un autre `sub` ou à un autre émetteur | **Refus** (voir ci-dessous) |
 | Compte OIDC supprimé par un administrateur | **Refus**, même avec la création automatique (voir ci-dessous) |
 
-À la première connexion, le compte est **lié** à l'émetteur (issuer) et au claim `sub` du
-fournisseur : le compte est identifié par les deux, et deux comptes ne peuvent pas les partager.
-Une connexion ultérieure avec le même identifiant mais un autre `sub` (compte du fournisseur
-supprimé puis recréé...) ou venant d'un autre émetteur (un autre fournisseur d'identité, qui
-pourrait réutiliser le même `sub`) est refusée. Un compte lié quand seul le `sub` était
-enregistré reçoit l'émetteur de sa connexion suivante. Pour réattribuer l'identifiant, supprimez
-puis recréez le compte.
+Le compte est identifié par l'issuer et le `sub` réunis, et deux comptes ne les partagent
+jamais :
 
-Ce qu'un compte OIDC peut faire vient de ses [rôles et projets](../usage/access-control.md) : ceux
-qu'un administrateur lui a donnés (page **Utilisateurs** ou membres d'un projet) et ceux des
-correspondances OIDC des valeurs de son claim des rôles, enregistrées à chaque connexion (voir
-[correspondances OIDC](#correspondances-oidc)). Un compte sans aucune permission est refusé et ses
-sessions ouvertes se ferment. Un changement de ses rôles, de ses projets ou des correspondances
-s'applique aussitôt ; un changement de ses groupes chez le fournisseur, à la prochaine
+- une connexion ultérieure avec le même identifiant mais un autre `sub` (compte fournisseur
+  recréé) ou un autre issuer (qui pourrait réutiliser le `sub`) est refusée ;
+- un compte lié quand seul le `sub` était enregistré reçoit l'issuer à sa prochaine connexion ;
+- pour donner l'identifiant à quelqu'un d'autre, supprimez puis recréez le compte.
+
+Ce qu'un compte OIDC peut faire vient de ses
+[rôles et projets](../usage/access-control.md) : ceux donnés par un administrateur
+(**Utilisateurs** ou membres d'un projet) et ceux des
+[correspondances OIDC](#correspondances-oidc) des valeurs de son claim, enregistrées à chaque
 connexion.
 
+Un compte sans aucune permission est refusé et ses sessions sont fermées. Un changement de rôles,
+de projets ou de correspondances s'applique aussitôt ; un changement de groupes chez le
+fournisseur, à la connexion suivante.
+
 **Supprimer un compte OIDC** (page **Utilisateurs**, `DELETE /api/v1/users/{id}` ou
-`security-review-controller user delete NOM`) ferme aussitôt ses sessions et **révoque** son
-identifiant et son identité (émetteur et `sub`) : une connexion OIDC ne le recrée plus, sous ce
-nom ni sous un autre (nom changé chez le fournisseur), même avec la création automatique et des
-correspondances qui lui donnent une permission (message « compte supprimé » sur la page de connexion). Pour lui
-rendre l'accès, un administrateur recrée le compte,
-ou lève la révocation (**Autoriser à nouveau**, `DELETE /api/v1/users/revoked/{identifiant}`) :
-le compte est alors recréé à sa prochaine connexion. `GET /api/v1/users/revoked` liste les
-comptes révoqués, avec l'auteur et la date de la suppression.
+`security-review-controller user delete NOM`) :
+
+- ferme aussitôt ses sessions ;
+- **révoque** son identifiant et son identité (issuer et `sub`) : une connexion OIDC ne le recrée
+  plus, sous ce nom ou un autre, même avec la création automatique et des correspondances donnant
+  une permission (la page de connexion signale le compte supprimé).
+
+Pour rendre l'accès, un administrateur recrée le compte, ou lève la révocation (**Autoriser à
+nouveau**, `DELETE /api/v1/users/revoked/{identifiant}`) : il est alors créé à sa prochaine
+connexion. `GET /api/v1/users/revoked` liste les comptes révoqués, avec auteur et date de la
+suppression.
 
 Le [dernier détenteur](../usage/access-control.md#le-dernier-administrateur) de la permission
 `users.manage` ne peut être ni supprimé ni la perdre. Gardez de préférence un administrateur
@@ -162,35 +170,43 @@ WARNING security_review.web: OIDC login of oidc:carol refused: web user carol wa
 
 ## Correspondances OIDC
 
-Les valeurs du claim `SECREVIEW_OIDC_ROLES_CLAIM` (liste ou chaîne, chemin pointé accepté) sont
-comparées aux **correspondances OIDC** de l'onglet **Connexion OIDC**. Une correspondance, une par
-valeur, donne des **rôles** (droits sur tout le serveur Controller), des droits par projet sur
-tous les projets et des **projets** avec leurs droits par projet aux utilisateurs dont le claim
-contient **exactement** sa valeur (casse comprise). À chaque connexion, les valeurs du claim
-nommées par une correspondance sont gardées pour le compte ; les autres valeurs sont ignorées. Ils
-s'ajoutent aux rôles et projets donnés au compte (voir
+Les valeurs du claim `SECREVIEW_OIDC_ROLES_CLAIM` (liste ou chaîne, chemin à points accepté)
+sont comparées aux **correspondances OIDC** de l'onglet **Connexion OIDC**, une par valeur. Une
+correspondance donne :
+
+- des **rôles** (droits sur tout le serveur Controller) ;
+- des droits par projet sur tous les projets ;
+- des **projets** avec leurs droits par projet.
+
+Elle s'applique aux utilisateurs dont le claim porte **exactement** sa valeur, casse comprise. À
+chaque connexion, les valeurs nommées par une correspondance sont conservées pour le compte ; les
+autres sont ignorées. Elles s'ajoutent à ce qui a été donné au compte (voir
 [Rôles et permissions](../usage/access-control.md)).
 
 - Un changement des correspondances s'applique aussitôt, à chaque compte OIDC, par les valeurs de
   sa dernière connexion ; une valeur qu'aucune correspondance ne nomme plus est oubliée.
-- Un projet nommé par une correspondance est créé à son enregistrement (événement
-  `project.created`, avec la valeur du claim) : resté inconnu, son nom pourrait être pris avant
-  par un détenteur de `projects.create`, qui lirait ensuite ce que l'équipe visée y enregistre.
-  Le fournisseur d'identité ne crée jamais de projet. Un projet supprimé est retiré des correspondances ; une correspondance qui ne donne
-  plus rien est supprimée.
+- Un projet nommé par une correspondance est créé à son enregistrement (`project.created`, avec
+  la valeur du claim). Sinon un détenteur de `projects.create` pourrait prendre le nom avant et
+  lire ce qu'y enregistre l'équipe concernée.
+- Le fournisseur d'identité ne crée jamais de projet. Un projet supprimé est retiré des
+  correspondances ; une correspondance qui ne donne plus rien est supprimée.
 - Une connexion ne retire jamais le dernier détenteur de `users.manage` : les valeurs du claim qui
-  la lui donnaient sont gardées, avec un avertissement dans les journaux et un événement
-  `user.roles_changed`. Supprimer une telle correspondance dans l'interface est refusé. Ce compte
-  ne suit alors plus son fournisseur d'identité : la page **Utilisateurs** affiche une alerte
-  **users.manage conservé contre l'avis du fournisseur d'identité**, avec le compte, le claim et
-  la date de la première connexion qui l'a gardé, et un badge **conservé contre l'IdP** sur le
-  compte (dans l'API, `kept_since` sur l'élément de `oidc`). Donnez `users.manage` à un autre
-  compte : la prochaine connexion de celui-ci retire alors le claim et l'alerte. Quand vous
-  retirez un administrateur du groupe chez le fournisseur, vérifiez cette page.
+  la donnaient sont conservées, avec un avertissement dans les journaux et un événement
+  `user.roles_changed`. Retirer une telle correspondance dans l'interface est refusé.
+
+Ce compte ne suit alors plus son fournisseur d'identité. **Utilisateurs** affiche l'alerte
+**users.manage conservé contre le fournisseur d'identité** (compte, claim, date de la première
+connexion) et un badge sur le compte (API : `kept_since` sur l'élément `oidc`). Donnez
+`users.manage` à un autre compte : la prochaine connexion de celui-ci retire le claim et l'alerte.
+Quand vous retirez un administrateur du groupe chez le fournisseur, vérifiez cette page.
 
 | Réglage | Effet |
 |---|---|
-| `SECREVIEW_OIDC_ADMIN_GROUPS` | Valeurs du claim, séparées par des virgules, qui ont le rôle `admin` : une telle valeur, sans aucune correspondance à la connexion d'un utilisateur qui la porte, reçoit une correspondance vers `admin` avec la lecture, l'écriture et le triage de tous les projets. Une correspondance qui la nomme déjà reste telle que les administrateurs l'ont modifiée ; une correspondance supprimée est recréée. Sert à nommer le premier administrateur |
+| `SECREVIEW_OIDC_ADMIN_GROUPS` | Valeurs du claim, séparées par des virgules, qui ont le rôle `admin`. Désigne le premier administrateur |
+
+À la connexion d'un utilisateur portant une telle valeur sans correspondance, une correspondance
+vers `admin` est créée, avec la lecture, l'écriture et le triage de tous les projets. Une
+correspondance qui nomme déjà la valeur est laissée telle quelle ; une supprimée est recréée.
 
 ```bash
 # Toutes les correspondances OIDC, remplacées d'un bloc
@@ -232,15 +248,13 @@ compte local (son mot de passe peut être défini avec
 
 ## Sessions
 
-- Le jeton de session est signé (HMAC-SHA256) avec une clé dérivée de `SECREVIEW_SECRET_KEY`
-  (32 caractères au moins), comme celui des [comptes locaux](architecture/controller.md#connexion-et-sessions), et désigne
-  le compte OIDC, relu à chaque requête : supprimer le compte ou changer ses rôles ou les
-  correspondances OIDC s'applique aussitôt. Toutes les répliques du serveur Controller doivent partager ce secret ; sans lui,
-  un secret aléatoire est tiré à chaque démarrage et les sessions se terminent au redémarrage.
-- Un changement de groupe chez le fournisseur ne s'applique qu'à la connexion suivante. Pour
-  couper toutes les sessions avant leur expiration, supprimez le compte, ou changez
-  `SECREVIEW_SECRET_KEY` et redémarrez le serveur Controller (toutes les sessions sont coupées).
-- **Se déconnecter** efface la session de l'onglet, pas celle du fournisseur d'identité.
+- Le jeton de session est signé (HMAC-SHA256) avec une clé dérivée de `SECREVIEW_SECRET_KEY` (au
+  moins 32 caractères), comme celui des
+  [comptes locaux](architecture/controller.md#connexion-et-sessions).
+- Il désigne le compte OIDC, relu à chaque requête : supprimer le compte ou changer les rôles ou
+  correspondances s'applique aussitôt.
+- Toutes les répliques du serveur Controller doivent partager ce secret. Sans lui, un secret
+  aléatoire est tiré à chaque démarrage et les sessions finissent au redémarrage.
 
 En cas d'échec, la page de connexion indique la cause (accès refusé chez le fournisseur, aucune
 permission, compte OIDC pas encore créé ou supprimé, identifiant pris par un compte local ou lié à un autre compte,

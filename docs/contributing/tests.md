@@ -11,12 +11,17 @@ uv run pytest                                   # then the whole suite, once
 
 ## What to test
 
-A test protects a contract or an invariant, not a line of code, and there is no coverage
-target. Test first the security invariants, the public contracts (MCP tools and prompts, CLI exit
-codes, REST schema, migrations) and each fixed bug (one regression test). Do not test what a
-library already guarantees, implementation details or the exact text of a message. Before adding
-a test, extend the one that already covers the behavior (extra assertion, `parametrize` row): a
-change usually adds one to three tests.
+A test protects a contract or an invariant, not a line of code, and there is no coverage target.
+
+Test first:
+
+- the security invariants;
+- the public contracts: MCP tools and prompts, CLI exit codes, REST schema, migrations;
+- each fixed bug (one regression test).
+
+Do not test what a library already guarantees, implementation details or the exact text of a
+message. Before adding a test, extend the one that already covers the behavior (extra assertion,
+`parametrize` row): a change usually adds one to three tests.
 
 A fixed bug gets **one** regression test that fails before the fix. A security invariant is
 tested once, as close as possible to the module that guarantees it. The tests of a change are in
@@ -30,18 +35,18 @@ the same commit as the change.
   of the shell: a test that needs a setting sets it itself (`monkeypatch.setenv`,
   `Settings(...)`).
 - `tests/conftest.py` gives each test an in-memory SQLite database and an empty rule registry:
-  never use the real database, and points `SECREVIEW_OPENGREP_RULES_DIR` (the copy of the
-  OpenGrep rules written for a scan) under `tmp_path` (`opengrep_rules_dir` fixture). The
-  `import_pack` fixture imports internal rules (TOML pack),
-  `triage` records a decision as a person would, `tmp_path` holds the files. The database is
-  marked at the latest revision: `outdated_schema` marks it one revision behind, and
-  `legacy_database` replaces it by a database of version 1.x (no revision), for the migration
+  never use the real database. It also points `SECREVIEW_OPENGREP_RULES_DIR` (the copy of the
+  OpenGrep rules written for a scan) under `tmp_path` (`opengrep_rules_dir` fixture).
+- Other fixtures: `import_pack` imports internal rules (TOML pack), `triage` records a decision as a
+  person would, `tmp_path` holds the files.
+- The database is marked at the latest revision: `outdated_schema` marks it one revision behind,
+  and `legacy_database` replaces it by a database of version 1.x (no revision), for the migration
   tests.
-- `make_user` creates an account with `role` (`reader`, `reviewer` (reading and writing) and
-  `triager` stand for their per-project permissions, `admin` for the built-in role with every
-  per-project permission) on its projects (every
-  project without any), roles `role_ids` and projects `read_only` that it only reads;
-  `known_projects` makes projects known and `map_claim` adds an OIDC mapping the same way; the
+- `make_user` creates an account with `role`, on its projects (every project without any), roles
+  `role_ids` and projects `read_only` that it only reads. `reader`, `reviewer` (reading and writing)
+  and `triager` stand for their per-project permissions, `admin` for the built-in role with every
+  per-project permission.
+- `known_projects` makes projects known and `map_claim` adds an OIDC mapping the same way; the
   database has the built-in `admin` role.
 - `tests/conftest.py` hashes passwords with a tiny scrypt cost; a test that checks the production
   cost is marked `@pytest.mark.real_password_hashing`.
@@ -112,7 +117,9 @@ executable (installed in the devcontainer and in CI) and is skipped without it.
 ## Detection benchmark
 
 `scripts/detection_benchmark.py` measures the default rules on the OWASP Benchmark and on a corpus of
-real projects, cloned at pinned commits outside this repository. It gives the figures of the
+real projects, cloned at pinned commits outside this repository.
+
+It gives the figures of the
 [detection benchmark](../reference/detection-benchmark.md#method), and is run by hand, never in CI: run
 it again after a change of the taint rules or of the OpenGrep version, and update that page. Never
 adjust a rule to an idiom of the benchmark.

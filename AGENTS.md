@@ -446,16 +446,18 @@ contiennent que l'essentiel pour travailler ; **Connecteurs** (`usage/connectors
 findings vers d'autres outils, une page par connecteur intégré et une pour les connecteurs tiers ;
 **Avancé** (`advanced/`) regroupe les détails et les fonctions facultatives. Une nouvelle
 explication détaillée va dans `advanced/`, avec au plus une ligne et un lien depuis les pages
-essentielles.
+essentielles. Hors d'`advanced/`, une page est **pratique, orientée usage quotidien** : paragraphes
+courts, une phrase par cellule de tableau, exemples. Un détail technique y est déplacé vers
+`advanced/`, jamais supprimé (règles de lisibilité : `docs/contributing/documentation`).
 
 | Si vous modifiez... | Mettez à jour (`.md` et `.fr.md`) |
 |---|---|
-| Un prompt ou un outil MCP (nom, argument, comportement) | `docs/reference/prompts-tools` |
-| Une règle de scan ou une checklist par défaut (`default_rules.toml`) | `docs/review/rules` ou `docs/review/checklists` (et `review/analysis/scan-codebase` si le scan du dépôt change) |
-| Une règle OpenGrep par défaut (`rules/opengrep/`) | `docs/review/analysis/opengrep` (tableau des règles par langage) |
+| Un prompt ou un outil MCP (nom, argument, comportement) | `docs/reference/prompts-tools`, détail dans `docs/advanced/mcp-tools` |
+| Une règle de scan ou une checklist par défaut (`default_rules.toml`) | `docs/review/rules` ou `docs/review/checklists` (et `review/analysis/scan-codebase` si le scan du dépôt change), détail dans `docs/advanced/rules` |
+| Une règle OpenGrep par défaut (`rules/opengrep/`) | `docs/advanced/opengrep` (contrôles des règles par langage), usage dans `docs/review/analysis/opengrep` |
 | Le format des packs TOML internes | `docs/review/rules` (et `review/checklists` pour `[[checklist]]`), `examples/rules/company.toml` |
-| L'analyse de dépendances, les formats de manifeste, l'import OSV | `docs/review/analysis/dependencies` |
-| Une commande ou option CLI, un code de sortie | `docs/reference/cli` + la page d'usage concernée (`review/gate`, `advanced/architecture/ci`, `review/analysis/scan-codebase`, `advanced/reports/sarif`...) |
+| L'analyse de dépendances, les formats de manifeste, l'import OSV | `docs/review/analysis/dependencies`, détail dans `docs/advanced/scans` |
+| Une commande ou option CLI, un code de sortie | `docs/reference/cli` + la page d'usage concernée (`review/gate`, `advanced/architecture/ci`, `review/analysis/scan-codebase`, `advanced/reports/sarif`...) ; détail dans `docs/advanced/gate` (gate) et `docs/advanced/scans` (scans) |
 | Un paramètre `SECREVIEW_*` | `docs/reference/configuration`, `.env.example` |
 | Transport HTTP, authentification, TLS, enrôlement, connexion OAuth des clients MCP | `docs/advanced/bearer-tokens`, `docs/advanced/mcp-oauth`, `docs/advanced/tls`, `docs/advanced/architecture/mcp-server` (enrôlement), `docs/reference/security` (+ `getting-started/deploy` et `getting-started/host` si le parcours de base change) |
 | Séparation MCP / contrôleur, Compose, Kubernetes, reverse proxy | `docs/advanced/architecture/index`, `docs/getting-started/deploy`, `docs/advanced/reverse-proxy`, `docker-compose.yml`, `examples/kubernetes/` |
@@ -464,10 +466,10 @@ essentielles.
 | Le client de pipeline `security-review-ci` (installation, jeton `ci`, commandes, exemples par plateforme CI/CD, tendance) | `docs/advanced/architecture/ci` (+ `review/gate`) |
 | Le contrôleur (routes, démarrage, tâches de fond, connexions sortantes, exposition, réplicas, premier administrateur, sessions, sécurité de l'interface) | `docs/advanced/architecture/controller` |
 | Les normes de développement (prompt, outils, ressources, page) | `docs/review/standards` (+ `reference/prompts-tools`, `getting-started/agents-md`) |
-| L'interface web, l'API REST ou les rôles | `docs/usage/index` (pages), `docs/usage/triage` (triage, criticité, acceptations), `docs/usage/tokens` (jetons), `docs/usage/user-accounts` (comptes), `docs/usage/access-control` (rôles, permissions), `docs/usage/projects` (projets), `docs/usage/vulnerabilities` (page **Vulnérabilités**), `docs/usage/activity` (page **Activité**) ; connexion OIDC : `docs/usage/sso` ; détails et API : `docs/advanced/reports/triage-api`, `docs/advanced/access-control-api`, `docs/advanced/oidc` |
+| L'interface web, l'API REST ou les rôles | `docs/usage/index` (pages), `docs/usage/triage` (triage, criticité, acceptations), `docs/usage/tokens` (jetons), `docs/usage/user-accounts` (comptes), `docs/usage/access-control` (rôles, permissions), `docs/usage/projects` (projets), `docs/usage/vulnerabilities` (page **Vulnérabilités**), `docs/usage/activity` (page **Activité**) ; connexion OIDC : `docs/usage/sso` ; détails et API : `docs/advanced/reports/triage-api`, `docs/advanced/access-control-api`, `docs/advanced/projects`, `docs/advanced/oidc` |
 | Les connecteurs (contrat `connectors/api.py`, Jira, ServiceNow, page **Connecteurs**, routes) | `docs/usage/connectors/` (`index`, `jira`, `servicenow`, `artifactory`, `third-party`), `docs/advanced/connectors`, `docs/contributing/connectors` (contrat `connectors/api.py`), `examples/connector/` |
 | Installation, image Docker | `docs/getting-started/deploy` (conteneurs), `docs/getting-started/stdio` (paquet PyPI), `docs/advanced/deployment/installation`, `docs/advanced/deployment/manual-install`, `docs/advanced/deployment/docker` |
-| Une garantie ou limite de sécurité | `docs/reference/security` |
+| Une garantie ou limite de sécurité | `docs/advanced/security`, résumé dans `docs/reference/security` |
 | Le journal d'audit (événements, conservation, syslog) ou les métriques Prometheus | `docs/usage/audit-metrics`, `docs/advanced/audit-log`, `docs/reference/metrics` |
 | La structure du code, l'environnement de dev (devcontainer, VS Code), l'image | `docs/contributing/index` |
 | Une convention de développement propre au serveur MCP, au contrôleur ou à l'interface Angular | `docs/contributing/mcp-server`, `docs/contributing/controller` ou `docs/contributing/web-ui` |
@@ -492,6 +494,8 @@ essentielles.
   paquet Python `security_review`, de l'image `security-review` et du projet Compose ne
   changent pas, ni les identifiants dont dépendent des données existantes (répertoire de la base
   SQLite locale, nom de l'outil SARIF, projet `security-review-mcp` des rapports).
+- L'IA qui relit ou écrit le code s'appelle un **agent** (« agent IA », « AI agent »), jamais un
+  « assistant », sauf dans un nom de produit (JetBrains AI Assistant).
 - Une vue de l'interface web s'appelle une **page** (**page** en anglais, **página** en espagnol),
   jamais un « écran » / « screen » / « pantalla » (sauf « plein écran », « full screen »).
 - L'interface web est traduite (anglais, français, espagnol) : chaque version de la doc cite les

@@ -51,34 +51,40 @@ changé chez le fournisseur garde le même compte.
 
 ## Correspondances OIDC
 
-En bas de l'onglet **Connexion OIDC**, chaque **correspondance OIDC** d'une valeur donne des **rôles**,
-des droits par projet sur **Tous les projets** et des **projets** avec leurs droits aux
-utilisateurs OIDC dont le fournisseur d'identité envoie **exactement** cette valeur (casse
-comprise). Ils s'ajoutent aux rôles et projets donnés au compte dans **Utilisateurs**. À chaque
-connexion, les valeurs du claim nommées par une correspondance sont conservées ; les autres
-valeurs sont ignorées. Un changement des correspondances s'applique aussitôt aux utilisateurs
-OIDC, par les valeurs de leur dernière connexion.
+Une **correspondance OIDC** traduit un groupe de votre fournisseur en droits. Ajoutez-les en bas
+de l'onglet **Connexion OIDC**. Elle donne des **rôles**, des droits par projet sur **Tous les
+projets** et des **projets** avec leurs droits.
+
+- Elle s'applique quand le fournisseur envoie **exactement** cette valeur (casse comprise).
+- Elle s'ajoute aux rôles et projets donnés dans **Utilisateurs**.
+- Les valeurs sans correspondance sont ignorées.
+- Un changement s'applique aussitôt, avec les valeurs de la dernière connexion de chacun.
 
 Exemple : le fournisseur envoie `["payments-team", "staff"]` ; une correspondance donne à
 `payments-team` le projet `billing` avec **Lire les rapports** et **Trier les findings**, et aucune
 correspondance ne nomme `staff`. L'utilisateur lit et trie alors `billing`, et garde les projets
 donnés au compte.
 
-Un projet nommé par une correspondance est créé à son enregistrement, pour que personne d'autre ne
-le crée avant avec **Créer des projets** ; le fournisseur d'identité n'en crée jamais. Chaque valeur des **Groupes administration** reçoit une correspondance vers `admin`,
-avec la lecture, l'écriture et le triage de tous les projets, à chaque connexion d'un utilisateur qui la
-porte tant qu'aucune correspondance ne la nomme : une correspondance modifiée ensuite est
-conservée, une correspondance supprimée revient. Pour retirer durablement `admin` à un groupe,
-retirez sa valeur de `SECREVIEW_OIDC_ADMIN_GROUPS`, ou associez-la à un autre rôle.
+Un projet nommé par une correspondance est créé à son enregistrement, pour que personne d'autre
+ne le crée avant. Le fournisseur d'identité n'en crée jamais.
+
+Chaque valeur des **Groupes administration** reçoit une correspondance vers `admin` (avec la
+lecture, l'écriture et le triage de tous les projets). Pour retirer durablement `admin` à un
+groupe, retirez sa valeur de `SECREVIEW_OIDC_ADMIN_GROUPS` ou associez-la à un autre rôle : une
+correspondance supprimée revient. [Détails](../advanced/oidc.md#correspondances-oidc).
 
 ## Lecture du projet
 
-Pour qu'un développeur lise un projet, donnez ce projet à son compte OIDC dans **Utilisateurs** ou
-dans les [membres](projects.md#membres) du projet (lecture par défaut ; ajoutez **Écrire les
-rapports** pour que son agent y enregistre ses revues), faites correspondre l'un de ses groupes,
-ou validez la demande d'accès de son agent dans **Projets** (lecture et écriture).
-Donner un projet à un compte exige qu'il existe : le développeur s'est connecté une fois
-(création automatique), ou un administrateur l'a créé dans **Utilisateurs**.
+Pour qu'un développeur lise un projet, au choix :
+
+- donnez le projet à son compte OIDC dans **Utilisateurs** ou dans les
+  [membres](projects.md#membres) du projet (lecture par défaut ; ajoutez **Écrire les rapports**
+  pour que son agent enregistre ses revues) ;
+- faites correspondre l'un de ses groupes ;
+- validez la demande d'accès de son agent dans **Projets** (lecture et écriture).
+
+Le compte doit d'abord exister : le développeur s'est connecté une fois (création automatique),
+ou un administrateur l'a créé dans **Utilisateurs**.
 
 ## OIDC seul
 

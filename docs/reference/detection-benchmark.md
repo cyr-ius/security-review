@@ -15,10 +15,14 @@ run: the built-in pattern rules and the default OpenGrep rules.
 
 The taint analysis follows a value **within a file**: through variables, string building, lists
 and dictionaries, and through the functions of the file (`--taint-intrafile`,
-`SECREVIEW_OPENGREP_TAINT_INTRAFILE`). The
+`SECREVIEW_OPENGREP_TAINT_INTRAFILE`).
+
+The
 [cross-file analysis](../review/analysis/opengrep.md#cross-file-analysis), enabled by default,
 also follows it from one file to another (controller, then service, then data access layer): the
-scores below are given with and without it. The AI
+scores below are given with and without it.
+
+The AI
 review, guided by the [checklists](../review/checklists.md), and a human reviewer cover the flows
 the scan misses, the business logic and the missing checks (authorization, for example).
 
@@ -50,15 +54,24 @@ cause:
 
 | Benchmark | Before | Now, same analysis | Cause |
 |---|---|---|---|
-| Java 1.2 | 67 % | 61 % | **The rules** (commit `19b99b4a`): they follow a value put in a map or a builder. They do not tell the keys of a map apart: the 69 more safe cases flagged all put the request value in a `HashMap` and read another key |
-| Python 0.1 | 45 % | 43 % | **The engine**: OpenGrep 2 analyzes the `match` statement, which OpenGrep 1.31.0 did not follow. It finds more real vulnerabilities (TPR 77 to 80 %) and flags the safe cases whose dangerous branch is never taken (FPR 31 to 38 %). The rules added since change nothing |
+| Java 1.2 | 67 % | 61 % | **The rules** (commit `19b99b4a`) |
+| Python 0.1 | 45 % | 43 % | **The engine** |
+
+- **Java, the rules**: they follow a value put in a map or a builder, but do not tell the keys of a
+  map apart. The 69 more safe cases flagged all put the request value in a `HashMap` and read
+  another key.
+- **Python, the engine**: OpenGrep 2 analyzes the `match` statement, which OpenGrep 1.31.0 did not
+  follow. It finds more real vulnerabilities (TPR 77 to 80 %) and flags the safe cases whose
+  dangerous branch is never taken (FPR 31 to 38 %). The rules added since change nothing.
 
 Both changes follow flows that exist in real code; no rule was changed to raise the score.
 
 ### With the AI review (estimate)
 
 The scan produces leads that the [AI review](../review/index.md) confirms or dismisses by
-reading the code. To estimate the score of this whole chain, 400 flagged test cases (210 Java,
+reading the code.
+
+To estimate the score of this whole chain, 400 flagged test cases (210 Java,
 190 Python) were drawn at random from the alerts of the current scan and triaged blind by AI agents
 (Claude Sonnet) on 2026-12-28. They saw the code of the test file, the alerts and the code of the
 helper classes, never the expected result; the names of the test cases and the comments were removed:
@@ -70,7 +83,9 @@ helper classes, never the expected result; the names of the test cases and the c
 
 The rates measured on the sample are applied to the true and false positive rates of the
 whole benchmark (both engines, commit `3a58cbe9`, same scores as above); the range comes from the
-95 % confidence intervals of these rates. The review cannot raise the detection: with no error on
+95 % confidence intervals of these rates.
+
+The review cannot raise the detection: with no error on
 the sample, the estimate equals the true positive rate of the rules, its ceiling. What is still
 missed is what the scan does not flag.
 
@@ -130,7 +145,9 @@ least in part from this change of method: it does not measure a progress of the 
 
 - **Most remaining false positives come from conditions and containers.** A test case is safe
   when the value is dropped or replaced along the way (a branch that is never taken, a list
-  element or a map key that is not the one read back). OpenGrep does not evaluate conditions and
+  element or a map key that is not the one read back).
+
+    OpenGrep does not evaluate conditions and
   does not tell the keys of a container apart: such a case is flagged, and left to the review.
   Helper methods that return a constant are not flagged, since the analysis follows the functions
   of the file.
@@ -170,13 +187,17 @@ built-in rules (the families of the language, plus `CFG-*` for Terraform).
 | Kotlin, Android | AndroGoat | 14 | Now in Android | 2 (`allowBackup`) |
 | Terraform | TerraGoat | 29 | terraform-aws-eks | 6 |
 
+The remaining alerts on the real applications are leads to check: HTML marked as safe (`RB-005`,
+19 of the 25 alerts of Lobsters), a command run through a shell, `0.0.0.0/0` in an egress rule
+(`CFG-004` does not tell ingress from egress), backups allowed.
+
 These rules have not changed since they were added (2026-11-21), when the first run found false
-positives on the real applications, corrected and covered by a test: MySQL identifiers in
-backticks read as shell commands (`PHP-001`, `RB-001`), `raw` on a fixed string (`RB-005`), a
-string hash key read as a SQL fragment (`RB-002`), and a comment ending in `from IRSA` read as a
-Dockerfile `FROM` (`CFG-003`). The remaining alerts on the real applications are leads to check:
-HTML marked as safe (`RB-005`, 19 of the 25 alerts of Lobsters), a command run through a shell,
-`0.0.0.0/0` in an egress rule (`CFG-004` does not tell ingress from egress), backups allowed.
+positives on the real applications, corrected and covered by a test:
+
+- MySQL identifiers in backticks read as shell commands (`PHP-001`, `RB-001`);
+- `raw` on a fixed string (`RB-005`);
+- a string hash key read as a SQL fragment (`RB-002`);
+- a comment ending in `from IRSA` read as a Dockerfile `FROM` (`CFG-003`).
 
 A line-by-line rule does not follow a value. The OpenGrep taint rules do. Their alerts, with the
 cross-file analysis:
@@ -191,7 +212,9 @@ cross-file analysis:
 The first run on the real applications found false positives, corrected and covered by a test: a
 Laravel `$request->query()` read as a database query, `php://input` read as a path, redirects to a
 URL built by the application (`$page->getUrl()`, `redirect_to @post`, `user_path(params[:id])`,
-a relative path), Active Record `or()` and records found with `find_by`. A flow that goes
+a relative path), Active Record `or()` and records found with `find_by`.
+
+A flow that goes
 through an included file is still missed: DVWA builds its XSS in one file and prints it from another.
 
 ### Cross-file analysis
@@ -230,11 +253,12 @@ measured with more jobs in [Scan engines: sizing](../advanced/architecture/scan-
   [gave up some rules for lack of memory](../advanced/architecture/scan-engine.md#how-long-a-scan-takes-and-how-much-memory)
   with the cross-file analysis: its figures are incomplete.
 - **Added alerts.** The two of RailsGoat are real (a command and a path, in a model called by a
-  controller). On WebGoat, one is a lead: a user name concatenated into SQL, validated on input. The
-  others are not vulnerabilities: a path checked before use, a utility run by hand and a log at debug
-  level (WebGoat), a file name taken from a response header and cleaned (httpie), the HTTP client
-  copied into pip, a prototype pollution unreachable in practice (Juice Shop), two logs of the error
-  handler of Spring Boot. The open redirect of Gitea is a lead.
+  controller). On WebGoat, one is a lead: a user name concatenated into SQL, validated on input.
+  The open redirect of Gitea is a lead. The others are not vulnerabilities:
+    - a path checked before use, a utility run by hand and a log at debug level (WebGoat);
+    - a file name taken from a response header and cleaned (httpie), the HTTP client copied into pip;
+    - a prototype pollution unreachable in practice (Juice Shop), two logs of the error handler of
+      Spring Boot.
 - **Removed alerts.** They are false positives: URLs built by the admin of Django, HTML returned by
   the own server of Gitea, redirects validated by a function of another file (Mattermost), a
   `send_file` on Lobsters.

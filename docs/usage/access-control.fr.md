@@ -1,12 +1,17 @@
 # Rôles et permissions
 
-Ce qu'un [compte utilisateur](user-accounts.md) peut faire vient uniquement de ses **rôles** et de
-ses **projets**. Un rôle porte des droits sur tout le serveur Controller (règles, jetons,
-utilisateurs, audit...). Chaque projet d'un compte porte ses propres **droits par projet**
-(lecture, écriture, triage), de même que **Tous les projets**. Un compte OIDC porte aussi les rôles et
-projets des [correspondances OIDC](sso.md#correspondances-oidc) des groupes de son fournisseur
-d'identité. Les administrateurs gèrent tout cela dans les onglets **Comptes**, **Rôles** et
-**Connexion OIDC** de la page **Utilisateurs**, et sur la page de chaque projet ([membres](projects.md#membres)).
+Cette page dit qui peut faire quoi. Ce qu'un [compte utilisateur](user-accounts.md) peut faire
+vient uniquement de ses **rôles** et de ses **projets** :
+
+- un **rôle** porte des droits sur tout le serveur Controller (règles, jetons, utilisateurs,
+  audit...) ;
+- chaque **projet** d'un compte porte ses **droits par projet** (lecture, écriture, triage), de
+  même que **Tous les projets** ;
+- un compte OIDC porte aussi ceux des [correspondances OIDC](sso.md#correspondances-oidc) de ses
+  groupes.
+
+Les administrateurs gèrent cela dans les onglets **Comptes**, **Rôles** et **Connexion OIDC** de
+**Utilisateurs**, et dans les [membres](projects.md#membres) de chaque projet.
 
 L'API REST, les limites et les règles détaillées sont dans
 [Contrôle d'accès par l'API REST](../advanced/access-control-api.md). Les jetons des machines
@@ -32,12 +37,13 @@ gardent un rôle fixe ([jetons](tokens.md)).
 | `projects.delete` | [Supprimer un projet](projects.md#suppression-dun-projet) ou [le renommer](projects.md#renommage-dun-projet) | |
 | `projects.autojoin` | [Rejoindre un projet existant](projects.md#rejoindre-un-projet) aussitôt, avec `reports.read` et `reports.write`, quand l'agent le demande, sauf si [son adhésion automatique est bloquée](projects.md#blocage-de-ladhesion-automatique) | |
 
-Une permission marquée **par projet** se donne avec un projet (ou avec tous les projets), jamais
-par un rôle ; les autres se donnent par les rôles et s'appliquent à tout le serveur Controller. Aucune permission n'est nécessaire pour les
-[jetons personnels MCP et CI](tokens.md#jetons-mcp-et-ci-personnels) : tout compte peut les créer,
+Une permission marquée **par projet** se donne avec un projet (ou tous les projets), jamais par
+un rôle. Les autres se donnent par les rôles et valent pour tout le serveur Controller.
+
+Tout compte peut créer des
+[jetons personnels MCP et CI](tokens.md#jetons-mcp-et-ci-personnels) sans aucune permission,
 sauf si `SECREVIEW_PERSONAL_TOKENS_ENABLED=false`. Ils lisent les projets de `reports.read` et
-n'enregistrent de rapport ni ne proposent de statut que sur ceux de `reports.write` : un compte
-qui ne fait que lire un projet ne peut pas y écrire par son agent.
+n'écrivent que sur ceux de `reports.write` : un lecteur ne peut pas écrire par son agent.
 
 ## Rôles
 

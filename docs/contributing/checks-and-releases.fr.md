@@ -17,27 +17,43 @@ dans `web/` avant le premier commit. La CI vérifie les mêmes fichiers (`lint.y
 `.prettierrc` fixe la largeur à 100 colonnes, comme ruff ; les fichiers de verrouillage sont
 listés dans `.prettierignore`.
 
-`scripts/install-hooks.sh` installe aussi un hook **pre-push**, `scripts/secreview-gate.sh` : pour
-chaque branche poussée, il enregistre
-un `scan-codebase` et un `scan-deps` du commit que le remote a déjà et du commit poussé, chacun extrait dans un
-worktree détaché temporaire (supprimé à la sortie) pour que chaque scan soit un
-[snapshot exact](../advanced/architecture/ci.md#snapshots-exacts), avec les exclusions
-d'[AGENTS.md](https://github.com/sec-review/security-review/blob/dev/AGENTS.md) (`--skip-if-saved` :
-un commit déjà scanné exactement, avec les mêmes exclusions, ne l'est pas de nouveau) (lus dans `.env`, celui de l'arbre de travail principal pour un push depuis un worktree lié :
-`SECREVIEW_CONTROLLER_URL` et un jeton `ci` dans `SECREVIEW_CI_TOKEN`), puis lance la
-[gate diff-aware](../review/gate.md#gate-new-code-tenant-compte-du-diff) en mode
-branche avec `--base-commit` : tous les commits poussés sont du New Code, pas seulement le
-dernier. Pour la sauter une fois : `SKIP=secreview-gate git push`. La gate juge aussi les
-[dépendances](../advanced/architecture/ci.md#dependances-dans-la-gate-new-code), ce qui demande
-le `scan-deps` des deux commits.
+### Hook pre-push
 
-Git lance ce hook lui-même, sans prek : prek met de côté les modifications non commitées pendant
-un hook, et échoue (en annulant les modifications faites entre-temps) quand un fichier change. La
-gate dure plusieurs minutes, mais ne lit que les worktrees figés : vous, ou un autre agent, pouvez
-continuer à modifier et à committer dans le même dossier pendant un push. Un commit fait
-entre-temps ne fait pas partie du push. Dans un clone antérieur à ce changement, lancez
-`scripts/install-hooks.sh` une fois : il retire le hook pre-push de prek. Il s'arrête sans changer
-le hook quand `core.hooksPath` est défini ou qu'un autre hook pre-push existe.
+`scripts/install-hooks.sh` installe aussi un hook **pre-push**, `scripts/secreview-gate.sh`. Pour
+chaque branche poussée, il :
+
+1. Enregistre un `scan-codebase` et un `scan-deps` du commit que le remote a déjà, et du commit
+   poussé.
+2. Lance la [gate diff-aware](../review/gate.md#gate-new-code-tenant-compte-du-diff) en mode
+   branche avec `--base-commit` : tous les commits poussés sont du New Code, pas seulement le
+   dernier.
+
+Comment les scans sont faits :
+
+- Chaque commit est extrait dans un worktree détaché temporaire (supprimé à la sortie), pour que
+  chaque scan soit un [snapshot exact](../advanced/architecture/ci.md#snapshots-exacts).
+- Ils utilisent les exclusions
+  d'[AGENTS.md](https://github.com/sec-review/security-review/blob/dev/AGENTS.md).
+- `--skip-if-saved` : un commit déjà scanné exactement, avec les mêmes exclusions, ne l'est pas de
+  nouveau.
+- `SECREVIEW_CONTROLLER_URL` et un jeton `ci` dans `SECREVIEW_CI_TOKEN` sont lus dans `.env` (celui
+  de l'arbre de travail principal pour un push depuis un worktree lié).
+
+La gate juge aussi les
+[dépendances](../advanced/architecture/ci.md#dependances-dans-la-gate-new-code), ce qui demande le
+`scan-deps` des deux commits. Pour la sauter une fois : `SKIP=secreview-gate git push`.
+
+Git lance ce hook lui-même, sans prek : prek met de côté les modifications non commitées pendant un
+hook, et échoue (en annulant les modifications faites entre-temps) quand un fichier change.
+
+La gate
+dure plusieurs minutes, mais ne lit que les worktrees figés. Vous, ou un autre agent, pouvez
+continuer à modifier et à committer dans le même dossier pendant un push ; un commit fait
+entre-temps ne fait pas partie du push.
+
+Dans un clone antérieur à ce changement, lancez `scripts/install-hooks.sh` une fois : il retire le
+hook pre-push de prek. Il s'arrête sans changer le hook quand `core.hooksPath` est défini ou qu'un
+autre hook pre-push existe.
 
 ### Vérifications selon les fichiers modifiés
 
@@ -51,31 +67,44 @@ la CI les relance toutes de toute façon.
 | Documentation (`docs/`, `mkdocs.yml`) | `uv run mkdocs build --strict` |
 | Workflows, `docker-compose.yml`, YAML / JSON | Prettier sur les fichiers modifiés |
 
-En CI, `lint.yml` lance ruff (job **ruff**) et, dans le job **web**, Prettier et la build
-Angular ; `tests.yml` lance pytest sur Python 3.14 et 3.15 avec `uv sync --locked` (lancez
-`uv lock` après un changement de dépendances) avec la version épinglée d'OpenGrep de
-`.devcontainer/install-opengrep.sh` (pour le test des
-[règles OpenGrep par défaut](tests.md#regles-opengrep-par-defaut)), teste la file des scans sur
-[PostgreSQL](tests.md#tests-sur-postgresql) (job **postgres**), et construit le client
-`security-review-ci` seul (job **ci-client**). Le job **build** de `docs.yml` tourne sur
-chaque pull request, car la protection de `master` l'exige, mais ne construit la
-documentation (`mkdocs build --strict`) que si la pull request modifie `docs/`, `mkdocs.yml`,
-`examples/`, `pyproject.toml`, `scripts/mkdocs_hooks.py` ou le workflow ; sinon, il passe
-aussitôt. Ne le filtrez pas avec `paths` dans le déclencheur : un check obligatoire qui ne
-tourne jamais bloque la pull request.
+### En CI
 
-`lint.yml` et `tests.yml` tournent sur les pull requests uniquement, pas sur un push sur `dev` :
-la pull request a déjà vérifié le résultat de la fusion, la pull request `dev` → `master` le
-vérifie à nouveau (la protection de `master` exige une branche à jour), et `publish.yml` lance
-les deux avant une release.
+| Workflow | Ce qu'il fait |
+|---|---|
+| `lint.yml` | ruff (job **ruff**) ; Prettier et la build Angular (job **web**) |
+| `tests.yml` | pytest, file des scans sur PostgreSQL, client `security-review-ci` |
+| `docs.yml` | Construit la documentation (job **build**) |
+| `codeql.yml` | Analyse CodeQL |
 
-`codeql.yml` lance l'analyse CodeQL (GitHub Actions, JavaScript / TypeScript, Python) sur les
-push sur `dev` et `master` (les références auxquelles les pull requests sont comparées), sur les
-pull requests vers `dev`, et chaque semaine ; ce n'est pas un check obligatoire, donc un
-changement limité à `docs/`, `mkdocs.yml` ou aux fichiers Markdown ne la lance pas. Sa configuration, `.github/codeql/codeql-config.yml`,
-exclut `tests/opengrep_rules/` : les cas de test des règles OpenGrep par défaut sont
-volontairement vulnérables. Ce workflow remplace le *default setup* de CodeQL, qui doit rester
-désactivé dans les réglages du dépôt (**Settings → Code security**).
+**`tests.yml`** lance pytest sur Python 3.14 et 3.15 avec `uv sync --locked` (lancez `uv lock` après
+un changement de dépendances), avec la version épinglée d'OpenGrep de
+`.devcontainer/install-opengrep.sh` pour le test des
+[règles OpenGrep par défaut](tests.md#regles-opengrep-par-defaut). Il teste aussi la file des scans
+sur [PostgreSQL](tests.md#tests-sur-postgresql) (job **postgres**) et construit le client
+`security-review-ci` seul (job **ci-client**).
+
+**`docs.yml`** : le job **build** tourne sur chaque pull request, car la protection de `master`
+l'exige. Il ne construit la documentation (`mkdocs build --strict`) que si la pull request modifie
+`docs/`, `mkdocs.yml`, `examples/`, `pyproject.toml`, `scripts/mkdocs_hooks.py` ou le workflow ;
+sinon, il passe aussitôt. Ne le filtrez pas avec `paths` dans le déclencheur : un check obligatoire
+qui ne tourne jamais bloque la pull request.
+
+**`lint.yml` et `tests.yml`** tournent sur les pull requests uniquement, pas sur un push sur `dev` :
+la pull request a déjà vérifié le résultat de la fusion. La pull request `dev` → `master` le
+vérifie à nouveau (la protection de `master` exige une branche à jour), et `publish.yml` lance les
+deux avant une release.
+
+**`codeql.yml`** analyse GitHub Actions, JavaScript / TypeScript et Python :
+
+- sur les push sur `dev` et `master` (les références auxquelles les pull requests sont comparées),
+  sur les pull requests vers `dev`, et chaque semaine ;
+- ce n'est pas un check obligatoire, donc un changement limité à `docs/`, `mkdocs.yml` ou aux
+  fichiers Markdown ne la lance pas ;
+- sa configuration, `.github/codeql/codeql-config.yml`, exclut `tests/opengrep_rules/` : les cas de
+  test des règles OpenGrep par défaut sont volontairement vulnérables.
+
+Ce workflow remplace le *default setup* de CodeQL, qui doit rester désactivé dans les réglages du
+dépôt (**Settings → Code security**).
 
 ## Tests
 
@@ -83,13 +112,16 @@ La méthode, les conventions et les fixtures sont dans [Tests](tests.md).
 
 ## Revue de sécurité
 
-Le projet se relit avec son propre serveur MCP. Quand le serveur `security-review` est
-connecté, chaque changement est relu avant d'être déclaré terminé ou d'ouvrir une pull request :
-prompt `security-review` (ou `dependency-review` pour les dépendances), aidé de `scan_code` et `get_review_checklist`, puis un
-rapport enregistré avec `save_security_report` (projet `security-review-mcp`). Les findings
-`critical` et `high` sont corrigés, avec un test ; les autres sont corrigés ou justifiés par
-`propose_finding_status`, qu'une personne valide dans l'interface web. La procédure complète
-est dans `AGENTS.md`.
+Le projet se relit avec son propre serveur MCP. Quand le serveur `security-review` est connecté,
+chaque changement est relu avant d'être déclaré terminé ou d'ouvrir une pull request :
+
+1. Lancez le prompt `security-review` (ou `dependency-review` pour les dépendances), aidé de
+   `scan_code` et `get_review_checklist`.
+2. Enregistrez un rapport avec `save_security_report` (projet `security-review-mcp`).
+3. Corrigez les findings `critical` et `high`, avec un test. Corrigez les autres, ou justifiez-les
+   par `propose_finding_status`, qu'une personne valide dans l'interface web.
+
+La procédure complète est dans `AGENTS.md`.
 
 Un avis public sur une dépendance est corrigé et publié sous 7 jours s'il est `critical` et
 sous 30 jours s'il est `high`, sinon dans la prochaine version courante. Si ce n'est pas
@@ -126,15 +158,19 @@ Une version correspond à un tag `vX.Y.Z` sur `master`, créé par Release Pleas
    ses métadonnées installées), `uv.lock`, `web/package.json` et `web/package-lock.json`
    (`release-please-config.json`).
 3. La fusion de cette pull request crée le tag et une release GitHub en brouillon qui porte le
-   changelog, puis lance `publish.yml` sur le tag : lint et tests, vérification que le tag
-   correspond à la version, publication sur PyPI et des images Docker (`docker.yml`), puis
-   ajout des distributions à la release, qui n'est publiée qu'à ce moment. Un tag créé avec le jeton du workflow ne déclenche aucun workflow :
-   `release-please.yml` lance lui-même `publish.yml`, par `workflow_dispatch` sur le tag.
+   changelog, puis lance `publish.yml` sur le tag :
+    - lint et tests, et vérification que le tag correspond à la version ;
+    - publication sur PyPI et des images Docker (`docker.yml`) ;
+    - ajout des distributions à la release, qui n'est publiée qu'à ce moment.
+
+    Un tag créé avec le jeton du workflow ne déclenche aucun workflow : `release-please.yml` lance
+    lui-même `publish.yml`, par `workflow_dispatch` sur le tag.
 4. `publish.yml` lance ensuite le workflow `announce.yml` du site
    (`sec-review/security-review.net`), qui y écrit la version et ouvre la pull request qui le
-   publie. Il faut pour cela le secret `WEBSITE_TOKEN` : un jeton *fine-grained* limité à ce
-   dépôt, avec la seule permission **Actions** (écriture). Sans lui, le job donne seulement un
-   avertissement. Une préversion n'est pas annoncée.
+   publie. Une préversion n'est pas annoncée.
+
+L'annonce demande le secret `WEBSITE_TOKEN` : un jeton *fine-grained* limité à ce dépôt, avec la
+seule permission **Actions** (écriture). Sans lui, le job donne seulement un avertissement.
 
 ### Dépréciations
 
@@ -142,11 +178,15 @@ Une fonction dépréciée (prompt, argument d'outil, variable `SECREVIEW_*`, tag
 disponible jusqu'à la prochaine version majeure, avec un avertissement ou une description
 « deprecated ». Placez le marqueur `DEPRECATED(remove-in=<prochaine majeure>.0.0)` dans un
 commentaire à côté de chaque morceau de code à retirer, avec ce qu'il désigne.
+
 `scripts/check_deprecations.py` liste les marqueurs dont `pyproject.toml` a atteint la version,
-puis échoue : il tourne dans les tests (`tests/test_check_deprecations.py`, donc dans
-`publish.yml`) et dans le job `deprecations` de `release-please.yml`, sur la pull request de
-release. La pull request de release de cette version majeure échoue donc tant que ces fonctions
-ne sont pas retirées (avec leur documentation).
+puis échoue. Il tourne :
+
+- dans les tests (`tests/test_check_deprecations.py`, donc dans `publish.yml`) ;
+- dans le job `deprecations` de `release-please.yml`, sur la pull request de release.
+
+La pull request de release de cette version majeure échoue donc tant que ces fonctions ne sont pas
+retirées (avec leur documentation).
 
 Après une release, `release-please.yml` fusionne `master` dans `dev`, qui reçoit le commit de
 release (`CHANGELOG.md` et les versions) : récupérez `dev` (`git pull`) avant d'y retravailler.
@@ -160,31 +200,44 @@ Le tag publie deux distributions PyPI à la même version : `security-review` et
 `scripts/build_ci_client.py` à partir du paquet `ci_client/` (copié sous le nom `security_review_ci/`), avec le `requires-python` du serveur.
 Le job **ci-client** de `tests.yml` le construit et lance le wheel seul, sans le serveur.
 
-Le workflow `.github/workflows/docker.yml` construit l'image (`linux/amd64`, `linux/arm64`,
-avec le pilote PostgreSQL et le moteur OpenGrep, désactivé), et vérifie que les deux points d'entrée
-démarrent et qu'OpenGrep scanne. Sur chaque pull
-request (la protection de `dev` et `master` exige le check **image**), il construit seulement, et
-uniquement si la pull request modifie une entrée de l'image (`src/`, `web/`, `pyproject.toml`,
-`uv.lock`, `README.md`, `scripts/docker-entrypoint.sh`, `Dockerfile`, `.dockerignore` ou le
-workflow) ; sinon, et pour la pull request de Release Please, le check passe aussitôt. Un
-nouveau push sur une pull request annule sa construction précédente. Sur un tag de
-version, il pousse les images sur `ghcr.io/sec-review/security-review` et
-`docker.io/cyrius44/security-review` (voir [images publiées](../advanced/deployment/docker.md#images-publiees)).
-Une exécution manuelle (**Actions → Docker image → Run workflow**, `push` coché) publie une
-image de branche (`dev`).
+### Image Docker
+
+Le workflow `.github/workflows/docker.yml` construit l'image (`linux/amd64`, `linux/arm64`, avec le
+pilote PostgreSQL et le moteur OpenGrep, désactivé), et vérifie que les deux points d'entrée
+démarrent et qu'OpenGrep scanne.
+
+| Déclencheur | Ce qui se passe |
+|---|---|
+| Pull request | Construit seulement (la protection de `dev` et `master` exige le check **image**) |
+| Tag de version | Pousse les images (voir [images publiées](../advanced/deployment/docker.md#images-publiees)) |
+| Exécution manuelle avec `push` coché | Publie une image de branche (`dev`) |
+
+Sur une pull request, il ne construit que si une entrée de l'image change : `src/`, `web/`,
+`pyproject.toml`, `uv.lock`, `README.md`, `scripts/docker-entrypoint.sh`, `Dockerfile`,
+`.dockerignore` ou le workflow. Sinon, et pour la pull request de Release Please, le check passe
+aussitôt. Un nouveau push sur une pull request annule sa construction précédente.
+
+Les images vont sur `ghcr.io/sec-review/security-review` et
+`docker.io/cyrius44/security-review`. L'exécution manuelle est
+**Actions → Docker image → Run workflow**.
 
 Mise en place unique : un jeton d'accès Docker Hub (lecture et écriture) dans le secret du dépôt
 `DOCKERHUB_TOKEN` ; GHCR utilise le jeton du workflow. Après la première publication, rendez le
 paquet GHCR public (**Packages → security-review → Package settings**).
 
+### Actions épinglées
+
 Chaque action des workflows est épinglée sur le SHA complet d'un commit, avec sa version en
-commentaire (`uses: actions/checkout@<SHA de 40 caractères> # v7.0.1`) : un tag peut être
-déplacé, pas un commit. Dependabot (`.github/dependabot.yml`) met à jour le SHA et le
-commentaire ensemble. Épinglez de la même façon toute nouvelle action. Seule
-exception : les workflows partagés de `cyr-ius/.github` sont appelés par leur tag `v1`, déplacé à
-chaque correctif par le même mainteneur. Dependabot ne propose pas
-de version majeure de TypeScript (`@angular/build` n'accepte qu'une version mineure de TypeScript) ni
-de l'image PostgreSQL (son volume de données demande une migration) : faites-les à la main.
+commentaire (`uses: actions/checkout@<SHA de 40 caractères> # v7.0.1`) : un tag peut être déplacé,
+pas un commit. Dependabot (`.github/dependabot.yml`) met à jour le SHA et le commentaire ensemble.
+Épinglez de la même façon toute nouvelle action.
+
+Seule exception : les workflows partagés de `cyr-ius/.github` sont appelés par leur tag `v1`,
+déplacé à chaque correctif par le même mainteneur.
+
+Dependabot ne propose pas de version majeure de TypeScript (`@angular/build` n'accepte qu'une version
+mineure de TypeScript) ni de l'image PostgreSQL (son volume de données demande une migration) :
+faites-les à la main.
 
 ## Extensions pour IDE
 

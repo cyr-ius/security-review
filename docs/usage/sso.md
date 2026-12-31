@@ -48,32 +48,38 @@ keeps the same account.
 
 ## OIDC mappings
 
-At the bottom of the **OIDC sign-in** tab, each **OIDC mapping** of a value gives **roles**,
-per-project permissions on **All projects** and **projects** with their permissions to the OIDC
-users whose identity provider sends **exactly** this value (case included). They add up with
-the roles and projects given to the account in **Users**. At each login, the values of the claim
-named by a mapping are kept; the other values are ignored. A change of the mappings applies at
-once to the OIDC users, through the values of their last login.
+An **OIDC mapping** turns a group of your provider into rights. Add them at the bottom of the
+**OIDC sign-in** tab. A mapping gives **roles**, per-project permissions on **All projects** and
+**projects** with their permissions.
+
+- It applies when the provider sends **exactly** this value (case included).
+- It adds to the roles and projects given in **Users**.
+- Values without a mapping are ignored.
+- A change applies at once, using the values of each user's last login.
 
 Example: the provider sends `["payments-team", "staff"]`; a mapping gives `payments-team` the
 project `billing` with **Read the reports** and **Triage the findings**, and no mapping names
 `staff`. The user then reads and triages `billing`, and keeps the projects given to the account.
 
-A project a mapping names is created when the mapping is saved, so that nobody else creates it
-first with **Create projects**; the identity provider never creates one. Each
-value of the **Administration groups** gets a mapping to `admin`, with the reading, the writing and
-the triage of every project, at each login of a user who holds it while no mapping names it: a
-mapping changed afterwards is kept, a deleted one comes back. To withdraw `admin` from a group
-for good, remove its value from `SECREVIEW_OIDC_ADMIN_GROUPS`, or map it to another role.
+A project named by a mapping is created when the mapping is saved, so nobody else creates it
+first. The identity provider never creates one.
+
+Each value of the **Administration groups** gets a mapping to `admin` (with the reading, writing
+and triage of every project). To withdraw `admin` from a group for good, remove its value from
+`SECREVIEW_OIDC_ADMIN_GROUPS` or map it to another role: a deleted mapping comes back.
+[Details](../advanced/oidc.md#oidc-mappings).
 
 ## Project read access
 
-To let a developer read a project, give it to their OIDC account in **Users** or in the
-[members](projects.md#members) of the project (reading by default; add **Write the reports** so
-that their agent saves its reviews), map one of their groups, or approve the access request of
-their agent in **Projects** (reading and writing). Giving a project
-to an account needs it to exist first: the developer has logged in once (automatic creation), or
-an administrator has created it in **Users**.
+To let a developer read a project, do one of these:
+
+- give it to their OIDC account in **Users** or in the [members](projects.md#members) of the
+  project (reading by default; add **Write the reports** so their agent saves reviews);
+- map one of their groups;
+- approve their agent's access request in **Projects** (reading and writing).
+
+The account must exist first: the developer logged in once (automatic creation), or an
+administrator created it in **Users**.
 
 ## OIDC only
 

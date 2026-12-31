@@ -4,7 +4,7 @@ This page installs Security Review **all-in-one** on a single Linux server, with
 the **Controller server**, the **MCP server** and their **SQLite database** run on the same machine,
 as the same user. It suits a test, a small team or a server where containers are not allowed.
 
-For a team deployment, prefer [Docker Compose](../../getting-started/deploy.md#with-docker-compose)
+For a team deployment, prefer [Docker Compose](../../getting-started/deploy.md#with-docker)
 or [Kubernetes](kubernetes.md): PostgreSQL is included, and the services restart by themselves.
 
 ```text
@@ -92,11 +92,16 @@ security-review-controller token create --label alice   # mcp token, shown once
 
 Then, two ways to give a token to each developer and pipeline:
 
-- **Personal token** (with the enrollment, enabled by default): the developer connects their
-  host without a token, the agent sends them to the web interface at the first review, where
-  they create a personal MCP token; at the next review, the agent requests the project, which an
-  administrator approves (**Projects** page), giving them access to it. Set `SECREVIEW_PUBLIC_URL` on the Controller server (or the **General** page) so that the agent gives the link: see
-  [Getting a token](../../getting-started/host.md#getting-a-token).
+- **Personal token** (with the enrollment, enabled by default):
+    1. the developer connects their host without a token;
+    2. at the first review, the agent sends them to the web interface, where they create a
+       personal MCP token;
+    3. at the next review, the agent requests the project;
+    4. an administrator approves it (**Projects** page), which gives them access.
+
+    Set `SECREVIEW_PUBLIC_URL` on the Controller server (or the **General** page) so that the
+    agent gives the link: see [Getting a token](../../getting-started/host.md#getting-a-token).
+
 - **Created by the administrator**: `security-review-controller token create --label <name>`,
   for example for a pipeline, then handed to its owner.
 

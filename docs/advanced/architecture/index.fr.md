@@ -1,9 +1,12 @@
 # Architecture
 
-En mode partagé, le serveur se compose de **deux processus** indépendants qui partagent la même base de
-données. Ils peuvent tourner dans deux conteneurs, deux pods ou sur deux machines. Le client de pipeline
-`security-review-ci` n'est pas un troisième processus : il tourne dans le pipeline et appelle
-l'API REST du serveur Controller.
+Cette page montre les processus qui composent Security Review et la façon dont ils
+communiquent.
+
+En mode partagé, le serveur est fait de **deux processus indépendants** qui partagent la même
+base. Ils peuvent tourner dans deux conteneurs, deux pods ou sur deux machines. Le client de
+pipeline `security-review-ci` n'est pas un troisième processus : il tourne dans le pipeline et
+appelle l'API REST du serveur Controller.
 
 ```mermaid
 flowchart LR
@@ -24,15 +27,27 @@ flowchart LR
 |---|---|---|
 | Commande | `security-review-mcp serve --transport streamable-http` | `security-review-controller serve` |
 | Sert | `/mcp`, `/healthz` | API REST `/api/v1`, interface `/ui`, `/healthz` |
-| Identifiants acceptés | jetons `mcp` (personnels ou non) et `admin` | sessions web (utilisateurs), jetons `admin` et `api` ; jetons `ci` (personnels ou non) sur les seules routes de pipeline `/api/v1/ci/` (gate, SARIF, tendance, scans) ; jetons `metrics` sur `/metrics` seulement |
-| Routes sans jeton | serveur d'enrôlement sur `/mcp` (sans outil), `/healthz` | fichiers de `/ui`, connexion (`/api/v1/auth/`), `/healthz`, et la documentation de l'API quand `SECREVIEW_SWAGGER_ENABLED=true` |
+| Identifiants acceptés | jetons `mcp` (personnels ou non) et `admin` | sessions web, et des jetons selon la route (ci-dessous) |
+| Routes sans jeton | serveur d'enrôlement sur `/mcp` (sans outil), `/healthz` | fichiers de `/ui`, connexion (`/api/v1/auth/`), `/healthz`, documentation de l'API si activée |
 | Schéma de la base | vérifie seulement | migre |
 | Exposition conseillée | aux agents, avec TLS | aux personnes et aux pipelines, avec TLS |
 
-Les deux processus ne s'appellent jamais : tout passe par la base. Un jeton créé ou révoqué sur
-le serveur Controller s'applique à la requête suivante du serveur MCP. Une règle modifiée est rechargée
-en quelques secondes. Un projet demandé par un agent (`request_project`) attend sa validation
-dans la page **Projets** du serveur Controller.
+Jetons acceptés par le serveur Controller :
+
+- les jetons `admin` et `api` ;
+- les jetons `ci` (personnels ou non), sur les seules routes de pipeline `/api/v1/ci/` (gate,
+  SARIF, tendance, scans) ;
+- les jetons `metrics`, sur `/metrics` seulement.
+
+La documentation de l'API n'est servie qu'avec `SECREVIEW_SWAGGER_ENABLED=true`.
+
+Les deux processus ne s'appellent jamais : tout passe par la base.
+
+- Un jeton créé ou révoqué sur le serveur Controller s'applique à la requête suivante du
+  serveur MCP.
+- Une règle modifiée est rechargée en quelques secondes.
+- Un projet demandé par un agent (`request_project`) attend sa validation dans la page
+  **Projets** du serveur Controller.
 
 Aucun des deux processus n'expose de **route d'écriture sans authentification**, hormis la
 connexion du serveur Controller : un client sans jeton ne fait que lire, sur le serveur MCP, comment

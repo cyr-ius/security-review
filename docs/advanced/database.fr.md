@@ -49,15 +49,24 @@ security-review-controller db status    # {"current": "0032", "head": "0032", "u
 - Sur PostgreSQL, une migration prend un verrou consultatif (advisory lock) : des instances qui
   démarrent ensemble (plusieurs réplicas, un `db upgrade` lancé à la main) s'attendent, et la
   suivante trouve le schéma à jour.
-- La version 10 (révision `0039`) transforme les groupes d'utilisateurs web en rôles et projets
-  des utilisateurs et en correspondances OIDC, en gardant les droits de chaque compte : les rôles
-  gardent leurs droits sur tout le serveur Controller, leurs droits par projet passent aux projets
-  des utilisateurs, des correspondances et des jetons de rôle, et le rôle intégré `reader`
-  disparaît. Elle supprime les rôles `triager` et `mcp-user` (les jetons API de ces rôles sont
-  révoqués). Elle **ne peut pas être rétrogradée** : sauvegardez la base avant la mise à niveau.
-  La révision `0040` ajoute ensuite `reports.write` partout où `reports.read` est accordé
-  (comptes, leurs projets, correspondances OIDC), pour que les agents continuent d'enregistrer
-  leurs rapports : retirez-le des comptes qui ne doivent que lire.
+### Mise à niveau vers la version 10
+
+!!! warning "Pas de retour arrière"
+    La version 10 (révision `0039`) **ne peut pas être rétrogradée** : sauvegardez la base
+    avant la mise à niveau.
+
+La révision `0039` transforme les groupes d'utilisateurs web en rôles et projets des
+utilisateurs et en correspondances OIDC, en gardant les droits de chaque compte :
+
+- les rôles gardent leurs droits sur tout le serveur Controller ;
+- leurs droits par projet passent aux projets des utilisateurs, des correspondances et des
+  jetons de rôle ;
+- le rôle intégré `reader` disparaît ;
+- les rôles `triager` et `mcp-user` sont supprimés (les jetons API de ces rôles sont révoqués).
+
+La révision `0040` ajoute ensuite `reports.write` partout où `reports.read` est accordé
+(comptes, leurs projets, correspondances OIDC), pour que les agents continuent d'enregistrer
+leurs rapports. Retirez-le des comptes qui ne doivent que lire.
 
 ### Tâche de migration dédiée
 
@@ -76,12 +85,15 @@ lancé.
 ## Conservation des rapports sans findings
 
 Le serveur Controller supprime ces rapports dès qu'ils ont plus de
-`SECREVIEW_EMPTY_REPORT_RETENTION_DAYS` jours (`90` par défaut) : au démarrage, puis
-chaque jour. Le dernier rapport de chaque projet est toujours conservé, si bien qu'un projet ne
-disparaît jamais de la liste, et un rapport avec des findings n'est jamais supprimé, quel que
-soit leur statut. Le scan de dépendances qui donne les composants utilisés aujourd'hui par un projet
-est aussi conservé, pour les [projets impactés par une nouvelle vulnérabilité](../usage/vulnerabilities.md).
-`0` désactive la purge.
+`SECREVIEW_EMPTY_REPORT_RETENTION_DAYS` jours (`90` par défaut) : au démarrage, puis chaque
+jour. `0` désactive la purge.
+
+Certains rapports sont toujours conservés :
+
+- un rapport avec des findings, quel que soit leur statut ;
+- le dernier rapport de chaque projet, si bien qu'un projet ne disparaît jamais de la liste ;
+- le scan de dépendances qui donne les composants utilisés aujourd'hui par un projet, pour les
+  [projets impactés par une nouvelle vulnérabilité](../usage/vulnerabilities.md).
 
 La même purge peut être lancée à la demande, par exemple depuis une tâche planifiée quand le
 serveur Controller ne tourne pas :

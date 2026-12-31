@@ -13,7 +13,8 @@ schema and runs the background tasks. It never calls the MCP server: both share 
 | `/api/v1/auth/` | the login page: password and [OIDC](../oidc.md) login | none |
 | `/api/v1/` | the web interface, scripts, Swagger | web session, `admin` or `api` token |
 | `/api/v1/ci/` | [`security-review-ci`](ci.md): gate, SARIF, trend, code and dependency scans, reviews of the agents without MCP | `ci` token (personal or not) |
-| `/api/v1/ide/` | editors (LSP server of `security-review-ci`): `GET findings` (open findings of a project, by branch and file, paginated, with the address of each finding), `GET gate` (by branch), `GET branches` (branches of the reports and commit of their latest report, to find the base branch of the editor), `GET events` ([event stream](../ide.md#live-updates): the project changed, without any finding), `POST scan` (one file, never saved) | `ide` token ([OAuth login of the editors](../mcp-oauth.md#editors-ide-scope)) or web role (session, `api` or `admin` token); never `mcp` nor `ci` |
+| `/api/v1/ide/` | editors (LSP server of `security-review-ci`): [editor routes](#editor-routes) | `ide` token or web role; never `mcp` nor `ci` |
+
 | `/api/v1/scan/content` | the MCP server: `scan_code` [delegated to the Controller server](../../review/analysis/opengrep.md#fragment-scans-scan_code) (reads and stores nothing; `404` while the delegation is off) | `mcp` or `admin` token of the agent, relayed |
 | `/api/v1/scan/tickets` | the MCP server: single-use ticket of `scan_codebase` ([scan started by the agent](../../review/analysis/scan-codebase.md#scan-started-by-the-agent-scan_codebase)), then used by `security-review-ci` on `/api/v1/ci/scan/code` and `/scan/deps` | `mcp` or `admin` token of the agent, relayed |
 | `/engine/v1/enroll`, `/engine/v1/token` | the [scan engines](scan-engine.md#enrollment-and-access-tokens): enrollment, then OAuth access token (`client_credentials`); served only with `SECREVIEW_SCAN_ENGINE_TOKEN` | shared secret of the engines, then the client of each engine |
@@ -29,6 +30,20 @@ schema and runs the background tasks. It never calls the MCP server: both share 
 
 The roles of the tokens are described in [Roles](../../usage/tokens.md), their
 management in [Bearer tokens](../bearer-tokens.md).
+
+### Editor routes
+
+The routes under `/api/v1/ide/` accept an `ide` token
+([OAuth login of the editors](../mcp-oauth.md#editors-ide-scope)) or a web role (session, `api`
+or `admin` token).
+
+| Route | Content |
+|---|---|
+| `GET findings` | Open findings of a project, by branch and file, paginated, with the address of each finding |
+| `GET gate` | Gate by branch |
+| `GET branches` | Branches of the reports and commit of their latest report, to find the base branch of the editor |
+| `GET events` | [Event stream](../ide.md#live-updates): the project changed, without any finding |
+| `POST scan` | Scan of one file, never saved |
 
 ## Start-up
 
@@ -63,12 +78,19 @@ The MCP server runs none of them.
 
 ## Outgoing connections
 
-The Controller server is the only process that may connect outside, and every connection is **off by
-default**: the OSV download, the [OIDC](../oidc.md) provider, the search for a newer release and
-its security advisories (`SECREVIEW_UPDATE_CHECK_ENABLED`), the syslog server and the connectors
-(the Artifactory import included). They
-use HTTPS (syslog: UDP, TCP or TLS), through the outgoing proxy (`HTTPS_PROXY`, `NO_PROXY`,
-or the **Settings** page). See [Security and limits](../../reference/security.md).
+The Controller server is the only process that may connect outside, and every connection is
+**off by default**:
+
+- the OSV download;
+- the [OIDC](../oidc.md) provider;
+- the search for a newer release and its security advisories
+  (`SECREVIEW_UPDATE_CHECK_ENABLED`);
+- the syslog server;
+- the connectors (the Artifactory import included).
+
+They use HTTPS (syslog: UDP, TCP or TLS), through the outgoing proxy (`HTTPS_PROXY`,
+`NO_PROXY`, or the **General** page). See
+[Security and limits](../../reference/security.md).
 
 ## Exposure
 
@@ -78,18 +100,24 @@ interface, personal tokens) and to the pipeline runners. Behind a reverse proxy 
 - set `SECREVIEW_FORWARDED_ALLOW_IPS` to the address of the proxy, otherwise every client shares
   its address for the login throttling and the rate limit;
 - set `SECREVIEW_PUBLIC_URL` to the public root URL of the Controller server, without `/ui` (or
-  fill on the **General** page): the Controller server copies it to the database at start and the MCP server
-  reads it there, so that an agent without a valid token knows where to create one. While it is
-  unknown, a banner at the top of the web interface tells the administrators (permission
-  `settings.manage`) and links to the field.
+  fill it on the **General** page).
+
+The Controller server copies this URL to the database at start. The MCP server reads it there,
+so that an agent without a valid token knows where to create one. While it is unknown, a banner
+at the top of the web interface tells the administrators (permission `settings.manage`) and
+links to the field.
 
 ## Several replicas
 
-The Controller server can run several replicas on the same PostgreSQL database: the migrations wait
-for each other (advisory lock), the sessions are shared through `SECREVIEW_SECRET_KEY`, the login
-and rate limit counters are kept in the database, only one replica downloads the OSV
-advisories at a time, and a syslog batch is sent once. Set the same `SECREVIEW_SECRET_KEY` on
-every replica. To take the scans off the Controller server rather than adding replicas, use the
+The Controller server can run several replicas on the same PostgreSQL database:
+
+- the migrations wait for each other (advisory lock);
+- the sessions are shared through `SECREVIEW_SECRET_KEY`: set the same value on every replica;
+- the login and rate limit counters are kept in the database;
+- only one replica downloads the OSV advisories at a time;
+- a syslog batch is sent once.
+
+To take the scans off the Controller server rather than adding replicas, use the
 [scan engines](scan-engine.md).
 
 Behind a load balancer:
@@ -124,11 +152,14 @@ variables of the Controller server: [Configuration](../../reference/configuratio
 
 ## Managing the accounts
 
-The [user accounts](../../usage/user-accounts.md) are managed on the **Users** page, through the
-`/api/v1/users` REST API (`users.manage` permission) or with the
-[CLI](../../reference/cli.md#security-review-controller). A user name holds letters, digits and
-`. _ @ -`, 64 characters at most; the type of an account is its `auth_source` (`local` or
-`oidc`).
+The [user accounts](../../usage/user-accounts.md) are managed:
+
+- on the **Users** page;
+- through the `/api/v1/users` REST API (`users.manage` permission);
+- or with the [CLI](../../reference/cli.md#security-review-controller).
+
+A user name holds letters, digits and `. _ @ -`, 64 characters at most. The type of an account
+is its `auth_source` (`local` or `oidc`).
 
 ```bash
 security-review-controller user create alice --project shop=reports.read,findings.triage
@@ -144,9 +175,14 @@ security-review-controller role list       # roles and their permissions
 security-review-controller role mappings   # OIDC mappings
 ```
 
-Through the API, an OIDC account is created with `"auth_source": "oidc"`, without `password`;
-`role_ids`, `all_projects_permissions` and `projects` give its roles, its per-project permissions
-on every project and its projects with their permissions:
+### OIDC accounts
+
+Through the API, an OIDC account is created with `"auth_source": "oidc"`, without `password`.
+Three fields give its rights:
+
+- `role_ids`: its roles;
+- `all_projects_permissions`: its per-project permissions on every project;
+- `projects`: its projects, with their permissions.
 
 ```bash
 curl -X POST https://secreview.example.com/api/v1/users \
@@ -157,22 +193,34 @@ curl -X POST https://secreview.example.com/api/v1/users \
 An OIDC account is also created at its first login with `SECREVIEW_OIDC_AUTO_CREATE_USERS=true`
 ([OIDC accounts](../oidc.md#oidc-accounts)).
 
+### Passwords
+
 For a local account, without `--password-stdin` (or without a password in the interface), a
-random 24-character password is generated and shown **only once**. A chosen password follows
-the **password policy**: 12 to 256 characters, with at least a lowercase letter, an uppercase
-letter, a digit and a character that is neither a letter nor a digit. The policy applies to new
-passwords: a password set before keeps working until it is changed. An OIDC account never has a
-password: the user name and password login, the reset and **My account** refuse it.
+random 24-character password is generated and shown **only once**.
+
+A chosen password follows the **password policy**:
+
+- 12 to 256 characters;
+- at least a lowercase letter, an uppercase letter, a digit and a character that is neither a
+  letter nor a digit.
+
+The policy applies to new passwords: a password set before keeps working until it is changed.
+
+An OIDC account never has a password: the user name and password login, the reset and **My
+account** refuse it.
 
 !!! warning "Authentication required for the web UI"
-    The API of the interface refuses the requests with status `503` while no user and no token
-    exist; the login form stays displayed and says that authentication must be configured.
-    `security-review-controller serve` creates the [first administrator](#first-administrator)
-    at its first start, so this only happens before it; an account can also be created with
-    `security-review-controller user create`. This restriction concerns the web
-    UI; MCP authentication stays independent (a user account never opens `/mcp`). With the
-    [OIDC login](../oidc.md), the API asks for a login (`401`) even without any
-    user or token in the database.
+    While no user and no token exist, the API of the interface refuses the requests (`503`):
+    the login form says that authentication must be configured.
+
+This only happens before the first start of `security-review-controller serve`, which creates
+the [first administrator](#first-administrator). An account can also be created with
+`security-review-controller user create`.
+
+- This restriction concerns the web UI. MCP authentication stays independent: a user account
+  never opens `/mcp`.
+- With the [OIDC login](../oidc.md), the API asks for a login (`401`) even without any user or
+  token in the database.
 
 The variables of the interface are in the
 [Configuration](../../reference/configuration.md#web-interface-and-sessions).
@@ -180,9 +228,12 @@ The variables of the interface are in the
 ## First administrator
 
 At its first start, while no account exists, the Controller server creates the local account
-**`admin`** (`SECREVIEW_ADMIN_USERNAME`), with the `admin` role and the reading and the triage of every project,
-with a random password that nobody knows and that is never written to the logs. The only way to
-a password is the CLI, which sets a new one and prints it once:
+**`admin`** (`SECREVIEW_ADMIN_USERNAME`):
+
+- with the `admin` role, and the reading and the triage of every project;
+- with a random password that nobody knows and that is never written to the logs.
+
+The only way to a password is the CLI, which sets a new one and prints it once:
 
 ```bash
 security-review-controller user reset-password admin
@@ -211,10 +262,14 @@ security-review-controller user reset-password admin
 ```
 
 The command prints the account as JSON, with a generated password in the `password` field
-(`| jq -r .password` to keep only it). The old password is invalidated at once, the open sessions
-of the account end, and the new password must be changed at the next login. To choose it, give it
-on the first line of stdin (it then stays out of the shell history and of the process list, and
-the JSON has no `password` field):
+(`| jq -r .password` to keep only it). Then:
+
+- the old password is invalidated at once;
+- the open sessions of the account end;
+- the new password must be changed at the next login.
+
+To choose the password, give it on the first line of stdin. It then stays out of the shell
+history and of the process list, and the JSON has no `password` field:
 
 ```bash
 printf '%s\n' "$NEW_PASSWORD" | security-review-controller user reset-password admin --password-stdin
@@ -236,13 +291,10 @@ the same way): the `admin` account is only created at start-up while no account 
 
 ## Login and sessions
 
-When the Controller server no longer accepts the session while you browse (session expired, password
-changed in another tab, account deleted), a **Session expired** dialog opens: **Log in again**
-opens the login page and comes back to the same page afterwards.
-
 The login page offers the user name and password of a local account and, with the
-[OIDC login](../oidc.md), the button of the identity provider; it does not accept
-a token. `POST /api/v1/auth/login` checks the password of a local account and returns a signed
+[OIDC login](../oidc.md), the button of the identity provider. It does not accept a token.
+
+`POST /api/v1/auth/login` checks the password of a local account and returns a signed
 **session token**, valid `SECREVIEW_SESSION_HOURS` hours (8 by default), that the tab uses like
 a Bearer token:
 
@@ -252,32 +304,53 @@ curl -s -X POST https://secreview.example.com/api/v1/auth/login \
 # {"session": "eyJ…", "expires_in": 28800, "username": "alice"}
 ```
 
-Every session names an account (local or OIDC); at every request, the Controller server reads it again
-from the database:
+### When a session ends
 
-- a change of its **roles** or **projects**, of a role or of the OIDC mappings applies immediately to the open
-  sessions;
+Every session names an account (local or OIDC). At every request, the Controller server reads
+it again from the database:
+
+- a change of its **roles** or **projects**, of a role or of the OIDC mappings applies
+  immediately to the open sessions;
 - a **deletion** or a **new password** (changed by the user or reset by an administrator)
-  closes every session of the account; `PUT /api/v1/me/password` hands a new session to the tab
+  closes every session of the account. `PUT /api/v1/me/password` hands a new session to the tab
   that changed the password;
 - a **logout** (`POST /api/v1/me/logout`) also closes every session of the account, in every
   tab and browser: a stolen session token stops working when its user logs out.
 
-Sessions are signed with `SECREVIEW_SECRET_KEY` (at least 32 characters), shared by every
-replica of the Controller server. Without it, a random secret is drawn at every start (a warning is
-logged): sessions end when the Controller server restarts and are not shared between replicas. Set it
-in production (in Kubernetes, from a `Secret`: see [Kubernetes](../deployment/kubernetes.md#secrets)).
+When the session is no longer accepted while you browse (session expired, password changed in
+another tab, account deleted), a **Session expired** dialog opens. **Log in again** opens the
+login page and comes back to the same page afterwards.
 
-Login failures are limited: after **5 failures in 15 minutes** for a user name from the same
-address, or **20 failures** from an address all user names together, the login is refused
-(`429`, `Retry-After` header), even with the right password. An attempt counts before its password
-is checked, so that simultaneous attempts cannot exceed the limit. The counters are kept in the
-database: every worker and replica of the Controller server shares them. Every address is also limited
-on the whole REST API (by default 600 requests a minute, 30 on the login routes, see
-[`SECREVIEW_RATE_LIMIT_*`](../../reference/configuration.md#rate-limiting)). Behind a reverse proxy, the address seen is the proxy's, and the limit would then
-apply to every client of the proxy: list the proxy in
-[`SECREVIEW_FORWARDED_ALLOW_IPS`](../../reference/configuration.md#listening-tls-and-reverse-proxy) so that the address of the
-client is read from `X-Forwarded-For`. Every login and every failure is logged, without the password:
+### Session secret
+
+Sessions are signed with `SECREVIEW_SECRET_KEY` (at least 32 characters), shared by every
+replica of the Controller server. Set it in production (in Kubernetes, from a `Secret`: see
+[Kubernetes](../deployment/kubernetes.md#secrets)).
+
+Without it, a random secret is drawn at every start and a warning is logged: sessions end when
+the Controller server restarts and are not shared between replicas.
+
+### Login throttling
+
+| Failures in 15 minutes | Effect |
+|---|---|
+| **5 failures** for a user name from the same address | Login refused (`429`, `Retry-After` header) |
+| **20 failures** from an address, all user names together | Login refused (`429`, `Retry-After` header) |
+
+- A refused login stays refused even with the right password.
+- An attempt counts before its password is checked, so that simultaneous attempts cannot exceed
+  the limit.
+- The counters are kept in the database: every worker and replica shares them.
+- Every address is also limited on the whole REST API: by default 600 requests a minute, 30 on
+  the login routes (see
+  [`SECREVIEW_RATE_LIMIT_*`](../../reference/configuration.md#rate-limiting)).
+
+Behind a reverse proxy, the address seen is the proxy's, and the limit would then apply to
+every client of the proxy. List the proxy in
+[`SECREVIEW_FORWARDED_ALLOW_IPS`](../../reference/configuration.md#listening-tls-and-reverse-proxy)
+so that the address of the client is read from `X-Forwarded-For`.
+
+Every login and every failure is logged, without the password:
 
 ```
 INFO security_review.web: Web login of alice (role triager) from 10.0.0.12
@@ -286,26 +359,71 @@ WARNING security_review.web: Failed web login of alice from 10.0.0.12
 
 ## Settings stored in the database
 
-The **General** (Controller server address, outgoing proxy), **Activity** (delegation of the code scans, settings of the agents) and **OSV database** (downloaded ecosystems) pages and the **OIDC sign-in** tab of the **Users** page of the
-[web interface](../../usage/index.md) store settings in the database, shared by the MCP
-server and the Controller server (`settings.manage` permission; the former `/ui/settings` and
-`/ui/settings/proxy` addresses open **General**, `/ui/settings/language` opens **Activity**). **An environment variable that is set
-(environment or `.env` file, not empty) always takes precedence**: its field is then locked and
-shows the variable, and a value stored before the variable was set is marked as ignored, with a
-**Delete** button. A change applies without restart: the MCP server reads the Controller server
-address within a minute (the change is recorded in the audit log, `controller_url.changed`),
-and the proxy and the ecosystems apply to the next OSV download, the proxy also to the next OIDC login. **Use the current
-address** fills in the address of this Controller server.
+Some settings are stored in the database, shared by the MCP server and the Controller server
+(`settings.manage` permission). They are set in the
+[web interface](../../usage/index.md):
+
+| Page | Settings |
+|---|---|
+| **General** | Controller server address, outgoing proxy |
+| **Activity** | Delegation of the code scans, settings of the agents |
+| **OSV database** | Downloaded ecosystems |
+| **Users**, **OIDC sign-in** tab | OIDC configuration |
+
+The former `/ui/settings` and `/ui/settings/proxy` addresses open **General**,
+`/ui/settings/language` opens **Activity**.
+
+**An environment variable that is set (environment or `.env` file, not empty) always takes
+precedence.** Its field is then locked and shows the variable. A value stored before the
+variable was set is marked as ignored, with a **Delete** button.
+
+A change applies without restart:
+
+- the MCP server reads the Controller server address within a minute (the change is recorded in
+  the audit log, `controller_url.changed`);
+- the proxy and the ecosystems apply to the next OSV download;
+- the proxy also applies to the next OIDC login.
+
+**Use the current address** fills in the address of this Controller server.
+
+### Settings routes
 
 | Route | Effect |
 |---|---|
 | `GET /api/v1/settings` | For each setting: the stored `value`, the variable `env`, `env_set` (the variable is set and takes precedence) and the effective value |
 | `PUT /api/v1/settings/controller-url` | `value` (`null` deletes it) |
 | `PUT /api/v1/settings/mcp-scan-delegation` | `enabled`: delegate `scan_code` of the MCP server to the Controller server address (`422` while the address is unknown or while `SECREVIEW_SCANCODE_DELEGATED` is set; audited, `mcp_scan_delegation.changed`) |
-| `PUT /api/v1/settings/agent-scans` | `ci_client_enabled` (boolean) and `scan_code_max_lines` (`0` to `100000`), each optional, `null` deletes the stored value: [scans run by the agents](../../usage/activity.md#settings-of-the-agents) (`422` when the variable of a given field is set; audited, `agent_scans.changed`) |
-| `PUT /api/v1/settings/proxy` | `url` and `no_proxy`: `null` deletes the stored value, `"url": ""` forces the direct connection, a missing field is unchanged. Passwords are never shown again (`***`): sending `***` back keeps the stored one |
-| `PUT /api/v1/settings/osv-download` | `enabled` (boolean) and `update_interval_hours` (`1` to `8760`), each optional: turns on or off the OSV download and sets its interval, applied within 15 minutes (`422` when the variable of a given field is set or the download settings are invalid; audited, `osv_download.changed`) |
-| `PUT /api/v1/settings/osv-ecosystems` | `ecosystems`: list of the ecosystems to download, among `supported` of `GET /api/v1/settings` (`422` for an empty list or an unknown ecosystem); `null` deletes it (`SECREVIEW_OSV_ECOSYSTEMS` or its default applies again) |
+| `PUT /api/v1/settings/agent-scans` | `ci_client_enabled` and `scan_code_max_lines`: [scans run by the agents](../../usage/activity.md#settings-of-the-agents) (details below) |
+
+| `PUT /api/v1/settings/proxy` | `url` and `no_proxy` of the outgoing proxy (details below) |
+
+| `PUT /api/v1/settings/osv-download` | `enabled` and `update_interval_hours` of the OSV download (details below) |
+
+| `PUT /api/v1/settings/osv-ecosystems` | `ecosystems` to download, among `supported` of `GET /api/v1/settings`; `null` deletes the stored list |
+
+**`agent-scans`**
+
+- `ci_client_enabled` (boolean) and `scan_code_max_lines` (`0` to `100000`), each optional;
+  `null` deletes the stored value.
+- `422` when the variable of a given field is set. Audited, `agent_scans.changed`.
+
+**`proxy`**
+
+- `null` deletes the stored value, `"url": ""` forces the direct connection, a missing field is
+  unchanged.
+- Passwords are never shown again (`***`): sending `***` back keeps the stored one.
+
+**`osv-ecosystems`**
+
+- `422` for an empty list or an unknown ecosystem.
+- Once deleted, `SECREVIEW_OSV_ECOSYSTEMS` or its default applies again.
+
+**`osv-download`**
+
+- `enabled` (boolean) and `update_interval_hours` (`1` to `8760`), each optional. It turns the
+  OSV download on or off and sets its interval, applied within 15 minutes.
+- `422` when the variable of a given field is set or the download settings are invalid.
+  Audited, `osv_download.changed`.
 
 A value whose variable is set is refused with `422`. The OIDC settings have their own routes
 ([OIDC configuration](../oidc.md#configuring-oidc-in-the-interface)). The theme chosen by a
@@ -314,37 +432,56 @@ browser they use.
 
 ## Security of the web interface
 
-- The static files of `/ui/` are public (they hold no data); the `/api/v1/` API requires a
-  session or an `admin` or `api` token (the pipeline routes `/api/v1/ci/` take `ci` tokens and the editor routes `/api/v1/ide/` `ide` tokens, see
-  [What it serves](#what-it-serves)). Only the login routes (`/api/v1/auth/…`)
-  are public, and the download of the pipeline client (`/api/ci-client/`) unless disabled.
-- Account passwords are never stored: only a salted **scrypt** digest (N=2¹⁴, r=8, p=5) is
-  stored and no API answer returns it. The check takes the same time whether the user name
-  exists or not, and the failure answer is identical. The Swagger documentation (`/api/docs`)
-  and its schema (`/api/openapi.json`) are **disabled by default**
-  (`SECREVIEW_SWAGGER_ENABLED=true` serves them); once enabled, they are public and give access
-  to no data. Their files come with the web interface build: nothing is loaded from the
-  Internet, and Swagger never sends the schema to the online validator. In Swagger, the
-  padlock of a route says that it requires a token: it stays **open** while you have not entered
-  a token with **Authorize**, and does not mean that the route can be reached without a token.
-  Enter an [API token](../../usage/tokens.md#api-tokens) there.
-- The Controller server exposes no write route without a token. A project is requested by an agent
-  with a token, through the `request_project` tool of the **MCP server**
-  ([enrollment](mcp-server.md#enrollment-personal-token-and-project-requests)); the Controller server
-  lists and handles the requests (`GET /api/v1/projects/pending`,
+### Access
+
+- The static files of `/ui/` are public (they hold no data).
+- The `/api/v1/` API requires a session or an `admin` or `api` token. The pipeline routes
+  `/api/v1/ci/` take `ci` tokens and the editor routes `/api/v1/ide/` `ide` tokens (see
+  [What it serves](#what-it-serves)).
+- Only the login routes (`/api/v1/auth/…`) are public, and the download of the pipeline client
+  (`/api/ci-client/`) unless disabled.
+- The Controller server exposes no write route without a token.
+- A project is requested by an agent with a token, through the `request_project` tool of the
+  **MCP server**
+  ([enrollment](mcp-server.md#enrollment-personal-token-and-project-requests)). The Controller
+  server lists and handles the requests (`GET /api/v1/projects/pending`,
   `POST /api/v1/projects/pending/{id}/approve`, `DELETE /api/v1/projects/pending/{id}`,
   `projects.create` permission).
-- The token is sent in the `Authorization` header: no cookie, hence no CSRF. Only the
-  [OIDC login](../oidc.md) sets a cookie, `HttpOnly`, `SameSite=Lax`, `Secure`
-  over HTTPS, limited to the return URL and valid 10 minutes: it binds the return from the
-  provider to the browser that started the login (protection against *login CSRF*). The session
-  token is handed in the URL fragment (`#session=...`), never sent to a server, and the
-  interface clears it at once from the address bar and the history.
+
+### Passwords
+
+- Account passwords are never stored: only a salted **scrypt** digest (N=2¹⁴, r=8, p=5) is
+  stored, and no API answer returns it.
+- The check takes the same time whether the user name exists or not, and the failure answer is
+  identical.
+
+### Tokens and cookies
+
+- The token is sent in the `Authorization` header: no cookie, hence no CSRF.
+- Only the [OIDC login](../oidc.md) sets a cookie: `HttpOnly`, `SameSite=Lax`, `Secure` over
+  HTTPS, limited to the return URL and valid 10 minutes. It binds the return from the provider
+  to the browser that started the login (protection against *login CSRF*).
+- The session token is handed in the URL fragment (`#session=...`), never sent to a server, and
+  the interface clears it at once from the address bar and the history.
 - It is kept in the `sessionStorage` of the tab and disappears when the tab closes.
+
+### Headers and HTTPS
+
 - Pages are served with a strict CSP (`script-src 'self'`, no external resource),
   `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff` and `Referrer-Policy: no-referrer`.
-- Serve the interface over HTTPS ([built-in TLS or reverse proxy](../tls.md))
-  as soon as it no longer listens on localhost: the token travels with every request.
+- Serve the interface over HTTPS ([built-in TLS or reverse proxy](../tls.md)) as soon as it no
+  longer listens on localhost: the token travels with every request.
+
+### Swagger
+
+- The Swagger documentation (`/api/docs`) and its schema (`/api/openapi.json`) are **disabled
+  by default** (`SECREVIEW_SWAGGER_ENABLED=true` serves them).
+- Once enabled, they are public and give access to no data.
+- Their files come with the web interface build: nothing is loaded from the Internet, and
+  Swagger never sends the schema to the online validator.
+- The padlock of a route says that it requires a token. It stays **open** while you have not
+  entered a token with **Authorize**: it does not mean that the route can be reached without a
+  token. Enter an [API token](../../usage/tokens.md#api-tokens) there.
 
 The published package and the Docker image contain the application already built. If you
 install from source without building it, the Controller server only serves the REST API and a warning

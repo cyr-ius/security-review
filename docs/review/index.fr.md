@@ -1,8 +1,7 @@
 # Fonctionnement d'une revue
 
 Cette page explique comment l'agent effectue sa revue de sécurité sur le code. Elle explique à
-quel moment chaque contrôle intervient. Elle précise comment guider l'agent avec un fichier
-`AGENTS.md`.
+quel moment chaque contrôle intervient.
 
 ## Les trois briques
 
@@ -108,7 +107,8 @@ Le choix dépend du **prompt** lancé, puis du jugement de l'agent.
 - La checklist d'un **framework** est ajoutée quand vous le nommez (`python, django`) ou quand le
   code donné au prompt l'importe ; sinon l'agent la récupère.
 - **Sans prompt**, rien n'est inclus d'avance. L'agent doit appeler `list_checklists` puis
-  `get_review_checklist` lui-même. Votre `AGENTS.md` doit le lui demander (voir plus bas).
+  `get_review_checklist` lui-même. Les instructions du serveur
+  MCP le lui demandent.
 
 À l'enregistrement, le serveur compare la couverture déclarée aux checklists actives. Un item
 oublié est marqué `not_covered`. Une personne voit ainsi si la revue a sauté des points.
@@ -128,20 +128,21 @@ Les prompts sont à la disposition du développeur via l'agent disponible dans s
 | Prompt | Ce qu'il fait |
 |---|---|
 | `development-standards` | Donne à l'agent les normes de développement de sa pile, avant d'écrire le code |
-| `security-review` | Revue générale du code (Python, Java, Go, C#, Rust, PHP, Ruby, Kotlin, TypeScript/Node.js, Angular), d'une API REST (OWASP API Top 10) ou d'une configuration (Dockerfile, CI/CD, YAML...) |
+| `security-review` | Revue de code, d'une API REST (OWASP API Top 10) ou d'une configuration (Dockerfile, CI/CD, YAML...) |
 | `dependency-review` | Revue des manifestes et lockfiles (chaîne d'approvisionnement) |
 | `codebase-review` | Revue de tout le dépôt, pas seulement d'un diff ([demandée à l'agent](../usage/projects.md#revue-complete-du-code) une fois ou périodiquement) |
 | `triage-report` | Requalifie les findings d'un rapport enregistré |
+
+`security-review` couvre Python, Java, Go, C#, Rust, PHP, Ruby, Kotlin, TypeScript/Node.js et Angular.
 
 Pour une revue importante, préférez le prompt.
 
 ## Le fichier `AGENTS.md`
 
-!!! danger "Remplissez le fichier `AGENTS.md`"
-    C'est la seule façon pour que l'agent fasse les revues de sécurité **automatiquement**, sans
-    que le développeur ait à lancer un prompt avant chaque commit.
+Le serveur MCP demande déjà à l'agent de faire les revues **automatiquement**, sans que le
+développeur ait à lancer un prompt. Un fichier `AGENTS.md` dans le dépôt renforce cette consigne.
 
-Son contenu et un exemple complet : [Le fichier AGENTS.md](../getting-started/agents-md.md).
+Un exemple court à copier : [Le fichier AGENTS.md](../getting-started/agents-md.md).
 
 ## Quel contrôle, à quel moment
 

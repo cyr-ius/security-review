@@ -48,41 +48,76 @@ curl -X POST https://secreview.example.com/api/v1/policies \
 }'
 ```
 
-A policy returned by the API also holds `projects`, the projects it judges (those given it and,
-for the default policy, those given none), and `unblocked`, the critical or high findings it lets stay
-open without failing its gate (see [Policy of a project](../review/policies.md#policy-of-a-project)),
-for example `[{"dimension": "dependencies", "severity": "high"}]`; `[]` when it lets none
-through, as the policy above, whose findings to fix are `high`. The database holds one default policy at most: a concurrent change
-that would make a second one is refused (`422`), and can be sent again.
+A policy returned by the API also holds:
+
+- `projects`: the projects it judges (those given it and, for the default policy, those given none);
+- `unblocked`: the critical or high findings it lets stay open without failing its gate (see
+  [Policy of a project](../review/policies.md#policy-of-a-project)), for example
+  `[{"dimension": "dependencies", "severity": "high"}]`.
+
+`unblocked` is `[]` when the policy lets none through, as the policy above, whose findings to fix
+are `high`.
+
+The database holds one default policy at most. A concurrent change that would make a second one is
+refused (`422`), and can be sent again.
 
 ## Policy of a project
 
 | Call | Does |
 |---|---|
-| `GET /api/v1/projects/{project}/policy` | Reads the policy of a project (any reader of the project): `{"project", "assigned", "policy", "override"}`; `assigned` is false when the project follows the default policy, `override` holds the rules overridden for the project (`null`: those of the policy) |
+| `GET /api/v1/projects/{project}/policy` | Reads the policy of a project (any reader of the project) ([fields](#fields-of-the-project-policy)) |
 | `PUT /api/v1/projects/{project}/policy` | Assigns a policy: body `{"policy_id": 3}`, or `{"policy_id": null}` for the default policy; a change drops the override of the project |
 | `PUT /api/v1/projects/{project}/policy/override` | Overrides the rules of the policy for this project alone: body `{"rules": {...}}` (same rules as a policy); `422` when no policy applies to the project |
 | `DELETE /api/v1/projects/{project}/policy/override` | Goes back to the rules of the policy |
 | `GET /api/v1/projects/{project}/gate` | Gate of a project, for any reader of the project: the answer of the [pipeline gate](../review/gate.md#answer-of-the-gate) without `fail_on` (`passed`, `policy`, `violations`...) |
 | `GET /api/v1/projects/{project}/gate/findings` | Findings that block that gate, the worst first (`limit`, capped by `SECREVIEW_MAX_LIST_LIMIT`; `total` counts all of them) |
 
-The override and its removal need `policies.manage` and a web session, like the assignment. The
-gate then answers `"policy": {"id", "name", "overridden": true}`. An override is ignored while no
-policy applies to the project (no default policy and none assigned). An override is also dropped
-when the policy it was written for stops judging the project: that policy is deleted, or, for a
-project that follows the default policy, another policy becomes the default one (the audit event
-of the policy lists these projects in `overrides_dropped`).
+### Fields of the project policy
 
-`GET /api/v1/projects` gives each project `gate_passed`, `gate_blocking_findings`,
-`gate_policy` (name of the policy, `null` without one) and `gate_fail_on` (severity threshold of the
-gate: the findings to fix of its policy, `null` when they are empty; without a policy, those of
-the projects without a policy, else `high`), without the violations.
+`GET …/policy` answers `{"project", "assigned", "policy", "override"}`:
+
+- `assigned` is false when the project follows the default policy;
+- `override` holds the rules overridden for the project (`null`: those of the policy).
+
+### Override rules
+
+- The override and its removal need `policies.manage` and a web session, like the assignment.
+- The gate then answers `"policy": {"id", "name", "overridden": true}`.
+- An override is ignored while no policy applies to the project (no default policy and none
+  assigned).
+
+An override is also dropped when the policy it was written for stops judging the project:
+
+- that policy is deleted;
+- or, for a project that follows the default policy, another policy becomes the default one.
+
+The audit event of the policy lists these projects in `overrides_dropped`.
+
+### Gate state in the project list
+
+`GET /api/v1/projects` gives each project these fields, without the violations:
+
+| Field | Content |
+|---|---|
+| `gate_passed` | Verdict of the gate |
+| `gate_blocking_findings` | Findings that block it |
+| `gate_policy` | Name of the policy, `null` without one |
+| `gate_fail_on` | Severity threshold of the gate |
+
+`gate_fail_on` is the findings to fix of the policy, `null` when they are empty. Without a policy,
+it is that of the projects without a policy, else `high`.
 
 ## Audit and database
 
-`policy.created`, `policy.updated` (with the rules before and after), `policy.deleted`,
-`project.policy_changed` and `project.policy_overridden` (with the rules before and after) are
-recorded in the [audit log](audit-log.md). The policies are stored in the table `securitypolicy`
-and the column `project.policy_id`, created by the Alembic revision `0060`, and the overrides in
-the column `project.policy_rules`, created by the revision `0061`; the revision `0062` adds the unique index
-`ix_securitypolicy_default`, which keeps a single default policy ([database](database.md)).
+These events are recorded in the [audit log](audit-log.md):
+
+- `policy.created`, `policy.updated` (with the rules before and after), `policy.deleted`;
+- `project.policy_changed`, `project.policy_overridden` (with the rules before and after).
+
+In the [database](database.md):
+
+| Object | Content | Alembic revision |
+|---|---|---|
+| Table `securitypolicy`, column `project.policy_id` | Policies | `0060` |
+| Column `project.policy_rules` | Overrides | `0061` |
+| Unique index `ix_securitypolicy_default` | A single default policy | `0062` |

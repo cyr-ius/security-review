@@ -59,7 +59,9 @@ An application that is refused stays in the list with its reason; the others are
 ### Requests of the members
 
 A member who may save reports clicks **Request an application** on the page of its project and gives
-the path of the application. Nothing tells whether it exists: a member does not explore the
+the path of the application.
+
+Nothing tells whether it exists: a member does not explore the
 repositories. The administrators see a badge next to **Connectors** in the menu, then approve or
 reject the request in the **Projects** tab. An application without any version is refused.
 

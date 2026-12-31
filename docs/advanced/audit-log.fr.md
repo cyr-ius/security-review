@@ -21,47 +21,73 @@ lui-même : un événement existe exactement quand le changement a été validé
 | `token.rotated` | Le secret d'un jeton est remplacé (`token rotate`, bouton **Renouveler**), avec le délai de grâce |
 | `token.revoked` | Un jeton est révoqué |
 | `token.projects_changed` | Un administrateur change les projets d'un jeton (bouton **Projets** de la page **Jetons**), avec les projets précédents (`null` : tous les projets) |
-| `enrollment.requested` | L'agent d'un utilisateur demande un projet avec `request_project` ([enrôlement](architecture/mcp-server.md#enrolement-jeton-personnel-et-demande-de-projet)), avec le jeton pour acteur, l'utilisateur demandeur, son adresse, si une nouvelle demande a été déposée (`requested`) et si le projet existait déjà (`existing` : une demande d'accès) |
-| `enrollment.approved` | Un utilisateur portant `projects.create` valide un projet en attente (`granted_to` : le demandeur, dans le détail) ; le projet est ajouté au demandeur avec `reports.read` et `reports.write` (`user.projects_changed`) |
+| `enrollment.requested` | L'agent d'un utilisateur demande un projet avec `request_project` ([détails](#details-de-certains-evenements)) |
+| `enrollment.approved` | Un utilisateur portant `projects.create` valide un projet en attente ([détails](#details-de-certains-evenements)) |
 | `enrollment.rejected` | Un utilisateur refuse un projet en attente, ou il expire (acteur `enrollment`, `reason` : `expired`) |
 | `role.created`, `role.updated`, `role.deleted` | Un administrateur crée, modifie (avec les permissions précédentes) ou supprime un [rôle](../usage/access-control.md#roles) |
 | `group.*`, `user.groups_changed` | Changements des groupes d'utilisateurs web, supprimés en version 10 : gardés dans l'historique |
-| `oidc.mappings_changed` | Un administrateur remplace les [correspondances OIDC](../usage/sso.md#correspondances-oidc) (claims ajoutés et retirés), une connexion associe une valeur de `SECREVIEW_OIDC_ADMIN_GROUPS` (acteur `oidc`), ou la suppression d'un projet les modifie |
-| `access.denied` | Un appelant qui n'est pas administrateur a tenté de donner ou retirer une [permission protégée](../usage/access-control.md#permissions-protegees) (`users.manage`, `settings.manage`), de modifier les réglages OIDC ou le compte d'un détenteur de l'une d'elles : refusé (`403`), la tentative dans le détail |
-| `project.created` | Un utilisateur avec `projects.create` [crée un projet](../usage/projects.md#creation-dun-projet), ou son agent avec `request_project` (acteur : le jeton) (l'identifiant de l'utilisateur et ses permissions `reports.read` et `reports.write` dans le détail) |
+| `oidc.mappings_changed` | Les [correspondances OIDC](../usage/sso.md#correspondances-oidc) changent ([détails](#details-de-certains-evenements)) |
+| `access.denied` | Un non-administrateur a été refusé (`403`) sur une [permission protégée](../usage/access-control.md#permissions-protegees) ([détails](#details-de-certains-evenements)) |
+| `project.created` | Un utilisateur avec `projects.create`, ou son agent, [crée un projet](../usage/projects.md#creation-dun-projet) ([détails](#details-de-certains-evenements)) |
 | `project.joined` | Un utilisateur avec `projects.autojoin` rejoint un projet existant par `request_project` (acteur : le jeton) (l'identifiant de l'utilisateur et ses permissions `reports.read` et `reports.write` dans le détail) |
 | `project.codebase_review_changed` | Un utilisateur avec `findings.triage` sur le projet [demande une revue complète du code à l'agent](../usage/projects.md#revue-complete-du-code), ou change son intervalle (`requested` et `interval_days` dans le détail) |
-| `project.default_branch_changed` | La [branche par défaut](../usage/projects.md#branche-par-defaut) d'un projet change : signalée par l'agent d'un utilisateur avec `request_project` (acteur : le jeton), ou fixée ou libérée par un utilisateur avec `findings.triage` sur le projet (`branch`, `previous` et `pinned` dans le détail) |
-| `project.profile_changed` | La [carte d'identité](../usage/projects.md#carte-didentite) d'un projet change : signalée par un agent avec `save_security_report` (`source` : `agent`), ou confirmée par un utilisateur avec `findings.triage` sur le projet (`person`) ; `fields` nomme les champs modifiés, sans leurs valeurs |
-| `project.artifacts_changed` | Un administrateur associe une application d'[Artifactory](../usage/connectors/artifactory.md) à un projet (`application`) ou la dissocie (`deleted`), ou un membre importe ses versions en production (`imported` : leurs chemins). Aussi les demandes des membres (`requested`, `rejected`) et la façon de reconnaître la version en production (`production_rule`) |
+| `project.default_branch_changed` | La [branche par défaut](../usage/projects.md#branche-par-defaut) d'un projet change ([détails](#details-de-certains-evenements)) |
+| `project.profile_changed` | La [carte d'identité](../usage/projects.md#carte-didentite) d'un projet change ([détails](#details-de-certains-evenements)) |
+| `project.artifacts_changed` | Les applications [Artifactory](../usage/connectors/artifactory.md) d'un projet changent ([détails](#details-de-certains-evenements)) |
 | `project.autojoin_changed` | Un utilisateur avec `users.manage` [bloque ou autorise de nouveau l'adhésion automatique](../usage/projects.md#blocage-de-ladhesion-automatique) à un projet (`blocked` dans le détail) |
-| `project.renamed` | Un utilisateur avec `projects.delete` [renomme un projet](../usage/projects.md#renommage-dun-projet) (ancien nom, nombre de rapports, de findings et de jetons, correspondances OIDC modifiées dans le détail) ; les événements de l'ancien nom le gardent |
+| `project.renamed` | Un utilisateur avec `projects.delete` [renomme un projet](../usage/projects.md#renommage-dun-projet) ([détails](#details-de-certains-evenements)) |
 | `project.deleted` | Un utilisateur avec `projects.delete` [supprime un projet](../usage/projects.md#suppression-dun-projet) (nombre de rapports, de findings, de membres et de jetons, correspondances OIDC modifiées dans le détail) |
 | `policy.created`, `policy.updated`, `policy.deleted` | Un utilisateur avec `policies.manage` crée, modifie (les règles avant et après dans le détail) ou supprime une [politique de sécurité](../review/policies.md) |
 | `project.policy_changed` | Un utilisateur avec `policies.manage` affecte une politique de sécurité à un projet, ou revient à la politique par défaut ([politique d'un projet](../usage/projects.md#politique-de-securite)) |
-| `project.policy_overridden` | Un utilisateur avec `policies.manage` surcharge les règles de la politique d'un projet pour ce projet seul, ou revient aux règles de la politique, avec les règles avant et après ([politique d'un projet](../usage/projects.md#politique-de-securite)) |
-| `user.roles_changed` | Un administrateur remplace les rôles d'un compte (identifiants de rôle ajoutés et retirés) ; une connexion garde les claims OIDC du dernier détenteur de `users.manage` (acteur `oidc`). Les événements des versions précédentes (`roles` : `rôle` ou `rôle:projet,projet`, anciens rôles directs) restent dans l'historique |
-| `user.projects_changed` | Un administrateur remplace les projets d'un compte (ou ses droits sur tous les projets), ou les [membres](../usage/projects.md#membres) d'un projet, ou une demande de projet ajoute un projet avec sa lecture et son écriture (`projet=droits` de chaque projet, projets retirés) |
+| `project.policy_overridden` | Un utilisateur avec `policies.manage` surcharge les règles de politique d'un seul [projet](../usage/projects.md#politique-de-securite), ou y revient ([détails](#details-de-certains-evenements)) |
+| `user.roles_changed` | Les rôles d'un compte sont remplacés ([détails](#details-de-certains-evenements)) |
+| `user.projects_changed` | Les projets d'un compte, ou les [membres](../usage/projects.md#membres) d'un projet, changent ([détails](#details-de-certains-evenements)) |
 | `user.login` | Un utilisateur web se connecte (méthode `password` ou `oidc`, adresse) |
 | `user.login_failed` | Une connexion échoue : mot de passe incorrect, connexion OIDC refusée (méthode, adresse, et l'identifiant seulement s'il est valide) |
 | `user.logout` | Un utilisateur web se déconnecte avec **Déconnexion** (adresse) |
 | `audit_syslog.changed` | Le [serveur syslog](#envoi-vers-syslog) est modifié sur la page **Journal d'audit** (adresse et *facility* définies, `null` : valeur enregistrée supprimée) |
 | `fix_severity.changed` | Les findings à corriger des projets sans politique de sécurité sont modifiés dans la page **Politiques de sécurité** ([findings à corriger](../review/policies.md#findings-a-corriger)) ; `null` : valeur enregistrée supprimée |
-| `controller_url.changed` | L'URL publique du serveur Controller, dont l'interface web est donnée aux agents sans jeton, est modifiée dans la page **Général**, ou recopiée depuis `SECREVIEW_PUBLIC_URL` par le serveur Controller au démarrage (acteur `environment`) ; `null` : valeur enregistrée supprimée |
+| `controller_url.changed` | L'URL publique du serveur Controller change ([détails](#details-de-certains-evenements)) |
 | `scan_engine_fallback.changed` | Le repli des [moteurs de scan](architecture/scan-engine.md) (`refuse` ou `local`) est modifié dans la page **Activité** (`fallback`) |
 | `agent_scans.changed` | Les [scans lancés par les agents](../usage/activity.md#reglages-des-agents) sont modifiés dans la page **Activité** (`ci_client_enabled`, `scan_code_max_lines` ; `null` : valeur enregistrée supprimée) |
-| `mcp_scan_delegation.changed` | La [délégation de `scan_code`](../review/analysis/opengrep.md#scans-de-fragments-scan_code) à l'adresse du serveur Controller est activée ou désactivée dans la page **Activité**, ou désactivée par un changement de cette adresse (`enabled`) |
+| `mcp_scan_delegation.changed` | La [délégation de `scan_code`](../review/analysis/opengrep.md#scans-de-fragments-scan_code) est activée ou désactivée (`enabled`) ([détails](#details-de-certains-evenements)) |
 | `osv_download.changed` | Le [téléchargement OSV](../review/analysis/dependencies.md#mise-a-jour-automatique-par-le-serveur-controller) est activé ou désactivé, ou son intervalle modifié, sur la page **Base OSV** (`enabled`, `interval_hours`) |
 | `osv_ecosystems.changed` | Les écosystèmes du [téléchargement OSV](../review/analysis/dependencies.md#mise-a-jour-automatique-par-le-serveur-controller) sont modifiés sur la page **Base OSV**, ou leur choix enregistré est retiré (`before`, `after`) |
 | `oauth.client_registered` | Un client MCP s'enregistre pour la [connexion OAuth](mcp-oauth.md) (acteur `anonymous`, nom du client) |
 | `oauth.grant_approved` / `oauth.grant_denied` | Un utilisateur web autorise ou refuse un client MCP sur la page **Connecter un client MCP** |
 | `oauth.grant_revoked` | Une autorisation OAuth est révoquée : dans **Mon compte**, sur la page **Clients MCP** (une ou toutes), par le client (`/revoke`), ou avec son utilisateur |
-| `oauth.refresh_reused` | Un jeton de rafraîchissement déjà remplacé est présenté à nouveau : l'autorisation est révoquée (portée `ide` : non enregistré dans les 10 secondes qui suivent le rafraîchissement) |
+| `oauth.refresh_reused` | Un jeton de rafraîchissement remplacé est représenté : l'autorisation est révoquée (portée `ide` : non enregistré dans les 10 s qui suivent) |
 | `mcp_oauth.changed` | La [connexion OAuth](mcp-oauth.md) est activée ou désactivée, ou son point d'accès MCP changé, dans l'interface web |
 | `opengrep_rule.proposed` | Un agent propose une règle OpenGrep avec `propose_opengrep_rule` (jamais installée par lui), ou remplace sa proposition en attente (`replaced`) |
-| `scan_engine.enrolled` / `scan_engine.revoked` / `scan_engine.left` / `scan_engine.expired` | Un [moteur de scan](architecture/scan-engine.md#administration) s'enrôle avec le secret partagé (l'acteur est `engine:<nom>`), est révoqué par un administrateur, se retire du serveur Controller à son arrêt (acteur `engine:<nom>`), ou est supprimé après `SECREVIEW_SCAN_ENGINE_RETENTION_DAYS` sans activité (acteur `system`) |
+| `scan_engine.enrolled` / `scan_engine.revoked` / `scan_engine.left` / `scan_engine.expired` | Un [moteur de scan](architecture/scan-engine.md#administration) s'enrôle, est révoqué, se retire ou expire ([détails](#details-de-certains-evenements)) |
 | `scan_ticket.issued` | Le serveur Controller émet le ticket à usage unique d'un [scan du dépôt lancé par un agent](../review/analysis/scan-codebase.md#scan-lance-par-lagent-scan_codebase) (`scan_codebase`) ; l'acteur est le jeton de l'agent |
 | `opengrep_rule.approved` / `opengrep_rule.rejected` | Une personne connectée avec `rules.manage` approuve une [règle proposée](../review/analysis/opengrep.md#regles-proposees-par-les-agents) (la règle est installée ; `edited` quand le YAML a été corrigé) ou la rejette |
+
+### Détails de certains événements
+
+| Événement | Ce qu'il enregistre |
+|---|---|
+| `enrollment.requested` | Acteur : le jeton. Demandeur, adresse, `requested` (nouvelle demande), `existing` (demande d'accès). Voir [enrôlement](architecture/mcp-server.md#enrolement-jeton-personnel-et-demande-de-projet) |
+| `enrollment.approved` | `granted_to` : le demandeur, qui reçoit `reports.read` et `reports.write` (`user.projects_changed`) |
+| `oidc.mappings_changed` | Claims ajoutés et retirés par un administrateur, valeur de `SECREVIEW_OIDC_ADMIN_GROUPS` associée à la connexion (acteur `oidc`), ou suppression d'un projet |
+| `access.denied` | La tentative : donner ou retirer `users.manage` ou `settings.manage`, modifier les réglages OIDC ou le compte d'un détenteur |
+| `project.created` | Identifiant de l'utilisateur et ses `reports.read` et `reports.write`. Acteur : le jeton avec `request_project` |
+| `project.default_branch_changed` | `branch`, `previous`, `pinned`. Signalée par un agent (acteur : le jeton), ou fixée avec `findings.triage` |
+| `project.profile_changed` | `source` (`agent` avec `save_security_report`, ou `person` avec `findings.triage`) ; `fields` nomme les champs modifiés, sans valeurs |
+| `project.artifacts_changed` | `application` associée, `deleted`, `imported` (chemins des versions), demandes des membres (`requested`, `rejected`), `production_rule` |
+| `project.renamed` | Ancien nom, nombre de rapports, findings et jetons, correspondances OIDC modifiées. Les événements de l'ancien nom le gardent |
+| `project.policy_overridden` | Les règles avant et après |
+| `user.roles_changed` | Identifiants de rôle ajoutés et retirés ; claims du dernier détenteur de `users.manage` gardés à la connexion (acteur `oidc`) |
+| `user.projects_changed` | Par un administrateur ou une demande de projet (lecture et écriture) : `projet=droits` de chaque projet, projets retirés |
+| `controller_url.changed` | Réglée dans la page **Général**, ou recopiée depuis `SECREVIEW_PUBLIC_URL` au démarrage (acteur `environment`) ; `null` : valeur supprimée |
+| `mcp_scan_delegation.changed` | Réglée dans la page **Activité**, ou désactivée par un changement d'adresse du serveur Controller |
+| `scan_engine.*` | Acteur `engine:<nom>` à l'enrôlement (secret partagé) et au retrait ; révocation par un administrateur ; expiration après `SECREVIEW_SCAN_ENGINE_RETENTION_DAYS` (acteur `system`) |
+
+Les événements des versions précédentes restent dans l'historique : `user.roles_changed` pouvait
+porter `roles` (`rôle` ou `rôle:projet,projet`, anciens rôles directs). L'URL publique est celle
+dont l'interface web est donnée aux agents sans jeton.
+
+## Acteurs
 
 Chaque événement porte sa date, son **acteur**, sa cible (`finding` et son id, `token` et son
 id, `project` et son nom), le projet quand il y en a un, et des détails en JSON.
@@ -119,26 +145,33 @@ SECREVIEW_AUDIT_SYSLOG_FACILITY=local0                        # par défaut
 ```
 
 Pour chiffrer les événements, utilisez `tls://hôte:port` (syslog sur TLS, RFC 5425, port 6514
-par défaut) : le serveur Controller vérifie le certificat du serveur et son nom d'hôte avec les autorités
-du système, ou avec `SECREVIEW_AUDIT_SYSLOG_CAFILE` (autorité de certification interne, variable
-uniquement). Chaque message est alors précédé de sa longueur (*octet counting*), comme l'exige la
-RFC 5425 : sur rsyslog, `imtcp` avec `StreamDriver.Mode="1"` ; sur syslog-ng, la source
-`syslog()` avec `transport("tls")`.
+par défaut) :
 
-Les administrateurs (permission `settings.manage`) peuvent aussi le régler sur la page **Journal
-d'audit** de l'interface web, avec le bouton **Syslog** à côté de **Actualiser** (icône d'envoi
-cochée quand les événements sont envoyés, barrée sinon ; son infobulle indique le serveur). Il
-ouvre la fenêtre **Envoi vers syslog** : **Aucun envoi** ou **Défini ici** (`udp://hôte:port`,
-`tcp://hôte:port` ou `tls://hôte:port`), et la *facility*. **Une variable définie est
-prioritaire** : son champ est alors verrouillé, et une valeur définie là auparavant est ignorée
-(**Supprimer** l'efface) ; un `SECREVIEW_AUDIT_SYSLOG_ADDRESS` vide compte comme non défini. Une
-valeur définie là s'applique en une dizaine de secondes, sans redémarrage ; la modification est
-elle-même inscrite au journal d'audit (`audit_syslog.changed`). À l'arrêt de l'envoi, les
-événements en attente, cette modification comprise, partent d'abord vers l'ancien serveur : le
-SIEM voit qui l'a arrêté. Un socket Unix est un fichier du déploiement : il se règle uniquement
-par la variable, comme le fichier d'autorité de TLS. Par l'API : `GET` et `PUT /api/v1/settings/audit-syslog` avec `address` et
-`facility` (`null` supprime la valeur enregistrée, un champ absent est inchangé, un champ dont la
-variable est définie est refusé avec 422).
+- le serveur Controller vérifie le certificat et le nom d'hôte avec les autorités du système, ou
+  avec `SECREVIEW_AUDIT_SYSLOG_CAFILE` (autorité interne, variable uniquement) ;
+- chaque message est précédé de sa longueur (*octet counting*), comme l'exige la RFC 5425 : sur
+  rsyslog, `imtcp` avec `StreamDriver.Mode="1"` ; sur syslog-ng, la source `syslog()` avec
+  `transport("tls")`.
+
+Les administrateurs (`settings.manage`) peuvent aussi le régler sur la page **Journal d'audit** :
+
+1. Cliquez sur **Syslog**, à côté de **Actualiser**. Son icône est cochée quand les événements
+   sont envoyés, barrée sinon ; son infobulle indique le serveur.
+2. Dans **Envoi vers syslog**, choisissez **Aucun envoi** ou **Défini ici** (`udp://hôte:port`,
+   `tcp://hôte:port` ou `tls://hôte:port`), et la *facility*.
+
+**Une variable définie est prioritaire** : son champ est verrouillé, et une valeur définie là
+auparavant est ignorée (**Supprimer** l'efface). Un `SECREVIEW_AUDIT_SYSLOG_ADDRESS` vide compte
+comme non défini. Un socket Unix et le fichier d'autorité TLS sont des fichiers du déploiement :
+variables uniquement.
+
+Un changement s'applique en une dizaine de secondes, sans redémarrage, et est audité
+(`audit_syslog.changed`). À l'arrêt de l'envoi, les événements en attente, ce changement compris,
+partent d'abord vers l'ancien serveur : le SIEM voit qui l'a arrêté.
+
+Par l'API : `GET` et `PUT /api/v1/settings/audit-syslog` avec `address` et `facility` (`null`
+supprime la valeur enregistrée, un champ absent est inchangé, un champ dont la variable est
+définie est refusé avec 422).
 
 Chaque événement est un message de sévérité `info`, étiqueté `secreview-audit`, dont le corps est
 l'événement en JSON, avec les mêmes champs que `audit list` :

@@ -1,16 +1,19 @@
 # Agent Skill pour les agents sans MCP
 
 Certains agents de développement ne savent pas se connecter à un serveur MCP mais lisent des
-**Agent Skills** : un dossier avec un fichier `SKILL.md` (consignes avec un en-tête YAML) et ses
-références. AWS Transform custom en fait partie ; GitHub Copilot, Claude Code, Codex et Kiro
-lisent aussi les skills. Pour ces agents, le serveur Controller exporte la revue de sécurité en
-Agent Skill : la méthode de revue, les checklists, la liste des règles de scan et les normes de
-développement, telles qu'elles sont en base (modifications des administrateurs comprises).
+**Agent Skills** : AWS Transform custom, GitHub Copilot, Claude Code, Codex ou Kiro. Pour eux, le
+serveur Controller exporte la revue de sécurité en Agent Skill, un dossier avec un fichier `SKILL.md`
+et ses références.
 
-Le skill ne remplace pas le [serveur MCP](../getting-started/host.md) : c'est une copie, à
-regénérer quand les règles changent, et l'agent ne peut pas trier les findings (voir
-[Limites](#limites)). Il enregistre sa revue avec `security-review-ci report`, comme
-`save_security_report`.
+Le skill contient, tels qu'ils sont en base (modifications des administrateurs comprises) :
+
+- la méthode de revue ;
+- les checklists et la liste des règles de scan ;
+- les normes de développement.
+
+Il ne remplace pas le [serveur MCP](../getting-started/host.md) : c'est une copie, à regénérer quand
+les règles changent, et l'agent ne peut pas trier les findings (voir [Limites](#limites)). Il
+enregistre sa revue avec `security-review-ci report`, comme `save_security_report`.
 
 ## Exporter le skill
 
@@ -44,11 +47,15 @@ curl -H "Authorization: Bearer $ADMIN_TOKEN" -o security-review-skill.zip \
 
 | Fichier | Contenu |
 |---|---|
-| `SKILL.md` | Nom, description, mise en place, méthode de revue, règles de la revue, langue des rapports et sévérité à corriger (quand les administrateurs les ont choisies), section **What to Report** (format du rapport) et enregistrement de la revue (format de `security-report.json`) |
+| `SKILL.md` | Mise en place, méthode et règles de revue, format du rapport et enregistrement de la revue |
 | `scripts/secreview-ci.sh` | Lance [`security-review-ci`](architecture/ci.md), téléchargé depuis le serveur Controller par `uvx`, à la version du serveur |
 | `references/checklists/<domaine>.md` | Un fichier par checklist (`all-languages.md` pour `*`) |
 | `references/rules.md` | Identifiant, sévérité, CWE, langages et titre de chaque règle active (sans son motif : le serveur Controller exécute le scan) |
 | `references/standards/` | `index.md` et un fichier par norme de développement activée, s'il y en a |
+
+`SKILL.md` donne aussi son nom et sa description, la langue des rapports et la sévérité à corriger
+(quand les administrateurs les ont choisies), une section **What to Report** et le format de
+`security-report.json`.
 
 ## Utiliser le skill
 
@@ -77,12 +84,16 @@ scripts/secreview-ci.sh report security-report.json --project shop-api \
   --branch feat/login --commit 3f2a9c1
 ```
 
-Le serveur Controller l'enregistre comme une revue du serveur MCP : l'utilisateur du jeton `ci`
-personnel en est l'auteur, les résultats des checklists sont contrôlés avec les checklists
-actives (la commande affiche les items sans résultat et les identifiants inconnus), les secrets
-sont masqués et le gate, la posture et les tendances en tiennent compte. `--fail-on SEV` sort
-avec `1` quand la revue contient un finding de cette sévérité ou au-dessus. La route,
-`POST /api/v1/ci/reports`, demande un jeton `ci` ou `admin` qui peut enregistrer des rapports
+Le serveur Controller l'enregistre comme une revue du serveur MCP :
+
+- l'utilisateur du jeton `ci` personnel en est l'auteur ;
+- les résultats des checklists sont contrôlés avec les checklists actives (la commande affiche les
+  items sans résultat et les identifiants inconnus) ;
+- les secrets sont masqués ;
+- le gate, la posture et les tendances en tiennent compte.
+
+`--fail-on SEV` sort avec `1` quand la revue contient un finding de cette sévérité ou au-dessus. La
+route, `POST /api/v1/ci/reports`, demande un jeton `ci` ou `admin` qui peut enregistrer des rapports
 sur le projet (`reports.write`).
 
 ## Limites
