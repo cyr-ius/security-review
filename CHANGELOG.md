@@ -1,5 +1,18 @@
 # Changelog
 
+## [15.16.1](https://github.com/sec-review/security-review/compare/v15.16.0...v15.16.1) (2026-12-31)
+
+
+### Bug Fixes
+
+* **web:** call the AI that reviews the code an agent ([6fff5c7](https://github.com/sec-review/security-review/commit/6fff5c7210593a9c08f99695017205649ac8d351))
+
+
+### Documentation
+
+* make the everyday pages practical and move the details to Advanced ([83ab8ff](https://github.com/sec-review/security-review/commit/83ab8ff3b65e1cc95853362019c2ac2e8b66abad))
+* rendre la documentation pratique au quotidien ([2244e5e](https://github.com/sec-review/security-review/commit/2244e5e94d40d610cee817e7ae5da407c82b1b81))
+
 ## [15.16.0](https://github.com/sec-review/security-review/compare/v15.15.0...v15.16.0) (2026-12-31)
 
 
