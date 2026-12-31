@@ -101,7 +101,8 @@ partagés de `cyr-ius/.github` sont appelés par leur tag `@v1`, jamais par un S
      déclenche aucun workflow) : lint et tests, vérification que le tag correspond à `version`
      dans `pyproject.toml`, publication sur PyPI (`security-review` et le client seul
      `security-review-ci`) et des images Docker (GHCR et Docker Hub, `docker.yml`), puis ajout
-     des distributions à la release, qui n'est publiée qu'à ce moment.
+     des distributions à la release, qui n'est publiée qu'à ce moment ; le job `announce` lance
+     enfin `announce.yml` du dépôt du site, qui y ouvre la PR annonçant la version.
   Après une release, `release-please.yml` fusionne `master` dans `dev` : récupérez `dev`
   (`git pull`) avant d'y travailler. Un tag poussé à la main déclenche toujours `publish.yml`.
 - Versionnement sémantique, déduit des Conventional Commits : `X` pour une rupture de

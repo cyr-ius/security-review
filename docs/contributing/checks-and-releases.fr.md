@@ -130,6 +130,11 @@ Une version correspond à un tag `vX.Y.Z` sur `master`, créé par Release Pleas
    correspond à la version, publication sur PyPI et des images Docker (`docker.yml`), puis
    ajout des distributions à la release, qui n'est publiée qu'à ce moment. Un tag créé avec le jeton du workflow ne déclenche aucun workflow :
    `release-please.yml` lance lui-même `publish.yml`, par `workflow_dispatch` sur le tag.
+4. `publish.yml` lance ensuite le workflow `announce.yml` du site
+   (`sec-review/security-review.net`), qui y écrit la version et ouvre la pull request qui le
+   publie. Il faut pour cela le secret `WEBSITE_TOKEN` : un jeton *fine-grained* limité à ce
+   dépôt, avec la seule permission **Actions** (écriture). Sans lui, le job donne seulement un
+   avertissement. Une préversion n'est pas annoncée.
 
 ### Dépréciations
 
