@@ -162,6 +162,7 @@ export class LayoutComponent {
       label: 'connectors.title',
       icon: 'bi-plug',
       permission: 'settings.manage',
+      badgeTitle: 'artifacts.pending',
     },
     // Opened from the Activity page; kept in the menu for those who cannot open that page
     {
@@ -227,6 +228,15 @@ export class LayoutComponent {
     stream: () => this.api.pendingProjects(),
   });
 
+  /** Applications of Artifactory requested by the members (only settings.manage decides). */
+  private readonly pendingArtifacts = rxResource({
+    params: () =>
+      this.auth.can('settings.manage')
+        ? { navigation: this.navigations(), changes: this.pendingCounts.version() }
+        : undefined,
+    stream: () => this.api.artifactRequests(),
+  });
+
   /** Scan engines on but none active (settings.manage reads them): the Activity entry warns. */
   private readonly engines = rxResource({
     params: () =>
@@ -272,6 +282,9 @@ export class LayoutComponent {
     if (item.path === '/projects' && this.pendingProjects.hasValue()) {
       // Shown only while requests wait for a decision
       return this.pendingProjects.value().length || null;
+    }
+    if (item.path === '/settings/connectors' && this.pendingArtifacts.hasValue()) {
+      return this.pendingArtifacts.value().length || null;
     }
     if (item.path === '/rules' && this.pendingProposals.hasValue()) {
       // Shown only while proposals wait for a review

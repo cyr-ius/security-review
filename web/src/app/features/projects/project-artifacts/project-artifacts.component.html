@@ -1,11 +1,21 @@
-@if (applications().length) {
+@if (visible()) {
   <div class="card mb-4">
     <div class="card-header d-flex align-items-center gap-2">
       <span class="fw-semibold me-auto">
         <i class="bi bi-box-seam me-2" aria-hidden="true"></i>{{ 'artifacts.title' | t }}
         <app-help-link topic="artifacts" />
       </span>
-      @if (importable() && !choosing()) {
+      @if (importable() && !requesting() && !choosing()) {
+        <button
+          type="button"
+          class="btn btn-sm btn-outline-secondary"
+          (click)="requesting.set(true)"
+        >
+          <i class="bi bi-plus-lg" aria-hidden="true"></i>
+          {{ 'artifacts.request' | t }}
+        </button>
+      }
+      @if (importable() && applications().length && !choosing()) {
         <button type="button" class="btn btn-sm btn-outline-secondary" (click)="choosing.set(true)">
           <i class="bi bi-cloud-download" aria-hidden="true"></i>
           {{ 'artifacts.chooseVersions' | t }}
@@ -33,7 +43,59 @@
         </div>
       }
 
+      @if (requesting()) {
+        <form class="mb-3" (submit)="request($event)" novalidate>
+          <label class="form-label small mb-1" for="artifact-request">{{
+            'artifacts.requestPath' | t
+          }}</label>
+          <input
+            id="artifact-request"
+            class="form-control form-control-sm font-monospace"
+            type="text"
+            autocomplete="off"
+            spellcheck="false"
+            placeholder="docker-prod-local/acme/orders"
+            aria-describedby="artifact-request-help"
+            [formField]="requestForm.application"
+          />
+          <div class="form-text mb-2" id="artifact-request-help">
+            {{ 'artifacts.requestHelp' | t }}
+          </div>
+          <div class="d-flex gap-2">
+            <button
+              type="submit"
+              class="btn btn-sm btn-primary"
+              [disabled]="busy() || requestForm().invalid()"
+            >
+              {{ 'artifacts.requestSend' | t }}
+            </button>
+            <button
+              type="button"
+              class="btn btn-sm btn-outline-secondary"
+              [disabled]="busy()"
+              (click)="requesting.set(false)"
+            >
+              {{ 'common.cancel' | t }}
+            </button>
+          </div>
+        </form>
+      }
+
+      @if (requests().length) {
+        <ul class="list-unstyled">
+          @for (item of requests(); track item.id) {
+            <li class="d-flex flex-wrap column-gap-3">
+              <span class="font-monospace text-break">{{ item.application }}</span>
+              <span class="text-body-secondary">{{ 'artifacts.requestPending' | t }}</span>
+            </li>
+          }
+        </ul>
+      }
+
       @if (!choosing()) {
+        @if (!applications().length && !requests().length && !requesting()) {
+          <p class="text-body-secondary mb-0">{{ 'artifacts.projectNone' | t }}</p>
+        }
         <ul class="list-unstyled mb-0">
           @for (link of applications(); track link.id) {
             <li class="d-flex flex-wrap column-gap-3">
@@ -53,6 +115,11 @@
                   {{ 'artifacts.never' | t }}
                 }
               </span>
+              @if (warning(link); as text) {
+                <span class="badge text-bg-warning align-self-center">
+                  <i class="bi bi-exclamation-triangle" aria-hidden="true"></i> {{ text | t }}
+                </span>
+              }
             </li>
           }
         </ul>
@@ -88,6 +155,9 @@
                     >
                       {{ version.version }} ({{ version.delivered_at | date: 'dd/MM/yyyy' }}) ·
                       {{ version.path.split('/').at(-1) }}
+                      @if (version.production) {
+                        · {{ 'artifacts.inProduction' | t }}
+                      }
                     </option>
                   }
                 </select>

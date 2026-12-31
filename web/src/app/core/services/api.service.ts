@@ -91,6 +91,10 @@ import {
   ArtifactApplication,
   ArtifactImported,
   ArtifactLink,
+  ArtifactRepositoryName,
+  ArtifactRequest,
+  ArtifactStatus,
+  UnlinkedApplications,
   ArtifactVersion,
   ProjectArtifacts,
   ConnectorDestination,
@@ -970,6 +974,48 @@ export class ApiService {
 
   unlinkArtifact(project: string, id: number): Observable<void> {
     return this.http.delete<void>(`${this.artifactsUrl(project)}/${id}`);
+  }
+
+  /** Set how the version in production is recognized: ``latest``, ``key=value`` or null. */
+  setArtifactRule(project: string, id: number, rule: string | null): Observable<ArtifactLink> {
+    return this.http.put<ArtifactLink>(`${this.artifactsUrl(project)}/${id}`, {
+      production_rule: rule,
+    });
+  }
+
+  /** Applications linked to no project (settings.manage). */
+  unlinkedArtifacts(): Observable<UnlinkedApplications> {
+    return this.http.get<UnlinkedApplications>(`${API_URL}/artifacts/unlinked`);
+  }
+
+  /** Names of the Git repositories that built these versions (20 at most). */
+  artifactRepositoryNames(versions: string[]): Observable<ArtifactRepositoryName[]> {
+    return this.http.post<ArtifactRepositoryName[]>(`${API_URL}/artifacts/repository-names`, {
+      versions,
+    });
+  }
+
+  /** Applications requested by the members of the projects (settings.manage). */
+  artifactRequests(): Observable<ArtifactRequest[]> {
+    return this.http.get<ArtifactRequest[]>(`${API_URL}/artifacts/requests`);
+  }
+
+  approveArtifactRequest(id: number): Observable<ArtifactLink> {
+    return this.http.post<ArtifactLink>(`${API_URL}/artifacts/requests/${id}/approve`, {});
+  }
+
+  rejectArtifactRequest(id: number): Observable<void> {
+    return this.http.delete<void>(`${API_URL}/artifacts/requests/${id}`);
+  }
+
+  requestArtifact(project: string, application: string): Observable<ArtifactRequest> {
+    return this.http.post<ArtifactRequest>(`${this.artifactsUrl(project)}/requests`, {
+      application,
+    });
+  }
+
+  artifactStatus(project: string): Observable<ArtifactStatus[]> {
+    return this.http.get<ArtifactStatus[]>(`${this.artifactsUrl(project)}/status`);
   }
 
   projectArtifacts(project: string): Observable<ProjectArtifacts> {

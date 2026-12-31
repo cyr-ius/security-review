@@ -19,6 +19,7 @@ from collections.abc import Iterator, Mapping
 from typing import Any, cast
 from urllib.parse import quote
 
+from ..storage.project_names import normalize_project
 from .api import (
     Connection,
     Connector,
@@ -31,6 +32,8 @@ from .transport import ConnectionClient
 
 MAX_SEARCH_RESULTS = 1000  # delivered files read by a search
 MAX_APPLICATIONS = 50
+MAX_LISTED_FILES = 10_000  # delivered files read to list every application
+MAX_LISTED = 500
 MAX_VERSIONS = 100
 MAX_ANSWER_BYTES = 20 * 1024 * 1024
 MAX_SBOM_BYTES = 50 * 1024 * 1024  # once unzipped
@@ -43,6 +46,10 @@ VERSION = re.compile(
     rf"{REPOSITORY}(?:/[A-Za-z0-9_][A-Za-z0-9._+:-]*){{2,21}}"
     r"/(?:manifest\.json|[A-Za-z0-9_][A-Za-z0-9._+-]*\.(?:jar|war|ear))"
 )
+# The version in production: the last one of the folder (a repository versions are promoted to),
+# or the last one with a property (key=value)
+LATEST = "latest"
+PRODUCTION_RULE = re.compile(rf"{LATEST}|[A-Za-z0-9._-]{{1,64}}=[A-Za-z0-9._-]{{1,64}}")
 SEARCH = re.compile(r"[A-Za-z0-9._/-]{2,100}")
 _NOT_AN_APPLICATION = re.compile(r"-(?:sources|javadoc|tests)\.jar$")
 _FILE_NAMES: list[dict[str, Any]] = [
@@ -153,14 +160,75 @@ def search(connection: Connection, text: str) -> list[dict[str, str]]:
     """
     if not SEARCH.fullmatch(text):
         raise ConnectorError("invalid", "search: 2 to 100 letters, digits, '.', '_', '-' or '/'")
+    found = _find(connection, {"path": {"$match": f"*{text}*"}}, MAX_SEARCH_RESULTS)
+    return _applications(found)[:MAX_APPLICATIONS]
+
+
+def applications(connection: Connection) -> list[dict[str, str]]:
+    """Every application of the repositories, among their last MAX_LISTED_FILES files.
+
+    Raises:
+        ConnectorError: If Artifactory cannot be read.
+    """
+    return _applications(_find(connection, {}, MAX_LISTED_FILES))
+
+
+def _applications(files: list[dict[str, str]]) -> list[dict[str, str]]:
+    """The applications of delivered files, with their last version, by name."""
     latest: dict[str, dict[str, str]] = {}
     # The most recent first: the first one of an application is its last version
-    for item in _find(connection, {"path": {"$match": f"*{text}*"}}, MAX_SEARCH_RESULTS):
+    for item in files:
         latest.setdefault(application_of(item["path"]), item)
     return [
-        {"application": name, "latest": item["version"], "delivered_at": item["delivered_at"]}
-        for name, item in sorted(latest.items())[:MAX_APPLICATIONS]
+        {
+            "application": name,
+            "latest": item["version"],
+            "delivered_at": item["delivered_at"],
+            "path": item["path"],
+        }
+        for name, item in sorted(latest.items())
     ]
+
+
+def production(connection: Connection, application: str, rule: str) -> dict[str, str] | None:
+    """The version of an application its rule designates (see PRODUCTION_RULE), None without any.
+
+    Raises:
+        ConnectorError: If the application is outside the connection or cannot be read.
+    """
+    if rule == LATEST:
+        return next(iter(versions(connection, application)), None)
+    check_allowed(connection, application)
+    repository, _, folder = application.partition("/")
+    key, _, value = rule.partition("=")
+    criteria = {
+        "repo": repository,
+        "path": {"$match": f"{folder}/*"},
+        f"@{key}": {"$eq": value},
+    }
+    found = _find(connection, criteria, MAX_VERSIONS)
+    return next((item for item in found if application_of(item["path"]) == application), None)
+
+
+def repository_name(connection: Connection, version: str) -> str | None:
+    """Name of the Git repository that built a version, from its build-info; None without one.
+
+    Raises:
+        ConnectorError: If Artifactory cannot be reached or refuses the token.
+    """
+    check_allowed(connection, version)
+    try:
+        build = _build_info(connection, version)
+    except ConnectorError as exc:
+        if exc.code in ("refused", "invalid"):  # no properties, or no such build any more
+            return None
+        raise
+    for vcs in _dicts(build.get("vcs"))[:1]:
+        try:
+            return normalize_project(str(vcs.get("url", "")))
+        except ValueError:
+            return None
+    return None
 
 
 def versions(connection: Connection, application: str) -> list[dict[str, str]]:

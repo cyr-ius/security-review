@@ -2,6 +2,7 @@
 
 An administrator links a project to the applications it delivers: the token of the connection reads
 every listed repository, so the members of a project only see the versions of its own applications.
+Without that link, a member may only ask for it: an administrator approves the request.
 A member who may save reports then chooses the version in production of each application, which
 gives one dependency scan of the project, the inventory of the Vulnerabilities page.
 
@@ -11,6 +12,8 @@ Nothing is saved when one of them fails, since a partial inventory would look li
 
 import json
 import threading
+import time
+from collections import Counter
 from collections.abc import Sequence
 from datetime import UTC, datetime
 from typing import Any
@@ -22,18 +25,23 @@ from ..deps import depscan
 from ..observability import audit
 from ..reports.services import NotFoundError
 from ..storage.database import session_scope
-from ..storage.models import ArtifactLink, utcnow
+from ..storage.models import ArtifactLink, ArtifactRequest, utcnow
 from ..storage.project_names import normalize_project
 from ..storage.projects import project_exists
 from . import artifactory, connections, core
 from .api import Connection, ConnectorError
 from .registry import source
 
-MAX_LINKS = 10  # applications of a project
+MAX_LINKS = 10  # applications of a project, and its pending requests
+MAX_SUGGESTIONS = 20  # builds read by a request
+STATUS_TTL_SECONDS = 300
 BRANCH = "production"
 REVIEWER = "Artifactory import"
 # An import holds SBOMs of several tens of megabytes in memory: one at a time per process
 _import_lock = threading.Lock()
+# Last and production versions of the applications, for the page of the projects: every visit would
+# otherwise query Artifactory. By base URL, application and rule
+_status_cache: dict[tuple[str, str, str | None], tuple[float, dict[str, Any]]] = {}
 
 
 def available(settings: Settings) -> bool:
@@ -81,23 +89,162 @@ def add_link(settings: Settings, project: str, application: str, actor: str) -> 
         ConnectorError: If the application is outside the repositories of the connection.
     """
     project = normalize_project(project)
-    if not artifactory.APPLICATION.fullmatch(application) or len(application) > 500:
-        raise ValueError("invalid application: expected repository/path/name")
-    artifactory.check_allowed(_connection(settings), application)
+    _check_application(settings, application)
     with session_scope() as session:
-        # A mistyped name would link a project nobody sees: creating one takes projects.create
-        if not project_exists(session, project):
-            raise NotFoundError(f"Project '{project}' does not exist: create it first")
-        links = _links(session, project)
-        if any(link.application == application for link in links):
-            raise ValueError(f"{application} is already linked to {project}")
-        if len(links) >= MAX_LINKS:
-            raise ValueError(f"a project has at most {MAX_LINKS} applications")
-        link = ArtifactLink(project=project, application=application, created_by=actor[:200])
+        _check_linkable(session, project, application)
+        return _add(session, project, application, actor)
+
+
+def set_production_rule(project: str, link_id: int, rule: str | None, actor: str) -> dict[str, Any]:
+    """Set how the version in production of an application is recognized: ``latest``, a property
+    (``env=prod``), or None when only a person knows it; the change is audited."""
+    if rule is not None and not artifactory.PRODUCTION_RULE.fullmatch(rule):
+        raise ValueError("invalid rule: expected 'latest' or a property (key=value)")
+    with session_scope() as session:
+        link = _link(session, project, link_id)
+        link.production_rule = rule
         session.add(link)
-        _audit(session, actor, project, {"application": application})
+        details = {"application": link.application, "production_rule": rule}
+        _audit(session, actor, project, details)
         session.flush()
         return _public(link)
+
+
+def unlinked(settings: Settings) -> dict[str, Any]:
+    """Applications of the repositories linked to no project, each with a suggested project name.
+
+    The suggestion is the last folder of the application, with its parent when several
+    applications end the same way: the applications of two teams must not share a project by
+    accident. See suggest_names for the names of the Git repositories.
+    """
+    found = artifactory.applications(_connection(settings))
+    with session_scope() as session:
+        linked = set(session.exec(select(ArtifactLink.application)).all())
+    names = Counter(item["application"].rsplit("/", 1)[1].lower() for item in found)
+    missing = []
+    for item in found:
+        if item["application"] in linked:
+            continue
+        folders = item["application"].split("/")
+        name = folders[-1] if names[folders[-1].lower()] == 1 else "-".join(folders[-2:])
+        missing.append(item | {"suggested_project": _project_name(name)})
+    return {
+        "applications": missing[: artifactory.MAX_LISTED],
+        "truncated": len(missing) > artifactory.MAX_LISTED,
+    }
+
+
+def suggest_names(settings: Settings, paths: Sequence[str]) -> list[dict[str, str | None]]:
+    """Name of the Git repository of each version, from its build-info (None without one)."""
+    if not all(artifactory.VERSION.fullmatch(path) for path in paths):
+        raise ValueError("invalid version path")
+    connection = _connection(settings)
+    return [
+        {"path": path, "repository": artifactory.repository_name(connection, path)}
+        for path in paths[:MAX_SUGGESTIONS]
+    ]
+
+
+def list_requests(project: str | None = None) -> list[dict[str, Any]]:
+    """Pending requests of a project, or of every project, the oldest first."""
+    with session_scope() as session:
+        query = select(ArtifactRequest).order_by(col(ArtifactRequest.id))
+        if project is not None:
+            query = query.where(ArtifactRequest.project == project)
+        return [row.model_dump() for row in session.exec(query).all()]
+
+
+def request_link(settings: Settings, project: str, application: str, actor: str) -> dict[str, Any]:
+    """Ask an administrator to link an application to a project; the request is audited.
+
+    Whether the application exists is not told: a member does not explore the repositories.
+
+    Raises:
+        ValueError: If the application is invalid, already linked or requested, or if the project
+            has too many of them.
+        NotFoundError: If the project does not exist.
+        ConnectorError: If the application is outside the repositories of the connection.
+    """
+    _check_application(settings, application)
+    with session_scope() as session:
+        _check_linkable(session, project, application)
+        pending = session.exec(
+            select(ArtifactRequest).where(ArtifactRequest.project == project)
+        ).all()
+        if any(row.application == application for row in pending):
+            raise ValueError(f"{application} is already requested for {project}")
+        if len(pending) >= MAX_LINKS:
+            raise ValueError(f"a project has at most {MAX_LINKS} pending requests")
+        row = ArtifactRequest(project=project, application=application, created_by=actor[:200])
+        session.add(row)
+        _audit(session, actor, project, {"requested": application})
+        session.flush()
+        return row.model_dump()
+
+
+def approve_request(settings: Settings, request_id: int, actor: str) -> dict[str, Any]:
+    """Link the application of a request to its project (ValueError when it has no version)."""
+    with session_scope() as session:
+        application = _request(session, request_id).application
+    if not artifactory.versions(_connection(settings), application):
+        raise ValueError(f"no version of {application} in Artifactory: check its path")
+    with session_scope() as session:
+        row = _request(session, request_id)
+        _check_linkable(session, row.project, row.application)
+        return _add(session, row.project, row.application, actor)
+
+
+def reject_request(request_id: int, actor: str) -> None:
+    """Delete a request without linking its application; the decision is audited."""
+    with session_scope() as session:
+        row = _request(session, request_id)
+        session.delete(row)
+        _audit(session, actor, row.project, {"rejected": row.application})
+
+
+def status(settings: Settings, project: str) -> list[dict[str, Any]]:
+    """Last version delivered and version in production of the applications of a project, and
+    whether the inventory of the project is behind (answers kept STATUS_TTL_SECONDS)."""
+    links = list_links(project)
+    if not links or not available(settings):
+        return []
+    connection = _connection(settings)
+    found = []
+    for link in links:
+        state = _state(connection, link["application"], link["production_rule"])
+        # With a rule, the version in production is known; else only that a newer one exists
+        expected = state["production"] if link["production_rule"] else state["latest"]
+        imported = link["imported_path"]
+        found.append(
+            {
+                "id": link["id"],
+                "latest": state["latest"],
+                "production": state["production"],
+                "outdated": bool(
+                    imported and expected and expected["version"] != imported.split("/")[-2]
+                ),
+            }
+        )
+    return found
+
+
+def _state(connection: Connection, application: str, rule: str | None) -> dict[str, Any]:
+    """Last version and version in production of an application, from the cache when recent."""
+    key = (connection.http.base_url, application, rule)
+    now = time.monotonic()
+    cached = _status_cache.get(key)
+    if cached and now - cached[0] < STATUS_TTL_SECONDS:
+        return cached[1]
+    delivered = artifactory.versions(connection, application)
+    latest = delivered[0] if delivered else None
+    designated = latest if rule == artifactory.LATEST else None
+    if rule and rule != artifactory.LATEST:
+        designated = artifactory.production(connection, application, rule)
+    if len(_status_cache) >= 1000:
+        _status_cache.clear()
+    state = {"latest": latest, "production": designated}
+    _status_cache[key] = (now, state)
+    return state
 
 
 def delete_link(project: str, link_id: int, actor: str) -> None:
@@ -108,11 +255,20 @@ def delete_link(project: str, link_id: int, actor: str) -> None:
         _audit(session, actor, project, {"application": link.application, "deleted": True})
 
 
-def versions(settings: Settings, project: str, link_id: int) -> list[dict[str, str]]:
-    """Versions delivered of an application linked to a project, the most recent first."""
+def versions(settings: Settings, project: str, link_id: int) -> list[dict[str, Any]]:
+    """Versions delivered of an application linked to a project, the most recent first; the one
+    its rule designates is marked ``production``."""
     with session_scope() as session:
-        application = _link(session, project, link_id).application
-    return artifactory.versions(_connection(settings), application)
+        link = _link(session, project, link_id)
+        application, rule = link.application, link.production_rule
+    connection = _connection(settings)
+    found = artifactory.versions(connection, application)
+    current = artifactory.production(connection, application, rule) if rule else None
+    if current and all(item["path"] != current["path"] for item in found):
+        found.append(current)  # older than the last MAX_VERSIONS
+    return [
+        item | {"production": bool(current) and item["path"] == current["path"]} for item in found
+    ]
 
 
 def import_versions(
@@ -170,6 +326,55 @@ def import_versions(
         "components": sum(result["components_total"] for result in results),
         "vulnerabilities": sum(result["vulnerabilities_count"] for result in results),
     }
+
+
+def _check_application(settings: Settings, application: str) -> None:
+    """Refuse an invalid application, or one outside the repositories of the connection."""
+    if not artifactory.APPLICATION.fullmatch(application) or len(application) > 500:
+        raise ValueError("invalid application: expected repository/path/name")
+    artifactory.check_allowed(_connection(settings), application)
+
+
+def _check_linkable(session: Session, project: str, application: str) -> None:
+    """Refuse an unknown project, an application it already has, or one more than MAX_LINKS."""
+    # A mistyped name would link a project nobody sees: creating one takes projects.create
+    if not project_exists(session, project):
+        raise NotFoundError(f"Project '{project}' does not exist: create it first")
+    links = _links(session, project)
+    if any(link.application == application for link in links):
+        raise ValueError(f"{application} is already linked to {project}")
+    if len(links) >= MAX_LINKS:
+        raise ValueError(f"a project has at most {MAX_LINKS} applications")
+
+
+def _add(session: Session, project: str, application: str, actor: str) -> dict[str, Any]:
+    """Add a link already checked; a request for the same one is fulfilled."""
+    link = ArtifactLink(project=project, application=application, created_by=actor[:200])
+    session.add(link)
+    pending = select(ArtifactRequest).where(
+        ArtifactRequest.project == project, ArtifactRequest.application == application
+    )
+    for row in session.exec(pending).all():
+        session.delete(row)
+    _audit(session, actor, project, {"application": application})
+    session.flush()
+    return _public(link)
+
+
+def _project_name(name: str) -> str:
+    """The normalized project name, or an empty one when it has no letter nor digit."""
+    try:
+        return normalize_project(name)
+    except ValueError:
+        return ""
+
+
+def _request(session: Session, request_id: int) -> ArtifactRequest:
+    """A pending request."""
+    row = session.get(ArtifactRequest, request_id)
+    if row is None:
+        raise NotFoundError(f"Request {request_id} not found")
+    return row
 
 
 def _links(session: Session, project: str) -> Sequence[ArtifactLink]:

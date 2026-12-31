@@ -13,7 +13,7 @@ from test_advisories import osv
 from test_depscan import load
 from test_web_api import USER_PASSWORD, auth, secured, ui_dir, web_sessions  # noqa: F401
 
-from security_review.connectors import registry, transport
+from security_review.connectors import imports, registry, transport
 from security_review.deps import exposure
 
 TOKEN = "jfrog-test-token-not-real"
@@ -43,6 +43,9 @@ class JFrog:
         f"{OLD_WEB}/4/manifest.json": [],
     }
 
+    # Promoted to production, among the properties of the files
+    production = (f"{ORDERS}/1.9.0/manifest.json",)
+
     def __init__(self) -> None:
         self.requests: list = []
 
@@ -68,6 +71,9 @@ class JFrog:
             query = json.loads(data.decode().split("items.find(")[1].split(").include")[0])
             wanted = [c["path"]["$match"].strip("*") for c in query["$and"] if "path" in c]
             found = [r for r in rows if all(w in r["path"] + "/" for w in wanted)]
+            if any(c.get("@env") == {"$eq": "prod"} for c in query["$and"]):
+                paths = [f"{r['repo']}/{r['path']}/{r['name']}" for r in found]
+                found = [r for r, p in zip(found, paths, strict=True) if p in self.production]
             return {"results": found[::-1]}
         if path == "/xray/api/v1/system/version":
             return {"xray_version": "3.140.0"}
@@ -102,6 +108,7 @@ def jfrog(monkeypatch) -> JFrog:
     """The fake platform, reached by the client of the connection."""
     platform = JFrog()
     monkeypatch.setattr(transport, "_opener", lambda settings: platform)
+    imports._status_cache.clear()
     return platform
 
 
@@ -228,3 +235,79 @@ def test_nothing_is_ever_sent_to_a_source():
     assert "artifactory" not in registry.connectors()
     with pytest.raises(LookupError):
         registry.get("artifactory")
+
+
+def test_the_project_is_told_when_another_version_is_in_production(client, jfrog):
+    admin, dev = auth("admin"), member(client, "shop")
+    url = "/api/v1/projects/shop/artifacts"
+    linked = link(client, "shop", ORDERS).json()["id"]
+
+    def state():
+        [found] = client.get(f"{url}/status", headers=dev).json()
+        return found["outdated"], found["production"] and found["production"]["version"]
+
+    assert state() == (False, None)  # nothing imported yet
+    path = f"{ORDERS}/1.9.0/manifest.json"
+    saved = client.post(f"{url}/import", headers=dev, json={"versions": [path]})
+    assert saved.status_code == 201, saved.text
+    sent = len(jfrog.requests)
+    assert state() == (True, None)  # 1.10.0 was delivered since
+    assert len(jfrog.requests) == sent  # the page of a project does not query it at each visit
+
+    # The property says 1.9.0 still runs, whatever was delivered since
+    rule = {"production_rule": "env=prod"}
+    assert client.put(f"{url}/{linked}", headers=dev, json=rule).status_code == 403
+    assert client.put(f"{url}/{linked}", headers=admin, json=rule).status_code == 200
+    assert state() == (False, "1.9.0")
+    listed = client.get(f"{url}/{linked}/versions", headers=dev).json()
+    assert [item["version"] for item in listed if item["production"]] == ["1.9.0"]
+    bad = {"production_rule": 'env=prod"}'}
+    assert client.put(f"{url}/{linked}", headers=admin, json=bad).status_code == 422
+
+
+def test_the_applications_without_a_project_are_listed_with_a_name(client):
+    admin = auth("admin")
+    link(client, "shop", ORDERS)
+    found = client.get("/api/v1/artifacts/unlinked", headers=admin).json()
+    names = {item["application"]: item["suggested_project"] for item in found["applications"]}
+    assert names == {BILLING: "billing", WEB: "web", OLD_WEB: "old-web"}
+    paths = [f"{WEB}/5/manifest.json", f"{BILLING}/3.1/billing-3.1.war"]
+    url = "/api/v1/artifacts/repository-names"
+    named = client.post(url, headers=admin, json={"versions": paths}).json()
+    # The build-info names the Git repository, without the credentials of its URL
+    assert [item["repository"] for item in named] == ["web", "web"]
+    dev = member(client, "shop")
+    assert client.get("/api/v1/artifacts/unlinked", headers=dev).status_code == 403
+    assert client.post(url, headers=dev, json={"versions": paths}).status_code == 403
+
+
+def test_a_member_requests_an_application_and_an_administrator_decides(client, jfrog):
+    admin, dev = auth("admin"), member(client, "shop")
+    url, requests = "/api/v1/projects/shop/artifacts", "/api/v1/artifacts/requests"
+
+    def ask(application, project="shop"):
+        body = {"application": application}
+        return client.post(f"/api/v1/projects/{project}/artifacts/requests", headers=dev, json=body)
+
+    sent = len(jfrog.requests)
+    assert ask(ORDERS).status_code == 201
+    assert ask(ORDERS).status_code == 422  # once
+    unknown = ask("docker-prod/acme/unknown")  # the member is not told that it does not exist
+    assert unknown.status_code == 201
+    assert ask(BILLING, project="secret").status_code == 404
+    assert len(jfrog.requests) == sent
+    # A request gives nothing by itself, and the member does not decide
+    assert client.get(url, headers=dev).json()["applications"] == []
+    [first, second] = client.get(requests, headers=admin).json()
+    approve = f"{requests}/{first['id']}/approve"
+    assert client.get(requests, headers=dev).status_code == 403
+    assert client.post(approve, headers=dev).status_code == 403
+    assert client.delete(f"{requests}/{first['id']}", headers=dev).status_code == 403
+
+    assert client.post(approve, headers=admin).json()["application"] == ORDERS
+    refused = client.post(f"{requests}/{second['id']}/approve", headers=admin)
+    assert refused.status_code == 422 and "check its path" in refused.json()["detail"]
+    assert client.delete(f"{requests}/{second['id']}", headers=admin).status_code == 204
+    shown = client.get(url, headers=dev).json()
+    assert [item["application"] for item in shown["applications"]] == [ORDERS]
+    assert shown["requests"] == []

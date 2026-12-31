@@ -109,8 +109,15 @@ Import depuis [Artifactory](../usage/connectors/artifactory.md) :
 | `GET /api/v1/artifacts/applications?search=` | `settings.manage` | Applications des dépôts listés dont le chemin contient le texte (50 au plus) |
 | `GET /api/v1/artifacts/links` | `settings.manage` | Applications associées à tous les projets |
 | `POST /api/v1/projects/{project}/artifacts` | `settings.manage` | Associe une application : `{"application": "docker-prod-local/acme/orders"}` ; `404` si le projet n'existe pas (`POST /api/v1/projects` le crée) |
+| `PUT /api/v1/projects/{project}/artifacts/{id}` | `settings.manage` | Comment reconnaître la version en production : `{"production_rule": "env=prod"}`, `"latest"`, ou `null` (à la main) |
+| `GET /api/v1/artifacts/unlinked` | `settings.manage` | Applications associées à aucun projet, avec un nom de projet suggéré (500 au plus, `truncated` s'il y en a d'autres) |
+| `POST /api/v1/artifacts/repository-names` | `settings.manage` | `{"versions": [...]}` (20 au plus) : nom du dépôt Git de chacune, d'après son build-info |
+| `GET /api/v1/artifacts/requests` | `settings.manage` | Applications demandées par les membres |
+| `POST /api/v1/artifacts/requests/{id}/approve`, `DELETE /api/v1/artifacts/requests/{id}` | `settings.manage` | Approuve (`422` si l'application n'a aucune version) ou rejette une demande |
+| `POST /api/v1/projects/{project}/artifacts/requests` | `reports.write` sur le projet | Demande une application : `{"application": "docker-prod-local/acme/orders"}`, 10 demandes en attente au plus |
 | `DELETE /api/v1/projects/{project}/artifacts/{id}` | `settings.manage` | Dissocie une application (les rapports sont conservés) |
 | `GET /api/v1/projects/{project}/artifacts` | `reports.read` sur le projet | Ses applications, leur dernier import, et si l'appelant peut importer maintenant (`importable`) |
+| `GET /api/v1/projects/{project}/artifacts/status` | `reports.read` sur le projet | Dernière version et version en production de chaque application, et si une autre a été importée (`outdated`) |
 | `GET /api/v1/projects/{project}/artifacts/{id}/versions` | `reports.write` sur le projet | Versions livrées, la plus récente d'abord (100 au plus) |
 | `POST /api/v1/projects/{project}/artifacts/import` | `reports.write` sur le projet | `{"versions": ["docker-prod-local/acme/orders/1.4.2/manifest.json"]}`, une version de chaque application : `201` avec `report_id`, `components` et `vulnerabilities` ; `409` si le connecteur est désactivé ou si un autre import est en cours ; `422` si une version n'a aucune dépendance à importer ; `502` si Artifactory ou Xray échoue |
 
@@ -189,7 +196,7 @@ un import à la fois par processus du serveur Controller. L'archive est lue en m
 - **Tester** recherche un fichier dans les dépôts, puis lit la version de Xray.
 - Un import appelle Xray (`summary/artifact`, puis `component/exportDetails`) et, pour une image
   sans dépendance applicative, le build-info d'Artifactory.
-- Le changement des associations et l'import sont enregistrés dans le journal d'audit
+- Les demandes, leurs décisions, le changement des associations et l'import sont enregistrés dans le journal d'audit
   (`project.artifacts_changed`).
 
 ## Connecteurs tiers

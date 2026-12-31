@@ -40,6 +40,41 @@ An application is the folder that holds its versions:
 Only administrators search the repositories: the members of a project see nothing of Artifactory
 but the versions of its own applications.
 
+### Linking many applications at once
+
+Under **Applications without a project**, **List the applications** shows those of the repositories
+that no project has (among their last 10,000 files, 500 applications at a time):
+
+1. check the applications to link;
+2. correct the names of their projects. The suggestion is the last folder of the path; **Use the
+   names of the Git repositories** reads the build-info of the checked applications instead, the
+   best choice when your pipelines publish one;
+3. click **Link the selection**. The missing projects are created (`projects.create` permission).
+
+Look at the badges first: **Existing project** and **Shared by several applications** mean that the
+members of that project will see this application too. Two teams may each have a `web`.
+
+An application that is refused stays in the list with its reason; the others are linked.
+
+### Requests of the members
+
+A member who may save reports clicks **Request an application** on the page of its project and gives
+the path of the application. Nothing tells whether it exists: a member does not explore the
+repositories. The administrators see a badge next to **Connectors** in the menu, then approve or
+reject the request in the **Projects** tab. An application without any version is refused.
+
+### Version in production
+
+For each linked application, an administrator tells how to recognize the version in production:
+
+| Choice | When to use it |
+|---|---|
+| **Chosen by hand** (default) | Artifactory does not tell which version runs |
+| **Last version delivered** | The repository only receives versions put into production (promotion to a dedicated repository) |
+| **Property…** | The pipeline sets a property on the delivered file, for example `env=prod`: on `manifest.json` for an image, on the war or jar otherwise. The last file that has it wins |
+
+The version is then chosen in advance at the next import. It still has to be imported by a person.
+
 ## Importing the version in production
 
 The page of the project then shows the **Delivered applications** card. A member who may save
@@ -52,6 +87,10 @@ reports (`reports.write`):
 The import saves one dependency scan of the project, on the branch `production`, which becomes its
 inventory. Import again after each delivery: Artifactory does not know which version runs, so
 nothing is imported on its own.
+
+A warning on the card tells when to import again: **1.5.0 is now in production** when the version in
+production is recognized, else **1.5.0 was delivered since**, which does not mean that it runs. It is
+read from Artifactory at most every 5 minutes.
 
 - **All or nothing**: when the dependencies of one application cannot be read, nothing is saved. A
   partial inventory would look like a safe project.

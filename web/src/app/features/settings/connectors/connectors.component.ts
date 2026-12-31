@@ -7,6 +7,7 @@ import { TranslatePipe } from '../../../core/i18n/translate.pipe';
 import { HelpLinkComponent } from '../../../shared/components/help-link/help-link.component';
 import { ConnectorTarget, ConnectorInfo } from '../../../core/models/api.models';
 import { ApiService } from '../../../core/services/api.service';
+import { PendingCountsService } from '../../../core/services/pending-counts.service';
 import { describeError } from '../settings-page';
 import { ArtifactLinksComponent } from './artifact-links.component';
 import { ConnectorConnectionComponent } from './connector-connection.component';
@@ -57,11 +58,14 @@ const PLUGIN_LOOK = { icon: 'bi-puzzle', about: 'connectors.about.plugin' as Mes
 })
 export class ConnectorsComponent {
   private readonly api = inject(ApiService);
+  private readonly pendingCounts = inject(PendingCountsService);
 
   readonly settings = rxResource({ stream: () => this.api.connectors() });
   readonly targets = rxResource({ stream: () => this.api.connectorTargets() });
   /** Applications of Artifactory linked to the projects. */
   readonly links = rxResource({ stream: () => this.api.artifactLinks() });
+  /** Applications the members ask to link to their projects. */
+  readonly requests = rxResource({ stream: () => this.api.artifactRequests() });
   readonly projects = rxResource({ stream: () => this.api.projects() });
 
   readonly connectors = computed(() => this.settings.value()?.connectors ?? []);
@@ -121,6 +125,18 @@ export class ConnectorsComponent {
       return new Set((this.links.value() ?? []).map((link) => link.project)).size;
     }
     return this.targetsOf(connector).length;
+  }
+
+  /** Applications waiting for a decision (import source only). */
+  pending(connector: ConnectorInfo): number {
+    return connector.purpose === 'import' ? (this.requests.value() ?? []).length : 0;
+  }
+
+  artifactsChanged(): void {
+    this.links.reload();
+    this.requests.reload();
+    this.projects.reload();
+    this.pendingCounts.changed();
   }
 
   /** The switch can be turned on once configured, and always turned off (unless locked). */

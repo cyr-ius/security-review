@@ -6,6 +6,46 @@
   <div class="alert alert-success py-2" role="status">{{ text | t }}</div>
 }
 
+@if (requests().length) {
+  <h3 class="h6">{{ 'artifacts.requests' | t }}</h3>
+  <ul class="list-group mb-3">
+    @for (request of requests(); track request.id) {
+      <li class="list-group-item d-flex flex-wrap align-items-center gap-2">
+        <div class="me-auto text-break">
+          <span class="font-monospace">{{ request.application }}</span>
+          <div class="small text-body-secondary">
+            {{
+              'artifacts.requestedFor'
+                | t
+                  : {
+                      project: request.project,
+                      user: request.created_by ?? '',
+                      date: (request.created_at | date: 'dd/MM/yyyy') ?? '',
+                    }
+            }}
+          </div>
+        </div>
+        <button
+          type="button"
+          class="btn btn-sm btn-primary"
+          [disabled]="busy() || !enabled()"
+          (click)="decide(request, true)"
+        >
+          {{ 'artifacts.approve' | t }}
+        </button>
+        <button
+          type="button"
+          class="btn btn-sm btn-outline-secondary"
+          [disabled]="busy()"
+          (click)="decide(request, false)"
+        >
+          {{ 'artifacts.reject' | t }}
+        </button>
+      </li>
+    }
+  </ul>
+}
+
 @if (links().length) {
   <div class="table-responsive mb-3">
     <table class="table table-sm align-middle mb-0">
@@ -13,6 +53,7 @@
         <tr>
           <th scope="col">{{ 'connectors.project' | t }}</th>
           <th scope="col">{{ 'artifacts.application' | t }}</th>
+          <th scope="col">{{ 'artifacts.rule' | t }}</th>
           <th scope="col">{{ 'artifacts.lastImport' | t }}</th>
           <th scope="col">
             <span class="visually-hidden">{{ 'common.delete' | t }}</span>
@@ -24,6 +65,7 @@
           <tr>
             <td class="text-break">{{ link.project }}</td>
             <td class="font-monospace text-break">{{ link.application }}</td>
+            <td><app-artifact-rule [link]="link" (changed)="changed.emit()" /></td>
             <td class="small text-body-secondary">
               {{ (link.imported_at | date: 'dd/MM/yyyy') ?? ('artifacts.never' | t) }}
             </td>
@@ -152,4 +194,6 @@
       </form>
     }
   }
+  <hr />
+  <app-artifact-bulk [projectNames]="projects()" (changed)="changed.emit()" />
 }

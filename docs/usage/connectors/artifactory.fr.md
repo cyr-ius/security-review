@@ -39,6 +39,45 @@ Une application est le dossier qui contient ses versions :
 Seuls les administrateurs recherchent dans les dépôts : les membres d'un projet ne voient
 d'Artifactory que les versions de leurs propres applications.
 
+### Associer de nombreuses applications à la fois
+
+Sous **Applications sans projet**, **Lister les applications** affiche celles des dépôts qu'aucun
+projet n'a (parmi leurs 10 000 derniers fichiers, 500 applications à la fois) :
+
+1. cochez les applications à associer ;
+2. corrigez le nom de leur projet. La suggestion est le dernier dossier du chemin ; **Utiliser les
+   noms des dépôts Git** lit plutôt le build-info des applications cochées, le meilleur choix quand
+   vos pipelines en publient un ;
+3. cliquez sur **Associer la sélection**. Les projets manquants sont créés (permission
+   `projects.create`).
+
+Regardez d'abord les badges : **Projet existant** et **Commun à plusieurs applications** signifient
+que les membres de ce projet verront aussi cette application. Deux équipes peuvent avoir chacune un
+`web`.
+
+Une application refusée reste dans la liste avec sa raison ; les autres sont associées.
+
+### Demandes des membres
+
+Un membre autorisé à enregistrer des rapports clique sur **Demander une application** dans la page de
+son projet et donne le chemin de l'application. Rien ne lui dit si elle existe : un membre n'explore
+pas les dépôts. Les administrateurs voient un badge à côté de **Connecteurs** dans le menu, puis
+approuvent ou rejettent la demande dans l'onglet **Projets**. Une application sans aucune version est
+refusée.
+
+### Version en production
+
+Pour chaque application associée, un administrateur indique comment reconnaître la version en
+production :
+
+| Choix | Quand l'utiliser |
+|---|---|
+| **Choisie à la main** (défaut) | Artifactory ne dit pas quelle version tourne |
+| **Dernière version livrée** | Le dépôt ne reçoit que des versions mises en production (promotion vers un dépôt dédié) |
+| **Propriété…** | Le pipeline pose une propriété sur le fichier livré, par exemple `env=prod` : sur `manifest.json` pour une image, sinon sur le war ou le jar. Le dernier fichier qui l'a l'emporte |
+
+La version est alors choisie d'avance au prochain import. Une personne doit toujours l'importer.
+
 ## Importer la version en production
 
 La page du projet affiche alors la carte **Applications livrées**. Un membre autorisé à enregistrer
@@ -51,6 +90,10 @@ des rapports (`reports.write`) :
 L'import enregistre un scan de dépendances du projet, sur la branche `production`, qui devient son
 inventaire. Importez de nouveau après chaque livraison : Artifactory ne sait pas quelle version
 tourne, rien n'est donc importé tout seul.
+
+Un avertissement sur la carte indique quand importer de nouveau : **1.5.0 est maintenant en
+production** quand la version en production est reconnue, sinon **1.5.0 livrée depuis**, ce qui ne
+veut pas dire qu'elle tourne. Il est lu dans Artifactory au plus toutes les 5 minutes.
 
 - **Tout ou rien** : si les dépendances d'une application ne peuvent pas être lues, rien n'est
   enregistré. Un inventaire partiel ferait passer le projet pour sûr.

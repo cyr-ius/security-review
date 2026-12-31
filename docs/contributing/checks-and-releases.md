@@ -128,6 +128,11 @@ from the Conventional Commits:
    distributions to the release, which is published only then.
    A tag created with the workflow token triggers no workflow: `release-please.yml` starts
    `publish.yml` itself, with `workflow_dispatch` on the tag.
+4. `publish.yml` then starts the `announce.yml` workflow of the website
+   (`sec-review/security-review.net`), which writes the version there and opens the pull request
+   that publishes it. This takes the `WEBSITE_TOKEN` secret: a fine-grained token limited to that
+   repository, with the **Actions** permission (write) only. Without it, the job only gives a
+   warning. A pre-release is not announced.
 
 ### Deprecations
 

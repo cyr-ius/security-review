@@ -1,22 +1,24 @@
 import { DatePipe } from '@angular/common';
 import { Component, computed, inject, input, linkedSignal, output, signal } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
+import { FormField, form, maxLength, minLength, required } from '@angular/forms/signals';
 import { RouterLink } from '@angular/router';
 import { firstValueFrom, forkJoin, map, of } from 'rxjs';
 import { Message, msg } from '../../../core/i18n/i18n.service';
 import { TranslatePipe } from '../../../core/i18n/translate.pipe';
-import { ArtifactImported, ArtifactLink } from '../../../core/models/api.models';
+import { ArtifactImported, ArtifactLink, ArtifactStatus } from '../../../core/models/api.models';
 import { ApiService } from '../../../core/services/api.service';
 import { HelpLinkComponent } from '../../../shared/components/help-link/help-link.component';
 import { errorDetail } from '../../../shared/utils/error-detail';
 
 /**
- * Applications of Artifactory delivered by the project (nothing is shown without any): who may
- * save its reports chooses the version in production of each one and imports their dependencies.
+ * Applications of Artifactory delivered by the project: who may save its reports requests one,
+ * chooses the version in production of each one and imports their dependencies. The card tells
+ * when the inventory is behind. Nothing is shown to a reader without any application.
  */
 @Component({
   selector: 'app-project-artifacts',
-  imports: [DatePipe, HelpLinkComponent, RouterLink, TranslatePipe],
+  imports: [DatePipe, FormField, HelpLinkComponent, RouterLink, TranslatePipe],
   templateUrl: './project-artifacts.component.html',
 })
 export class ProjectArtifactsComponent {
@@ -36,6 +38,35 @@ export class ProjectArtifactsComponent {
   readonly importable = computed(
     () => this.artifacts.hasValue() && this.artifacts.value().importable,
   );
+
+  readonly requests = computed(() =>
+    this.artifacts.hasValue() ? this.artifacts.value().requests : [],
+  );
+  readonly visible = computed(
+    () => this.importable() || this.applications().length > 0 || this.requests().length > 0,
+  );
+
+  /** Read apart: it queries Artifactory, and its failure only hides the warning. */
+  private readonly status = rxResource({
+    params: () =>
+      this.applications().some((link) => link.imported_path) ? this.applications() : undefined,
+    stream: () => this.api.artifactStatus(this.project()),
+  });
+  private readonly statusById = computed(
+    () =>
+      new Map<number, ArtifactStatus>(
+        this.status.hasValue() ? this.status.value().map((item) => [item.id, item]) : [],
+      ),
+  );
+
+  /** The application is being requested. */
+  readonly requesting = linkedSignal({ source: this.project, computation: () => false });
+  readonly requestModel = signal({ application: '' });
+  readonly requestForm = form(this.requestModel, (path) => {
+    required(path.application);
+    minLength(path.application, 3);
+    maxLength(path.application, 500);
+  });
 
   /** The versions are being chosen: they are only read from Artifactory then. */
   readonly choosing = linkedSignal({ source: this.project, computation: () => false });
@@ -59,13 +90,16 @@ export class ProjectArtifactsComponent {
       : null;
   });
 
-  /** Path chosen for each application, by link id: the version already imported at first. */
+  /** Path chosen for each application, by link id: the version in production when its rule tells
+   * it, else the one already imported. */
   readonly chosen = linkedSignal<Record<number, string>>(() => {
     const read = this.versions.hasValue() ? this.versions.value() : [];
     return Object.fromEntries(
       read.map(({ link, versions }) => [
         link.id,
-        versions.some((v) => v.path === link.imported_path) ? (link.imported_path ?? '') : '',
+        versions.find((v) => v.production)?.path ??
+          versions.find((v) => v.path === link.imported_path)?.path ??
+          '',
       ]),
     );
   });
@@ -87,6 +121,37 @@ export class ProjectArtifactsComponent {
   /** Version of the last import: the folder of its file. */
   importedVersion(link: ArtifactLink): string {
     return link.imported_path?.split('/').at(-2) ?? '';
+  }
+
+  /** Why the inventory of an application is behind (null: it is not, or it is unknown). */
+  warning(link: ArtifactLink): Message | null {
+    const status = this.statusById().get(link.id);
+    if (!status?.outdated) {
+      return null;
+    }
+    return link.production_rule && status.production
+      ? msg('artifacts.nowInProduction', { version: status.production.version })
+      : msg('artifacts.newerDelivered', { version: status.latest?.version ?? '' });
+  }
+
+  async request(event: Event): Promise<void> {
+    event.preventDefault();
+    if (this.requestForm().invalid() || this.busy()) {
+      return;
+    }
+    this.busy.set(true);
+    this.error.set(null);
+    try {
+      const application = this.requestModel().application.trim();
+      await firstValueFrom(this.api.requestArtifact(this.project(), application));
+      this.requestModel.set({ application: '' });
+      this.requesting.set(false);
+      this.artifacts.reload();
+    } catch (error: unknown) {
+      this.error.set(msg('settings.refusedDetail', { detail: errorDetail(error) }));
+    } finally {
+      this.busy.set(false);
+    }
   }
 
   choose(link: ArtifactLink, event: Event): void {

@@ -4,10 +4,16 @@ import { FormField, form, hidden, maxLength, minLength, required } from '@angula
 import { firstValueFrom } from 'rxjs';
 import { Message, msg } from '../../../core/i18n/i18n.service';
 import { TranslatePipe } from '../../../core/i18n/translate.pipe';
-import { ArtifactApplication, ArtifactLink } from '../../../core/models/api.models';
+import {
+  ArtifactApplication,
+  ArtifactLink,
+  ArtifactRequest,
+} from '../../../core/models/api.models';
 import { ApiService } from '../../../core/services/api.service';
 import { AuthService } from '../../../core/services/auth.service';
 import { errorDetail } from '../../../shared/utils/error-detail';
+import { ArtifactBulkComponent } from './artifact-bulk.component';
+import { ArtifactRuleComponent } from './artifact-rule.component';
 
 /** Choice of the project list that creates a project: never a project name, which has no "+". */
 const NEW_PROJECT = '+';
@@ -18,7 +24,7 @@ const NEW_PROJECT = '+';
  */
 @Component({
   selector: 'app-artifact-links',
-  imports: [DatePipe, FormField, TranslatePipe],
+  imports: [ArtifactBulkComponent, ArtifactRuleComponent, DatePipe, FormField, TranslatePipe],
   templateUrl: './artifact-links.component.html',
 })
 export class ArtifactLinksComponent {
@@ -26,6 +32,8 @@ export class ArtifactLinksComponent {
   readonly auth = inject(AuthService);
 
   readonly links = input.required<readonly ArtifactLink[]>();
+  /** Applications the members ask to link. */
+  readonly requests = input.required<readonly ArtifactRequest[]>();
   readonly projectNames = input.required<readonly string[]>();
   /** The source is switched on: Artifactory can be searched. */
   readonly enabled = input.required<boolean>();
@@ -93,6 +101,20 @@ export class ArtifactLinksComponent {
       this.linkModel.set({ project: '', newName: '', application: '' });
       this.changed.emit();
       return msg('artifacts.linked', { project });
+    });
+  }
+
+  async decide(request: ArtifactRequest, approve: boolean): Promise<void> {
+    await this.run(async () => {
+      if (approve) {
+        await firstValueFrom(this.api.approveArtifactRequest(request.id));
+      } else {
+        await firstValueFrom(this.api.rejectArtifactRequest(request.id));
+      }
+      this.changed.emit();
+      return approve
+        ? msg('artifacts.linked', { project: request.project })
+        : msg('artifacts.requestRejected');
     });
   }
 

@@ -464,6 +464,21 @@ class ArtifactLink(SQLModel, table=True):
     imported_path: str | None = Field(default=None, max_length=1000)
     imported_at: datetime | None = Field(default=None)
     imported_by: str | None = Field(default=None, max_length=200)
+    # Which version runs: "latest", a property ("env=prod"), or None when only a person knows
+    production_rule: str | None = Field(default=None, max_length=130)
+
+
+class ArtifactRequest(SQLModel, table=True):
+    """A member asks an administrator to link an application of Artifactory to its project; the
+    row is deleted by the decision, which the audit log keeps (see connectors.imports)."""
+
+    __table_args__ = (UniqueConstraint("project", "application"),)
+
+    id: int | None = Field(default=None, primary_key=True)
+    project: str = Field(index=True, max_length=200)
+    application: str = Field(max_length=500)
+    created_at: datetime = Field(default_factory=utcnow)
+    created_by: str | None = Field(default=None, max_length=200)
 
 
 class FindingPublic(FindingBase):

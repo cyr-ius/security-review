@@ -68,6 +68,11 @@
                   <i class="bi bi-folder2" aria-hidden="true"></i>
                   {{ 'connectors.projects' | t: { count: projectCount(connector) } }}
                 </span>
+                @if (pending(connector); as count) {
+                  <span class="badge rounded-pill text-bg-warning">
+                    {{ 'artifacts.pending' | t: { count } }}
+                  </span>
+                }
               </div>
             </div>
           </div>
@@ -220,6 +225,13 @@
               <span class="badge rounded-pill text-bg-secondary">{{
                 projectCount(connector)
               }}</span>
+              @if (pending(connector); as count) {
+                <span
+                  class="badge rounded-pill text-bg-warning"
+                  [title]="'artifacts.pending' | t: { count }"
+                  >{{ count }}</span
+                >
+              }
             </button>
           </li>
         </ul>
@@ -235,7 +247,8 @@
                 [links]="links.value() ?? []"
                 [projectNames]="projectNames()"
                 [enabled]="connector.enabled && !locked()"
-                (changed)="links.reload(); projects.reload()"
+                [requests]="requests.value() ?? []"
+                (changed)="artifactsChanged()"
               />
             } @else {
               <app-connector-targets
