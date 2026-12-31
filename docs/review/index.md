@@ -31,7 +31,8 @@ Rule details: [Rules](rules.md).
 ### Checklists: the expert's eye
 
 - A checklist covers a **domain**: `python`, `java`, `go`, `csharp`, `rust`, `angular`, `node`,
-  `api`, `auth`, `internet-exposed`, `llm`, `privacy`, `config`, `cicd`, `dependencies`.
+  `api`, `auth`, `internet-exposed`, `llm`, `privacy`, `config`, `cicd`, `dependencies`..., or a
+  [framework](checklists.md#frameworks) (`django`, `spring`, `nextjs`, `laravel`...).
 - Each item says what to look for. Example: "every query is filtered by the tenant of the
   token".
 - Checklists cover what a pattern cannot see: business logic, access rights, flows across
@@ -101,6 +102,8 @@ The choice depends on the **prompt** you run, then on the agent's judgment.
 - The prompt then names the **other** available checklists, your internal domains included.
 - The agent fetches with `get_review_checklist` those that apply to the code. Example: a Python
   project with a `Dockerfile` gets `python`, then the agent asks for `config`.
+- The checklist of a **framework** is added when you name it (`python, django`) or when the code
+  given to the prompt imports it; otherwise the agent fetches it.
 - **Without a prompt**, nothing is included up front. The agent must call `list_checklists`
   then `get_review_checklist` itself. Your `AGENTS.md` must ask it to (see below).
 

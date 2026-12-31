@@ -661,6 +661,11 @@ _EXTENSIONS = {
     ".tf": "terraform",
     ".tfvars": "terraform",
     ".html": "angular",  # Angular templates ([innerHTML], bypassSecurityTrust...)
+    # Templates of the other frameworks: the rules of the templates and of the browser code
+    ".vue": "angular",
+    ".twig": "angular",
+    ".jinja": "angular",
+    ".jinja2": "angular",
     ".yml": "yaml",
     ".yaml": "yaml",
     ".properties": "config",

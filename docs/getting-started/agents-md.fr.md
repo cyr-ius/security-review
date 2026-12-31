@@ -46,6 +46,7 @@ modifie.
    piste dans le code.
 2. Appelez `list_checklists`, puis `get_review_checklist` pour :
    - le langage de chaque fichier modifié et `*` ;
+   - chaque framework utilisé par le code (`django`, `spring`, `nextjs`...) ;
    - `api` si des routes ou des endpoints changent ;
    - `auth` si la connexion, les comptes, les sessions ou les rôles changent ;
    - `llm` si du code qui appelle un modèle de langage, un agent ou un serveur MCP change ;
