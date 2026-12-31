@@ -206,7 +206,8 @@ async def test_codebase_review_prompt():
     assert "Ask the user for the repository branch" in text
     assert "`git branch --show-current`" not in text
     assert "`git rev-parse HEAD`" in text
-    assert "--branch <branch>" in text and "--commit <commit_sha>" in text
+    # The command of scan_codebase carries the branch: only the commit is left to add
+    assert "already carries the supplied branch" in text and "--commit <commit_sha>" in text
 
 
 @pytest.mark.anyio

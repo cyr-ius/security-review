@@ -54,7 +54,7 @@ uvx --no-index --find-links https://secreview.example.com/api/ci-client/ \
 | `gate` | [Gate](../../review/gate.md) of the project |
 | `sarif` | SARIF 2.1.0 log of the project, optionally of one branch with `--branch` (`branch` parameter of `GET /api/v1/ci/sarif`, [SARIF export](../reports/sarif.md)) |
 | `trend` | Trend report of the project ([Trend report](#trend-report)) |
-| `scan-codebase` | Sends the files of the repository to the Controller server, which scans them with its rules ([Whole codebase analysis](../../review/analysis/scan-codebase.md)) |
+| `scan-codebase` | Sends the files of the repository to the Controller server, which scans them with its rules ([Whole codebase analysis](../../review/analysis/scan-codebase.md)); `--with-deps` also runs `scan-deps` |
 | `scan-deps` | Sends manifests and lockfiles to the Controller server, which checks them against its advisories ([Dependencies](../../review/analysis/dependencies.md#scan-in-a-pipeline-security-review-ci-scan-deps)) |
 | `report` | Stores a whole review written as JSON by an agent without MCP, such as the [Agent Skill](../agent-skill.md#recording-the-review) |
 | `lsp` | Language server of the [editors](../ide.md) (stdio; OAuth sign-in from the editor, or personal `ci` token in `SECREVIEW_CI_TOKEN`) |

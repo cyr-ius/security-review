@@ -578,22 +578,22 @@ manifest path as `file_path`: the finding then matches the one of a dependency s
 # How to get the leads, with security-review-ci on the workstation or without it
 _CODEBASE_LEADS = """\
 If scan results are given below, start from them. Otherwise, if you can run \
-`uvx` in a shell, call `scan_codebase` with the project and run the commands it gives at \
-the root of the repository: the Controller server scans every file as it is, without you \
-reading them, and the summary lists the files and rules to verify first; keep the \
-`review_group` it returns for the report. Before running the commands, use the supplied \
-`branch` and determine `commit_sha` with `git rev-parse HEAD`. Add `--branch <branch>` to both \
-`security-review-ci` commands, and `--commit <commit_sha>` only when the working tree is clean \
-(`git status --porcelain` prints nothing): the scan of a modified tree is not a scan of that \
-commit, and is saved as not exact. Do not guess detached or unavailable metadata. \
+`uvx` in a shell, call `scan_codebase` with the project and run the command it gives at \
+the root of the repository: the Controller server scans the code and the dependency files as \
+they are, without you reading them, and the summary lists the files and rules to verify \
+first; keep the `review_group` it returns for the report. Before running the command, \
+use the supplied `branch` and determine `commit_sha` with `git rev-parse HEAD`. The command \
+already carries the supplied branch: add `--commit <commit_sha>` only when the working \
+tree is clean (`git status --porcelain` prints nothing): the scan of a modified tree is not a \
+scan of that commit, and is saved as not exact. Do not guess detached or unavailable metadata. \
 Pass the same values to `save_security_report`. If that tool is not \
 available or fails, and `security-review-ci` is set up (`SECREVIEW_CONTROLLER_URL` and a \
 personal ci token in `SECREVIEW_CI_TOKEN`), run \
-`security-review-ci scan-codebase . --project <name> --save --format summary` yourself with the \
-supplied \
-`--branch` and, on a clean working tree, the determined `--commit`, or ask the user \
-to run it and paste the output. As a last resort, call `scan_code` file by file on the files \
-you read. A match is a lead, not a finding: confirm each one by reading the surrounding code."""
+`security-review-ci scan-codebase . --project <name> --save --format summary --with-deps` \
+yourself with the supplied `--branch` and, on a clean working tree, the determined `--commit`, \
+or ask the user to run it and paste the output. As a last resort, call `scan_code` file by \
+file on the files you read. A match is a lead, not a finding: confirm each one by \
+reading the surrounding code."""
 _CODEBASE_LEADS_NO_CLIENT = """\
 If scan results are given below, start from them. Otherwise call `scan_code` file by file on the \
 files you read, those of the next step first. A match is a lead, not a finding: confirm each one \

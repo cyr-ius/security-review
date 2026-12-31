@@ -66,6 +66,24 @@ The client chooses the files; the Controller server never reads its own disk.
     The source code is sent to the Controller server (HTTPS, or plain HTTP to a loopback address or
     with `--allow-http`). Exclude what must not leave the agent with `--exclude`.
 
+### Code and dependencies in one command
+
+The code scan does not send the lockfiles nor most manifests (`package.json`, `pom.xml`,
+`requirements.txt`…). With `--with-deps`, the same command first runs
+[`scan-deps`](dependencies.md#scan-in-a-pipeline-security-review-ci-scan-deps) on the directory:
+
+```bash
+security-review-ci scan-codebase . --project portal --branch "$BRANCH" --with-deps --save
+```
+
+- With `--save`, each scan stores its own report (`dependency-scan` and `scan-codebase`).
+- The exit code is the worst of both: `1` when one of them blocks, `2` when one fails. The code
+  scan still runs when the dependency scan fails.
+- Without any manifest, lockfile or SBOM, only the code is scanned, with a note on stderr.
+- `--exclude`, `--no-git`, `--fail-on`, `--skip-if-saved` and `--with-base` apply to both scans.
+- Only with `--format text` or `summary`, and not with `--changed`. For the other formats or
+  `--require-database`, run `scan-deps` on its own.
+
 ### Limits of the Controller server
 
 | Variable | Default | Effect |
@@ -160,26 +178,26 @@ files** and without the developer installing anything or creating a `ci` token:
    the Controller server, which issues a
    **single-use ticket** valid a few minutes (`SECREVIEW_SCAN_TICKET_TTL_SECONDS`, 600 seconds
    by default);
-2. the tool returns two commands (only one with `scope` `code` or `deps`), which the agent runs
-   at the root of the repository:
+2. the tool returns one command, which scans the code and the dependencies (only one of them with
+   `scope` `code` or `deps`) and which the agent runs at the root of the repository:
 
     ```bash
     echo 'secreview_scan_…' | uvx --no-index --find-links https://secreview.example.com/api/ci-client/ \
-        security-review-ci@X.Y.Z scan-codebase . --url https://secreview.example.com \
-        --project portal --save --token-stdin --format summary --branch main
+        security-review-ci@X.Y.Z scan-codebase . --format summary --with-deps \
+        --url https://secreview.example.com --project portal --save --token-stdin --branch main
     ```
 
     `uvx` runs the [client served by the Controller server](../../advanced/architecture/ci.md#from-the-controller-server)
     without installing it (only `uv` is needed), at the version of the MCP server (`X.Y.Z`);
     the ticket goes on the standard input, never on the command line;
     `branch` is required for every codebase scan scope (`all`, `code` or `deps`) and is added
-    to the returned commands. The agent adds `--commit` only when the working tree is clean
+    to the returned command. The agent adds `--commit` only when the working tree is clean
     (`git status --porcelain` prints nothing): the scan of a modified tree is saved as
     [not exact](../../advanced/architecture/ci.md#exact-snapshots), and the diff-aware gate
     ignores it.
 3. the Controller server scans the files and saves a `scan-codebase` report (and a
-    `dependency-scan` report with the `scan-deps .` command, which finds the manifests, lockfiles
-    and SBOMs itself); `--format summary` only prints the
+    `dependency-scan` report with [`--with-deps`](#code-and-dependencies-in-one-command), which
+    finds the manifests, lockfiles and SBOMs itself); `--format summary` only prints the
     counts and the files and rules with the most matches, so the agent knows what to read first
     without loading every match in its context.
 

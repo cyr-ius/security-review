@@ -1862,20 +1862,20 @@ def scan_codebase(
         ),
     ] = "all",
 ) -> dict:
-    """Get the commands that scan the whole repository on the Controller server, without reading
-    the files: run them in a shell at the root of the repository.
+    """Get the command that scans the whole repository on the Controller server, without reading
+    the files: run it in a shell at the root of the repository.
 
     Only for a review of the whole repository or of all its dependencies, asked for by the
     developer or by request_project (codebase_review). To review a change, before a push
     included, call scan_changes, scan_diff or scan_code instead.
 
     The files go from the workstation to the Controller server through `security-review-ci`
-    (run with uvx, nothing to install), with a single-use ticket valid a few minutes: one code
-    scan and one dependency scan (only the scan of `scope` when it is not `all`). The scans
-    are saved as reports of the project; the code scan prints a short summary of its leads
-    (files and rules), which tells you what to read first, and the dependency scan finds the
-    manifests and lockfiles itself and prints the vulnerable packages. Needs the HTTP MCP
-    server with the delegation of scan_code turned on.
+    (run with uvx, nothing to install), with a single-use ticket valid a few minutes. One
+    command runs the dependency scan and the code scan (only the scan of `scope` when it is not
+    `all`). The scans are saved as reports of the project; the code scan prints a
+    short summary of its leads (files and rules), which tells you what to read first, and the
+    dependency scan finds the manifests and lockfiles itself and prints the vulnerable
+    packages. Needs the HTTP MCP server with the delegation of scan_code turned on.
     """
     ticket, args = _scan_ticket(ctx, project, branch, scope)
     branch = branch.strip()
@@ -1883,17 +1883,18 @@ def scan_codebase(
     if ticket["review_group"]:
         result["review_group"] = ticket["review_group"]
     if scope in ("all", "code"):
-        result["scan_code_command"] = _ci_command(*args, "scan-codebase . --format summary", branch)
-    if scope in ("all", "deps"):
+        scan = "scan-codebase . --format summary" + (" --with-deps" if scope == "all" else "")
+        result["scan_code_command"] = _ci_command(*args, scan, branch)
+    else:
         result["scan_deps_command"] = _ci_command(*args, "scan-deps .", branch)
     result["note"] = (
-        "Run the commands at the root of the repository, unchanged except that you may add "
+        "Run the command at the root of the repository, unchanged except that you may add "
         "--commit and --exclude GLOB (repeatable). --branch is supplied and required; add "
         "--commit <git rev-parse HEAD> only when the working tree is clean (git status "
         "--porcelain prints nothing): the scan of a modified tree is saved as not exact and "
-        "the diff-aware gate ignores it. The dependency scan finds the "
-        "manifests, lockfiles and SBOMs itself (it exits 2 when there is none). The ticket "
-        "works once per command until expires_at; call scan_codebase again for a new "
+        "the diff-aware gate ignores it. The dependency scan (--with-deps, or scan-deps) finds "
+        "the manifests, lockfiles and SBOMs itself; scan-deps exits 2 when there is none. The "
+        "ticket opens each scan once until expires_at; call scan_codebase again for a new "
         "one. Do not read the files to scan them: the output gives the leads to verify."
     )
     if ticket["review_group"]:

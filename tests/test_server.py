@@ -885,10 +885,10 @@ async def test_scan_codebase_gives_commands_with_a_ticket_from_the_controller(mo
     assert f"https://sr.example/api/ci-client/ {pinned} scan-codebase . " in command
     assert "--project shop-api --save --token-stdin" in command and "--format summary" in command
     assert "--branch main" in command
-    # The dependency scan finds the manifests itself: nothing for the agent to fill in
-    assert f"{pinned} scan-deps . --url" in result["scan_deps_command"]
-    assert "--branch main" in result["scan_deps_command"]
-    assert "scan_code_command" not in deps and "scan-deps . " in deps["scan_deps_command"]
+    # One command runs both scans; the dependency scan finds the manifests itself
+    assert "--with-deps" in command and "scan_deps_command" not in result
+    assert f"{pinned} scan-deps . --url" in deps["scan_deps_command"]
+    assert "--branch main" in deps["scan_deps_command"] and "scan_code_command" not in deps
     # A change is scanned with its neighbours, never saved as a scan of the codebase
     assert sent[3][3] == "code"
     assert "scan-codebase . --changed" in changes["scan_command"]
