@@ -1,12 +1,15 @@
 # Roles and permissions
 
-What a [user account](user-accounts.md) may do comes only from its **roles** and its
-**projects**. A role holds permissions on the whole Controller server (rules, tokens, users,
-audit...). Each project of an account holds its own **per-project permissions** (reading,
-writing, triage), as does **All projects**. An OIDC account also holds the roles and projects of the
-[OIDC mappings](sso.md#oidc-mappings) of its identity provider groups. Administrators manage all
-this in the **Accounts**, **Roles** and **OIDC sign-in** tabs of the **Users** page, and on the page of each project
-([members](projects.md#members)).
+This page shows who can do what. What a [user account](user-accounts.md) may do comes only
+from its **roles** and its **projects**:
+
+- a **role** holds rights on the whole Controller server (rules, tokens, users, audit...);
+- each **project** of an account holds its own **per-project permissions** (reading, writing,
+  triage), as does **All projects**;
+- an OIDC account also holds those of the [OIDC mappings](sso.md#oidc-mappings) of its groups.
+
+Administrators manage this in the **Accounts**, **Roles** and **OIDC sign-in** tabs of
+**Users**, and in the [members](projects.md#members) of each project.
 
 The REST API, the limits and the detailed rules are in
 [Access control through the REST API](../advanced/access-control-api.md). The tokens of the
@@ -32,12 +35,13 @@ machines keep a fixed role ([tokens](tokens.md)).
 | `projects.delete` | [Delete a project](projects.md#deleting-a-project) or [rename it](projects.md#renaming-a-project) | |
 | `projects.autojoin` | [Join an existing project](projects.md#joining-a-project) at once, with `reports.read` and `reports.write`, when the agent requests it, unless [its autojoin is blocked](projects.md#blocking-the-autojoin) | |
 
-A permission marked **per project** is given with a project (or with every project), never by a
-role; the others are given by the roles and apply to the whole Controller server. No permission is needed for the
-[personal MCP and CI tokens](tokens.md#personal-mcp-and-ci-tokens): every account may create
-them, unless `SECREVIEW_PERSONAL_TOKENS_ENABLED=false`. They read the projects of `reports.read`
-and save reports or propose a status only on those of `reports.write`: an account that only
-reads a project cannot write to it through its agent.
+A permission marked **per project** is given with a project (or all projects), never by a role.
+The others are given by roles and apply to the whole Controller server.
+
+Every account may create [personal MCP and CI tokens](tokens.md#personal-mcp-and-ci-tokens)
+without any permission, unless `SECREVIEW_PERSONAL_TOKENS_ENABLED=false`. They read the
+projects of `reports.read` and write only on those of `reports.write`: a reader cannot write
+through its agent.
 
 ## Roles
 

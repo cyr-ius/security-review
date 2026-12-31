@@ -8,7 +8,7 @@ serveur Controller.
 flowchart LR
     dev(["Développeur"]) --> agent
     subgraph ws["Poste du développeur"]
-        agent["Assistant IA<br/>VS Code, Claude"] -- "stdio" --> mcp["Serveur MCP<br/>security-review-mcp<br/>(processus lancé par l'assistant)"]
+        agent["Agent IA<br/>VS Code, Claude"] -- "stdio" --> mcp["Serveur MCP<br/>security-review-mcp<br/>(processus lancé par l'agent)"]
         mcp --> sqlite[("Base SQLite<br/>locale")]
     end
 ```
@@ -37,10 +37,54 @@ VS Code, GitHub Copilot et Claude lisent le même fichier `.mcp.json` à la raci
 Pour modifier un réglage, ajoutez des variables `SECREVIEW_*` dans un objet `env` à côté de `args` (voir
 [Configuration](../reference/configuration.md#serveur-mcp)).
 
-Ouvrez ensuite le chat de l'hôte et lancez le prompt `security-review`.
+C'est terminé ! Votre agent peut maintenant utiliser le serveur MCP. Demandez-lui par exemple une
+revue de sécurité :
+
+- *« Relis mes changements côté sécurité »*
+- *« Fais une revue de sécurité de tout le dépôt »*
+
+!!! info "Règles, checklists et normes"
+    Les règles de scan et les checklists sont livrées avec le serveur et s'utilisent telles quelles :
+    pas de modification, d'ajout ni de suppression en mode local. Aucune norme de développement n'est
+    fournie. Pour les personnaliser, passez au [mode partagé](deploy.md).
 
 Sans `uvx` (paquet installé, poste hors ligne, sources, conteneur) : voir
 [Installation : autres cas](../advanced/deployment/installation.md).
+
+## Rapport des findings (SECURITY_REPORT.md)
+
+Demandez les findings du projet à l'agent, par exemple :
+
+- *« Montre-moi les findings de sécurité de ce projet »*
+- *« Écris les findings de sécurité dans SECURITY_REPORT.md »*
+
+Le rapport liste les findings ouverts, le plus grave d'abord, une ligne par finding. Vous pouvez
+aussi demander :
+
+- **le détail** de chaque finding (description, extrait de code, recommandation) : le rapport
+  est alors bien plus long ;
+- **les findings résolus** (corrigés, acceptés, faux positifs).
+
+Le serveur n'écrit jamais sur le disque : c'est l'agent qui écrit `SECURITY_REPORT.md`, et
+l'hôte vous demande d'approuver l'écriture. Le fichier contient des extraits de code : ajoutez-le
+au `.gitignore` s'il ne doit pas être commité.
+
+## Triage en mode local
+
+Triez les findings dans la conversation.
+
+1. Donnez votre décision à l'agent avec vos mots, par exemple :
+    - *« La ligne 12 de app/db.py est un faux positif : la requête est paramétrée »*
+    - *« Accepte le risque du #42 jusqu'au 30 juin : outil interne »*
+2. Votre hôte affiche une confirmation : findings, statut, motif et date d'expiration.
+3. Le statut ne change que si vous confirmez. Vous êtes enregistré comme approbateur.
+
+!!! warning "Refusez une confirmation que vous n'avez pas demandée."
+
+L'hôte doit gérer l'elicitation MCP (Claude Code, VS Code). Sinon, l'agent peut seulement
+proposer un statut.
+
+Détails : [décision du développeur en mode local](../reference/prompts-tools.md#decision-du-developpeur-en-mode-local).
 
 ## Base de données
 
@@ -55,37 +99,7 @@ chemin absolu après `sqlite:///`) :
          "--database-url", "sqlite:////home/me/data/security_reports.db"]
 ```
 
-## Rapport des findings (SECURITY_REPORT.md)
+## Étape suivante
 
-Sans interface web, demandez les findings du projet à l'assistant, par exemple :
-
-- *« Montre-moi les findings de sécurité de ce projet »*
-- *« Écris les findings de sécurité dans SECURITY_REPORT.md »*
-
-Le rapport liste les findings ouverts, le plus grave d'abord, une ligne par finding. Vous pouvez
-aussi demander :
-
-- **le détail** de chaque finding (description, extrait de code, recommandation) : le rapport
-  est alors bien plus long ;
-- **les findings résolus** (corrigés, acceptés, faux positifs).
-
-Le serveur n'écrit jamais sur le disque : c'est l'assistant qui écrit `SECURITY_REPORT.md`, et
-l'hôte vous demande d'approuver l'écriture. Le fichier contient des extraits de code : ajoutez-le
-au `.gitignore` s'il ne doit pas être commité.
-
-## Triage en mode local
-
-Sans interface web, vous triez les findings dans la conversation.
-
-1. Donnez votre décision à l'assistant avec vos mots, par exemple :
-    - *« La ligne 12 de app/db.py est un faux positif : la requête est paramétrée »*
-    - *« Accepte le risque du #42 jusqu'au 30 juin : outil interne »*
-2. Votre hôte affiche une confirmation : findings, statut, motif et date d'expiration.
-3. Le statut ne change que si vous confirmez. Vous êtes enregistré comme approbateur.
-
-!!! warning "Refusez une confirmation que vous n'avez pas demandée."
-
-L'hôte doit gérer l'elicitation MCP (Claude Code, VS Code). Sinon, l'assistant peut seulement
-proposer un statut.
-
-Détails : [décision du développeur en mode local](../reference/prompts-tools.md#decision-du-developpeur-en-mode-local).
+Ajoutez un [fichier AGENTS.md](agents-md.md) à votre dépôt, pour renforcer les consignes données à
+l'agent. Lancez ensuite votre première revue avec les [prompts et outils](../reference/prompts-tools.md).

@@ -48,14 +48,24 @@ security-review-controller db status    # {"current": "0032", "head": "0032", "u
 - On PostgreSQL, a migration takes an advisory lock: instances that start together (several
   replicas, a `db upgrade` run by hand) wait for each other, and the next one finds the schema
   up to date.
-- Version 10 (revision `0039`) moves the groups of web users to roles and projects of the users
-  and OIDC mappings, keeping the rights of each account: the roles keep their permissions on the
-  whole Controller server, their per-project permissions move to the projects of the users, of
-  the mappings and of the role tokens, and the built-in `reader` role goes. It deletes the
-  `triager` and `mcp-user` roles (the API tokens of these roles are revoked). It **cannot be downgraded**: back up the database
-  before upgrading. Revision `0040` then adds `reports.write` wherever `reports.read` is held
-  (accounts, their projects, OIDC mappings), so that the agents keep saving reports: remove it
-  from the accounts that should only read.
+### Upgrading to version 10
+
+!!! warning "No downgrade"
+    Version 10 (revision `0039`) **cannot be downgraded**: back up the database before
+    upgrading.
+
+Revision `0039` moves the groups of web users to roles and projects of the users and OIDC
+mappings, keeping the rights of each account:
+
+- the roles keep their permissions on the whole Controller server;
+- their per-project permissions move to the projects of the users, of the mappings and of the
+  role tokens;
+- the built-in `reader` role goes;
+- the `triager` and `mcp-user` roles are deleted (the API tokens of these roles are revoked).
+
+Revision `0040` then adds `reports.write` wherever `reports.read` is held (accounts, their
+projects, OIDC mappings), so that the agents keep saving reports. Remove it from the accounts
+that should only read.
 
 ### Dedicated migration job
 
@@ -73,11 +83,15 @@ HTTP MCP server, they refuse to start (code `2`) until `db upgrade` has been run
 ## Retention of reports without findings
 
 The Controller server deletes these reports once they are older than
-`SECREVIEW_EMPTY_REPORT_RETENTION_DAYS` days (default `90`): at the start, then every
-day. The latest report of each project is always kept, so a project never disappears from the
-list, and a report with findings is never deleted, whatever their status. The dependency scan
-that tells the components a project uses today is kept too, for the
-[projects affected by a new vulnerability](../usage/vulnerabilities.md). `0` disables the purge.
+`SECREVIEW_EMPTY_REPORT_RETENTION_DAYS` days (default `90`): at the start, then every day. `0`
+disables the purge.
+
+Some reports are always kept:
+
+- a report with findings, whatever their status;
+- the latest report of each project, so a project never disappears from the list;
+- the dependency scan that tells the components a project uses today, for the
+  [projects affected by a new vulnerability](../usage/vulnerabilities.md).
 
 The same purge can be run on demand, for example from a scheduled job when the Controller server is
 not running:

@@ -1,10 +1,14 @@
 # TLS and certificates
 
-The [MCP server](architecture/mcp-server.md) and the [Controller server](architecture/controller.md) serve HTTPS themselves, or
-behind a reverse proxy that terminates TLS.
+This page explains how to serve Security Review over HTTPS. The
+[MCP server](architecture/mcp-server.md) and the
+[Controller server](architecture/controller.md) serve HTTPS themselves, or behind a reverse
+proxy that terminates TLS.
 
-Uvicorn serves HTTPS directly when a certificate is given, for the MCP server as for the
-Controller server (same options, same variables):
+## Built-in TLS
+
+Uvicorn serves HTTPS directly when a certificate is given, for both processes (same options,
+same variables):
 
 ```bash
 security-review-mcp serve --transport streamable-http --host 0.0.0.0 --port 8443 \
@@ -19,12 +23,18 @@ certificate signed by this CA can connect.
 
 ## Certificate authority
 
-The server never generates a certificate: provide one signed by a certificate authority
-trusted by the clients, a public CA (for example Let's Encrypt, or cert-manager in Kubernetes)
-or the **internal CA** of your organization. Its `subjectAltName` must contain the names and
-addresses used by the clients (for example `DNS:secreview.lan,IP:192.168.1.1`); otherwise the
-clients refuse the connection even when they trust the CA. The key file (`key.pem`) never
-leaves the server: keep it readable by the server account only (`chmod 600`).
+The server never generates a certificate. Provide one signed by a certificate authority trusted
+by the clients:
+
+- a public CA (for example Let's Encrypt, or cert-manager in Kubernetes);
+- or the **internal CA** of your organization.
+
+Its `subjectAltName` must contain the names and addresses used by the clients (for example
+`DNS:secreview.lan,IP:192.168.1.1`). Otherwise the clients refuse the connection even when they
+trust the CA.
+
+The key file (`key.pem`) never leaves the server: keep it readable by the server account only
+(`chmod 600`).
 
 With an internal CA, the clients must trust its certificate.
 

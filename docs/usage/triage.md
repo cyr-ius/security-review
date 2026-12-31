@@ -24,20 +24,14 @@ Worth knowing:
     - On the **Findings** page, the **Proposals** view lists the findings waiting for this check.
 - **Low-severity findings** (`low` by default) are accepted by a plain validation,
   with no reason and no date.
-- **An `info` finding is an observation, not a risk**: it cannot be accepted. Mark it
-  **Read** (`acknowledged`, no reason nor date, kept in the next reports while it stays
-  `info`), **Fixed** or **False positive**, or raise its severity first (it can then be
-  accepted like any risk; a read observation raised to a risk is open again). Only an `info`
-  finding can be marked **Read**; until then, an open `info` finding is shown as
-  **Unread**, and the finding lists leave it out by default: choose **Unread** in the status
-  filter to see it. The project counters, the posture, the **Findings** badge and the metrics count
-  the open `info` findings apart, as observations: they are not open findings.
-- **An expired acceptance counts as open again** everywhere: lists, posture, [gate](../review/gate.md),
-  SARIF, trend. The card says that the decision has expired.
-- The person who decides is recorded as the **approver**, and every decision is written to the
-  [audit log](audit-metrics.md). Any decision removes the pending proposal.
-- A triager may also send a finding to Jira or ServiceNow when its project has a destination
-  ([connectors](connectors/index.md#sending-a-finding)).
+- **An `info` finding is an observation, not a risk**: it cannot be accepted.
+    - Mark it **Read** (`acknowledged`, no reason nor date), **Fixed** or **False positive**.
+      **Read** stays in the next reports while the finding is `info`.
+    - To accept it, raise its severity first. A read observation raised to a risk is open again.
+    - Until handled it shows as **Unread**. Lists hide it by default: pick **Unread** in the
+      status filter.
+    - Counters, posture, the **Findings** badge and metrics count open `info` findings apart, as
+      observations.
 
 ![A finding with the proposal of an agent, to apply or reject](../assets/screenshots/triage-proposal.png)
 
@@ -61,12 +55,13 @@ The page has four views, for one project or for every project you read. Each tab
 | **Proposals** | The findings an agent, or a `secreview:ignore` comment, proposed a status for, whatever their status; a filter keeps one proposal (**Fixed**, **False positive**...) |
 | **Accepted risks** | The [risk acceptances](#risk-acceptances), nearest expiry first |
 
-A finding is one row, with its details and the triage actions under it. They are unfolded for the
-findings of the code and folded for the dependencies: click the row to fold or unfold them; the
-button of the last column header does it for all of them. Click a column header to sort the whole
-list, the findings not loaded yet included. The
-**Project** filter is kept from one view to another. A link opens a view with `?view=dependencies`,
-`?view=proposals` or `?view=acceptances`.
+A finding is one row, with its details and triage actions under it:
+
+- code findings are unfolded, dependencies folded: click a row to change it;
+- the button of the last column header folds or unfolds all;
+- click a column header to sort the whole list, including findings not loaded yet;
+- the **Project** filter is kept between views;
+- links open a view with `?view=dependencies`, `?view=proposals` or `?view=acceptances`.
 
 The page can be used with the keyboard alone:
 
@@ -74,40 +69,46 @@ The page can be used with the keyboard alone:
 |---|---|
 | Up, Down | Previous or next row, also from the search field for the first one; Up, from the first row, goes to the open tab |
 | Enter | Fold or unfold the row |
-| Space | Tick or untick the row, for a decision on [several findings](#several-findings-at-once); ticking a row folds it and unticking it unfolds it, with the mouse too, and the box of the header does the same for all the rows |
-| Right, Left | On a row, go to **Raise the severity** of its finding (unfolded if needed), then to its status, and back |
+| Space | Tick or untick the row for a [decision on several findings](#several-findings-at-once) |
+| Right, Left | On a row, go to **Raise the severity** of its finding, then to its status, and back |
+
 | Right, Left | On a tab, open the next or previous view (not while a text is being written) |
 | Backspace | Back to the project |
 
+Ticking a row folds it, unticking unfolds it, with the mouse too. The header box does the same
+for all rows.
+
 ## Several findings at once
 
-On the **Findings** page, a triager ticks the findings to decide on (the box of the header
-ticks every finding shown), then chooses a **New status** and clicks **Apply to N
-finding(s)**. The bar asks what a single decision asks: a **Reason** and an **Expiry date** to
-accept a risk when one of the findings needs them, an optional **Reason** for a false positive. It refuses to accept a selection that holds an
-`info` finding, and to mark as **Read** a selection that holds a risk.
-The decision is saved for all the findings or for none: when one finding is refused, nothing
-changes and the message names it. Each finding gets its own entry in the audit log.
+To decide on several findings:
+
+1. Tick them on the **Findings** page (the header box ticks all those shown).
+2. Choose a **New status**.
+3. Fill what is asked: a **Reason** and **Expiry date** to accept a risk, an optional **Reason**
+   for a false positive.
+4. Click **Apply to N finding(s)**.
+
+It refuses to accept a selection holding an `info` finding, or to mark as **Read** a selection
+holding a risk. All findings are saved or none: if one is refused, the message names it. Each
+gets its own audit log entry.
 
 ## Code and dependencies
 
-The **Dependencies (SCA)** tab of the **Findings** page lists the vulnerabilities of the dependencies
-alone. **Code** lists the findings of the code alone; when a search or a filter also matches
-findings of the other tab, a link opens them. In **Proposals**, the type filter offers both, each with
-the number of findings that match the other filters. **Dependencies (SCA)** lists the
-findings of category `dependency` (the [dependency analysis](../review/analysis/dependencies.md)
-and the dependency reviews), fixed by upgrading a package; **Code** lists every other finding,
-fixed in the code. The gate follows the same split for the
-[rules of a policy](../review/gate.md). A link opens a tab with `?dimension=code` or
+- **Code** lists the findings fixed in the code.
+- **Dependencies (SCA)** lists the findings of category `dependency` (from the
+  [dependency analysis](../review/analysis/dependencies.md) and dependency reviews), fixed by
+  upgrading a package.
+
+When a search also matches the other tab, a link opens it. In **Proposals**, the type filter
+offers both, each with its count. The gate follows the same split for the
+[rules of a policy](../review/gate.md). Links open a tab with `?dimension=code` or
 `?dimension=dependencies`.
 
 ## Finding reported again
 
-When a later report raises the same issue again (same project, rule, file and title, whatever
-the line), it does not add a second finding to review: the new occurrence **replaces** the
-previous one. The system detects the duplicates. A dependency finding is recognized by its
-advisory (or its hygiene rule and file name), whatever its title: a dependency review and a
-dependency scan report a vulnerable package once.
+When a later report raises the same issue (same project, rule, file and title, whatever the
+line), the new occurrence **replaces** the previous one: no duplicate to review.
+[How issues are matched](../advanced/reports/triage-api.md#finding-reported-again).
 
 - A still valid **acceptance** or **false positive** is carried over, with its reason, approver
   and expiry date, as are the comments and a raised severity. The gate does not block again,
@@ -138,14 +139,16 @@ the escalation. To close a finding judged less serious, accept the risk.
 
 ## Risk acceptances
 
-The **Accepted risks** view of the **Findings** page lists the accepted risks, expired ones
-included, nearest expiry first: this is where you renew them, before or after their end. An
-acceptance that expires within 14 days shows **Expires soon**. The tab counts
-the acceptances with an expiry date, in the colour of the nearest one: grey beyond 14 days, yellow
-within 14 days, red once expired. An hourglass in the sidebar counts those expired or about to
-expire, in the same colours. The list opens on the acceptances with an expiry date; **Show all**,
-above the table, or the **Expiry date** filter shows the others. The project, expiry date, state
-and severity filters and the search apply to every acceptance.
+The **Accepted risks** view of **Findings** lists them, expired ones included, nearest expiry
+first. Renew them here, before or after their end.
+
+- An acceptance expiring within 14 days shows **Expires soon**.
+- The tab counts those with an expiry date, in the colour of the nearest: grey beyond 14 days,
+  yellow within, red once expired. A sidebar hourglass counts those expired or about to.
+- The list opens on dated acceptances: **Show all** or the **Expiry date** filter shows others.
+- Project, expiry date, state and severity filters and search apply to all.
+
+On an acceptance:
 
 - **Comments**: the history of the acceptance, oldest first. The reason is the first comment.
   A comment **can be neither edited nor deleted**, and stays with the finding even when the

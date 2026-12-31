@@ -16,23 +16,50 @@ uv run mkdocs build --strict     # ce que fait la CI : un lien cassé fait écho
 - Les liens entre pages visent le fichier anglais (`../reference/cli.md`) : depuis une page
   française, le plugin les fait pointer vers la page française. Les ancres suivent les titres de
   chaque langue (`#report-language` en anglais, `#langue-des-rapports` en français).
-- Les pages suivent l'ordre d'une mise en œuvre : **Démarrage** (`getting-started/`),
-  **Revue de sécurité** (fonctionnement, prompts et outils, règles, checklists, normes, gate, dans `review/`) et **Application** (interface web, triage, jetons, comptes, projets, rôles et permissions, connexion OIDC, journal d'audit, dans `usage/`) ne contiennent que l'essentiel pour travailler ; **Connecteurs**
-  (`usage/connectors/`, sous-menu d'**Application**) a une page par connecteur intégré ; **Avancé** (`advanced/`) regroupe les
-  détails et les fonctions facultatives. Placez une explication
-  détaillée dans `advanced/`, avec au plus une ligne et un lien depuis les pages essentielles.
+- Le menu suit l'ordre d'une mise en œuvre :
+    - **Démarrage** (`getting-started/`), **Revue de sécurité** (`review/`) et **Application**
+      (`usage/`) ne contiennent que l'essentiel pour travailler ;
+    - **Connecteurs** (`usage/connectors/`, sous-menu d'**Application**) a une page par connecteur
+      intégré ;
+    - **Avancé** (`advanced/`) regroupe les détails et les fonctions facultatives.
 - Pour ajouter une page, créez les deux fichiers dans `docs/`, déclarez le fichier anglais dans
   la section `nav` de `mkdocs.yml` et traduisez son titre dans `nav_translations` (langue `fr`
   du plugin `i18n`).
 - Pour montrer un fichier de `examples/`, incluez-le plutôt que de le copier :
-  `--8<-- "kubernetes/postgres.yaml"` (`pymdownx.snippets`, chemins relatifs à `examples/` ; un
-  fichier absent fait échouer le build). Dans un lien vers un fichier du dépôt, écrivez
-  `\{{ release_tag }}` au lieu de `master` : le hook `scripts/mkdocs_hooks.py` le remplace par le
-  tag de la version de `pyproject.toml` (`v3.0.0`), pour que les commandes copiées récupèrent les
-  fichiers de la version documentée. Pour épingler le paquet (`security-review==3.0.0`), écrivez
-  `\{{ release_version }}`, remplacé par la version elle-même.
+  `--8<-- "kubernetes/postgres.yaml"` (`pymdownx.snippets`, chemins relatifs à `examples/`). Un
+  fichier absent fait échouer le build.
+- Pour citer la version documentée, utilisez ces marqueurs, remplacés par le hook
+  `scripts/mkdocs_hooks.py` à partir de `pyproject.toml` :
+    - `\{{ release_tag }}` (`v3.0.0`) au lieu de `master` dans un lien vers un fichier du dépôt ;
+    - `\{{ release_version }}` (`3.0.0`) pour épingler le paquet (`security-review==3.0.0`).
 
 ## Règles de rédaction
+
+### Lisibilité
+
+Écrivez pour une personne qui découvre le produit et cherche une réponse, pas pour celle qui a
+écrit le code.
+
+- **La pratique d'abord, la technique dans Avancé** : hors de la section **Avancé**, une page dit
+  comment faire au quotidien et garde l'essentiel. Fonctionnement interne, cas limites, réglages fins
+  et API vont dans `advanced/`, avec un lien depuis la page pratique. Déplacez-les, ne les
+  supprimez pas.
+- **Commencez par l'utile** : à quoi sert la page ou la section, puis un exemple, puis les détails.
+- **Une idée par paragraphe**, trois phrases au plus, soit moins de 60 mots environ. Au-delà,
+  découpez en liste, en étapes numérotées ou en sous-titres.
+- **Une phrase courte plutôt qu'une parenthèse ou une incise** : pas de suite de propositions
+  séparées par des points-virgules.
+- **Un tableau se parcourt** : une ligne par option ou par commande, une phrase courte par
+  cellule (25 mots au plus). L'explication va sous le tableau.
+- **Un encadré** (`!!! note`, `!!! warning`) pour ce qu'il ne faut pas manquer, un par section au
+  plus.
+- **Des mots simples** : dites l'effet pour le lecteur avant le mécanisme interne. Un détail
+  d'implémentation qui ne change rien pour lui n'a pas sa place dans la page.
+- **Un lien plutôt qu'une répétition** quand une autre page explique déjà le sujet.
+
+La page [Ligne de commande](../reference/cli.md) sert de modèle.
+
+### Conventions
 
 - Les deux versions d'une page disent la même chose : pas de section qui n'existe que dans une
   langue. Les exemples (commandes, sorties, JSON) sont identiques ; seuls le texte et les
@@ -49,6 +76,8 @@ uv run mkdocs build --strict     # ce que fait la CI : un lien cassé fait écho
   court technique (labels, répertoires). Les commandes (`security-review-mcp`,
   `security-review-controller`, `security-review-ci`) et l'image `security-review` gardent
   leur nom.
+- L'IA qui relit ou écrit le code s'appelle un **agent** (ou « agent IA »), jamais un « assistant »,
+  sauf dans un nom de produit (JetBrains AI Assistant).
 - Une vue de l'interface web s'appelle une **page** (la page **Jetons**), jamais un « écran »,
   sauf dans « plein écran ».
 - Les exemples sont copiables tels quels : options, noms de variables et sorties correspondent au

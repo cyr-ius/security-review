@@ -28,8 +28,8 @@ export const standards = defineMessages({
       'Globs separated by commas, to recognize the technology from the files.',
     'standards.content': 'Content (Markdown)',
     'standards.contentHelp':
-      '{length} / 50,000 characters. This text is given as is to the AI assistant: write clear, checkable rules.',
-    'standards.enabledLabel': 'Enabled (served to the AI assistants)',
+      '{length} / 50,000 characters. This text is given as is to the AI agent: write clear, checkable rules.',
+    'standards.enabledLabel': 'Enabled (served to the AI agents)',
     'standards.slugPattern': 'Lowercase letters, digits and . _ + - only',
     'standards.contentRequired': 'The content is required',
     'standards.updated': 'Standard {id} modified.',
@@ -86,8 +86,8 @@ export const standards = defineMessages({
       'Globs séparés par des virgules, pour reconnaître la technologie à partir des fichiers.',
     'standards.content': 'Contenu (Markdown)',
     'standards.contentHelp':
-      "{length} / 50 000 caractères. Ce texte est donné tel quel à l'assistant IA : rédigez des règles claires et vérifiables.",
-    'standards.enabledLabel': 'Active (servie aux assistants IA)',
+      "{length} / 50 000 caractères. Ce texte est donné tel quel à l'agent IA : rédigez des règles claires et vérifiables.",
+    'standards.enabledLabel': 'Active (servie aux agents IA)',
     'standards.slugPattern': 'Minuscules, chiffres et . _ + - uniquement',
     'standards.contentRequired': 'Le contenu est obligatoire',
     'standards.updated': 'Norme {id} modifiée.',
@@ -145,8 +145,8 @@ export const standards = defineMessages({
       'Globs separados por comas, para reconocer la tecnología a partir de los archivos.',
     'standards.content': 'Contenido (Markdown)',
     'standards.contentHelp':
-      '{length} / 50.000 caracteres. Este texto se entrega tal cual al asistente de IA: redacte reglas claras y verificables.',
-    'standards.enabledLabel': 'Activa (servida a los asistentes de IA)',
+      '{length} / 50.000 caracteres. Este texto se entrega tal cual al agente de IA: redacte reglas claras y verificables.',
+    'standards.enabledLabel': 'Activa (servida a los agentes de IA)',
     'standards.slugPattern': 'Solo minúsculas, cifras y . _ + -',
     'standards.contentRequired': 'El contenido es obligatorio',
     'standards.updated': 'Norma {id} modificada.',

@@ -20,11 +20,13 @@ A role only holds permissions on the whole Controller server: a role with `repor
 of a user (`projects[].permissions`, at least one) and with every project
 (`all_projects_permissions`). Only a known project may be given (`404` otherwise).
 
-`users.manage` also covers the OIDC settings, since they decide who gets which role. The
-`admin` role, with the reading, the writing and the triage of every project, is also given by a mapping
-created at the login of a user who holds a value of `SECREVIEW_OIDC_ADMIN_GROUPS`
-([OIDC](oidc.md)) while no mapping names it; a mapping that already names this value is left as
-an administrator changed it, a deleted one is created again. The values of the roles claim that no mapping names are ignored.
+`users.manage` also covers the OIDC settings, since they decide who gets which role.
+
+A mapping can give the `admin` role without an administrator. At the login of a user holding a
+value of `SECREVIEW_OIDC_ADMIN_GROUPS` ([OIDC](oidc.md)) that no mapping names, a mapping to
+`admin` is created, with the reading, the writing and the triage of every project. A mapping
+already naming the value is left as changed; a deleted one is created again. Claim values that no
+mapping names are ignored.
 
 ## Roles and users
 
@@ -49,12 +51,23 @@ curl -X PUT https://secreview.example.com/api/v1/users/7 \
 | `POST /api/v1/users` | Creates a user with its roles (`role_ids`), its per-project permissions on every project (`all_projects_permissions`) and its projects (`projects`, each with its `permissions`, reading by default) |
 | `PUT /api/v1/users/{id}` | Replaces the roles, the per-project permissions on every project or the projects of a user; a missing field is left unchanged, those of its OIDC mappings are kept |
 | `GET /api/v1/access/projects?search=&limit=` | Known projects whose name contains `search` (every project, also those the caller does not read), 200 at most |
-| `GET`, `PUT /api/v1/access/projects/{project}/members` | Users who have a project, each with its `permissions` given there and its `all_projects_permissions` held on every project, by the user or its OIDC mappings (read only; a user who only has every project has empty `permissions` and does not count in the version of the list nor in the `PUT`) |
+| `GET`, `PUT /api/v1/access/projects/{project}/members` | Users who have a project, with their permissions (see below) |
 | `GET`, `PUT /api/v1/oidc/mappings` | OIDC mappings, replaced all at once ([OIDC](oidc.md#oidc-mappings)) |
 
-An unknown field (such as the former `group_ids`) is refused (`422`). The built-in roles
-`reader` and `admin` can be neither changed nor deleted; deleting another role removes it from
-the users and the OIDC mappings that give it (a role used by a token cannot be deleted).
+
+
+Each member of a project comes with:
+
+- `permissions`: those given on this project;
+- `all_projects_permissions`: those held on every project, by the user or its OIDC mappings
+  (read only).
+
+A user who only has every project has empty `permissions`. It counts neither in the version of
+the list nor in the `PUT`.
+
+An unknown field (such as the former `group_ids`) is refused (`422`). The built-in role `admin`
+can be neither changed nor deleted. Deleting another role removes it from the users and the OIDC
+mappings that give it. A role used by a token cannot be deleted.
 
 ```bash
 curl -X PUT https://secreview.example.com/api/v1/access/projects/billing/members \
@@ -62,11 +75,14 @@ curl -X PUT https://secreview.example.com/api/v1/access/projects/billing/members
   -d '{"members": [{"user_id": 7}, {"user_id": 9, "permissions": ["reports.read", "findings.triage"]}]}'
 ```
 
-The `GET` of the members of a project and of the OIDC mappings returns the version of the list in
-the `ETag` header. Send it back in `If-Match` with the `PUT` that replaces the list: when another
-administrator changed it since, the `PUT` is refused (`412`) instead of silently undoing that
-change; reload the list and try again. Without `If-Match` (or with `*`), the list is replaced
-whatever it holds. The web interface always sends it.
+The `GET` of project members and of OIDC mappings returns the version of the list in the `ETag`
+header. Send it back in `If-Match` with the `PUT`:
+
+- if another administrator changed the list since, the `PUT` is refused (`412`): reload and try
+  again;
+- without `If-Match` (or with `*`), the list is replaced whatever it holds.
+
+The web interface always sends it.
 
 ```bash
 etag=$(curl -s -o /dev/null -D - https://secreview.example.com/api/v1/oidc/mappings \
@@ -85,12 +101,13 @@ Every change is written to the [audit log](audit-log.md) (`role.*`, `user.roles_
 ## Permissions of the caller
 
 `GET /api/v1/me` returns the permissions of the caller, each with its projects (`null`: every
-project), and `role` is always `user` for a web session (the role of the token otherwise). A
-user who only manages the tokens and the standards reads no project. A permission held also
-gives the ones it includes: `rules.manage` gives `rules.read`, `standards.manage` gives
-`standards.read`. A web session never passes
-for an `admin` token, even with every permission: the routes reserved to tokens (`/metrics`, the
-pipeline scans) refuse it.
+project). `role` is always `user` for a web session, else the role of the token.
+
+- A user who only manages tokens and standards reads no project.
+- A permission also gives those it includes: `rules.manage` gives `rules.read`,
+  `standards.manage` gives `standards.read`.
+- A web session never passes for an `admin` token, even with every permission: the token-only
+  routes (`/metrics`, the pipeline scans) refuse it.
 
 ```json
 {"client": "alice", "role": "user", "projects": null,
@@ -104,15 +121,19 @@ values of the claim that gave it are kept, with a warning in the logs and a
 `user.roles_changed` event.
 
 `users.manage` and `settings.manage` are
-[protected](../usage/access-control.md#protected-permissions): a caller that does not hold every
-permission of the whole Controller server (the `admin` role, an `admin` token or an `api` token
-of the `admin` role) gets `403` and an `access.denied` audit event when it creates, changes or
-deletes a role that holds one of them (`/roles`), gives or takes away such a role
-(`POST /users`, `PUT /users/{id}`, `PUT /oidc/mappings`), changes or tests the OIDC settings
-(`PUT /oidc/settings`, `POST /oidc/settings/test`), or changes, deletes or resets the password of an account that holds one
-of them (`PUT` and `DELETE /users/{id}`, `POST /users/{id}/password`), or lets a deleted OIDC
-account be created again (`DELETE /users/revoked/{username}`). The CLI, run by the operator of
-the server, is not limited.
+[protected](../usage/access-control.md#protected-permissions). An administrator holds every
+permission of the whole Controller server: the `admin` role, an `admin` token, or an `api` token
+of the `admin` role. Any other caller gets `403` and an `access.denied` audit event when it:
+
+| Action | Routes |
+|---|---|
+| Creates, changes or deletes a role holding one of them | `/roles` |
+| Gives or takes away such a role | `POST /users`, `PUT /users/{id}`, `PUT /oidc/mappings` |
+| Changes or tests the OIDC settings | `PUT /oidc/settings`, `POST /oidc/settings/test` |
+| Changes, deletes or resets the password of such an account | `PUT` and `DELETE /users/{id}`, `POST /users/{id}/password` |
+| Lets a deleted OIDC account be created again | `DELETE /users/revoked/{username}` |
+
+The CLI, run by the operator of the server, is not limited.
 
 ## Projects
 
@@ -150,14 +171,19 @@ creation is written to the audit log (`project.created`).
 
 ### Autojoin of a project
 
-A user holding `projects.autojoin` joins an existing project through the `request_project`
-tool of its agent: the Controller server adds the project to the account with `reports.read`
-and `reports.write`, settles its pending request of the project and writes `project.joined` to the audit log. A
-user who already reads 200 projects is refused. `PUT /api/v1/projects/{project}/autojoin`
-blocks (`true`) or allows again (`false`) this autojoin, with `users.manage`, from a session
-of the web interface only, for a project the caller reads (another one is `404`). A blocked
-project shows `"autojoin_blocked": true` in `GET /api/v1/projects`; the users who already
-joined it keep their access. Each change is written to the audit log
+A user holding `projects.autojoin` joins an existing project through the `request_project` tool
+of its agent. The Controller server:
+
+- adds the project to the account with `reports.read` and `reports.write`;
+- settles its pending request of the project;
+- writes `project.joined` to the audit log.
+
+A user who already reads 200 projects is refused.
+
+`PUT /api/v1/projects/{project}/autojoin` blocks (`true`) or allows again (`false`) the
+autojoin. It needs `users.manage`, a session of the web interface and a project the caller reads
+(another one is `404`). A blocked project shows `"autojoin_blocked": true` in
+`GET /api/v1/projects`; users who already joined keep their access. Each change is audited
 (`project.autojoin_changed`).
 
 ```bash
@@ -168,17 +194,25 @@ curl -X PUT -H "Authorization: Bearer $SESSION" -H "Content-Type: application/js
 
 ### Full codebase review of a project
 
-`GET /api/v1/projects/{project}/codebase-review` gives the [full codebase review](../usage/projects.md#full-codebase-review)
-asked of the MCP agent on a project the caller reads: `requested`, `requested_at`,
-`interval_days` (set on the project), `policy_interval_days` (set by its
-[security policy](../review/policies.md#periodic-full-codebase-review)), `effective_interval_days` (the
-shorter one, which applies), `last_review_at`, `next_due_at`, `due`, `reasons` (`requested`, `interval`),
-`default_branch` and `default_branch_pinned`.
-`PUT` on the same route, with `findings.triage` on the project and from a session of the web
-interface only, asks for it (`requested`) and sets its interval (`interval_days`, 1 to 3650,
-`null` for none on the project); `"requested": false` withdraws a pending request. `GET
-/api/v1/projects` shows `"codebase_review_due": true` for a project with a review due. Each
-change is written to the audit log (`project.codebase_review_changed`).
+`GET /api/v1/projects/{project}/codebase-review` gives the
+[full codebase review](../usage/projects.md#full-codebase-review) asked of the MCP agent on a
+project the caller reads:
+
+| Field | Meaning |
+|---|---|
+| `requested`, `requested_at` | Pending request and its date |
+| `interval_days` | Interval set on the project |
+| `policy_interval_days` | Interval of its [security policy](../review/policies.md#periodic-full-codebase-review) |
+| `effective_interval_days` | The shorter one, which applies |
+| `last_review_at`, `next_due_at`, `due` | Latest review, next one, and whether it is late |
+| `reasons` | `requested`, `interval` |
+| `default_branch`, `default_branch_pinned` | Branch that counts, and whether a person pinned it |
+
+`PUT` on the same route needs `findings.triage` on the project and a session of the web
+interface. `requested` asks for a review (`false` withdraws a pending one). `interval_days` sets
+the project interval (1 to 3650, `null` for none). `GET /api/v1/projects` shows
+`"codebase_review_due": true` when a review is due. Each change is audited
+(`project.codebase_review_changed`).
 
 ```bash
 curl -X PUT -H "Authorization: Bearer $SESSION" -H "Content-Type: application/json" \
@@ -187,11 +221,12 @@ curl -X PUT -H "Authorization: Bearer $SESSION" -H "Content-Type: application/js
 ```
 
 `PUT /api/v1/projects/{project}/default-branch` pins the
-[default branch](../usage/projects.md#default-branch) of a project (`{"branch": "main"}`), which the
-agent then never changes; `{"branch": null}` unpins it, and the branch is kept until the agent
-reports another one. It needs `findings.triage` on the project and a session of the web interface
-(a Bearer token gets `403`). A project outside the scope of the caller gives `404`, an invalid name
-`422`. A change is written to the audit log (`project.default_branch_changed`).
+[default branch](../usage/projects.md#default-branch) (`{"branch": "main"}`): the agent never
+changes it then. `{"branch": null}` unpins it, and it is kept until the agent reports another.
+
+It needs `findings.triage` on the project and a session of the web interface (a Bearer token gets
+`403`). A project outside the scope of the caller gives `404`, an invalid name `422`. A change is
+audited (`project.default_branch_changed`).
 
 ```bash
 curl -X PUT -H "Authorization: Bearer $SESSION" -H "Content-Type: application/json" \
@@ -201,20 +236,30 @@ curl -X PUT -H "Authorization: Bearer $SESSION" -H "Content-Type: application/js
 
 ### Identity card of a project
 
-`GET /api/v1/projects/{project}/profile` gives the [identity card](../usage/projects.md#identity-card) of a project
-the caller reads: `fields` (for each known field, `value`, `source` (`person` or `agent`), `evidence` and
-`reported_value` when the agent reports another value), `internet_exposed`,
-`to_confirm` (some values come from the agent alone), `missing` (what the agent is asked to report), `reported_at` and `confirmed_at`. `PUT` on the same route confirms the whole card; a
-field left out or `null` is no longer confirmed. It needs `findings.triage` on the project and a session of the
-web interface (a Bearer token gets `403`); a project outside the scope of the caller gives `404`, an invalid
-value `422`. The values are `reference` (internal reference, given by a person only: at most 64 letters,
-digits and `. _ / : # -`, without spaces), `description` (500 characters at most, stored as one
-paragraph, secrets masked), `kinds` (`api`, `web_app`, `library`, `cli`, `worker`, `mobile`,
-`infrastructure`), `exposure` (`internet`, `partner`, `internal`, `not_deployed`), `urls` (at most 20,
-without credentials, query nor fragment), `authentication` (`none`, `session`, `oidc`, `api_key`, `mtls`),
-`sensitive_data` (`none`, `personal`, `payment`, `health`), `business_criticality` (given by a person only:
-`low`, `moderate`, `high`, `critical`) and `protections` (`none`, `waf`, `cdn`,
-`api_gateway`). A change is written to the audit log (`project.profile_changed`).
+`GET /api/v1/projects/{project}/profile` gives the
+[identity card](../usage/projects.md#identity-card) of a project the caller reads:
+
+- `fields`: for each known field, `value`, `source` (`person` or `agent`), `evidence`, and
+  `reported_value` when the agent reports another value;
+- `internet_exposed`, `to_confirm` (some values come from the agent alone), `missing` (what the
+  agent is asked to report), `reported_at`, `confirmed_at`.
+
+`PUT` on the same route confirms the whole card; a field left out or `null` is no longer
+confirmed. It needs `findings.triage` on the project and a session of the web interface (a Bearer
+token gets `403`). A project outside the scope gives `404`, an invalid value `422`. A change is
+audited (`project.profile_changed`).
+
+| Field | Values |
+|---|---|
+| `reference` | Internal reference, by a person only: at most 64 letters, digits and `. _ / : # -`, no spaces |
+| `description` | 500 characters at most, stored as one paragraph, secrets masked |
+| `kinds` | `api`, `web_app`, `library`, `cli`, `worker`, `mobile`, `infrastructure` |
+| `exposure` | `internet`, `partner`, `internal`, `not_deployed` |
+| `urls` | At most 20, without credentials, query nor fragment |
+| `authentication` | `none`, `session`, `oidc`, `api_key`, `mtls` |
+| `sensitive_data` | `none`, `personal`, `payment`, `health` |
+| `business_criticality` | By a person only: `low`, `moderate`, `high`, `critical` |
+| `protections` | `none`, `waf`, `cdn`, `api_gateway` |
 
 ```bash
 curl -X PUT -H "Authorization: Bearer $SESSION" -H "Content-Type: application/json" \
@@ -228,30 +273,45 @@ curl -X PUT -H "Authorization: Bearer $SESSION" -H "Content-Type: application/js
 
 ### Security frameworks of a project
 
-`GET /api/v1/projects/{project}/frameworks` gives the [summary by
-framework](../usage/projects.md#security-frameworks) of a project the caller reads: `branch` (the default
-branch, `null` when unknown), `last_codebase_review_at`, `last_dependency_scan_at` and `frameworks`
-(`owasp-top10-2025`, `cra-annex-1`), each with its `unclassified_findings` and its `requirements`: `id`,
-`status` (`findings`, `reviewed`, `partial`, `not_assessed`, `manual`), `open_findings`,
-`worst_severity`, `accepted_findings`, `top_cwes`, `checks_done` and `checks_total`. `risk` holds the
-[estimated risk](../usage/projects.md#estimated-risk): `inherent` and `residual` (`low`, `moderate`, `high`,
-`critical`, `null` while the fields named by `missing` are to confirm), `serious_findings` (critical and
-high, open or accepted) and `proofs`: `id` (`code_review`, `dependency_scan`, `no_serious_finding`,
-`authentication`, `waf`) and `state` (`met`, `missing`, `stale`, `incomplete`, `unconfirmed`). A project
-outside the scope of the caller gives `404`.
+`GET /api/v1/projects/{project}/frameworks` gives the
+[summary by framework](../usage/projects.md#security-frameworks) of a project the caller reads. A
+project outside its scope gives `404`.
+
+| Field | Content |
+|---|---|
+| `branch` | Default branch, `null` when unknown |
+| `last_codebase_review_at`, `last_dependency_scan_at` | Latest checks |
+| `frameworks` | `owasp-top10-2025`, `cra-annex-1` |
+| `risk` | [Estimated risk](../usage/projects.md#estimated-risk) |
+
+Each framework has `unclassified_findings` and `requirements`: `id`, `status` (`findings`,
+`reviewed`, `partial`, `not_assessed`, `manual`), `open_findings`, `worst_severity`,
+`accepted_findings`, `top_cwes`, `checks_done`, `checks_total`.
+
+`risk` holds:
+
+- `inherent` and `residual` (`low`, `moderate`, `high`, `critical`, `null` while the fields named
+  by `missing` are to confirm);
+- `serious_findings` (critical and high, open or accepted);
+- `proofs`: `id` (`code_review`, `dependency_scan`, `no_serious_finding`, `authentication`,
+  `waf`) and `state` (`met`, `missing`, `stale`, `incomplete`, `unconfirmed`).
 
 ```bash
 curl -H "Authorization: Bearer $TOKEN" \
   https://secreview.example.com/api/v1/projects/mobile-app/frameworks
 ```
 
-`GET /api/v1/projects/{project}/frameworks/report` adds the content of the [PDF
-report](../usage/projects.md#pdf-report-for-an-external-auditor): `generated_at`,
-`last_codebase_review_commit`, `open_findings_by_severity`, `accepted_findings_total`, `findings` (open,
-then accepted, at most 500; neither code, location, reason nor person) and `checks`, the checklist
-items of the latest full review. `component` of a finding of the dependencies gives `package`, `version`,
-`ecosystem`, `advisory_id`, `cves`, `cvss_score` (CVSS v3, `null` when the advisory has none) and
-`fixed_version`; it is `null` for the other findings.
+`GET /api/v1/projects/{project}/frameworks/report` adds the content of the
+[PDF report](../usage/projects.md#pdf-report-for-an-external-auditor):
+
+- `generated_at`, `last_codebase_review_commit`, `open_findings_by_severity`,
+  `accepted_findings_total`;
+- `findings`: open then accepted, at most 500, with neither code, location, reason nor person;
+- `checks`: the checklist items of the latest full review.
+
+The `component` of a dependency finding gives `package`, `version`, `ecosystem`, `advisory_id`,
+`cves`, `cvss_score` (CVSS v3, `null` when the advisory has none) and `fixed_version`. It is
+`null` for other findings.
 
 ### Renaming a project
 

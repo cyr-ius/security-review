@@ -1,5 +1,9 @@
 # Docker
 
+This page details the published image: its tags, the process it starts, the Docker Compose
+files and the direct use with `docker run`. For a first installation, see
+[Server setup](../../getting-started/deploy.md).
+
 ## Published Images
 
 Each version is published for `linux/amd64` and `linux/arm64` on the GitHub Container Registry and
@@ -67,7 +71,7 @@ One file,
 [`examples/docker/docker-compose.yml`](https://github.com/sec-review/security-review/blob/{{ release_tag }}/examples/docker/docker-compose.yml),
 starts everything with the published image: PostgreSQL, the migration of the schema, the
 Controller server and the MCP server. The commands that download it and start it are in
-[Deploying the server](../../getting-started/deploy.md#with-docker-compose).
+[Server setup](../../getting-started/deploy.md#with-docker).
 
 The command `printf` writes the `.env` file, readable by you only: the password of PostgreSQL
 and the secret of the web sessions, generated at random. `docker compose up -d --wait` returns
@@ -104,29 +108,11 @@ Good to know:
   commit it. The password is inserted as is in the connection URL: keep hexadecimal characters,
   as generated above.
 - **Open to the team.** The ports are published on every interface of the server, in plain
-  HTTP: enable the [built-in TLS](../tls.md) or put a [reverse proxy](../reverse-proxy.md) in front before the team
-  connects. To keep a port on the server only (behind a reverse proxy on the same machine, for
-  example), prefix it with `127.0.0.1` (`"127.0.0.1:8000:8000"`). Only the `ports` choose the exposure: inside its container, each process
-  listens on every interface (`SECREVIEW_HOST=0.0.0.0`, set by the image, not to be changed).
-  For the built-in TLS, uncomment in `controller` and `mcp` the TLS variables
-  (`SECREVIEW_TLS_CERTFILE`, `SECREVIEW_TLS_KEYFILE`) and the `volumes` that mounts the
-  certificate files read-only from `./tls` (see [Certificate Authority](../tls.md#certificate-authority)).
-  The Controller server exposes no write route without a token: it can stay internal, unless the
-  [OAuth login of MCP clients](../mcp-oauth.md) is on: the MCP hosts then reach its OAuth routes
-  (uncomment `SECREVIEW_MCP_OAUTH_ENABLED` and `SECREVIEW_MCP_URL` in `controller`; behind a
-  single reverse proxy host, route `/mcp` and `/.well-known/oauth-protected-resource` to `mcp`,
-  everything else to `controller`).
-  Add to `.env` the public root URL of the Controller server (`SECREVIEW_PUBLIC_URL=https://…`):
-  the Controller server copies it to the database at start, so that the MCP server gives the link of
-  the web interface (`/ui`) to an agent without a token, and the connectors link their tickets to the reports. Without it, set
-  it on the **General** page.
-- **Vulnerability advisories.** The OSV database is **empty** at the first start: the dependency
-  analysis answers that no database is loaded. To let the Controller server download it at start-up,
-  then every 24 hours, turn on **Download the OSV advisories automatically** on the **OSV
-  database** page, or uncomment `SECREVIEW_OSV_AUTO_UPDATE` (and `SECREVIEW_OSV_ECOSYSTEMS`) in
-  the `controller` service, then run `docker compose up -d`. Follow the import with
-  `docker compose logs -f controller`. Without Internet access, import an archive with
-  `advisories import` (see [Dependencies](../../review/analysis/dependencies.md#manual-import)).
+  HTTP. Protect them before the team connects (see [Open to the team](#open-to-the-team)).
+
+- **Vulnerability advisories.** The OSV database is **empty** at the first start (see
+  [Vulnerability advisories](#vulnerability-advisories)).
+
 - **Hardening.** The containers of Security Review run with a read-only file system and
   without any Linux capability.
 - **Data.** The `secreview-pg` volume holds the reports, the accounts and the tokens: back it up
@@ -140,19 +126,63 @@ The administration commands run in the Controller container:
 docker compose exec controller security-review-controller token list
 ```
 
+### Open to the team
+
+1. Enable the [built-in TLS](../tls.md), or put a [reverse proxy](../reverse-proxy.md) in
+   front. For the built-in TLS, uncomment in `controller` and `mcp`:
+    - the TLS variables (`SECREVIEW_TLS_CERTFILE`, `SECREVIEW_TLS_KEYFILE`);
+    - the `volumes` that mounts the certificate files read-only from `./tls` (see
+      [Certificate Authority](../tls.md#certificate-authority)).
+2. Add to `.env` the public root URL of the Controller server
+   (`SECREVIEW_PUBLIC_URL=https://…`), or set it on the **General** page. The MCP server then
+   gives the link of the web interface (`/ui`) to an agent without a token, and the connectors
+   link their tickets to the reports.
+3. To keep a port on the server only (behind a reverse proxy on the same machine, for example),
+   prefix it with `127.0.0.1` (`"127.0.0.1:8000:8000"`).
+
+Only the `ports` choose the exposure: inside its container, each process listens on every
+interface (`SECREVIEW_HOST=0.0.0.0`, set by the image, not to be changed).
+
+The Controller server exposes no write route without a token: it can stay internal, unless the
+[OAuth login of MCP clients](../mcp-oauth.md) is on. The MCP hosts then reach its OAuth routes:
+
+- uncomment `SECREVIEW_MCP_OAUTH_ENABLED` and `SECREVIEW_MCP_URL` in `controller`;
+- behind a single reverse proxy host, route `/mcp` and `/.well-known/oauth-protected-resource`
+  to `mcp`, everything else to `controller`.
+
+### Vulnerability advisories
+
+While the OSV database is empty, the dependency analysis answers that no database is loaded. To
+let the Controller server download it at start-up, then every 24 hours:
+
+1. turn on **Download the OSV advisories automatically** on the **OSV database** page, or
+   uncomment `SECREVIEW_OSV_AUTO_UPDATE` (and `SECREVIEW_OSV_ECOSYSTEMS`) in the `controller`
+   service, then run `docker compose up -d`;
+2. follow the import with `docker compose logs -f controller`.
+
+Without Internet access, import an archive with `advisories import` (see
+[Dependencies](../../review/analysis/dependencies.md#manual-import)).
+
 ## Scan engines
 
 The file
 [`examples/docker/docker-compose.scan-engines.yml`](https://github.com/sec-review/security-review/blob/{{ release_tag }}/examples/docker/docker-compose.scan-engines.yml)
-is the complete deployment, on its own: PostgreSQL, the Controller server, the MCP server and two
-[scan engines](../architecture/scan-engine.md). The engines run the rules and OpenGrep of every
-code scan in place of the Controller server: those of `security-review-ci scan-codebase` and, since
-`scan_code` is [delegated to the Controller server](../../review/analysis/opengrep.md#fragment-scans-scan_code)
-over the internal network, those of the agents. They use the OpenGrep rules of its database (the
-default rules are installed at its start). OpenGrep is enabled on the engines and on the
-Controller server, which scans in their place when none answers. Download it in an empty folder,
-create `.env` with its three secrets, then pull the image (every service runs the same version)
-and start:
+is the complete deployment, on its own: PostgreSQL, the Controller server, the MCP server and
+two [scan engines](../architecture/scan-engine.md).
+
+The engines run the rules and OpenGrep of every code scan in place of the Controller server:
+
+- the scans of `security-review-ci scan-codebase`;
+- those of the agents, since `scan_code` is
+  [delegated to the Controller server](../../review/analysis/opengrep.md#fragment-scans-scan_code)
+  over the internal network.
+
+They use the OpenGrep rules of its database (the default rules are installed at its start).
+OpenGrep is enabled on the engines and on the Controller server, which scans in their place when
+none answers.
+
+Download the file in an empty folder, create `.env` with its three secrets, pull the image
+(every service runs the same version) and start:
 
 ```bash
 curl -fsSLO https://raw.githubusercontent.com/sec-review/security-review/{{ release_tag }}/examples/docker/docker-compose.scan-engines.yml

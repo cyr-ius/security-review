@@ -49,11 +49,15 @@ renvoie.
 
 ### Contenu envoyé
 
-Chaque connecteur reçoit le même contenu : un titre (`[HIGH] shop-api: SQL injection`), le
-projet, la sévérité, l'emplacement, la règle, la CWE, l'OWASP, la branche, le commit, le lien vers
-le rapport (avec `SECREVIEW_PUBLIC_URL`), puis la description, la preuve et la recommandation, et
-l'empreinte du problème. Les textes du rapport sont de nouveau masqués (secrets) avant de partir.
-La page de chaque connecteur décrit où chaque champ arrive dans le système.
+Chaque connecteur reçoit le même contenu :
+
+- un titre (`[HIGH] shop-api: SQL injection`) ;
+- projet, sévérité, emplacement, règle, CWE, OWASP, branche et commit ;
+- un lien vers le rapport (avec `SECREVIEW_PUBLIC_URL`) ;
+- description, preuve et recommandation, et l'empreinte du problème.
+
+Les textes du rapport sont de nouveau masqués (secrets) avant de partir. La page de chaque connecteur
+décrit où arrive chaque champ.
 
 ## Sécurité
 
@@ -119,7 +123,16 @@ Import depuis [Artifactory](../usage/connectors/artifactory.md) :
 | `GET /api/v1/projects/{project}/artifacts` | `reports.read` sur le projet | Ses applications, leur dernier import, et si l'appelant peut importer maintenant (`importable`) |
 | `GET /api/v1/projects/{project}/artifacts/status` | `reports.read` sur le projet | Dernière version et version en production de chaque application, et si une autre a été importée (`outdated`) |
 | `GET /api/v1/projects/{project}/artifacts/{id}/versions` | `reports.write` sur le projet | Versions livrées, la plus récente d'abord (100 au plus) |
-| `POST /api/v1/projects/{project}/artifacts/import` | `reports.write` sur le projet | `{"versions": ["docker-prod-local/acme/orders/1.4.2/manifest.json"]}`, une version de chaque application : `201` avec `report_id`, `components` et `vulnerabilities` ; `409` si le connecteur est désactivé ou si un autre import est en cours ; `422` si une version n'a aucune dépendance à importer ; `502` si Artifactory ou Xray échoue |
+| `POST /api/v1/projects/{project}/artifacts/import` | `reports.write` sur le projet | Importe une version de chaque application (voir ci-dessous) |
+
+L'import attend `{"versions": ["docker-prod-local/acme/orders/1.4.2/manifest.json"]}` et répond :
+
+| Code | Sens |
+|---|---|
+| `201` | Importé : `report_id`, `components` et `vulnerabilities` |
+| `409` | Le connecteur est désactivé, ou un autre import est en cours |
+| `422` | Une version n'a aucune dépendance à importer |
+| `502` | Artifactory ou Xray échoue |
 
 ## Jira
 
@@ -189,9 +202,12 @@ n'exécutent aucune commande rapide. Le lien vers le rapport est le seul lien ac
 
 Ce connecteur ne fait que lire : aucun finding ne lui est jamais envoyé, et il n'a pas de
 destination. Sa connexion, son interrupteur et ses garanties sont ceux des autres connecteurs, sauf
-ses limites : réponses de 20 Mio au plus, SBOM décompressé de 50 Mio au plus, délai de 60 secondes,
-un import à la fois par processus du serveur Controller. L'archive est lue en mémoire, rien n'est
-écrit sur le disque.
+ses limites :
+
+- réponses de 20 Mio au plus, SBOM décompressé de 50 Mio au plus ;
+- délai de 60 secondes ;
+- un import à la fois par processus du serveur Controller ;
+- l'archive est lue en mémoire, rien n'est écrit sur le disque.
 
 - **Tester** recherche un fichier dans les dépôts, puis lit la version de Xray.
 - Un import appelle Xray (`summary/artifact`, puis `component/exportDetails`) et, pour une image
@@ -212,9 +228,13 @@ SECREVIEW_ACME_URL=https://risk.acme.example/api
 SECREVIEW_ACME_API_KEY=...
 ```
 
-Le serveur Controller charge les connecteurs autorisés au démarrage et refuse de démarrer si l'un
-manque, est écrit pour une autre version de l'API, ou déclare une variable du serveur lui-même
-(`SECREVIEW_<TYPE>_<CHAMP>` ne doit pas être un réglage existant). La page **Connecteurs**
-l'affiche sous forme de carte marquée **Tiers**, désactivé tant qu'il n'a pas été activé. Un
-connecteur s'exécute dans le serveur Controller avec ses droits : n'installez et n'autorisez que du code
-de confiance, comme toute dépendance.
+Le serveur Controller charge les connecteurs autorisés au démarrage. Il refuse de démarrer si l'un :
+
+- manque ;
+- est écrit pour une autre version de l'API ;
+- déclare une variable du serveur lui-même (`SECREVIEW_<TYPE>_<CHAMP>` ne doit pas être un réglage
+  existant).
+
+La page **Connecteurs** l'affiche sous forme de carte marquée **Tiers**, désactivé tant qu'il n'a pas
+été activé. Un connecteur s'exécute dans le serveur Controller avec ses droits : n'installez et
+n'autorisez que du code de confiance, comme toute dépendance.

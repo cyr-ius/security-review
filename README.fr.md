@@ -17,14 +17,14 @@
 [documentation::web]: https://docs.security-review.net/fr/
 
 **Security Review est un serveur MCP de revue de code sécurité assistée par l'IA.** Il fait de
-votre assistant IA (GitHub Copilot, Claude, Codex...) un relecteur sécurité qui suit vos règles,
+votre agent IA (GitHub Copilot, Claude, Codex...) un relecteur sécurité qui suit vos règles,
 et conserve chaque finding jusqu'à ce qu'une personne décide de son sort.
 
 📖 **Documentation complète : <https://docs.security-review.net/fr/>** · 🇬🇧 [English version](README.md)
 
 ## Pourquoi
 
-Les assistants IA écrivent et relisent vite, mais livrés à eux-mêmes ils oublient des
+Les agents IA écrivent et relisent vite, mais livrés à eux-mêmes ils oublient des
 vérifications, inventent leurs propres critères et ne laissent aucune trace. Security Review
 leur apporte :
 
@@ -35,8 +35,8 @@ leur apporte :
 
 ## Comment ça marche
 
-1. Dans votre éditeur, vous demandez une revue à l'assistant : *« fais une revue de sécurité de mes changements »*.
-2. L'assistant suit le prompt `security-review`, scanne le code et déroule la checklist.
+1. Dans votre éditeur, vous demandez une revue à l'agent : *« fais une revue de sécurité de mes changements »*.
+2. L'agent suit le prompt `security-review`, scanne le code et déroule la checklist.
 3. Il enregistre son rapport sur le serveur, avec chaque finding (fichier, ligne, criticité, correction).
 4. Votre équipe trie les findings dans l'interface web : corrigé, risque accepté, faux positif.
 5. En CI/CD, le **gate** bloque la fusion tant que des findings graves restent ouverts.
@@ -47,8 +47,8 @@ leur apporte :
 |---|---|
 | 🔍 **Détection** | plus de 330 règles et 300 items de checklist pour une vingtaine de langages et plateformes (Python, Java, Go, C#, TypeScript, Docker, Kubernetes, Terraform, CI...) et [13 frameworks](https://docs.security-review.net/fr/review/checklists/#frameworks) (Django, Spring, Next.js, Laravel...), et 297 règles SAST [OpenGrep](https://docs.security-review.net/fr/review/analysis/opengrep/) (dont 165 de propagation) |
 | 📦 **Dépendances** | manifestes, lockfiles et SBOM comparés à la [base OSV](https://docs.security-review.net/fr/review/analysis/dependencies/), hors ligne ; [projets impactés](https://docs.security-review.net/fr/usage/vulnerabilities/) par une nouvelle CVE, sans rescanner |
-| 🛡️ **Injection de prompt** | [détection des instructions cachées](https://docs.security-review.net/fr/review/analysis/read-guard/) visant les assistants IA dans les fichiers qu'ils lisent |
-| 📐 **Vos normes** | vos propres [règles](https://docs.security-review.net/fr/review/rules/), [checklists](https://docs.security-review.net/fr/review/checklists/) et [normes de développement](https://docs.security-review.net/fr/review/standards/), transmises à l'assistant avant qu'il code |
+| 🛡️ **Injection de prompt** | [détection des instructions cachées](https://docs.security-review.net/fr/review/analysis/read-guard/) visant les agents IA dans les fichiers qu'ils lisent |
+| 📐 **Vos normes** | vos propres [règles](https://docs.security-review.net/fr/review/rules/), [checklists](https://docs.security-review.net/fr/review/checklists/) et [normes de développement](https://docs.security-review.net/fr/review/standards/), transmises à l'agent avant qu'il code |
 | 🧩 **Agents sans MCP** | la revue exportée en [Agent Skill](https://docs.security-review.net/fr/advanced/agent-skill/) (AWS Transform, Kiro...) depuis la page **Règles** ou la CLI, enregistrée avec `security-review-ci report` |
 | 🖥️ **Interface web** | tableau de bord, [synthèse OWASP Top 10 et CRA](https://docs.security-review.net/fr/usage/projects/#referentiels-de-securite) de chaque projet avec un rapport PDF pour les auditeurs, [triage](https://docs.security-review.net/fr/usage/triage/), projets, comptes et [rôles](https://docs.security-review.net/fr/usage/access-control/), [connexion OIDC](https://docs.security-review.net/fr/usage/sso/) ; en anglais, français ou espagnol |
 | 📏 **Politiques de sécurité** | risque acceptable par projet (code et dépendances) appliqué par la gate : [politiques de sécurité](https://docs.security-review.net/fr/review/policies/) |
@@ -61,7 +61,7 @@ leur apporte :
 ## Démarrage rapide
 
 Le produit a deux parties principales qui partagent une base de données : le **serveur MCP**,
-utilisé par les assistants IA, et le **serveur Controller**, utilisé par les personnes
+utilisé par les agents IA, et le **serveur Controller**, utilisé par les personnes
 (interface web, API REST). Voir [les services et leurs rôles](https://docs.security-review.net/fr/services/).
 
 Dans un dossier vide, démarrez PostgreSQL, le serveur Controller et le serveur MCP avec Docker
@@ -101,7 +101,7 @@ Ensuite :
 > Ces URL en HTTP simple servent à un essai sur votre machine, mais les ports sont ouverts sur
 > toutes les interfaces. Pour une équipe, [activez le HTTPS](https://docs.security-review.net/fr/advanced/tls/).
 
-Pour aller plus loin : [mise en service du serveur](https://docs.security-review.net/fr/getting-started/deploy/) ·
+Pour aller plus loin : [mise en service](https://docs.security-review.net/fr/getting-started/deploy/) ·
 [connexion de l'hôte](https://docs.security-review.net/fr/getting-started/host/) ·
 [mode local, sans serveur](https://docs.security-review.net/fr/getting-started/stdio/) ·
 [sans conteneurs](https://docs.security-review.net/fr/advanced/deployment/manual-install/) ·

@@ -23,8 +23,8 @@ In VS Code (`.vscode/`):
 
 | `launch.json` configuration | Role |
 |---|---|
-| **Controller (debug: FastAPI + Angular)** | Controller server on port 8080 and `ng serve` on port 4200 under the debugger, then Chrome on `http://localhost:4200/ui/` with the TypeScript breakpoints; hot reload of the page, restart of the Controller server on each save of `src/` (`scripts/dev_reload.py`), migrates the database and shows the password of the initial `admin` account at first start. To stay logged in across the restarts, set `SECREVIEW_SECRET_KEY` in your `.env` (ignored by git), for example to the output of `openssl rand -hex 32` |
-| **Controller + scan engine (debug)** / **Scan engine (debug, port 8090)** | Controller server on port 8080 with a [scan engine](../advanced/architecture/scan-engine.md) on port 8090 under the debugger, or the engine alone (the Controller server must run). Both read the shared secret `SECREVIEW_SCAN_ENGINE_TOKEN` from your `.env` (`openssl rand -hex 32`), which also sends the code scans of the Controller server to the engines; the engine keeps its OpenGrep rules in `.venv/var/lib/secreview/scan-engine/` |
+| **Controller (debug: FastAPI + Angular)** | Controller server (port 8080) and `ng serve` (port 4200) under the debugger, then Chrome ([details](#controller-debug-configuration)) |
+| **Controller + scan engine (debug)** / **Scan engine (debug, port 8090)** | Controller server with a [scan engine](../advanced/architecture/scan-engine.md) under the debugger, or the engine alone |
 | **MCP server (debug, port 8000)** | Runs the **Database upgrade** task, then the HTTP MCP server under the debugger |
 | **Controller CLI (prompt for arguments)** | A Controller server command (`db status`, `token list`…) under the debugger |
 | **Docs: MkDocs (port 8001)** | `mkdocs serve` with live reload, opens the site in the browser |
@@ -38,14 +38,34 @@ In VS Code (`.vscode/`):
 | **Scan engine (port 8090)** | `security-review-scan-engine` without the debugger, same settings as the launch configuration |
 | **Docker: compose up** / **down** | `docker-compose.yml` stack of the image, with its own PostgreSQL database (same ports 8000 and 8080: stop the debug configurations first) |
 
+### Controller debug configuration
+
+**Controller (debug: FastAPI + Angular)** starts the Controller server on port 8080 and `ng serve`
+on port 4200, then opens Chrome on `http://localhost:4200/ui/` with the TypeScript breakpoints.
+
+- The page reloads by itself, and the Controller server restarts on each save of `src/`
+  (`scripts/dev_reload.py`).
+- At first start, it migrates the database and shows the password of the initial `admin` account.
+- To stay logged in across the restarts, set `SECREVIEW_SECRET_KEY` in your `.env` (ignored by
+  git), for example to the output of `openssl rand -hex 32`.
+
+The two scan engine configurations read the shared secret `SECREVIEW_SCAN_ENGINE_TOKEN` from your
+`.env` (`openssl rand -hex 32`), which also sends the code scans of the Controller server to the
+engines. The engine listens on port 8090 and keeps its OpenGrep rules in
+`.venv/var/lib/secreview/scan-engine/`; alone, it needs the Controller server running.
+
 ### Devcontainer
 
 The repository provides a devcontainer (`.devcontainer/`) with Python, uv, Node.js, a dedicated
 Docker daemon (*docker-in-docker* feature) and a **PostgreSQL 18** database. `compose.yaml`
-describes two services: `app`, the development container, and `db`, the database, reachable
-from `app` under the `db` name and kept in the `secreview-dev-pg` volume between two rebuilds.
-`SECREVIEW_DATABASE_URL` points to it by default: the MCP server, the Controller server and the CLI use
-PostgreSQL. The tests always use an in-memory SQLite database, and ignore your `.env` file and
+describes two services:
+
+- `app`: the development container;
+- `db`: the database, reachable from `app` under the `db` name and kept in the `secreview-dev-pg`
+  volume between two rebuilds.
+
+`SECREVIEW_DATABASE_URL` points to it by default: the MCP server, the Controller server and the CLI
+use PostgreSQL. The tests always use an in-memory SQLite database, and ignore your `.env` file and
 the `SECREVIEW_*` variables of the shell.
 
 At creation, the devcontainer installs the `psql` client, the Git hooks and the full
@@ -53,11 +73,14 @@ environment (`uv sync --extra dev --extra docs --extra postgres`, `npm --prefix 
 forwards ports 8000 (MCP server), 8080 (Controller server), 4200 (Angular dev server), 8001 (docs) and
 5432 (PostgreSQL, development credentials `secreview` / `secreview`).
 
-It also installs a pinned [OpenGrep](../review/analysis/opengrep.md) release in
-`/usr/local/bin/opengrep` (`.devcontainer/install-opengrep.sh`, which checks its SHA-256 digest)
-(the release of the Docker image): the engine, disabled by default but enabled by the `.vscode/launch.json` configurations, runs once a rule is added on the
-**OpenGrep rules** tab of the **Rules** page of the Controller server or the default rules are installed
-(`security-review-controller opengrep install`); the tests run the default rules with it.
+It also installs a pinned [OpenGrep](../review/analysis/opengrep.md) release (the one of the Docker
+image) in `/usr/local/bin/opengrep`, with `.devcontainer/install-opengrep.sh`, which checks its
+SHA-256 digest.
+
+The engine is disabled by default but enabled by the `.vscode/launch.json` configurations. It runs
+once a rule is added on the **OpenGrep rules** tab of the **Rules** page of the Controller server, or
+the default rules are installed (`security-review-controller opengrep install`). The tests run the
+default rules with it.
 
 ```bash
 psql -h db -U secreview secreview                     # password: secreview
@@ -77,22 +100,31 @@ The build also compiles the [web interface](../usage/index.md) (Node.js stage); 
 Controller server serves it on `/ui/`.
 
 The image runs as a non-root user (uid `10001`), without sources nor build tools. The SQLite
-database is in the `/var/lib/secreview` volume. Its `HEALTHCHECK`
-(`python -m security_review.healthcheck`, every 30 seconds) requests `/healthz` of the HTTP
-MCP server or of the Controller server on the loopback interface, over HTTPS when TLS is enabled
-(trusting only the certificate of the container); in stdio, nothing listens and the container
-stays healthy, and with mutual TLS (`SECREVIEW_TLS_CLIENT_CA`) it is not requested: rely on the
-probes of the orchestrator. The `.env` file is **not** copied into the image: pass the
-configuration with `-e` or `--env-file`.
+database is in the `/var/lib/secreview` volume. The `.env` file is **not** copied into the image:
+pass the configuration with `-e` or `--env-file`.
+
+Its `HEALTHCHECK` (`python -m security_review.healthcheck`, every 30 seconds) requests `/healthz`
+of the HTTP MCP server or of the Controller server:
+
+- on the loopback interface, over HTTPS when TLS is enabled (trusting only the certificate of the
+  container);
+- in stdio, nothing listens and the container stays healthy;
+- with mutual TLS (`SECREVIEW_TLS_CLIENT_CA`) it is not requested: rely on the probes of the
+  orchestrator.
 
 ## Definition of done
 
-A contribution, human or produced by an AI agent, is only done if the behavior it adds or fixes
-is checked by a relevant test, new or existing, the `docs/` documentation is up to date in both languages and the `README.md` files, which stay summaries,
-are too. When the `security-review` MCP server is up, the changes are also reviewed with it
-(the project reviews itself) and the report is saved. The detailed rules (conventions, security
-invariants, mapping from code to doc pages) are in `AGENTS.md` at the root of the repository;
-`CLAUDE.md` and `.github/copilot-instructions.md` point to it.
+A contribution, human or produced by an AI agent, is only done if:
+
+- the behavior it adds or fixes is checked by a relevant test, new or existing;
+- the `docs/` documentation is up to date in both languages;
+- the `README.md` files, which stay summaries, are up to date too;
+- when the `security-review` MCP server is up, the changes are reviewed with it (the project
+  reviews itself) and the report is saved.
+
+The detailed rules (conventions, security invariants, mapping from code to doc pages) are in
+`AGENTS.md` at the root of the repository; `CLAUDE.md` and `.github/copilot-instructions.md` point
+to it.
 
 The test method is in [Tests](tests.md); the checks to run and the review procedure are in
 [Checks, reviews and releases](checks-and-releases.md).

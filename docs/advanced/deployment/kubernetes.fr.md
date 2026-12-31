@@ -9,7 +9,7 @@ Deux manifestes déploient tout dans le namespace `secreview` :
 ## Déploiement
 
 Le bloc qui déploie tout, avec le PostgreSQL de `postgres.yaml`, est dans
-[Mise en service du serveur](../../getting-started/deploy.md#avec-kubernetes).
+[Mise en service](../../getting-started/deploy.md#avec-kubernetes).
 
 Avec un PostgreSQL existant : une base managée (Amazon RDS, Azure Database for PostgreSQL, Google Cloud SQL...) ou un
 opérateur (CloudNativePG...) qui contient une base `secreview` vide, propriété d'un rôle
@@ -167,22 +167,31 @@ kubectl -n secreview exec deploy/secreview-controller -c controller -- \
 
 ## Mise à jour OSV
 
-Pour la [mise à jour quotidienne des avis OSV](../../review/analysis/dependencies.md#mise-a-jour-automatique-par-le-serveur-controller),
-activez-la sur la page **Base OSV** ou décommentez `SECREVIEW_OSV_AUTO_UPDATE` (et au besoin `SECREVIEW_OSV_ECOSYSTEMS`, `HTTPS_PROXY`
-et `NO_PROXY`, dans le Secret `secreview-controller` si le proxy contient des identifiants) sur
-le conteneur `controller`, et autorisez sa sortie vers `osv-vulnerabilities.storage.googleapis.com` (`SECREVIEW_OSV_URL`),
-votre miroir ou le proxy si une NetworkPolicy d'egress s'applique. Le serveur MCP
-n'a besoin d'aucune sortie. La documentation Swagger de l'API REST (`/api/docs`) reste
-désactivée tant que vous ne décommentez pas `SECREVIEW_SWAGGER_ENABLED`.
+Pour activer la
+[mise à jour quotidienne des avis OSV](../../review/analysis/dependencies.md#mise-a-jour-automatique-par-le-serveur-controller) :
+
+1. activez-la sur la page **Base OSV**, ou décommentez `SECREVIEW_OSV_AUTO_UPDATE` (et au
+   besoin `SECREVIEW_OSV_ECOSYSTEMS`, `HTTPS_PROXY` et `NO_PROXY`) sur le conteneur
+   `controller`. Un proxy avec identifiants va dans le Secret `secreview-controller` ;
+2. si une NetworkPolicy d'egress s'applique, autorisez la sortie vers
+   `osv-vulnerabilities.storage.googleapis.com` (`SECREVIEW_OSV_URL`), votre miroir ou le
+   proxy.
+
+Le serveur MCP n'a besoin d'aucune sortie. La documentation Swagger de l'API REST (`/api/docs`)
+reste désactivée tant que vous ne décommentez pas `SECREVIEW_SWAGGER_ENABLED`.
 
 ## Moteurs de scan
 
 [`examples/kubernetes/scan-engine.yaml`](https://github.com/sec-review/security-review/blob/{{ release_tag }}/examples/kubernetes/scan-engine.yaml)
-déploie deux [moteurs de scan](../architecture/scan-engine.md), sans Service : chaque pod
-s'enrôle avec son adresse IP, et une NetworkPolicy ne laisse que le serveur Controller les
-joindre. Le serveur Controller de `security-review.yaml` lit leur Secret s'il existe. Les
-moteurs prennent les règles OpenGrep dans sa base (les règles par défaut y sont installées à son
-démarrage) ; il active aussi OpenGrep, pour les scans qu'il exécute quand aucun moteur ne répond :
+déploie deux [moteurs de scan](../architecture/scan-engine.md) :
+
+- ils n'ont pas de Service : chaque pod s'enrôle avec son adresse IP ;
+- une NetworkPolicy ne laisse que le serveur Controller les joindre ;
+- le serveur Controller de `security-review.yaml` lit leur Secret s'il existe ;
+- ils prennent les règles OpenGrep dans sa base (les règles par défaut y sont installées à son
+  démarrage) ;
+- le serveur Controller active aussi OpenGrep, pour les scans qu'il exécute quand aucun moteur
+  ne répond.
 
 ```bash
 kubectl -n secreview create secret generic secreview-scan-engine \
@@ -209,7 +218,11 @@ aussitôt du serveur Controller.
 !!! warning "Plusieurs réplicas du serveur MCP"
     Les sessions MCP (transport streamable HTTP) sont gardées en mémoire par le pod qui les a
     ouvertes. Avant d'augmenter `replicas`, configurez l'Ingress pour envoyer toutes les
-    requêtes d'une session au même pod (affinité sur l'en-tête `Mcp-Session-Id`, ou à défaut
-    affinité par cookie ou par adresse). Le serveur Controller peut, lui, avoir plusieurs réplicas :
-    leurs migrations s'attendent (verrou consultatif PostgreSQL), et `SECREVIEW_SECRET_KEY` leur
-    permet de partager les sessions web.
+    requêtes d'une session au même pod.
+
+Utilisez une affinité sur l'en-tête `Mcp-Session-Id`, ou à défaut une affinité par cookie ou
+par adresse.
+
+Le serveur Controller peut, lui, avoir plusieurs réplicas : leurs migrations s'attendent
+(verrou consultatif PostgreSQL), et `SECREVIEW_SECRET_KEY` leur permet de partager les sessions
+web.

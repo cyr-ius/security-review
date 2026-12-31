@@ -1,7 +1,9 @@
-# Configuration de l'hôte
+# Connexion de l'hôte
 
 Chaque développeur déclare le serveur MCP partagé dans son hôte (VS Code, IntelliJ, Claude Code…). Le serveur
-doit déjà tourner : voir [Mise en service du serveur](deploy.md).
+doit déjà tourner : voir [Mise en service](deploy.md).
+
+En mode local, cette page ne vous concerne pas : suivez [Mode local (stdio)](stdio.md).
 
 ## Transport HTTP
 
@@ -213,7 +215,8 @@ enregistrez-le dans l'hôte.
 
 - **Certificat du serveur signé par une CA interne** (`unable to verify the first certificate`) :
   voir [Autorité de certification](../advanced/tls.md#autorite-de-certification).
-- **Mode local (stdio)**, sans serveur (l'hôte lance lui-même le processus) : voir
-  [Mode local (stdio)](stdio.md).
 
-**Étape suivante :** lancez votre première revue avec les [prompts et outils](../reference/prompts-tools.md).
+## Étape suivante
+
+Ajoutez un [fichier AGENTS.md](agents-md.md) à votre dépôt, pour renforcer les consignes données à
+l'agent. Lancez ensuite votre première revue avec les [prompts et outils](../reference/prompts-tools.md).

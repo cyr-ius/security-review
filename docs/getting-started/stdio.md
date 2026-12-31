@@ -8,7 +8,7 @@ Controller server.
 flowchart LR
     dev(["Developer"]) --> agent
     subgraph ws["Developer workstation"]
-        agent["AI assistant<br/>VS Code, Claude"] -- "stdio" --> mcp["MCP server<br/>security-review-mcp<br/>(process started by the assistant)"]
+        agent["AI agent<br/>VS Code, Claude"] -- "stdio" --> mcp["MCP server<br/>security-review-mcp<br/>(process started by the agent)"]
         mcp --> sqlite[("Local SQLite<br/>database")]
     end
 ```
@@ -38,10 +38,52 @@ repository:
 To change a setting, add `SECREVIEW_*` variables in an `env` object next to `args` (see
 [Configuration](../reference/configuration.md#mcp-server)).
 
-Then open the chat of the host and run the `security-review` prompt.
+That's it! Your agent can now use the MCP server. Ask it for a security review, for example:
+
+- *"Review the security of my changes"*
+- *"Run a security review of the whole repository"*
+
+!!! info "Rules, checklists and standards"
+    The scan rules and the checklists come with the server and are used as they are: no change,
+    addition or deletion in local mode. No development standard is provided. To customize them, move to
+    the [shared mode](deploy.md).
 
 Without `uvx` (installed package, offline workstation, sources, container): see
 [Installation: other cases](../advanced/deployment/installation.md).
+
+## Findings report (SECURITY_REPORT.md)
+
+Ask the agent for the findings of the project, for example:
+
+- *"Show me the security findings of this project"*
+- *"Write the security findings to SECURITY_REPORT.md"*
+
+The report lists the open findings, worst first, one line per finding. You can also ask for:
+
+- **the details** of each finding (description, code excerpt, recommendation): the report is then
+  much longer;
+- **the resolved findings** (fixed, accepted, false positives).
+
+The server never writes to disk: the agent writes `SECURITY_REPORT.md`, and the host asks you
+to approve the write. The file holds code excerpts: add it to `.gitignore` if it should not be
+committed.
+
+## Triage in local mode
+
+Triage the findings in the conversation.
+
+1. Tell the agent your decision in your own words, for example:
+    - *"Line 12 of app/db.py is a false positive: the query is bound"*
+    - *"Accept the risk of #42 until June 30: internal tool"*
+2. Your host shows a confirmation: findings, status, reason and expiry date.
+3. The status changes only when you confirm. You are recorded as the approver.
+
+!!! warning "Decline a confirmation you did not ask for."
+
+The host must support MCP elicitation (Claude Code, VS Code). Otherwise, the agent can only
+propose a status.
+
+Details: [decision of the developer in local mode](../reference/prompts-tools.md#decision-of-the-developer-in-local-mode).
 
 ## Database
 
@@ -56,36 +98,7 @@ after `sqlite:///`):
          "--database-url", "sqlite:////home/me/data/security_reports.db"]
 ```
 
-## Findings report (SECURITY_REPORT.md)
+## Next step
 
-Without a web interface, ask the assistant for the findings of the project, for example:
-
-- *"Show me the security findings of this project"*
-- *"Write the security findings to SECURITY_REPORT.md"*
-
-The report lists the open findings, worst first, one line per finding. You can also ask for:
-
-- **the details** of each finding (description, code excerpt, recommendation): the report is then
-  much longer;
-- **the resolved findings** (fixed, accepted, false positives).
-
-The server never writes to disk: the assistant writes `SECURITY_REPORT.md`, and the host asks you
-to approve the write. The file holds code excerpts: add it to `.gitignore` if it should not be
-committed.
-
-## Triage in local mode
-
-Without a web interface, you triage the findings in the chat.
-
-1. Tell the assistant your decision in your own words, for example:
-    - *"Line 12 of app/db.py is a false positive: the query is bound"*
-    - *"Accept the risk of #42 until June 30: internal tool"*
-2. Your host shows a confirmation: findings, status, reason and expiry date.
-3. The status changes only when you confirm. You are recorded as the approver.
-
-!!! warning "Decline a confirmation you did not ask for."
-
-The host must support MCP elicitation (Claude Code, VS Code). Otherwise, the assistant can only
-propose a status.
-
-Details: [decision of the developer in local mode](../reference/prompts-tools.md#decision-of-the-developer-in-local-mode).
+Add an [AGENTS.md file](agents-md.md) to your repository, to reinforce the instructions given to
+the agent. Then run your first review with the [prompts and tools](../reference/prompts-tools.md).

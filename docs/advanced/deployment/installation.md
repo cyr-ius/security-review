@@ -1,6 +1,6 @@
 # Installation: other cases
 
-The usual installations are in [Deploying the server](../../getting-started/deploy.md) (containers)
+The usual installations are in [Server setup](../../getting-started/deploy.md) (containers)
 and [Local mode (stdio)](../../getting-started/stdio.md) (PyPI package, run by `uvx`). This page
 covers the local mode without `uvx`, the installation from the sources and without Internet access.
 

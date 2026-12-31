@@ -1,62 +1,33 @@
 # Rules
 
-A scan rule is a pattern searched in the code by `scan_code` and `security-review-ci scan-codebase`:
-it gives leads that the agent confirms by reading the code. Every rule is stored in the
-**database**: every instance of the server sharing the database applies the same rules. Your
-security teams can add rules, edit the default rules and enable or disable any rule, **without
-touching the code**.
+A rule is a pattern searched in your code by `scan_code` and `security-review-ci scan-codebase`.
+It gives **leads**: the agent confirms them by reading the code. Your security team can add, edit,
+enable or disable rules **without touching the code**.
 
-Rules are managed with the `security-review-controller rules` command (import and export of
-TOML packs, enabling, disabling, deletion) or from the **Rules** page of the
-[web interface](../usage/index.md), which also
-[imports and exports the TOML packs](#import-and-export-in-the-web-interface). The same packs
-carry the [checklists](checklists.md).
+Rules are stored in the database, so every server sharing it applies the same ones. Manage them
+on the **Rules** page of the [web interface](../usage/index.md) or with
+`security-review-controller rules`. The same packs carry the [checklists](checklists.md).
+Technical details: [Rules and checklists in detail](../advanced/rules.md).
 
 ## Default rules
 
-The server ships with a set of default rules and checklists, described in the
-`default_rules.toml` file of the package (same format as a [pack](#pack-format)).
+The server ships with default rules and checklists, copied into the database at first start.
 
-- **At first start** (creation of the database by the server or by a CLI command), this content
-  is copied into the database.
-- **At every start**, the default rules added by a new version of the server are added, and the
-  ones it fixed are updated, **unless an administrator edited them**: an edited rule is never
-  overwritten. A default rule removed by a new version is deleted from the database, unless an
-  administrator edited it: it is then kept as a custom rule.
-- A default rule can be **edited** (pattern, severity, advice...) or **disabled**, but not
-  deleted. `rules list` then shows it with the `modified` origin (`modified: true` in JSON).
-- If the database cannot be reached or was never initialized, the server applies the rules of
-  the file directly: the scan never runs without rules.
-- To go back to the default rules, use `rules import --replace` (see below).
+- You can **edit** a default rule (pattern, severity, advice) or **disable** it, not delete it.
+  `rules list` shows it as `modified` (`modified: true` in JSON).
+- New versions add and fix default rules, but **never overwrite one you edited**.
+- To go back to the defaults, use `rules import --replace`.
 
 ## `rules` command
 
 | Command | Role |
 |---|---|
-| `rules list [--language L] [--custom] [--format text\|json]` | Lists every rule with its origin (`builtin`, `modified`, `custom`) and its state (`enabled` / `disabled`) |
-| `rules import PATH… [--replace]` | Imports TOML packs (files, or folders whose `*.toml` are read in alphabetical order) |
-| `rules export [-o FILE]` | Exports as a re-importable TOML pack what differs from the defaults (custom or edited rules, disabled rules) |
-| `rules skill [--target T] [-o FILE]` | Exports the security review as an Agent Skill (zip), for agents that read skills but no MCP server ([Agent Skill](../advanced/agent-skill.md)) |
-| `rules disable ID…` / `rules enable ID…` | Disables or enables **default or custom** rules |
+| `rules list [--language L] [--custom] [--format text\|json]` | Lists rules with origin (`builtin`, `modified`, `custom`) and state (`enabled` / `disabled`) |
+| `rules import PATH… [--replace]` | Imports TOML packs (files, or folders of `*.toml`, read in alphabetical order) |
+| `rules export [-o FILE]` | Exports what differs from the defaults, as a pack you can import again |
+| `rules skill [--target T] [-o FILE]` | Exports the review as an [Agent Skill](../advanced/agent-skill.md) for agents without MCP |
+| `rules disable ID…` / `rules enable ID…` | Disables or enables default or custom rules |
 | `rules delete ID…` | Deletes custom rules or custom checklist items |
-
-- The import is **all or nothing**: if an entry is invalid, nothing is imported and the command
-  lists the errors (exit code `2`).
-- Without `--replace`, the import adds or replaces the entries by identifier and adds the
-  identifiers of `disabled_rules` to the rules already disabled. With `--replace`, the stored
-  content is first **reset to the defaults** (custom rules and checklists deleted, edits
-  undone, every rule enabled again): the database then matches the default rules plus the
-  imported packs (handy to version the rules in a reviewed repository and deploy them from the
-  CI).
-- `enable`, `disable` and `delete` refuse an unknown identifier without changing anything. A
-  default rule or checklist item cannot be deleted: disable or edit it.
-- A **new** custom rule or checklist item cannot use the prefix of a default family (`PY`,
-  `GEN`, `API`, `DEP`... see [Default rules by platform](#default-rules-by-platform)): these
-  prefixes are reserved for the defaults of later versions, which are never copied over an
-  existing entry. Use your own prefix, such as `ACME-001`. Reusing the identifier of a default
-  entry stays allowed: it edits that entry. The import, the CLI and the web interface refuse
-  such an identifier with the reason.
-- The command does not follow symbolic links; a pack is limited to 256 KiB.
 
 ```bash
 security-review-controller rules disable PY-008            # too noisy default rule
@@ -69,34 +40,29 @@ security-review-controller rules import examples/rules/company.toml   # import a
 security-review-controller rules list --custom                        # check
 ```
 
+- An import is **all or nothing**: one invalid entry and nothing is imported.
+- A new rule needs your own prefix, such as `ACME-001`: default prefixes are
+  [reserved](../advanced/rules.md#reserved-prefixes).
+- With `--replace`, custom content is **deleted** before the import.
+
 ## Import and export in the web interface
 
-The **Rules** and **Checklists** pages have **Export** (permission `rules.read`) and **Import**
-(permission `rules.manage`) buttons:
+The **Rules** and **Checklists** pages have two buttons:
 
-- **Export** downloads a TOML pack of what differs from the defaults, like `rules export`:
-  `security-review-rules.toml` (custom or edited rules, disabled rules) from the **Rules**
-  page, `security-review-checklists.toml` (custom or edited checklist items) from the
-  **Checklists** page.
-- **Import** reads a TOML pack chosen on your computer (256 KiB at most), on either page: the
-  rules, checklist items and `disabled_rules` it holds are imported, **all or nothing**, like
-  `rules import` without `--replace` (entries added or replaced by identifier, the other entries
-  kept). The message gives the number of imported entries, or the errors when nothing was
-  imported. To reset the content to the defaults, use `rules import --replace` in the CLI.
-- **Agent Skill** (permission `rules.manage`, **Rules** page) downloads the security review as
-  an Agent Skill for agents without MCP, like `rules skill` (see
-  [Agent Skill](../advanced/agent-skill.md)).
-
-| Method | Route | Role |
+| Button | Permission | What it does |
 |---|---|---|
-| `GET` | `/api/v1/packs/rules[?sections=rules\|checklist]` | `rules.read`: TOML pack (both sections by default) |
-| `GET` | `/api/v1/packs/skill[?target=agents\|atx\|kiro\|claude]` | `rules.manage`: Agent Skill (zip) |
-| `POST` | `/api/v1/packs/rules` | `rules.manage`: body `{"name": "acme.toml", "content": "<TOML>"}`; `422` with the errors if the pack is invalid |
+| **Export** | `rules.read` | Downloads what differs from the defaults, like `rules export` |
+| **Import** | `rules.manage` | Imports a pack (256 KiB at most), all or nothing |
 
-```bash
-curl -H "Authorization: Bearer $ADMIN_TOKEN" -o rules.toml \
-  "https://secreview.example.com/api/v1/packs/rules?sections=rules"
-```
+- The export is `security-review-rules.toml` (rules and disabled rules) from **Rules**, and
+  `security-review-checklists.toml` (items) from **Checklists**.
+- The import works on either page. It adds or replaces entries by identifier and keeps the
+  others. The message gives the number imported, or the errors.
+- To reset to the defaults, use `rules import --replace` in the CLI.
+- **Agent Skill** (`rules.manage`, **Rules** page) downloads an
+  [Agent Skill](../advanced/agent-skill.md) for agents without MCP.
+
+[Same operations with the REST API](../advanced/rules.md#packs-through-the-rest-api).
 
 ## Pack format
 
@@ -127,17 +93,10 @@ A full example is provided in `examples/rules/company.toml`.
 
 ## Behavior
 
-- An `id` equal to a default rule **edits** it (it then shows as `modified` and is no longer
-  updated by new versions of the server).
-- A change (CLI, web interface) is picked up by every running server **within a few seconds**,
-  without restart; a change made on the **Rules** page applies at once on the Controller server,
-  and the `reload_rules` tool applies it at once on the MCP server.
-- A stored rule that no longer passes the validation is **ignored and reported** (`list_rules`
-  tool, `load_errors` field); if the database cannot be reached, the default rules of the
-  `default_rules.toml` file apply.
-- Patterns with nested quantifiers (`(a+)+`), too long (500 characters) or matching the empty
-  string are refused. Lines longer than 2000 characters are truncated before analysis.
-- `security-review-ci scan-codebase` applies the rules of the database of the Controller server.
+- An `id` equal to a default rule **edits** it: it shows as `modified` and new versions no longer
+  update it.
+- A change reaches the running servers within a few seconds, without restart.
+- An invalid rule is ignored and reported. [Validation](../advanced/rules.md#validation-and-reload).
 
 !!! warning "Trusted content"
     Internal rules are **trusted** content: only the operators who have access to the database
@@ -146,40 +105,47 @@ A full example is provided in `examples/rules/company.toml`.
 
 ## Default rules by platform
 
-| Family | Main coverage |
-|---|---|
-| `GEN-*` (every language) | Hard-coded credentials, private keys, cloud keys, tokens with a known format (GitHub, GitLab, Slack, Google, Stripe, npm), credentials in a URL, hard-coded JWT, obsolete SSL/TLS, secrets written to logs, plain HTTP, clear-text LDAP, FTP, AMQP, Redis, MQTT or Telnet URLs, TLS disabled in a connection setting (`sslmode=disable`, `useSSL=false`, Kafka `PLAINTEXT`), unverified certificate outside HTTP (`TLS_REQCERT never`, `trustServerCertificate=true`) |
-| `PY-*` (Python) | `eval`/`exec`, deserialization (pickle, `torch.load`, `joblib`...), YAML, shell commands, formatted SQL, disabled TLS, weak crypto or ECB mode, non-cryptographic randomness, XXE (lxml), SSTI, hard-coded `SECRET_KEY`, `ALLOWED_HOSTS = ['*']`, disabled CSRF, `mark_safe`, cookies without `Secure`/`HttpOnly`, SSRF, passwords hashed with a fast hash (SHA-256...), non-constant-time secret comparison, temporary files, disabled JWT signature verification |
-| `JV-*` (Java) | Deserialization (including XStream, SnakeYAML), OS commands, concatenated SQL and LDAP, XXE, CSRF, CORS, weak crypto, "trust all" TLS, paths and redirects built from the request, SSRF from direct request URLs, JNDI lookup from request data, SpEL/EL, cookies, `Random`, `printStackTrace` |
-| `NG-*` (Angular, JavaScript, TypeScript) | Sanitizer bypass, `innerHTML` and other HTML sinks, prototype chain mutation, `eval`, `setTimeout` with a string, tokens in web storage, `postMessage('*')`, disabled XSRF, open redirects; on the Node.js side: shell commands, interpolated SQL, `$where`, file paths, open CORS, disabled TLS, `jwt.decode`, weak crypto |
-| `TS-*` (TypeScript and JavaScript backend: Express, NestJS, Fastify, Prisma, TypeORM, Sequelize) | Unsafe raw SQL (`$queryRawUnsafe`, interpolated `where`, `literal`), request object used as a NoSQL filter, request body bound to a model, `vm`/`vm2`, `unserialize`, hard-coded JWT or cookie secret, session cookie without `httpOnly`/`secure`, SSRF, `RegExp` built from the request, reflected response, `ValidationPipe` without whitelist, huge body limit, `trust proxy` set to `true`, dotfiles served, non-constant-time secret comparison; Helmet policy disabled, project directory served, `res.render` given the request |
-| `GO-*` (Go) | SQL built with `fmt.Sprintf`, `sh -c`, `InsecureSkipVerify`, MD5/SHA-1/DES/RC4, `math/rand`, `template.HTML` conversions, paths, SSRF and redirects from the request, server without timeouts, zip slip, `ParseUnverified` and `none` JWT, open CORS, cookies, `net/http/pprof`, obsolete TLS, world-writable modes, unbounded body read |
-| `CS-*` (C#, ASP.NET Core, Razor, Blazor) | Concatenated or interpolated SQL (ADO.NET, `FromSqlRaw`, Dapper), `BinaryFormatter` and `TypeNameHandling`, `cmd`/`powershell`, certificate validation disabled, weak crypto, `Random`, XXE, `Html.Raw`/`MarkupString`, antiforgery disabled, open CORS, developer exception page, weakened JWT validation, cookies, paths, redirects and SSRF from the request, LDAP filters, obsolete TLS, XSLT scripts; `AllowAnonymous`, proxies trusted from anywhere, no size limit, EF Core values in the logs, weak Identity passwords and no lockout |
-| `RS-*` (Rust) | SQL built with `format!`, `sh -c`, `danger_accept_invalid_certs`, `unsafe` blocks and memory-unsafe primitives (`transmute`, `from_raw_parts`), weak crypto, seeded or non-cryptographic RNG, paths from the request, permissive CORS, disabled JWT validation, cookies, HTML built with `format!` or `PreEscaped`, `bincode` without a limit, obsolete TLS |
-| `PHP-*` (PHP) | Shell commands and backticks with variables, `eval`, `unserialize` without `allowed_classes`, interpolated SQL, `include` from the request, `echo` of request data, `CURLOPT_SSL_VERIFYPEER` off, `md5`/`sha1` passwords, loose `==` on secrets, redirects, `extract($_POST)`, SSRF, `rand`/`uniqid` secrets |
-| `RB-*` (Ruby, Rails) | Interpolated commands and SQL (`where("... #{}")`), `eval`/`send`/`constantize` from `params`, `Marshal.load`/`YAML.unsafe_load`, `html_safe`/`raw`, `params.permit!`, CSRF skipped, `VERIFY_NONE`, redirects and files from `params`, MD5/SHA-1, validation regexes anchored with `^`/`$`; Rails: redirect to another host, `force_ssl` off, `config.hosts` cleared, template taken from the request, mounted administration engines, Action Cable origin check |
-| `KT-*` (Kotlin, Android) | `AndroidManifest.xml` and `network_security_config.xml`: debuggable, backups, clear-text traffic, user CAs trusted; commands and SQL built with string templates, WebView JavaScript bridge and file access, trust-all certificates or host names, ECB or weak ciphers, MD5/SHA-1, `Random` secrets, `MODE_WORLD_READABLE`, `ObjectInputStream` |
-| `TF-*` (Terraform, with the `CFG-*` rules) | Ingress from `::/0` or `*`, public access blocks off, public databases and IPs, encryption at rest off, `*` actions or principals, IMDSv1, TLS not enforced or obsolete, audit logging off |
-| `CFG-*` (Docker, Compose, Kubernetes, servers) | Privileged or root container, Docker socket, host namespaces, dangerous capabilities, privilege escalation, sensitive mounts, exposed database ports, secrets in `ENV`/`ARG`, remote `ADD`, default passwords, services without authentication, `*` or `cluster-admin` RBAC, public buckets, `*` CORS, directory listing, weak SSH, `curl \| sh`, debug, WAF disabled, in detection-only mode or with broad exclusions (ModSecurity, Coraza, Ingress NGINX) |
-| `GL-*` (GitLab CI) | Remote `include`, printed secrets, DinD without TLS, `allow_failure`, CI token on the command line, untrusted variables evaluated by a shell, `CI_DEBUG_TRACE`, public artifacts, `GIT_SSL_NO_VERIFY` |
-| `JK-*` (Jenkinsfile) | Injection in `sh`, unpinned shared library, `agent any`, disabled sandbox, credential interpolated in a Groovy string, internal `Jenkins.instance` API |
-| `CI-*` (common CI/CD) | Disabled TLS or signature verification, shell tracing, install without lockfile |
-| `SP-*` (Spring) | Exposed or unprotected Actuator, H2 console, disabled TLS, SQL logs, `permitAll`, entities bound to the request body, returned error details, password in the configuration, `web.ignoring()`, disabled security headers; `*` origin pattern, clear-text passwords, `/**` permitted, relaxed HTTP firewall, session fixation, `ddl-auto`, `th:utext` |
-| `FA-*` (FastAPI, Starlette, Uvicorn) | `*` CORS or `.*` regex, unverified JWT signature, `reload` mode, `TrustedHostMiddleware` with `*`, session key in the code, `forwarded_allow_ips="*"`, `debug=True`; `verify_exp` or `verify_aud` off, `extra="allow"`, exception text returned |
-| `DJ-*` (Django, Django REST framework) | `extra()` and formatted `RawSQL`, `fields = "__all__"`, HTTPS and HSTS off, open CORS, pickle sessions, `AllowAny`, clickjacking protection removed, fast password hashers, `\|safe` and `autoescape off` (Jinja and Twig included) |
-| `FL-*` (Flask) | `send_file` with a request value, development server on `0.0.0.0`, open Flask-CORS, CSRF off for a form, Werkzeug debugger |
-| `RC-*` (React and front ends) | `dangerouslySetInnerHTML` without a sanitizer, links taken from the URL, secrets in `NEXT_PUBLIC_`, `VITE_`, `REACT_APP_`... variables, unescaped serialized state, raw HTML in Markdown |
-| `NX-*` (Next.js) | Images from any host, SVG, Server Actions open to any origin, redirect to a parameter, published source maps, accounts linked by e-mail (Auth.js) |
-| `VU-*` (Vue, Nuxt) | `v-html`, links bound to the route, navigation to a query parameter |
-| `NS-*` (NestJS) | Open CORS, GraphQL playground and introspection, `synchronize: true`, expired tokens accepted |
-| `LV-*` (Laravel) | `{!! !!}`, raw SQL with a variable, `$guarded = []`, `create($request->all())`, `APP_DEBUG`, CSRF exemptions, `APP_KEY` in a file, redirects, every proxy trusted |
-| `SF-*` (Symfony) | `\|raw`, CSRF off, concatenated DQL, public `access_control` on `^/`, weak hashers, `allow_extra_fields` |
-| `AI-*` (every language, AI assistant instructions) | Text hidden from a person but read by an AI assistant: Unicode tags and supplementary variation selectors (`AI-001`), bidirectional controls of Trojan Source (`AI-002`), zero-width characters (`AI-003`); text addressed to the assistant (override of its instructions, chat-template tokens such as `<\|im_start\|>`, `AI-004`) or asking to dismiss a finding (`AI-005`) |
+Summary by family. The full list of what each family detects is in
+[Full coverage](../advanced/rules.md#full-coverage-of-the-default-rules).
 
-Languages accepted by `scan_code`: `python`, `java`, `typescript`, `javascript`, `angular`,
-`go`, `csharp`, `rust`, `config`, `yaml`, `docker`, `gitlab-ci`, `jenkins`, `agent-instructions` (files that steer an
-AI assistant: `AGENTS.md`, `CLAUDE.md`, `.cursorrules`...; only the rules of every language
-apply) (aliases: `golang`, `c#`, `cs`, `dotnet`, `rs`, `jenkinsfile`, `groovy`, `gitlab`, `yml`...).
+| Family | Technology | Main coverage |
+|---|---|---|
+| `GEN-*` | Every language | Hard-coded secrets and tokens, clear-text protocols, disabled TLS |
+| `PY-*` | Python | Injections, deserialization, weak crypto, disabled TLS, SSRF, web settings |
+| `JV-*` | Java | Deserialization, injections, XXE, weak crypto, TLS, SSRF |
+| `NG-*` | Angular, JavaScript, TypeScript | HTML sinks, sanitizer bypass, token storage, redirects, Node.js risks |
+| `TS-*` | TypeScript and JavaScript back end | Raw SQL and NoSQL, secrets, cookies, SSRF, framework settings |
+| `GO-*` | Go | Injections, TLS, weak crypto, SSRF, server settings |
+| `CS-*` | C#, ASP.NET Core, Razor, Blazor | SQL, deserialization, TLS, XSS, JWT, ASP.NET settings |
+| `RS-*` | Rust | SQL and commands, TLS, `unsafe`, weak crypto, paths |
+| `PHP-*` | PHP | Commands, `eval`, deserialization, SQL, XSS, weak passwords |
+| `RB-*` | Ruby, Rails | Commands and SQL, deserialization, XSS, CSRF, Rails settings |
+| `KT-*` | Kotlin, Android | Android manifest, injections, WebView, TLS, weak crypto |
+| `TF-*` | Terraform, with `CFG-*` | Network exposure, public resources, encryption, IAM, audit logs |
+| `CFG-*` | Docker, Compose, Kubernetes, servers | Privileged containers, exposed ports, secrets, weak server settings, WAF |
+| `GL-*` | GitLab CI | Remote includes, printed secrets, unsafe variables, public artifacts |
+| `JK-*` | Jenkinsfile | Injection in `sh`, unpinned libraries, disabled sandbox |
+| `CI-*` | Common CI/CD | Disabled verification, shell tracing, install without lockfile |
+| `SP-*` | Spring | Actuator, security configuration, TLS, error details |
+| `FA-*` | FastAPI, Starlette, Uvicorn | CORS, JWT verification, debug and reload modes |
+| `DJ-*` | Django, Django REST framework | Raw SQL, HTTPS settings, CORS, permissions, template escaping |
+| `FL-*` | Flask | File sending, development server, CORS, CSRF, debugger |
+| `RC-*` | React and front ends | Unsanitized HTML, links from the URL, public secrets |
+| `NX-*` | Next.js | Images, Server Actions, redirects, source maps, Auth.js |
+| `VU-*` | Vue, Nuxt | `v-html`, links and navigation from the URL |
+| `NS-*` | NestJS | CORS, GraphQL, `synchronize`, expired tokens |
+| `LV-*` | Laravel | Blade, raw SQL, mass assignment, debug, proxies |
+| `SF-*` | Symfony | `\|raw`, CSRF, DQL, access control, hashers |
+| `AI-*` | AI agent instructions | Hidden text and instructions aimed at an AI agent |
+
+`scan_code` accepts these languages:
+
+- `python`, `java`, `typescript`, `javascript`, `angular`, `go`, `csharp`, `rust`;
+- `config`, `yaml`, `docker`, `gitlab-ci`, `jenkins`;
+- `agent-instructions`: files that steer an AI agent (`AGENTS.md`, `CLAUDE.md`,
+  `.cursorrules`...), only the rules of every language apply.
+
+Aliases: `golang`, `c#`, `cs`, `dotnet`, `rs`, `jenkinsfile`, `groovy`, `gitlab`, `yml`...
 
 ## Suppressing a false positive
 

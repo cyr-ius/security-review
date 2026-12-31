@@ -1,14 +1,14 @@
-# Mise en service du serveur
+# Mise en service
 
 Cette page met en place le **mode partagé (HTTP)** pour une équipe : le serveur Controller (interface web,
 administration, pipelines) et le serveur MCP (utilisé par les agents), sur la même base. Voir
-[quatre services, quatre rôles](../services.md).
+[comment ça marche](../services.md).
 
 ```mermaid
 flowchart LR
     dev(["Développeur"]) --> agent
     subgraph ws["Poste du développeur"]
-        agent["Assistant IA<br/>VS Code, Claude"]
+        agent["Agent IA<br/>VS Code, Claude"]
     end
     analyst(["Analyste cyber<br/>(navigateur)"])
     ci(["Pipeline CI/CD<br/>security-review-ci"])
@@ -31,33 +31,46 @@ flowchart LR
   développeurs ;
 - d'un compte `admin` pour gérer les utilisateurs, les jetons et les règles.
 
-## Avec Docker Compose
+## Avec Docker
 
-Le fichier `docker-compose.yml` démarre une base de donnée PostgreSQL,
-le serveur Controller et le serveur MCP.
+L'image est disponible sur [Docker Hub](https://hub.docker.com/r/cyrius44/security-review) et
+[GitHub Packages](https://github.com/sec-review/security-review/pkgs/container/security-review).
+Une seule image contient tous les services : le paramètre donné au démarrage choisit celui à lancer,
+`mcp`, `controller` ou `scan-engine` ([détails](../advanced/deployment/docker.md#choisir-le-processus)).
 
-Copiez-collez ce code dans un dossier vide.
-Cela télécharge le fichier `docker-compose.yml`, génère les secrets dans `.env`et démarre les services.
-et affiche le mot de passe du compte `admin` et crée un jeton à positionner dans le mcp.json de l'IDE d'Alice.
+Vous trouverez des exemples dans le [répertoire `examples`](https://github.com/sec-review/security-review/tree/{{ release_tag }}/examples)
+du dépôt
+([`docker-compose.scan-engines.yml`](https://github.com/sec-review/security-review/blob/{{ release_tag }}/examples/docker/docker-compose.scan-engines.yml)).
+
+### Démarrer maintenant
+
+Copiez-collez ces commandes dans un terminal (Docker Compose est nécessaire). Elles :
+
+- téléchargent le fichier `docker-compose.yml` et génèrent les secrets dans `.env` ;
+- démarrent PostgreSQL, le serveur Controller et le serveur MCP.
 
 ```bash
 mkdir secreview && cd secreview
 curl -fsSLO https://raw.githubusercontent.com/sec-review/security-review/{{ release_tag }}/examples/docker/docker-compose.yml
 (umask 077 && printf 'POSTGRES_PASSWORD=%s\nSECREVIEW_SECRET_KEY=%s\n' "$(openssl rand -hex 24)" "$(openssl rand -hex 32)" > .env)
 docker compose up -d --wait
-docker compose exec controller security-review-controller user reset-password admin   # mot de passe admin initial
-docker compose exec controller security-review-controller token create --label alice   # jeton d'un agent
 ```
 
-L'interface web répond sur `http://127.0.0.1:8080/ui/`. Connectez-vous avec le compte `admin`,
-et changer le mot de passe à la première connexion.
+Les services répondent sur :
 
-Le serveur MCP sur `http://127.0.0.1:8000/mcp`.
+- `http://127.0.0.1:8080/ui/` pour l'interface web. Connectez-vous avec le compte `admin` ;
+- `http://127.0.0.1:8000/mcp` pour le serveur MCP.
 
-!!! warning "La CLI est le seul moyen d'obtenir le mot de passe initial"
-    Aucune variable ne le définit et les journaux ne l'affichent jamais : lancez
-    `user reset-password admin` dans le conteneur, et traitez ce qu'elle affiche comme un secret.
-    Si vous le perdez, relancez la commande (l'ancien est aussitôt invalidé).
+!!! warning "Obtenir le mot de passe"
+    Le compte par défaut est **admin**. Cette commande génère son mot de passe et l'affiche une seule
+    fois :
+
+    ```bash
+    docker compose exec controller security-review-controller user reset-password admin
+    ```
+
+    Si vous le perdez, relancez-la : l'ancien mot de passe ne fonctionne plus. Autres commandes sur
+    les comptes : [Ligne de commande](../reference/cli.md#comptes-et-roles).
 
 **Pour plus d'informations :** voir [Docker](../advanced/deployment/docker.md) dans la section **Avancé**
 (ouverture à l'équipe, TLS, mise à jour OSV, sans Docker Compose), et [Base de données](../advanced/database.md)
@@ -68,7 +81,7 @@ pour les sauvegardes et la mise à niveau de PostgreSQL.
 Copiez-collez ces commandes dans un terminal. Dans le namespace `secreview`, elles :
 
 - déploient PostgreSQL, le serveur Controller et le serveur MCP ;
-- affichent le mot de passe du premier administrateur et un jeton.
+- affichent le mot de passe du premier administrateur.
 
 Le serveur Controller crée les tables de la base à son démarrage.
 
@@ -92,11 +105,9 @@ kubectl -n secreview apply -f https://raw.githubusercontent.com/sec-review/secur
 kubectl -n secreview rollout status deploy/secreview-controller
 kubectl -n secreview rollout status deploy/secreview-mcp
 
-# 3. Premier administrateur et jeton d'un agent (chaque secret n'est affiché qu'une fois)
+# 3. Premier administrateur (le mot de passe n'est affiché qu'une fois)
 kubectl -n secreview exec deploy/secreview-controller -c controller -- \
     security-review-controller user reset-password admin
-kubectl -n secreview exec deploy/secreview-controller -c controller -- \
-    security-review-controller token create --label alice
 ```
 
 ### Premier essai
@@ -144,5 +155,8 @@ de réplicas que nécessaire. Sans eux, le serveur Controller scanne lui-même.
 
 ## Étape suivante
 
-[Connectez l'hôte](host.md) de chaque développeur au serveur MCP. Pour aller plus loin :
+[Connectez l'hôte](host.md) de chaque développeur au serveur MCP. Chacun crée son
+[jeton personnel](../usage/tokens.md#jetons-personnels) dans l'interface web.
+
+Pour aller plus loin :
 [jetons](../advanced/bearer-tokens.md), [TLS](../advanced/tls.md), [connexion OIDC](../usage/sso.md).

@@ -16,9 +16,12 @@ tournent : les règles par motifs intégrées et les règles OpenGrep par défau
 L'analyse de propagation suit une valeur **dans un fichier** : à travers les variables, la
 construction de chaînes, les listes et les dictionnaires, et à travers les fonctions du fichier
 (`--taint-intrafile`, `SECREVIEW_OPENGREP_TAINT_INTRAFILE`).
+
 L'[analyse entre fichiers](../review/analysis/opengrep.md#analyse-entre-fichiers), activée par
 défaut, la suit aussi d'un fichier à l'autre (contrôleur, puis service, puis couche d'accès aux
-données) : les scores ci-dessous sont donnés avec et sans elle. La revue par l'IA, guidée par les [checklists](../review/checklists.md), et une
+données) : les scores ci-dessous sont donnés avec et sans elle.
+
+La revue par l'IA, guidée par les [checklists](../review/checklists.md), et une
 relecture humaine couvrent les flux que le scan manque, la logique métier et les contrôles absents
 (autorisation, par exemple).
 
@@ -50,8 +53,16 @@ a donc une seule cause.
 
 | Benchmark | Avant | Maintenant, même analyse | Cause |
 |---|---|---|---|
-| Java 1.2 | 67 % | 61 % | **Les règles** (commit `19b99b4a`) : elles suivent une valeur placée dans une map ou un builder. Elles ne distinguent pas les clés d'une map : les 69 cas sûrs signalés en plus placent tous la valeur de la requête dans une `HashMap` et relisent une autre clé |
-| Python 0.1 | 45 % | 43 % | **Le moteur** : OpenGrep 2 analyse l'instruction `match`, qu'OpenGrep 1.31.0 ne suivait pas. Il trouve plus de vraies vulnérabilités (TPR de 77 à 80 %) et signale les cas sûrs dont la branche dangereuse n'est jamais prise (FPR de 31 à 38 %). Les règles ajoutées depuis ne changent rien |
+| Java 1.2 | 67 % | 61 % | **Les règles** (commit `19b99b4a`) |
+| Python 0.1 | 45 % | 43 % | **Le moteur** |
+
+- **Java, les règles** : elles suivent une valeur placée dans une map ou un builder, mais ne
+  distinguent pas les clés d'une map. Les 69 cas sûrs signalés en plus placent tous la valeur de la
+  requête dans une `HashMap` et relisent une autre clé.
+- **Python, le moteur** : OpenGrep 2 analyse l'instruction `match`, qu'OpenGrep 1.31.0 ne suivait
+  pas. Il trouve plus de vraies vulnérabilités (TPR de 77 à 80 %) et signale les cas sûrs dont la
+  branche dangereuse n'est jamais prise (FPR de 31 à 38 %). Les règles ajoutées depuis ne changent
+  rien.
 
 Ces deux évolutions suivent des flux qui existent dans du vrai code ; aucune règle n'a été modifiée
 pour remonter le score.
@@ -59,9 +70,13 @@ pour remonter le score.
 ### Avec la revue par l'IA (estimation)
 
 Le scan produit des pistes que la [revue par l'IA](../review/index.md) confirme ou écarte
-en lisant le code. Pour estimer le score de cette chaîne complète, 400 cas de test signalés
+en lisant le code.
+
+Pour estimer le score de cette chaîne complète, 400 cas de test signalés
 (210 Java, 190 Python) ont été tirés au hasard parmi les alertes du scan actuel et triés à l'aveugle
-par des agents IA (Claude Sonnet) le 2026-12-28. Ils voyaient le code du fichier de test, les alertes
+par des agents IA (Claude Sonnet) le 2026-12-28.
+
+Ils voyaient le code du fichier de test, les alertes
 et le code des classes d'aide, jamais le résultat attendu ; les noms des cas de test et les
 commentaires étaient retirés :
 
@@ -72,7 +87,9 @@ commentaires étaient retirés :
 
 Les taux mesurés sur l'échantillon sont appliqués aux taux de vrais et de faux positifs de tout
 le benchmark (les deux moteurs, commit `3a58cbe9`, mêmes scores que ci-dessus) ; la fourchette vient
-des intervalles de confiance à 95 % de ces taux. La revue ne peut pas augmenter la détection : sans
+des intervalles de confiance à 95 % de ces taux.
+
+La revue ne peut pas augmenter la détection : sans
 erreur sur l'échantillon, l'estimation est égale au taux de vrais positifs des règles, son plafond.
 Ce qui manque encore est ce que le scan ne signale pas.
 
@@ -132,7 +149,9 @@ La hausse vient au moins en partie de ce changement de méthode : elle ne mesure
 
 - **La plupart des faux positifs restants viennent des conditions et des conteneurs.** Un cas
   de test est sûr quand la valeur est abandonnée ou remplacée en chemin (une branche jamais
-  prise, un élément de liste ou une clé de map qui n'est pas celui relu). OpenGrep n'évalue pas les
+  prise, un élément de liste ou une clé de map qui n'est pas celui relu).
+
+    OpenGrep n'évalue pas les
   conditions et ne distingue pas les clés d'un conteneur : un tel cas est signalé, et laissé à la
   revue. Les méthodes d'aide qui renvoient une constante ne sont pas signalées, puisque l'analyse
   suit les fonctions du fichier.
@@ -152,7 +171,9 @@ La hausse vient au moins en partie de ce changement de méthode : elle ne mesure
 
 Chaque changement des règles par défaut est aussi vérifié sur des projets open source qui ne
 sont pas des tests : une nouvelle alerte doit y être un vrai problème, sinon la règle est
-corrigée. Le corpus couvre WebGoat, Spring PetClinic, Django, Flask, Express, OWASP Juice Shop,
+corrigée.
+
+Le corpus couvre WebGoat, Spring PetClinic, Django, Flask, Express, OWASP Juice Shop,
 eShopOnWeb, Gitea et une application Rust (Axum, SQLx), plus des projets Python hors web
 (httpie, black, pip, uvicorn), sur lesquels les arguments de la ligne de commande et
 l'environnement ne sont pas des sources.
@@ -174,14 +195,17 @@ avec les règles intégrées (les familles du langage, plus `CFG-*` pour Terrafo
 | Kotlin, Android | AndroGoat | 14 | Now in Android | 2 (`allowBackup`) |
 | Terraform | TerraGoat | 29 | terraform-aws-eks | 6 |
 
+Les alertes restantes sur les applications réelles sont des pistes à vérifier : HTML marqué comme
+sûr (`RB-005`, 19 des 25 alertes de Lobsters), commande lancée par un shell, `0.0.0.0/0` dans une
+règle de sortie (`CFG-004` ne distingue pas l'entrée de la sortie), sauvegardes autorisées.
+
 Ces règles n'ont pas changé depuis leur ajout (21/11/2026), où une première passe avait trouvé des
-faux positifs sur les applications réelles, corrigés et couverts par un test : identifiants MySQL
-entre backticks lus comme des commandes shell (`PHP-001`, `RB-001`), `raw` sur une chaîne fixe
-(`RB-005`), clé de hash sous forme de chaîne lue comme un fragment SQL (`RB-002`), et commentaire
-finissant par `from IRSA` lu comme un `FROM` de Dockerfile (`CFG-003`). Les alertes restantes sur les
-applications réelles sont des pistes à vérifier : HTML marqué comme sûr (`RB-005`, 19 des 25 alertes
-de Lobsters), commande lancée par un shell, `0.0.0.0/0` dans une règle de sortie (`CFG-004` ne
-distingue pas l'entrée de la sortie), sauvegardes autorisées.
+faux positifs sur les applications réelles, corrigés et couverts par un test :
+
+- identifiants MySQL entre backticks lus comme des commandes shell (`PHP-001`, `RB-001`) ;
+- `raw` sur une chaîne fixe (`RB-005`) ;
+- clé de hash sous forme de chaîne lue comme un fragment SQL (`RB-002`) ;
+- commentaire finissant par `from IRSA` lu comme un `FROM` de Dockerfile (`CFG-003`).
 
 Une règle ligne par ligne ne suit pas une valeur. Les règles OpenGrep de propagation le font. Leurs
 alertes, avec l'analyse entre fichiers :
@@ -197,7 +221,9 @@ La première passe sur les applications réelles a trouvé des faux positifs, co
 par un test : `$request->query()` de Laravel lu comme une requête de base, `php://input` lu comme
 un chemin, redirections vers une URL construite par l'application (`$page->getUrl()`,
 `redirect_to @post`, `user_path(params[:id])`, chemin relatif), `or()` d'Active Record et
-enregistrements trouvés par `find_by`. Un flux qui passe par un fichier inclus reste manqué : DVWA
+enregistrements trouvés par `find_by`.
+
+Un flux qui passe par un fichier inclus reste manqué : DVWA
 construit son XSS dans un fichier et l'affiche depuis un autre.
 
 ### Analyse entre fichiers
@@ -236,13 +262,16 @@ projets sont mesurés avec plus de jobs dans
 - **Mattermost** dépasse la taille qu'un déploiement accepte par défaut, et OpenGrep a
   [abandonné des règles faute de mémoire](../advanced/architecture/scan-engine.md#duree-et-memoire-dun-scan)
   avec l'analyse entre fichiers : ses chiffres sont incomplets.
-- **Alertes ajoutées.** Les deux de RailsGoat sont réelles (une commande et un chemin, dans un modèle
-  appelé par un contrôleur). Sur WebGoat, une est une piste : un nom d'utilisateur concaténé dans du
-  SQL, validé en entrée. Les autres ne sont pas des vulnérabilités : un chemin contrôlé avant usage,
-  un utilitaire lancé à la main et un journal de niveau debug (WebGoat), un nom de fichier tiré d'un
-  en-tête de réponse et nettoyé (httpie), le client HTTP recopié dans pip, une pollution de prototype
-  inatteignable en pratique (Juice Shop), deux journaux du gestionnaire d'erreurs de Spring Boot. La
-  redirection ouverte de Gitea est une piste.
+- **Alertes ajoutées.** Les deux de RailsGoat sont réelles (une commande et un chemin, dans un
+  modèle appelé par un contrôleur). Sur WebGoat, une est une piste : un nom d'utilisateur concaténé
+  dans du SQL, validé en entrée. La redirection ouverte de Gitea est une piste. Les autres ne sont
+  pas des vulnérabilités :
+    - un chemin contrôlé avant usage, un utilitaire lancé à la main et un journal de niveau debug
+      (WebGoat) ;
+    - un nom de fichier tiré d'un en-tête de réponse et nettoyé (httpie), le client HTTP recopié
+      dans pip ;
+    - une pollution de prototype inatteignable en pratique (Juice Shop), deux journaux du
+      gestionnaire d'erreurs de Spring Boot.
 - **Alertes retirées.** Ce sont des faux positifs : URL construites par l'administration de Django,
   HTML renvoyé par le propre serveur de Gitea, redirections validées par une fonction d'un autre
   fichier (Mattermost), un `send_file` sur Lobsters.

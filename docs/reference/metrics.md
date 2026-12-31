@@ -1,7 +1,6 @@
 # Prometheus metrics
 
-The metrics are read in the database shared with the MCP server: every replica of the
-Controller server answers the same thing (see also the [audit log](../advanced/audit-log.md)).
+Follow the activity of Security Review with Prometheus.
 
 `GET /metrics` on the **Controller server** answers in the Prometheus text format (`0.0.4`). The MCP
 server has no metrics endpoint. It needs a token of role `metrics`, which reaches nothing else
@@ -47,13 +46,18 @@ scrape_configs:
 | `secreview_scan_engine_requests_total` | `outcome` | Scans sent to the [scan engines](../advanced/architecture/scan-engine.md) by the process that answers, since its start: `scanned`, `busy`, `unavailable` (refused), `fallback` (scanned by the Controller server), `refused` (files above the bounds of the engine) |
 | `secreview_scan_queue_places` | `state` | Code scans in the [queue](../advanced/architecture/ci.md#queue-of-the-code-scans): `waiting`, `turn` (a slot is kept for the client), `scanning`. Many `waiting` for a long time: add scan engines |
 
-Every value except `secreview_auth_rejections_total` and `secreview_scan_engine_requests_total` comes from the database. The metrics hold
-counts and project names, never a finding, a token label or a secret; label values are
-escaped, so a project name cannot add lines to the answer. `SECREVIEW_METRICS_ENABLED=false`
+Every value except `secreview_auth_rejections_total` and `secreview_scan_engine_requests_total`
+comes from the database, shared with the MCP server: every replica of the Controller server answers
+the same thing (see also the [audit log](../advanced/audit-log.md)).
+
+The metrics hold counts and project names, never a finding, a token label or a secret; label values
+are escaped, so a project name cannot add lines to the answer. `SECREVIEW_METRICS_ENABLED=false`
 turns the endpoint off (`404`).
 
-Examples of alerts: `secreview_tokens_expiring_soon > 0`,
-`secreview_acceptances_expiring_soon > 0`,
-`secreview_open_findings{severity="critical"} > 0`,
-`time() - secreview_advisory_last_update_timestamp_seconds > 2 * 86400`,
-`rate(secreview_auth_rejections_total{reason="invalid_token"}[5m]) > 1`.
+## Example alerts
+
+- `secreview_tokens_expiring_soon > 0`
+- `secreview_acceptances_expiring_soon > 0`
+- `secreview_open_findings{severity="critical"} > 0`
+- `time() - secreview_advisory_last_update_timestamp_seconds > 2 * 86400`
+- `rate(secreview_auth_rejections_total{reason="invalid_token"}[5m]) > 1`

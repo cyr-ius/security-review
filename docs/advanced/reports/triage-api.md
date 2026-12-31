@@ -32,16 +32,19 @@ curl -X DELETE -H "Authorization: Bearer $SESSION" \
   https://secreview.example.com/api/v1/findings/42/proposal    # reject the agent proposal
 ```
 
-**Open**, **Fixed** and **Read** (`acknowledged`, an `info` finding only, `422` for a risk,
-`403` with a bearer token) take an optional reason and no expiry date. An `info` finding
-cannot be `accepted` (`422`). A reason that is missing or too short, an
-expiry date in the past or too far away, or an expiry date for `open` / `fixed` gets `422`.
-Without `expires_on`, a false positive never expires, nor does an acceptance, unless
-`SECREVIEW_PERMANENT_ACCEPTANCE_ENABLED=false` (`422`); `GET /api/v1/me` returns
-`permanent_acceptance` to tell whether the caller may do it. Below
-`SECREVIEW_RISK_ACCEPTANCE_MIN_SEVERITY`, `reason` and `expires_on` are optional for
-`accepted` (`{"status": "accepted"}` is enough); `GET /api/v1/me` returns this threshold as
-`risk_acceptance_min_severity` (`null`: every acceptance needs them).
+The rules of `PATCH`:
+
+- `open`, `fixed` and `acknowledged` (**Read**) take an optional reason and no expiry date.
+- `acknowledged` is for an `info` finding only (`422` for a risk, `403` with a bearer token). An
+  `info` finding cannot be `accepted` (`422`).
+- `422` also covers a missing or too short reason, an expiry date past or too far, or one given
+  for `open` / `fixed`.
+- Without `expires_on`, a false positive never expires, nor does an acceptance, unless
+  `SECREVIEW_PERMANENT_ACCEPTANCE_ENABLED=false` (`422`).
+- Below `SECREVIEW_RISK_ACCEPTANCE_MIN_SEVERITY`, `{"status": "accepted"}` is enough.
+
+`GET /api/v1/me` returns `permanent_acceptance` (may the caller accept without expiry) and
+`risk_acceptance_min_severity` (`null`: every acceptance needs a reason and a date).
 
 ## Several findings at once
 
@@ -52,13 +55,15 @@ curl -X PATCH -H "Authorization: Bearer $SESSION" -H "Content-Type: application/
 # [{"id": 42, "status": "false_positive", "status_approver": "alice", …}, {"id": 43, …}, {"id": 57, …}]
 ```
 
-`PATCH /api/v1/findings` applies the same decision (`status`, `reason`, `expires_on`, same
-rules as above) to every finding of `finding_ids`, at most 1000 findings (whatever
-the page size `SECREVIEW_MAX_LIST_LIMIT`), all or nothing: when one finding is refused (`422`, the message names it) or
-is out of the scope of the caller (`404`), nothing is saved. An acceptance needs a reason and an
-expiry date as soon as one of the findings is at or above
-`SECREVIEW_RISK_ACCEPTANCE_MIN_SEVERITY`. Each finding gets its own `finding.status_changed`
-event in the audit log.
+`PATCH /api/v1/findings` applies one decision (`status`, `reason`, `expires_on`, same rules) to
+every finding of `finding_ids`:
+
+- at most 1000 findings, whatever the page size `SECREVIEW_MAX_LIST_LIMIT`;
+- all or nothing: nothing is saved when one is refused (`422`, the message names it) or out of
+  the caller's scope (`404`);
+- a reason and expiry date are needed as soon as one finding is at or above
+  `SECREVIEW_RISK_ACCEPTANCE_MIN_SEVERITY`;
+- each finding gets its own `finding.status_changed` audit event.
 
 ## Code findings and dependency vulnerabilities
 
@@ -68,17 +73,21 @@ curl -H "Authorization: Bearer $TOKEN" \
 # {"project": "shop-api", "total": 4, "dimension_totals": {"code": 12, "dependencies": 4}, "findings": […]}
 ```
 
-`GET /api/v1/findings` takes `dimension=code` or `dimension=dependencies` (the findings of
-category `dependency`, case and spaces aside, or `dependencies`, `deps` or `sca` saved by a
-report older than their normalization, which the gate counts as dependencies too); without it,
-both are listed. `dimension_totals`
-counts the matching findings of each dimension with the other filters (status, severity,
-search...), whatever `dimension`: the counts of the type filter of the **Findings** page.
-`project` may be repeated (any of the projects matches; `project` in the answer is then `null`).
-`sort_by` (`severity` by default, `title`, `project`, `location` or `reported`) and
-`sort_direction` (`desc` by default, or `asc`) order the list. `proposed=true` keeps the findings with a status
-proposed by an agent, and `proposed_status` (`fixed`, `accepted`, `false_positive`, may be repeated)
-those with that proposal.
+`GET /api/v1/findings` parameters:
+
+| Parameter | Effect |
+|---|---|
+| `dimension` | `code` or `dependencies`; without it, both |
+| `project` | May be repeated; `project` in the answer is then `null` |
+| `sort_by` | `severity` (default), `title`, `project`, `location` or `reported` |
+| `sort_direction` | `desc` (default) or `asc` |
+| `proposed` | `true`: findings with a status proposed by an agent |
+| `proposed_status` | `fixed`, `accepted`, `false_positive`, may be repeated |
+
+`dependencies` are the findings of category `dependency` (case and spaces aside). Older reports
+saved `dependencies`, `deps` or `sca`, which count too, as for the gate. `dimension_totals`
+counts the matches of each dimension with the other filters, whatever `dimension`: the counts of
+the type filter of the **Findings** page.
 
 ```bash
 curl -H "Authorization: Bearer $TOKEN" \
@@ -86,33 +95,56 @@ curl -H "Authorization: Bearer $TOKEN" \
 # {"code": 12, "dependencies": 4, "proposed": 3, "acceptances": 5, "acceptances_expired": 0, "acceptances_due": 1}
 ```
 
-`GET /api/v1/finding-counts` counts what waits for a person: open risks of the code and of the
-dependencies, findings with a proposal,
-accepted risks with an expiry date and, among them, those expired, then those expired or that expire within 14 days. `project` may be
-repeated; without it, every project the caller can read is counted.
+`GET /api/v1/finding-counts` counts what waits for a person:
+
+- open risks of the code and of the dependencies;
+- findings with a proposal;
+- accepted risks with an expiry date, those expired, and those expired or expiring within 14
+  days.
+
+`project` may be repeated; without it, every readable project is counted.
 
 ## Finding reported again
 
-The server recognizes an issue by its fingerprint: project, rule or CWE, file and title,
-without the line number, as in [SARIF](sarif.md). A finding of category `dependency` with a
-`rule_id` ignores its title: an advisory (`GHSA-`, `CVE-`, `PYSEC-`...) is recognized by its id
-alone, whatever the file (a scan reports it on the lockfile, a review on the manifest), and a
-hygiene rule (`DEP-*`) by its id and the file name. When a rule matches several lines of a file,
-the occurrences are paired in line order if their number is unchanged (the code moved), else
-only on the same line: a new occurrence never inherits the decision taken on another one, it
-is open. A pending agent proposal of an acceptance or a false positive is carried over too.
-A paired finding of a review reported with a lower severity keeps the severity of its previous
-report (before any raise by a person); only the scans of the Controller server (pipeline code and
-dependency scans) may lower it. The `review_type` is declared by the client and does not tell
-them apart.
+The server recognizes an issue by its fingerprint: project, rule or CWE, file and title, without
+the line number, as in [SARIF](sarif.md).
 
-The previous occurrence can no longer be triaged (`422`) nor sent through a connector (`409`).
-The trend and the time to remediate start at the first occurrence (`first_seen_at`).
-`save_security_report` and the pipeline scans return `recurring_findings` (findings already
-raised by a previous report), `carried_decisions` (decisions carried to them),
-`kept_severities` (findings reported lower that kept their previous severity) and
-`dismissed_findings` (findings still accepted or marked as false positives: stored, but left out
-of `risk_level` and `findings_by_severity`).
+For a finding of category `dependency` with a `rule_id`, the title is ignored:
+
+- an advisory (`GHSA-`, `CVE-`, `PYSEC-`...) is matched by its id alone, whatever the file (a
+  scan reports it on the lockfile, a review on the manifest);
+- a hygiene rule (`DEP-*`) is matched by its id and the file name.
+
+When a rule matches several lines of a file, occurrences are paired in line order if their number
+is unchanged (the code moved), else only on the same line. A new occurrence never inherits
+another's decision: it is open.
+
+A new occurrence keeps, from the previous one:
+
+- a still valid acceptance or false positive, with its reason, approver and expiry date, so the
+  gate, `scan-codebase` and `scan-deps` do not block again;
+- the comments and a raised severity;
+- a pending agent proposal of an acceptance or a false positive.
+
+A **fixed** finding that comes back is **open** again.
+
+A paired finding of a review reported with a lower severity keeps the previous one (before any
+raise by a person). Only the Controller server scans (pipeline code and dependency scans) may
+lower it. The `review_type` is declared by the client and does not tell them apart.
+
+The previous occurrence stays in its report, marked **Reported again: see finding FN**. It can
+no longer be triaged (`422`) nor sent through a connector (`409`). Lists, counters, gate and
+trend only count the latest one; the trend and time to remediate start at the first
+(`first_seen_at`). A finding that a later report no longer raises is not closed.
+
+`save_security_report` and the pipeline scans return:
+
+| Field | Findings |
+|---|---|
+| `recurring_findings` | Already raised by a previous report |
+| `carried_decisions` | Decisions carried to them |
+| `kept_severities` | Reported lower, previous severity kept |
+| `dismissed_findings` | Still accepted or false positive: stored, not in `risk_level` or `findings_by_severity` |
 
 ## Severity of a finding
 
@@ -141,14 +173,45 @@ curl -X PATCH -H "Authorization: Bearer $SESSION" -H "Content-Type: application/
   https://secreview.example.com/api/v1/findings/42 -d '{"status": "open"}'    # remove the acceptance
 ```
 
-`GET /api/v1/risk-acceptances` takes `limit` (capped by `SECREVIEW_MAX_LIST_LIMIT`) and
-`offset`; `project` may be repeated (any of the projects matches; `project` in the answer is
-then `null`); without `project`, it lists every project the caller can read. `state`
-(`active`, `expiring`, `expired`) and `severity` may be repeated too, and `search` looks in the title,
-rule, file, project, approver and reason; `dated=true` or `dated=false` keeps those with or without an
-expiry date; `total` counts the acceptances that match. The view opens at
-`/ui/findings?view=acceptances` (the former address `/ui/risk-acceptances` leads to it).
+`GET /api/v1/risk-acceptances` parameters:
+
+| Parameter | Effect |
+|---|---|
+| `limit`, `offset` | Paging, `limit` capped by `SECREVIEW_MAX_LIST_LIMIT` |
+| `project` | May be repeated (answer `project` then `null`); without it, every readable project |
+| `state` | `active`, `expiring`, `expired`, may be repeated |
+| `severity` | May be repeated |
+| `search` | Looks in title, rule, file, project, approver and reason |
+| `dated` | `true` or `false`: with or without an expiry date |
+
+`total` counts the matching acceptances. The view opens at `/ui/findings?view=acceptances` (the
+former `/ui/risk-acceptances` leads to it).
 
 No route of the API edits or deletes a comment. Anyone who reads the project sees the comments;
 each one is written to the audit log (`finding.commented`). Accepting a risk, or accepting it
 again with another reason, adds the reason to the comments; changing the expiry date adds none.
+
+## Vulnerabilities API
+
+`GET /api/v1/vulnerabilities` returns the same data, for example from a script that watches the new
+advisories, with an [API token](../../usage/tokens.md):
+
+```bash
+curl -H "Authorization: Bearer $TOKEN" \
+  "https://secreview.example.com/api/v1/vulnerabilities?search=CVE-2021-44228"
+```
+
+| Parameter | Value |
+|---|---|
+| `search` | Package, `package@version` or advisory id; left out: what affects the projects |
+| `project` | Only what affects this project, may be repeated |
+| `severity` | `critical`, `high`, `medium` or `low`, may be repeated |
+| `sort_by`, `sort_direction` | `published` (default) or `severity`; `desc` (default) or `asc` |
+| `limit`, `offset` | Page (50 by default, at most `SECREVIEW_MAX_LIST_LIMIT`) |
+
+Each advisory has its `cvss_score` (CVSS v3, `null` when unknown) and its `impacts` (project,
+package, version, file, `recommended_upgrade`, `report_id`). `projects_unchecked` names the
+projects not checked, to handle as "unknown".
+
+`GET /api/v1/vulnerabilities/csv` takes the same search, filter and sort and returns the CSV
+export. Its `X-Export-Truncated` header is `true` when it was cut.

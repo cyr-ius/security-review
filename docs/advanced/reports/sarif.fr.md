@@ -1,5 +1,7 @@
 # Export SARIF
 
+SARIF est un format de fichier standard pour les findings. Il permet de les afficher dans votre plateforme de CI ou votre éditeur.
+
 Le [client de pipeline](../architecture/ci.md) télécharge le
 journal SARIF d'un projet par l'API REST du serveur Controller, avec un jeton `ci` et sans accès à la
 base :
@@ -11,6 +13,7 @@ security-review-ci sarif --project mon-projet -o results.sarif   # SECREVIEW_CON
 `--branch ma-branche` (paramètre `branch` de `GET /api/v1/ci/sarif`) ne garde que les findings des
 rapports de cette branche ; les [éditeurs](../ide.md) l'utilisent pour afficher les findings de la
 branche courante.
+
 `unbranched` (`include`, `exclude` ou `only`) dit ce que ce filtre fait des rapports enregistrés
 sans branche : `exclude` par défaut (les pipelines ne changent pas), `include` les ajoute, `only`
 ne renvoie qu'eux. Chaque résultat porte la `branch` de son rapport dans `properties` (`null` sans

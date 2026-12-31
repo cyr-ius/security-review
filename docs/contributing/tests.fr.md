@@ -12,8 +12,14 @@ uv run pytest                                   # puis toute la suite, une fois
 ## Quoi tester
 
 Un test protège un contrat ou un invariant, pas une ligne de code, et il n'y a pas d'objectif de
-couverture. Testez d'abord les invariants de sécurité, les contrats publics (outils et prompts
-MCP, codes de sortie CLI, schéma REST, migrations) et chaque bug corrigé (un test de régression).
+couverture.
+
+Testez d'abord :
+
+- les invariants de sécurité ;
+- les contrats publics : outils et prompts MCP, codes de sortie CLI, schéma REST, migrations ;
+- chaque bug corrigé (un test de régression).
+
 Ne testez pas ce que garantit déjà une bibliothèque, le détail d'implémentation ni le texte exact
 d'un message. Avant d'ajouter un test, étendez celui qui couvre déjà le comportement (assertion
 supplémentaire, ligne de `parametrize`) : un changement ajoute en général un à trois tests.
@@ -31,17 +37,18 @@ sont dans le même commit que lui.
   `Settings(...)`).
 - `tests/conftest.py` fournit à chaque test une base SQLite en mémoire et un registre de règles
   vide : n'utilisez jamais la base réelle. Il place aussi `SECREVIEW_OPENGREP_RULES_DIR` (la copie
-  des règles OpenGrep écrite pour un scan) sous `tmp_path` (fixture `opengrep_rules_dir`). La
-  fixture `import_pack` importe des règles internes
-  (pack TOML), `triage` enregistre une décision comme le ferait une personne, `tmp_path` accueille
-  les fichiers. La base est marquée à la dernière révision : `outdated_schema` la marque une
-  révision en arrière, et `legacy_database` la remplace par une base de la version 1.x (sans
-  révision), pour les tests de migration.
-- `make_user` crée un compte avec `role` (`reader`, `reviewer` (lecture et écriture) et `triager`
-  valent leurs droits par projet, `admin` le rôle intégré avec tous les droits par projet) sur ses projets (tous les projets sans aucun),
-  des rôles `role_ids` et des projets `read_only` qu'il ne fait que lire ; `known_projects` rend
-  des projets connus et `map_claim` ajoute une correspondance OIDC de la même façon ; la base
-  contient le rôle intégré `admin`.
+  des règles OpenGrep écrite pour un scan) sous `tmp_path` (fixture `opengrep_rules_dir`).
+- Autres fixtures : `import_pack` importe des règles internes (pack TOML), `triage` enregistre une
+  décision comme le ferait une personne, `tmp_path` accueille les fichiers.
+- La base est marquée à la dernière révision : `outdated_schema` la marque une révision en arrière,
+  et `legacy_database` la remplace par une base de la version 1.x (sans révision), pour les tests de
+  migration.
+- `make_user` crée un compte avec `role`, sur ses projets (tous les projets sans aucun), des rôles
+  `role_ids` et des projets `read_only` qu'il ne fait que lire. `reader`, `reviewer` (lecture et
+  écriture) et `triager` valent leurs droits par projet, `admin` le rôle intégré avec tous les
+  droits par projet.
+- `known_projects` rend des projets connus et `map_claim` ajoute une correspondance OIDC de la même
+  façon ; la base contient le rôle intégré `admin`.
 - `tests/conftest.py` hache les mots de passe avec un coût scrypt minime ; un test qui vérifie le
   coût de production est marqué `@pytest.mark.real_password_hashing`.
 - Pas de réseau, pas de `sleep`, pas de dépendance à l'ordre des tests. Les clés et jetons sont
@@ -114,7 +121,9 @@ l'exécutable `opengrep` (installé dans le devcontainer et en CI) et est ignor�
 ## Mesure de la détection
 
 `scripts/detection_benchmark.py` mesure les règles par défaut sur l'OWASP Benchmark et sur un corpus de
-projets réels, clonés à des commits figés hors de ce dépôt. Il donne les chiffres de la
+projets réels, clonés à des commits figés hors de ce dépôt.
+
+Il donne les chiffres de la
 [mesure de la détection](../reference/detection-benchmark.md#methode) et se lance à la main, jamais en
 CI : relancez-le après un changement des règles de propagation ou de la version d'OpenGrep, et mettez
 cette page à jour. N'ajustez jamais une règle à un idiome du benchmark.

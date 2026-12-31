@@ -23,8 +23,8 @@ Dans VS Code (`.vscode/`) :
 
 | Configuration de `launch.json` | Rôle |
 |---|---|
-| **Controller (debug: FastAPI + Angular)** | Serveur Controller sur le port 8080 et `ng serve` sur le port 4200 sous le débogueur, puis Chrome sur `http://localhost:4200/ui/` avec les points d'arrêt TypeScript ; rechargement à chaud de la page, redémarrage du serveur Controller à chaque enregistrement dans `src/` (`scripts/dev_reload.py`), migre la base et affiche le mot de passe du compte `admin` initial au premier démarrage. Pour rester connecté entre les redémarrages, définissez `SECREVIEW_SECRET_KEY` dans votre `.env` (ignoré par git), par exemple avec la sortie de `openssl rand -hex 32` |
-| **Controller + scan engine (debug)** / **Scan engine (debug, port 8090)** | Serveur Controller sur le port 8080 avec un [moteur de scan](../advanced/architecture/scan-engine.md) sur le port 8090 sous le débogueur, ou le moteur seul (le serveur Controller doit tourner). Les deux lisent le secret partagé `SECREVIEW_SCAN_ENGINE_TOKEN` dans votre `.env` (`openssl rand -hex 32`), qui envoie aussi les scans de code du serveur Controller aux moteurs ; le moteur garde ses règles OpenGrep dans `.venv/var/lib/secreview/scan-engine/` |
+| **Controller (debug: FastAPI + Angular)** | Serveur Controller (port 8080) et `ng serve` (port 4200) sous le débogueur, puis Chrome ([détails](#configuration-de-debogage-du-serveur-controller)) |
+| **Controller + scan engine (debug)** / **Scan engine (debug, port 8090)** | Serveur Controller avec un [moteur de scan](../advanced/architecture/scan-engine.md) sous le débogueur, ou le moteur seul |
 | **MCP server (debug, port 8000)** | Lance la tâche **Database upgrade**, puis le serveur MCP HTTP sous le débogueur |
 | **Controller CLI (prompt for arguments)** | Une commande du serveur Controller (`db status`, `token list`…) sous le débogueur |
 | **Docs: MkDocs (port 8001)** | `mkdocs serve` avec rechargement à chaud, ouvre le site dans le navigateur |
@@ -38,26 +38,49 @@ Dans VS Code (`.vscode/`) :
 | **Scan engine (port 8090)** | `security-review-scan-engine` sans débogueur, mêmes réglages que la configuration de lancement |
 | **Docker: compose up** / **down** | Pile `docker-compose.yml` de l'image, avec sa propre base PostgreSQL (mêmes ports 8000 et 8080 : arrêtez les configurations de debug avant) |
 
+### Configuration de débogage du serveur Controller
+
+**Controller (debug: FastAPI + Angular)** démarre le serveur Controller sur le port 8080 et
+`ng serve` sur le port 4200, puis ouvre Chrome sur `http://localhost:4200/ui/` avec les points
+d'arrêt TypeScript.
+
+- La page se recharge toute seule, et le serveur Controller redémarre à chaque enregistrement dans
+  `src/` (`scripts/dev_reload.py`).
+- Au premier démarrage, elle migre la base et affiche le mot de passe du compte `admin` initial.
+- Pour rester connecté entre les redémarrages, définissez `SECREVIEW_SECRET_KEY` dans votre `.env`
+  (ignoré par git), par exemple avec la sortie de `openssl rand -hex 32`.
+
+Les deux configurations de moteur de scan lisent le secret partagé `SECREVIEW_SCAN_ENGINE_TOKEN`
+dans votre `.env` (`openssl rand -hex 32`), qui envoie aussi les scans de code du serveur
+Controller aux moteurs. Le moteur écoute sur le port 8090 et garde ses règles OpenGrep dans
+`.venv/var/lib/secreview/scan-engine/` ; seul, il a besoin que le serveur Controller tourne.
+
 ### Devcontainer
 
-Le dépôt fournit un devcontainer (`.devcontainer/`) avec Python, uv, Node.js, un démon Docker
-dédié (feature *docker-in-docker*) et une base **PostgreSQL 18**. `compose.yaml` décrit deux
-services : `app`, le conteneur de développement, et `db`, la base, joignable depuis `app` sous
-le nom `db` et conservée dans le volume `secreview-dev-pg` entre deux reconstructions.
-`SECREVIEW_DATABASE_URL` y pointe par défaut : le serveur MCP, le serveur Controller et la CLI utilisent
-PostgreSQL. Les tests, eux, utilisent toujours une base SQLite en mémoire et ignorent votre
-fichier `.env` et les variables `SECREVIEW_*` du shell.
+Le dépôt fournit un devcontainer (`.devcontainer/`) avec Python, uv, Node.js, un démon Docker dédié
+(feature *docker-in-docker*) et une base **PostgreSQL 18**. `compose.yaml` décrit deux services :
+
+- `app` : le conteneur de développement ;
+- `db` : la base, joignable depuis `app` sous le nom `db` et conservée dans le volume
+  `secreview-dev-pg` entre deux reconstructions.
+
+`SECREVIEW_DATABASE_URL` y pointe par défaut : le serveur MCP, le serveur Controller et la CLI
+utilisent PostgreSQL. Les tests, eux, utilisent toujours une base SQLite en mémoire et ignorent
+votre fichier `.env` et les variables `SECREVIEW_*` du shell.
 
 À sa création, le devcontainer installe le client `psql`, les hooks Git et l'environnement
 complet (`uv sync --extra dev --extra docs --extra postgres`, `npm --prefix web ci`), puis migre la base. Il redirige les
 ports 8000 (serveur MCP), 8080 (serveur Controller), 4200 (serveur de dev Angular), 8001 (doc) et 5432
 (PostgreSQL, identifiants de développement `secreview` / `secreview`).
 
-Il installe aussi une version épinglée d'[OpenGrep](../review/analysis/opengrep.md) dans
-`/usr/local/bin/opengrep` (`.devcontainer/install-opengrep.sh`, qui vérifie son empreinte SHA-256)
-(la version de l'image Docker) : le moteur, désactivé par défaut mais activé par les configurations de `.vscode/launch.json`, s'exécute dès qu'une règle est ajoutée dans
-l'onglet **Règles OpenGrep** de la page **Règles** du serveur Controller ou que les règles par défaut sont installées
-(`security-review-controller opengrep install`) ; les tests exécutent les règles par défaut avec lui.
+Il installe aussi une version épinglée d'[OpenGrep](../review/analysis/opengrep.md) (celle de l'image
+Docker) dans `/usr/local/bin/opengrep`, avec `.devcontainer/install-opengrep.sh`, qui vérifie son
+empreinte SHA-256.
+
+Le moteur est désactivé par défaut mais activé par les configurations de `.vscode/launch.json`. Il
+s'exécute dès qu'une règle est ajoutée dans l'onglet **Règles OpenGrep** de la page **Règles** du
+serveur Controller, ou que les règles par défaut sont installées
+(`security-review-controller opengrep install`). Les tests exécutent les règles par défaut avec lui.
 
 ```bash
 psql -h db -U secreview secreview                     # mot de passe : secreview
@@ -76,23 +99,32 @@ docker build -t security-review .   # SQLite et PostgreSQL (pilote inclus)
 Le build compile aussi l'[interface web](../usage/index.md) (étape Node.js) ;
 elle est servie sur `/ui/` par le serveur Controller.
 
-L'image tourne sous un utilisateur non root (uid `10001`), sans sources ni outils de build. Son
-`HEALTHCHECK` (`python -m security_review.healthcheck`, toutes les 30 secondes) interroge
-`/healthz` du serveur MCP HTTP ou du serveur Controller sur l'interface de bouclage, en HTTPS quand le
-TLS est activé (en ne faisant confiance qu'au certificat du conteneur) ; en stdio, rien n'écoute
-et le conteneur reste sain, et avec le TLS mutuel (`SECREVIEW_TLS_CLIENT_CA`) il n'interroge
-rien : appuyez-vous sur les sondes de l'orchestrateur. La
-base SQLite est dans le volume `/var/lib/secreview`. Le fichier `.env` n'est **pas** copié dans l'image :
-passez la configuration avec `-e` ou `--env-file`.
+L'image tourne sous un utilisateur non root (uid `10001`), sans sources ni outils de build. La base
+SQLite est dans le volume `/var/lib/secreview`. Le fichier `.env` n'est **pas** copié dans
+l'image : passez la configuration avec `-e` ou `--env-file`.
+
+Son `HEALTHCHECK` (`python -m security_review.healthcheck`, toutes les 30 secondes) interroge
+`/healthz` du serveur MCP HTTP ou du serveur Controller :
+
+- sur l'interface de bouclage, en HTTPS quand le TLS est activé (en ne faisant confiance qu'au
+  certificat du conteneur) ;
+- en stdio, rien n'écoute et le conteneur reste sain ;
+- avec le TLS mutuel (`SECREVIEW_TLS_CLIENT_CA`), il n'interroge rien : appuyez-vous sur les sondes
+  de l'orchestrateur.
 
 ## Définition de « terminé »
 
-Une contribution, humaine ou produite par un agent IA, n'est terminée que si le comportement
-qu'elle ajoute ou corrige est vérifié par un test pertinent, nouveau ou existant, que la documentation `docs/` est à jour dans les deux langues et que les `README.md`, qui
-restent des résumés, le sont aussi. Quand le serveur MCP `security-review` est opérationnel, les changements sont en outre
-relus avec lui (le projet se relit lui-même) et le rapport est enregistré. Les règles détaillées
-(conventions, invariants de sécurité, correspondance code → pages de doc) sont dans `AGENTS.md`
-à la racine du dépôt ; `CLAUDE.md` et `.github/copilot-instructions.md` y renvoient.
+Une contribution, humaine ou produite par un agent IA, n'est terminée que si :
+
+- le comportement qu'elle ajoute ou corrige est vérifié par un test pertinent, nouveau ou existant ;
+- la documentation `docs/` est à jour dans les deux langues ;
+- les `README.md`, qui restent des résumés, sont à jour aussi ;
+- quand le serveur MCP `security-review` est opérationnel, les changements sont relus avec lui (le
+  projet se relit lui-même) et le rapport est enregistré.
+
+Les règles détaillées (conventions, invariants de sécurité, correspondance code → pages de doc) sont
+dans `AGENTS.md` à la racine du dépôt ; `CLAUDE.md` et `.github/copilot-instructions.md` y
+renvoient.
 
 La méthode de test est dans [Tests](tests.md) ; les vérifications à lancer et la procédure de
 revue sont dans [Vérifications, revues et publication](checks-and-releases.md).

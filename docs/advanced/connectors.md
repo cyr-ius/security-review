@@ -46,11 +46,15 @@ record is created. Sending a finding that already has its record returns it.
 
 ### Content sent
 
-Every connector receives the same content: a title (`[HIGH] shop-api: SQL injection`), the
-project, severity, location, rule, CWE, OWASP, branch, commit, link to the report (with
-`SECREVIEW_PUBLIC_URL`), then the description, evidence and recommendation, and the fingerprint of
-the issue. The texts of the report are masked again (secrets) before they leave. How each field
-lands in the system is described on the page of the connector.
+Every connector receives the same content:
+
+- a title (`[HIGH] shop-api: SQL injection`);
+- project, severity, location, rule, CWE, OWASP, branch and commit;
+- a link to the report (with `SECREVIEW_PUBLIC_URL`);
+- description, evidence and recommendation, and the fingerprint of the issue.
+
+The texts of the report are masked again (secrets) before they leave. The page of each connector says
+where each field lands.
 
 ## Security
 
@@ -116,7 +120,16 @@ Import from [Artifactory](../usage/connectors/artifactory.md):
 | `GET /api/v1/projects/{project}/artifacts` | `reports.read` on the project | Its applications, their last import, and whether the caller may import now (`importable`) |
 | `GET /api/v1/projects/{project}/artifacts/status` | `reports.read` on the project | Last version and version in production of each application, and whether another one was imported (`outdated`) |
 | `GET /api/v1/projects/{project}/artifacts/{id}/versions` | `reports.write` on the project | Versions delivered, the most recent first (100 at most) |
-| `POST /api/v1/projects/{project}/artifacts/import` | `reports.write` on the project | `{"versions": ["docker-prod-local/acme/orders/1.4.2/manifest.json"]}`, one version of each application: `201` with `report_id`, `components` and `vulnerabilities`; `409` when the connector is off or another import runs; `422` when a version has no dependency to import; `502` when Artifactory or Xray fails |
+| `POST /api/v1/projects/{project}/artifacts/import` | `reports.write` on the project | Imports one version of each application (see below) |
+
+The import takes `{"versions": ["docker-prod-local/acme/orders/1.4.2/manifest.json"]}` and answers:
+
+| Code | Meaning |
+|---|---|
+| `201` | Imported: `report_id`, `components` and `vulnerabilities` |
+| `409` | The connector is off, or another import runs |
+| `422` | A version has no dependency to import |
+| `502` | Artifactory or Xray fails |
 
 ## Jira
 
@@ -183,9 +196,12 @@ add a link nor, in GitLab, run a quick action. The link to the report is the onl
 | `SECREVIEW_ARTIFACTORY_REPOSITORIES` | — | Repositories it may read, separated by commas |
 
 This connector only reads: no finding is ever sent to it, and it has no destination. Its connection,
-its switch and its guarantees are those of the other connectors, except its bounds: answers of 20 MiB
-at most, an unzipped SBOM of 50 MiB at most, timeout 60 seconds, one import at a time per Controller
-server process. An archive is read in memory, nothing is written to the disk.
+switch and guarantees are those of the other connectors, except its bounds:
+
+- answers of 20 MiB at most, unzipped SBOM of 50 MiB at most;
+- timeout of 60 seconds;
+- one import at a time per Controller server process;
+- an archive is read in memory, nothing is written to disk.
 
 - **Test** searches one file in the repositories, then reads the version of Xray.
 - An import calls Xray (`summary/artifact`, then `component/exportDetails`) and, for an image
@@ -205,8 +221,13 @@ SECREVIEW_ACME_URL=https://risk.acme.example/api
 SECREVIEW_ACME_API_KEY=...
 ```
 
-The Controller server loads the allowed connectors at start and refuses to start if one is missing,
-written for another version of the API, or declares a variable of the server itself
-(`SECREVIEW_<KIND>_<FIELD>` must not be an existing setting). The **Connectors** page shows it
-as a card marked **Third-party**, off until switched on. A connector runs in the Controller server with
-its rights: only install and allow code you trust, like any dependency.
+The Controller server loads the allowed connectors at start. It refuses to start if one:
+
+- is missing;
+- is written for another version of the API;
+- declares a variable of the server itself (`SECREVIEW_<KIND>_<FIELD>` must not be an existing
+  setting).
+
+The **Connectors** page shows it as a card marked **Third-party**, off until switched on. A connector
+runs in the Controller server with its rights: only install and allow code you trust, like any
+dependency.

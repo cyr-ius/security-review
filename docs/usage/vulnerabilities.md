@@ -84,23 +84,5 @@ before version 15.15, until the next update of the database.
 
 ## REST API
 
-`GET /api/v1/vulnerabilities` returns the same data, for example from a script that watches the new
-advisories, with an [API token](tokens.md):
-
-```bash
-curl -H "Authorization: Bearer $TOKEN" \
-  "https://secreview.example.com/api/v1/vulnerabilities?search=CVE-2021-44228"
-```
-
-| Parameter | Value |
-|---|---|
-| `search` | Package, `package@version` or advisory id; left out: what affects the projects |
-| `project` | Only what affects this project, may be repeated |
-| `severity` | `critical`, `high`, `medium` or `low`, may be repeated |
-| `sort_by`, `sort_direction` | `published` (default) or `severity`; `desc` (default) or `asc` |
-| `limit`, `offset` | Page (50 by default, at most `SECREVIEW_MAX_LIST_LIMIT`) |
-
-Each advisory has its `cvss_score` (CVSS v3, `null` when unknown) and its `impacts` (project, package, version, file, `recommended_upgrade`,
-`report_id`); `projects_unchecked` names the projects not checked, to handle as "unknown".
-`GET /api/v1/vulnerabilities/csv` takes the same search, filter and sort and returns the CSV export;
-its `X-Export-Truncated` header is `true` when it was cut.
+A script can read the same data, for instance to watch the new advisories: see
+[Vulnerabilities API](../advanced/reports/triage-api.md#vulnerabilities-api).

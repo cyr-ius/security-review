@@ -16,22 +16,49 @@ uv run mkdocs build --strict     # what the CI does: a broken link fails the bui
 - Links between pages target the English file (`../reference/cli.md`): the plugin points them
   to the French page from a French page. Anchors follow the headings of each language
   (`#report-language` in English, `#langue-des-rapports` in French).
-- The pages follow the order of a set-up: **Getting started** (`getting-started/`),
-  **Security review** (how it works, prompts and tools, rules, checklists, standards, gate, in `review/`) and **Application** (web interface, triage, tokens, accounts, projects, roles and permissions, OIDC login, audit log, in `usage/`) only hold what is needed to work; **Connectors** (`usage/connectors/`, a sub-menu of **Application**) has one page per
-  built-in connector; **Advanced** (`advanced/`) gathers the details and the optional features. Put a detailed explanation in `advanced/`, with at most a
-  line and a link from the essential pages.
+- The menu follows the order of a set-up:
+    - **Getting started** (`getting-started/`), **Security review** (`review/`) and **Application**
+      (`usage/`) only hold the essentials needed to work;
+    - **Connectors** (`usage/connectors/`, submenu of **Application**) has one page per built-in
+      connector;
+    - **Advanced** (`advanced/`) holds the details and the optional features.
 - To add a page, create both files in `docs/`, declare the English one in the `nav` section of
   `mkdocs.yml`, and translate its title in `nav_translations` (French language of the `i18n`
   plugin).
 - To show a file of `examples/`, include it rather than copying it:
-  `--8<-- "kubernetes/postgres.yaml"` (`pymdownx.snippets`, paths relative to `examples/`; a
-  missing file fails the build). In a link to a file of the repository, write
-  `\{{ release_tag }}` instead of `master`: the hook `scripts/mkdocs_hooks.py` replaces it with the
-  tag of the version of `pyproject.toml` (`v3.0.0`), so that the copied commands fetch the files
-  of the documented release. To pin the package (`security-review==3.0.0`), write
-  `\{{ release_version }}`, replaced with the version itself.
+  `--8<-- "kubernetes/postgres.yaml"` (`pymdownx.snippets`, paths relative to `examples/`). A
+  missing file fails the build.
+- To quote the documented version, use these markers, replaced by the hook
+  `scripts/mkdocs_hooks.py` from `pyproject.toml`:
+    - `\{{ release_tag }}` (`v3.0.0`) instead of `master` in a link to a file of the repository;
+    - `\{{ release_version }}` (`3.0.0`) to pin the package (`security-review==3.0.0`).
 
 ## Writing rules
+
+### Readability
+
+Write for someone who discovers the product and looks for an answer, not for the person who wrote
+the code.
+
+- **Practice first, technique in Advanced**: outside the **Advanced** section, a page says how to do
+  the daily work and keeps the essentials. Internal mechanisms, edge cases, fine tuning and API go
+  to `advanced/`, with a link from the practical page. Move them, do not delete them.
+- **Start with what is useful**: what the page or section is for, then an example, then the details.
+- **One idea per paragraph**, three sentences at most, about 60 words. Beyond that, split it into a
+  list, numbered steps or subheadings.
+- **A short sentence rather than a parenthesis or an aside**: no chain of clauses separated by
+  semicolons.
+- **A table is skimmed**: one row per option or command, one short sentence per cell (25 words at
+  most). The explanation goes below the table.
+- **An admonition** (`!!! note`, `!!! warning`) for what must not be missed, one per section at
+  most.
+- **Plain words**: give the effect for the reader before the internal mechanism. An implementation
+  detail that changes nothing for them does not belong in the page.
+- **A link rather than a repetition** when another page already explains the subject.
+
+The [Command line](../reference/cli.md) page is the model.
+
+### Conventions
 
 - Both versions of a page say the same thing: no section that exists in one language only. The
   examples (commands, outputs, JSON) are identical; only the text and the comments are
@@ -48,6 +75,8 @@ uv run mkdocs build --strict     # what the CI does: a broken link fails the bui
   name is needed (labels, directories). Commands (`security-review-mcp`,
   `security-review-controller`, `security-review-ci`) and the image `security-review` keep
   their names.
+- The AI that reviews or writes the code is called an **agent** (or "AI agent"), never an
+  "assistant", except in a product name (JetBrains AI Assistant).
 - A view of the web interface is called a **page** (the **Tokens** page), never a "screen",
   except in "full screen".
 - The examples can be copied as they are: options, variable names and outputs match the current

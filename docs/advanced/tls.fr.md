@@ -1,10 +1,14 @@
 # TLS et certificats
 
-Le [serveur MCP](architecture/mcp-server.md) et le [serveur Controller](architecture/controller.md) servent eux-mêmes le HTTPS,
-ou derrière un reverse proxy qui termine le TLS.
+Cette page explique comment servir Security Review en HTTPS. Le
+[serveur MCP](architecture/mcp-server.md) et le
+[serveur Controller](architecture/controller.md) servent eux-mêmes le HTTPS, ou derrière un
+reverse proxy qui termine le TLS.
 
-Uvicorn sert directement en HTTPS quand un certificat est fourni, pour le serveur MCP comme pour
-le serveur Controller (mêmes options, mêmes variables) :
+## TLS intégré
+
+Uvicorn sert directement en HTTPS quand un certificat est fourni, pour les deux processus
+(mêmes options, mêmes variables) :
 
 ```bash
 security-review-mcp serve --transport streamable-http --host 0.0.0.0 --port 8443 \
@@ -19,13 +23,18 @@ certificat signé par cette CA peuvent se connecter.
 
 ## Autorité de certification
 
-Le serveur ne génère jamais de certificat : fournissez-en un signé par une autorité de
-certification reconnue par les clients, une CA publique (par exemple Let's Encrypt, ou
-cert-manager dans Kubernetes) ou la **CA interne** de votre organisation. Son `subjectAltName`
-doit contenir les noms et adresses utilisés par les clients (par exemple
-`DNS:secreview.lan,IP:192.168.1.1`) ; sinon les clients refusent la connexion même s'ils font
-confiance à la CA. Le fichier de clé (`key.pem`) ne quitte jamais le serveur : gardez-le lisible
-par le seul compte du serveur (`chmod 600`).
+Le serveur ne génère jamais de certificat. Fournissez-en un signé par une autorité de
+certification reconnue par les clients :
+
+- une CA publique (par exemple Let's Encrypt, ou cert-manager dans Kubernetes) ;
+- ou la **CA interne** de votre organisation.
+
+Son `subjectAltName` doit contenir les noms et adresses utilisés par les clients (par exemple
+`DNS:secreview.lan,IP:192.168.1.1`). Sinon les clients refusent la connexion même s'ils font
+confiance à la CA.
+
+Le fichier de clé (`key.pem`) ne quitte jamais le serveur : gardez-le lisible par le seul
+compte du serveur (`chmod 600`).
 
 Avec une CA interne, les clients doivent faire confiance à son certificat.
 

@@ -70,21 +70,25 @@ variable is not set:
   (missing or non-HTTPS issuer, scopes without `openid`...): nothing is
   stored then. An incomplete configuration can be prepared while OIDC stays disabled.
 
-The change applies to the next login, on every replica (the Controller server reads the configuration
-again at every login and rebuilds the OIDC flow when it changes). Sessions already open stay
-valid until they expire. Still variables only: `SECREVIEW_OIDC_CAFILE` (a file of the
-deployment) and the session settings (`SECREVIEW_SECRET_KEY`, `SECREVIEW_SESSION_HOURS`).
-If a variable changed later makes the combination with the stored values invalid, the
-Controller server starts anyway: the OIDC login is disabled and the error logged, to be fixed on the
-page or in the variables.
+The change applies to the next login, on every replica: the Controller server reads the
+configuration at each login and rebuilds the OIDC flow when it changes. Open sessions stay valid
+until they expire.
 
-Through the API (`/api/v1/oidc/settings`, `users.manage` permission): `GET` describes every setting (stored
-`value` or `null`, `env`, `env_set`: the variable is set and takes precedence, `effective`; a
-set secret reads `***`), `PUT` changes the sent fields (`null` deletes the stored value, a
-missing field is unchanged, a field whose variable is set is refused with `422`) and
-`POST /api/v1/oidc/settings/test` tests the provider without storing anything. `PUT` and the
-test are reserved for an [administrator](../usage/access-control.md#protected-permissions) (`403`
-otherwise):
+Some settings are variables only: `SECREVIEW_OIDC_CAFILE` (a file of the deployment),
+`SECREVIEW_SECRET_KEY` and `SECREVIEW_SESSION_HOURS`. If a variable changed later makes the
+combination with stored values invalid, the Controller server starts anyway: OIDC login is
+disabled and the error logged.
+
+Through the API (`/api/v1/oidc/settings`, `users.manage`):
+
+- `GET` describes every setting: stored `value` or `null`, `env`, `env_set` (the variable is set
+  and takes precedence), `effective`; a set secret reads `***`;
+- `PUT` changes the sent fields (`null` deletes the stored value, a missing field is unchanged, a
+  field whose variable is set is refused with `422`);
+- `POST /api/v1/oidc/settings/test` tests the provider without storing anything.
+
+`PUT` and the test are reserved for an
+[administrator](../usage/access-control.md#protected-permissions) (`403` otherwise):
 
 ```bash
 curl -X PUT https://secreview.example.com/api/v1/oidc/settings \
@@ -97,12 +101,13 @@ curl -X PUT https://secreview.example.com/api/v1/oidc/settings \
 
 ## OIDC accounts
 
-Every OIDC user is an account of the **Users** page (**OIDC** badge), **identified by the
-issuer and the `sub` claim** bound at its first login, never by a name. It is named at its
-creation by the value of the `SECREVIEW_OIDC_USERNAME_CLAIM` claim (`preferred_username` by default),
-compared exactly, case included. There is no fallback to `email` or `sub`, and a value that is
-not a valid user name (control or invisible character, space, more than 64 characters) is
-refused.
+Every OIDC user is an account of the **Users** page (**OIDC** badge), **identified by the issuer
+and the `sub` claim** bound at its first login, never by a name.
+
+It is named at its creation by the claim of `SECREVIEW_OIDC_USERNAME_CLAIM`
+(`preferred_username` by default), compared exactly, case included. There is no fallback to
+`email` or `sub`. An invalid user name (control or invisible character, space, more than 64
+characters) is refused.
 
 At login, the Controller server first looks for the account bound to the issuer and the `sub` of the
 login: it opens, whatever the username claim says now (a name changed at the provider keeps the
@@ -118,29 +123,32 @@ account and its user name). Only an identity bound to no account is looked up by
 | OIDC account bound to another `sub` or another issuer | **Refused** (see below) |
 | OIDC account deleted by an administrator | **Refused**, even with the automatic creation (see below) |
 
-At the first login, the account is **bound** to the issuer and to the `sub` claim of the
-provider: the account is identified by both, and no two accounts share them. A later login
-with the same user name but another `sub` (provider account deleted then created again...) or
-from another issuer (another identity provider, which could reuse the same `sub`) is refused.
-An account bound when only the `sub` was recorded gets the issuer of its next login. To give
-the user name to someone else, delete then create the account again.
+The account is identified by the issuer and `sub` together, and no two accounts share them:
 
-What an OIDC account may do comes from its [roles and projects](../usage/access-control.md):
-those an administrator gave it (**Users** page or members of a project) and those of the OIDC
-mappings of the values of its roles claim, recorded at every login (see
-[OIDC mappings](#oidc-mappings)). An account without any permission is refused and its open
-sessions are closed. A change of its roles, its projects or the mappings applies at once; a
-change of its groups at the provider, at the next login.
+- a later login with the same user name but another `sub` (provider account recreated) or issuer
+  (another provider could reuse the `sub`) is refused;
+- an account bound when only the `sub` was recorded gets the issuer at its next login;
+- to give the user name to someone else, delete then create the account again.
 
-**Deleting an OIDC account** (**Utilisateurs** page, `DELETE /api/v1/users/{id}` or
-`security-review-controller user delete NAME`) closes its sessions at once and **revokes** its
-user name and its identity (issuer and `sub`): an OIDC login no longer creates it again, under
-that name or another one (name changed at the provider), even with the automatic creation and
-mappings that give it a permission ("compte supprimé" message, account deleted, on the login page). To give it
-access back, an administrator creates the account again, or lifts the revocation (**Autoriser à nouveau**, Allow again,
-`DELETE /api/v1/users/revoked/{username}`): the account is then created again at its next
-login. `GET /api/v1/users/revoked` lists the revoked accounts, with the author and the date of
-the deletion.
+What an OIDC account may do comes from its
+[roles and projects](../usage/access-control.md): those given by an administrator (**Users** or
+project members) and those of the [OIDC mappings](#oidc-mappings) of its claim values, recorded
+at each login.
+
+An account without any permission is refused and its sessions are closed. A change of roles,
+projects or mappings applies at once; a change of groups at the provider, at the next login.
+
+**Deleting an OIDC account** (**Users** page, `DELETE /api/v1/users/{id}` or
+`security-review-controller user delete NAME`):
+
+- closes its sessions at once;
+- **revokes** its user name and identity (issuer and `sub`): an OIDC login no longer creates it
+  again, under that name or another, even with automatic creation and mappings giving a
+  permission (the login page says the account was deleted).
+
+To give access back, an administrator creates the account again, or lifts the revocation
+(**Allow again**, `DELETE /api/v1/users/revoked/{username}`): it is then created at its next
+login. `GET /api/v1/users/revoked` lists revoked accounts, with author and date of deletion.
 
 The [last holder](../usage/access-control.md#the-last-administrator) of the `users.manage` permission
 can be neither deleted nor lose it. Preferably keep a local administrator: if the identity
@@ -157,31 +165,43 @@ WARNING security_review.web: OIDC login of oidc:carol refused: web user carol wa
 ## OIDC mappings
 
 The values of the `SECREVIEW_OIDC_ROLES_CLAIM` claim (list or string, dotted path accepted) are
-compared with the **OIDC mappings** of the **OIDC sign-in** tab. A mapping, one per value, gives
-**roles** (permissions on the whole Controller server), per-project permissions on every project
-and **projects** with their per-project permissions to the users whose claim holds **exactly** its
-value (case included). At each login, the values of the claim named by a mapping are kept for the
-account; the other values are ignored. They add up with the roles and projects given to the
-account (see [Roles and permissions](../usage/access-control.md)).
+compared with the **OIDC mappings** of the **OIDC sign-in** tab, one per value. A mapping gives:
+
+- **roles** (permissions on the whole Controller server);
+- per-project permissions on every project;
+- **projects** with their per-project permissions.
+
+It applies to users whose claim holds **exactly** its value, case included. At each login, the
+values named by a mapping are kept for the account; others are ignored. They add up with what the
+account was given (see [Roles and permissions](../usage/access-control.md)).
 
 - A change of the mappings applies at once, to every OIDC account, through the values of its last
   login; a value that no mapping names any more is forgotten.
-- A project a mapping names is created when the mapping is saved (`project.created` event,
-  with the value of the claim): left unknown, its name could be taken first by a holder of
-  `projects.create`, who would then read what the mapped team saves there. The identity provider
-  never creates a project. A deleted project is removed from the mappings; a mapping left giving nothing is deleted.
-- A login never removes the last holder of `users.manage`: the values of the claim that gave it
-  are kept, with a warning in the logs and a `user.roles_changed` event. Removing such a mapping
-  in the interface is refused. Such an account no longer follows its identity provider: the
-  **Users** page shows a **users.manage kept against the identity provider** alert, with the
-  account, the claim and the date of the first login that kept it, and a **kept against the IdP**
-  badge on the account (in the API, `kept_since` on the item of `oidc`). Give `users.manage` to
-  another account: the next login of this one then removes the claim and the alert. When you
-  remove an administrator from the group at the provider, check this page.
+- A project a mapping names is created when the mapping is saved (`project.created`, with the
+  claim value). Otherwise a holder of `projects.create` could take the name first and read what
+  the mapped team saves there.
+- The identity provider never creates a project. A deleted project is removed from mappings; a
+  mapping left giving nothing is deleted.
+
+- A login never removes the last holder of `users.manage`: the claim values that gave it are
+  kept, with a log warning and a `user.roles_changed` event. Removing such a mapping in the
+  interface is refused.
+
+Such an account no longer follows its identity provider.
+
+**Users** shows a **users.manage kept
+against the identity provider** alert (account, claim, date of the first kept login) and a
+**kept against the IdP** badge (API: `kept_since` on the `oidc` item). Give `users.manage` to
+another account: the next login of this one removes the claim and the alert. When you remove an
+administrator from the group at the provider, check this page.
 
 | Setting | Effect |
 |---|---|
-| `SECREVIEW_OIDC_ADMIN_GROUPS` | Comma-separated values of the claim that hold the `admin` role: such a value, without any mapping at the login of a user who holds it, gets a mapping to `admin` with the reading, the writing and the triage of every project. A mapping that already names it is left as administrators changed it; a deleted one is created again. Used to name the first administrator |
+| `SECREVIEW_OIDC_ADMIN_GROUPS` | Comma-separated claim values that hold the `admin` role. Names the first administrator |
+
+At the login of a user holding such a value with no mapping, a mapping to `admin` is created, with
+the reading, writing and triage of every project. A mapping already naming the value is left as
+changed; a deleted one is created again.
 
 ```bash
 # Every OIDC mapping, replaced at once
@@ -221,16 +241,13 @@ restart the Controller server, then log in with a local account (its password ca
 
 ## Sessions
 
-- The session token is signed (HMAC-SHA256) with a key derived from `SECREVIEW_SECRET_KEY`
-  (at least 32 characters), like the one of the [local accounts](architecture/controller.md#login-and-sessions), and
-  names the OIDC account, read again at every request: deleting the account or changing its
-  roles or the OIDC mappings applies at once. Every replica of the Controller server must share this secret; without
-  it, a random secret is drawn at every start and sessions end at restart.
-- A group change at the provider only applies at the next login. To cut every session before it
-  expires, delete the account, or change `SECREVIEW_SECRET_KEY` and restart the Controller server
-  (every session is cut).
-- **Log out** clears the session of the tab, not the one of the identity
-  provider.
+- The session token is signed (HMAC-SHA256) with a key derived from `SECREVIEW_SECRET_KEY` (at
+  least 32 characters), like the one of
+  [local accounts](architecture/controller.md#login-and-sessions).
+- It names the OIDC account, read again at every request: deleting the account or changing roles or
+  mappings applies at once.
+- Every Controller server replica must share the secret. Without it, a random one is drawn at each
+  start and sessions end at restart.
 
 On failure, the login page gives the cause (access denied at the provider, no permission, OIDC account
 not created yet or deleted, user name taken by a local account or bound to another account,

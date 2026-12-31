@@ -17,14 +17,14 @@
 [documentation::web]: https://docs.security-review.net/
 
 **Security Review is an MCP server for AI-assisted security code review.** It turns your AI
-assistant (GitHub Copilot, Claude, Codex...) into a security reviewer that follows your rules,
+agent (GitHub Copilot, Claude, Codex...) into a security reviewer that follows your rules,
 and keeps every finding until a person decides what to do with it.
 
 📖 **Full documentation: <https://docs.security-review.net/>** · 🇫🇷 [Version française](README.fr.md)
 
 ## Why
 
-AI assistants write and review code fast, but on their own they forget checks, invent their
+AI agents write and review code fast, but on their own they forget checks, invent their
 own criteria and leave no trace. Security Review gives them:
 
 - **a method**: review prompts and checklists by technology, the same for the whole team;
@@ -34,8 +34,8 @@ own criteria and leave no trace. Security Review gives them:
 
 ## How it works
 
-1. In your editor, you ask the assistant for a review: *"run a security review of my changes"*.
-2. The assistant follows the `security-review` prompt, scans the code and checks the checklist.
+1. In your editor, you ask the agent for a review: *"run a security review of my changes"*.
+2. The agent follows the `security-review` prompt, scans the code and checks the checklist.
 3. It saves its report on the server, with each finding (file, line, severity, fix).
 4. Your team triages the findings in the web interface: fixed, accepted risk, false positive.
 5. In CI/CD, the **gate** blocks the merge while serious findings stay open.
@@ -46,8 +46,8 @@ own criteria and leave no trace. Security Review gives them:
 |---|---|
 | 🔍 **Detection** | 330+ rules and 300+ checklist items for about twenty languages and platforms (Python, Java, Go, C#, TypeScript, Docker, Kubernetes, Terraform, CI...) and [13 frameworks](https://docs.security-review.net/review/checklists/#frameworks) (Django, Spring, Next.js, Laravel...), and 297 [OpenGrep](https://docs.security-review.net/review/analysis/opengrep/) SAST rules (165 taint rules) |
 | 📦 **Dependencies** | manifests, lockfiles and SBOMs checked against the [OSV database](https://docs.security-review.net/review/analysis/dependencies/), offline; [projects affected](https://docs.security-review.net/usage/vulnerabilities/) by a new CVE, without a new scan |
-| 🛡️ **Prompt injection** | [detection of hidden instructions](https://docs.security-review.net/review/analysis/read-guard/) aimed at AI assistants in the files they read |
-| 📐 **Your standards** | your own [rules](https://docs.security-review.net/review/rules/), [checklists](https://docs.security-review.net/review/checklists/) and [development standards](https://docs.security-review.net/review/standards/), given to the assistant before it codes |
+| 🛡️ **Prompt injection** | [detection of hidden instructions](https://docs.security-review.net/review/analysis/read-guard/) aimed at AI agents in the files they read |
+| 📐 **Your standards** | your own [rules](https://docs.security-review.net/review/rules/), [checklists](https://docs.security-review.net/review/checklists/) and [development standards](https://docs.security-review.net/review/standards/), given to the agent before it codes |
 | 🧩 **Agents without MCP** | the review exported as an [Agent Skill](https://docs.security-review.net/advanced/agent-skill/) (AWS Transform, Kiro...) from the **Rules** page or the CLI, recorded with `security-review-ci report` |
 | 🖥️ **Web interface** | dashboard, [OWASP Top 10 and CRA summary](https://docs.security-review.net/usage/projects/#security-frameworks) of each project with a PDF report for auditors, [triage](https://docs.security-review.net/usage/triage/), projects, accounts and [roles](https://docs.security-review.net/usage/access-control/), [OIDC login](https://docs.security-review.net/usage/sso/); in English, French or Spanish |
 | 📏 **Security policies** | acceptable risk per project (code and dependencies) enforced by the gate: [security policies](https://docs.security-review.net/review/policies/) |
@@ -60,7 +60,7 @@ own criteria and leave no trace. Security Review gives them:
 ## Quick start
 
 The product has two main parts sharing one database: the **MCP server**, used by the AI
-assistants, and the **Controller server**, used by people (web interface, REST API). See
+agents, and the **Controller server**, used by people (web interface, REST API). See
 [the services and their roles](https://docs.security-review.net/services/).
 
 In an empty folder, start PostgreSQL, the Controller server and the MCP server with Docker
@@ -99,7 +99,7 @@ Then:
 > These plain HTTP URLs are for a test on your own machine, but the ports are open on every
 > interface. For a team, [enable HTTPS](https://docs.security-review.net/advanced/tls/).
 
-Next steps: [deploying the server](https://docs.security-review.net/getting-started/deploy/) ·
+Next steps: [server setup](https://docs.security-review.net/getting-started/deploy/) ·
 [connecting the host](https://docs.security-review.net/getting-started/host/) ·
 [local mode, without a server](https://docs.security-review.net/getting-started/stdio/) ·
 [without containers](https://docs.security-review.net/advanced/deployment/manual-install/) ·

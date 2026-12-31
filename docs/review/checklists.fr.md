@@ -16,19 +16,27 @@ premier démarrage, pour ces domaines :
 
 | Domaine | Exemples de points |
 |---|---|
-| `*` | Points valables pour tous les langages : divulgation d'informations par les sorties, les journaux, les erreurs ou les réponses d'API ; secrets absents des journaux (jetons, mots de passe, URL avec identifiants) et masqués avant stockage et dans les extraits renvoyés ; contrôles qui échouent en mode fermé ; isolation entre tenants ; traçabilité des actions sensibles ; conditions exceptionnelles (rollback, libération des ressources, erreurs non gérées ou avalées, valeurs inattendues) |
+| `*` | Divulgation d'informations, secrets dans les journaux, contrôles fermés en cas d'échec, isolation, traçabilité, erreurs |
 | `python`, `java`, `go`, `csharp`, `rust`, `php`, `ruby`, `kotlin` | Pièges du langage et des frameworks |
 | `terraform` | Exposition réseau, IAM, chiffrement du stockage, secrets dans les variables et l'état, journaux d'audit, modules et providers, provisioners, restauration, plan et apply dans le pipeline |
 | `angular`, `node` | Front-end, et backend TypeScript et JavaScript |
 | `django`, `flask`, `fastapi`, `spring`, `react`, `nextjs`, `vue`, `express`, `nestjs`, `aspnet`, `laravel`, `symfony`, `rails` | Ce que le framework ajoute à son langage : voir [Frameworks](#frameworks) |
 | `api` | Validation des jetons OAuth/OIDC, webhooks, flux métier sensibles, désynchronisation HTTP, injection CRLF, upload de fichiers, WebSocket et server-sent events, GraphQL, gRPC, files de messages |
 | `auth` | Réinitialisation du mot de passe, changement d'e-mail, MFA et ses contournements, énumération de comptes, révocation des sessions, liaison de comptes SSO, élévation de privilèges, comptes de service |
-| `llm` | Injection de prompt directe et indirecte, sortie du modèle non contrôlée, droits excessifs des outils et des agents, serveurs MCP, cloisonnement du RAG, données envoyées au fournisseur, limites de coût, provenance des modèles |
+| `llm` | Injection de prompt, sortie du modèle non contrôlée, droits des agents, serveurs MCP, RAG, données envoyées, coûts, provenance |
 | `privacy` | Données personnelles : minimisation, conservation et suppression, demandes d'export et d'effacement, consentement et traceurs, partage avec des tiers, journaux et URL, données sensibles, données de test |
-| `internet-exposed` | Application accessible depuis Internet : accès direct au serveur d'origine, force brute, requêtes coûteuses, routes d'administration et de documentation, TLS en bordure, protections du navigateur, points d'entrée oubliés, détection des attaques |
-| `config` | Durcissement Kubernetes, RBAC, en-têtes du proxy, WAF, connexions chiffrées vers les services (LDAPS...), instructions des assistants IA |
+| `internet-exposed` | Accès direct à l'origine, force brute, requêtes coûteuses, routes d'administration et de documentation, TLS en bordure, navigateur, points oubliés, détection |
+| `config` | Durcissement Kubernetes, RBAC, en-têtes du proxy, WAF, connexions chiffrées vers les services (LDAPS...), instructions des agents IA |
 | `cicd` | Secrets et injection de script dans les pipelines, isolation des runners, gates de sécurité |
 | `dependencies` | Versions vulnérables connues, intégrité des lockfiles, confusion de dépendances, code exécuté à l'installation |
+
+Le domaine `*` vérifie aussi :
+
+- aucune divulgation par les sorties, les journaux, les erreurs ou les réponses d'API ;
+- jetons, mots de passe et URL avec identifiants absents des journaux, masqués avant stockage et
+  dans les extraits renvoyés ;
+- les conditions exceptionnelles : rollback, libération des ressources, erreurs non gérées ou
+  avalées, valeurs inattendues.
 
 `get_review_checklist` et la page **Checklists** de l'interface web les affichent en entier.
 
@@ -65,33 +73,50 @@ Pour un projet Next.js, `react` et `nextjs` servent tous les deux.
 
 ## Checklists des prompts de revue
 
+Les prompts intègrent déjà les checklists les plus utiles.
+
 | Prompt | Checklists intégrées |
 |---|---|
-| `security-review` | Celles de `language` (`python`, `java`, `go`, `csharp`, `rust`, `php`, `ruby`, `kotlin` avec `java`, `terraform` avec `config`, `angular` et `node` pour `typescript` et `javascript`, `config` pour `docker`, `yaml` et `config`, plus `cicd` pour `gitlab-ci`, `jenkins` et les fichiers qui ressemblent à un pipeline), puis `api`, plus `dependencies` quand le code cite un fichier de dépendances |
+| `security-review` | Celles de `language`, puis `api` |
 | `codebase-review` | Celles de `languages`, puis `api`, `config` et `cicd` |
 | `dependency-review` | `dependencies` |
 
-Les [checklists de framework](#frameworks) sont ajoutées quand l'appelant nomme le framework
-(`language` ou `languages` : `python, django`) et, dans `security-review`, quand le code fourni
-l'importe. Sinon, le prompt nomme celles du serveur, et `get_review_checklist` sur un langage nomme
-celles de ses frameworks : l'agent récupère celles que le code utilise.
+`*` et `company` sont ajoutées à chaque prompt.
 
-Un fichier de dépendances est un manifeste, un lockfile ou un SBOM pris en charge par
-`scan_dependencies` (`pyproject.toml`, `uv.lock`, `package-lock.json`, `pom.xml`...), cité dans
-le code ou le diff, par exemple dans un en-tête `+++ b/web/package-lock.json`.
+**Certains langages apportent plus que leur checklist** (`security-review`) :
 
-Les checklists `*` et `company` sont ajoutées à chaque prompt. Les autres domaines, internes compris, sont
-nommés à la fin des checklists : l'agent récupère avec `get_review_checklist` ceux qui
-s'appliquent au code qu'il relit. Pour `auth`, `internet-exposed`, `llm` et `privacy`, qu'aucun langage ne sélectionne, le prompt dit
-quand les récupérer : `auth` quand le code gère la connexion, les comptes, les sessions, les rôles ou les comptes de
-service, `internet-exposed` quand la [carte d'identité](../usage/projects.md#carte-didentite) du projet l'indique, `llm` quand il appelle un modèle de langage ou gère des agents, du RAG ou du MCP, `privacy` quand il traite des données personnelles. Sans prompt, l'agent appelle lui-même `list_checklists` puis
-`get_review_checklist` (voir [Fonctionnement d'une revue](index.md#comment-le-systeme-choisit-les-checklists)).
-Les hôtes qui lisent les skills par MCP trouvent aussi chaque checklist sous forme
-d'[Agent Skill](../reference/prompts-tools.md#agent-skills) (`skill://secreview/<domain>-checklist/SKILL.md`).
+| `language` | Checklists |
+|---|---|
+| `kotlin` | `kotlin` et `java` |
+| `terraform` | `terraform` et `config` |
+| `typescript`, `javascript` | `angular` et `node` |
+| `docker`, `yaml`, `config` | `config` |
+| `gitlab-ci`, `jenkins`, fichiers qui ressemblent à un pipeline | aussi `cicd` |
 
-L'agent déclare ensuite le résultat de chaque point parcouru dans `save_security_report` ; un
-item d'un domaine utilisé mais non déclaré est enregistré comme `not_covered`
-([couverture de la revue](../reference/prompts-tools.md#couverture-de-la-revue)).
+`dependencies` est ajoutée quand le code ou le diff cite un manifeste, un lockfile ou un SBOM
+(`pyproject.toml`, `uv.lock`, `package-lock.json`, `pom.xml`..., par exemple dans un en-tête
+`+++ b/web/package-lock.json`).
+
+**Frameworks.** Nommez-le (`python, django`) pour intégrer sa checklist. `security-review`
+l'ajoute aussi quand votre code l'importe. Sinon l'agent la récupère.
+
+**Les autres domaines** sont listés à la fin ; l'agent récupère ceux qui s'appliquent :
+
+| Domaine | Récupéré quand le code... |
+|---|---|
+| `auth` | gère la connexion, les comptes, les sessions, les rôles ou les comptes de service |
+| `internet-exposed` | appartient à un projet dont la [carte d'identité](../usage/projects.md#carte-didentite) l'indique |
+| `llm` | appelle un modèle de langage ou gère des agents, du RAG ou du MCP |
+| `privacy` | traite des données personnelles |
+
+Sans prompt, l'agent appelle `list_checklists` puis `get_review_checklist`
+([choix des checklists](index.md#comment-le-systeme-choisit-les-checklists)). Les hôtes qui lisent
+les skills par MCP trouvent aussi chacune sous forme
+d'[Agent Skill](../reference/prompts-tools.md#agent-skills)
+(`skill://secreview/<domain>-checklist/SKILL.md`).
+
+Dans le rapport, l'agent donne le résultat de chaque point. Un point sauté est enregistré en
+`not_covered` ([couverture de la revue](../reference/prompts-tools.md#couverture-de-la-revue)).
 
 ## Créer un item de checklist
 
@@ -100,18 +125,24 @@ Un item a ces champs :
 | Champ | Contenu |
 |---|---|
 | `domain` | Domaine de l'item (`*`, `company`, `python`, ou un nouveau domaine) |
-| `id` | Identifiant unique, en majuscules avec au moins un tiret, par exemple `ACME-CL-01` (50 caractères au plus). Les agents le citent dans leurs rapports : ne le réutilisez jamais pour un autre point. Il doit être unique tous domaines confondus, et un nouvel item ne peut pas utiliser le préfixe d'une famille par défaut (`PY`, `GEN`, `API`... : [réservés](rules.md#commande-rules)) |
+| `id` | Unique tous domaines confondus, majuscules et un tiret, ex. `ACME-CL-01` (50 caractères au plus) |
 | `title` | Nom court du point (300 caractères au plus) |
 | `what_to_look_for` | Ce que l'agent doit vérifier (5000 caractères au plus) |
 | `cwe` | Facultatif, par exemple `CWE-639` |
 
+Ne réutilisez jamais un `id` pour un autre point : les agents le citent dans leurs rapports. Un
+nouvel item ne peut pas utiliser le préfixe d'une famille par défaut (`PY`, `GEN`, `API`... :
+[réservés](rules.md#commande-rules)).
+
 ### Depuis l'interface web
 
 La page **Checklists** (permission `rules.read`) liste tous les items, avec recherche, tri et
-filtres par domaine et origine. Les utilisateurs avec `rules.manage` créent, modifient ou suppriment les items
-personnalisés. Un item par défaut peut être modifié, mais pas supprimé ; un item par défaut
-modifié n'est plus mis à jour par les nouvelles versions du serveur. Chaque changement
-s'applique aussitôt et est repris dans les prompts de revue.
+filtres par domaine et origine.
+
+- Avec `rules.manage`, vous créez, modifiez et supprimez les items personnalisés.
+- Un item par défaut se modifie mais ne se supprime pas. Modifié, les nouvelles versions ne le
+  mettent plus à jour.
+- Les changements s'appliquent aussitôt, y compris dans les prompts de revue.
 
 ### Avec un pack TOML
 
@@ -139,14 +170,7 @@ de la page **Checklists**, qui exporte aussi les items personnalisés ou modifi�
 
 ### Avec l'API REST
 
-| Méthode | Route | Rôle |
-|---|---|---|
-| `GET` | `/api/v1/checklists` | Liste les items stockés (origine, modifié ou non) et les erreurs de chargement |
-| `POST` | `/api/v1/checklists` | Crée un item : corps `{"domain", "id", "title", "what_to_look_for", "cwe"}` |
-| `PUT` | `/api/v1/checklists/{domain}/{id}` | Modifie un item |
-| `DELETE` | `/api/v1/checklists/{domain}/{id}` | Supprime un item personnalisé |
-
-`GET` exige la permission `rules.read`, les autres routes `rules.manage`.
+Voir [les checklists par l'API REST](../advanced/rules.md#les-checklists-par-lapi-rest).
 
 !!! warning "Contenu de confiance"
     Le texte des items est lu par les agents à chaque revue : comme les règles, c'est un contenu

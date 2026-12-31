@@ -11,23 +11,33 @@ Le flux suit l'[autorisation de la spécification MCP](https://modelcontextproto
 (OAuth 2.1, code d'autorisation avec PKCE `S256`, enregistrement dynamique des clients,
 métadonnées de la ressource protégée).
 
-Le serveur Controller est le serveur d'autorisation. Le serveur MCP ne fait que vérifier les jetons.
-Les jetons MCP personnels restent acceptés, sauf si un administrateur les désactive par `SECREVIEW_PERSONAL_MCP_TOKENS=false`.
-`SECREVIEW_PERSONAL_TOKENS_ENABLED=false` désactive aussi la connexion OAuth : plus aucun client
-n'est autorisé, et les clients déjà connectés sont refusés.
+Le serveur Controller est le serveur d'autorisation. Le serveur MCP ne fait que vérifier les
+jetons.
+
+| Réglage | Effet |
+|---|---|
+| `SECREVIEW_PERSONAL_MCP_TOKENS=false` | Désactive les jetons MCP personnels, qui restent acceptés sinon |
+| `SECREVIEW_PERSONAL_TOKENS_ENABLED=false` | Désactive aussi la connexion OAuth : plus aucun client autorisé, les clients connectés sont refusés |
 
 ## Activation
 
-Dans l'interface web, un administrateur qui a la permission `settings.manage` doit saisir l'URL
-publique du serveur MCP dans la section **Connexion OAuth** de la page **Clients MCP** et
-activer l'interrupteur **Activer la connexion OAuth**.
+Un administrateur qui a la permission `settings.manage` le fait dans l'interface web :
 
-L'URL publique du serveur Controller est aussi nécessaire via le réglage sur la page **Général**.
+1. saisissez l'URL publique du serveur Controller sur la page **Général** ;
+2. ouvrez la page **Clients MCP**, section **Connexion OAuth** ;
+3. saisissez l'URL publique du serveur MCP ;
+4. activez l'interrupteur **Activer la connexion OAuth**.
 
-Le changement s'applique aussitôt, sans redémarrage. La désactivation demande une confirmation et suspend les autorisations sans les révoquer.
+Le changement s'applique aussitôt, sans redémarrage. La désactivation demande une confirmation.
 Chaque changement est enregistré dans le journal d'audit (`mcp_oauth.changed`).
 
-Les routes OAuth suivent les réglages à chaque requête. Un changement de l'URL du serveur Controller dans **Général** change l'issuer sans redémarrage.
+Les routes OAuth suivent les réglages à chaque requête : un changement de l'URL du serveur
+Controller dans **Général** change l'issuer sans redémarrage.
+
+### Avec des variables d'environnement
+
+Si vous ne souhaitez pas utiliser l'interface web, voici les variables à passer au **serveur
+Controller** :
 
 Si vous ne souhaitez pas utiliser l'interface web, voici les variables d'environnement à passer au **serveur Controller** :
 
@@ -37,10 +47,24 @@ SECREVIEW_MCP_URL=https://mcp.example.com/mcp          # URL publique du point d
 SECREVIEW_PUBLIC_URL=https://secreview.example.com # issuer (https, http sur localhost seulement)
 ```
 
-Quelle que soit la méthode employée, le serveur MCP prend en compte les modifications (sous 30 secondes).
-Activée sans l'URL du point d'accès MCP, la connexion est suspendue : le serveur Controller démarre, journalise un avertissement, et la page **Clients MCP** demande l'URL, dont l'enregistrement met la connexion en service.
-Si vous désactivez la connexion OAuth des clients MCP, les autorisations sont suspendues : le serveur MCP refuse aussitôt les jetons déjà émis, et les accepte de nouveau à la réactivation (un client dont le jeton de rafraîchissement a expiré entre-temps doit se reconnecter). Pour couper définitivement tous les clients, utilisez **Tout révoquer** (voir [Administration](#administration)).
-Une autorisation est liée à l'URL du point d'accès MCP pour laquelle elle a été émise : si vous changez cette URL, les jetons déjà émis sont refusés et chaque client doit se reconnecter.
+Quelle que soit la méthode employée, le serveur MCP prend en compte les modifications (sous
+30 secondes).
+
+Activée sans l'URL du point d'accès MCP, la connexion est suspendue : le serveur Controller
+démarre, journalise un avertissement, et la page **Clients MCP** demande l'URL, dont
+l'enregistrement met la connexion en service.
+
+### Désactiver ou changer d'URL
+
+- **Connexion désactivée** : les autorisations sont suspendues, pas révoquées. Le serveur MCP
+  refuse aussitôt les jetons déjà émis, et les accepte de nouveau à la réactivation. Un client
+  dont le jeton de rafraîchissement a expiré entre-temps doit se reconnecter.
+- Pour couper définitivement tous les clients, utilisez **Tout révoquer** (voir
+  [Administration](#administration)).
+- **URL du point d'accès MCP modifiée** : une autorisation est liée à l'URL pour laquelle elle
+  a été émise. Les jetons déjà émis sont refusés et chaque client doit se reconnecter.
+
+### Chemins publics
 
 Derrière un reverse proxy, publiez ces chemins publics :
 
@@ -50,23 +74,29 @@ Derrière un reverse proxy, publiez ces chemins publics :
 | `/.well-known/oauth-authorization-server` (métadonnées, RFC 8414), `/authorize`, `/token`, `/register`, `/revoke` | serveur Controller |
 
 
-L'issuer doit être en `https` : le serveur Controller refuse de démarrer avec une URL en `http` hors localhost.
+L'issuer doit être en `https` : le serveur Controller refuse de démarrer avec une URL en `http`
+hors localhost.
 
-Par défaut, un client ne peut renvoyer le navigateur que vers l'interface loopback du poste (`127.0.0.1`, `localhost`,
-`::1`, en http ou https). Aucun autre site ne reçoit de code : sinon, n'importe qui pourrait
-enregistrer un client qui renvoie le navigateur vers son propre site, et recevoir le code d'un
-utilisateur qui suit son lien vers `/authorize`.
+## Adresses de retour autorisées
+
+Par défaut, un client ne peut renvoyer le navigateur que vers l'interface loopback du poste
+(`127.0.0.1`, `localhost`, `::1`, en http ou https). Aucun autre site ne reçoit de code : sinon,
+n'importe qui pourrait enregistrer un client qui renvoie le navigateur vers son propre site, et
+recevoir le code d'un utilisateur qui suit son lien vers `/authorize`.
 
 Une adresse refusée est écartée, pas le client : VS Code enregistre aussi
-`https://vscode.dev/redirect` à côté de son adresse loopback, qui est gardée ; VS Code et Claude
-Code n'ont donc besoin d'aucune déclaration. Un client n'est refusé (`invalid_redirect_uri`) que
-si aucune de ses adresses n'est acceptée.
+`https://vscode.dev/redirect` à côté de son adresse loopback, qui est gardée. VS Code et Claude
+Code n'ont donc besoin d'aucune déclaration. Un client n'est refusé (`invalid_redirect_uri`)
+que si aucune de ses adresses n'est acceptée.
 
-Pour un client qui ne revient que par un site web, déclarez ses noms d'hôte dans
-`SECREVIEW_MCP_OAUTH_REDIRECT_HOSTS` (https seulement). Ne déclarez que des hôtes de confiance :
-tous les chemins d'un hôte déclaré sont acceptés. Il peut arriver que le schéma de retour ne soit
-ni http ni https, par exemple **cursor**://localhost/redirect : ces schémas se déclarent dans la
-variable `SECREVIEW_MCP_OAUTH_REDIRECT_SCHEMES`.
+Pour autoriser d'autres adresses :
+
+| Cas | Variable |
+|---|---|
+| Un client qui ne revient que par un site web | `SECREVIEW_MCP_OAUTH_REDIRECT_HOSTS` : ses noms d'hôte (https seulement) |
+| Un schéma de retour ni http ni https, par exemple **cursor**://localhost/redirect | `SECREVIEW_MCP_OAUTH_REDIRECT_SCHEMES` |
+
+Ne déclarez que des hôtes de confiance : tous les chemins d'un hôte déclaré sont acceptés.
 
 ```bash
 SECREVIEW_MCP_OAUTH_REDIRECT_HOSTS=mcp-client.example.com     # https seulement
@@ -120,22 +150,29 @@ refusé (`403`) avec `SECREVIEW_PERSONAL_TOKENS_ENABLED=false`, comme créer un 
 | Jeton | Durée | Renouvellement |
 |---|---|---|
 | Jeton d'accès | `SECREVIEW_MCP_OAUTH_ACCESS_MINUTES` (60 minutes) | par le jeton de rafraîchissement, sans navigateur |
-| Jeton de rafraîchissement | `SECREVIEW_MCP_OAUTH_REFRESH_DAYS` (30 jours) | chaque rafraîchissement émet une nouvelle paire et le prolonge ; si `SECREVIEW_TOKEN_MAX_DAYS` est défini, toute l'autorisation prend fin ce nombre de jours après l'approbation, et le client se reconnecte |
+| Jeton de rafraîchissement | `SECREVIEW_MCP_OAUTH_REFRESH_DAYS` (30 jours) | chaque rafraîchissement émet une nouvelle paire et le prolonge |
 
-Seules les empreintes SHA-256 des jetons sont conservées. Un jeton de rafraîchissement déjà
-remplacé et présenté à nouveau (une copie, peut-être volée) révoque toute l'autorisation :
-l'hôte doit se reconnecter. Seule exception, pour la [portée `ide`](#editeurs-portee-ide), dont les
-fenêtres partagent une autorisation : dans les 10 secondes qui suivent un rafraîchissement, le jeton
-remplacé est refusé sans révoquer l'autorisation (il ne donne jamais de jeton).
+Si `SECREVIEW_TOKEN_MAX_DAYS` est défini, toute l'autorisation prend fin ce nombre de jours après
+l'approbation, et le client se reconnecte.
+
+Seules les empreintes SHA-256 des jetons sont conservées.
+
+Un jeton de rafraîchissement déjà remplacé et présenté à nouveau (une copie, peut-être volée)
+révoque toute l'autorisation : l'hôte doit se reconnecter.
+
+Seule exception, la [portée `ide`](#editeurs-portee-ide), dont les fenêtres partagent une
+autorisation : dans les 10 secondes qui suivent un rafraîchissement, le jeton remplacé est
+refusé sans révoquer l'autorisation (il ne donne jamais de jeton).
 
 ## Éditeurs (portée `ide`)
 
 Tant que la connexion OAuth des clients MCP est active (`SECREVIEW_MCP_OAUTH_ENABLED` ou
 l'interface web), les mêmes routes connectent aussi les éditeurs : le serveur LSP de
 `security-review-ci` (VS Code, IntelliJ) obtient un jeton de portée `ide` au lieu de demander un
-jeton `ci` personnel. Il n'y a pas d'interrupteur distinct : désactiver la connexion MCP refuse
-aussi les jetons `ide` (les autorisations sont conservées et de nouveau acceptées quand elle est
-réactivée).
+jeton `ci` personnel.
+
+Il n'y a pas d'interrupteur distinct : désactiver la connexion MCP refuse aussi les jetons
+`ide`. Les autorisations sont conservées et de nouveau acceptées quand elle est réactivée.
 
 | Étape | Paramètres |
 |---|---|
@@ -148,14 +185,15 @@ la ressource `ide`, est refusé (`invalid_target`). Une portée non servie est r
 (`invalid_scope`) à l'enregistrement et à l'autorisation.
 
 La page de consentement indique qu'un **éditeur (IDE)** demande l'accès, et non un agent MCP, et
-**Mon compte** affiche la portée de chaque client connecté. Le jeton d'accès porte le rôle
-`ide` : les projets que l'utilisateur peut lire, sur les seules
-[routes `/api/v1/ide/*`](architecture/controller.md#ce-quil-sert) (findings ouverts, gate,
-scan d'un fichier jamais enregistré). Le serveur MCP le refuse et les autres routes du serveur
-Controller répondent `403` ; un jeton `mcp` est refusé sur `/api/v1/ide/*`. Désactivée, la
-connexion garde les autorisations `ide` et refuse leurs jetons jusqu'à sa réactivation. Durées
-de vie, redirections, révocation et audit sont ceux des clients MCP (les événements d'audit
-portent la portée).
+**Mon compte** affiche la portée de chaque client connecté.
+
+Le jeton d'accès porte le rôle `ide` : les projets que l'utilisateur peut lire, sur les seules
+[routes `/api/v1/ide/*`](architecture/controller.md#ce-quil-sert) (findings ouverts, gate, scan
+d'un fichier jamais enregistré). Le serveur MCP le refuse et les autres routes du serveur
+Controller répondent `403`. Un jeton `mcp` est refusé sur `/api/v1/ide/*`.
+
+Durées de vie, redirections, révocation et audit sont ceux des clients MCP (les événements
+d'audit portent la portée).
 
 ## Clients connectés
 
@@ -167,18 +205,28 @@ Supprimer un utilisateur supprime ses clients. Un utilisateur garde au plus 20 c
 
 ## Administration
 
-Avec la permission `tokens.manage`, la page **Clients MCP** du menu Administration affiche la section **Connexion OAuth**. La page **Jetons** y renvoie.
+Avec la permission `tokens.manage`, la page **Clients MCP** du menu Administration affiche la
+section **Connexion OAuth**. La page **Jetons** y renvoie.
 
- - **Révoquer** coupe un utilisateur d'un client.
+| Bouton | Effet |
+|---|---|
+| **Révoquer** | Coupe un utilisateur d'un client |
+| **Tout révoquer** | Coupe tous les utilisateurs de tous les clients : chaque client devra être autorisé de nouveau |
+| **Supprimer** | Retire un client avec toutes ses autorisations ; le client devra se réenregistrer |
 
- - **Tout révoquer** coupe tous les utilisateurs de tous les clients : chaque client devra être autorisé de nouveau.
+La page appelle les clients des applications, agents et éditeurs confondus.
 
- - **Supprimer** retire un client avec toutes ses autorisations, et le client devra se réenregistrer.
+- Le tableau **Applications** liste les clients qui se sont déclarés auprès du serveur,
+  autorisés ou non. Sous chacun, les utilisateurs qui lui ont donné accès, une ligne par
+  autorisation.
+- La recherche de la barre du haut trouve une application avec tous ses utilisateurs, ou un
+  utilisateur avec ses seuls accès.
+- Cliquez sur un en-tête de colonne pour trier ; le navigateur mémorise ce choix. Par défaut,
+  les applications utilisées le plus récemment apparaissent en premier (une application jamais
+  utilisée compte à partir de son enregistrement).
 
-La page appelle les clients des applications, agents et éditeurs confondus. Le tableau **Applications** liste les clients qui se sont déclarés auprès du serveur, autorisés ou non, chacun suivi des utilisateurs qui lui ont donné accès, une ligne par autorisation. La recherche de la barre du haut trouve une application avec tous ses utilisateurs, ou un utilisateur avec ses seuls accès. Cliquez sur un en-tête de colonne pour trier ; le navigateur mémorise ce choix. Par défaut, les applications utilisées le plus récemment apparaissent en premier (une application jamais utilisée compte à partir de son enregistrement).
-
-La section reste disponible quand la connexion est désactivée : les autorisations, alors suspendues, peuvent toujours être révoquées.
-
+La section reste disponible quand la connexion est désactivée : les autorisations, alors
+suspendues, peuvent toujours être révoquées.
 
 ## Clients enregistrés
 

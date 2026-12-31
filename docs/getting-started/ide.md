@@ -1,85 +1,286 @@
 # Editors (VS Code, IntelliJ)
 
-The VS Code extension and the IntelliJ plugin show the findings of the
-[Controller server](../advanced/architecture/controller.md) in the editor, at the right line,
-without an AI agent. Both start the same language server, `security-review-ci lsp`, and only add
-the editor parts (settings, token vault, commands, status bar). Their source code lives in the
-[sec-review/security-review-ide](https://github.com/sec-review/security-review-ide) repository.
+The VS Code extension and the IntelliJ plugin show the findings of your project in your editor, at
+the right line. They use the REST API of the Controller server: no AI agent is needed to show the
+findings.
+
+!!! info "Prerequisites"
+    - A [Controller server](deploy.md) **15.3.0 or later** (shared mode), reachable from your workstation
+      over HTTPS (HTTP only on `127.0.0.1` or `localhost`). The extensions do not work with the local mode
+      alone.
+    - [uv](https://docs.astral.sh/uv/getting-started/installation/) on your workstation. The extension
+      uses it to download and start the `security-review-ci` client: you have nothing else to install
+      ([without `uv`](../advanced/ide.md#client-lookup-and-versions)).
+    - A [first review](../review/index.md) of the repository already done with your agent, so that the
+      extension finds the project and its findings.
 
 ## What you get
 
-- **Findings of the current branch**: underlined in the file and listed in the problems panel,
-  with the rule, the CWE and the recommendation, plus those of the reports saved without a branch.
-  A branch of your own (a new feature branch) also shows the findings it **inherits** from the
-  branch it was created from, found in the git history, and the status bar names it
-  (`feat/x ← dev`, [details](../advanced/ide.md#which-findings-are-shown)).
-- **Scan on save** (off by default): the saved file is scanned with the rules of the Controller
-  server; nothing is stored.
-- **Reviews on demand**: a review of your changes before the push, a security review of a file or
-  a selection, a dependency review or a review of the whole codebase, handed to your coding agent
-  from the menus (see [Reviews on demand](#reviews-on-demand)).
-- **Hidden text, offline**: the `AI-*` rules of the [Read guard](../review/analysis/read-guard.md)
-  flag hidden characters and text addressed to an assistant as you type, without network.
-- **Findings report**: the open findings of the branch in a single Markdown report, to read or
-  save (see [Findings report](#findings-report)).
-- **Quick actions**: insert a justified `secreview:ignore <ID>` comment, or open the finding in the
-  web interface (`/ui/findings/<id>`).
+- **Findings of your branch**, underlined in the file and listed in the problems panel. A new branch
+  also shows the findings [inherited](../advanced/ide.md#which-findings-are-shown) from the branch it
+  was created from.
+- **[Quick actions](#quick-actions) on a finding**: ignore it with a justification, open it in
+  the web interface, or have your agent fix it.
+- **[Reviews by your agent](#ask-your-agent-for-a-review)**, started from the menus, to look for new
+  problems.
+- **Scan on save** (off by default): the saved file is scanned, and nothing is stored.
+- **Hidden text, offline**: hidden characters and text addressed to an agent are flagged as you
+  type ([Read guard](../review/analysis/read-guard.md) `AI-*` rules).
+- **[Findings report](#findings-report)** of the branch, in Markdown.
 - **Gate in the status bar**: the result of the project [gate](../review/gate.md).
-- **MCP server declaration** (VS Code): the MCP server of your project is offered to VS Code, which
-  runs the [MCP login](../advanced/mcp-oauth.md) itself.
-
-A line shown at a commit older than your file is downgraded to a hint ("line at commit ...").
-This is checked again each time you save the file, without asking the Controller server: a line
-you fixed leaves the problems panel at once. The finding stays open on the Controller server until
-a person [triages it](../usage/triage.md) (for example as `fixed`).
-
-## Prerequisites
-
-- A [Controller server](deploy.md) reachable from the workstation (HTTPS, except on a loopback address).
-- Python 3.14 or [uv](https://docs.astral.sh/uv/getting-started/installation/), which installs it.
-- `security-review-ci` is looked up in this order: the **Server path** setting, the `PATH`, then
-  `uvx` (from PyPI, or from `--find-links <controller>/api/ci-client/` when the Controller server
-  serves its client, see [pipeline client](../advanced/architecture/ci.md#from-the-controller-server)).
-- A project with the name of the repository, or the **Project** setting.
-- Version **14.2.2 or later** of `security-review-ci` (the first with the `lsp` command) and of the
-  Controller server (filter by branch, `/ui/findings/<id>` page, **Sign in**). With an older
-  Controller server, the findings of every branch are shown and only a personal `ci` token works.
 
 ## Install
 
-**VS Code** (1.101 or later): install the `Security Review` extension from the Marketplace, or the
-`.vsix` attached to the release (**Extensions: Install from VSIX...**). The extension does not run
-in an untrusted workspace.
+=== "VS Code (1.101 or later)"
 
-**IntelliJ** (2025.3 or later): install the **LSP4IJ** plugin (required), then **Security Review**
-from the JetBrains Marketplace or the `.zip` attached to the release (**Settings > Plugins > Install
-Plugin from Disk**). The settings are in **Settings > Tools > Security Review**, the actions in
-**Tools > Security Review**.
+    1. Install the `Security Review` extension from the Marketplace. You can also use the `.vsix`
+       of the release (**Extensions: Install from VSIX...**).
+    2. Trust the workspace: the extension does not run in an untrusted one.
+    3. Set the [Controller server URL](#settings), then [sign in](#authentication).
+
+=== "IntelliJ (2025.3 or later)"
+
+    1. Install the **LSP4IJ** plugin (required).
+    2. Install **Security Review** from the JetBrains Marketplace, or from the `.zip` of the release
+       (**Settings > Plugins > Install Plugin from Disk**).
+    3. Set the server URL in **Settings > Tools > Security Review**, then [sign in](#authentication).
+
+    The actions are in **Tools > Security Review**.
+
+## Authentication
+
+=== "Sign in (recommended)"
+
+    1. Run **Security Review: Sign in** (VS Code) or **Tools > Security Review > Sign In**
+       (IntelliJ).
+    2. Approve in the browser, which opens on the Controller server.
+
+    **Sign out** forgets the tokens. Sign in works only if your administrator turned on the
+    [OAuth login](../advanced/mcp-oauth.md#editors-ide-scope).
+
+=== "Personal `ci` token"
+
+    1. Create it in **My account** > **Personal tokens**.
+    2. In VS Code, run **Security Review: Set token**. In IntelliJ, fill **CI token** in the
+       settings.
+
+    **Security Review: Clear token** removes it.
+
+The editor keeps one sign-in, for one Controller server. See
+[sign-in details](../advanced/ide.md#sign-in-and-token-storage), also if your windows sign each
+other out.
+
+## What you see
+
+Here is what the extension adds to your editor, place by place.
+
+=== "VS Code"
+
+    ![VS Code with the extension: underlined lines, Security Review panel and status bar](../assets/screenshots/ide-overview.png)
+
+=== "IntelliJ"
+
+    ![IntelliJ with the plugin: underlined lines, Security Review window and status bar](../assets/screenshots/ide-intellij-overview.png)
+
+### In the status bar
+
+=== "VS Code"
+
+    ![The status bar: 4 code findings, 1 dependency, gate blocked by 4 findings](../assets/screenshots/ide-status-bar.png)
+
+=== "IntelliJ"
+
+    ![The status bar of IntelliJ: 4 code findings, 1 dependency, gate blocked](../assets/screenshots/ide-intellij-status-bar.png)
+
+| Text | Meaning |
+|---|---|
+| `secreview: 12 ✓` | 12 open findings, gate passed |
+| `secreview: 12 ✗ 3` | Gate blocked by 3 findings (IntelliJ only shows `✗`) |
+| `secreview: 3 ✓ feat/x ← dev` | Includes findings inherited from `dev` |
+| `secreview: 8 · deps 4 ✓` | Code findings and vulnerable dependencies counted apart (VS Code shows an icon instead of `deps`) |
+| `secreview: 12 ✗ 3 · NC ✓` | The project gate blocks, the New Code of your commit passes |
+| `review due` | A [full codebase review](../usage/projects.md#full-codebase-review) is due |
+| `secreview: !` | The last refresh failed |
+| `secreview: not started` | The language server could not start |
+
+A click opens the review menu (or the sign-in) in VS Code, and refreshes in IntelliJ. The tooltip
+gives the details. See [status bar details](../advanced/ide.md#status-bar-details).
+
+![The status bar menu in VS Code: refresh, start a review, open the report](../assets/screenshots/ide-menu.png)
+
+### In the code
+
+- **An underline** on each line that has a finding.
+- **A card when you hover** the line: why it is a problem and how to fix it.
+- **A light bulb** on the line, with the [quick actions](#quick-actions).
+
+=== "VS Code"
+
+    ![The card of a finding when hovering the line](../assets/screenshots/ide-hover.png)
+
+=== "IntelliJ"
+
+    ![The card of a finding when hovering the line](../assets/screenshots/ide-intellij-hover.png)
+
+Once the line is fixed and the file saved, the underline goes away. The finding stays open until a
+person [triages it](../usage/triage.md), for example as `fixed`.
+
+#### Quick actions
+
+The light bulb shows:
+
+=== "VS Code"
+
+    ![The three quick actions of the light bulb](../assets/screenshots/ide-quick-actions.png)
+
+=== "IntelliJ"
+
+    ![The quick actions of the light bulb in IntelliJ](../assets/screenshots/ide-intellij-quick-actions.png)
+
+| Action | What it does |
+|---|---|
+| **Ignore &lt;rule&gt; with a justification** | Adds a `secreview:ignore <ID>` comment to the code |
+| **Open &lt;rule&gt; in Security Review** | Opens the finding in the web interface |
+| **Fix &lt;rule&gt; with the agent** (VS Code) | Asks your agent for an explanation and a minimal fix, which you accept or not |
+
+In IntelliJ, start the fix by the agent with a right click on the line (**Fix Finding with the Agent**)
+or with the light bulb button of the **Security Review** panel. **Fix with AI** is a JetBrains action,
+unrelated to Security Review.
+
+**Fix with the agent** never changes the status of the finding. See
+[what the agent receives](../advanced/ide.md#fix-with-the-agent).
+
+### In the panels
+
+| Panel | VS Code | IntelliJ | What it shows |
+|---|---|---|---|
+| **Security Review** | In the **Explorer** | Tool window at the bottom | All the open findings of the branch, in two groups (**Code** and **Dependencies**), then by severity |
+| **Problems** | Bottom panel | Tool window | The findings on their line, [by source](../advanced/ide.md#problem-sources) |
+
+In the **Security Review** panel, a click on a finding (double click in IntelliJ) opens the file
+at the right line. Its buttons
+refresh the list, start a dependency review and open the [findings report](#findings-report).
+
+### In the right-click menu
+
+=== "VS Code"
+
+    ![The right-click menu in the editor, with the review of the file by the agent](../assets/screenshots/ide-context-menu.png)
+
+=== "IntelliJ"
+
+    ![The right-click menu on a finding in IntelliJ: review of the file and fix by the agent](../assets/screenshots/ide-intellij-context-menu.png)
+
+| Where | What is added |
+|---|---|
+| In the editor, or on a file | Have your agent review the file |
+| On a manifest or a lockfile | Have your agent review the dependencies |
+| On a finding (**Security Review** panel of VS Code, editor of IntelliJ) | Have your agent fix it |
+
+The exact labels are in [Ask your agent for a review](#where-to-start-it).
+
+### In the menus
+
+![The Tools > Security Review menu in IntelliJ](../assets/screenshots/ide-intellij-menu.png)
+
+All the commands are in the command palette of VS Code (type `Security Review`) and in
+**Tools > Security Review** of IntelliJ:
+
+- start a [review by your agent](#ask-your-agent-for-a-review);
+- scan the current file, without saving anything;
+- refresh the findings;
+- open the [findings report](#findings-report);
+- sign in or sign out.
+
+## Ask your agent for a review
+
+From the menus of the editor, you ask your coding agent (Copilot, Claude Code...) to **look for new
+problems** in your code. The findings of the report then show in the editor.
+
+To act on a finding **already shown**, use the [quick actions](#quick-actions) instead.
+
+The agent must be connected to the Security Review [MCP server](host.md).
+
+### Which review to choose
+
+| Review | When to use it |
+|---|---|
+| **My changes before the push** | You changed code by hand. Covers the commits to push and what is not committed |
+| **A file** | You want to check a file, or only the selected lines |
+| **The dependencies** | You added or updated a library |
+| **The whole codebase** | You want a full picture of the repository. Takes time and uses the tokens of your agent |
+
+### Where to start it
+
+=== "VS Code"
+
+    | Review | Menu |
+    |---|---|
+    | My changes | Command palette > **Security Review: Review my changes before the push (agent)** |
+    | A file | Right click in the editor or the explorer > **Security Review: Security review of the file (agent)** |
+    | The dependencies | Right click on a manifest or lockfile (`package.json`, `pom.xml`...) > **Security Review: Dependency review (agent)** |
+    | The whole codebase | Command palette > **Security Review: Review the whole codebase (agent)**, after a confirmation |
+
+    A click on the status bar also opens a menu with these reviews.
+
+    The request then goes to the agent chosen by the `reviewAgent` setting:
+
+    - **`copilot`**: the chat opens in agent mode and the request is sent.
+    - **`claude-code`**: the [Claude Code](https://code.claude.com/docs/en/vs-code) extension opens
+      with the request pre-filled. Press Enter. If it cannot open, the request is copied to the
+      clipboard.
+
+=== "IntelliJ"
+
+    | Review | Menu |
+    |---|---|
+    | My changes | **Tools > Security Review > Review My Changes Before the Push (Agent)** |
+    | A file | Right click in the editor or the project view > **Security Review of the File (Agent)** |
+    | The dependencies | Right click on a manifest or a lockfile, or **Tools > Security Review > Dependency Review (Agent)** |
+    | The whole codebase | **Tools > Security Review > Review the Whole Codebase (Agent)**, after a confirmation |
+
+    The request is copied to the clipboard. Paste it in the agent of your choice.
+
+The request never holds the content of a file: see
+[what it holds](../advanced/ide.md#review-requests).
+
+## Findings report
+
+**Report of the findings** gathers the open findings of the branch in one Markdown document: a
+summary table, then the explanation of each finding, worst first.
+
+![The findings report opened in VS Code](../assets/screenshots/ide-report.png)
+
+| Editor | Where |
+|---|---|
+| VS Code | Button of the Security Review view, status bar menu or **Security Review: Report of the findings** |
+| IntelliJ | Button of the **Security Review** tool window, or **Tools > Security Review > Report of the Findings** |
+
+Refresh first to get the latest state. Nothing is written to disk. See
+[report contents](../advanced/ide.md#report-contents).
 
 ## Settings
+
+Only the Controller server URL is needed to start.
 
 | VS Code key | IntelliJ field | Role | Default |
 |---|---|---|---|
 | `securityReview.controllerUrl` | Controller server URL | Address of the Controller server | `SECREVIEW_CONTROLLER_URL` |
-| `securityReview.mcpUrl` | (none) | Address of the MCP server (`/mcp`), declared to VS Code when set | empty |
+| `securityReview.mcpUrl` | (none) | Optional: connects Copilot to the MCP server without an `mcp.json` file ([when to set it](#when-to-set-mcpurl)) | empty |
 | `securityReview.project` | Project | Project of the findings | name of the repository |
 | `securityReview.scanOnSave` | Scan on save | Scan the file when it is saved | off |
 | `securityReview.minSeverity` | Minimum severity | Lowest severity displayed | `low` |
-| `securityReview.refreshMinutes` | Refresh every (minutes) | Longest time between two refreshes of the findings; signed in, they are also refreshed [as soon as a report is saved](../advanced/ide.md#live-updates) | `10` |
-| `securityReview.fallbackBranch` | Base branches | Base branches to inherit findings from, comma separated, in order of preference; empty: detected from the git history | none (detected from the git history) |
+| `securityReview.refreshMinutes` | Refresh every (minutes) | Longest time between two refreshes ([live updates](../advanced/ide.md#live-updates) when signed in) | `10` |
+| `securityReview.fallbackBranch` | Base branches | Branches to inherit findings from, comma separated, preferred first | none (detected from the git history) |
 | `securityReview.serverPath` | Server path | Path of `security-review-ci` | `PATH`, then `uvx` |
-| `securityReview.reviewAgent` | (none) | Agent that receives the requests (reviews, fix of a finding): `copilot` (VS Code chat) or `claude-code` | `copilot` |
+| `securityReview.reviewAgent` | (none) | Agent that receives your requests: `copilot` (VS Code chat) or `claude-code` | `copilot` |
 | `securityReview.reviewOnCommit` | Review each commit (deprecated) | **Deprecated**: `off`, `ask` or `auto` (see [Review of each commit](#review-of-each-commit)) | `off` |
 
 The token is never a setting: it stays in the vault of the editor.
 
-In VS Code, set `controllerUrl`, `mcpUrl` and `serverPath` in the **user** settings. In a remote
-window (dev container, SSH, WSL), the **Remote** settings override the two URLs, and `serverPath`,
-a path of the remote machine, is only read there. A value of these three settings in the
-`settings.json` of a workspace is ignored, so an opened repository can neither start another
-program nor send your token to another server. The other settings can be set per workspace;
-`project`, `scanOnSave`, `minSeverity` and `fallbackBranch` can also be set per folder (see
-[Several folders in a window](#several-folders-in-a-window)).
+In VS Code, set `controllerUrl`, `mcpUrl` and `serverPath` in the **user** settings (or **Remote**
+settings). A workspace cannot change these three: an opened repository can neither run another
+program nor send your token elsewhere. See [setting scopes](../advanced/ide.md#setting-scopes).
 
 ### Example (VS Code)
 
@@ -100,217 +301,70 @@ and, if needed, in the `settings.json` of the workspace:
 }
 ```
 
-- **Server path** is only needed when `security-review-ci` is neither on the `PATH` nor
-  installable with `uvx`, or to use a development version, for example the one of a virtual
-  environment: `"securityReview.serverPath": "/path/to/.venv/bin/security-review-ci"`.
-- In a remote window (dev container, SSH, WSL), the extension and the language server run on the
-  remote side: the path, Python or `uv` must exist there, not on your computer.
-- **MCP server URL** (`securityReview.mcpUrl`) declares the MCP server to VS Code: leave it empty
-  when your `.vscode/mcp.json` already declares it (see [Connecting the host](host.md)), to avoid
-  a duplicate.
+**Server path** is only useful when `security-review-ci` is not found, or for a development version. In
+a remote window, it is a path of the remote machine.
+
+### When to set `mcpUrl`
+
+Showing the findings does not need it. This setting only connects GitHub Copilot to the MCP server, in
+all your repositories, without adding a file to them.
+
+| Your case | `mcpUrl` |
+|---|---|
+| The repository already holds a `.mcp.json` or a `.vscode/mcp.json` ([step 2](host.md)) | Leave it empty, otherwise the server is declared twice |
+| Copilot, no file in the repository, OAuth login enabled on the server | Set it: `https://secreview.example.internal/mcp` |
+| Connection to the MCP server with a personal token | Leave it empty and use [`.vscode/mcp.json`](host.md): this setting sends no token |
+| Claude Code | Leave it empty: it reads its own configuration |
 
 ### Several folders in a window
 
-In a VS Code window with several folders (multi-root workspace), each folder has its own project,
-branch and findings, with one sign-in for all of them:
+In a multi-root workspace, each folder has its own project, branch and findings. You sign in once.
 
-- the status bar shows the folder of the active file (`secreview [web]: 3`);
-- the **Security Review** view groups the findings by folder;
-- a review is about one folder: the one of the active file, else the one you pick. **Report of the
-  findings** always asks for the folder.
+- The status bar shows the folder of the active file (`secreview [web]: 3`).
+- The **Security Review** view groups the findings by folder.
+- A review is about one folder: that of the active file, else the one you pick. **Report of the
+  findings** always asks.
 
-Set `securityReview.project` in the settings of the **folder** (its `.vscode/settings.json`), not
-in those of the workspace, which would give the same project to every folder.
-
-Each folder starts its own language server. A folder inside another one shares its server, unless it
-is a git repository itself. Open the root of a repository rather than several of its subfolders: the
-paths of the findings are relative to that root.
-
-## Reviews on demand
-
-The extension hands a review prompt of the MCP server to your coding agent. The agent does
-the review and saves the report: it must have the Security Review [MCP server](host.md) configured.
-
-| Review | Prompt | VS Code | IntelliJ |
-|---|---|---|---|
-| Review of my changes before the push | `security-review` | Command palette > **Security Review: Review my changes before the push (agent)** | **Tools > Security Review > Review My Changes Before the Push (Agent)** |
-| Security review of the file | `security-review` | Right click in the editor (the selection only, if any) or on files of the explorer > **Security Review: Security review of the file (agent)** | Right click in the editor or the project view > **Security Review of the File (Agent)** |
-| Dependency review | `dependency-review` | Right click on a manifest or a lockfile (`package.json`, `pyproject.toml`, `uv.lock`, `pom.xml`, `go.mod`, `Cargo.toml`...) > **Dependency review (agent)**; from the command palette, the manifests of the workspace (20 at most) | Right click on a manifest or a lockfile, or **Tools > Security Review > Dependency Review (Agent)** |
-| Review of the whole codebase | `codebase-review` | Command palette > **Security Review: Review the whole codebase (agent)**, after a confirmation | **Tools > Security Review > Review the Whole Codebase (Agent)**, after a confirmation |
-
-The review before the push covers all the commits to push, together, and what is not committed yet.
-Use it for the changes you make by hand.
-
-The request reaches the agent of the `reviewAgent` setting:
-
-- **`copilot`**: the VS Code chat opens in agent mode and the request is sent.
-- **`claude-code`**: the [Claude Code](https://code.claude.com/docs/en/vs-code) extension opens in
-  the current window with the request pre-filled; press Enter to start it. When it cannot be
-  opened, the request is copied to the clipboard.
-- **IntelliJ** has no API to drive an agent: the request is copied to the clipboard, paste it in the
-  agent of your choice.
-
-In VS Code, a click on the status bar opens a menu with these reviews, **Report of the findings**
-and **Refresh findings**. When you are not signed in, or when the token was refused, it only offers
-**Sign in** and **Set token**; without a valid **Controller server URL**, it only opens that setting.
-When the language server is stopped, it only offers **Restart server**.
-The request only holds the name of the prompt, the project, the folder name of the repository
-(review before the push, in VS Code), the paths of the files (refused if they hold a backtick, a
-quote, a newline or `..`) and the lines of the selection: never the content of a file, which the
-agent reads itself. A review of the whole codebase scans and reads
-every file: it takes time and the tokens of your agent.
-
-When a [full codebase review](../usage/projects.md#full-codebase-review) is due on the project
-(asked by a person or periodic), the status bar says `review due` and a notification offers the
-review once per session. It is read with the OAuth sign-in only.
+Set `securityReview.project` in the settings of each **folder** (its `.vscode/settings.json`), not
+of the workspace. See [how folders are handled](../advanced/ide.md#folders-and-servers).
 
 ## Review of each commit (deprecated) { #review-of-each-commit }
 
 !!! warning "Deprecated"
-    This setting is off by default since the VS Code extension 1.1.0 and the IntelliJ plugin
-    0.10.0 (`ask` before), and the next major version of each one removes it. The
-    [MCP server](host.md) already asks the agent to review its own changes; for the commits you
-    make by hand, use **Review my changes before the push** ([Reviews on demand](#reviews-on-demand)).
+    Off by default, and removed by the next major version of each extension. Use **Review my changes
+    before the push** instead ([Ask your agent for a review](#ask-your-agent-for-a-review)).
 
-After a new commit (`commit`, `amend` or `merge`, read from `.git/logs/HEAD`; a checkout, a pull or
-a rebase starts nothing), the extension prepares a request for your coding agent: read the commit
-with `git show`, follow the `security-review` prompt of the MCP server, then call
-`save_security_report` with the project, the branch and the commit.
-
-| Mode | VS Code | IntelliJ |
-|---|---|---|
-| `off` | Nothing | Nothing |
-| `ask` | A notification offers **Review** (opens the agent with the request) or **Copy prompt** | A notification offers **Copy review prompt** |
-| `auto` | The agent opens with the request | The request is copied to the clipboard |
-
-- In VS Code, commits made within a few seconds make a single request, and two windows open on the
-  same repository ask only once. The commits signed by a coding agent (`Co-Authored-By` of Claude,
-  Copilot, Cursor or Codex) start nothing: the agent reviews its own changes.
-- In IntelliJ, the commit is detected with the Git plugin of the IDE.
-- The request only holds the SHA of the commits, the project and, in VS Code, the folder name of
-  the repository: never the commit message nor the content of a file.
-
-## Authentication
-
-- **Sign in** (when the administrator turned on the OAuth login of the MCP clients, see
-  [OAuth login, editors](../advanced/mcp-oauth.md#editors-ide-scope)): run **Security Review: Sign in**
-  in VS Code, or **Tools > Security Review > Sign In** in IntelliJ. The browser opens on the
-  Controller server; **Sign out** forgets the tokens.
-- **Personal `ci` token** otherwise: create it in **My account** > **Personal tokens**, then run
-  **Security Review: Set token** in VS Code, or fill **CI token** in the IntelliJ settings. VS Code
-  keeps it in `SecretStorage`, IntelliJ in its password safe. **Security Review: Clear token**
-  removes it.
-
-The sign-in belongs to the editor, not to the project: VS Code keeps it on your computer and shares
-it between its windows, dev containers included; IntelliJ shares it between its open projects. With
-an extension, a plugin or a `security-review-ci` that does not yet share the renewed tokens
-(VS Code extension 1.0.1, IntelliJ plugin 0.9.0 and older), several windows or projects open at once
-sign each other out: use a personal `ci` token (**Clear token**, then **Set token**).
-
-The editor keeps one sign-in, tied to the Controller server that issued it: its tokens are never sent
-to another one. Signing in to a second Controller server replaces the first sign-in; sign in again
-to go back.
-
-## What you see
-
-- **Status bar**: `secreview: 12 ✓` (open findings, gate passed) or `secreview: 12 ✗` (gate
-  blocked). Its tooltip gives the project, the branch and the gate. When the branch inherits the
-  findings of its base branch, the text names both (`secreview: 3 ✓ feat/x ← dev`) and the tooltip
-  gives the number of inherited findings, those probably fixed on the branch and those of other
-  branches not shown;
-  `review due` when a full codebase review is due. A click opens the menu of the reviews (or the sign-in) in VS Code,
-  refreshes in IntelliJ. `secreview: !` means the last
-  refresh failed, `secreview: not started` that the language server could not start.
-  With `security-review-ci` 14.5.0 or later, the text separates the code findings from the
-  vulnerable dependencies (`secreview: 8 · deps 4 ✓`), counting the open findings of the branch
-  from **Minimum severity** up (also in files missing locally); the tooltip gives them by
-  severity. The Security Review view still lists those below.
-  When the pipeline or the pre-push hook evaluated the checked-out commit with the
-  [diff-aware gate](../review/gate.md#diff-aware-new-code-gate), the text adds
-  its verdict after the gate (`secreview: 12 ✗ · NC ✓`: the project gate blocks, the New Code of
-  the commit passes) and the tooltip gives its new, existing and indeterminate findings. It needs
-  the browser sign-in, a `security-review-ci` and an extension recent enough to send and show it.
-- **Security Review view** (VS Code: in the Explorer; IntelliJ: **Security Review** tool window):
-  all the open findings of the branch, whatever **Minimum severity**, in two groups, **Code** and
-  **Dependencies**, then by severity.
-  A finding opens its file at its line, or its page in the web interface when the file is missing
-  locally. Buttons refresh, start a dependency review and open the
-  [findings report](#findings-report). It needs `security-review-ci` 14.5.0 or later.
-- **Problems panel** (VS Code) or **Problems** tool window (IntelliJ), by source:
-
-    | Source | What |
-    |---|---|
-    | `secreview` | Open findings stored on the Controller server; the link of the rule opens `/ui/findings/<id>` |
-    | `secreview (dependency)` | Open vulnerable dependencies stored on the Controller server, on the manifest or the lockfile |
-    | `secreview (scan)` | Leads of the scan on save, not stored |
-    | `secreview (ai)` | Hidden text found offline (`AI-*` rules) |
-
-- **Explanation of a finding**: hover its line for a card with its severity, its rule, its CWE
-  (link to MITRE) and OWASP category, why it matters, the code excerpt, how to fix it and the link
-  to its page. In the Security Review view, the tooltip of a finding gives the same card, and
-  **Show details** (VS Code) or the details panel (IntelliJ) shows it for a finding without a
-  local file, such as a dependency. It needs `security-review-ci` 14.5.0 or later.
-- **Quick fixes** (light bulb) on a finding: **Ignore <rule> with a justification**, **Open
-  <rule> in Security Review** and **Fix <rule> with the agent** (also on a finding of the view).
-  Each one names the rule of its finding, so the light bulb of a line with several findings tells
-  them apart.
-- **Fix with the agent**: hands the finding to your coding agent (`reviewAgent`; IntelliJ: the
-  clipboard). The agent reads it with `get_security_report`, explains it and proposes a minimal fix
-  of the code, which you accept or not. The request only holds the ids of the finding and of its
-  report, its rule, its file and its line: never the text of the finding. The agent does not change
-  the status of the finding; at most it proposes `fixed` with `propose_finding_status`.
-- **Findings report**: see [Findings report](#findings-report).
-- **Logs**: **View > Output > Security Review** in VS Code; in IntelliJ, the **Language Servers**
-  tool window of LSP4IJ. They never contain a token.
-
-## Findings report
-
-**Report of the findings** gathers the open findings of the Security Review view in one Markdown
-document:
-
-| VS Code | IntelliJ |
-|---|---|
-| Button of the Security Review view, menu of the status bar or command palette > **Security Review: Report of the findings**; opens in a Markdown preview | Button of the **Security Review** tool window, or **Tools > Security Review > Report of the Findings**; opens in an editor tab (rendered when the Markdown plugin is installed) |
-
-The report gives the project, the branch shown (with its base branch: `feat/x ← dev`), the date
-(UTC) and the number of open findings, then a summary table by group (**Code**, **Dependencies**)
-and severity, then the explanation of each finding, worst first: the same card as on hover
-(severity, rule, CWE, OWASP, why it matters, excerpt, how to fix, link to its page).
-
-- It holds the findings already loaded by the view: refresh first for the latest state. It needs
-  `security-review-ci` 14.5.0 or later, like the view.
-- The document lives in memory only: nothing is written to disk. In VS Code it is read-only and
-  closes without asking to be saved; in IntelliJ it is an in-memory file.
-- The text of the findings is escaped (no link, image nor HTML from a finding); the only links are
-  the CWE ones and the pages of the configured Controller server.
+The `reviewOnCommit` setting still works until then. See
+[review of each commit](../advanced/ide.md#review-of-each-commit).
 
 ## Troubleshooting
 
+Logs are in **View > Output > Security Review** (VS Code) or the **Language Servers** tool window of
+LSP4IJ (IntelliJ). They never contain a token.
+
 | Symptom | Cause | Fix |
 |---|---|---|
-| `secreview: not started`, "cannot start the server" | `security-review-ci` not found, or a version without the `lsp` command | Install `uv` or `security-review-ci` 14.2.2 or later, or set **Server path**; in VS Code, then run **Security Review: Restart server** |
+| `secreview: not started`, "cannot start the server" | `security-review-ci` not found, or a version without the `lsp` command | Install `uv`, or `security-review-ci` 15.3.0 or later, or set **Server path**; in VS Code, then run **Security Review: Restart server** |
 | "the server is not running" (VS Code) | The language server crashed several times in a row and is no longer started again | Read the **Security Review** output channel, then run **Security Review: Restart server** |
 | "security-review-ci ... is older than ..." | The language server is older than the extension expects | `uv tool upgrade security-review-ci`, or update the environment of **Server path**; in VS Code, then run **Security Review: Restart server** |
 | `secreview: !` | Controller server unreachable, URL refused (HTTP to a remote host) or token refused (401) | Read the logs; check **Controller server URL**; run **Set token** or **Sign in** again |
 | `secreview: !`, "Project '...' not found on the Controller server" | The name of the repository (git remote `origin`) is not the project of the reports | Set **Project** to the name shown in the web interface |
-| No finding, `secreview: 0` | Wrong project, no report on this branch nor on a base branch found in the git history (shallow clone: set **Base branches**), or **Minimum severity** too high | Check **Project** and the tooltip (branch shown); open the project in the web interface |
+| No finding, `secreview: 0` | Wrong project, no report for this branch or its base branch, or **Minimum severity** too high | Check **Project** and the branch in the tooltip. Shallow clone: set **Base branches** |
 | **Sign in** fails | The OAuth login of the MCP clients is off, or the Controller server is older than 14.2.2 | Use a personal `ci` token, or ask the administrator ([OAuth login, editors](../advanced/mcp-oauth.md#editors-ide-scope)) |
-| Nothing after a save | **Scan on save** is off, the file is outside the workspace, ignored by git, of an unsupported type or too large, or the Controller server is busy (scans paused for the time it asks) | Turn on **Scan on save**, or run **Security Review: Scan current file** |
+| Nothing after a save | **Scan on save** is off, the file is not scannable, or the Controller server is busy | Turn on **Scan on save**, or run **Security Review: Scan current file** |
 
-A problem with the extension or the plugin themselves is reported in the
-[sec-review/security-review-ide issues](https://github.com/sec-review/security-review-ide/issues);
-a problem with the findings, the scan or the Controller server in those of Security Review.
+Report a problem with the extension or plugin in
+[its issues](https://github.com/sec-review/security-review-ide/issues). Report a problem with the
+findings, the scan or the Controller server in those of Security Review.
 
 ## What leaves the workstation
 
-- The Controller server receives the project name, the branch and, on a scan on save, the content of
-  the saved file (a single file, never a symbolic link, under the size limit, nothing stored).
-- The hidden-text check runs locally and sends nothing.
-- The findings report is built locally from the findings already loaded: it sends nothing and
-  writes nothing to disk.
-- The reviews are done by your coding agent, with its MCP server: the extension only
-  opens the agent, it sends nothing itself.
-- **There is no triage in the editor**: the status of a finding is decided by a person in the
-  [web interface](../usage/triage.md). The editor only links to the finding.
+- **To the Controller server**: the project name, the branch and, on a scan on save, the content of
+  the saved file. It is a single file, never a symbolic link, under the size limit, and nothing is
+  stored.
+- **Nothing**: the hidden-text check and the findings report stay on your machine.
+- **Reviews**: your coding agent does them, with its MCP server. The extension sends nothing itself.
+- **No triage in the editor**: a person decides the status of a finding in the
+  [web interface](../usage/triage.md).
 
-Details for other editors: [Editors, language server](../advanced/ide.md).
+Other editors and internals: [Editors, language server](../advanced/ide.md).

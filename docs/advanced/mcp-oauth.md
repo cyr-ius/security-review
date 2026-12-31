@@ -13,22 +13,31 @@ The flow follows the [authorization of the MCP specification](https://modelconte
 resource metadata).
 
 The Controller server is the authorization server. The MCP server only checks the tokens.
-The personal MCP tokens keep working, unless an administrator turns them off with `SECREVIEW_PERSONAL_MCP_TOKENS=false`.
-`SECREVIEW_PERSONAL_TOKENS_ENABLED=false` turns off the OAuth login too: no client is approved
-any more, and the clients already connected are refused.
+
+| Setting | Effect |
+|---|---|
+| `SECREVIEW_PERSONAL_MCP_TOKENS=false` | Turns off the personal MCP tokens, which keep working otherwise |
+| `SECREVIEW_PERSONAL_TOKENS_ENABLED=false` | Turns off the OAuth login too: no client is approved any more, connected clients are refused |
 
 ## Enabling it
 
-In the web interface, an administrator with the `settings.manage` permission must enter the public
-URL of the MCP server in the **OAuth login** section of the **MCP clients** page and
-turn on the **Enable OAuth login** switch.
+An administrator with the `settings.manage` permission does it in the web interface:
 
-The public URL of the Controller server is also needed, through the setting on the **General** page.
+1. enter the public URL of the Controller server on the **General** page;
+2. open the **MCP clients** page, section **OAuth login**;
+3. enter the public URL of the MCP server;
+4. turn on the **Enable OAuth login** switch.
 
-The change applies at once, with no restart. Turning the login off asks for confirmation and suspends the grants without revoking them.
-Each change is recorded in the audit log (`mcp_oauth.changed`).
+The change applies at once, with no restart. Turning the login off asks for confirmation. Each
+change is recorded in the audit log (`mcp_oauth.changed`).
 
-The OAuth routes follow the settings at each request. A change of the Controller server URL in **General** changes the issuer with no restart.
+The OAuth routes follow the settings at each request: a change of the Controller server URL in
+**General** changes the issuer with no restart.
+
+### With environment variables
+
+If you would rather not use the web interface, pass these variables to the **Controller
+server**:
 
 If you would rather not use the web interface, here are the environment variables to pass to the **Controller server**:
 
@@ -39,9 +48,21 @@ SECREVIEW_PUBLIC_URL=https://secreview.example.com # issuer (https, http on loca
 ```
 
 Whatever the method used, the MCP server picks up the changes (within 30 seconds).
-Enabled without the URL of the MCP endpoint, the login is suspended: the Controller server starts, logs a warning, and the **MCP clients** page asks for the URL, which turns the login on once saved.
-When you turn the MCP OAuth login off, the grants are suspended: the MCP server refuses the tokens already issued at once, and accepts them again when the login is turned back on (a client whose refresh token has expired in the meantime must log in again). To cut every client for good, use **Revoke all** (see [Administration](#administration)).
-A grant is bound to the URL of the MCP endpoint it was issued for: when you change this URL, the tokens already issued are refused, and every client must log in again.
+
+Enabled without the URL of the MCP endpoint, the login is suspended: the Controller server
+starts, logs a warning, and the **MCP clients** page asks for the URL, which turns the login on
+once saved.
+
+### Turning it off or changing the URL
+
+- **Login turned off**: the grants are suspended, not revoked. The MCP server refuses the
+  tokens already issued at once, and accepts them again when the login is turned back on. A
+  client whose refresh token has expired in the meantime must log in again.
+- To cut every client for good, use **Revoke all** (see [Administration](#administration)).
+- **URL of the MCP endpoint changed**: a grant is bound to the URL it was issued for. The
+  tokens already issued are refused, and every client must log in again.
+
+### Public paths
 
 Behind a reverse proxy, publish these public paths:
 
@@ -50,21 +71,29 @@ Behind a reverse proxy, publish these public paths:
 | `/.well-known/oauth-protected-resource/mcp` (protected resource metadata, RFC 9728) | MCP server |
 | `/.well-known/oauth-authorization-server` (metadata, RFC 8414), `/authorize`, `/token`, `/register`, `/revoke` | Controller server |
 
-The issuer must be in `https`: the Controller server refuses to start with an `http` URL outside localhost.
+The issuer must be in `https`: the Controller server refuses to start with an `http` URL
+outside localhost.
 
-By default, a client may only send the browser back to the loopback interface of the workstation (`127.0.0.1`,
-`localhost`, `::1`, in http or https). Any other site never receives a code: otherwise, anyone
-could register a client that sends the browser back to their own site, and receive the code of a
-user who follows their link to `/authorize`.
+## Allowed redirect addresses
 
-A refused address is dropped, not the client: VS Code also registers `https://vscode.dev/redirect`
-next to its loopback address, which is kept, so VS Code and Claude Code need nothing listed. A
-client is refused (`invalid_redirect_uri`) only when none of its addresses is accepted.
+By default, a client may only send the browser back to the loopback interface of the
+workstation (`127.0.0.1`, `localhost`, `::1`, in http or https). Any other site never receives a
+code: otherwise, anyone could register a client that sends the browser back to their own site,
+and receive the code of a user who follows their link to `/authorize`.
 
-For a client that only comes back through a website, list its host names in
-`SECREVIEW_MCP_OAUTH_REDIRECT_HOSTS` (https only). List only trusted hosts: every path of a listed
-host is accepted. The return scheme may also be neither http nor https, for example
-**cursor**://localhost/redirect: such schemes are listed in `SECREVIEW_MCP_OAUTH_REDIRECT_SCHEMES`.
+A refused address is dropped, not the client: VS Code also registers
+`https://vscode.dev/redirect` next to its loopback address, which is kept. VS Code and Claude
+Code therefore need nothing listed. A client is refused (`invalid_redirect_uri`) only when none
+of its addresses is accepted.
+
+To allow other addresses:
+
+| Case | Variable |
+|---|---|
+| A client that only comes back through a website | `SECREVIEW_MCP_OAUTH_REDIRECT_HOSTS`: its host names (https only) |
+| A return scheme that is neither http nor https, for example **cursor**://localhost/redirect | `SECREVIEW_MCP_OAUTH_REDIRECT_SCHEMES` |
+
+List only trusted hosts: every path of a listed host is accepted.
 
 ```bash
 SECREVIEW_MCP_OAUTH_REDIRECT_HOSTS=mcp-client.example.com     # https only
@@ -117,20 +146,28 @@ Approving a client needs a web session (a Bearer token never approves a client),
 | Token | Lifetime | Renewal |
 |---|---|---|
 | Access token | `SECREVIEW_MCP_OAUTH_ACCESS_MINUTES` (60 minutes) | by the refresh token, without the browser |
-| Refresh token | `SECREVIEW_MCP_OAUTH_REFRESH_DAYS` (30 days) | each refresh issues a new pair and extends it; when `SECREVIEW_TOKEN_MAX_DAYS` is set, the whole grant ends that many days after the approval, and the client logs in again |
+| Refresh token | `SECREVIEW_MCP_OAUTH_REFRESH_DAYS` (30 days) | each refresh issues a new pair and extends it |
 
-Only the SHA-256 digests of the tokens are stored. A refresh token already replaced and
-presented again (a copy, maybe stolen) revokes the whole grant: the host must log in again. Only exception, for the
-[`ide` scope](#editors-ide-scope), whose windows share one grant: in the 10 seconds after a refresh,
-the replaced token is refused without revoking the grant (it never gives a token).
+When `SECREVIEW_TOKEN_MAX_DAYS` is set, the whole grant ends that many days after the
+approval, and the client logs in again.
+
+Only the SHA-256 digests of the tokens are stored.
+
+A refresh token already replaced and presented again (a copy, maybe stolen) revokes the whole
+grant: the host must log in again.
+
+The only exception is the [`ide` scope](#editors-ide-scope), whose windows share one grant: in
+the 10 seconds after a refresh, the replaced token is refused without revoking the grant (it
+never gives a token).
 
 ## Editors (`ide` scope)
 
 While the OAuth login of the MCP clients is on (`SECREVIEW_MCP_OAUTH_ENABLED` or the web
 interface), the same routes also sign in the editors: the LSP server of `security-review-ci`
 (VS Code, IntelliJ) gets a token of the `ide` scope instead of asking for a personal `ci` token.
-There is no separate switch: turning the MCP login off also refuses the `ide` tokens (the grants
-are kept and accepted again once it is back on).
+
+There is no separate switch: turning the MCP login off also refuses the `ide` tokens. The
+grants are kept and accepted again once it is back on.
 
 | Step | Parameters |
 |---|---|
@@ -143,13 +180,15 @@ the `ide` resource, is refused (`invalid_target`). A scope that is not served is
 (`invalid_scope`) at registration and authorization.
 
 The consent page says that an **editor (IDE)** asks for access, not an MCP agent, and **My
-account** shows the scope of each connected client. The access token holds the `ide` role: the
-projects the user may read now, on the [`/api/v1/ide/*` routes](architecture/controller.md#what-it-serves)
-only (open findings, gate, scan of one file never saved). The MCP server refuses it, and the
-other routes of the Controller server answer `403`; an `mcp` token is refused on
-`/api/v1/ide/*`. Turned off, the `ide` grants are kept and their tokens refused until it is
-turned on again. Lifetimes, redirects, revocation and audit are those of the MCP clients (the
-audit events carry the scope).
+account** shows the scope of each connected client.
+
+The access token holds the `ide` role: the projects the user may read now, on the
+[`/api/v1/ide/*` routes](architecture/controller.md#what-it-serves) only (open findings, gate,
+scan of one file never saved). The MCP server refuses it, and the other routes of the
+Controller server answer `403`. An `mcp` token is refused on `/api/v1/ide/*`.
+
+Lifetimes, redirects, revocation and audit are those of the MCP clients (the audit events carry
+the scope).
 
 ## Connected clients
 
@@ -160,18 +199,27 @@ Deleting a user deletes its clients. A user keeps at most 20 clients; beyond, th
 
 ## Administration
 
-With the `tokens.manage` permission, the **MCP clients** page of the Administration menu shows the **OAuth login** section. The **Tokens** page links to it.
+With the `tokens.manage` permission, the **MCP clients** page of the Administration menu shows
+the **OAuth login** section. The **Tokens** page links to it.
 
- - **Revoke** cuts one user of a client.
+| Button | Effect |
+|---|---|
+| **Revoke** | Cuts one user of a client |
+| **Revoke all** | Cuts every user of every client: each client must be approved again |
+| **Delete** | Removes a client with all its grants; the client must register again |
 
- - **Revoke all** cuts every user of every client: each client must be approved again.
+The page calls the clients applications, agents and editors alike.
 
- - **Delete** removes a client with all its grants, and the client must register again.
+- The **Applications** table lists the clients that registered with the server, approved or not.
+  Below each one, the users who gave it access, one row per approval.
+- The search of the top bar finds an application with all its users, or a user with its
+  accesses only.
+- Click a column header to sort; the browser remembers the choice. By default, the most
+  recently used applications come first (an application never used counts from its
+  registration).
 
-The page calls the clients applications, agents and editors alike. The **Applications** table lists the clients that registered with the server, approved or not, each with the users who gave it access below it, one row per approval. The search of the top bar finds an application with all its users, or a user with its accesses only. Click a column header to sort; the browser remembers the choice. By default, the most recently used applications come first (an application never used counts from its registration).
-
-The section stays available while the login is off: the grants, then suspended, can still be revoked.
-
+The section stays available while the login is off: the grants, then suspended, can still be
+revoked.
 
 ## Registered clients
 

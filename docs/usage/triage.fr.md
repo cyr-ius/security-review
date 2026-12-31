@@ -28,21 +28,14 @@ Pour utiliser l'API REST, voir [Triage par l'API REST](../advanced/reports/triag
 - **Les findings peu graves** (`low` par défaut) s'acceptent par une simple
   validation, sans motif ni date.
 - **Un finding `info` est une observation, pas un risque** : il ne peut pas être accepté.
-  Marquez-le **Lu** (`acknowledged`, sans motif ni date, conservé dans les rapports suivants
-  tant qu'il reste `info`), **Corrigé** ou **Faux positif**, ou relevez d'abord sa sévérité (il
-  s'accepte ensuite comme tout risque ; une observation lue relevée en risque redevient
-  ouverte). Seul un finding `info` peut être marqué **Lu** ; d'ici là, un finding `info` ouvert s'affiche
-  **Non lu**, et les listes de findings ne l'affichent pas par défaut : choisissez **Non lu**
-  dans le filtre de statut pour le voir. Les compteurs des projets, la posture, le badge **Findings** et
-  les métriques comptent à part les findings `info` ouverts, comme des observations : ce ne
-  sont pas des findings ouverts.
-- **Une acceptation expirée compte de nouveau comme ouverte** partout : listes, posture,
-  [gate](../review/gate.md), SARIF, tendance. La carte indique que la décision a expiré.
-- La personne qui décide est enregistrée comme **approbateur**, et chaque décision est inscrite
-  au [journal d'audit](audit-metrics.md). Toute décision supprime la proposition en
-  attente.
-- Un trieur peut aussi envoyer un finding vers Jira ou ServiceNow quand son projet a une
-  destination ([connecteurs](connectors/index.md#envoi-dun-finding)).
+    - Marquez-le **Lu** (`acknowledged`, sans motif ni date), **Corrigé** ou **Faux positif**.
+      **Lu** est conservé dans les rapports suivants tant que le finding est `info`.
+    - Pour l'accepter, relevez d'abord sa sévérité. Une observation lue relevée en risque
+      redevient ouverte.
+    - Tant qu'il n'est pas traité, il s'affiche **Non lu**. Les listes le masquent par défaut :
+      choisissez **Non lu** dans le filtre de statut.
+    - Compteurs, posture, badge **Findings** et métriques comptent les `info` ouverts à part,
+      comme des observations.
 
 ![Un finding avec la proposition d'un agent, à appliquer ou à rejeter](../assets/screenshots/triage-proposal.png)
 
@@ -68,12 +61,15 @@ affiche son nombre :
 | **Propositions** | Les findings dont un agent, ou un commentaire `secreview:ignore`, propose un statut, quel que soit leur statut actuel ; un filtre garde un type de proposition (**Corrigé**, **Faux positif**...) |
 | **Risques acceptés** | Les [acceptations de risque](#acceptations-de-risque), de l'expiration la plus proche à la plus lointaine |
 
-Un finding tient sur une ligne, avec ses détails et les actions de triage dessous. Ils sont
-dépliés pour les findings du code et repliés pour les dépendances : cliquez sur la ligne pour les
-replier ou les déplier ; le bouton de l'en-tête de la dernière colonne le fait pour tous.
-Cliquez sur un en-tête de colonne pour trier toute la liste, y compris les findings pas encore
-chargés. Le filtre **Projet** est conservé d'une vue à l'autre. Un lien ouvre une vue avec
-`?view=dependencies`, `?view=proposals` ou `?view=acceptances`.
+Un finding tient sur une ligne, avec ses détails et les actions de triage dessous :
+
+- les findings du code sont dépliés, les dépendances repliées : cliquez sur une ligne pour
+  changer ;
+- le bouton de l'en-tête de la dernière colonne replie ou déplie tout ;
+- cliquez sur un en-tête de colonne pour trier toute la liste, y compris les findings pas encore
+  chargés ;
+- le filtre **Projet** est conservé d'une vue à l'autre ;
+- des liens ouvrent une vue avec `?view=dependencies`, `?view=proposals` ou `?view=acceptances`.
 
 La page s'utilise entièrement au clavier :
 
@@ -81,41 +77,47 @@ La page s'utilise entièrement au clavier :
 |---|---|
 | Haut, Bas | Ligne précédente ou suivante, aussi depuis le champ de recherche pour la première ; Haut, depuis la première ligne, va sur l'onglet ouvert |
 | Entrée | Replier ou déplier la ligne |
-| Espace | Cocher ou décocher la ligne, pour une décision sur [plusieurs findings](#plusieurs-findings-a-la-fois) ; cocher une ligne la replie et la décocher la déplie, à la souris aussi, et la case de l'en-tête fait de même pour toutes les lignes |
-| Droite, Gauche | Sur une ligne, aller à **Relever la criticité** de son finding (déplié si besoin), puis à son statut, et en revenir |
+| Espace | Cocher ou décocher la ligne pour une [décision sur plusieurs findings](#plusieurs-findings-a-la-fois) |
+| Droite, Gauche | Sur une ligne, aller à **Relever la criticité** de son finding, puis à son statut, et en revenir |
+
 | Droite, Gauche | Sur un onglet, ouvrir la vue suivante ou précédente (pas pendant la rédaction d'un texte) |
 | Retour arrière | Revenir au projet |
 
+Cocher une ligne la replie, la décocher la déplie, à la souris aussi. La case de l'en-tête fait
+de même pour toutes les lignes.
+
 ## Plusieurs findings à la fois
 
-Sur la page **Findings**, un trieur coche les findings à traiter (la case de l'en-tête coche tous
-les findings affichés), choisit un **Nouveau statut** puis clique sur
-**Appliquer à N finding(s)**. La barre demande ce que demande une décision unique : un
-**Motif** et une **Date d'expiration** pour accepter un risque quand l'un des findings les
-exige, un **Motif** facultatif pour un faux positif. Elle refuse d'accepter une sélection qui
-contient un finding `info`, et de marquer **Lu** une sélection qui contient un risque. La décision est enregistrée pour tous les
-findings ou pour aucun : si un finding est refusé, rien ne change et le message le désigne.
-Chaque finding a sa propre entrée au journal d'audit.
+Pour décider de plusieurs findings :
+
+1. Cochez-les sur la page **Findings** (la case de l'en-tête coche tous ceux affichés).
+2. Choisissez un **Nouveau statut**.
+3. Remplissez ce qui est demandé : un **Motif** et une **Date d'expiration** pour accepter un
+   risque, un **Motif** facultatif pour un faux positif.
+4. Cliquez sur **Appliquer à N finding(s)**.
+
+L'application refuse d'accepter une sélection contenant un finding `info`, ou de marquer **Lu**
+une sélection contenant un risque. Tous les findings sont enregistrés ou aucun : si l'un est
+refusé, le message le désigne. Chacun a sa propre entrée au journal d'audit.
 
 ## Code et dépendances
 
-L'onglet **Dépendances (SCA)** de la page **Findings** ne liste que les vulnérabilités des
-dépendances. **Code** ne liste que les findings du code ; quand une recherche ou un filtre
-correspond aussi à des findings de l'autre onglet, un lien les ouvre. Dans **Propositions**, le
-filtre de type propose les deux, chacun avec le nombre de findings qui répondent aux autres filtres. **Dépendances (SCA)** liste
-les findings de catégorie `dependency` (l'[analyse des dépendances](../review/analysis/dependencies.md)
-et les revues de dépendances), corrigés en mettant un paquet à jour ; **Code** liste tous les
-autres findings, corrigés dans le code. Le gate suit la même séparation pour les
-[règles d'une politique](../review/gate.md). Un lien ouvre un onglet avec
-`?dimension=code` ou `?dimension=dependencies`.
+- **Code** liste les findings corrigés dans le code.
+- **Dépendances (SCA)** liste les findings de catégorie `dependency` (issus de l'[analyse des
+  dépendances](../review/analysis/dependencies.md) et des revues de dépendances), corrigés en
+  mettant un paquet à jour.
+
+Quand une recherche correspond aussi à l'autre onglet, un lien l'ouvre. Dans **Propositions**, le
+filtre de type propose les deux, chacun avec son nombre. La gate suit la même séparation pour les
+[règles d'une politique](../review/gate.md). Des liens ouvrent un onglet avec `?dimension=code`
+ou `?dimension=dependencies`.
 
 ## Finding signalé de nouveau
 
-Quand un rapport ultérieur signale de nouveau le même problème (même projet, règle, fichier et
-titre, quelle que soit la ligne), il n'ajoute pas un second finding à revoir : la nouvelle
-occurrence **remplace** la précédente. Le système détecte les doublons. Un finding de dépendance
-est reconnu à son avis (ou à sa règle d'hygiène et au nom de son fichier), quel que soit son
-titre : une revue et un scan des dépendances signalent une seule fois un paquet vulnérable.
+Quand un rapport ultérieur signale le même problème (même projet, règle, fichier et titre,
+quelle que soit la ligne), la nouvelle occurrence **remplace** la précédente : pas de doublon à
+revoir.
+[Comment les problèmes sont reconnus](../advanced/reports/triage-api.md#finding-signale-de-nouveau).
 
 - Une **acceptation** ou un **faux positif** encore valide est repris, avec son motif, son
   approbateur et sa date d'expiration, de même que les commentaires et une criticité relevée.
@@ -146,15 +148,18 @@ annuler la hausse. Pour clore un finding jugé moins grave, acceptez le risque.
 
 ## Acceptations de risque
 
-La vue **Risques acceptés** de la page **Findings** liste les risques acceptés, y compris expirés,
-de l'expiration la plus proche à la plus lointaine : c'est là qu'on les renouvelle, avant ou après
-leur fin. Une acceptation qui expire dans les 14 jours affiche **Expire bientôt**. L'onglet
-compte les acceptations qui ont une date d'expiration, dans la couleur de la plus proche : gris
-au-delà de 14 jours, jaune dans les 14 jours, rouge une fois expirée. Un sablier, dans la barre
-latérale, compte celles expirées ou bientôt expirées, dans les mêmes couleurs. La liste s'ouvre sur les
-acceptations qui ont une date d'expiration ; **Tout afficher**, au-dessus du tableau, ou le filtre
-**Date d'expiration** montre les autres. Les filtres de projet, de date d'expiration, d'état et de
-sévérité et la recherche portent sur toutes les acceptations.
+La vue **Risques acceptés** de **Findings** les liste, expirés compris, de l'expiration la plus
+proche à la plus lointaine. Renouvelez-les ici, avant ou après leur fin.
+
+- Une acceptation qui expire dans les 14 jours affiche **Expire bientôt**.
+- L'onglet compte celles qui ont une date d'expiration, dans la couleur de la plus proche : gris
+  au-delà de 14 jours, jaune en deçà, rouge une fois expirée. Un sablier de la barre latérale
+  compte les expirées ou bientôt expirées.
+- La liste s'ouvre sur les acceptations datées : **Tout afficher** ou le filtre **Date
+  d'expiration** montre les autres.
+- Les filtres de projet, date d'expiration, état et sévérité et la recherche portent sur toutes.
+
+Sur une acceptation :
 
 - **Commentaires** : l'historique de l'acceptation, du plus ancien au plus récent. Le motif est
   le premier commentaire. Un commentaire **ne peut être ni modifié ni supprimé**, et reste

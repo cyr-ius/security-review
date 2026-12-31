@@ -1,7 +1,9 @@
-# Host configuration
+# Connecting the host
 
 Each developer declares the shared MCP server in their host (VS Code, IntelliJ, Claude Code…). The server must
-already be running: see [Deploying the server](deploy.md).
+already be running: see [Server setup](deploy.md).
+
+In local mode, you do not need this page: follow [Local mode (stdio)](stdio.md).
 
 ## HTTP transport
 
@@ -209,7 +211,8 @@ the host.
 
 - **Server certificate signed by an internal CA** (`unable to verify the first certificate`):
   see [Certificate authority](../advanced/tls.md#certificate-authority).
-- **Local mode (stdio)**, without a server (the host starts the process itself): see
-  [Local mode (stdio)](stdio.md).
 
-**Next step:** run your first review with the [prompts and tools](../reference/prompts-tools.md).
+## Next step
+
+Add an [AGENTS.md file](agents-md.md) to your repository, to reinforce the instructions given to
+the agent. Then run your first review with the [prompts and tools](../reference/prompts-tools.md).

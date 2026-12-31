@@ -16,19 +16,27 @@ at first start, for these domains:
 
 | Domain | Examples of points |
 |---|---|
-| `*` | Points that apply to every language: information disclosure through output, logs, errors or API responses; secrets kept out of logs (tokens, passwords, URLs with credentials) and masked before storage and in returned excerpts; checks that fail closed; tenant isolation; audit trail of sensitive actions; exceptional conditions (rollback, release of resources, unhandled or swallowed errors, unexpected values) |
+| `*` | Information disclosure, secrets in logs, checks that fail closed, tenant isolation, audit trail, error handling |
 | `python`, `java`, `go`, `csharp`, `rust`, `php`, `ruby`, `kotlin` | Language and framework pitfalls |
 | `terraform` | Network exposure, IAM, storage encryption, secrets in variables and state, audit logging, modules and providers, provisioners, recovery, plan and apply in the pipeline |
 | `angular`, `node` | Front end, and TypeScript and JavaScript back end |
 | `django`, `flask`, `fastapi`, `spring`, `react`, `nextjs`, `vue`, `express`, `nestjs`, `aspnet`, `laravel`, `symfony`, `rails` | What the framework adds to its language: see [Frameworks](#frameworks) |
 | `api` | Validation of OAuth/OIDC tokens, webhooks, sensitive business flows, HTTP desync, CRLF injection, file upload, WebSocket and server-sent events, GraphQL, gRPC, message queues |
 | `auth` | Password reset, e-mail change, MFA and its bypasses, account enumeration, session revocation, SSO account linking, privilege escalation, service accounts |
-| `llm` | Direct and indirect prompt injection, unchecked model output, excessive rights of tools and agents, MCP servers, RAG isolation, data sent to the provider, cost limits, model provenance |
+| `llm` | Prompt injection, unchecked model output, excessive agent rights, MCP servers, RAG isolation, data sent out, costs, model provenance |
 | `privacy` | Personal data: minimization, retention and deletion, export and erasure requests, consent and trackers, sharing with third parties, logs and URLs, sensitive data, test data |
-| `internet-exposed` | Application reached from the Internet: direct access to the origin, brute force, costly requests, administration and documentation routes, TLS at the edge, browser protections, forgotten entry points, detection of the attacks |
-| `config` | Kubernetes hardening, RBAC, proxy headers, WAF, encrypted connections to back-end services (LDAPS...), instructions for AI assistants |
+| `internet-exposed` | Direct origin access, brute force, costly requests, admin and documentation routes, edge TLS, browser protections, forgotten entry points, attack detection |
+| `config` | Kubernetes hardening, RBAC, proxy headers, WAF, encrypted connections to back-end services (LDAPS...), instructions for AI agents |
 | `cicd` | Secrets and script injection in pipelines, runner isolation, security gates |
 | `dependencies` | Known vulnerable versions, lockfile integrity, dependency confusion, install-time code |
+
+The `*` domain also checks:
+
+- no disclosure through output, logs, errors or API responses;
+- tokens, passwords and URLs with credentials kept out of logs, masked before storage and in
+  returned excerpts;
+- exceptional conditions: rollback, release of resources, unhandled or swallowed errors,
+  unexpected values.
 
 `get_review_checklist` and the **Checklists** page of the web interface show them in full.
 
@@ -63,34 +71,49 @@ framework itself, those that a review of the language alone misses.
 
 ## Checklists in review prompts
 
-| Prompt | Embedded checklists |
+The prompts already include the checklists you need most.
+
+| Prompt | Included checklists |
 |---|---|
-| `security-review` | The checklists of `language` (`python`, `java`, `go`, `csharp`, `rust`, `php`, `ruby`, `kotlin` with `java`, `terraform` with `config`, `angular` and `node` for `typescript` and `javascript`, `config` for `docker`, `yaml` and `config`, plus `cicd` for `gitlab-ci`, `jenkins` and the files that look like a pipeline), then `api`, plus `dependencies` when the code names a dependency file |
-| `codebase-review` | The checklists of `languages`, then `api`, `config` and `cicd` |
+| `security-review` | Those of `language`, then `api` |
+| `codebase-review` | Those of `languages`, then `api`, `config` and `cicd` |
 | `dependency-review` | `dependencies` |
 
-The [framework checklists](#frameworks) are added when the caller names the framework
-(`language` or `languages`: `python, django`), and in `security-review` when the code given imports
-it. Otherwise the prompt names those of the server, and `get_review_checklist` on a language names
-the ones of its frameworks: the agent fetches those the code uses.
+`*` and `company` are added to every prompt.
 
-A dependency file is a manifest, lockfile or SBOM supported by `scan_dependencies`
-(`pyproject.toml`, `uv.lock`, `package-lock.json`, `pom.xml`...), named in the code or diff, for
-example in a `+++ b/web/package-lock.json` header.
+**Some languages bring more than their own checklist** (`security-review`):
 
-The `*` and `company` checklists are added to every prompt. The other domains, internal ones included, are
-named at the end of the checklists: the agent fetches with `get_review_checklist` those that
-apply to the code it reviews. For `auth`, `internet-exposed`, `llm` and `privacy`, which no language selects, the prompt says when to
-fetch them: `auth` when the code handles sign-in, accounts, sessions, roles or service accounts, `internet-exposed` when the
-[identity card](../usage/projects.md#identity-card) of the project says so, `llm` when it calls
-a language model or handles agents, RAG or MCP, `privacy` when it handles personal data. Without a prompt, the agent calls `list_checklists` then
-`get_review_checklist` itself (see [How a review works](index.md#how-the-system-picks-the-checklists)).
-Hosts that read skills over MCP also find each checklist as an
-[Agent Skill](../reference/prompts-tools.md#agent-skills) (`skill://secreview/<domain>-checklist/SKILL.md`).
+| `language` | Checklists |
+|---|---|
+| `kotlin` | `kotlin` and `java` |
+| `terraform` | `terraform` and `config` |
+| `typescript`, `javascript` | `angular` and `node` |
+| `docker`, `yaml`, `config` | `config` |
+| `gitlab-ci`, `jenkins`, files that look like a pipeline | also `cicd` |
 
-The agent then declares the outcome of each item it walked through in `save_security_report`;
-an item of a domain it used but did not report is stored as `not_covered`
-([review coverage](../reference/prompts-tools.md#review-coverage)).
+`dependencies` is added when the code or diff names a manifest, lockfile or SBOM
+(`pyproject.toml`, `uv.lock`, `package-lock.json`, `pom.xml`..., for example in a
+`+++ b/web/package-lock.json` header).
+
+**Frameworks.** Name it (`python, django`) to include its checklist. `security-review` also adds
+it when your code imports it. Otherwise the agent fetches it.
+
+**Other domains** are listed at the end; the agent fetches those that apply:
+
+| Domain | Fetched when the code... |
+|---|---|
+| `auth` | handles sign-in, accounts, sessions, roles or service accounts |
+| `internet-exposed` | belongs to a project whose [identity card](../usage/projects.md#identity-card) says so |
+| `llm` | calls a language model or handles agents, RAG or MCP |
+| `privacy` | handles personal data |
+
+Without a prompt, the agent calls `list_checklists` then `get_review_checklist`
+([how checklists are chosen](index.md#how-the-system-picks-the-checklists)). Hosts that read skills
+over MCP also find each one as an [Agent Skill](../reference/prompts-tools.md#agent-skills)
+(`skill://secreview/<domain>-checklist/SKILL.md`).
+
+In the report, the agent gives the outcome of each item. A skipped item is stored as
+`not_covered` ([review coverage](../reference/prompts-tools.md#review-coverage)).
 
 ## Creating a checklist item
 
@@ -99,17 +122,22 @@ An item has these fields:
 | Field | Content |
 |---|---|
 | `domain` | Domain of the item (`*`, `company`, `python`, or a new domain) |
-| `id` | Unique identifier, in capitals with at least one dash, for example `ACME-CL-01` (50 characters at most). The agents cite it in their reports: never reuse it for another point. It must be unique across all domains, and a new item cannot use the prefix of a default family (`PY`, `GEN`, `API`...: [reserved](rules.md#rules-command)) |
+| `id` | Unique across domains, capitals and a dash, e.g. `ACME-CL-01` (50 characters at most) |
 | `title` | Short name of the point (300 characters at most) |
 | `what_to_look_for` | What the agent must check (5000 characters at most) |
 | `cwe` | Optional, for example `CWE-639` |
 
+Never reuse an `id` for another point: agents cite it in their reports. A new item cannot use
+the prefix of a default family (`PY`, `GEN`, `API`...: [reserved](rules.md#rules-command)).
+
 ### From the web interface
 
 The **Checklists** page (`rules.read` permission) lists every item, with search, sort and
-filters by domain and origin. Users with `rules.manage` create, edit or delete the custom items. A default
-item can be edited, but not deleted; an edited default item is no longer updated by new
-versions of the server. Every change is applied at once and included in the review prompts.
+filters by domain and origin.
+
+- With `rules.manage`, you create, edit and delete custom items.
+- A default item can be edited, not deleted. Once edited, new versions no longer update it.
+- Changes apply at once, in the review prompts too.
 
 ### With a TOML pack
 
@@ -137,14 +165,7 @@ of the **Checklists** page, which also exports the custom or edited items
 
 ### With the REST API
 
-| Method | Route | Role |
-|---|---|---|
-| `GET` | `/api/v1/checklists` | Lists the stored items (origin, edited or not) and the loading errors |
-| `POST` | `/api/v1/checklists` | Creates an item: body `{"domain", "id", "title", "what_to_look_for", "cwe"}` |
-| `PUT` | `/api/v1/checklists/{domain}/{id}` | Edits an item |
-| `DELETE` | `/api/v1/checklists/{domain}/{id}` | Deletes a custom item |
-
-`GET` needs the `rules.read` permission, the other routes `rules.manage`.
+See [checklists through the REST API](../advanced/rules.md#checklists-through-the-rest-api).
 
 !!! warning "Trusted content"
     The text of the items is read by the agents during every review: like the rules, it is

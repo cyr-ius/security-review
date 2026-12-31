@@ -11,12 +11,14 @@ npm start                     # serveur de dev sur http://localhost:4200/ui/
 npm run format                # Prettier
 ```
 
-`npm start` redirige `/api` vers `http://127.0.0.1:8080` (`web/proxy.conf.json`) : lancez le
-serveur Controller en parallèle avec `security-review-controller serve --port 8080`, ou utilisez la
-configuration VS Code **Controller (debug: FastAPI + Angular)**, qui démarre les deux sous le débogueur : chaque enregistrement d'un
-fichier de `web/src/` recharge la page (styles et templates sans rechargement complet), et les
-points d'arrêt posés dans les fichiers `.ts` sont pris en compte. Dans le devcontainer, Chrome
-est ouvert sur le poste local et le port 4200 est redirigé automatiquement.
+`npm start` redirige `/api` vers `http://127.0.0.1:8080` (`web/proxy.conf.json`). Lancez le serveur
+Controller en parallèle avec `security-review-controller serve --port 8080`.
+
+Ou utilisez la configuration VS Code **Controller (debug: FastAPI + Angular)**, qui démarre les deux
+sous le débogueur. Chaque enregistrement d'un fichier de `web/src/` recharge la page (styles et
+templates sans rechargement complet), et les points d'arrêt posés dans les fichiers `.ts` sont pris
+en compte. Dans le devcontainer, Chrome est ouvert sur le poste local et le port 4200 est redirigé
+automatiquement.
 
 ## Organisation de `web/src/app/`
 
@@ -51,27 +53,6 @@ est ouvert sur le poste local et le port 4200 est redirigé automatiquement.
   coquille de l'application est `layout/`.
 - **Templates** : liaisons de l'hôte dans `host: {}` (pas de `@HostListener`) ; un message qui
   explique pourquoi un champ est invalide lui est relié par `aria-describedby`.
-- **Tableaux** : `app-table-controls` porte les filtres, sur une ligne au-dessus du tableau, alignés
-  à droite : le contenu qu'il encadre (compteur), une loupe, puis les filtres. Il n'a pas de
-  champ de recherche : la loupe mène à celui de la barre du haut, auquel il relie son `search` tant qu'il est affiché
-  (`PageSearchService`), une page n'en ajoute donc jamais ; quand une page affiche plusieurs listes,
-  la loupe choisit celle où chercher : donnez à chacune un `searchPlaceholder` qui la nomme. Un élément marqué `control`, filtre géré par la page
-  elle-même, précède les filtres, et un élément marqué `heading`, comme le titre de la liste, se place à gauche de la ligne. Chaque filtre est à choix multiples
-  (`TableControlMultiFilter`, rien de coché : pas de filtre), avec un bouton tout / rien
-  sélectionner dans son menu, et un champ de recherche au-delà de 5 options ; `knownValues` et `matchesFilter` gardent ses
-  valeurs et testent une ligne. Pas d'en-tête de carte pour le compteur, ni d'autre ligne de
-  recherche ou de
-  filtres ; le tri se choisit sur les
-  en-têtes de colonne (`<th [appSortHeader]="sort" sortKey="name">`), avec un `TableSort` nommé
-  d'après le tableau (`shared/utils/table-sort.ts`) que le navigateur mémorise sous
-  `secreview.sort.<nom>`. Le tableau principal d'une page défile en lui-même, avec
-  `table-scroll` à côté de `table-responsive` (il prend la hauteur restante de la fenêtre), ou
-  `table-scroll-capped` sous un formulaire (au plus la hauteur de la fenêtre) ; les deux sont dans
-  `styles.css`. Pour parcourir ses lignes avec les flèches haut et bas, mettez `appRowNavigation`
-  (`shared/directives/row-navigation.directive.ts`) sur la `<table>` et `data-row-link` sur le
-  lien ou le bouton qui ouvre chaque ligne (la barre d'espace coche sa case, s'il y en a une) ; un
-  seul tableau de ce type par page. Une touche qui agit sur toute la page se teste avec `isPageKey`
-  (`shared/utils/page-keys.ts`).
 - **Actualisation** : une page qui suit une activité extérieure (revues, findings, événements
   d'audit) appelle `reloadOnReturn` (`shared/utils/reload-on-return.ts`) pour relire ses données
   quand l'onglet du navigateur redevient visible, avec une condition qui l'évite quand la
@@ -84,6 +65,46 @@ est ouvert sur le poste local et le port 4200 est redirigé automatiquement.
   choisit les jetons de l'identité cobalt (`[data-app-brand='cobalt']`, polices embarquées depuis
   `@fontsource-variable`) ou garde les jetons classiques. Un nouveau jeton reçoit une valeur dans
   les deux.
+
+### Tableaux
+
+`app-table-controls` porte les filtres, sur une ligne au-dessus du tableau, alignés à droite : le
+contenu qu'il encadre (compteur), une loupe, puis les filtres.
+
+**Recherche**
+
+- Il n'a pas de champ de recherche : la loupe mène à celui de la barre du haut.
+- Il relie son `search` à ce champ tant qu'il est affiché (`PageSearchService`), une page n'en
+  ajoute donc jamais.
+- Quand une page affiche plusieurs listes, la loupe choisit celle où chercher : donnez à chacune un
+  `searchPlaceholder` qui la nomme.
+
+**Filtres**
+
+- Un élément marqué `control`, filtre géré par la page elle-même, précède les filtres. Un élément
+  marqué `heading`, comme le titre de la liste, se place à gauche de la ligne.
+- Chaque filtre est à choix multiples (`TableControlMultiFilter`, rien de coché : pas de filtre),
+  avec un bouton tout / rien sélectionner dans son menu, et un champ de recherche au-delà de
+  5 options.
+- `knownValues` et `matchesFilter` gardent ses valeurs et testent une ligne.
+- Pas d'en-tête de carte pour le compteur, ni d'autre ligne de recherche ou de filtres.
+
+**Tri et défilement**
+
+- Le tri se choisit sur les en-têtes de colonne (`<th [appSortHeader]="sort" sortKey="name">`), avec
+  un `TableSort` nommé d'après le tableau (`shared/utils/table-sort.ts`) que le navigateur mémorise
+  sous `secreview.sort.<nom>`.
+- Le tableau principal d'une page défile en lui-même, avec `table-scroll` à côté de
+  `table-responsive` (il prend la hauteur restante de la fenêtre), ou `table-scroll-capped` sous un
+  formulaire (au plus la hauteur de la fenêtre). Les deux sont dans `styles.css`.
+
+**Clavier**
+
+- Pour parcourir ses lignes avec les flèches haut et bas, mettez `appRowNavigation`
+  (`shared/directives/row-navigation.directive.ts`) sur la `<table>` et `data-row-link` sur le lien
+  ou le bouton qui ouvre chaque ligne (la barre d'espace coche sa case, s'il y en a une). Un seul
+  tableau de ce type par page.
+- Une touche qui agit sur toute la page se teste avec `isPageKey` (`shared/utils/page-keys.ts`).
 
 ## Types de l'API REST
 

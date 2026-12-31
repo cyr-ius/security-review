@@ -1,15 +1,18 @@
 # Agent Skill for agents without MCP
 
-Some coding agents cannot connect to an MCP server but read **Agent Skills**: a folder with a
-`SKILL.md` file (instructions with a YAML header) and its references. AWS Transform custom is
-one of them; GitHub Copilot, Claude Code, Codex and Kiro also read skills. For these agents, the
-Controller server exports the security review as an Agent Skill: the review method, the
-checklists, the list of the scan rules and the development standards, as they are in the
-database (the changes of the administrators included).
+Some coding agents cannot connect to an MCP server but read **Agent Skills**: AWS Transform custom,
+GitHub Copilot, Claude Code, Codex or Kiro. For them, the Controller server exports the security
+review as an Agent Skill, a folder with a `SKILL.md` file and its references.
 
-The skill does not replace the [MCP server](../getting-started/host.md): it is a copy, to
-regenerate when the rules change, and the agent cannot triage (see [Limits](#limits)). It
-records its review with `security-review-ci report`, like `save_security_report`.
+The skill holds, as they are in the database (changes of the administrators included):
+
+- the review method;
+- the checklists and the list of the scan rules;
+- the development standards.
+
+It does not replace the [MCP server](../getting-started/host.md): it is a copy, to regenerate when the
+rules change, and the agent cannot triage (see [Limits](#limits)). It records its review with
+`security-review-ci report`, like `save_security_report`.
 
 ## Export the skill
 
@@ -43,11 +46,14 @@ curl -H "Authorization: Bearer $ADMIN_TOKEN" -o security-review-skill.zip \
 
 | File | Content |
 |---|---|
-| `SKILL.md` | Name, description, setup, review method, rules of the review, report language and severity to fix (when the administrators set them), **What to Report** section (format of the report) and how to record the review (format of `security-report.json`) |
+| `SKILL.md` | Setup, review method and rules, report format and how to record the review |
 | `scripts/secreview-ci.sh` | Runs [`security-review-ci`](architecture/ci.md), downloaded from the Controller server with `uvx`, at the version of the server |
 | `references/checklists/<domain>.md` | One file per checklist (`all-languages.md` for `*`) |
 | `references/rules.md` | Identifier, severity, CWE, languages and title of each active rule (without its pattern: the Controller server runs the scan) |
 | `references/standards/` | `index.md` and one file per enabled development standard, when there are some |
+
+`SKILL.md` also gives its name and description, the report language and severity to fix (when the
+administrators set them), a **What to Report** section and the format of `security-report.json`.
 
 ## Use the skill
 
@@ -76,12 +82,17 @@ scripts/secreview-ci.sh report security-report.json --project shop-api \
   --branch feat/login --commit 3f2a9c1
 ```
 
-The Controller server stores it like a review of the MCP server: the user of the personal `ci`
-token is the author, the checklist results are checked against the active checklists (the
-command prints the items without a result and the unknown identifiers), the secrets are masked
-and the gate, the posture and the trends count it. `--fail-on SEV` exits with `1` when the
-review holds a finding of that severity or above. The route, `POST /api/v1/ci/reports`, needs
-a `ci` or `admin` token that may write reports on the project (`reports.write`).
+The Controller server stores it like a review of the MCP server:
+
+- the user of the personal `ci` token is the author;
+- the checklist results are checked against the active checklists (the command prints the items
+  without a result and the unknown identifiers);
+- the secrets are masked;
+- the gate, the posture and the trends count it.
+
+`--fail-on SEV` exits with `1` when the review holds a finding of that severity or above. The route,
+`POST /api/v1/ci/reports`, needs a `ci` or `admin` token that may write reports on the project
+(`reports.write`).
 
 ## Limits
 

@@ -85,7 +85,7 @@ plugins:
             Checks, reviews and releases: Vérifications, revues et publication
             Command line: Ligne de commande
             Commit hooks: Hooks de commit
-            Connecting the host: Connexion de l'hôte
+            "Step 2: Connecting the host": "Étape 2 : Connexion de l'hôte"
             Connectors in detail: Connecteurs en détail
             Connectors: Connecteurs
             Contributing: Contribuer
@@ -97,12 +97,12 @@ plugins:
             Database: Base de données
             Detection benchmark: Mesure de la détection
             Dependency analysis: Analyse des dépendances
-            Deploying the server: Mise en service du serveur
+            "Step 1: Server setup": "Étape 1 : Mise en service"
             Deployment: Déploiement
             Development standards: Normes de développement
             Getting started: Démarrage
             Home: Accueil
-            Four services, four roles: Quatre services, quatre rôles
+            How it works: Comment ça marche
             How a review works: Fonctionnement d'une revue
             Kubernetes: Kubernetes
             Reverse proxy: Reverse proxy
@@ -119,7 +119,7 @@ plugins:
             Projects: Projets
             Prometheus metrics: Métriques Prometheus
             Prompts and tools: Prompts et outils
-            Read guard for AI assistants: Garde de lecture des assistants IA
+            Read guard for AI agents: Garde de lecture des agents IA
             References: Références
             Reports and monitoring: Rapports et suivi
             Roles and permissions: Rôles et permissions
@@ -140,6 +140,13 @@ plugins:
             Web interface: Interface web
             Whole codebase analysis: Analyse du code complet
             Writing a connector: Écrire un connecteur
+            Gate in detail: Gate en détail
+            MCP tools in detail: Outils MCP en détail
+            OpenGrep in detail: OpenGrep en détail
+            Projects in detail: Projets en détail
+            Rules and checklists in detail: Règles et checklists en détail
+            Scans in detail: Scans en détail
+            Security guarantees in detail: Garanties de sécurité en détail
 
 hooks:
   - scripts/mkdocs_hooks.py
@@ -173,11 +180,12 @@ validation:
 
 nav:
   - Home: index.md
-  - Four services, four roles: services.md
+  - How it works: services.md
   - Getting started:
-      - Shared mode (HTTP): getting-started/deploy.md
+      - Shared mode (HTTP):
+          - "Step 1: Server setup": getting-started/deploy.md
+          - "Step 2: Connecting the host": getting-started/host.md
       - Local mode (stdio): getting-started/stdio.md
-      - Connecting the host: getting-started/host.md
       - The AGENTS.md file: getting-started/agents-md.md
       - Editors (VS Code, IntelliJ): getting-started/ide.md
   - Security review:
@@ -191,7 +199,7 @@ nav:
           - Whole codebase analysis: review/analysis/scan-codebase.md
           - OpenGrep engine: review/analysis/opengrep.md
           - Dependency analysis: review/analysis/dependencies.md
-          - Read guard for AI assistants: review/analysis/read-guard.md
+          - Read guard for AI agents: review/analysis/read-guard.md
   - Application:
       - Overview: usage/index.md
       - Projects: usage/projects.md
@@ -233,12 +241,19 @@ nav:
           - Kubernetes: advanced/deployment/kubernetes.md
           - Manual installation (without containers): advanced/deployment/manual-install.md
           - "Installation: other cases": advanced/deployment/installation.md
+      - Gate in detail: advanced/gate.md
+      - MCP tools in detail: advanced/mcp-tools.md
       - OAuth login of MCP clients: advanced/mcp-oauth.md
       - OIDC login in detail: advanced/oidc.md
+      - OpenGrep in detail: advanced/opengrep.md
+      - Projects in detail: advanced/projects.md
       - Reports and monitoring:
           - SARIF export: advanced/reports/sarif.md
           - Triage through the REST API: advanced/reports/triage-api.md
       - Reverse proxy: advanced/reverse-proxy.md
+      - Rules and checklists in detail: advanced/rules.md
+      - Scans in detail: advanced/scans.md
+      - Security guarantees in detail: advanced/security.md
       - TLS and certificates: advanced/tls.md
   - References:
       - Command line: reference/cli.md

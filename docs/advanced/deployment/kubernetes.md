@@ -9,7 +9,7 @@ Two manifests deploy everything in the `secreview` namespace:
 ## Deployment
 
 The block that deploys everything, with the PostgreSQL of `postgres.yaml`, is in
-[Deploying the server](../../getting-started/deploy.md#with-kubernetes).
+[Server setup](../../getting-started/deploy.md#with-kubernetes).
 
 With an existing PostgreSQL: a managed database (Amazon RDS, Azure Database for PostgreSQL, Google Cloud SQL...) or an
 operator (CloudNativePG...) holding an empty `secreview` database owned by a `secreview`
@@ -161,22 +161,28 @@ kubectl -n secreview exec deploy/secreview-controller -c controller -- \
 
 ## OSV update
 
-For the [daily update of the OSV advisories](../../review/analysis/dependencies.md#automatic-update-by-the-controller-server),
-turn it on on the **OSV database** page or uncomment `SECREVIEW_OSV_AUTO_UPDATE` (and if needed `SECREVIEW_OSV_ECOSYSTEMS`, `HTTPS_PROXY`
-and `NO_PROXY`, in the `secreview-controller` Secret if the proxy holds credentials) on the
-`controller` container, and allow its egress to `osv-vulnerabilities.storage.googleapis.com` (`SECREVIEW_OSV_URL`),
-your mirror or the proxy if an
-egress NetworkPolicy applies. The MCP server needs no egress. The Swagger documentation of the
-REST API (`/api/docs`) stays disabled unless you uncomment `SECREVIEW_SWAGGER_ENABLED`.
+To enable the
+[daily update of the OSV advisories](../../review/analysis/dependencies.md#automatic-update-by-the-controller-server):
+
+1. turn it on on the **OSV database** page, or uncomment `SECREVIEW_OSV_AUTO_UPDATE` (and if
+   needed `SECREVIEW_OSV_ECOSYSTEMS`, `HTTPS_PROXY` and `NO_PROXY`) on the `controller`
+   container. A proxy with credentials goes in the `secreview-controller` Secret;
+2. if an egress NetworkPolicy applies, allow the egress to
+   `osv-vulnerabilities.storage.googleapis.com` (`SECREVIEW_OSV_URL`), your mirror or the proxy.
+
+The MCP server needs no egress. The Swagger documentation of the REST API (`/api/docs`) stays
+disabled unless you uncomment `SECREVIEW_SWAGGER_ENABLED`.
 
 ## Scan engines
 
 [`examples/kubernetes/scan-engine.yaml`](https://github.com/sec-review/security-review/blob/{{ release_tag }}/examples/kubernetes/scan-engine.yaml)
-deploys two [scan engines](../architecture/scan-engine.md), without Service: each pod enrolls
-with its IP address, and a NetworkPolicy lets only the Controller server reach them. The
-Controller server of `security-review.yaml` reads their Secret when it exists. The engines get
-the OpenGrep rules from its database (the default rules are installed at its start); it enables
-OpenGrep too, for the scans it runs when no engine answers:
+deploys two [scan engines](../architecture/scan-engine.md):
+
+- they have no Service: each pod enrolls with its IP address;
+- a NetworkPolicy lets only the Controller server reach them;
+- the Controller server of `security-review.yaml` reads their Secret when it exists;
+- they get the OpenGrep rules from its database (the default rules are installed at its start);
+- the Controller server enables OpenGrep too, for the scans it runs when no engine answers.
 
 ```bash
 kubectl -n secreview create secret generic secreview-scan-engine \
@@ -203,6 +209,9 @@ at once.
 !!! warning "Several replicas of the MCP server"
     MCP sessions (streamable HTTP transport) are kept in memory by the pod that opened them.
     Before raising `replicas`, configure the Ingress to send every request of a session to the
-    same pod (affinity on the `Mcp-Session-Id` header, or failing that cookie or address
-    affinity). The Controller server can have several replicas: their migrations wait for each other
-    (PostgreSQL advisory lock), and `SECREVIEW_SECRET_KEY` lets them share the web sessions.
+    same pod.
+
+Use an affinity on the `Mcp-Session-Id` header, or failing that a cookie or address affinity.
+
+The Controller server can have several replicas: their migrations wait for each other
+(PostgreSQL advisory lock), and `SECREVIEW_SECRET_KEY` lets them share the web sessions.

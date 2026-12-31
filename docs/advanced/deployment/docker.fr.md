@@ -1,5 +1,9 @@
 # Docker
 
+Cette page détaille l'image publiée : ses tags, le processus qu'elle lance, les fichiers Docker
+Compose et l'usage direct avec `docker run`. Pour une première installation, voir
+[Mise en service](../../getting-started/deploy.md).
+
 ## Images publiées
 
 Chaque version est publiée pour `linux/amd64` et `linux/arm64` sur GitHub Container Registry et
@@ -67,7 +71,7 @@ Un seul fichier,
 [`examples/docker/docker-compose.yml`](https://github.com/sec-review/security-review/blob/{{ release_tag }}/examples/docker/docker-compose.yml),
 démarre tout avec l'image publiée : PostgreSQL, la migration du schéma, le serveur Controller et le
 serveur MCP. Les commandes qui le téléchargent et le démarrent sont dans
-[Mise en service du serveur](../../getting-started/deploy.md#avec-docker-compose).
+[Mise en service](../../getting-started/deploy.md#avec-docker).
 
 La commande `printf` écrit le fichier `.env`, lisible par vous seul : le mot de passe de
 PostgreSQL et le secret des sessions web, tirés au hasard. `docker compose up -d --wait` rend la
@@ -105,32 +109,12 @@ Bon à savoir :
   commitez jamais. Le mot de passe est inséré tel quel dans l'URL de connexion : gardez des
   caractères hexadécimaux, comme ci-dessus.
 - **Ouvrir à l'équipe.** Les ports sont publiés sur toutes les interfaces du serveur, en HTTP
-  simple : activez le [TLS intégré](../tls.md) ou placez un [reverse proxy](../reverse-proxy.md) devant avant que
-  l'équipe se connecte. Pour garder un port sur le serveur seulement (derrière un reverse proxy
-  sur la même machine, par exemple), préfixez-le par `127.0.0.1` (`"127.0.0.1:8000:8000"`).
-  Seuls les `ports` décident de l'exposition : dans son conteneur, chaque
-  processus écoute sur toutes les interfaces (`SECREVIEW_HOST=0.0.0.0`, fixée par l'image, à ne
-  pas changer). Pour le TLS intégré,
-  décommentez dans `controller` et `mcp` les variables TLS (`SECREVIEW_TLS_CERTFILE`,
-  `SECREVIEW_TLS_KEYFILE`) et le `volumes` qui monte en lecture seule les fichiers du certificat
-  depuis `./tls` (voir
-  [Autorité de certification](../tls.md#autorite-de-certification)). Le serveur Controller n'expose aucune
-  route d'écriture sans jeton : il peut rester interne, sauf si la
-  [connexion OAuth des clients MCP](../mcp-oauth.md) est active : les hôtes MCP atteignent alors
-  ses routes OAuth (décommentez `SECREVIEW_MCP_OAUTH_ENABLED` et `SECREVIEW_MCP_URL` dans
-  `controller` ; derrière un seul hôte de reverse proxy, routez `/mcp` et
-  `/.well-known/oauth-protected-resource` vers `mcp`, tout le reste vers `controller`).
-  Ajoutez à `.env` l'URL publique racine du serveur Controller (`SECREVIEW_PUBLIC_URL=https://…`) :
-  le serveur Controller la recopie en base au démarrage, pour que le serveur MCP donne le lien de
-  l'interface web (`/ui`) à un agent sans jeton et que les connecteurs relient leurs tickets aux rapports. Sans elle, renseignez
-  la page **Général**.
-- **Avis de vulnérabilités.** La base OSV est **vide** au premier démarrage : l'analyse de
-  dépendances répond qu'aucune base n'est chargée. Pour que le serveur Controller la télécharge au
-  démarrage puis toutes les 24 h, activez **Télécharger automatiquement les avis OSV** sur la page
-  **Base OSV**, ou décommentez `SECREVIEW_OSV_AUTO_UPDATE` (et `SECREVIEW_OSV_ECOSYSTEMS`) dans
-  le service `controller`, puis lancez `docker compose up -d`.
-  Suivez l'import avec `docker compose logs -f controller`. Sans accès Internet, importez une
-  archive avec `advisories import` (voir [Dépendances](../../review/analysis/dependencies.md#import-manuel)).
+  simple. Protégez-les avant que l'équipe se connecte (voir
+  [Ouvrir à l'équipe](#ouvrir-a-lequipe)).
+
+- **Avis de vulnérabilités.** La base OSV est **vide** au premier démarrage (voir
+  [Avis de vulnérabilités](#avis-de-vulnerabilites)).
+
 - **Durcissement.** Les conteneurs de Security Review tournent en système de fichiers en
   lecture seule, sans capacité Linux.
 - **Données.** Le volume `secreview-pg` contient les rapports, les comptes et les jetons :
@@ -144,19 +128,65 @@ Les commandes d'administration s'exécutent dans le conteneur du serveur Control
 docker compose exec controller security-review-controller token list
 ```
 
+### Ouvrir à l'équipe
+
+1. Activez le [TLS intégré](../tls.md), ou placez un [reverse proxy](../reverse-proxy.md)
+   devant. Pour le TLS intégré, décommentez dans `controller` et `mcp` :
+    - les variables TLS (`SECREVIEW_TLS_CERTFILE`, `SECREVIEW_TLS_KEYFILE`) ;
+    - le `volumes` qui monte en lecture seule les fichiers du certificat depuis `./tls` (voir
+      [Autorité de certification](../tls.md#autorite-de-certification)).
+2. Ajoutez à `.env` l'URL publique racine du serveur Controller
+   (`SECREVIEW_PUBLIC_URL=https://…`), ou renseignez la page **Général**. Le serveur MCP donne
+   alors le lien de l'interface web (`/ui`) à un agent sans jeton, et les connecteurs relient
+   leurs tickets aux rapports.
+3. Pour garder un port sur le serveur seulement (derrière un reverse proxy sur la même machine,
+   par exemple), préfixez-le par `127.0.0.1` (`"127.0.0.1:8000:8000"`).
+
+Seuls les `ports` décident de l'exposition : dans son conteneur, chaque processus écoute sur
+toutes les interfaces (`SECREVIEW_HOST=0.0.0.0`, fixée par l'image, à ne pas changer).
+
+Le serveur Controller n'expose aucune route d'écriture sans jeton : il peut rester interne,
+sauf si la [connexion OAuth des clients MCP](../mcp-oauth.md) est active. Les hôtes MCP
+atteignent alors ses routes OAuth :
+
+- décommentez `SECREVIEW_MCP_OAUTH_ENABLED` et `SECREVIEW_MCP_URL` dans `controller` ;
+- derrière un seul hôte de reverse proxy, routez `/mcp` et
+  `/.well-known/oauth-protected-resource` vers `mcp`, tout le reste vers `controller`.
+
+### Avis de vulnérabilités
+
+Tant que la base OSV est vide, l'analyse de dépendances répond qu'aucune base n'est chargée.
+Pour que le serveur Controller la télécharge au démarrage puis toutes les 24 h :
+
+1. activez **Télécharger automatiquement les avis OSV** sur la page **Base OSV**, ou
+   décommentez `SECREVIEW_OSV_AUTO_UPDATE` (et `SECREVIEW_OSV_ECOSYSTEMS`) dans le service
+   `controller`, puis lancez `docker compose up -d` ;
+2. suivez l'import avec `docker compose logs -f controller`.
+
+Sans accès Internet, importez une archive avec `advisories import` (voir
+[Dépendances](../../review/analysis/dependencies.md#import-manuel)).
+
 ## Moteurs de scan
 
 Le fichier
 [`examples/docker/docker-compose.scan-engines.yml`](https://github.com/sec-review/security-review/blob/{{ release_tag }}/examples/docker/docker-compose.scan-engines.yml)
-est le déploiement complet, à lui seul : PostgreSQL, le serveur Controller, le serveur MCP et deux
-[moteurs de scan](../architecture/scan-engine.md). Les moteurs exécutent les règles et OpenGrep de
-tous les scans de code à la place du serveur Controller : ceux de `security-review-ci scan-codebase`
-et, comme `scan_code` est [délégué au serveur Controller](../../review/analysis/opengrep.md#scans-de-fragments-scan_code)
-par le réseau interne, ceux des agents. Ils utilisent les règles OpenGrep de sa base (les règles
-par défaut y sont installées à son démarrage). OpenGrep est activé sur les moteurs et sur le
-serveur Controller, qui scanne à leur place quand aucun ne répond. Téléchargez-le dans un dossier
-vide, créez `.env` avec ses trois secrets, puis téléchargez l'image (tous les services ont la même
-version) et démarrez :
+est le déploiement complet, à lui seul : PostgreSQL, le serveur Controller, le serveur MCP et
+deux [moteurs de scan](../architecture/scan-engine.md).
+
+Les moteurs exécutent les règles et OpenGrep de tous les scans de code à la place du serveur
+Controller :
+
+- les scans de `security-review-ci scan-codebase` ;
+- ceux des agents, puisque `scan_code` est
+  [délégué au serveur Controller](../../review/analysis/opengrep.md#scans-de-fragments-scan_code)
+  par le réseau interne.
+
+Ils utilisent les règles OpenGrep de sa base (les règles par défaut y sont installées à son
+démarrage). OpenGrep est activé sur les moteurs et sur le serveur Controller, qui scanne à leur
+place quand aucun ne répond.
+
+Téléchargez le fichier dans un dossier vide, créez `.env` avec ses trois secrets, téléchargez
+l'image (tous les services ont la même version) et démarrez :
 
 ```bash
 curl -fsSLO https://raw.githubusercontent.com/sec-review/security-review/{{ release_tag }}/examples/docker/docker-compose.scan-engines.yml
