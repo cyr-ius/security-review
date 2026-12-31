@@ -147,6 +147,7 @@ export interface ArtifactApplication {
   application: string;
   latest: string;
   delivered_at: string;
+  path: string;
 }
 
 /**
@@ -179,6 +180,46 @@ export interface ArtifactLinkPublic {
   imported_path: string | null;
   imported_at: string | null;
   imported_by: string | null;
+  production_rule: string | null;
+}
+
+/**
+ * Body of PUT /projects/{project}/artifacts/{id}: how the version in production is
+ * recognized (``latest``, a property ``key=value``, or ``null``: a person chooses it).
+ */
+export interface ArtifactLinkUpdate {
+  production_rule: string | null;
+}
+
+/** Body of POST /artifacts/repository-names: the last version of each application. */
+export interface ArtifactNamesRequest {
+  versions: Array<string>;
+}
+
+/** Name of the Git repository that built a version (``null``: not in its build-info). */
+export interface ArtifactRepositoryName {
+  path: string;
+  repository: string | null;
+}
+
+/** An application a member asks to link to its project. */
+export interface ArtifactRequestPublic {
+  id: number;
+  project: string;
+  application: string;
+  created_at: string;
+  created_by: string | null;
+}
+
+/**
+ * Last version of an application and the one its rule designates; ``outdated``: another
+ * version than the one imported is in production (or, without a rule, was delivered since).
+ */
+export interface ArtifactStatus {
+  id: number;
+  latest: ArtifactVersion | null;
+  production: ArtifactVersion | null;
+  outdated: boolean;
 }
 
 /** A version delivered: ``path`` is the file in Artifactory, to send to the import. */
@@ -186,6 +227,7 @@ export interface ArtifactVersion {
   path: string;
   version: string;
   delivered_at: string;
+  production: boolean;
 }
 
 /** Kinds of audit events (stored as text: a new kind needs no migration). */
@@ -1743,10 +1785,14 @@ export interface ProfileValue {
   reported_value: string | Array<string> | null;
 }
 
-/** Applications of a project; ``importable``: the caller may import a version now. */
+/**
+ * Applications of a project and its pending requests; ``importable``: the caller may import
+ * a version, or request an application, now.
+ */
 export interface ProjectArtifacts {
   importable: boolean;
   applications: Array<ArtifactLinkPublic>;
+  requests: Array<ArtifactRequestPublic>;
 }
 
 /** Whether the autojoin of a project is blocked (PUT /projects/{project}/autojoin). */
@@ -2815,6 +2861,21 @@ export interface UnblockedSeverity {
  * or an older report): left out, added to the reports of the branch, or kept alone.
  */
 export type UnbranchedReports = "exclude" | "include" | "only";
+
+/** An application linked to no project, and the name suggested for its project. */
+export interface UnlinkedApplication {
+  application: string;
+  latest: string;
+  delivered_at: string;
+  path: string;
+  suggested_project: string;
+}
+
+/** Applications linked to no project; ``truncated``: more exist than returned. */
+export interface UnlinkedApplications {
+  applications: Array<UnlinkedApplication>;
+  truncated: boolean;
+}
 
 /** A file with leads of the code scan of a review that the agent did not declare it read. */
 export interface UnreviewedLead {

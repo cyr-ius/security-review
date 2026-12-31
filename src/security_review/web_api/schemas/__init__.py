@@ -35,8 +35,14 @@ from .artifacts import (  # noqa: F401
     ArtifactImportRequest,
     ArtifactLinkCreate,
     ArtifactLinkPublic,
+    ArtifactLinkUpdate,
+    ArtifactNamesRequest,
+    ArtifactRepositoryName,
+    ArtifactRequestPublic,
+    ArtifactStatus,
     ArtifactVersion,
     ProjectArtifacts,
+    UnlinkedApplications,
 )
 from .audit import (  # noqa: F401
     AuditEvent,

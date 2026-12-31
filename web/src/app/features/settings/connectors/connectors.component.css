@@ -65,7 +65,7 @@
 }
 
 .connector-dialog {
-  inline-size: min(48rem, calc(100vw - 2rem));
+  inline-size: min(60rem, calc(100vw - 2rem));
   max-block-size: calc(100dvh - 2rem);
   padding: 0;
   border: 0;

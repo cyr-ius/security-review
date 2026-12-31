@@ -1,0 +1,40 @@
+@let label = 'artifacts.ruleOf' | t: { application: link().application };
+<select
+  class="form-select form-select-sm"
+  [attr.aria-label]="label"
+  [disabled]="busy()"
+  (change)="choose($event)"
+>
+  @for (item of kinds; track item) {
+    <option [value]="item" [selected]="kind() === item">
+      @switch (item) {
+        @case ('manual') {
+          {{ 'artifacts.ruleManual' | t }}
+        }
+        @case ('latest') {
+          {{ 'artifacts.ruleLatest' | t }}
+        }
+        @case ('property') {
+          {{ 'artifacts.ruleProperty' | t }}
+        }
+      }
+    </option>
+  }
+</select>
+@if (kind() === 'property') {
+  <input
+    class="form-control form-control-sm font-monospace mt-1"
+    type="text"
+    placeholder="env=prod"
+    maxlength="129"
+    autocomplete="off"
+    spellcheck="false"
+    [attr.aria-label]="label"
+    [value]="property()"
+    [disabled]="busy()"
+    (change)="typed($event)"
+  />
+}
+@if (error(); as text) {
+  <div class="small text-danger text-break" role="alert">{{ text | t }}</div>
+}

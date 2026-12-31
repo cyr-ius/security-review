@@ -12,6 +12,47 @@ class ArtifactApplication(BaseModel):
     application: str
     latest: str
     delivered_at: str
+    path: str
+
+
+class UnlinkedApplication(ArtifactApplication):
+    """An application linked to no project, and the name suggested for its project."""
+
+    suggested_project: str
+
+
+class UnlinkedApplications(BaseModel):
+    """Applications linked to no project; ``truncated``: more exist than returned."""
+
+    applications: list[UnlinkedApplication]
+    truncated: bool
+
+
+class ArtifactNamesRequest(BaseModel):
+    """Body of POST /artifacts/repository-names: the last version of each application."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    versions: list[Annotated[str, StringConstraints(max_length=1000)]] = Field(
+        min_length=1, max_length=20
+    )
+
+
+class ArtifactRepositoryName(BaseModel):
+    """Name of the Git repository that built a version (``null``: not in its build-info)."""
+
+    path: str
+    repository: str | None
+
+
+class ArtifactRequestPublic(BaseModel):
+    """An application a member asks to link to its project."""
+
+    id: int
+    project: str
+    application: str
+    created_at: datetime
+    created_by: str | None
 
 
 class ArtifactLinkCreate(BaseModel):
@@ -33,13 +74,25 @@ class ArtifactLinkPublic(BaseModel):
     imported_path: str | None
     imported_at: datetime | None
     imported_by: str | None
+    production_rule: str | None
+
+
+class ArtifactLinkUpdate(BaseModel):
+    """Body of PUT /projects/{project}/artifacts/{id}: how the version in production is
+    recognized (``latest``, a property ``key=value``, or ``null``: a person chooses it)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    production_rule: str | None = Field(max_length=130)
 
 
 class ProjectArtifacts(BaseModel):
-    """Applications of a project; ``importable``: the caller may import a version now."""
+    """Applications of a project and its pending requests; ``importable``: the caller may import
+    a version, or request an application, now."""
 
     importable: bool
     applications: list[ArtifactLinkPublic]
+    requests: list[ArtifactRequestPublic]
 
 
 class ArtifactVersion(BaseModel):
@@ -48,6 +101,17 @@ class ArtifactVersion(BaseModel):
     path: str
     version: str
     delivered_at: str
+    production: bool = False
+
+
+class ArtifactStatus(BaseModel):
+    """Last version of an application and the one its rule designates; ``outdated``: another
+    version than the one imported is in production (or, without a rule, was delivered since)."""
+
+    id: int
+    latest: ArtifactVersion | None
+    production: ArtifactVersion | None
+    outdated: bool
 
 
 class ArtifactImportRequest(BaseModel):

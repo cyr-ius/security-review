@@ -19,6 +19,7 @@ from ...storage import projects as project_store
 from ...storage.database import session_scope
 from ...storage.models import (
     ArtifactLink,
+    ArtifactRequest,
     ConnectorTarget,
     Finding,
     FindingComment,
@@ -240,6 +241,7 @@ def delete_project(project: str, actor: str | None = None) -> dict[str, Any]:
         # than by connectors: the MCP server imports this module, never the connectors
         session.exec(delete(ConnectorTarget).where(ConnectorTarget.project == cleaned))
         session.exec(delete(ArtifactLink).where(ArtifactLink.project == cleaned))
+        session.exec(delete(ArtifactRequest).where(ArtifactRequest.project == cleaned))
         session.exec(delete(OpenGrepRuleProposal).where(OpenGrepRuleProposal.project == cleaned))
         session.delete(row)
         audit.record(
@@ -345,7 +347,13 @@ def rename_project(project: str, new_name: str, actor: str | None = None) -> dic
                 .values(project=renamed)
             ).rowcount
             findings = _rename_findings(session, cleaned, renamed)
-            for model in (ArtifactLink, ConnectorTarget, OpenGrepRuleProposal, ScanTicket):
+            for model in (
+                ArtifactLink,
+                ArtifactRequest,
+                ConnectorTarget,
+                OpenGrepRuleProposal,
+                ScanTicket,
+            ):
                 session.exec(
                     update(model).where(col(model.project) == cleaned).values(project=renamed)  # type: ignore[attr-defined]
                 )

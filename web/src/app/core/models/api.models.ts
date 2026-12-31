@@ -572,6 +572,17 @@ export type ArtifactVersion = Api.ArtifactVersion;
 /** The report saved by an import. */
 export type ArtifactImported = Api.ArtifactImported;
 
+/** An application linked to no project, with a suggested project name. */
+export type UnlinkedApplication = Api.UnlinkedApplication;
+export type UnlinkedApplications = Api.UnlinkedApplications;
+export type ArtifactRepositoryName = Api.ArtifactRepositoryName;
+
+/** An application a member asks to link to its project. */
+export type ArtifactRequest = Api.ArtifactRequestPublic;
+
+/** Last version and version in production of an application of a project. */
+export type ArtifactStatus = Api.ArtifactStatus;
+
 /** A field declared by a connector: English texts, translated by language when it can. */
 export type ConnectorFieldInfo = Api.ConnectorFieldInfo;
 

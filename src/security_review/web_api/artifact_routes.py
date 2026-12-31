@@ -28,9 +28,15 @@ from .schemas import (
     ArtifactImportRequest,
     ArtifactLinkCreate,
     ArtifactLinkPublic,
+    ArtifactLinkUpdate,
+    ArtifactNamesRequest,
+    ArtifactRepositoryName,
+    ArtifactRequestPublic,
+    ArtifactStatus,
     ArtifactVersion,
     Identity,
     ProjectArtifacts,
+    UnlinkedApplications,
 )
 
 logger = logging.getLogger("security_review.web")
@@ -90,6 +96,45 @@ async def artifact_links(identity: SettingsManager) -> list[ArtifactLinkPublic]:
     return [ArtifactLinkPublic.model_validate(item) for item in found]
 
 
+@router.get("/artifacts/unlinked")
+async def unlinked_applications(identity: SettingsManager) -> UnlinkedApplications:
+    """Applications of the allowed repositories linked to no project (500 at most), each with a
+    suggested project name, to link them all at once."""
+    return UnlinkedApplications.model_validate(await _call(imports.unlinked, await _settings()))
+
+
+@router.post("/artifacts/repository-names")
+async def repository_names(
+    body: ArtifactNamesRequest, identity: SettingsManager
+) -> list[ArtifactRepositoryName]:
+    """Name of the Git repository that built each version, read from its build-info."""
+    found = await _call(imports.suggest_names, await _settings(), body.versions)
+    return [ArtifactRepositoryName.model_validate(item) for item in found]
+
+
+@router.get("/artifacts/requests")
+async def artifact_requests(identity: SettingsManager) -> list[ArtifactRequestPublic]:
+    """Applications the members ask to link to their projects."""
+    found = await run_in_threadpool(imports.list_requests)
+    return [ArtifactRequestPublic.model_validate(item) for item in found]
+
+
+@router.post("/artifacts/requests/{request_id}/approve")
+async def approve_request(request_id: int, identity: SettingsManager) -> ArtifactLinkPublic:
+    """Link the application of a request to its project; 422 when it has no version."""
+    link = await _call(imports.approve_request, await _settings(), request_id, actor_of(identity))
+    logger.info("Artifact request %s approved by %s", request_id, identity.client)
+    return ArtifactLinkPublic.model_validate(link)
+
+
+@router.delete("/artifacts/requests/{request_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def reject_request(request_id: int, identity: SettingsManager) -> Response:
+    """Reject a request."""
+    await _call(imports.reject_request, request_id, actor_of(identity))
+    logger.info("Artifact request %s rejected by %s", request_id, identity.client)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
 @router.post("/projects/{project}/artifacts", status_code=status.HTTP_201_CREATED)
 async def link_application(
     project: ProjectPath, body: ArtifactLinkCreate, identity: SettingsManager
@@ -100,6 +145,31 @@ async def link_application(
     )
     logger.info("Application linked to %s by %s", project, identity.client)
     return ArtifactLinkPublic.model_validate(link)
+
+
+@router.put("/projects/{project}/artifacts/{link_id}")
+async def update_link(
+    project: ProjectPath, link_id: int, body: ArtifactLinkUpdate, identity: SettingsManager
+) -> ArtifactLinkPublic:
+    """Set how the version in production of an application is recognized."""
+    link = await _call(
+        imports.set_production_rule, project, link_id, body.production_rule, actor_of(identity)
+    )
+    logger.info("Production rule changed for %s by %s", project, identity.client)
+    return ArtifactLinkPublic.model_validate(link)
+
+
+@router.post("/projects/{project}/artifacts/requests", status_code=status.HTTP_201_CREATED)
+async def request_link(
+    project: ProjectPath, body: ArtifactLinkCreate, identity: ReportWriter
+) -> ArtifactRequestPublic:
+    """Ask an administrator to link an application to a project."""
+    _reachable(identity, Permission.REPORTS_WRITE, project)
+    row = await _call(
+        imports.request_link, await _settings(), project, body.application, actor_of(identity)
+    )
+    logger.info("Application requested for %s by %s", project, identity.client)
+    return ArtifactRequestPublic.model_validate(row)
 
 
 @router.delete("/projects/{project}/artifacts/{link_id}", status_code=status.HTTP_204_NO_CONTENT)
@@ -118,11 +188,22 @@ async def project_artifacts(project: ProjectPath, identity: CurrentIdentity) -> 
     import one now."""
     _reachable(identity, Permission.REPORTS_READ, project)
     links = await run_in_threadpool(imports.list_links, project)
+    pending = await run_in_threadpool(imports.list_requests, project)
     available = await run_in_threadpool(imports.available, await _settings())
     return ProjectArtifacts(
         importable=available and has_permission(identity, Permission.REPORTS_WRITE, project),
         applications=[ArtifactLinkPublic.model_validate(link) for link in links],
+        requests=[ArtifactRequestPublic.model_validate(row) for row in pending],
     )
+
+
+@router.get("/projects/{project}/artifacts/status")
+async def artifact_status(project: ProjectPath, identity: CurrentIdentity) -> list[ArtifactStatus]:
+    """Whether another version than the one imported is in production, or was delivered since
+    (read from Artifactory at most every 5 minutes)."""
+    _reachable(identity, Permission.REPORTS_READ, project)
+    found = await _call(imports.status, await _settings(), project)
+    return [ArtifactStatus.model_validate(item) for item in found]
 
 
 @router.get("/projects/{project}/artifacts/{link_id}/versions")

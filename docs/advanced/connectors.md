@@ -106,8 +106,15 @@ Import from [Artifactory](../usage/connectors/artifactory.md):
 | `GET /api/v1/artifacts/applications?search=` | `settings.manage` | Applications of the listed repositories whose path contains the text (50 at most) |
 | `GET /api/v1/artifacts/links` | `settings.manage` | Applications linked to every project |
 | `POST /api/v1/projects/{project}/artifacts` | `settings.manage` | Links an application: `{"application": "docker-prod-local/acme/orders"}`; `404` when the project does not exist (`POST /api/v1/projects` creates it) |
+| `PUT /api/v1/projects/{project}/artifacts/{id}` | `settings.manage` | How the version in production is recognized: `{"production_rule": "env=prod"}`, `"latest"`, or `null` (by hand) |
+| `GET /api/v1/artifacts/unlinked` | `settings.manage` | Applications linked to no project, with a suggested project name (500 at most, `truncated` when there are more) |
+| `POST /api/v1/artifacts/repository-names` | `settings.manage` | `{"versions": [...]}` (20 at most): name of the Git repository of each one, from its build-info |
+| `GET /api/v1/artifacts/requests` | `settings.manage` | Applications requested by the members |
+| `POST /api/v1/artifacts/requests/{id}/approve`, `DELETE /api/v1/artifacts/requests/{id}` | `settings.manage` | Approves (`422` when the application has no version) or rejects a request |
+| `POST /api/v1/projects/{project}/artifacts/requests` | `reports.write` on the project | Requests an application: `{"application": "docker-prod-local/acme/orders"}`, 10 pending requests at most |
 | `DELETE /api/v1/projects/{project}/artifacts/{id}` | `settings.manage` | Unlinks an application (the reports are kept) |
 | `GET /api/v1/projects/{project}/artifacts` | `reports.read` on the project | Its applications, their last import, and whether the caller may import now (`importable`) |
+| `GET /api/v1/projects/{project}/artifacts/status` | `reports.read` on the project | Last version and version in production of each application, and whether another one was imported (`outdated`) |
 | `GET /api/v1/projects/{project}/artifacts/{id}/versions` | `reports.write` on the project | Versions delivered, the most recent first (100 at most) |
 | `POST /api/v1/projects/{project}/artifacts/import` | `reports.write` on the project | `{"versions": ["docker-prod-local/acme/orders/1.4.2/manifest.json"]}`, one version of each application: `201` with `report_id`, `components` and `vulnerabilities`; `409` when the connector is off or another import runs; `422` when a version has no dependency to import; `502` when Artifactory or Xray fails |
 
@@ -183,7 +190,7 @@ server process. An archive is read in memory, nothing is written to the disk.
 - **Test** searches one file in the repositories, then reads the version of Xray.
 - An import calls Xray (`summary/artifact`, then `component/exportDetails`) and, for an image
   without application dependency, the build-info of Artifactory.
-- Changing the links and importing are recorded in the audit log (`project.artifacts_changed`).
+- Requests, their decisions, changing the links and importing are recorded in the audit log (`project.artifacts_changed`).
 
 ## Third-party connectors
 
