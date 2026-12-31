@@ -1,5 +1,17 @@
 # Changelog
 
+## [15.16.0](https://github.com/sec-review/security-review/compare/v15.15.0...v15.16.0) (2026-12-31)
+
+
+### Features
+
+* add rules and checklists for the web frameworks ([35226b7](https://github.com/sec-review/security-review/commit/35226b74b00d6b4f6a77a50f0eda07834d5566da))
+* create the project when linking an application from Artifactory ([9d202df](https://github.com/sec-review/security-review/commit/9d202dfa242f7c616401cc9b94b1b41146d609aa))
+* import delivered applications from Artifactory, and add rules for the web frameworks ([00acab3](https://github.com/sec-review/security-review/commit/00acab366ba2773b66f2ffacd2c8f04a21892816))
+* import the delivered applications from Artifactory in the web interface ([839d4eb](https://github.com/sec-review/security-review/commit/839d4eb2527132cc22be6b2399a926acbed04650))
+* import the dependencies of applications already delivered ([2b038da](https://github.com/sec-review/security-review/commit/2b038daf6173d00c039f5817ca43d59d11bd9cc2))
+* link the applications of Artifactory in bulk and follow their production version ([f45a32d](https://github.com/sec-review/security-review/commit/f45a32d6e5c3c536ad96a784393f68e12600d275))
+
 ## [15.15.0](https://github.com/sec-review/security-review/compare/v15.14.0...v15.15.0) (2026-12-31)
 
 
