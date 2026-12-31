@@ -1,5 +1,21 @@
 # Changelog
 
+## [15.15.0](https://github.com/sec-review/security-review/compare/v15.14.0...v15.15.0) (2026-12-31)
+
+
+### Features
+
+* **ci:** scan the dependencies with scan-codebase --with-deps ([11a83b8](https://github.com/sec-review/security-review/commit/11a83b878973b97ba7a4c0332842b00cb449ab9a))
+* **web:** export the vulnerabilities as CSV and fold their projects ([c16ee41](https://github.com/sec-review/security-review/commit/c16ee41e7e8c716046843b6dfdbda8eb18f33323))
+* **web:** filter the vulnerabilities by project and show their CVSS score ([0487ba1](https://github.com/sec-review/security-review/commit/0487ba11afb4278b2b683e3ffc25cc18d0bb9163))
+* **web:** search the vulnerability database and list the projects affected ([bc51c3e](https://github.com/sec-review/security-review/commit/bc51c3e4a22bb920c89e4022d9b7c27474d0c9db))
+* **web:** show the estimated risk and the vulnerable components of a project ([23684f7](https://github.com/sec-review/security-review/commit/23684f71933c4dc6bbb318c373af6468a7c5e2ed))
+
+
+### Documentation
+
+* give the documentation site the cobalt identity ([0fd3798](https://github.com/sec-review/security-review/commit/0fd379830f0c8795761b4dbb451bb269197be43f))
+
 ## [15.14.0](https://github.com/sec-review/security-review/compare/v15.13.0...v15.14.0) (2026-12-30)
 
 
