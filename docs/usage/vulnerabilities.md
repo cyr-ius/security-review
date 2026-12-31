@@ -75,6 +75,8 @@ security-review-ci scan-deps uv.lock web/package-lock.json --project my-project 
   (`requests>=2`) has no version.
 - The [purge](../advanced/database.md#retention-of-reports-without-findings) keeps these scans,
   even without findings.
+- An application already in production, without a pipeline, can be checked
+  [from its image](../advanced/delivered-images.md).
 
 The publication date (**Published**) and the CVSS score are empty for the advisories imported
 before version 15.15, until the next update of the database.
