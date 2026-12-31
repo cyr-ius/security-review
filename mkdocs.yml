@@ -76,6 +76,7 @@ plugins:
             Advanced: Avancé
             Agent Skill for agents without MCP: Agent Skill pour les agents sans MCP
             Analysis: Analyse
+            Applications already delivered: Applications déjà livrées
             Audit log in detail: Journal d'audit en détail
             Activity: Activité
             Audit log: Journal d'audit
@@ -208,6 +209,7 @@ nav:
           - ServiceNow: usage/connectors/servicenow.md
           - GitHub: usage/connectors/github.md
           - GitLab: usage/connectors/gitlab.md
+          - Artifactory: usage/connectors/artifactory.md
           - Third-party connectors: usage/connectors/third-party.md
   - Advanced:
       - Architecture:
@@ -219,6 +221,7 @@ nav:
       - Access control through the REST API: advanced/access-control-api.md
       - Security policies through the REST API: advanced/policies-api.md
       - Agent Skill for agents without MCP: advanced/agent-skill.md
+      - Applications already delivered: advanced/delivered-images.md
       - Audit log in detail: advanced/audit-log.md
       - Bearer tokens: advanced/bearer-tokens.md
       - Commit hooks: advanced/commit-hooks.md

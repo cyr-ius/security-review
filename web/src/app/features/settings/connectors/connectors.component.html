@@ -44,8 +44,7 @@
               [class.logo-servicenow]="connector.builtin && connector.kind === 'servicenow'"
               [class.logo-github]="connector.builtin && connector.kind === 'github'"
               [class.logo-gitlab]="connector.builtin && connector.kind === 'gitlab'"
-              [class.logo-github]="connector.builtin && connector.kind === 'github'"
-              [class.logo-gitlab]="connector.builtin && connector.kind === 'gitlab'"
+              [class.logo-artifactory]="connector.builtin && connector.kind === 'artifactory'"
               aria-hidden="true"
             >
               <i class="bi" [class]="look.icon"></i>
@@ -67,7 +66,7 @@
                 </span>
                 <span>
                   <i class="bi bi-folder2" aria-hidden="true"></i>
-                  {{ 'connectors.projects' | t: { count: targetsOf(connector).length } }}
+                  {{ 'connectors.projects' | t: { count: projectCount(connector) } }}
                 </span>
               </div>
             </div>
@@ -148,6 +147,7 @@
           [class.logo-servicenow]="connector.builtin && connector.kind === 'servicenow'"
           [class.logo-github]="connector.builtin && connector.kind === 'github'"
           [class.logo-gitlab]="connector.builtin && connector.kind === 'gitlab'"
+          [class.logo-artifactory]="connector.builtin && connector.kind === 'artifactory'"
           aria-hidden="true"
         >
           <i class="bi" [class]="look(connector).icon"></i>
@@ -218,7 +218,7 @@
               <i class="bi bi-folder2" aria-hidden="true"></i>
               {{ 'connectors.tab.projects' | t }}
               <span class="badge rounded-pill text-bg-secondary">{{
-                targetsOf(connector).length
+                projectCount(connector)
               }}</span>
             </button>
           </li>
@@ -230,12 +230,21 @@
           </div>
         } @else {
           <div role="tabpanel" id="panel-projects" aria-labelledby="tab-projects">
-            <app-connector-targets
-              [connector]="connector"
-              [targets]="targetsOf(connector)"
-              [projectNames]="projectNames()"
-              (changed)="targets.reload()"
-            />
+            @if (connector.purpose === 'import') {
+              <app-artifact-links
+                [links]="links.value() ?? []"
+                [projectNames]="projectNames()"
+                [enabled]="connector.enabled && !locked()"
+                (changed)="links.reload(); projects.reload()"
+              />
+            } @else {
+              <app-connector-targets
+                [connector]="connector"
+                [targets]="targetsOf(connector)"
+                [projectNames]="projectNames()"
+                (changed)="targets.reload()"
+              />
+            }
           </div>
         }
       </div>

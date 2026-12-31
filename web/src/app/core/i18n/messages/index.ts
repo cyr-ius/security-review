@@ -1,5 +1,6 @@
 import { LANGUAGES, Language } from '../catalog';
 import { about } from './about';
+import { artifacts } from './artifacts';
 import { acceptances } from './acceptances';
 import { account } from './account';
 import { audit } from './audit';
@@ -53,6 +54,7 @@ const CATALOGS = [
   frameworks,
   frameworkReport,
   connectors,
+  artifacts,
   oauth,
   opengrepRules,
   scanEngines,

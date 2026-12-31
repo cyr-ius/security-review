@@ -1,0 +1,122 @@
+@if (applications().length) {
+  <div class="card mb-4">
+    <div class="card-header d-flex align-items-center gap-2">
+      <span class="fw-semibold me-auto">
+        <i class="bi bi-box-seam me-2" aria-hidden="true"></i>{{ 'artifacts.title' | t }}
+        <app-help-link topic="artifacts" />
+      </span>
+      @if (importable() && !choosing()) {
+        <button type="button" class="btn btn-sm btn-outline-secondary" (click)="choosing.set(true)">
+          <i class="bi bi-cloud-download" aria-hidden="true"></i>
+          {{ 'artifacts.chooseVersions' | t }}
+        </button>
+      }
+    </div>
+    <div class="card-body">
+      @if (error(); as text) {
+        <div class="alert alert-danger py-2 text-break" role="alert">{{ text | t }}</div>
+      }
+      @if (result(); as saved) {
+        <div class="alert alert-success py-2" role="status">
+          {{
+            'artifacts.imported'
+              | t
+                : {
+                    id: saved.report_id,
+                    components: saved.components,
+                    vulnerabilities: saved.vulnerabilities,
+                  }
+          }}
+          <a class="alert-link" [routerLink]="['/reports', saved.report_id]">{{
+            'artifacts.openReport' | t
+          }}</a>
+        </div>
+      }
+
+      @if (!choosing()) {
+        <ul class="list-unstyled mb-0">
+          @for (link of applications(); track link.id) {
+            <li class="d-flex flex-wrap column-gap-3">
+              <span class="font-monospace text-break">{{ link.application }}</span>
+              <span class="text-body-secondary">
+                @if (link.imported_at) {
+                  {{
+                    'artifacts.by'
+                      | t
+                        : {
+                            version: importedVersion(link),
+                            date: (link.imported_at | date: 'dd/MM/yyyy') ?? '',
+                            user: link.imported_by ?? '',
+                          }
+                  }}
+                } @else {
+                  {{ 'artifacts.never' | t }}
+                }
+              </span>
+            </li>
+          }
+        </ul>
+      } @else if (versionsError(); as text) {
+        <div class="alert alert-danger py-2 text-break" role="alert">{{ text | t }}</div>
+        <button type="button" class="btn btn-sm btn-outline-secondary" (click)="versions.reload()">
+          {{ 'unavailable.retry' | t }}
+        </button>
+      } @else if (versions.isLoading()) {
+        <span class="spinner-border spinner-border-sm text-secondary" aria-hidden="true"></span>
+        <span class="visually-hidden">{{ 'common.loading' | t }}</span>
+      } @else {
+        <p class="small text-body-secondary">{{ 'artifacts.help' | t }}</p>
+        <form (submit)="import($event)" novalidate>
+          @for (item of versions.value() ?? []; track item.link.id) {
+            @let id = 'artifact-version-' + item.link.id;
+            <div class="mb-3">
+              <label class="form-label small mb-1 text-break" [for]="id">{{
+                'artifacts.versionOf' | t: { application: item.link.application }
+              }}</label>
+              @if (item.versions.length) {
+                <select
+                  class="form-select form-select-sm"
+                  [id]="id"
+                  [disabled]="busy()"
+                  (change)="choose(item.link, $event)"
+                >
+                  <option value="">-</option>
+                  @for (version of item.versions; track version.path) {
+                    <option
+                      [value]="version.path"
+                      [selected]="chosen()[item.link.id] === version.path"
+                    >
+                      {{ version.version }} ({{ version.delivered_at | date: 'dd/MM/yyyy' }}) ·
+                      {{ version.path.split('/').at(-1) }}
+                    </option>
+                  }
+                </select>
+              } @else {
+                <p class="text-body-secondary mb-0" [id]="id">{{ 'artifacts.versionsNone' | t }}</p>
+              }
+            </div>
+          }
+          <div class="d-flex flex-wrap gap-2">
+            <button type="submit" class="btn btn-sm btn-primary" [disabled]="busy() || !complete()">
+              @if (busy()) {
+                <span class="spinner-border spinner-border-sm" aria-hidden="true"></span>
+                {{ 'artifacts.importing' | t }}
+              } @else {
+                <i class="bi bi-cloud-download" aria-hidden="true"></i>
+                {{ 'artifacts.import' | t }}
+              }
+            </button>
+            <button
+              type="button"
+              class="btn btn-sm btn-outline-secondary"
+              [disabled]="busy()"
+              (click)="choosing.set(false)"
+            >
+              {{ 'common.cancel' | t }}
+            </button>
+          </div>
+        </form>
+      }
+    </div>
+  </div>
+}

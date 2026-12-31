@@ -440,6 +440,11 @@ the trend is loading or cannot be loaded -->
   (reviewChange)="codebaseReview.show($event)"
 />
 
+<app-project-artifacts
+  [project]="project()"
+  (imported)="gateCard.reload(); blocking.reload(); trend.reload()"
+/>
+
 <app-project-policy
   [project]="project()"
   [review]="codebaseReview.loaded()"

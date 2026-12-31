@@ -99,6 +99,18 @@ curl -X POST -H "Authorization: Bearer $TOKEN" \
 The exports of a finding are also in its `exports` list, in the reports and lists of findings
 (REST API and MCP tools).
 
+Import from [Artifactory](../usage/connectors/artifactory.md):
+
+| Route | Permission | Role |
+|---|---|---|
+| `GET /api/v1/artifacts/applications?search=` | `settings.manage` | Applications of the listed repositories whose path contains the text (50 at most) |
+| `GET /api/v1/artifacts/links` | `settings.manage` | Applications linked to every project |
+| `POST /api/v1/projects/{project}/artifacts` | `settings.manage` | Links an application: `{"application": "docker-prod-local/acme/orders"}`; `404` when the project does not exist (`POST /api/v1/projects` creates it) |
+| `DELETE /api/v1/projects/{project}/artifacts/{id}` | `settings.manage` | Unlinks an application (the reports are kept) |
+| `GET /api/v1/projects/{project}/artifacts` | `reports.read` on the project | Its applications, their last import, and whether the caller may import now (`importable`) |
+| `GET /api/v1/projects/{project}/artifacts/{id}/versions` | `reports.write` on the project | Versions delivered, the most recent first (100 at most) |
+| `POST /api/v1/projects/{project}/artifacts/import` | `reports.write` on the project | `{"versions": ["docker-prod-local/acme/orders/1.4.2/manifest.json"]}`, one version of each application: `201` with `report_id`, `components` and `vulnerabilities`; `409` when the connector is off or another import runs; `422` when a version has no dependency to import; `502` when Artifactory or Xray fails |
+
 ## Jira
 
 | Variable | Default | Role |
@@ -154,6 +166,24 @@ The link of an issue must be on the configured address.
 For GitHub and GitLab, the texts of the report are put in code spans and code blocks whose fence
 is longer than any in the text: written by an agent, they never mention anyone, load an image,
 add a link nor, in GitLab, run a quick action. The link to the report is the only active link.
+
+## Artifactory
+
+| Variable | Default | Role |
+|---|---|---|
+| `SECREVIEW_ARTIFACTORY_URL` | — | Address of the JFrog platform, `https://` only, without `/artifactory` nor `/xray` |
+| `SECREVIEW_ARTIFACTORY_TOKEN` | — | Access token with the *Read* permission on the repositories and the builds, sent as a bearer token |
+| `SECREVIEW_ARTIFACTORY_REPOSITORIES` | — | Repositories it may read, separated by commas |
+
+This connector only reads: no finding is ever sent to it, and it has no destination. Its connection,
+its switch and its guarantees are those of the other connectors, except its bounds: answers of 20 MiB
+at most, an unzipped SBOM of 50 MiB at most, timeout 60 seconds, one import at a time per Controller
+server process. An archive is read in memory, nothing is written to the disk.
+
+- **Test** searches one file in the repositories, then reads the version of Xray.
+- An import calls Xray (`summary/artifact`, then `component/exportDetails`) and, for an image
+  without application dependency, the build-info of Artifactory.
+- Changing the links and importing are recorded in the audit log (`project.artifacts_changed`).
 
 ## Third-party connectors
 

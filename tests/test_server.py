@@ -121,6 +121,14 @@ async def test_security_review_prompt_embeds_code_and_checklist():
             {"PY-01"},
         ),
         ("security-review", {"language": "docker", "code": "FROM x"}, {"CFG-01"}, {"CI-01"}),
+        # Frameworks: those the code imports or the caller names, the others are only named
+        (
+            "security-review",
+            {"language": "python", "code": "+from django.db import models"},
+            {"PY-01", "DJ-01", "`flask`"},
+            {"FL-01", "FA-01"},
+        ),
+        ("codebase-review", {"languages": "ts, next.js"}, {"TS-01", "NX-01"}, {"VU-01"}),
         # Merged prompts: security-review asks the endpoint questions
         ("security-review", {"language": "python"}, {"how object ownership"}, {"## Deprecated"}),
     ],
@@ -428,6 +436,8 @@ async def test_checklist_of_a_scan_language_gives_the_checklists_of_its_domains(
     assert "### Checklist: angular" in text_of(result)
     assert "### Checklist: node" in text_of(result)
     assert text_of(alias) == text_of(result)
+    # The agent that asks for a language learns which framework checklists complete it
+    assert "`nextjs`" in text_of(result) and "`django`" not in text_of(result)
 
 
 def test_fenced_cannot_be_closed_by_the_content():

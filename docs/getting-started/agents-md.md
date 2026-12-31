@@ -45,6 +45,7 @@ language: the agent picks the standards and the checklists from the files it cha
    `scan_codebase` for a change. Check each lead in the code.
 2. Call `list_checklists`, then `get_review_checklist` for:
    - the language of each changed file and `*`;
+   - each framework the code uses (`django`, `spring`, `nextjs`...);
    - `api` if routes or endpoints change;
    - `auth` if sign-in, accounts, sessions or roles change;
    - `llm` if code that calls a language model, an agent or an MCP server changes;

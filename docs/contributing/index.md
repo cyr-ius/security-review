@@ -173,7 +173,8 @@ src/security_review/
 ├── clients/       # clients of the Controller server
 │   └── ci_wheel.py        # wheel of security-review-ci built and served by the Controller server (/api/ci-client/)
 ├── connectors/    # findings sent to external systems: api (connector API), registry,
-│                  # connections, transport (HTTP client), core (sending), jira, servicenow
+│                  # connections, transport (HTTP client), core (sending), jira, servicenow;
+│                  # artifactory, imports (dependencies of the delivered applications)
 └── web_api/       # Controller server: REST API /api/v1 and files of the application (/ui)
     ├── __init__.py    # create_app, static files of /ui, assembly of the routers
     ├── schemas/       # request and response models of every route, one module per domain

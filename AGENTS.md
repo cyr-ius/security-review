@@ -161,6 +161,7 @@ l'utiliser.
 | Carte d'identité d'un projet (exposition, URL, type..., signalée par l'agent dans `save_security_report`, confirmée par une personne : deux colonnes de `Project`) ; recommandations WAF (familles de l'OWASP Core Rule Set selon les findings ouverts, outil `get_waf_recommendations`) ; risque brut et résiduel de la page **Référentiels de sécurité** et du rapport PDF | `reports/project_profile.py` ; `reports/waf.py` ; `reports/risk.py` |
 | Export et tendances | `reports/sarif.py`, `reports/trends.py` |
 | Connecteurs : envoi des findings vers des systèmes externes (tickets, registre de vulnérabilités...), manuel et automatique par le contrôleur : API publique des connecteurs (contrat des connecteurs tiers, versionné), registre (intégrés + plugins autorisés par `SECREVIEW_CONNECTORS_PLUGINS`), connexions, client HTTP imposé, Jira et ServiceNow | paquet `connectors/` (`api.py`, `registry.py`, `connections.py`, `transport.py`, `core.py`, `jira.py`, `servicenow.py`), `web_api/connector_routes.py`, exemple `examples/connector/` |
+| Import des dépendances des applications déjà livrées dans Artifactory (SBOM de Xray, build-info pour npm) : source à part des connecteurs d'envoi (`registry.sources`, connexion partagée), applications associées aux projets par un administrateur (table `ArtifactLink`), import par un membre avec `reports.write` | `connectors/artifactory.py`, `connectors/imports.py`, `web_api/artifact_routes.py` |
 | HTTP des deux processus, auth (jetons et rôles), TLS, `/healthz` | `http_server.py` ; stockage des jetons en base : `auth/token_store.py` ; comptes web locaux et OIDC, seuls à ouvrir l'interface (mot de passe, création OIDC à la volée, sessions, admin initial) : `auth/web_users.py` ; protocole OIDC du contrôleur : `auth/oidc.py` ; connexion OAuth des clients MCP (serveur d'autorisation du contrôleur, routes du SDK MCP, page de consentement : `web_api/oauth_routes.py`) : `auth/oauth_server.py`, jetons vérifiés par `auth/token_store.py` ; permissions, rôles des utilisateurs (droits site uniquement) et projets avec leurs droits par projet, correspondances OIDC du claim, membres d'un projet, demandes de projet (`request_project`) : paquet `auth/access_control/` (`core`, `roles`, `users`, `members`, `projects`, `oidc_mappings` ; `__init__` réexporte tout, les tests patchent une limite dans le sous-module qui la lit) ; projets connus (table `Project`, créée aussi par le serveur MCP) : `storage/projects.py` |
 | Contrôleur : API REST `/api/v1` et fichiers de `/ui` | paquet `web_api/` (`__init__.py` : `create_app` ; `schemas/` : modèles de requête et de réponse ; `deps.py` : identité et permissions ; un `*_routes.py` par domaine) ; application Angular dans `web/` |
 | Normes de développement par technologie (prompt `development-standards`, page « Normes ») | `standards.py` |
@@ -281,7 +282,10 @@ C'est un outil de sécurité : un écart ici est un bug bloquant.
   (HTTPS, URL configurée uniquement, par le proxy, sans suivre de redirection, réponse bornée,
   secrets jamais journalisés ni renvoyés, secret lié à l'hôte de son URL) ; un connecteur tiers
   n'est chargé que s'il est listé dans `SECREVIEW_CONNECTORS_PLUGINS` ; à sens unique : un
-  envoi ne change jamais le statut d'un finding. Ne cassez pas `connectors/api.py` sans
+  envoi ne change jamais le statut d'un finding. La source Artifactory (`connectors.imports`, mêmes garanties,
+  **désactivée par défaut**) ne fait que lire les dépôts listés dans sa connexion : seul un administrateur
+  (`settings.manage`) y recherche, un membre n'atteint que les applications associées à son projet, et un
+  inventaire vide ou partiel n'est jamais enregistré. Ne cassez pas `connectors/api.py` sans
   incrémenter `API_VERSION` : c'est le contrat des connecteurs tiers.
 - Les regex de règles doivent éviter le backtracking catastrophique (pas de quantificateurs
   imbriqués) ; `rules_loader` les valide pour les règles internes.
@@ -324,7 +328,8 @@ un commentaire, puis dans `.env.example` et `docs/reference/configuration.md` (e
 
 Identifiants `PRÉFIXE-NNN` par famille : `PY`, `JV`, `NG` (Angular), `CFG`, `GEN`, `GL`
 (GitLab CI), `JK` (Jenkins), `CI`, `SP` (Spring), `FA` (FastAPI), `GO` (Go), `CS` (C#), `RS` (Rust), `PHP` (PHP), `RB` (Ruby, Rails), `KT` (Kotlin, Android), `TF` (Terraform), `TS` (backend
-TypeScript / Node.js), `DEP` (hygiène des
+TypeScript / Node.js), `DJ` (Django), `FL` (Flask), `RC` (React et front-ends), `NX` (Next.js), `VU` (Vue, Nuxt),
+`NS` (NestJS), `LV` (Laravel), `SF` (Symfony), `DEP` (hygiène des
 dépendances), `AI` (texte caché ou instructions adressées à un assistant IA). Ne réutilisez et ne renumérotez jamais un identifiant existant : les utilisateurs
 les citent dans `secreview:ignore` et `disabled_rules`. Indiquez la CWE quand elle existe.
 
@@ -333,6 +338,9 @@ Les règles OpenGrep par défaut (`rules/opengrep/<langage>/<id>.yaml`) sont éc
 l'interdisent. Identifiant `secreview.<langage>.<contrôle>`, au plus 51 caractères (le `rule_id`
 d'un finding, `OPENGREP:` compris, est tronqué à 60), CWE et OWASP dans `metadata`. Chaque règle a
 au moins un cas `ruleid:` et un cas `ok:` dans `tests/opengrep_rules/<langage>/`.
+
+La checklist d'un framework est un domaine déclaré dans `prompts.FRAMEWORKS` (langages, import qui le
+révèle, alias) : elle ne contient que ce que le framework ajoute à la checklist de son langage.
 
 Les règles et checklists par défaut sont dans `src/security_review/rules/default_rules.toml`,
 jamais dans le code Python. Elles sont copiées en base au premier lancement
@@ -455,7 +463,7 @@ essentielles.
 | Le contrôleur (routes, démarrage, tâches de fond, connexions sortantes, exposition, réplicas, premier administrateur, sessions, sécurité de l'interface) | `docs/advanced/architecture/controller` |
 | Les normes de développement (prompt, outils, ressources, page) | `docs/review/standards` (+ `reference/prompts-tools`, `getting-started/agents-md`) |
 | L'interface web, l'API REST ou les rôles | `docs/usage/index` (pages), `docs/usage/triage` (triage, criticité, acceptations), `docs/usage/tokens` (jetons), `docs/usage/user-accounts` (comptes), `docs/usage/access-control` (rôles, permissions), `docs/usage/projects` (projets), `docs/usage/vulnerabilities` (page **Vulnérabilités**), `docs/usage/activity` (page **Activité**) ; connexion OIDC : `docs/usage/sso` ; détails et API : `docs/advanced/reports/triage-api`, `docs/advanced/access-control-api`, `docs/advanced/oidc` |
-| Les connecteurs (contrat `connectors/api.py`, Jira, ServiceNow, page **Connecteurs**, routes) | `docs/usage/connectors/` (`index`, `jira`, `servicenow`, `third-party`), `docs/advanced/connectors`, `docs/contributing/connectors` (contrat `connectors/api.py`), `examples/connector/` |
+| Les connecteurs (contrat `connectors/api.py`, Jira, ServiceNow, page **Connecteurs**, routes) | `docs/usage/connectors/` (`index`, `jira`, `servicenow`, `artifactory`, `third-party`), `docs/advanced/connectors`, `docs/contributing/connectors` (contrat `connectors/api.py`), `examples/connector/` |
 | Installation, image Docker | `docs/getting-started/deploy` (conteneurs), `docs/getting-started/stdio` (paquet PyPI), `docs/advanced/deployment/installation`, `docs/advanced/deployment/manual-install`, `docs/advanced/deployment/docker` |
 | Une garantie ou limite de sécurité | `docs/reference/security` |
 | Le journal d'audit (événements, conservation, syslog) ou les métriques Prometheus | `docs/usage/audit-metrics`, `docs/advanced/audit-log`, `docs/reference/metrics` |

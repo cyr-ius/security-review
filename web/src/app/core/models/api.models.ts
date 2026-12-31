@@ -253,6 +253,7 @@ export const AUDIT_ACTIONS: readonly AuditAction[] = [
   'project.codebase_review_changed',
   'project.default_branch_changed',
   'project.profile_changed',
+  'project.artifacts_changed',
   'policy.created',
   'policy.updated',
   'policy.deleted',
@@ -555,6 +556,21 @@ export type ConnectorTarget = Api.ConnectorTarget;
 
 /** Body of PUT /api/v1/projects/{project}/connector-targets/{kind}. */
 export type ConnectorTargetUpdate = Api.ConnectorTargetUpdate;
+
+/** An application found in Artifactory, with its last version. */
+export type ArtifactApplication = Api.ArtifactApplication;
+
+/** An application of Artifactory linked to a project, and its last version imported. */
+export type ArtifactLink = Api.ArtifactLinkPublic;
+
+/** GET /api/v1/projects/{project}/artifacts */
+export type ProjectArtifacts = Api.ProjectArtifacts;
+
+/** A version delivered of an application. */
+export type ArtifactVersion = Api.ArtifactVersion;
+
+/** The report saved by an import. */
+export type ArtifactImported = Api.ArtifactImported;
 
 /** A field declared by a connector: English texts, translated by language when it can. */
 export type ConnectorFieldInfo = Api.ConnectorFieldInfo;

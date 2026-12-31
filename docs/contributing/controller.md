@@ -97,6 +97,10 @@ incrementing `API_VERSION`. A connector only goes out through `connectors.transp
 configured URL, proxy, no redirect, bounded response). See
 [third-party connectors](../usage/connectors/third-party.md).
 
+A **source** (`connectors/artifactory.py`) reads instead of sending. It reuses the connection, the
+switch and the HTTP client, but stays apart in the registry (`registry.sources`): it is never offered
+to send a finding, and it is not part of the third-party contract.
+
 ## Tests
 
 `tests/test_web_api.py` provides the fixtures of the API:

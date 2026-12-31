@@ -179,6 +179,7 @@ Read by `security-review-controller` only.
 | `SECREVIEW_SERVICENOW_URL`, `SECREVIEW_SERVICENOW_USERNAME`, `SECREVIEW_SERVICENOW_PASSWORD`, `SECREVIEW_SERVICENOW_TABLE` (`incident`) | — | [ServiceNow connection](../advanced/connectors.md#servicenow); when set, takes precedence over the **Connectors** page |
 | `SECREVIEW_GITHUB_URL`, `SECREVIEW_GITHUB_TOKEN` | — | [GitHub connection](../advanced/connectors.md#github); when set, takes precedence over the **Connectors** page |
 | `SECREVIEW_GITLAB_URL`, `SECREVIEW_GITLAB_TOKEN`, `SECREVIEW_GITLAB_CONFIDENTIAL` (`true`) | — | [GitLab connection](../advanced/connectors.md#gitlab); when set, takes precedence over the **Connectors** page |
+| `SECREVIEW_ARTIFACTORY_URL`, `SECREVIEW_ARTIFACTORY_TOKEN`, `SECREVIEW_ARTIFACTORY_REPOSITORIES` | — | [Artifactory connection](../advanced/connectors.md#artifactory) (import); when set, takes precedence over the **Connectors** page |
 | `SECREVIEW_<KIND>_<FIELD>` | — | Field of the connection of a [third-party connector](../usage/connectors/third-party.md) (`SECREVIEW_ACME_API_KEY`) |
 
 ### Pipeline scan limits

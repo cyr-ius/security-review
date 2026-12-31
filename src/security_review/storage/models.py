@@ -447,6 +447,25 @@ class ConnectorTarget(SQLModel, table=True):
     updated_by: str | None = Field(default=None, max_length=200)
 
 
+class ArtifactLink(SQLModel, table=True):
+    """An application of Artifactory delivered by a project, linked by an administrator.
+
+    ``application`` is the folder of its versions (``docker-prod/acme/orders``), ``imported_path``
+    the file of the last version imported (see connectors.imports).
+    """
+
+    __table_args__ = (UniqueConstraint("project", "application"),)
+
+    id: int | None = Field(default=None, primary_key=True)
+    project: str = Field(index=True, max_length=200)
+    application: str = Field(max_length=500)
+    created_at: datetime = Field(default_factory=utcnow)
+    created_by: str | None = Field(default=None, max_length=200)
+    imported_path: str | None = Field(default=None, max_length=1000)
+    imported_at: datetime | None = Field(default=None)
+    imported_by: str | None = Field(default=None, max_length=200)
+
+
 class FindingPublic(FindingBase):
     """Finding as returned to the host."""
 

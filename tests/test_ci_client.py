@@ -1538,6 +1538,8 @@ def git_init(root):
         ("src/main.rs", "rust"),
         ("public/index.php", "php"),
         ("app/views/users/show.html.erb", "ruby"),
+        ("src/components/Comment.vue", "angular"),
+        ("templates/post/show.html.twig", "angular"),
         ("app/models/user.rb", "ruby"),
         ("app/src/main/kotlin/Main.kt", "kotlin"),
         ("infra/main.tf", "terraform"),

@@ -174,11 +174,13 @@ def test_default_rules_file_is_valid_and_complete():
     assert len(ids) == len(set(ids)) >= 120
     families = {"PY", "JV", "NG", "CFG", "GEN", "GL", "JK", "CI", "SP", "FA", "AI"}
     families |= {"GO", "CS", "RS", "TS", "PHP", "RB", "KT", "TF"}
+    families |= {"DJ", "FL", "RC", "NX", "VU", "NS", "LV", "SF"}
     assert {rule_id.split("-")[0] for rule_id in ids} <= families
     # The review prompts rely on these checklist domains
     domains = {"python", "java", "angular", "api", "config", "cicd", "dependencies"}
     domains |= {"go", "csharp", "rust", "node", "php", "ruby", "kotlin", "terraform", "*"}
     domains |= {"auth", "internet-exposed", "llm", "privacy"}
+    domains |= set(prompts.FRAMEWORKS)
     assert domains <= set(defaults.checklist)
     # Added to every review: secrets kept out of logs and masked before storage
     shared = {item.id: item.what_to_look_for for item in defaults.checklist["*"]}
@@ -1184,6 +1186,282 @@ ADDITIONAL_RULES = [
         "TF-009",
     ),
     ("terraform", 'cidr_blocks = ["0.0.0.0/0"]', 'cidr_blocks = ["10.0.0.0/8"]', "CFG-004"),
+    # Django, Django REST framework
+    ("python", "qs.extra(where=[f'id = {x}'])", "qs.filter(id=x)", "DJ-001"),
+    ("python", '    fields = "__all__"', '    fields = ["name", "email"]', "DJ-002"),
+    ("python", "SECURE_HSTS_SECONDS = 0", "SECURE_HSTS_SECONDS = 31536000", "DJ-003"),
+    ("python", "CORS_ALLOW_ALL_ORIGINS = True", "CORS_ALLOW_ALL_ORIGINS = False", "DJ-004"),
+    (
+        "python",
+        'SESSION_SERIALIZER = "django.contrib.sessions.serializers.PickleSerializer"',
+        'SESSION_SERIALIZER = "django.contrib.sessions.serializers.JSONSerializer"',
+        "DJ-005",
+    ),
+    (
+        "python",
+        '"rest_framework.permissions.AllowAny",',
+        '"rest_framework.permissions.IsAuthenticated",',
+        "DJ-006",
+    ),
+    ("python", "permission_classes = [AllowAny]", "permission_classes = [IsOwner]", "DJ-007"),
+    ("python", "@permission_classes([])", "@permission_classes([IsAuthenticated])", "DJ-007"),
+    ("python", "@xframe_options_exempt", "@xframe_options_deny", "DJ-008"),
+    (
+        "python",
+        '"django.contrib.auth.hashers.MD5PasswordHasher",',
+        '"django.contrib.auth.hashers.Argon2PasswordHasher",',
+        "DJ-009",
+    ),
+    ("angular", "<p>{{ comment.body|safe }}</p>", "<p>{{ comment.body }}</p>", "DJ-010"),
+    ("angular", "{% autoescape off %}", "{% autoescape on %}", "DJ-010"),
+    # Flask
+    (
+        "python",
+        'return send_file(request.args["f"])',
+        'return send_from_directory(DIR, request.args["f"])',
+        "FL-001",
+    ),
+    ("python", 'app.run(host="0.0.0.0")', 'app.run(host="127.0.0.1")', "FL-002"),
+    ("python", "CORS(app)", 'CORS(app, origins=["https://shop.example.com"])', "FL-003"),
+    ("python", "    csrf = False", "    csrf = True", "FL-004"),
+    ("docker", "ENV FLASK_DEBUG=1", "ENV FLASK_DEBUG=0", "FL-005"),
+    # FastAPI
+    (
+        "python",
+        'jwt.decode(t, key, algorithms=["RS256"], options={"verify_exp": False})',
+        'jwt.decode(t, key, algorithms=["RS256"], audience="shop")',
+        "FA-009",
+    ),
+    (
+        "python",
+        'model_config = ConfigDict(extra="allow")',
+        'model_config = ConfigDict(extra="forbid")',
+        "FA-010",
+    ),
+    (
+        "python",
+        "raise HTTPException(status_code=500, detail=str(exc))",
+        'raise HTTPException(status_code=500, detail="Internal error")',
+        "FA-011",
+    ),
+    # Spring
+    (
+        "java",
+        'config.setAllowedOriginPatterns(List.of("*"));',
+        'config.setAllowedOriginPatterns(List.of("https://*.example.com"));',
+        "SP-013",
+    ),
+    (
+        "java",
+        "return NoOpPasswordEncoder.getInstance();",
+        "return new BCryptPasswordEncoder();",
+        "SP-014",
+    ),
+    (
+        "kotlin",
+        '.requestMatchers("/**").permitAll()',
+        '.requestMatchers("/public/**").permitAll()',
+        "SP-015",
+    ),
+    (
+        "java",
+        "firewall.setAllowUrlEncodedSlash(true);",
+        "firewall.setAllowUrlEncodedSlash(false);",
+        "SP-016",
+    ),
+    (
+        "java",
+        "session.sessionFixation(fix -> fix.none())",
+        "session.sessionFixation(fix -> fix.changeSessionId())",
+        "SP-017",
+    ),
+    ("yaml", "      ddl-auto: update", "      ddl-auto: validate", "SP-018"),
+    ("angular", '<p th:utext="${body}"></p>', '<p th:text="${body}"></p>', "SP-019"),
+    # React, Next.js
+    (
+        "typescript",
+        "<div dangerouslySetInnerHTML={{ __html: post.body }} />",
+        "<div dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(post.body) }} />",
+        "RC-001",
+    ),
+    ("typescript", "<a href={searchParams.next}>", "<a href={routes.home}>", "RC-002"),
+    (
+        "config",
+        "NEXT_PUBLIC_SUPABASE_SERVICE_ROLE=x",
+        "NEXT_PUBLIC_SUPABASE_ANON_KEY=x",
+        "RC-003",
+    ),
+    (
+        "javascript",
+        "window.__STATE__ = ${JSON.stringify(state)}",
+        "window.__STATE__ = ${JSON.stringify(state).replace(/</g, '\\\\u003c')}",
+        "RC-004",
+    ),
+    (
+        "typescript",
+        "<Markdown rehypePlugins={[rehypeRaw]}>",
+        "<Markdown rehypePlugins={[rehypeRaw, rehypeSanitize]}>",
+        "RC-005",
+    ),
+    (
+        "typescript",
+        "{ protocol: 'https', hostname: '**' }",
+        "{ protocol: 'https', hostname: '**.example.com' }",
+        "NX-001",
+    ),
+    ("javascript", "dangerouslyAllowSVG: true,", "dangerouslyAllowSVG: false,", "NX-002"),
+    ("javascript", "allowedOrigins: ['*']", "allowedOrigins: ['shop.example.com']", "NX-003"),
+    (
+        "typescript",
+        "return NextResponse.redirect(new URL(req.nextUrl.searchParams.get('next'), req.url));",
+        "return NextResponse.redirect(new URL('/login', req.url));",
+        "NX-004",
+    ),
+    (
+        "javascript",
+        "productionBrowserSourceMaps: true,",
+        "productionBrowserSourceMaps: false,",
+        "NX-005",
+    ),
+    (
+        "typescript",
+        "allowDangerousEmailAccountLinking: true,",
+        "allowDangerousEmailAccountLinking: false,",
+        "NX-006",
+    ),
+    # Vue, Nuxt
+    ("angular", '<p v-html="body"></p>', '<p v-text="body"></p>', "VU-001"),
+    ("angular", '<a :href="route.query.next">', '<a :href="profileUrl">', "VU-002"),
+    (
+        "angular",
+        "await navigateTo(route.query.redirect as string)",
+        "await navigateTo('/account')",
+        "VU-003",
+    ),
+    # Express, NestJS
+    ("typescript", "app.enableCors();", "app.enableCors({ origin: ORIGINS });", "NS-001"),
+    ("typescript", "introspection: true,", "introspection: !isProduction,", "NS-002"),
+    ("typescript", "  synchronize: true,", "  synchronize: false,", "NS-003"),
+    ("typescript", "ignoreExpiration: true,", "ignoreExpiration: false,", "NS-004"),
+    (
+        "typescript",
+        "app.use(helmet({ contentSecurityPolicy: false }));",
+        "app.use(helmet());",
+        "TS-017",
+    ),
+    (
+        "javascript",
+        "app.use(express.static(__dirname));",
+        "app.use(express.static(path.join(__dirname, 'public')));",
+        "TS-018",
+    ),
+    (
+        "javascript",
+        "res.render('search', req.query);",
+        "res.render('search', { q: String(req.query.q) });",
+        "TS-019",
+    ),
+    # ASP.NET Core
+    ("csharp", "[AllowAnonymous]", "[Authorize]", "CS-022"),
+    (
+        "csharp",
+        "options.KnownProxies.Clear();",
+        'options.KnownProxies.Add(IPAddress.Parse("10.0.0.5"));',
+        "CS-023",
+    ),
+    ("csharp", "[DisableRequestSizeLimit]", "[RequestSizeLimit(1048576)]", "CS-024"),
+    (
+        "csharp",
+        "options.EnableSensitiveDataLogging();",
+        "options.EnableSensitiveDataLogging(env.IsDevelopment());",
+        "CS-025",
+    ),
+    (
+        "csharp",
+        "options.Password.RequiredLength = 6;",
+        "options.Password.RequiredLength = 12;",
+        "CS-026",
+    ),
+    (
+        "csharp",
+        "await _signIn.PasswordSignInAsync(user, password, true, lockoutOnFailure: false);",
+        "await _signIn.PasswordSignInAsync(user, password, false, lockoutOnFailure: true);",
+        "CS-027",
+    ),
+    # Laravel
+    ("php", "<p>{!! $post->body !!}</p>", "<p>{{ $post->body }}</p>", "LV-001"),
+    (
+        "php",
+        "$q->whereRaw(\"name = '$name'\");",
+        "$q->whereRaw('name = ?', [$name]);",
+        "LV-002",
+    ),
+    ("php", "protected $guarded = [];", "protected $guarded = ['id', 'role'];", "LV-003"),
+    (
+        "php",
+        "User::create($request->all());",
+        "User::create($request->validated());",
+        "LV-004",
+    ),
+    ("config", "APP_DEBUG=true", "APP_DEBUG=false", "LV-005"),
+    (
+        "php",
+        "$middleware->validateCsrfTokens(except: ['*']);",
+        "$middleware->validateCsrfTokens(except: ['stripe/webhook']);",
+        "LV-006",
+    ),
+    ("config", "APP_KEY=base64:" + "Ab1" * 14 + "=", "APP_KEY=${APP_KEY}", "LV-007"),
+    (
+        "php",
+        "return redirect($request->input('next'));",
+        "return redirect()->route('home');",
+        "LV-008",
+    ),
+    (
+        "php",
+        "$middleware->trustProxies(at: '*');",
+        "$middleware->trustProxies(at: ['10.0.0.5']);",
+        "LV-009",
+    ),
+    # Symfony
+    ("angular", "{{ post.body|raw }}", "{{ post.body }}", "SF-001"),
+    ("php", "'csrf_protection' => false,", "'csrf_protection' => true,", "SF-002"),
+    (
+        "php",
+        "$qb->andWhere(\"u.name = '$name'\");",
+        "$qb->andWhere('u.name = :name')->setParameter('name', $name);",
+        "SF-003",
+    ),
+    (
+        "yaml",
+        "- { path: ^/, roles: PUBLIC_ACCESS }",
+        "- { path: ^/login, roles: PUBLIC_ACCESS }",
+        "SF-004",
+    ),
+    ("yaml", "    algorithm: md5", "    algorithm: auto", "SF-005"),
+    ("php", "'allow_extra_fields' => true,", "'allow_extra_fields' => false,", "SF-006"),
+    # Rails
+    (
+        "ruby",
+        "redirect_to url, allow_other_host: true",
+        "redirect_to url_from(params[:next]) || root_path",
+        "RB-013",
+    ),
+    ("ruby", "config.force_ssl = false", "config.force_ssl = true", "RB-014"),
+    ("ruby", "config.hosts.clear", 'config.hosts << "shop.example.com"', "RB-015"),
+    ("ruby", "render params[:page]", "render :show, locals: { id: params[:id] }", "RB-016"),
+    (
+        "ruby",
+        'mount Sidekiq::Web => "/sidekiq"',
+        'get "/sidekiq", to: redirect("/")',
+        "RB-017",
+    ),
+    (
+        "ruby",
+        "config.action_cable.disable_request_forgery_protection = true",
+        'config.action_cable.allowed_request_origins = ["https://shop.example.com"]',
+        "RB-018",
+    ),
 ]
 
 
