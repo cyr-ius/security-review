@@ -212,9 +212,13 @@ passes at once. A new push to a pull request cancels its previous build.
 The images go to `ghcr.io/sec-review/security-review` and `docker.io/cyrius44/security-review`.
 The manual run is **Actions → Docker image → Run workflow**.
 
-One-time setup: a Docker Hub access token (read and write) in the repository secret
-`DOCKERHUB_TOKEN`; GHCR uses the token of the workflow. After the first publication, make the GHCR
-package public (**Packages → security-review → Package settings**).
+A stable version also updates the Docker Hub page: its text is `.github/dockerhub.md` (English
+only), its short description is in `docker.yml`. Update them with the README. If this step fails,
+the job reports an error, but the release continues.
+
+One-time setup: a Docker Hub access token (read, write and delete: Docker Hub requires this scope
+to change the page) in the repository secret `DOCKERHUB_TOKEN`; GHCR uses the
+token of the workflow. After the first publication, make the GHCR package public (**Packages → security-review → Package settings**).
 
 ### Pinned actions
 
