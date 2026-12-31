@@ -1,5 +1,7 @@
 """Tests for the search of the advisory database and the projects it affects."""
 
+import csv
+import io
 from datetime import timedelta
 
 from test_advisories import osv
@@ -104,3 +106,29 @@ def test_the_purge_keeps_the_scan_a_new_advisory_is_compared_with(tmp_path):
     assert services.prune_empty_reports(90)["deleted"] == 0
     load(osv(fixed="2.20.0"), tmp_path=tmp_path)
     assert exposure.list_vulnerabilities(None)["advisories"][0]["projects_affected"] == 1
+
+
+def test_csv_export_lists_every_impact_and_neutralizes_formulas(tmp_path, monkeypatch):
+    scan("shop", "requests==2.19.0\n")
+    scan("billing", "requests==2.19.0\n")
+    with session_scope() as session:
+        ensure_project(session, "never-scanned")
+    load(
+        osv("GHSA-1", fixed="2.20.0", summary='=HYPERLINK("http://evil")'),
+        osv("GHSA-2", package="requests-oauth"),
+        tmp_path=tmp_path,
+    )
+    monkeypatch.setattr(exposure, "MAX_IMPACTS", 1)  # bound of a page, not of the export
+    content, truncated = exposure.export_csv(None, "requests")
+    rows = list(csv.DictReader(io.StringIO(content)))
+    assert [(r["status"], r["project"], r["advisory_id"]) for r in rows] == [
+        ("affected", "billing", "GHSA-1"),
+        ("affected", "shop", "GHSA-1"),
+        ("none_known", "", "GHSA-2"),
+        ("not_checked", "never-scanned", ""),
+    ]
+    assert rows[0]["summary"].startswith("'=")
+    assert truncated is False
+
+    monkeypatch.setattr(exposure, "MAX_EXPORT_ADVISORIES", 1)
+    assert exposure.export_csv(None, "requests")[1] is True

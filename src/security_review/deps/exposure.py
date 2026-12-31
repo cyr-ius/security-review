@@ -4,6 +4,8 @@ The projects are matched with the inventory kept by their last dependency scan, 
 current database: an advisory published after the scan is found without scanning again.
 """
 
+import csv
+import io
 import json
 from collections import defaultdict
 from collections.abc import Collection, Iterable, Sequence
@@ -38,6 +40,28 @@ MAX_SEARCH_CHARS = 200
 MAX_PACKAGES = 20
 MAX_FIXED_VERSIONS = 10
 MAX_IMPACTS = 200
+# Bounds of a CSV export
+MAX_EXPORT_ADVISORIES = 5000
+MAX_EXPORT_ROWS = 50_000
+CSV_COLUMNS = (
+    "status",
+    "project",
+    "advisory_id",
+    "aliases",
+    "severity",
+    "published",
+    "ecosystem",
+    "package",
+    "version",
+    "recommended_upgrade",
+    "file",
+    "branch",
+    "report_id",
+    "scanned_at",
+    "summary",
+)
+# First characters a spreadsheet reads as a formula
+_FORMULA_STARTS = ("=", "+", "-", "@", "\t", "\r", "\n")
 
 SortKey = Literal["published", "severity"]
 Component = tuple[str, str]  # ecosystem, normalized package name
@@ -219,7 +243,9 @@ def _sorted(matches: Iterable[_Match], sort_by: SortKey, descending: bool) -> li
     return items
 
 
-def _describe(session: Session, ids: list[str], inventories: Inventories) -> list[dict]:
+def _describe(
+    session: Session, ids: list[str], inventories: Inventories, max_impacts: int = MAX_IMPACTS
+) -> list[dict]:
     """The advisories of a page, with their packages and the projects they affect."""
     advisories = {
         row.id: row for row in session.exec(select(Advisory).where(col(Advisory.id).in_(ids)))
@@ -232,11 +258,18 @@ def _describe(session: Session, ids: list[str], inventories: Inventories) -> lis
     )
     for row in rows:
         affected[row.advisory_id].append(row)
-    return [_describe_one(advisories[i], affected[i], inventories) for i in ids if i in advisories]
+    return [
+        _describe_one(advisories[i], affected[i], inventories, max_impacts)
+        for i in ids
+        if i in advisories
+    ]
 
 
 def _describe_one(
-    advisory: Advisory, affected: list[AdvisoryAffected], inventories: Inventories
+    advisory: Advisory,
+    affected: list[AdvisoryAffected],
+    inventories: Inventories,
+    max_impacts: int,
 ) -> dict[str, Any]:
     """One advisory of an answer."""
     fixed: dict[Component, set[str]] = {}
@@ -284,9 +317,28 @@ def _describe_one(
         ],
         "packages_total": len(packages),
         "projects_affected": len({item["project"] for item in listed}),
-        "impacts": listed[:MAX_IMPACTS],
+        "impacts": listed[:max_impacts],
         "impacts_total": len(listed),
     }
+
+
+def _find(
+    projects: Collection[str] | None,
+    search: str | None,
+    severities: Sequence[Severity] | None,
+    sort_by: SortKey,
+    descending: bool,
+) -> tuple[list[str], Inventories]:
+    """Ids of the advisories found, sorted, and the inventories they are compared with."""
+    text = " ".join((search or "").replace("\x00", "").split())[:MAX_SEARCH_CHARS]
+    with session_scope() as session:
+        inventories = load_inventories(session, projects)
+    exposed = {} if text else dict.fromkeys(_exposed(inventories), 0)
+    with session_scope() as session:
+        matches = _search(session, text) if text else _matches(session, exposed)
+    if severities:
+        matches = [m for m in matches if severity_or_default(m.severity) in severities]
+    return [m.advisory_id for m in _sorted(matches, sort_by, descending)], inventories
 
 
 def list_vulnerabilities(
@@ -304,19 +356,12 @@ def list_vulnerabilities(
     counted. ``search`` is a package (``lodash``), one of its versions (``lodash@4.17.20``) or
     the id of an advisory (CVE, GHSA...).
     """
-    text = " ".join((search or "").replace("\x00", "").split())[:MAX_SEARCH_CHARS]
     imported_at = last_imported_at()
+    ids, inventories = _find(projects, search, severities, sort_by, descending)
     with session_scope() as session:
-        inventories = load_inventories(session, projects)
-    exposed = {} if text else dict.fromkeys(_exposed(inventories), 0)
-    with session_scope() as session:
-        matches = _search(session, text) if text else _matches(session, exposed)
-        if severities:
-            matches = [m for m in matches if severity_or_default(m.severity) in severities]
-        page = _sorted(matches, sort_by, descending)[offset : offset + limit]
-        found = _describe(session, [m.advisory_id for m in page], inventories)
+        found = _describe(session, ids[offset : offset + limit], inventories)
     return {
-        "total": len(matches),
+        "total": len(ids),
         "advisories": found,
         "projects_checked": inventories.checked,
         "projects_unchecked": inventories.unchecked,
@@ -324,3 +369,63 @@ def list_vulnerabilities(
         "stale": imported_at is not None
         and (datetime.now(UTC) - imported_at).days > STALE_AFTER_DAYS,
     }
+
+
+def _cell(value: object) -> str:
+    """Text of a CSV cell that a spreadsheet never runs as a formula."""
+    text = "" if value is None else str(value)
+    return f"'{text}" if text.startswith(_FORMULA_STARTS) else text
+
+
+def _csv_rows(item: dict[str, Any]) -> list[dict[str, Any]]:
+    """Rows of an advisory: one per component affected, or a single one without any."""
+    advisory = {
+        "advisory_id": item["advisory_id"],
+        "aliases": " ".join(item["aliases"]),
+        "severity": item["severity"].value,
+        "published": item["published"],
+        "summary": item["summary"],
+    }
+    if item["impacts"]:
+        return [advisory | impact | {"status": "affected"} for impact in item["impacts"]]
+    packages = item["packages"]
+    return [
+        advisory
+        | {
+            "status": "none_known",
+            "ecosystem": " ".join(dict.fromkeys(p["ecosystem"] for p in packages)),
+            "package": " ".join(p["name"] for p in packages),
+        }
+    ]
+
+
+def export_csv(
+    projects: Collection[str] | None,
+    search: str | None = None,
+    severities: Sequence[Severity] | None = None,
+    sort_by: SortKey = "published",
+    descending: bool = True,
+) -> tuple[str, bool]:
+    """Every result of list_vulnerabilities as CSV, and whether the bounds cut it.
+
+    One row per vulnerable component of a project (``affected``), one per advisory that affects
+    none (``none_known``), then one per project whose components are unknown (``not_checked``).
+    """
+    ids, inventories = _find(projects, search, severities, sort_by, descending)
+    truncated = len(ids) > MAX_EXPORT_ADVISORIES
+    rows: list[dict[str, Any]] = []
+    with session_scope() as session:
+        for start in range(0, min(len(ids), MAX_EXPORT_ADVISORIES), BATCH_SIZE):
+            end = min(start + BATCH_SIZE, MAX_EXPORT_ADVISORIES)
+            for item in _describe(session, ids[start:end], inventories, MAX_EXPORT_ROWS):
+                rows += _csv_rows(item)
+            if len(rows) > MAX_EXPORT_ROWS:
+                truncated = True
+                break
+    rows = rows[:MAX_EXPORT_ROWS]
+    rows += [{"status": "not_checked", "project": name} for name in inventories.unchecked]
+    output = io.StringIO()
+    writer = csv.writer(output)
+    writer.writerow(CSV_COLUMNS)
+    writer.writerows([_cell(row.get(column)) for column in CSV_COLUMNS] for row in rows)
+    return output.getvalue(), truncated

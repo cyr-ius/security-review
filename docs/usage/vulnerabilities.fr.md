@@ -13,8 +13,9 @@ jour.
 ## Projets impactés
 
 Sans recherche, la page liste les avis qui touchent au moins un de vos projets, les derniers
-publiés d'abord. Le bouton de la colonne **Projets** affiche, pour chaque projet, la version
-vulnérable, le fichier, la version vers laquelle monter et le scan dont elle provient.
+publiés d'abord. Cliquez sur une ligne pour déplier les projets impactés : pour chacun, la version
+vulnérable, le fichier, la version vers laquelle monter et le scan dont elle provient. Le bouton
+dans l'en-tête de la dernière colonne déplie ou replie tous les avis de la page.
 
 Vous ne voyez que les projets que vous pouvez lire. Le statut des findings n'est pas pris en
 compte : un projet dont le risque a été accepté reste listé.
@@ -34,6 +35,23 @@ vulnérabilités.
 
 La recherche porte sur toute la base, y compris les avis qui ne touchent aucun de vos projets. La
 page trie par sévérité ou date de publication et filtre sur la sévérité.
+
+## Export CSV
+
+**Exporter en CSV** télécharge tous les résultats de la recherche et des filtres, pas seulement la
+page affichée, avec une ligne par composant vulnérable d'un projet. La colonne `status` distingue
+les lignes :
+
+| `status` | Ligne |
+|---|---|
+| `affected` | Un projet utilise une version vulnérable du paquet |
+| `none_known` | L'avis a été trouvé par la recherche mais ne touche aucun projet vérifié |
+| `not_checked` | Les dépendances du projet sont inconnues : il peut être impacté |
+
+Le fichier est en UTF-8, séparé par des virgules : si votre tableur n'affiche qu'une colonne,
+importez-le en choisissant ce séparateur. Un texte qu'un tableur exécuterait comme une formule
+commence par une apostrophe (`'@scope/paquet`). Au-delà de 5 000 avis ou 50 000 lignes, l'export
+est coupé, et la page le signale.
 
 ## Projets non vérifiés
 
@@ -78,3 +96,5 @@ curl -H "Authorization: Bearer $TOKEN" \
 
 Chaque avis a ses `impacts` (projet, paquet, version, fichier, `recommended_upgrade`,
 `report_id`) ; `projects_unchecked` nomme les projets non vérifiés, à traiter comme « inconnus ».
+`GET /api/v1/vulnerabilities/csv` prend les mêmes recherche, filtre et tri et renvoie l'export CSV ;
+son en-tête `X-Export-Truncated` vaut `true` quand il a été coupé.

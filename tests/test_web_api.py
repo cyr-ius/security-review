@@ -508,6 +508,13 @@ def test_vulnerabilities_only_name_the_projects_of_a_project_reader(secured, tmp
         )
         assert [i["project"] for i in answer.json()["advisories"][0]["impacts"]] == ["shop-api"]
         assert "billing" not in answer.text and "hidden" not in answer.text
+        export = secured.get(
+            "/api/v1/vulnerabilities/csv",
+            params=params,
+            headers=session_headers(secured, "shop-only"),
+        )
+        assert export.status_code == 200 and "shop-api" in export.text
+        assert "billing" not in export.text and "hidden" not in export.text
 
 
 def test_findings_and_reports_show_and_filter_the_review_type(client):

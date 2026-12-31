@@ -13,8 +13,9 @@ database is updated.
 ## Projects affected
 
 Without a search, the page lists the advisories that affect at least one of your projects, the
-latest published first. The button of the **Projects** column shows, for each project, the
-vulnerable version, the file, the version to upgrade to and the scan it comes from.
+latest published first. Click a row to unfold the projects affected: for each one, the vulnerable
+version, the file, the version to upgrade to and the scan it comes from. The button in the header
+of the last column unfolds or folds every advisory of the page.
 
 You only see the projects you may read. The status of the findings is not taken into account: a
 project whose risk was accepted stays listed.
@@ -33,6 +34,21 @@ where a CVE, a GHSA or `package@version` first offers the vulnerability database
 
 The search covers the whole database, including the advisories that affect none of your projects.
 The page sorts by severity or publication date and filters on the severity.
+
+## CSV export
+
+**Export CSV** downloads every result of the search and the filters, not only the page shown, with
+one row per vulnerable component of a project. The `status` column tells the rows apart:
+
+| `status` | Row |
+|---|---|
+| `affected` | A project uses a vulnerable version of the package |
+| `none_known` | The advisory was found by the search but affects no project checked |
+| `not_checked` | The dependencies of the project are unknown: it may be affected |
+
+The file is in UTF-8, separated by commas: if your spreadsheet shows a single column, import it
+and choose this separator. A text a spreadsheet would run as a formula starts with an apostrophe
+(`'@scope/package`). Above 5,000 advisories or 50,000 rows the export is cut, and the page says so.
 
 ## Projects not checked
 
@@ -76,3 +92,5 @@ curl -H "Authorization: Bearer $TOKEN" \
 
 Each advisory has its `impacts` (project, package, version, file, `recommended_upgrade`,
 `report_id`); `projects_unchecked` names the projects not checked, to handle as "unknown".
+`GET /api/v1/vulnerabilities/csv` takes the same search, filter and sort and returns the CSV export;
+its `X-Export-Truncated` header is `true` when it was cut.

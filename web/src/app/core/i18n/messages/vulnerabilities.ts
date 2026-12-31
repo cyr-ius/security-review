@@ -9,6 +9,12 @@ export const vulnerabilities = defineMessages({
       'Results for “{text}” in the whole vulnerability database, with the projects affected.',
     'vulnerabilities.searchPlaceholder': 'Package, package@version, CVE or GHSA...',
     'vulnerabilities.count': '{count} advisory(ies)',
+    'vulnerabilities.export': 'Export CSV',
+    'vulnerabilities.exportTitle':
+      'Download every result of the search and the filters, one row per affected component',
+    'vulnerabilities.exportFailed': 'Could not export the vulnerabilities.',
+    'vulnerabilities.exportTruncated':
+      'The export is incomplete: too many results. Narrow the search or filter on the severity.',
     'vulnerabilities.loadError': 'Could not load the vulnerabilities.',
     'vulnerabilities.none': 'No known vulnerability affects the dependencies of your projects.',
     'vulnerabilities.notFound': 'No advisory matches.',
@@ -29,6 +35,7 @@ export const vulnerabilities = defineMessages({
     'vulnerabilities.noFix': 'No known fix',
     'vulnerabilities.more': '... and {count} more',
     'vulnerabilities.affected': '{count} affected',
+    'vulnerabilities.toggle': 'Projects affected by {id}',
     'vulnerabilities.noneAffected': 'None known',
     'vulnerabilities.upgrade': 'Upgrade to {version}',
     'vulnerabilities.scan': 'Scan R{id} of {date}',
@@ -40,6 +47,12 @@ export const vulnerabilities = defineMessages({
       'Résultats pour « {text} » dans toute la base de vulnérabilités, avec les projets impactés.',
     'vulnerabilities.searchPlaceholder': 'Paquet, paquet@version, CVE ou GHSA...',
     'vulnerabilities.count': '{count} avis',
+    'vulnerabilities.export': 'Exporter en CSV',
+    'vulnerabilities.exportTitle':
+      'Télécharger tous les résultats de la recherche et des filtres, une ligne par composant impacté',
+    'vulnerabilities.exportFailed': 'Impossible d’exporter les vulnérabilités.',
+    'vulnerabilities.exportTruncated':
+      'L’export est incomplet : trop de résultats. Précisez la recherche ou filtrez sur la sévérité.',
     'vulnerabilities.loadError': 'Impossible de charger les vulnérabilités.',
     'vulnerabilities.none': 'Aucune vulnérabilité connue ne touche les dépendances de vos projets.',
     'vulnerabilities.notFound': 'Aucun avis ne correspond.',
@@ -60,6 +73,7 @@ export const vulnerabilities = defineMessages({
     'vulnerabilities.noFix': 'Aucun correctif connu',
     'vulnerabilities.more': '... et {count} de plus',
     'vulnerabilities.affected': '{count} impacté(s)',
+    'vulnerabilities.toggle': 'Projets impactés par {id}',
     'vulnerabilities.noneAffected': 'Aucun connu',
     'vulnerabilities.upgrade': 'Passer en {version}',
     'vulnerabilities.scan': 'Scan R{id} du {date}',
@@ -71,6 +85,12 @@ export const vulnerabilities = defineMessages({
       'Resultados de «{text}» en toda la base de vulnerabilidades, con los proyectos afectados.',
     'vulnerabilities.searchPlaceholder': 'Paquete, paquete@versión, CVE o GHSA...',
     'vulnerabilities.count': '{count} aviso(s)',
+    'vulnerabilities.export': 'Exportar en CSV',
+    'vulnerabilities.exportTitle':
+      'Descargar todos los resultados de la búsqueda y los filtros, una fila por componente afectado',
+    'vulnerabilities.exportFailed': 'No se pudieron exportar las vulnerabilidades.',
+    'vulnerabilities.exportTruncated':
+      'La exportación está incompleta: demasiados resultados. Precise la búsqueda o filtre por severidad.',
     'vulnerabilities.loadError': 'No se pudieron cargar las vulnerabilidades.',
     'vulnerabilities.none':
       'Ninguna vulnerabilidad conocida afecta a las dependencias de sus proyectos.',
@@ -92,6 +112,7 @@ export const vulnerabilities = defineMessages({
     'vulnerabilities.noFix': 'Ninguna corrección conocida',
     'vulnerabilities.more': '... y {count} más',
     'vulnerabilities.affected': '{count} afectado(s)',
+    'vulnerabilities.toggle': 'Proyectos afectados por {id}',
     'vulnerabilities.noneAffected': 'Ninguno conocido',
     'vulnerabilities.upgrade': 'Actualizar a {version}',
     'vulnerabilities.scan': 'Análisis R{id} del {date}',
