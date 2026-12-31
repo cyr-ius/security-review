@@ -26,6 +26,7 @@ import { oauth } from './oauth';
 import { opengrepRules } from './opengrep-rules';
 import { scanEngines } from './scan-engines';
 import { policies } from './policies';
+import { vulnerabilities } from './vulnerabilities';
 
 /** Messages of every screen; add the catalog of a new screen here. */
 const CATALOGS = [
@@ -56,6 +57,7 @@ const CATALOGS = [
   opengrepRules,
   scanEngines,
   policies,
+  vulnerabilities,
 ] as const;
 
 type KeysOf<C> = C extends { en: Record<infer K, string> } ? K : never;

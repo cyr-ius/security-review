@@ -118,6 +118,14 @@ export function describe(target: SearchTarget, count?: number): Suggestion {
         label: 'layout.searchStandards',
         params: { text: target.search },
       };
+    case 'vulnerabilities':
+      return {
+        ...base,
+        key: 'vulnerabilities',
+        icon: 'bi-box-seam',
+        label: 'layout.searchVulnerabilities',
+        params: { text: target.search },
+      };
   }
 }
 

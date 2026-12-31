@@ -94,6 +94,7 @@ from .findings import (  # noqa: F401
     ProjectPosture,
     ProjectRename,
     ProjectRenamed,
+    ProjectRisk,
     ProjectSummary,
     RemediationTime,
     ReportSummary,
@@ -259,4 +260,10 @@ from .tokens import (  # noqa: F401
     ProjectTokenRotation,
     ProjectTokenSecret,
     TokenRoleChoice,
+)
+from .vulnerabilities import (  # noqa: F401
+    AdvisoryPackage,
+    ProjectImpact,
+    Vulnerability,
+    VulnerabilityPage,
 )

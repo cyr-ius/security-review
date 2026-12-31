@@ -220,6 +220,10 @@ security-review-ci scan-deps package-lock.json requirements.txt \
 - Chaque fichier est limité au `SECREVIEW_MAX_DEPENDENCY_CHARS` du serveur Controller, la requête à
   `SECREVIEW_MAX_SCAN_REQUEST_MB`. Les liens symboliques ne sont pas lus.
 
+Un scan est une photographie : pour savoir quels projets une vulnérabilité publiée depuis touche,
+ouvrez la page [**Vulnérabilités**](../../usage/vulnerabilities.md), qui compare leur dernier scan
+enregistré à la base actuelle.
+
 ## Scan depuis un poste de travail (hook de commit)
 
 Mise en place pas à pas : [Hooks de commit](../../advanced/commit-hooks.md).

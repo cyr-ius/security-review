@@ -169,7 +169,7 @@ def classic(w, h, body, label):
 
 
 write("classic/logo/mark.svg", classic(512, 512, classic_tile(0, 0, 512), "Security Review"))
-write("classic/logo/favicon.svg", (REPO / "docs/assets/favicon.svg").read_text())
+write("classic/logo/favicon.svg", (REPO / "src/security_review/favicon.svg").read_text())
 for variant, fg in (("light", "#0f172a"), ("dark", "#f8fafc")):
     write(
         f"classic/logo/logo-{variant}.svg",

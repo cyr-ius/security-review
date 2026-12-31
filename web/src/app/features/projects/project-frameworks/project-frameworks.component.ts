@@ -14,6 +14,7 @@ import { SeverityBadgeComponent } from '../../../shared/components/severity-badg
 
 import { FRAMEWORK_LABELS, REQUIREMENT_STATUS_LABELS, requirementTitle } from './framework-labels';
 import { ReportOptions, createReportPdf, reportFilename } from './framework-report-pdf';
+import { ProjectRiskComponent } from './project-risk/project-risk.component';
 
 /** Longest recipient or author of a report. */
 const MAX_NAME_CHARS = 100;
@@ -52,6 +53,7 @@ const STATUS_META: Record<RequirementStatus, { icon: string; color: string }> = 
     DatePipe,
     FormField,
     HelpLinkComponent,
+    ProjectRiskComponent,
     RefreshButtonComponent,
     RouterLink,
     SeverityBadgeComponent,

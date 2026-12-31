@@ -19,6 +19,8 @@ import { IconSelectComponent } from '../../../shared/components/icon-select/icon
 import { ProjectDefaultBranchComponent } from '../project-default-branch/project-default-branch.component';
 import {
   CHOICE_LABELS,
+  CRITICALITY_ICONS,
+  CRITICALITY_LABELS,
   CRS_LABELS,
   ChoiceField,
   DATA_ICONS,
@@ -26,13 +28,15 @@ import {
   EXPOSURE_LABELS,
   FIELD_LABELS,
   MEASURE_LABELS,
+  fieldValueLabels,
 } from './profile-labels';
 
-/** Fields of the form: the reference, the description, the exposure and the URLs as typed, one per line. */
+/** Fields of the form: the reference, the description, the exposure, the criticality and the URLs as typed, one per line. */
 interface ProfileForm {
   reference: string;
   description: string;
   exposure: string;
+  criticality: string;
   urls: string;
 }
 
@@ -86,6 +90,15 @@ export class ProjectProfileComponent {
       }),
     ),
   );
+  readonly criticalities = computed(() => [
+    // Left empty: not confirmed
+    { value: '', label: this.i18n.translate('profile.notSet'), icon: EXPOSURE_ICONS['unknown'] },
+    ...Object.entries(CRITICALITY_LABELS).map(([value, label]) => ({
+      value,
+      label: this.i18n.translate(label),
+      icon: CRITICALITY_ICONS[value],
+    })),
+  ]);
   readonly choices = Object.fromEntries(
     Object.entries(CHOICE_LABELS).map(([field, labels]) => [field, Object.entries(labels)]),
   ) as Record<ChoiceField, [string, MessageKey][]>;
@@ -154,6 +167,7 @@ export class ProjectProfileComponent {
       reference: valuesOf(this.card(), 'reference')[0] ?? '',
       description: valuesOf(this.card(), 'description')[0] ?? '',
       exposure: exposure === 'unknown' ? '' : exposure,
+      criticality: valuesOf(this.card(), 'business_criticality')[0] ?? '',
       urls: valuesOf(this.card(), 'urls').join('\n'),
     };
   });
@@ -171,7 +185,7 @@ export class ProjectProfileComponent {
 
   /** The card as the form gives it; a field left empty is null. */
   private readonly facts = computed<ProjectProfileFacts>(() => {
-    const { reference, description, exposure, urls } = this.model();
+    const { reference, description, exposure, criticality, urls } = this.model();
     const selected = this.selected();
     return {
       reference: reference.trim() || null,
@@ -182,6 +196,7 @@ export class ProjectProfileComponent {
       urls: orNull(urls.split(/\s+/).filter((url) => url !== '')),
       authentication: orNull(selected.authentication),
       sensitive_data: orNull(selected.sensitive_data),
+      business_criticality: criticality || null,
       protections: orNull(selected.protections),
     };
   });
@@ -207,6 +222,7 @@ export class ProjectProfileComponent {
     return field === 'reference' ||
       field === 'description' ||
       field === 'exposure' ||
+      field === 'business_criticality' ||
       field === 'urls'
       ? null
       : field;
@@ -218,7 +234,7 @@ export class ProjectProfileComponent {
     if (field === 'reference' || field === 'description' || field === 'urls') {
       return values.join(', ');
     }
-    const labels = field === 'exposure' ? EXPOSURE_LABELS : CHOICE_LABELS[field];
+    const labels = fieldValueLabels(field);
     return values.map((item) => this.i18n.translate(labels[item])).join(', ');
   }
 

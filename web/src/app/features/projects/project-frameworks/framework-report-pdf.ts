@@ -21,16 +21,24 @@ import {
   ProjectFrameworksReport,
   ProjectProfile,
   RequirementStatus,
+  RiskLevel,
   Severity,
 } from '../../../core/models/api.models';
-import { FRAMEWORK_LABELS, REQUIREMENT_STATUS_LABELS, requirementTitle } from './framework-labels';
-import { CHOICE_LABELS, EXPOSURE_LABELS, FIELD_LABELS } from '../project-profile/profile-labels';
+import {
+  FRAMEWORK_LABELS,
+  PROOF_LABELS,
+  PROOF_STATE_LABELS,
+  REQUIREMENT_STATUS_LABELS,
+  RISK_LEVEL_LABELS,
+  requirementTitle,
+} from './framework-labels';
+import { FIELD_LABELS, fieldValueLabels } from '../project-profile/profile-labels';
 
 /** What the person who creates the report chooses. */
 export interface ReportOptions {
   recipient: string;
   author: string;
-  /** Attach the list of the findings and of the accepted risks. */
+  /** Attach the list of the findings, of the vulnerable components and of the accepted risks. */
   findings: boolean;
   /** Show the URLs of the application, seen by the readers of the project only. */
   urls: boolean;
@@ -50,6 +58,7 @@ const LINE = '#d9dee7';
 const SHADE = '#f1f4f9';
 const ACCENT = '#1d4ed8';
 const RISKS = ['critical', 'high', 'medium', 'low'] as const;
+const SEVERITIES: readonly Severity[] = [...RISKS, 'info'];
 const SEVERITY_COLORS: Record<Severity, string> = {
   critical: '#b42318',
   high: '#c2410c',
@@ -63,6 +72,12 @@ const STATUS_COLORS: Record<RequirementStatus, string> = {
   partial: '#a15c07',
   manual: '#3b5b92',
   reviewed: '#18794e',
+};
+const RISK_COLORS: Record<RiskLevel, string> = {
+  critical: SEVERITY_COLORS.critical,
+  high: SEVERITY_COLORS.high,
+  moderate: SEVERITY_COLORS.medium,
+  low: '#18794e',
 };
 const STATUSES = Object.keys(REQUIREMENT_STATUS_LABELS) as RequirementStatus[];
 const OUTCOME_COLORS: Record<ChecklistOutcome, string> = {
@@ -124,9 +139,10 @@ export function reportDefinition(
   const texts = frameworkReportDocument[language];
   const t: ReportText = (key, params) =>
     printable(
-      key in texts
-        ? interpolate(texts[key as ReportKey], params ?? {})
-        : translate(key as MessageKey),
+      interpolate(
+        key in texts ? texts[key as ReportKey] : translate(key as MessageKey),
+        params ?? {},
+      ),
     );
   const date = (value: string, style: 'long' | 'medium' = 'medium'): string =>
     printable(new Intl.DateTimeFormat(language, { dateStyle: style }).format(new Date(value)));
@@ -190,6 +206,9 @@ export function reportDefinition(
             ]),
           )
         : { text: t('auditReport.noFinding') },
+      annex(t('auditReport.annexComponents')),
+      { text: t('auditReport.componentsText'), margin: [0, 0, 0, 8] },
+      componentsTable(report, t),
       { ...(annex(t('auditReport.annexAccepted')) as object), pageBreak: undefined } as Content,
       accepted.length
         ? table(
@@ -285,6 +304,7 @@ export function reportDefinition(
       identity(report, options, version, t, date),
       heading(t('auditReport.summary')),
       severityTiles(report, t),
+      riskEstimate(report, t),
       { text: t('auditReport.byFramework'), style: 'h2' },
       statesTable(report, t),
       { text: t('auditReport.keyPoints'), style: 'h2' },
@@ -481,8 +501,7 @@ function profileValue(field: ProfileField, value: string, t: ReportText): string
   if (field === 'reference' || field === 'description' || field === 'urls') {
     return printable(value);
   }
-  const labels = field === 'exposure' ? EXPOSURE_LABELS : CHOICE_LABELS[field];
-  return t(labels[value]);
+  return t(fieldValueLabels(field)[value]);
 }
 
 function severityTiles(report: ProjectFrameworksReport, t: ReportText): Content {
@@ -524,6 +543,111 @@ function severityTiles(report: ProjectFrameworksReport, t: ReportText): Content 
     ],
     unbreakable: true,
   };
+}
+
+/** Inherent and residual risks, with what lowers the first to the second. */
+function riskEstimate({ risk }: ProjectFrameworksReport, t: ReportText): Content {
+  const level = (value: RiskLevel | null): Content => ({
+    text: t(value ? RISK_LEVEL_LABELS[value] : 'risk.unknown'),
+    fontSize: 14,
+    bold: true,
+    color: value ? RISK_COLORS[value] : MUTED,
+  });
+  const fields = risk.missing.map((field) => t(FIELD_LABELS[field])).join(', ');
+  return {
+    stack: [
+      { text: t('risk.title'), style: 'h2' },
+      {
+        columnGap: 10,
+        columns: [
+          {
+            width: 125,
+            stack: [
+              { text: t('risk.inherent'), bold: true },
+              level(risk.inherent),
+              { text: t('risk.inherentHelp'), style: 'note' },
+            ],
+          },
+          {
+            width: 125,
+            stack: [
+              { text: t('risk.residual'), bold: true },
+              level(risk.residual),
+              { text: t('risk.residualHelp'), style: 'note' },
+            ],
+          },
+          {
+            width: '*',
+            stack: [
+              { text: t('risk.proofs'), bold: true, margin: [0, 0, 0, 2] },
+              ...risk.proofs.map(({ id, state }) => ({
+                text: [
+                  `${t(PROOF_LABELS[id])}  ·  `,
+                  {
+                    text:
+                      id === 'no_serious_finding' && state !== 'met'
+                        ? t('risk.serious', { count: risk.serious_findings })
+                        : t(PROOF_STATE_LABELS[state]),
+                    color: state === 'met' ? STATUS_COLORS.reviewed : MUTED,
+                  },
+                ],
+              })),
+            ],
+          },
+        ],
+      },
+      ...(fields ? [{ text: t('risk.missing', { fields }), margin: [0, 4, 0, 0] } as Content] : []),
+      { text: t('risk.disclaimer'), style: 'note', margin: [0, 4, 0, 0] },
+    ],
+    unbreakable: true,
+  };
+}
+
+/** Vulnerable components, the highest score first within a severity. */
+function componentsTable(report: ProjectFrameworksReport, t: ReportText): Content {
+  const rows = report.findings
+    .flatMap((finding) => (finding.component ? [{ ...finding, component: finding.component }] : []))
+    .sort(
+      (a, b) =>
+        SEVERITIES.indexOf(a.severity) - SEVERITIES.indexOf(b.severity) ||
+        (b.component.cvss_score ?? -1) - (a.component.cvss_score ?? -1),
+    );
+  if (!rows.length) {
+    return { text: t('auditReport.noComponent') };
+  }
+  return table(
+    [34, '*', 92, 38, 50, 50, 44],
+    [
+      t('auditReport.colId'),
+      t('auditReport.colComponent'),
+      t('auditReport.colAdvisory'),
+      t('auditReport.colCvss'),
+      t('auditReport.colSeverity'),
+      t('auditReport.colFix'),
+      t('auditReport.colState'),
+    ],
+    rows.map(({ id, title, severity: level, status, component }) => [
+      `F${id}`,
+      component.package
+        ? {
+            stack: [
+              // A Maven name is longer than the column
+              {
+                text: printable(`${component.package} ${component.version}`),
+                bold: true,
+                wordBreak: 'break-all',
+              },
+              { text: component.ecosystem ?? '', style: 'note' },
+            ],
+          }
+        : printable(title),
+      (component.cves.length ? component.cves : [component.advisory_id]).map(printable).join('\n'),
+      component.cvss_score === null ? '–' : component.cvss_score.toFixed(1),
+      severity(level, t),
+      { text: printable(component.fixed_version ?? '–'), wordBreak: 'break-all' },
+      t(status === 'accepted' ? 'auditReport.stateAccepted' : 'auditReport.stateOpen'),
+    ]),
+  );
 }
 
 /** Number of requirements in each state, by framework. */

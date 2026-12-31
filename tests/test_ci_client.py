@@ -2299,6 +2299,39 @@ def test_scan_deps_blocks_on_a_vulnerability(controller, ci_token, monkeypatch, 
     assert run(controller, monkeypatch, [*argv, "--fail-on", "critical"], ci_token) == 0
 
 
+def test_scan_codebase_with_deps_runs_both_scans(
+    controller, ci_token, monkeypatch, capsys, tmp_path
+):
+    """One command saves both reports and returns the worst result; a repository without a
+    manifest is no error, and a failed dependency scan is one that keeps the code scan."""
+    import_advisory(tmp_path)
+    root = tmp_path / "repo"
+    root.mkdir()
+    (root / "app.py").write_text("print('ok')\n", encoding="utf-8")
+    argv = ["scan-codebase", str(root), "--project", "shop-api", "--no-git", "--with-deps"]
+    argv += ["--save", "--branch", "main", "--commit", "a" * 40]
+
+    def scan(*options: str) -> tuple[int, list[str]]:
+        before = len(_saved_scans())
+        code = run(controller, monkeypatch, [*argv, *options], ci_token)
+        return code, [kind for *_, kind in _saved_scans()[before:]]
+
+    assert scan() == (0, ["scan-codebase"])
+    assert "no dependency file" in capsys.readouterr().err
+
+    manifest = root / "requirements.txt"
+    manifest.write_text("requests==2.19.0\n", encoding="utf-8")
+    assert scan("--format", "summary") == (1, ["dependency-scan", "scan-codebase"])
+    assert "PYSEC-1" in capsys.readouterr().out
+    assert scan("--exclude", "requirements.txt") == (0, ["scan-codebase"])
+    assert scan("--format", "json") == (2, [])
+
+    monkeypatch.setattr(ci_client, "MAX_DEPENDENCY_FILE_BYTES", 1)
+    capsys.readouterr()
+    assert scan() == (2, ["scan-codebase"])
+    assert "Dependency scan failed" in json.loads(capsys.readouterr().err)["error"]
+
+
 def test_scan_deps_saves_a_report(controller, ci_token, monkeypatch, capsys, tmp_path):
     import_advisory(tmp_path)
     manifest = tmp_path / "requirements.txt"

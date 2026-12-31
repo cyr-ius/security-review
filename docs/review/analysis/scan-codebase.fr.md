@@ -68,6 +68,25 @@ Le client choisit les fichiers ; le serveur Controller ne lit jamais son propre 
     Le code source est envoyé au serveur Controller (HTTPS, ou HTTP simple vers une adresse de bouclage
     ou avec `--allow-http`). Excluez avec `--exclude` ce qui ne doit pas quitter l'agent.
 
+### Code et dépendances en une commande
+
+Le scan du code n'envoie ni les lockfiles ni la plupart des manifestes (`package.json`,
+`pom.xml`, `requirements.txt`…). Avec `--with-deps`, la même commande lance d'abord
+[`scan-deps`](dependencies.md#scan-dans-un-pipeline-security-review-ci-scan-deps) sur le dossier :
+
+```bash
+security-review-ci scan-codebase . --project portal --branch "$BRANCH" --with-deps --save
+```
+
+- Avec `--save`, chaque scan enregistre son propre rapport (`dependency-scan` et `scan-codebase`).
+- Le code de sortie est le pire des deux : `1` si l'un bloque, `2` si l'un échoue. Le scan du code
+  s'exécute même si celui des dépendances échoue.
+- Sans manifeste, lockfile ni SBOM, seul le code est scanné, avec une note sur stderr.
+- `--exclude`, `--no-git`, `--fail-on`, `--skip-if-saved` et `--with-base` s'appliquent aux deux
+  scans.
+- Uniquement avec `--format text` ou `summary`, et sans `--changed`. Pour les autres formats ou
+  `--require-database`, lancez `scan-deps` à part.
+
 ### Limites du serveur Controller
 
 | Variable | Défaut | Effet |
@@ -166,26 +185,26 @@ sans que le développeur installe quoi que ce soit ni crée de jeton `ci` :
    scopes ; le serveur MCP relaie son jeton (accès OAuth ou jeton `mcp` personnel) au
    serveur Controller, qui émet un **ticket à usage unique** valable quelques minutes
    (`SECREVIEW_SCAN_TICKET_TTL_SECONDS`, 600 secondes par défaut) ;
-2. l'outil renvoie deux commandes (une seule avec `scope` `code` ou `deps`), que l'agent exécute
-   à la racine du dépôt :
+2. l'outil renvoie une commande, qui scanne le code et les dépendances (l'un des deux seulement
+   avec `scope` `code` ou `deps`) et que l'agent exécute à la racine du dépôt :
 
     ```bash
     echo 'secreview_scan_…' | uvx --no-index --find-links https://secreview.example.com/api/ci-client/ \
-        security-review-ci@X.Y.Z scan-codebase . --url https://secreview.example.com \
-        --project portal --save --token-stdin --format summary --branch main
+        security-review-ci@X.Y.Z scan-codebase . --format summary --with-deps \
+        --url https://secreview.example.com --project portal --save --token-stdin --branch main
     ```
 
     `uvx` exécute le [client servi par le serveur Controller](../../advanced/architecture/ci.md#depuis-le-serveur-controller)
     sans l'installer (seul `uv` est nécessaire), à la version du serveur MCP (`X.Y.Z`) ; le
     ticket passe par l'entrée standard, jamais par la ligne de commande ; `branch` est obligatoire
-    pour tous les scopes du scan du dépôt (`all`, `code` ou `deps`) et est ajouté aux commandes
-    renvoyées. L'agent n'ajoute `--commit` que si l'arbre de travail est propre
+    pour tous les scopes du scan du dépôt (`all`, `code` ou `deps`) et est ajouté à la commande
+    renvoyée. L'agent n'ajoute `--commit` que si l'arbre de travail est propre
     (`git status --porcelain` n'affiche rien) : le scan d'un arbre modifié est enregistré comme
     [non exact](../../advanced/architecture/ci.md#snapshots-exacts), et la gate diff-aware
     l'ignore.
 3. le serveur Controller scanne les fichiers et enregistre un rapport `scan-codebase` (et un
-    rapport `dependency-scan` avec la commande `scan-deps .`, qui trouve elle-même les manifestes,
-    lockfiles et SBOM) ; `--format summary` n'affiche que
+    rapport `dependency-scan` avec [`--with-deps`](#code-et-dependances-en-une-commande), qui
+    trouve lui-même les manifestes, lockfiles et SBOM) ; `--format summary` n'affiche que
     les compteurs et les fichiers et règles qui ont le plus de correspondances, pour que l'agent
     sache quoi lire en premier sans charger chaque correspondance dans son contexte.
 

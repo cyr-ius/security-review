@@ -18,7 +18,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 from sqlalchemy import delete, func
-from sqlmodel import col, select
+from sqlmodel import Session, col, select
 
 from ..storage.database import session_scope
 from ..storage.models import Advisory, AdvisoryAffected, Severity, utcnow
@@ -123,6 +123,16 @@ def severity_from_score(score: float) -> str | None:
     return None
 
 
+def extract_cvss3(record: dict) -> float | None:
+    """The CVSS v3.x base score of an OSV record, or None when it has no v3 vector."""
+    for item in record.get("severity", []) or []:
+        if isinstance(item, dict) and str(item.get("type", "")).startswith("CVSS_V3"):
+            score = cvss3_score(str(item.get("score", "")))
+            if score is not None:
+                return score
+    return None
+
+
 def extract_severity(record: dict) -> str | None:
     """Return critical/high/medium/low from an OSV record, or None when it has no severity."""
     candidates = [record.get("database_specific")]
@@ -133,12 +143,8 @@ def extract_severity(record: dict) -> str | None:
             label = _GHSA_SEVERITY.get(str(source.get("severity", "")).upper())
             if label:
                 return label
-    for item in record.get("severity", []) or []:
-        if isinstance(item, dict) and str(item.get("type", "")).startswith("CVSS_V3"):
-            score = cvss3_score(str(item.get("score", "")))
-            if score is not None:
-                return severity_from_score(score)
-    return None
+    score = extract_cvss3(record)
+    return None if score is None else severity_from_score(score)
 
 
 # ── Import ───────────────────────────────────────────────────────────────────
@@ -232,6 +238,8 @@ def convert_record(
         summary=str(record.get("summary") or record.get("details") or "")[:500],
         severity=extract_severity(record),
         aliases=json.dumps([str(a) for a in record.get("aliases", []) or []]),
+        published=str(record.get("published") or "")[:40] or None,
+        cvss_score=extract_cvss3(record),
         modified=str(record.get("modified") or "")[:40] or None,
         imported_at=utcnow(),
     )
@@ -464,6 +472,65 @@ def find_vulnerabilities(queries: list[Query]) -> list[dict]:
             )
             results.append(entry)
     return results
+
+
+def _load_advisories(session: Session, ids: set[str]) -> dict[str, Advisory]:
+    """The advisories of the database, by id (an unknown one is left out)."""
+    ordered = sorted(ids)
+    return {
+        row.id: row
+        for start in range(0, len(ordered), BATCH_SIZE)
+        for row in session.exec(
+            select(Advisory).where(col(Advisory.id).in_(ordered[start : start + BATCH_SIZE]))
+        ).all()
+    }
+
+
+def cvss_scores(session: Session, advisories: dict[str, Advisory]) -> dict[str, float | None]:
+    """CVSS v3 base score of each advisory, by id.
+
+    Without one, the highest of the advisories that describe the same issue: PYSEC records often
+    have no vector when the GHSA one has.
+    """
+    aliases = {
+        key: json.loads(row.aliases) for key, row in advisories.items() if row.cvss_score is None
+    }
+    others = _load_advisories(session, {a for names in aliases.values() for a in names})
+    scores = {key: row.cvss_score for key, row in advisories.items()}
+    for key, names in aliases.items():
+        known = [others[a].cvss_score for a in names if a in others]
+        scores[key] = max((s for s in known if s is not None), default=None)
+    return scores
+
+
+def advisory_facts(session: Session, advisory_ids: set[str]) -> dict[str, dict]:
+    """What the database knows of advisories, by id (an unknown one is left out).
+
+    ``cves`` are its CVE ids. ``cvss_score`` is the one of ``cvss_scores``. ``fixed`` gives
+    the versions that fix each package, by ecosystem and normalized name.
+    """
+
+    known = _load_advisories(session, advisory_ids)
+    aliases = {key: json.loads(row.aliases) for key, row in known.items()}
+    scores = cvss_scores(session, known)
+    fixed: dict[str, dict[tuple[str, str], list[str]]] = defaultdict(dict)
+    ordered = sorted(known)
+    for start in range(0, len(ordered), BATCH_SIZE):
+        for row in session.exec(
+            select(AdvisoryAffected).where(
+                col(AdvisoryAffected.advisory_id).in_(ordered[start : start + BATCH_SIZE])
+            )
+        ).all():
+            versions = fixed[row.advisory_id].setdefault((row.ecosystem, row.package), [])
+            versions.extend(json.loads(row.fixed))
+    return {
+        key: {
+            "cves": sorted({a for a in (key, *aliases[key]) if a.startswith("CVE-")}),
+            "cvss_score": scores[key],
+            "fixed": fixed.get(key, {}),
+        }
+        for key in known
+    }
 
 
 def severity_or_default(label: str | None) -> Severity:

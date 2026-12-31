@@ -456,6 +456,7 @@ export const PROFILE_FIELDS = [
   'urls',
   'authentication',
   'sensitive_data',
+  'business_criticality',
   'protections',
 ] as const;
 export type ProfileField = (typeof PROFILE_FIELDS)[number];
@@ -476,6 +477,8 @@ export interface ProjectProfileFacts {
   urls: string[] | null;
   authentication: string[] | null;
   sensitive_data: string[] | null;
+  /** Cost of a compromise for the company, given by a person only. */
+  business_criticality: string | null;
   protections: string[] | null;
 }
 
@@ -490,6 +493,10 @@ export type FrameworkId = 'owasp-top10-2025' | 'cra-annex-1';
 
 /** What the reviews of a project say about one requirement of a framework. */
 export type RequirementStatus = Api.RequirementStatus;
+
+/** Estimated inherent and residual risks of an application, with what explains them. */
+export type ProjectRisk = Api.ProjectRisk;
+export type RiskLevel = Api.RiskLevel;
 
 /** One requirement of a framework: the findings that break it and the checks linked to it. */
 export type FrameworkRequirement = Api.FrameworkRequirement;
@@ -742,6 +749,24 @@ export type AdvisoryUpdate = Refine<Api.AdvisoryUpdate, { trigger: 'schedule' | 
 
 /** GET /api/v1/advisories */
 export type AdvisoryOverview = Refine<Api.AdvisoryOverview, { updates: AdvisoryUpdate[] }>;
+
+/** GET /api/v1/vulnerabilities: advisories found and the projects they affect. */
+export type VulnerabilityPage = Api.VulnerabilityPage;
+export type Vulnerability = Api.Vulnerability;
+
+/** Search, filter and sort of the vulnerabilities. */
+export interface VulnerabilityQuery {
+  /** Package, ``package@version`` or advisory id (none: what affects the projects). */
+  search?: string;
+  /** Any of these severities (empty: every one). */
+  severity: readonly Severity[];
+  /** Affecting any of these projects (empty: no filter). */
+  project: readonly string[];
+  sort_by: 'published' | 'severity';
+  sort_direction: 'asc' | 'desc';
+  limit: number;
+  offset: number;
+}
 
 /** GET /api/v1/permissions: a permission and whether it can be limited to projects. */
 export type PermissionInfo = Api.PermissionInfo;

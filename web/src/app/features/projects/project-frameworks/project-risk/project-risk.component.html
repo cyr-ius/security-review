@@ -1,0 +1,51 @@
+<section class="card mb-4" aria-labelledby="project-risk-title">
+  <div class="card-header">
+    <h2 id="project-risk-title" class="h6 mb-0">
+      <i class="bi bi-speedometer2 me-1" aria-hidden="true"></i> {{ 'risk.title' | t }}
+    </h2>
+  </div>
+  <div class="card-body">
+    <div class="row g-4">
+      @for (item of levels(); track item.id) {
+        <div class="col-sm-6 col-lg-3">
+          <div class="fw-semibold small">{{ item.title | t }}</div>
+          <span class="badge fs-6 my-1" [class]="item.color">{{ item.label | t }}</span>
+          <div class="small text-body-secondary">{{ item.help | t }}</div>
+        </div>
+      }
+      <div class="col-lg-6">
+        <div class="fw-semibold small mb-1">{{ 'risk.proofs' | t }}</div>
+        <ul class="list-unstyled small mb-0">
+          @for (proof of proofs(); track proof.id) {
+            <li>
+              <i
+                class="bi"
+                [class.bi-check-circle-fill]="proof.met"
+                [class.text-success]="proof.met"
+                [class.bi-dash-circle]="!proof.met"
+                [class.text-body-secondary]="!proof.met"
+                aria-hidden="true"
+              ></i>
+              {{ proof.label | t }} ·
+              <span class="text-body-secondary">
+                @if (proof.serious) {
+                  {{ 'risk.serious' | t: { count: risk().serious_findings } }}
+                } @else {
+                  {{ proof.stateLabel | t }}
+                }
+              </span>
+            </li>
+          }
+        </ul>
+      </div>
+    </div>
+    @if (missing()) {
+      <p class="small mt-3 mb-0">
+        <i class="bi bi-info-circle" aria-hidden="true"></i>
+        {{ 'risk.missing' | t: { fields: missing() } }}
+        <a [routerLink]="['/projects', project()]">{{ 'risk.openCard' | t }}</a>
+      </p>
+    }
+  </div>
+  <div class="card-footer small text-body-secondary">{{ 'risk.disclaimer' | t }}</div>
+</section>

@@ -102,18 +102,44 @@ code. Tant que la branche par défaut est inconnue, toutes les branches comptent
     forcément respectée, et le CRA porte aussi sur l'analyse de risques, la documentation et la
     gestion des vulnérabilités.
 
+### Risque estimé
+
+Le haut de la page estime deux risques de l'application, de **Faible** à **Critique** :
+
+- le **risque brut** : l'exposition de l'application multipliée par l'impact d'une compromission, sans tenir
+  compte de ce qui la protège. L'impact est le pire entre les données sensibles et la criticité métier de la
+  [carte d'identité](#carte-didentite) ;
+- le **risque résiduel** : le risque brut, réduit seulement par ce qui est démontré.
+
+| Réduction | Quand tout ceci est démontré |
+|---|---|
+| Un niveau | Une revue complète du code de moins de 180 jours qui a jugé au moins 80 % de ses points de checklist, un scan des dépendances de moins de 180 jours qui a comparé tous les fichiers aux avis, et aucun finding critique ou élevé |
+| Un niveau de plus | En plus, une authentification et, sur Internet, un WAF, confirmés par une personne sur la carte d'identité |
+
+Sans ces preuves, le risque résiduel est égal au risque brut. Un risque accepté compte toujours : accepter un
+finding ne le supprime pas.
+
+**Un agent ne fait jamais paraître une application plus sûre.** Une valeur qu'il est seul à signaler ne compte
+que si c'est la pire, comme une exposition sur Internet. La page affiche **Non évaluable** et nomme les champs
+à confirmer sur la carte tant que l'exposition, les données sensibles ou la criticité métier est inconnue.
+
+L'estimation ne change ni la gate ni les findings. Elle ne remplace pas une analyse de risques.
+
 ### Rapport PDF pour un auditeur externe
 
 **Rapport PDF**, en haut de la page, crée un rapport daté sur les deux référentiels, dans la langue de
 l'interface : identité du code examiné (branche, commit de la dernière revue complète, dates),
 synthèse, [carte d'identité](#carte-didentite) de l'application avec l'origine de chaque valeur (confirmée
-par une personne, ou signalée par l'agent), périmètre, méthode et limites, résultats par exigence, et points de checklist de la
+par une personne, ou signalée par l'agent), [risque estimé](#risque-estime), périmètre, méthode et limites, résultats par exigence, et points de checklist de la
 dernière revue complète avec leur résultat. Le destinataire et l'auteur sont facultatifs.
 
 La liste des findings ouverts et des risques acceptés n'est jointe que si vous cochez la case : titre,
 sévérité, CWE, dates et exigences (500 findings au plus, les plus graves d'abord ; les décomptes les
 couvrent tous). Le rapport ne contient jamais le code, son emplacement, le motif d'une acceptation ni
-le nom de son approbateur. Relisez les titres des findings avant d'envoyer le fichier : ils sont
+le nom de son approbateur. Cette liste est accompagnée de celle des **composants vulnérables** : paquet, version,
+CVE (ou identifiant de l'avis), score de base CVSS v3, sévérité, version corrective et état. Le score est celui
+de la [base de vulnérabilités](../review/analysis/dependencies.md) : un tiret signifie que l'avis n'a pas de vecteur
+CVSS v3, ou qu'il a été importé avant que les scores soient conservés (réimportez-le). Relisez les titres des findings avant d'envoyer le fichier : ils sont
 écrits par le relecteur et peuvent décrire une faille encore ouverte. Les URL de la carte d'identité
 sont omises elles aussi, sauf si vous cochez **Afficher les URL de l’application**.
 
@@ -209,6 +235,10 @@ est demandée à chaque revue tant qu'elle n'a pas été signalée, même comme 
 La **référence interne** est l'identifiant de l'application dans le référentiel logiciel de votre entreprise
 (CMDB, portefeuille applicatif...), par exemple `APP-01234`. Seule une personne la saisit : l'agent ne la
 signale pas, on ne la lui demande pas et il ne la reçoit pas. Le rapport PDF l'affiche.
+
+La **criticité métier** (faible, modérée, élevée, critique) dit ce que coûterait à votre entreprise la compromission
+ou l'arrêt de l'application. Aucun code ne le montre : seule une personne la saisit, et l'agent ne la reçoit
+jamais. Elle sert à [estimer le risque](#risque-estime).
 
 La **description** dit ce que fait l'application et pour qui, en un paragraphe de 500 caractères au plus. L'agent
 la propose, vous la corrigez et la confirmez. Comme c'est du texte libre, aucun agent ne la reçoit : elle ne peut

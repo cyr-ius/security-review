@@ -71,6 +71,15 @@ export const routes: Routes = [
           ),
       },
       {
+        path: 'vulnerabilities',
+        canActivate: [permissionGuard('reports.read')],
+        title: 'layout.vulnerabilities',
+        loadComponent: () =>
+          import('./features/vulnerabilities/vulnerability-list/vulnerability-list.component').then(
+            (m) => m.VulnerabilityListComponent,
+          ),
+      },
+      {
         path: 'projects/:project/findings',
         title: 'projectFindings.title',
         loadComponent: () =>

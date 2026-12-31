@@ -75,8 +75,9 @@ HTTP MCP server, they refuse to start (code `2`) until `db upgrade` has been run
 The Controller server deletes these reports once they are older than
 `SECREVIEW_EMPTY_REPORT_RETENTION_DAYS` days (default `90`): at the start, then every
 day. The latest report of each project is always kept, so a project never disappears from the
-list, and a report with findings is never deleted, whatever their status. `0` disables the
-purge.
+list, and a report with findings is never deleted, whatever their status. The dependency scan
+that tells the components a project uses today is kept too, for the
+[projects affected by a new vulnerability](../usage/vulnerabilities.md). `0` disables the purge.
 
 The same purge can be run on demand, for example from a scheduled job when the Controller server is
 not running:

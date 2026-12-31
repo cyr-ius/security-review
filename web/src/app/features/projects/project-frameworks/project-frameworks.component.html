@@ -117,6 +117,7 @@
 @if (summary.error()) {
   <div class="alert alert-danger" role="alert">{{ 'frameworks.loadError' | t }}</div>
 } @else if (summary.value(); as data) {
+  <app-project-risk [project]="project()" [risk]="data.risk" />
   <!-- The framework is in the address, to share the page as it is shown -->
   <nav class="nav nav-tabs mb-3" [attr.aria-label]="'frameworks.choose' | t">
     @for (item of data.frameworks; track item.id) {

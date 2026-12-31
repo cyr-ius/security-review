@@ -83,6 +83,15 @@ class SensitiveData(StrEnum):
     HEALTH = "health"
 
 
+class BusinessCriticality(StrEnum):
+    """What a compromise or an outage of the application would cost the company."""
+
+    LOW = "low"
+    MODERATE = "moderate"
+    HIGH = "high"
+    CRITICAL = "critical"
+
+
 class Protection(StrEnum):
     """What stands in front of the application."""
 
@@ -199,7 +208,7 @@ ReportedField = Literal[
     "sensitive_data",
     "protections",
 ]
-ProfileField = Literal["reference", ReportedField]
+ProfileField = Literal["reference", "business_criticality", ReportedField]
 
 
 class ProfileFacts(BaseModel):
@@ -245,6 +254,11 @@ class ProfileConfirmation(ProfileFacts):
         | None,
         Field(description="Identifier in the software inventory of the company"),
     ] = None
+    # Neither asked from an agent nor given to it: no code shows it
+    business_criticality: Annotated[
+        BusinessCriticality | None,
+        Field(description="What a compromise or an outage would cost the company"),
+    ] = None
 
 
 class ProfileReport(ProfileFacts):
@@ -264,7 +278,7 @@ FIELDS: tuple[ReportedField, ...] = tuple(ProfileFacts.model_fields)  # type: ig
 # What request_project gives to an agent: never the free text written by another one
 AGENT_FIELDS: tuple[ReportedField, ...] = tuple(name for name in FIELDS if name != "description")
 # With the fields only a person gives
-ALL_FIELDS: tuple[ProfileField, ...] = ("reference", *FIELDS)
+ALL_FIELDS: tuple[ProfileField, ...] = ("reference", "business_criticality", *FIELDS)
 
 
 def _load(stored: str | None) -> dict[str, Any]:

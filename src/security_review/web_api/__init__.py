@@ -67,6 +67,7 @@ from . import (
     rule_routes,
     scan_routes,
     token_routes,
+    vulnerability_routes,
 )
 from .auth_routes import OidcLogins
 from .body_limit import body_limit
@@ -147,6 +148,7 @@ for _domain in (
     oauth_routes,
     engine_routes,
     ide_routes,
+    vulnerability_routes,
 ):
     api_router.include_router(_domain.router)
 

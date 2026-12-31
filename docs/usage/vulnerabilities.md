@@ -1,0 +1,103 @@
+# Vulnerabilities
+
+The **Vulnerabilities** page (`reports.read`) answers two questions:
+
+- a new vulnerability has just been published: **which of our projects are affected?**
+- is this package, or this version of it, **known to be vulnerable?**
+
+It compares the [OSV database](../review/analysis/dependencies.md#offline-vulnerability-database-osv-format)
+of the Controller server with the components of the last dependency scan of each project. A
+vulnerability published after this scan is found **without scanning again**, as soon as the
+database is updated.
+
+## Projects affected
+
+Without a search, the page lists the advisories that affect at least one of your projects, the
+latest published first. Click a row to unfold the projects affected: for each one, the vulnerable
+version, the file, the version to upgrade to and the scan it comes from. The button in the header
+of the last column unfolds or folds every advisory of the page.
+
+The **Project** filter keeps the advisories that affect one of the projects chosen, also with a
+search. The address of the page keeps it, to share or bookmark the vulnerabilities of a project.
+
+The CVSS v3 score is shown next to the severity. An advisory without one takes the highest score
+of its aliases; none is shown when they have none either (only a CVSS v4 vector, for example).
+
+You only see the projects you may read. The status of the findings is not taken into account: a
+project whose risk was accepted stays listed.
+
+## Searching a package or a CVE
+
+Type in the field of the top bar: on the page itself, or from any other page after Ctrl+Shift+K,
+where a CVE, a GHSA or `package@version` first offers the vulnerability database.
+
+| Input | To |
+|---|---|
+| `lodash` | List the advisories of the packages whose name contains it, the exact name first |
+| `lodash@4.17.20`, `log4j-core@2.14.1` | List only the advisories that affect this version (the group of a Maven artifact and the scope of an npm package may be left out) |
+| `CVE-2021-44228`, `GHSA-jfh8-c2jp-5v3q` | Find an advisory by its id or one of its aliases |
+| `vuln:lodash` | From any page, offer the vulnerability database only |
+
+The search covers the whole database, including the advisories that affect none of your projects.
+The page sorts by severity or publication date and filters on the severity.
+
+## CSV export
+
+**Export CSV** downloads every result of the search and the filters, not only the page shown, with
+one row per vulnerable component of a project. The `status` column tells the rows apart:
+
+| `status` | Row |
+|---|---|
+| `affected` | A project uses a vulnerable version of the package |
+| `none_known` | The advisory was found by the search but affects no project checked |
+| `not_checked` | The dependencies of the project are unknown: it may be affected |
+
+The file is in UTF-8, separated by commas: if your spreadsheet shows a single column, import it
+and choose this separator. A text a spreadsheet would run as a formula starts with an apostrophe
+(`'@scope/package`). Above 5,000 advisories or 50,000 rows the export is cut, and the page says so.
+
+## Projects not checked
+
+A project whose dependencies are unknown **may be affected**: the page counts and names these
+projects instead of presenting them as safe. To have a project checked, save its dependency scan
+from its pipeline, on each change of the default branch:
+
+```bash
+security-review-ci scan-deps uv.lock web/package-lock.json --project my-project --save
+```
+
+- Only the scans saved by [`security-review-ci`](../review/analysis/dependencies.md#scan-in-a-pipeline-security-review-ci-scan-deps)
+  keep the components (up to `SECREVIEW_MAX_DEPENDENCY_INVENTORY`), not a review saved by an
+  agent.
+- The page reads the last scan of the default branch of the project, or of any branch when the
+  default branch is unknown or was never scanned. Several scans of the same commit are added up.
+- Only the exact versions are compared: scan the lockfile or an SBOM, since a range
+  (`requests>=2`) has no version.
+- The [purge](../advanced/database.md#retention-of-reports-without-findings) keeps these scans,
+  even without findings.
+
+The publication date (**Published**) and the CVSS score are empty for the advisories imported
+before version 15.15, until the next update of the database.
+
+## REST API
+
+`GET /api/v1/vulnerabilities` returns the same data, for example from a script that watches the new
+advisories, with an [API token](tokens.md):
+
+```bash
+curl -H "Authorization: Bearer $TOKEN" \
+  "https://secreview.example.com/api/v1/vulnerabilities?search=CVE-2021-44228"
+```
+
+| Parameter | Value |
+|---|---|
+| `search` | Package, `package@version` or advisory id; left out: what affects the projects |
+| `project` | Only what affects this project, may be repeated |
+| `severity` | `critical`, `high`, `medium` or `low`, may be repeated |
+| `sort_by`, `sort_direction` | `published` (default) or `severity`; `desc` (default) or `asc` |
+| `limit`, `offset` | Page (50 by default, at most `SECREVIEW_MAX_LIST_LIMIT`) |
+
+Each advisory has its `cvss_score` (CVSS v3, `null` when unknown) and its `impacts` (project, package, version, file, `recommended_upgrade`,
+`report_id`); `projects_unchecked` names the projects not checked, to handle as "unknown".
+`GET /api/v1/vulnerabilities/csv` takes the same search, filter and sort and returns the CSV export;
+its `X-Export-Truncated` header is `true` when it was cut.

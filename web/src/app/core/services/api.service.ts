@@ -99,6 +99,8 @@ import {
   FindingExport,
   TokenRoleChoice,
   Trend,
+  VulnerabilityPage,
+  VulnerabilityQuery,
   UpdateStatus,
   UserProjectBinding,
   WebUser,
@@ -947,6 +949,38 @@ export class ApiService {
 
   advisories(): Observable<AdvisoryOverview> {
     return this.http.get<AdvisoryOverview>(`${API_URL}/advisories`);
+  }
+
+  /** Advisories found by a search, or those that affect a project, with these projects. */
+  vulnerabilities(query: VulnerabilityQuery): Observable<VulnerabilityPage> {
+    let params = new HttpParams()
+      .set('sort_by', query.sort_by)
+      .set('sort_direction', query.sort_direction)
+      .set('limit', query.limit)
+      .set('offset', query.offset)
+      .appendAll({ severity: [...query.severity], project: [...query.project] });
+    if (query.search) {
+      params = params.set('search', query.search);
+    }
+    return this.http.get<VulnerabilityPage>(`${API_URL}/vulnerabilities`, { params });
+  }
+
+  /** Every result as CSV; the X-Export-Truncated header tells whether it was cut. */
+  vulnerabilitiesCsv(
+    query: Omit<VulnerabilityQuery, 'limit' | 'offset'>,
+  ): Observable<HttpResponse<Blob>> {
+    let params = new HttpParams()
+      .set('sort_by', query.sort_by)
+      .set('sort_direction', query.sort_direction)
+      .appendAll({ severity: [...query.severity], project: [...query.project] });
+    if (query.search) {
+      params = params.set('search', query.search);
+    }
+    return this.http.get(`${API_URL}/vulnerabilities/csv`, {
+      params,
+      responseType: 'blob',
+      observe: 'response',
+    });
   }
 
   startAdvisoryUpdate(): Observable<{ id: number }> {

@@ -93,6 +93,12 @@ export class LayoutComponent {
       permission: 'reports.read',
       badgeTitle: 'layout.openFindings',
     },
+    {
+      path: '/vulnerabilities',
+      label: 'layout.vulnerabilities',
+      icon: 'bi-box-seam',
+      permission: 'reports.read',
+    },
   ];
 
   /** What the reviews rely on: scan rules, checklists, development standards and the OSV database. */

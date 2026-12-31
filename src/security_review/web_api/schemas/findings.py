@@ -8,6 +8,8 @@ from pydantic import BaseModel, Field
 from ...reports import services
 from ...reports.codebase_review import MAX_INTERVAL_DAYS
 from ...reports.frameworks import RequirementStatus
+from ...reports.project_profile import ProfileField
+from ...reports.risk import Proof, ProofState, RiskLevel
 from ...storage.models import (
     MAX_BRANCH_CHARS,
     MAX_COMMENT_CHARS,
@@ -123,6 +125,27 @@ class FrameworkSummary(BaseModel):
     requirements: list[FrameworkRequirement]
 
 
+class RiskProof(BaseModel):
+    """Something that may lower the inherent risk of an application."""
+
+    id: Proof
+    state: ProofState
+
+
+class ProjectRisk(BaseModel):
+    """Estimated risks of an application: neither a risk assessment nor a part of the gate."""
+
+    # From the exposure and the impact alone; None while a field is missing
+    inherent: RiskLevel | None
+    # Once lowered by what is proved
+    residual: RiskLevel | None
+    # Fields of the identity card a person must confirm to know the risks
+    missing: list[ProfileField]
+    # Critical and high findings, open or accepted
+    serious_findings: int
+    proofs: list[RiskProof]
+
+
 class ProjectFrameworks(BaseModel):
     """A project against the security frameworks (GET /projects/{project}/frameworks)."""
 
@@ -132,6 +155,22 @@ class ProjectFrameworks(BaseModel):
     last_codebase_review_at: str | None
     last_dependency_scan_at: str | None
     frameworks: list[FrameworkSummary]
+    risk: ProjectRisk
+
+
+class VulnerableComponent(BaseModel):
+    """The component of a finding of a dependency scan, with what the vulnerability database
+    says of its advisory."""
+
+    # None when the finding was not written by a dependency scan
+    package: str | None
+    version: str | None
+    ecosystem: str | None
+    advisory_id: str
+    cves: list[str]
+    # CVSS v3 base score (None: the advisory has none)
+    cvss_score: float | None
+    fixed_version: str | None
 
 
 class FrameworkReportFinding(BaseModel):
@@ -143,6 +182,8 @@ class FrameworkReportFinding(BaseModel):
     severity: Severity
     cwe: str | None
     dependency: bool
+    # Vulnerable component (None: a finding of the code, or on the hygiene of the dependencies)
+    component: VulnerableComponent | None
     status: FindingStatus
     first_seen_at: str
     # End of the acceptance (None: open, or accepted without an end)

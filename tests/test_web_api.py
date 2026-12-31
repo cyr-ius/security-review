@@ -28,7 +28,7 @@ from security_review.auth import access_control, oidc, token_store, web_users
 from security_review.clients import skill_bundle
 from security_review.config import get_settings
 from security_review.connectors import transport
-from security_review.deps import advisory_sync
+from security_review.deps import advisories, advisory_sync, depscan
 from security_review.http_server import Role
 from security_review.observability import audit
 from security_review.reports import policies, project_profile, services
@@ -326,10 +326,13 @@ def test_about_update_reports_a_newer_release_through_the_proxy(secured, web_ses
     assert used == ["http://proxy.internal:3128"]  # the proxy set in the web interface
 
 
-def test_documentation_uses_the_web_interface_favicon():
-    # The MkDocs site (docs/assets/favicon.svg) must show the same icon as the web interface
-    docs_icon = Path(__file__).parents[1] / "docs" / "assets" / "favicon.svg"
-    assert docs_icon.read_bytes() == web_api.FAVICON
+def test_documentation_uses_the_default_identity():
+    # The MkDocs site shows the logo and the icon of the default identity of the web interface
+    root = Path(__file__).parents[1]
+    brand = root / "brands" / "cobalt" / "logo"
+    assets = root / "docs" / "assets"
+    assert (assets / "favicon.svg").read_bytes() == (brand / "favicon.svg").read_bytes()
+    assert (assets / "logo.svg").read_bytes() == (brand / "symbol-dark.svg").read_bytes()
 
 
 def test_projects(client, reports):
@@ -483,6 +486,42 @@ def test_findings_of_every_project_stay_in_the_scope_of_a_project_reader(secured
     other = services.list_project_findings("billing")["findings"][0]["id"]
     assert secured.get(f"/api/v1/findings/{other}", headers=headers).status_code == 404
     assert secured.get("/api/v1/findings/99999", headers=headers).status_code == 404
+
+
+def test_vulnerabilities_only_name_the_projects_of_a_project_reader(secured, tmp_path):
+    record = {
+        "id": "GHSA-1",
+        "affected": [
+            {"package": {"ecosystem": "PyPI", "name": "requests"}, "versions": ["2.19.0"]}
+        ],
+    }
+    (tmp_path / "osv.json").write_text(json.dumps(record), encoding="utf-8")
+    advisories.import_advisories(tmp_path / "osv.json")
+    scans = depscan.scan_files([("requirements.txt", "requests==2.19.0\n")])
+    for project in ("shop-api", "billing"):
+        depscan.save(scans, project)
+    services.save_report("hidden", "Never scanned", [])
+    make_user("shop-only", USER_PASSWORD, "reader", ["shop-api"])
+    for params in ({}, {"search": "requests"}):
+        answer = secured.get(
+            "/api/v1/vulnerabilities", params=params, headers=session_headers(secured, "shop-only")
+        )
+        assert [i["project"] for i in answer.json()["advisories"][0]["impacts"]] == ["shop-api"]
+        assert "billing" not in answer.text and "hidden" not in answer.text
+        export = secured.get(
+            "/api/v1/vulnerabilities/csv",
+            params=params,
+            headers=session_headers(secured, "shop-only"),
+        )
+        assert export.status_code == 200 and "shop-api" in export.text
+        assert "billing" not in export.text and "hidden" not in export.text
+    for path in ("vulnerabilities", "vulnerabilities/csv"):
+        refused = secured.get(
+            f"/api/v1/{path}",
+            params={"project": "billing"},
+            headers=session_headers(secured, "shop-only"),
+        )
+        assert refused.status_code == 404
 
 
 def test_findings_and_reports_show_and_filter_the_review_type(client):

@@ -11,8 +11,9 @@ and opens no database: no database driver, no SQLModel, no database URL in the p
 the same way; both send the content to the
 controller, which scans it with its rules or its advisory database and stores the report with
 ``--save``. ``scan-codebase --changed`` only sends the changed files and the files around them
-(see ``related``), for the review of a change. Symbolic links are never followed: the content
-leaves the build agent.
+(see ``related``), for the review of a change; ``scan-codebase --with-deps`` also runs
+``scan-deps`` on the directory, as a second request and a second report. Symbolic links are never
+followed: the content leaves the build agent.
 
 ``report`` stores a whole review written by an agent that cannot call the MCP server (an Agent
 Skill exported by the controller): summary, findings, checklist results and scan leads, read
@@ -1768,6 +1769,12 @@ def _parser() -> argparse.ArgumentParser:
         help="with --save and a full --commit SHA, exit 0 without scanning when the controller "
         "already has a saved scan of this commit on the branch (diff-aware baselines)",
     )
+    code.add_argument(
+        "--with-deps",
+        action="store_true",
+        help="first scan the manifests, lockfiles and SBOMs of the directory, as scan-deps does "
+        "(its own report with --save); --format text or summary only",
+    )
     _add_report_options(code)
 
     deps = commands.add_parser(
@@ -2675,6 +2682,40 @@ def _scan_deps(args: argparse.Namespace, send: Callable[[str, dict], bytes]) -> 
     return EXIT_BLOCKED if result["blocked"] else EXIT_PASSED
 
 
+def _error_text(exc: Exception) -> str:
+    """Message of an expected error of a command (a missing field: an unexpected answer)."""
+    if isinstance(exc, (KeyError, TypeError)):
+        return f"Unexpected answer of the controller: {exc!r}"
+    return str(exc)
+
+
+def _scan_with_deps(args: argparse.Namespace, send: Callable[[str, dict], bytes]) -> int:
+    """Run ``scan-codebase --with-deps``: ``scan-deps`` on the directory, then the code scan, and
+    return the worst exit code. A failed dependency scan never prevents the code scan.
+
+    The dependencies go first: they do not wait in the queue of the code scans, during which a
+    scan ticket could expire.
+
+    Raises:
+        ValueError: If the options do not go together, or the code scan fails.
+    """
+    if args.changed or args.format not in ("text", "summary"):
+        raise ValueError("--with-deps needs --format text or summary, without --changed")
+    code = EXIT_PASSED
+    try:
+        if find_dependency_files(args.path, args.exclude, not args.no_git):
+            print("== Dependencies ==")
+            # A copy: scanning the base of one scan must not change the options of the other
+            options = {"files": [args.path], "format": "text", "require_database": False}
+            code = _scan_deps(argparse.Namespace(**vars(args) | options), send)
+        else:
+            print("note: no dependency file found: no dependency scan", file=sys.stderr)
+    except (ValueError, OSError, KeyError, TypeError) as exc:
+        code = _fail(f"Dependency scan failed: {_error_text(exc)}")
+    print("== Code ==")
+    return max(code, _scan_code(args, send))
+
+
 # Bound of a review sent by ``report`` (the controller bounds it again)
 MAX_REPORT_FILE_BYTES = 16 * 1024 * 1024
 
@@ -2801,7 +2842,7 @@ def main(argv: list[str] | None = None, fetch: Fetch | None = None) -> int:
             )[1]
 
         if args.command == "scan-codebase":
-            return _scan_code(args, send)
+            return _scan_with_deps(args, send) if args.with_deps else _scan_code(args, send)
         if args.command == "scan-deps":
             return _scan_deps(args, send)
         if args.command == "report":
@@ -2973,9 +3014,4 @@ def main(argv: list[str] | None = None, fetch: Fetch | None = None) -> int:
         print(text, end="")
         return EXIT_PASSED
     except (ValueError, OSError, KeyError, TypeError) as exc:
-        detail = (
-            f"Unexpected answer of the controller: {exc!r}"
-            if isinstance(exc, (KeyError, TypeError))
-            else str(exc)
-        )
-        return _fail(detail, **({"passed": False} if args.command == "gate" else {}))
+        return _fail(_error_text(exc), **({"passed": False} if args.command == "gate" else {}))

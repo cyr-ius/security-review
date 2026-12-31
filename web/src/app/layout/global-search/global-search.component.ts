@@ -74,6 +74,7 @@ const SYNTAX: readonly { example: string; label: MessageKey }[] = [
   { example: '#PY-004', label: 'layout.searchHelpRule' },
   { example: '#F1* · #AI*', label: 'layout.searchHelpPrefix' },
   { example: 'xss #R12', label: 'layout.searchHelpCombine' },
+  { example: 'vuln:lodash · CVE-2026-1234', label: 'layout.searchHelpVulnerabilities' },
   { example: 'project:shop sev:high', label: 'layout.searchHelpFilters' },
   { example: 'status:accepted', label: 'layout.searchHelpStatus' },
   { example: 'date:>=2026-11-01', label: 'layout.searchHelpDate' },
@@ -160,7 +161,7 @@ export class GlobalSearchComponent {
       ? [...projects, ...searches]
       : [...searches, ...projects];
     return targets.filter((target) =>
-      target.kind === 'findings'
+      target.kind === 'findings' || target.kind === 'vulnerabilities'
         ? this.auth.can('reports.read')
         : target.kind === 'rules' || target.kind === 'checklists'
           ? this.auth.can('rules.read')
@@ -476,6 +477,11 @@ export class GlobalSearchComponent {
         break;
       case 'standards':
         await this.router.navigate(['/standards'], { queryParams: { search: target.search } });
+        break;
+      case 'vulnerabilities':
+        await this.router.navigate(['/vulnerabilities'], {
+          queryParams: { search: target.search },
+        });
         break;
       case 'finding':
         if (!(await this.openFinding(target.id, target.project))) {

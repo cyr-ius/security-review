@@ -9,7 +9,7 @@ copyright: Security Review
 theme:
   name: material
   language: en
-  logo: assets/favicon.svg
+  logo: assets/logo.svg
   favicon: assets/favicon.svg
   features:
     - navigation.top
@@ -21,13 +21,15 @@ theme:
   palette:
     - media: "(prefers-color-scheme: light)"
       scheme: default
-      primary: indigo
+      primary: custom
+      accent: custom
       toggle:
         icon: material/weather-night
         name: Dark theme
     - media: "(prefers-color-scheme: dark)"
       scheme: slate
-      primary: indigo
+      primary: custom
+      accent: custom
       toggle:
         icon: material/weather-sunny
         name: Light theme
@@ -54,13 +56,15 @@ plugins:
             palette:
               - media: "(prefers-color-scheme: light)"
                 scheme: default
-                primary: indigo
+                primary: custom
+                accent: custom
                 toggle:
                   icon: material/weather-night
                   name: Thème sombre
               - media: "(prefers-color-scheme: dark)"
                 scheme: slate
-                primary: indigo
+                primary: custom
+                accent: custom
                 toggle:
                   icon: material/weather-sunny
                   name: Thème clair
@@ -130,6 +134,7 @@ plugins:
             Triage of findings: Triage des findings
             Triage through the REST API: Triage par l'API REST
             User accounts: Comptes utilisateurs
+            Vulnerabilities: Vulnérabilités
             Web interface (Angular): Interface web (Angular)
             Web interface: Interface web
             Whole codebase analysis: Analyse du code complet
@@ -190,6 +195,7 @@ nav:
       - Overview: usage/index.md
       - Projects: usage/projects.md
       - Triage of findings: usage/triage.md
+      - Vulnerabilities: usage/vulnerabilities.md
       - User accounts: usage/user-accounts.md
       - Roles and permissions: usage/access-control.md
       - Tokens: usage/tokens.md

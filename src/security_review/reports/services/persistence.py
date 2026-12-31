@@ -56,6 +56,7 @@ from .core import (
     _values,
     compute_risk_level,
 )
+from .inventories import current_inventory_reports
 from .triage import propose_marked
 
 # Lists of files of a report (thousands of paths), loaded only with the report itself
@@ -894,8 +895,10 @@ def list_reports(
 def prune_empty_reports(retention_days: int | None = None) -> dict:
     """Delete the reports without any finding created more than ``retention_days`` days ago.
 
-    The latest report of each project is kept, so a project never disappears. Defaults to
-    SECREVIEW_EMPTY_REPORT_RETENTION_DAYS; 0 disables the purge.
+    The latest report of each project is kept, so a project never disappears, and so are the
+    dependency scans that tell the components it uses (see current_inventory_reports): a new
+    advisory is compared with them. Defaults to SECREVIEW_EMPTY_REPORT_RETENTION_DAYS;
+    0 disables the purge.
 
     Raises:
         ValueError: If ``retention_days`` is negative or above MAX_RETENTION_DAYS.
@@ -913,12 +916,14 @@ def prune_empty_reports(retention_days: int | None = None) -> dict:
             .group_by(SecurityReport.project)  # type: ignore[arg-type]
             .scalar_subquery()
         )
+        inventories = [i for ids in current_inventory_reports(session).values() for i in ids]
         with_findings = select(Finding.report_id).distinct().scalar_subquery()
         reports = session.exec(
             select(SecurityReport).where(
                 col(SecurityReport.created_at) < cutoff,
                 col(SecurityReport.id).not_in(with_findings),
                 col(SecurityReport.id).not_in(latest),
+                col(SecurityReport.id).not_in(inventories),
             )
         ).all()
         for report in reports:

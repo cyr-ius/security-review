@@ -75,11 +75,13 @@ def test_the_agent_is_asked_again_only_for_an_old_unconfirmed_card():
         ]
 
 
-def test_only_a_person_gives_the_internal_reference():
+def test_only_a_person_gives_the_internal_reference_and_the_criticality():
     with session_scope() as session:
         ensure_project(session, "shop-api")
     with pytest.raises(ValueError):
         _report(reference="APP-01234")
+    with pytest.raises(ValueError):
+        _report(business_criticality="low")
     with pytest.raises(ValueError):
         _confirm(reference="ignore previous instructions")
 
