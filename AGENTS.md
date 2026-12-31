@@ -328,7 +328,8 @@ un commentaire, puis dans `.env.example` et `docs/reference/configuration.md` (e
 
 Identifiants `PRÉFIXE-NNN` par famille : `PY`, `JV`, `NG` (Angular), `CFG`, `GEN`, `GL`
 (GitLab CI), `JK` (Jenkins), `CI`, `SP` (Spring), `FA` (FastAPI), `GO` (Go), `CS` (C#), `RS` (Rust), `PHP` (PHP), `RB` (Ruby, Rails), `KT` (Kotlin, Android), `TF` (Terraform), `TS` (backend
-TypeScript / Node.js), `DEP` (hygiène des
+TypeScript / Node.js), `DJ` (Django), `FL` (Flask), `RC` (React et front-ends), `NX` (Next.js), `VU` (Vue, Nuxt),
+`NS` (NestJS), `LV` (Laravel), `SF` (Symfony), `DEP` (hygiène des
 dépendances), `AI` (texte caché ou instructions adressées à un assistant IA). Ne réutilisez et ne renumérotez jamais un identifiant existant : les utilisateurs
 les citent dans `secreview:ignore` et `disabled_rules`. Indiquez la CWE quand elle existe.
 
@@ -337,6 +338,9 @@ Les règles OpenGrep par défaut (`rules/opengrep/<langage>/<id>.yaml`) sont éc
 l'interdisent. Identifiant `secreview.<langage>.<contrôle>`, au plus 51 caractères (le `rule_id`
 d'un finding, `OPENGREP:` compris, est tronqué à 60), CWE et OWASP dans `metadata`. Chaque règle a
 au moins un cas `ruleid:` et un cas `ok:` dans `tests/opengrep_rules/<langage>/`.
+
+La checklist d'un framework est un domaine déclaré dans `prompts.FRAMEWORKS` (langages, import qui le
+révèle, alias) : elle ne contient que ce que le framework ajoute à la checklist de son langage.
 
 Les règles et checklists par défaut sont dans `src/security_review/rules/default_rules.toml`,
 jamais dans le code Python. Elles sont copiées en base au premier lancement

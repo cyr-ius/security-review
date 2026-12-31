@@ -34,7 +34,8 @@ Détail des règles : [Règles](rules.md).
 ### Les checklists : le regard de l'expert
 
 - Une checklist couvre un **domaine** : `python`, `java`, `go`, `csharp`, `rust`, `angular`,
-  `node`, `api`, `auth`, `internet-exposed`, `llm`, `privacy`, `config`, `cicd`, `dependencies`.
+  `node`, `api`, `auth`, `internet-exposed`, `llm`, `privacy`, `config`, `cicd`, `dependencies`...,
+  ou un [framework](checklists.md#frameworks) (`django`, `spring`, `nextjs`, `laravel`...).
 - Chaque item dit quoi chercher. Exemple : « chaque requête est filtrée par le tenant du
   jeton ».
 - Les checklists couvrent ce qu'un motif ne voit pas : la logique métier, les droits, les flux
@@ -104,6 +105,8 @@ Le choix dépend du **prompt** lancé, puis du jugement de l'agent.
 - Le prompt nomme ensuite les **autres** checklists disponibles, y compris vos domaines internes.
 - L'agent récupère avec `get_review_checklist` celles qui concernent le code. Exemple : un
   projet Python avec un `Dockerfile` reçoit `python`, puis l'agent demande `config`.
+- La checklist d'un **framework** est ajoutée quand vous le nommez (`python, django`) ou quand le
+  code donné au prompt l'importe ; sinon l'agent la récupère.
 - **Sans prompt**, rien n'est inclus d'avance. L'agent doit appeler `list_checklists` puis
   `get_review_checklist` lui-même. Votre `AGENTS.md` doit le lui demander (voir plus bas).
 

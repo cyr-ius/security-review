@@ -116,12 +116,20 @@ exec uvx --no-index --find-links "${{SECREVIEW_CONTROLLER_URL%/}}/api/ci-client/
 
 
 def _language_table(available: tuple[str, ...]) -> str:
-    """Checklists to read for each language of the scanner."""
-    lines = ["| Language of the code | Checklists to read |", "|---|---|"]
+    """Checklists to read for each language of the scanner, and for the frameworks it uses."""
+    lines = [
+        "| Language of the code | Checklists to read | If the code uses the framework |",
+        "|---|---|---|",
+    ]
     for language, domains in prompts.LANGUAGE_DOMAINS.items():
         files = [f"`{_checklist_file(d)}`" for d in domains if d in available]
         if files:
-            lines.append(f"| {language} | {', '.join(files)} |")
+            frameworks = [
+                f"`{_checklist_file(d)}`"
+                for d in prompts.frameworks_of([language])
+                if d in available
+            ]
+            lines.append(f"| {language} | {', '.join(files)} | {', '.join(frameworks) or '-'} |")
     return "\n".join(lines)
 
 

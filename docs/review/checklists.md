@@ -20,6 +20,7 @@ at first start, for these domains:
 | `python`, `java`, `go`, `csharp`, `rust`, `php`, `ruby`, `kotlin` | Language and framework pitfalls |
 | `terraform` | Network exposure, IAM, storage encryption, secrets in variables and state, audit logging, modules and providers, provisioners, recovery, plan and apply in the pipeline |
 | `angular`, `node` | Front end, and TypeScript and JavaScript back end |
+| `django`, `flask`, `fastapi`, `spring`, `react`, `nextjs`, `vue`, `express`, `nestjs`, `aspnet`, `laravel`, `symfony`, `rails` | What the framework adds to its language: see [Frameworks](#frameworks) |
 | `api` | Validation of OAuth/OIDC tokens, webhooks, sensitive business flows, HTTP desync, CRLF injection, file upload, WebSocket and server-sent events, GraphQL, gRPC, message queues |
 | `auth` | Password reset, e-mail change, MFA and its bypasses, account enumeration, session revocation, SSO account linking, privilege escalation, service accounts |
 | `llm` | Direct and indirect prompt injection, unchecked model output, excessive rights of tools and agents, MCP servers, RAG isolation, data sent to the provider, cost limits, model provenance |
@@ -37,6 +38,29 @@ Two domains are special and added to **every** review prompt, whatever the langu
 - `*` holds the points that apply to every language (like a rule with `languages = ["*"]`);
 - `company` holds the requirements of your organization.
 
+### Frameworks
+
+The checklist of a framework **completes** the one of its language: it only holds the traps of the
+framework itself, those that a review of the language alone misses.
+
+| Domain | Language | Examples of points |
+|---|---|---|
+| `django` | Python | Lookups chosen by the client (`filter(**request.GET)`), `get_queryset` not filtered, order of the mixins, Django REST framework permissions that never run |
+| `flask` | Python | `login_required` above `@app.route`, readable client-side session, no CSRF protection by default, Werkzeug debugger |
+| `fastapi` | Python | Router or `mount()` without the security dependency, `response_model`, `OAuth2PasswordBearer` taken for a verification, blocking calls |
+| `spring` | Java, Kotlin | Order of the matchers, `@PreAuthorize` that does not run, published repositories, SpEL, audience of the tokens |
+| `react` | TypeScript, JavaScript | Spread props, `javascript:` URLs, secrets in public variables, state written in the page |
+| `nextjs` | TypeScript, JavaScript | Server Actions without a check, authorization in the middleware only, data sent to client components, shared cache |
+| `vue` (and Nuxt) | TypeScript, JavaScript | `v-html`, templates built from data, `server/api` routes, `runtimeConfig.public`, state shared between requests |
+| `express` | TypeScript, JavaScript | Order of the middlewares, comparison of paths, type of the parameters, rejected promises, `res.render` options |
+| `nestjs` | TypeScript, JavaScript | Guards out of reach, DTO never validated, `@Exclude` without effect, state kept in a provider |
+| `aspnet` | C# | Order of the pipeline, `FallbackPolicy`, antiforgery of the minimal APIs, Blazor, Data Protection keys, Identity |
+| `laravel` | PHP | Route model binding without a policy, `$guarded`, Blade, Livewire properties, `APP_KEY`, signed links |
+| `symfony` | PHP | First match of `access_control`, voters, `#[MapRequestPayload]`, Twig, profiler and `APP_SECRET` |
+| `rails` | Ruby | Scope of the queries, `permit`, `render` and `redirect_to`, Active Storage, Action Cable, Devise |
+
+`react` and `nextjs` are both used for a Next.js project.
+
 ## Checklists in review prompts
 
 | Prompt | Embedded checklists |
@@ -44,6 +68,11 @@ Two domains are special and added to **every** review prompt, whatever the langu
 | `security-review` | The checklists of `language` (`python`, `java`, `go`, `csharp`, `rust`, `php`, `ruby`, `kotlin` with `java`, `terraform` with `config`, `angular` and `node` for `typescript` and `javascript`, `config` for `docker`, `yaml` and `config`, plus `cicd` for `gitlab-ci`, `jenkins` and the files that look like a pipeline), then `api`, plus `dependencies` when the code names a dependency file |
 | `codebase-review` | The checklists of `languages`, then `api`, `config` and `cicd` |
 | `dependency-review` | `dependencies` |
+
+The [framework checklists](#frameworks) are added when the caller names the framework
+(`language` or `languages`: `python, django`), and in `security-review` when the code given imports
+it. Otherwise the prompt names those of the server, and `get_review_checklist` on a language names
+the ones of its frameworks: the agent fetches those the code uses.
 
 A dependency file is a manifest, lockfile or SBOM supported by `scan_dependencies`
 (`pyproject.toml`, `uv.lock`, `package-lock.json`, `pom.xml`...), named in the code or diff, for

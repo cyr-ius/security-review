@@ -1,6 +1,7 @@
 """Prompt builders for the MCP prompts (kept separate from the server wiring for testability)."""
 
 import re
+from dataclasses import dataclass
 from fnmatch import translate
 
 from . import app_settings
@@ -229,6 +230,88 @@ LANGUAGE_DOMAINS = {
 }
 
 
+@dataclass(frozen=True)
+class FrameworkChecklist:
+    """When the checklist of a framework applies."""
+
+    languages: tuple[str, ...]  # scan languages of its code
+    code: re.Pattern[str]  # an import or a call that only this framework has
+    aliases: tuple[str, ...] = ()  # other names a person or an agent gives it
+
+
+_WEB = ("typescript", "javascript")
+# Checklist domains of the frameworks: they complete the checklists of the language
+FRAMEWORKS = {
+    "django": FrameworkChecklist(
+        ("python",),
+        re.compile(r"\b(?:from|import) (?:django|rest_framework)\b"),
+        ("drf",),
+    ),
+    "flask": FrameworkChecklist(("python",), re.compile(r"\b(?:from|import) flask\w*\b")),
+    "fastapi": FrameworkChecklist(
+        ("python",), re.compile(r"\b(?:from|import) (?:fastapi|starlette)\b"), ("starlette",)
+    ),
+    "spring": FrameworkChecklist(
+        ("java", "kotlin"),
+        re.compile(r"\bimport org\.springframework\b"),
+        ("spring-boot", "springboot"),
+    ),
+    "react": FrameworkChecklist(
+        _WEB, re.compile(r"""\b(?:from|require\()\s*['"](?:react|react-dom|next)(?:/|['"])""")
+    ),
+    "nextjs": FrameworkChecklist(
+        _WEB, re.compile(r"""\b(?:from|require\()\s*['"]next(?:/|['"])"""), ("next", "next.js")
+    ),
+    "vue": FrameworkChecklist(
+        _WEB,
+        re.compile(
+            r"""\b(?:from|require\()\s*['"](?:vue|vue-router|pinia|nuxt|h3|#app|#imports)(?:/|['"])"""
+            r"|\bdefineNuxtConfig\("
+        ),
+        ("vue.js", "vuejs", "nuxt", "nuxt.js", "nuxtjs"),
+    ),
+    "express": FrameworkChecklist(
+        _WEB, re.compile(r"""\b(?:from|require\()\s*['"]express['"]"""), ("express.js", "expressjs")
+    ),
+    "nestjs": FrameworkChecklist(
+        _WEB, re.compile(r"""\b(?:from|require\()\s*['"]@nestjs/"""), ("nest", "nest.js")
+    ),
+    "aspnet": FrameworkChecklist(
+        ("csharp",),
+        re.compile(r"\bMicrosoft\.AspNetCore\b|\bWebApplication\.CreateBuilder\("),
+        ("asp.net", "aspnetcore", "blazor"),
+    ),
+    "laravel": FrameworkChecklist(("php",), re.compile(r"\buse (?:Illuminate|Livewire)\\")),
+    "symfony": FrameworkChecklist(("php",), re.compile(r"\buse (?:Symfony|Doctrine)\\")),
+    "rails": FrameworkChecklist(
+        ("ruby",),
+        re.compile(
+            r"\b(?:ApplicationController|ApplicationRecord|ActionController|ActiveRecord)\b"
+            r"|\bRails\.application\b"
+        ),
+        ("ruby-on-rails", "ror"),
+    ),
+}
+_FRAMEWORK_ALIASES = {
+    alias: domain for domain, item in FRAMEWORKS.items() for alias in (domain, *item.aliases)
+}
+
+
+def frameworks_of(languages: list[str]) -> list[str]:
+    """Return the framework domains of scan languages, those that have an active checklist."""
+    available = checklist_domains()
+    return [
+        domain
+        for domain, item in FRAMEWORKS.items()
+        if domain in available and set(item.languages) & set(languages)
+    ]
+
+
+def _code_frameworks(code: str) -> list[str]:
+    """Return the domains of the frameworks that the code imports."""
+    return [domain for domain, item in FRAMEWORKS.items() if item.code.search(code)]
+
+
 def _looks_like_pipeline(kind: str, content: str) -> bool:
     """Tell whether configuration files look like CI/CD pipeline definitions."""
     haystack = f"{kind}\n{content[:2000]}".lower()
@@ -268,8 +351,10 @@ def _dependency_domains(code: str) -> list[str]:
 
 
 def _language_domains(languages: str) -> list[str]:
-    """Return the checklist domains of free-text languages."""
-    return [d for lang in _known_languages(languages) for d in LANGUAGE_DOMAINS.get(lang, ())]
+    """Return the checklist domains of free-text languages and frameworks ("python, django")."""
+    named = [_FRAMEWORK_ALIASES[w] for w in _words(languages) if w in _FRAMEWORK_ALIASES]
+    known = [d for lang in _known_languages(languages) for d in LANGUAGE_DOMAINS.get(lang, ())]
+    return [*known, *named]
 
 
 def checklist_domains_of(domain: str) -> list[str]:
@@ -283,6 +368,18 @@ def checklist_domains_of(domain: str) -> list[str]:
         if known:
             return known
     return [key]
+
+
+def framework_hint(domain: str) -> str:
+    """Name the framework checklists that complete the one of a language, for an agent that
+    asked for the language only; empty for another domain."""
+    names = frameworks_of(_known_languages(domain))
+    if not names or domain.strip().lower() in _FRAMEWORK_ALIASES:
+        return ""
+    return (
+        "### Framework checklists\nAlso call `get_review_checklist` for each framework the "
+        f"reviewed code uses: {', '.join(f'`{name}`' for name in names)}."
+    )
 
 
 # When to fetch the domains that no language or file type selects
@@ -316,6 +413,8 @@ def _checklists(domains: list[str], included: bool = True) -> str:
             for d in others
             if d in _DOMAIN_HINTS
         )
+        if left := [d for d in others if d in FRAMEWORKS]:
+            hints += f"\n- {', '.join(f'`{d}`' for d in left)}: when the code uses this framework."
         sections.append(
             f"### Other checklists\nNot included above: {names}. Call `get_review_checklist` "
             "for each one that applies to the code you review (its languages, frameworks, "
@@ -454,7 +553,9 @@ def build_security_review_prompt(
         _PROJECT_CHECK,
         _API_ENDPOINTS_BLOCK,
         method,
-        _checklists([*domains, "api", *_dependency_domains(code)], checklists),
+        _checklists(
+            [*domains, *_code_frameworks(code), "api", *_dependency_domains(code)], checklists
+        ),
         # Only a known language labels the fence: free text could break out of it
         _code_block(code, next(iter(_known_languages(language)), "")),
     ]

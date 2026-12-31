@@ -100,10 +100,11 @@ findings it classifies `new` and `indeterminate`. `check_project_gate` judges th
 REVIEW_METHOD = """\
 Completes the instructions of the server. When a review prompt started the review, its method \
 takes precedence.
-- Checklists: besides the languages and `*`, call `get_review_checklist` for `api`, `config` or \
-`cicd` when routes, configuration files or pipelines change, `auth` for sign-in, accounts or \
-roles, `llm` for code that calls a model or serves tools to one, `privacy` for personal data, \
-`dependencies` for a manifest or lockfile. Go through each item.
+- Checklists: besides the languages and `*`, call `get_review_checklist` for each framework the \
+code uses (`django`, `spring`, `react`...: the checklist of a language names them), `api`, \
+`config` or `cicd` when routes, configuration files or pipelines change, `auth` for sign-in, \
+accounts or roles, `llm` for code that calls a model or serves tools to one, `privacy` for \
+personal data, `dependencies` for a manifest or lockfile. Go through each item.
 - Before a push: call {scan_push}, then read the whole diff (`git diff @{upstream}...HEAD`, or \
 against the default branch): data flows across files, callers of the changed code, \
 authorization, each checklist item.

@@ -3910,3 +3910,1399 @@ id = "EXP-08"
 title = "Detection of the attacks"
 what_to_look_for = "Failed sign-ins, refused accesses, validation errors and WAF blocks not recorded or without an alert; no client address nor correlation id in the logs behind a proxy; no way to block a client quickly nor published security contact (security.txt)."
 cwe = "CWE-778"
+
+# ── Frameworks: rules ────────────────────────────────────────────────────────
+
+[[rules]]
+id = "DJ-001"
+title = "Raw SQL fragment in the ORM (Django)"
+severity = "high"
+cwe = "CWE-89"
+languages = ["python"]
+pattern = '''\.extra\s*\([^)\n]*\b(select|where|tables|order_by)\s*=|\bRawSQL\s*\(\s*(f["']|["'][^"'\n]*["']\s*(%|\+|\.format))|\.raw\s*\(\s*(f["']|["'][^"'\n]*["']\s*(%|\+|\.format))'''
+advice = "Use the ORM expressions, or pass the values in the params argument of raw() and RawSQL(); extra() is a last resort."
+
+[[rules]]
+id = "DJ-002"
+title = "Every model field exposed by a form or serializer (Django)"
+severity = "medium"
+cwe = "CWE-915"
+languages = ["python"]
+pattern = '''^\s*fields\s*=\s*["']__all__["']'''
+advice = "List the fields explicitly: a field added later to the model would become writable or readable by the client."
+
+[[rules]]
+id = "DJ-003"
+title = "Transport or browser protection turned off (Django)"
+severity = "low"
+cwe = "CWE-16"
+languages = ["python"]
+pattern = '\b(SECURE_SSL_REDIRECT|SECURE_CONTENT_TYPE_NOSNIFF)\s*=\s*False\b|\bSECURE_HSTS_SECONDS\s*=\s*(0\b|None\b)'
+advice = "Turn it on in the production settings, and check them with manage.py check --deploy."
+
+[[rules]]
+id = "DJ-004"
+title = "CORS allows every origin (django-cors-headers)"
+severity = "medium"
+cwe = "CWE-942"
+languages = ["python"]
+pattern = '\bCORS_(ORIGIN_ALLOW_ALL|ALLOW_ALL_ORIGINS)\s*=\s*True\b'
+advice = "List the origins in CORS_ALLOWED_ORIGINS, above all with CORS_ALLOW_CREDENTIALS."
+
+[[rules]]
+id = "DJ-005"
+title = "Pickle session serializer (Django)"
+severity = "high"
+cwe = "CWE-502"
+languages = ["python"]
+pattern = '''\bSESSION_SERIALIZER\s*=\s*["'][\w.]*Pickle\w*["']'''
+advice = "Keep JSONSerializer: with pickle, whoever writes a session (leaked SECRET_KEY, shared cache) runs code."
+
+[[rules]]
+id = "DJ-006"
+title = "API open to everyone by default (Django REST framework)"
+severity = "high"
+cwe = "CWE-862"
+languages = ["python"]
+pattern = '''["']rest_framework\.permissions\.AllowAny["']'''
+advice = "Set IsAuthenticated in DEFAULT_PERMISSION_CLASSES and open the public views one by one."
+
+[[rules]]
+id = "DJ-007"
+title = "API view without a permission check (Django REST framework)"
+severity = "low"
+cwe = "CWE-862"
+languages = ["python"]
+pattern = '\bpermission_classes\s*(=\s*|\(\s*)[\[(]\s*((permissions\.)?AllowAny\b|[\])])'
+advice = "Confirm that this view must be public; otherwise require authentication and an object permission."
+
+[[rules]]
+id = "DJ-008"
+title = "Clickjacking protection removed (Django)"
+severity = "low"
+cwe = "CWE-1021"
+languages = ["python"]
+pattern = '''@xframe_options_exempt\b|\bX_FRAME_OPTIONS\s*=\s*["']ALLOW'''
+advice = "Keep X-Frame-Options, or name the allowed parents with the frame-ancestors directive of a CSP."
+
+[[rules]]
+id = "DJ-009"
+title = "Fast password hasher (Django)"
+severity = "high"
+cwe = "CWE-916"
+languages = ["python"]
+pattern = '\bhashers\.(Unsalted)?(MD5|SHA1)PasswordHasher\b'
+advice = "Use Argon2PasswordHasher or the PBKDF2 default; keep a fast hasher in the test settings only."
+
+[[rules]]
+id = "DJ-010"
+title = "Template escaping disabled (Django, Jinja, Twig)"
+severity = "medium"
+cwe = "CWE-79"
+languages = ["angular"]
+pattern = '\{%-?\s*autoescape\s+(off|false)\b|\{\{[^}\n]*\|\s*(safe|safeseq)\b'
+advice = "Keep autoescape on; sanitize rich text on the server (nh3) and use json_script to pass data to a script."
+
+[[rules]]
+id = "FL-001"
+title = "File served from a request value (Flask)"
+severity = "high"
+cwe = "CWE-22"
+languages = ["python"]
+pattern = '\bsend_file\s*\([^)\n]*\brequest\.'
+advice = "Use send_from_directory with a fixed directory, or look the path up from an identifier."
+
+[[rules]]
+id = "FL-002"
+title = "Development server listening on every interface (Flask)"
+severity = "medium"
+cwe = "CWE-668"
+languages = ["python"]
+pattern = '''\bapp\.run\s*\([^)\n]*\bhost\s*=\s*["'](0\.0\.0\.0|::)["']|\bflask\b[^\n]*\brun\b[^\n]*--host[= ]0\.0\.0\.0'''
+advice = "Run a production WSGI server (gunicorn, waitress); keep app.run on localhost for development."
+
+[[rules]]
+id = "FL-003"
+title = "CORS allows every origin (Flask-CORS)"
+severity = "medium"
+cwe = "CWE-942"
+ignore_case = false
+languages = ["python"]
+pattern = '''\bCORS\s*\(\s*\w+\s*\)|\bCORS\s*\([^\n]*["']?\borigins["']?\s*[=:]\s*\[?\s*["']\*["']|@cross_origin\s*\(\s*\)'''
+advice = "Pass the list of origins; Flask-CORS allows every origin by default."
+
+[[rules]]
+id = "FL-004"
+title = "CSRF check turned off for a form (Flask-WTF)"
+severity = "medium"
+cwe = "CWE-352"
+languages = ["python"]
+pattern = '''\bWTF_CSRF_CHECK_DEFAULT["']?\]?\s*=\s*False\b|^\s*csrf\s*=\s*False\b|\bmeta\s*=\s*\{\s*["']csrf["']\s*:\s*False\b'''
+advice = "Keep CSRFProtect on every form authenticated by a cookie."
+
+[[rules]]
+id = "FL-005"
+title = "Interactive debugger enabled (Flask, Werkzeug)"
+severity = "high"
+cwe = "CWE-489"
+languages = ["python", "config", "docker", "yaml"]
+pattern = '''\bFLASK_DEBUG["']?\s*[:=]\s*["']?(1|true)\b|\bFLASK_ENV["']?\s*[:=]\s*["']?development\b|\bDebuggedApplication\s*\(|\buse_debugger\s*=\s*True\b'''
+advice = "Never enable it in production: the console of the debugger runs Python code."
+
+[[rules]]
+id = "FA-009"
+title = "JWT claim verification disabled (PyJWT, python-jose)"
+severity = "medium"
+cwe = "CWE-613"
+languages = ["python"]
+pattern = '''["']verify_(exp|aud|iss|nbf)["']\s*:\s*False\b'''
+advice = "Verify exp, aud and iss: a token expired or issued for another application must be refused."
+
+[[rules]]
+id = "FA-010"
+title = "Unknown fields accepted by a model (Pydantic)"
+severity = "low"
+cwe = "CWE-915"
+languages = ["python"]
+pattern = '''\bextra["']?\s*[=:]\s*["']allow["']|\bExtra\.allow\b'''
+advice = "Use extra='forbid' on the request models, so that no unexpected field reaches the entity."
+
+[[rules]]
+id = "FA-011"
+title = "Exception text returned to the client (FastAPI)"
+severity = "low"
+cwe = "CWE-209"
+languages = ["python"]
+pattern = '''\bHTTPException\s*\([^\n]*\bdetail\s*=\s*(str\s*\(\s*(e|ex|exc|err|error)\s*\)|f["'][^"'\n]*\{\s*(e|ex|exc|err|error)\b|traceback\.)'''
+advice = "Log the exception and return a fixed message."
+
+[[rules]]
+id = "SP-013"
+title = "Wildcard CORS origin pattern (Spring)"
+severity = "high"
+cwe = "CWE-942"
+languages = ["java", "kotlin"]
+pattern = '\b(allowedOriginPatterns|addAllowedOriginPattern|setAllowedOriginPatterns)\s*\(\s*((List|Arrays|Collections)\.\w+\s*\(|listOf\s*\()?\s*"\*"'
+advice = "List the origins: unlike allowedOrigins, the \"*\" pattern is accepted together with credentials."
+
+[[rules]]
+id = "SP-014"
+title = "Password stored or compared in clear text (Spring Security)"
+severity = "high"
+cwe = "CWE-256"
+languages = ["java", "kotlin"]
+pattern = '\bNoOpPasswordEncoder\b|"\{noop\}|\bwithDefaultPasswordEncoder\s*\('
+advice = "Use PasswordEncoderFactories.createDelegatingPasswordEncoder(), BCrypt or Argon2."
+
+[[rules]]
+id = "SP-015"
+title = "Every path permitted by a matcher (Spring Security)"
+severity = "high"
+cwe = "CWE-862"
+languages = ["java", "kotlin"]
+pattern = '\b(requestMatchers|antMatchers|mvcMatchers|pathMatchers|securityMatcher)\s*\(\s*"/?\*\*"\s*\)\s*\.\s*permitAll\b'
+advice = "Permit the public paths only, and end with anyRequest().authenticated() or denyAll()."
+
+[[rules]]
+id = "SP-016"
+title = "HTTP firewall relaxed (Spring Security)"
+severity = "medium"
+cwe = "CWE-436"
+languages = ["java", "kotlin"]
+pattern = '\.setAllow(UrlEncoded\w+|Semicolon|BackSlash|NullHeader\w*)\s*\(\s*true\s*\)|\bsetUnsafeAllowAnyHttpMethod\s*\(\s*true\s*\)|\bnew\s+DefaultHttpFirewall\s*\('
+advice = "Keep StrictHttpFirewall as it is: these characters let a path bypass the security matchers."
+
+[[rules]]
+id = "SP-017"
+title = "Session fixation protection disabled (Spring Security)"
+severity = "medium"
+cwe = "CWE-384"
+languages = ["java", "kotlin"]
+pattern = '\bsessionFixation\s*\(\s*\)\s*\.\s*none\s*\(|\bsessionFixation\s*\(\s*\w+\s*->\s*\w+\s*\.\s*none\s*\(|\bSessionFixationConfigurer::none\b'
+advice = "Keep changeSessionId, the default: the session identifier must change at sign-in."
+
+[[rules]]
+id = "SP-018"
+title = "Schema changed by the application or remote devtools (Spring Boot)"
+severity = "medium"
+cwe = "CWE-1188"
+languages = ["config", "yaml"]
+pattern = '''\bddl-auto\s*[:=]\s*["']?(update|create|create-drop)\b|\bspring\.devtools\.remote\.secret\s*[:=]'''
+advice = "Use validate or none with Flyway or Liquibase, and never ship the remote devtools."
+
+[[rules]]
+id = "SP-019"
+title = "Unescaped text in a template (Thymeleaf)"
+severity = "medium"
+cwe = "CWE-79"
+languages = ["angular"]
+pattern = '\bth:utext\s*=|\[\(\s*\$\{'
+advice = "Use th:text or [[...]]; sanitize the rich text on the server before th:utext."
+
+[[rules]]
+id = "RC-001"
+title = "HTML injected into a component (React)"
+severity = "medium"
+cwe = "CWE-79"
+ignore_case = false
+languages = ["javascript", "typescript"]
+pattern = '\bdangerouslySetInnerHTML\s*[=:](?![^\n]*\b(sanitize|DOMPurify)\b)'
+advice = "Render text, or sanitize the HTML with DOMPurify right before it is injected."
+
+[[rules]]
+id = "RC-002"
+title = "Link or source taken from the URL (React)"
+severity = "medium"
+cwe = "CWE-79"
+languages = ["javascript", "typescript"]
+pattern = '\b(href|src|action|formAction)\s*=\s*\{\s*(searchParams|params|query|router\.query|location\.(search|hash))\b'
+advice = "Allow the https: scheme and the expected hosts only: a javascript: URL runs in the page."
+
+[[rules]]
+id = "RC-003"
+title = "Secret exposed to the browser by a public variable (Next.js, Vite, CRA, Nuxt, Expo)"
+severity = "high"
+cwe = "CWE-200"
+ignore_case = false
+languages = ["javascript", "typescript", "angular", "config", "yaml", "docker"]
+pattern = '\b(NEXT_PUBLIC|REACT_APP|VITE|NUXT_PUBLIC|EXPO_PUBLIC|GATSBY|VUE_APP)_\w*(SECRET|PRIVATE_KEY|PASSWORD|SERVICE_ROLE|ACCESS_KEY)'
+advice = "These prefixes copy the value into the bundle: read the secret on the server only, and rotate it."
+
+[[rules]]
+id = "RC-004"
+title = "State serialized into a script without escaping (server-side rendering)"
+severity = "medium"
+cwe = "CWE-79"
+ignore_case = false
+languages = ["javascript", "typescript"]
+pattern = '''\bwindow\.__\w+\s*=\s*["'`]?\s*(\$\{|\+)\s*JSON\.stringify\s*\((?![^\n]*\.replace\s*\()'''
+advice = "Escape < as \\u003c or use serialize-javascript: a value that holds </script> closes the script."
+
+[[rules]]
+id = "RC-005"
+title = "Raw HTML allowed in rendered Markdown (React)"
+severity = "medium"
+cwe = "CWE-79"
+ignore_case = false
+languages = ["javascript", "typescript"]
+pattern = '\brehypePlugins\s*=\s*\{(?![^\n]*[sS]anitize)[^\n]*\brehypeRaw\b|\ballowDangerousHtml\s*:\s*true\b'
+advice = "Add rehype-sanitize after rehype-raw, or leave raw HTML out."
+
+[[rules]]
+id = "NX-001"
+title = "Images optimized from any host (Next.js)"
+severity = "medium"
+cwe = "CWE-918"
+languages = ["javascript", "typescript"]
+pattern = '''\bhostname\s*:\s*['"]\*\*?['"]'''
+advice = "List the image hosts in remotePatterns: the server fetches the URLs that match."
+
+[[rules]]
+id = "NX-002"
+title = "SVG images served by the optimizer (Next.js)"
+severity = "medium"
+cwe = "CWE-79"
+languages = ["javascript", "typescript"]
+pattern = '\bdangerouslyAllowSVG\s*:\s*true\b'
+advice = "Leave it off, or add contentDispositionType 'attachment' and a contentSecurityPolicy with sandbox."
+
+[[rules]]
+id = "NX-003"
+title = "Server Actions called from any origin (Next.js)"
+severity = "high"
+cwe = "CWE-352"
+languages = ["javascript", "typescript"]
+pattern = '''\ballowedOrigins\s*:\s*\[\s*['"]\*{1,2}['"]'''
+advice = "List the origins of your proxies only: this check is the CSRF protection of the Server Actions."
+
+[[rules]]
+id = "NX-004"
+title = "Redirect to a URL parameter (Next.js)"
+severity = "medium"
+cwe = "CWE-601"
+languages = ["javascript", "typescript"]
+pattern = '\b(redirect|permanentRedirect|router\.(push|replace))\s*\(\s*(new\s+URL\s*\(\s*)?[\w.]*\bsearchParams\s*(\?\.|\.)'
+advice = "Accept a relative path (one leading slash) or a name from an allow-list."
+
+[[rules]]
+id = "NX-005"
+title = "Source maps published in production (Next.js)"
+severity = "low"
+cwe = "CWE-540"
+languages = ["javascript", "typescript"]
+pattern = '\bproductionBrowserSourceMaps\s*:\s*true\b'
+advice = "Upload the source maps to the error tracker instead of publishing them."
+
+[[rules]]
+id = "NX-006"
+title = "Accounts linked by e-mail address alone (Auth.js)"
+severity = "high"
+cwe = "CWE-287"
+languages = ["javascript", "typescript"]
+pattern = '\ballowDangerousEmailAccountLinking\s*:\s*true\b'
+advice = "Leave it off, unless the provider guarantees that it verified the address."
+
+[[rules]]
+id = "VU-001"
+title = "HTML injected into a template (Vue)"
+severity = "medium"
+cwe = "CWE-79"
+languages = ["javascript", "typescript", "angular"]
+pattern = '\bv-html\s*=(?![^\n]*\b(sanitize|DOMPurify))'
+advice = "Use {{ }} interpolation, or sanitize the HTML with DOMPurify."
+
+[[rules]]
+id = "VU-002"
+title = "Link or source bound to the route (Vue)"
+severity = "medium"
+cwe = "CWE-79"
+languages = ["javascript", "typescript", "angular"]
+pattern = '(\bv-bind)?:(href|src)\s*=\s*"\s*\$?route\.(query|params|hash)\b'
+advice = "Allow the https: scheme and the expected hosts only: a javascript: URL runs in the page."
+
+[[rules]]
+id = "VU-003"
+title = "Navigation to a query parameter (Vue Router, Nuxt)"
+severity = "medium"
+cwe = "CWE-601"
+languages = ["javascript", "typescript", "angular"]
+pattern = '\b(router\.(push|replace)|navigateTo|sendRedirect)\s*\([^;\n]*\broute\.query\b'
+advice = "Accept a relative path (one leading slash) or a name from an allow-list."
+
+[[rules]]
+id = "NS-001"
+title = "CORS opened to every origin (NestJS)"
+severity = "medium"
+cwe = "CWE-942"
+languages = ["typescript", "javascript"]
+pattern = '\.enableCors\s*\(\s*\)|\bNestFactory\.create\b[^\n]*\bcors\s*:\s*true\b'
+advice = "Pass the list of origins to enableCors."
+
+[[rules]]
+id = "NS-002"
+title = "GraphQL console or introspection enabled (NestJS, Apollo)"
+severity = "low"
+cwe = "CWE-200"
+languages = ["typescript", "javascript"]
+pattern = '\b(playground|introspection|graphiql)\s*:\s*true\b'
+advice = "Turn them on outside production only."
+
+[[rules]]
+id = "NS-003"
+title = "Database schema synchronized at startup (TypeORM, Sequelize)"
+severity = "medium"
+cwe = "CWE-1188"
+languages = ["typescript", "javascript"]
+pattern = '(^|[{,])\s*synchronize\s*:\s*true\b'
+advice = "Use migrations: a change of an entity can drop columns and their data in production."
+
+[[rules]]
+id = "NS-004"
+title = "Expired tokens accepted (NestJS, Passport)"
+severity = "high"
+cwe = "CWE-613"
+languages = ["typescript", "javascript"]
+pattern = '\bignoreExpiration\s*:\s*true\b'
+advice = "Set ignoreExpiration to false and use short tokens with a refresh."
+
+[[rules]]
+id = "TS-017"
+title = "Content Security Policy disabled (Helmet)"
+severity = "medium"
+cwe = "CWE-1021"
+languages = ["typescript", "javascript"]
+pattern = '\bcontentSecurityPolicy\s*:\s*false\b'
+advice = "Write a policy that fits the application, first in report-only mode."
+
+[[rules]]
+id = "TS-018"
+title = "Project directory served as static files (Express)"
+severity = "high"
+cwe = "CWE-552"
+languages = ["typescript", "javascript"]
+pattern = '''\b(express\.static|serveStatic)\s*\(\s*(__dirname|process\.cwd\s*\(\s*\)|['"]\.{0,2}/?['"])\s*[,)]'''
+advice = "Serve a dedicated public directory: the source code and the .env file are reachable otherwise."
+
+[[rules]]
+id = "TS-019"
+title = "Request object passed as template data (Express)"
+severity = "high"
+cwe = "CWE-94"
+languages = ["typescript", "javascript"]
+pattern = '\bres\.render\s*\([^,\n]+,\s*(\{\s*\.\.\.)?req\.(query|body|params)\s*[,)}]'
+advice = "Pass named values: template engines such as EJS read options from this object, up to code execution."
+
+[[rules]]
+id = "CS-022"
+title = "Endpoint open to anonymous users (ASP.NET Core)"
+severity = "low"
+cwe = "CWE-862"
+ignore_case = false
+languages = ["csharp"]
+pattern = '[\[,]\s*AllowAnonymous\s*[\],(]|\.AllowAnonymous\s*\(\s*\)'
+advice = "Confirm that it must be public: AllowAnonymous wins over every Authorize attribute."
+
+[[rules]]
+id = "CS-023"
+title = "Forwarded headers trusted from every client (ASP.NET Core)"
+severity = "medium"
+cwe = "CWE-348"
+ignore_case = false
+languages = ["csharp"]
+pattern = '\bKnown(Networks|IPNetworks|Proxies)\s*\.\s*Clear\s*\(\s*\)'
+advice = "Add the address of the proxy instead: the client otherwise chooses its IP address, scheme and host."
+
+[[rules]]
+id = "CS-024"
+title = "Request size limit removed (ASP.NET Core)"
+severity = "low"
+cwe = "CWE-770"
+ignore_case = false
+languages = ["csharp"]
+pattern = '[\[,]\s*DisableRequestSizeLimit\s*[\],(]|\bMaxRequestBodySize\s*=\s*null\b|\bMultipartBodyLengthLimit\s*=\s*(int|long)\.MaxValue\b'
+advice = "Set the limit of this endpoint with RequestSizeLimit."
+
+[[rules]]
+id = "CS-025"
+title = "Values of the queries written to the logs (EF Core)"
+severity = "medium"
+cwe = "CWE-532"
+ignore_case = false
+languages = ["csharp"]
+pattern = '\.EnableSensitiveDataLogging\s*\(\s*(true\s*)?\)'
+advice = "Enable it in the Development environment only."
+
+[[rules]]
+id = "CS-026"
+title = "Weak password policy (ASP.NET Core Identity)"
+severity = "medium"
+cwe = "CWE-521"
+ignore_case = false
+languages = ["csharp"]
+pattern = '\bRequiredLength\s*=\s*[1-7]\s*;'
+advice = "Require at least 12 characters (8 with MFA) and refuse the known leaked passwords."
+
+[[rules]]
+id = "CS-027"
+title = "Sign-in without account lockout (ASP.NET Core Identity)"
+severity = "medium"
+cwe = "CWE-307"
+ignore_case = false
+languages = ["csharp"]
+pattern = '\blockoutOnFailure\s*:\s*false\b|\b(CheckPasswordSignInAsync|PasswordSignInAsync)\s*\([^;\n]*,\s*false\s*\)'
+advice = "Pass lockoutOnFailure: true and limit the rate of the sign-in endpoint."
+
+[[rules]]
+id = "LV-001"
+title = "Unescaped output in a view (Laravel Blade)"
+severity = "medium"
+cwe = "CWE-79"
+languages = ["php"]
+pattern = '\{!!(?!\s*(csrf_field|method_field|Vite|clean|Purifier)\b)'
+advice = "Use {{ }}; sanitize the rich text before {!! !!}."
+
+[[rules]]
+id = "LV-002"
+title = "Raw SQL expression built from a variable (Laravel)"
+severity = "high"
+cwe = "CWE-89"
+languages = ["php"]
+pattern = '''(->|::)(where|orWhere|select|orderBy|having|orHaving|groupBy|from)Raw\s*\(\s*("[^"\n]*\$\w|[^,;\n]*['"]\s*\.\s*\$|\$)|\bDB::(raw|statement|unprepared|select|insert|update|delete)\s*\(\s*("[^"\n]*\$\w|[^,;\n]*['"]\s*\.\s*\$|\$request\b)'''
+advice = "Pass the values as bindings (second argument) and take column names from an allow-list."
+
+[[rules]]
+id = "LV-003"
+title = "Mass assignment protection removed (Laravel Eloquent)"
+severity = "medium"
+cwe = "CWE-915"
+languages = ["php"]
+pattern = '\$guarded\s*=\s*(\[\s*\]|array\s*\(\s*\)|false)|\b(Model|Eloquent)::unguard\s*\('
+advice = "Declare $fillable without the role, owner or price columns."
+
+[[rules]]
+id = "LV-004"
+title = "Whole request bound to a model (Laravel Eloquent)"
+severity = "high"
+cwe = "CWE-915"
+languages = ["php"]
+pattern = '(::|->)(create|update|fill|forceFill|forceCreate|insert|firstOrCreate|updateOrCreate)\s*\([^;\n]*(\$request|\brequest\s*\(\s*\))\s*->\s*(all|input|post|except)\s*\(\s*(\)|\[)'
+advice = "Pass $request->validated() or $request->safe()->only([...])."
+
+[[rules]]
+id = "LV-005"
+title = "Debug mode enabled (Laravel)"
+severity = "high"
+cwe = "CWE-489"
+languages = ["php", "config", "docker", "yaml"]
+pattern = '''\bAPP_DEBUG["']?\s*[:=]\s*["']?(true|1)\b|\benv\s*\(\s*['"]APP_DEBUG['"]\s*,\s*true\s*\)'''
+advice = "Set APP_DEBUG=false in production: the error page shows the code, the queries and the environment."
+
+[[rules]]
+id = "LV-006"
+title = "CSRF protection removed from routes (Laravel)"
+severity = "medium"
+cwe = "CWE-352"
+languages = ["php"]
+pattern = '''\b(validateCsrfTokens|preventRequestForgery)\s*\(\s*(except\s*:\s*)?\[[^\n]*['"]\*['"]|\bwithoutMiddleware\s*\([^;\n]*\b(VerifyCsrfToken|ValidateCsrfToken|PreventRequestForgery)\b'''
+advice = "Exempt only the signed webhooks, route by route."
+
+[[rules]]
+id = "LV-007"
+title = "Application key written in a file (Laravel)"
+severity = "high"
+cwe = "CWE-321"
+languages = ["php", "config", "docker", "yaml"]
+pattern = '''\bAPP_KEY["']?\s*[:=]\s*["']?base64:[A-Za-z0-9+/]{20}'''
+advice = "Rotate the key and give it by the environment: it decrypts and signs the cookies, sessions and links."
+
+[[rules]]
+id = "LV-008"
+title = "Redirect to a URL taken from the request (Laravel)"
+severity = "medium"
+cwe = "CWE-601"
+languages = ["php"]
+pattern = '\bredirect\s*\(\s*(\$request\b|request\s*\()|\bredirect\s*\(\s*\)\s*->\s*(to|away)\s*\(\s*(\$request\b|request\s*\()|\bRedirect::(to|away)\s*\(\s*(\$request\b|request\s*\()'
+advice = "Use a named route, redirect()->intended(), or an allow-list of hosts."
+
+[[rules]]
+id = "LV-009"
+title = "Every proxy trusted (Laravel)"
+severity = "low"
+cwe = "CWE-348"
+languages = ["php"]
+pattern = '''\btrustProxies\s*\(\s*(at\s*:\s*)?\[?\s*['"]\*|\$proxies\s*=\s*\[?\s*['"]\*'''
+advice = "Name the addresses of the proxies, unless only the load balancer can reach the application."
+
+[[rules]]
+id = "SF-001"
+title = "Unescaped output in a template (Twig)"
+severity = "medium"
+cwe = "CWE-79"
+languages = ["php", "angular"]
+pattern = '\{\{[^}\n]*\|\s*raw\b'
+advice = "Remove the raw filter, or sanitize the text with the sanitize_html filter of Symfony."
+
+[[rules]]
+id = "SF-002"
+title = "CSRF protection disabled (Symfony)"
+severity = "medium"
+cwe = "CWE-352"
+languages = ["php", "config", "yaml"]
+pattern = '''['"]csrf_protection['"]\s*=>\s*false\b|^\s*csrf_protection\s*:\s*(false|\{\s*enabled\s*:\s*false)\b'''
+advice = "Keep it on for every form authenticated by a cookie."
+
+[[rules]]
+id = "SF-003"
+title = "DQL or SQL built from a variable (Doctrine)"
+severity = "high"
+cwe = "CWE-89"
+languages = ["php"]
+pattern = '''->(createQuery|createNativeQuery|where|andWhere|orWhere|having|andHaving|orderBy|addOrderBy|executeQuery|executeStatement|fetchAllAssociative|fetchAssociative|fetchOne)\s*\(\s*("[^"\n]*\$\w|"[^"\n]*\{\$|['"][^'"\n]*['"]\s*\.\s*\$)'''
+advice = "Bind the values with setParameter; take field names and sort directions from an allow-list."
+
+[[rules]]
+id = "SF-004"
+title = "Whole site public in access_control (Symfony)"
+severity = "high"
+cwe = "CWE-862"
+languages = ["config", "yaml"]
+pattern = '''\bpath\s*:\s*['"]?\^/['"]?\s*,[^\n]*\b(PUBLIC_ACCESS|IS_AUTHENTICATED_ANONYMOUSLY)\b'''
+advice = "Open the public paths only and end with a rule that requires a role: the first match applies alone."
+
+[[rules]]
+id = "SF-005"
+title = "Weak password hasher (Symfony)"
+severity = "high"
+cwe = "CWE-916"
+languages = ["config", "yaml"]
+pattern = '''^\s*(algorithm\s*:\s*['"]?(plaintext|md5|sha1|sha256|sha512)\b|[\w\\'"]*(User|UserInterface)['"]?\s*:\s*['"]?(plaintext|md5|sha1|sha256|sha512)\b)'''
+advice = "Use the auto algorithm."
+
+[[rules]]
+id = "SF-006"
+title = "Undeclared form fields accepted (Symfony)"
+severity = "low"
+cwe = "CWE-915"
+languages = ["php"]
+pattern = '''['"]allow_extra_fields['"]\s*=>\s*true\b'''
+advice = "Leave it off: declare the fields that the form accepts."
+
+[[rules]]
+id = "RB-013"
+title = "Redirect allowed to another host (Rails)"
+severity = "medium"
+cwe = "CWE-601"
+languages = ["ruby"]
+pattern = '\ballow_other_host:\s*true\b|\braise_on_open_redirects\s*=\s*false\b|\baction_on_open_redirect\s*=\s*:log\b'
+advice = "Check the host against an allow-list before this redirect (url_from keeps the internal URLs)."
+
+[[rules]]
+id = "RB-014"
+title = "HTTPS not enforced (Rails)"
+severity = "medium"
+cwe = "CWE-319"
+languages = ["ruby"]
+pattern = '\bconfig\.force_ssl\s*=\s*false\b'
+advice = "Set config.force_ssl = true in production (redirect, HSTS and Secure cookies)."
+
+[[rules]]
+id = "RB-015"
+title = "Host header check disabled (Rails)"
+severity = "medium"
+cwe = "CWE-644"
+languages = ["ruby"]
+pattern = '\bconfig\.hosts\.clear\b|\bconfig\.hosts\s*=\s*nil\b'
+advice = "List the host names in config.hosts."
+
+[[rules]]
+id = "RB-016"
+title = "Template chosen or built from the request (Rails)"
+severity = "high"
+cwe = "CWE-1336"
+languages = ["ruby"]
+pattern = '\brender\s*\(?\s*(params\b|(file|template|partial|layout|action):\s*params\b|inline:[^\n]*(#\{|\bparams\b))'
+advice = "Render a fixed template, or map the value to a name from an allow-list."
+
+[[rules]]
+id = "RB-017"
+title = "Administration engine mounted (Rails)"
+severity = "low"
+cwe = "CWE-306"
+ignore_case = false
+languages = ["ruby"]
+pattern = '\bmount\s+(Sidekiq::Web|PgHero::Engine|Flipper::UI|GraphiQL::Rails::Engine|Blazer::Engine|RailsAdmin::Engine|GoodJob::Engine|MissionControl::Jobs::Engine|Resque::Server|Rswag::Ui::Engine)\b'
+advice = "Mount it inside an authenticate or constraints block that requires an administrator."
+
+[[rules]]
+id = "RB-018"
+title = "WebSocket origin check disabled (Action Cable)"
+severity = "medium"
+cwe = "CWE-1385"
+languages = ["ruby"]
+pattern = '\baction_cable\.disable_request_forgery_protection\s*=\s*true\b'
+advice = "List the origins in config.action_cable.allowed_request_origins."
+
+# ── Frameworks: checklists ───────────────────────────────────────────────────
+# One domain by framework, added to the checklists of its language (prompts.FRAMEWORKS): only
+# what the framework adds, never a point that the checklist of the language already has.
+
+[[checklist]]
+domain = "django"
+id = "DJ-01"
+title = "Query built from request keys"
+what_to_look_for = "Request data expanded into the ORM: filter(**request.GET.dict()), exclude, annotate, alias or Q(**data), where the client chooses the lookup (password__startswith) or the alias; order_by or values with a client name; raw(), extra(), RawSQL and cursor.execute without params."
+cwe = "CWE-89"
+
+[[checklist]]
+domain = "django"
+id = "DJ-02"
+title = "Object-level access"
+what_to_look_for = "get_object_or_404(Model, pk=pk) or generic views (DetailView, UpdateView, DeleteView) without a get_queryset() filtered by the owner or tenant; Model.objects.get in a view reached with a client id; ModelAdmin without get_queryset and has_*_permission when several tenants share the admin site."
+cwe = "CWE-639"
+
+[[checklist]]
+domain = "django"
+id = "DJ-03"
+title = "View protection"
+what_to_look_for = "Views without login_required or permission_required; LoginRequiredMixin or PermissionRequiredMixin not placed first in the parent classes, so without effect; login_not_required used to go around LoginRequiredMiddleware; checks made in a template only; URLs included twice, one without the decorator."
+cwe = "CWE-862"
+
+[[checklist]]
+domain = "django"
+id = "DJ-04"
+title = "Django REST framework permissions"
+what_to_look_for = "No DEFAULT_PERMISSION_CLASSES (AllowAny applies); has_object_permission relied on where it never runs: lists, creation, @action or views that do not call get_object(); querysets not filtered in a ViewSet; router that exposes delete or update without need; related fields whose queryset lets the client link the object of somebody else; no throttling on sign-in."
+cwe = "CWE-863"
+
+[[checklist]]
+domain = "django"
+id = "DJ-05"
+title = "Fields of forms and serializers"
+what_to_look_for = "ModelForm or ModelSerializer with fields = '__all__' or exclude; is_staff, owner, tenant or price missing from read_only_fields; depth or nested serializers that return the fields of a related user; owner taken from the payload instead of serializer.save(owner=request.user)."
+cwe = "CWE-915"
+
+[[checklist]]
+domain = "django"
+id = "DJ-06"
+title = "Templates and safe strings"
+what_to_look_for = "mark_safe, |safe or autoescape off on stored data; format_html called with a string already formatted; template variables in unquoted attributes, href, or inside a script instead of json_script; custom tags and filters marked is_safe without conditional_escape."
+cwe = "CWE-79"
+
+[[checklist]]
+domain = "django"
+id = "DJ-07"
+title = "Production settings"
+what_to_look_for = "Warnings of manage.py check --deploy; DEBUG or ALLOWED_HOSTS that fall back to an open value when the variable is absent; SECURE_PROXY_SSL_HEADER set although the proxy does not remove this header from the client; HSTS, secure cookies and CSRF_TRUSTED_ORIGINS; debug toolbar, silk or the admin site reachable from the Internet."
+cwe = "CWE-16"
+
+[[checklist]]
+domain = "django"
+id = "DJ-08"
+title = "Uploads and media files"
+what_to_look_for = "FileField without a check of size, extension and content; SVG or HTML served from MEDIA_URL on the origin of the application; private files served by the web server without a check of the view; upload_to built with the name sent by the client; DATA_UPLOAD_MAX_MEMORY_SIZE or DATA_UPLOAD_MAX_NUMBER_FIELDS set to None."
+cwe = "CWE-434"
+
+[[checklist]]
+domain = "django"
+id = "DJ-09"
+title = "Pickle, signed values and tasks"
+what_to_look_for = "Cache (Redis, Memcached) writable by another application, as Django stores pickles in it; PickleSerializer for the sessions; Celery that accepts pickle; signing.loads without max_age or salt; tasks that trust an identifier or a role given by the client and do not check the rights again."
+cwe = "CWE-502"
+
+[[checklist]]
+domain = "flask"
+id = "FL-01"
+title = "Protection of routes and blueprints"
+what_to_look_for = "login_required written above @app.route, so without effect (the route must be the outermost decorator); blueprint without a before_request check whose new routes are public; before_request that lists the public endpoints by path instead of by endpoint name; view found by <id> without a check of its owner."
+cwe = "CWE-862"
+
+[[checklist]]
+domain = "flask"
+id = "FL-02"
+title = "Client-side session"
+what_to_look_for = "Confidential data put in session: the cookie is signed, not encrypted; SECRET_KEY short, committed or shared between environments, which lets anybody forge a session; role or tenant trusted from the session after a change of rights; no way to revoke a session (use a server-side store)."
+cwe = "CWE-565"
+
+[[checklist]]
+domain = "flask"
+id = "FL-03"
+title = "CSRF"
+what_to_look_for = "Flask has no CSRF protection by default: state-changing views authenticated by a cookie without CSRFProtect; csrf.exempt on a whole blueprint; actions accepted over GET; SESSION_COOKIE_SAMESITE not set."
+cwe = "CWE-352"
+
+[[checklist]]
+domain = "flask"
+id = "FL-04"
+title = "Jinja templates"
+what_to_look_for = "render_template_string with request data (server-side template injection); templates whose extension is not .html, .htm, .xml, .xhtml or .svg, where autoescape is off; |safe and Markup on stored data; variables in unquoted attributes or href; HTML returned as an f-string by a view."
+cwe = "CWE-1336"
+
+[[checklist]]
+domain = "flask"
+id = "FL-05"
+title = "Files and request size"
+what_to_look_for = "send_file or open with a name of the request instead of send_from_directory; file.filename used without secure_filename (which can return an empty name); no MAX_CONTENT_LENGTH; uploads stored under static/."
+cwe = "CWE-22"
+
+[[checklist]]
+domain = "flask"
+id = "FL-06"
+title = "Debugger and development server"
+what_to_look_for = "debug=True, FLASK_DEBUG or the Werkzeug debugger reachable (its console runs code, the PIN can be computed from readable files); app.run used as the production server; error handlers that return the exception."
+cwe = "CWE-489"
+
+[[checklist]]
+domain = "flask"
+id = "FL-07"
+title = "Extensions"
+what_to_look_for = "Flask-Admin views without is_accessible; Flask-CORS without origins, or with supports_credentials and a broad regex; Flask-Login redirecting to next without a check of the host; Flask-Limiter with an in-memory store and several workers; Flask-Caching keys that ignore the user."
+cwe = "CWE-306"
+
+[[checklist]]
+domain = "flask"
+id = "FL-08"
+title = "Proxy and host"
+what_to_look_for = "ProxyFix enabled without a proxy, or with more hops than there are proxies (the client then chooses its address and host); url_for(_external=True) in an e-mail built on the Host header without SERVER_NAME or TRUSTED_HOSTS."
+cwe = "CWE-348"
+
+[[checklist]]
+domain = "fastapi"
+id = "FA-01"
+title = "Security dependencies on every route"
+what_to_look_for = "Routes, routers or WebSocket endpoints without the authentication dependency (prefer dependencies=[...] on the router); include_router called twice, once without it; sub-applications added with mount(), which do not inherit the dependencies of the parent; Security(..., scopes=[...]) declared while the dependency never compares SecurityScopes."
+cwe = "CWE-862"
+
+[[checklist]]
+domain = "fastapi"
+id = "FA-02"
+title = "Object-level access"
+what_to_look_for = "Path parameter passed to the query without the user or the tenant; ownership checked in the read route but not in PUT, PATCH, DELETE or the export; current user injected in the signature but never used."
+cwe = "CWE-639"
+
+[[checklist]]
+domain = "fastapi"
+id = "FA-03"
+title = "Response models"
+what_to_look_for = "Routes that return an ORM entity or a dict without response_model or a return annotation; response class returned directly, which skips the filter; read model that inherits from the table or the creation model (password hash, tokens, internal notes)."
+cwe = "CWE-200"
+
+[[checklist]]
+domain = "fastapi"
+id = "FA-04"
+title = "Request models"
+what_to_look_for = "SQLModel table class used as the body, one model shared by creation, update and reading; extra='allow'; update applied without exclude_unset or with server fields (role, owner_id, is_active); body read with request.json() without a model; strings, lists and pagination without max_length or le."
+cwe = "CWE-915"
+
+[[checklist]]
+domain = "fastapi"
+id = "FA-05"
+title = "Tokens and optional authentication"
+what_to_look_for = "OAuth2PasswordBearer, HTTPBearer or APIKeyHeader taken for a verification: they only read the header; auto_error=False without a refusal when the value is None; jwt.decode without algorithms, audience and issuer; user not read again, so a disabled account keeps its access."
+cwe = "CWE-287"
+
+[[checklist]]
+domain = "fastapi"
+id = "FA-06"
+title = "Event loop and resource limits"
+what_to_look_for = "Blocking calls (requests, a synchronous driver, password hashing, large files) inside async def, which stop every request; UploadFile read whole, no limit of body size (Starlette sets none); no timeout on outgoing calls; no rate limit on sign-in."
+cwe = "CWE-770"
+
+[[checklist]]
+domain = "fastapi"
+id = "FA-07"
+title = "Middleware, documentation and errors"
+what_to_look_for = "/docs, /redoc and /openapi.json public in production without need; order of the middlewares (the last one added runs first), so that a check runs after what it protects; CORSMiddleware with a wildcard and credentials; TrustedHostMiddleware missing; exception handlers that return str(exc) or the rejected input with its secrets."
+cwe = "CWE-16"
+
+[[checklist]]
+domain = "fastapi"
+id = "FA-08"
+title = "Dependencies, state and background tasks"
+what_to_look_for = "User or tenant kept in a global or in app.state; lru_cache on a function that depends on the user; dependency with yield that commits after an error; BackgroundTasks that use a closed session or do not check the rights; app.dependency_overrides left in shipped code."
+cwe = "CWE-362"
+
+[[checklist]]
+domain = "spring"
+id = "SP-01"
+title = "Order of the security rules"
+what_to_look_for = "Broad matcher placed before a precise one (the first match applies); several SecurityFilterChain without securityMatcher or @Order, or no chain for some paths; no final anyRequest().authenticated() or denyAll(); matcher limited to one HTTP method; FORWARD and ERROR dispatches; web.ignoring() instead of permitAll()."
+cwe = "CWE-862"
+
+[[checklist]]
+domain = "spring"
+id = "SP-02"
+title = "Method security that does not run"
+what_to_look_for = "@PreAuthorize, @Secured or @RolesAllowed without @EnableMethodSecurity (with the matching option); method called from the same class, private or final, which the proxy does not see; hasRole and hasAuthority mixed up (ROLE_ prefix); SecurityContext lost in @Async or in another thread."
+cwe = "CWE-863"
+
+[[checklist]]
+domain = "spring"
+id = "SP-03"
+title = "Object-level access and exposed repositories"
+what_to_look_for = "findById(id) without the owner or the tenant; Spring Data REST that publishes every repository, delete included; Pageable sort on any property, without maximum size; Open Session in View and lazy relations serialized by Jackson."
+cwe = "CWE-639"
+
+[[checklist]]
+domain = "spring"
+id = "SP-04"
+title = "Data binding"
+what_to_look_for = "JPA entity as @RequestBody or @ModelAttribute instead of a DTO; no setAllowedFields in @InitBinder for form binding; @Valid missing, or missing on nested objects and list elements; @Validated missing on the class for the constraints on parameters."
+cwe = "CWE-915"
+
+[[checklist]]
+domain = "spring"
+id = "SP-05"
+title = "Actuator and administration"
+what_to_look_for = "exposure.include=* or heapdump, env, configprops, loggers, gateway reachable; management port published; /actuator/** in a permitAll; show-values or show-details to everyone; Spring Boot Admin, H2 console or Swagger UI in production."
+cwe = "CWE-497"
+
+[[checklist]]
+domain = "spring"
+id = "SP-06"
+title = "Expression language and view names"
+what_to_look_for = "SpelExpressionParser on request data, or with StandardEvaluationContext instead of SimpleEvaluationContext; annotations (@Query, @Cacheable, @PreAuthorize) built from input; controller that returns a view name or a redirect: holding a request value (Thymeleaf evaluates __${...}__); th:utext."
+cwe = "CWE-917"
+
+[[checklist]]
+domain = "spring"
+id = "SP-07"
+title = "CSRF, CORS and session"
+what_to_look_for = "csrf disabled although a cookie or HTTP Basic authenticates the browser; http.cors() without a CorsConfigurationSource, or @CrossOrigin wider than the global configuration; allowedOriginPatterns(\"*\") with credentials; STATELESS declared while a session is created elsewhere; logout that does not invalidate the tokens."
+cwe = "CWE-352"
+
+[[checklist]]
+domain = "spring"
+id = "SP-08"
+title = "OAuth2 resource server and passwords"
+what_to_look_for = "Resource server that checks the issuer but not the audience (not checked by default); roles mapped from a claim that the user can edit; jwk-set-uri alone, without an issuer; {noop} or a custom PasswordEncoder; UserDetailsService that reveals whether an account exists."
+cwe = "CWE-287"
+
+[[checklist]]
+domain = "spring"
+id = "SP-09"
+title = "Profiles, configuration and devtools"
+what_to_look_for = "Secrets in application-*.yml or in a Config Server without authentication; dev or test profile active in production, or @Profile(\"!prod\") that opens the security; spring-boot-devtools in the artifact; ddl-auto other than validate or none; server.error.include-* set to always."
+cwe = "CWE-16"
+
+[[checklist]]
+domain = "react"
+id = "RC-01"
+title = "HTML and DOM escape hatches"
+what_to_look_for = "dangerouslySetInnerHTML without a sanitizer applied at rendering; refs used to write innerHTML; Markdown or rich-text renderers with raw HTML allowed; HTML sanitized, then changed before it is injected."
+cwe = "CWE-79"
+
+[[checklist]]
+domain = "react"
+id = "RC-02"
+title = "URLs given to elements"
+what_to_look_for = "href, src, action, formAction or xlinkHref from user data without a check of the scheme (javascript:, data:) and host; navigate() or window.location with a parameter of the URL (open redirect)."
+cwe = "CWE-601"
+
+[[checklist]]
+domain = "react"
+id = "RC-03"
+title = "Props and components chosen by the data"
+what_to_look_for = "Object from the API or the URL spread on an element ({...data}), which can bring dangerouslySetInnerHTML, href or event handlers; createElement with a type taken from the data; dynamic import() with a client name."
+cwe = "CWE-79"
+
+[[checklist]]
+domain = "react"
+id = "RC-04"
+title = "Secrets in the bundle"
+what_to_look_for = "Private keys, service accounts or internal addresses in NEXT_PUBLIC_, VITE_, REACT_APP_ or EXPO_PUBLIC_ variables, in the code, or in published source maps; third-party API called from the browser with a private key instead of through the server."
+cwe = "CWE-200"
+
+[[checklist]]
+domain = "react"
+id = "RC-05"
+title = "Authorization in the interface only"
+what_to_look_for = "Protected routes, hidden buttons or roles read from the store with no equivalent check in the API; data loaded in full, then filtered in the component; feature flags that carry unreleased or administration data."
+cwe = "CWE-602"
+
+[[checklist]]
+domain = "react"
+id = "RC-06"
+title = "Tokens and cached data"
+what_to_look_for = "Access or refresh token in localStorage or in a persisted store (redux-persist, zustand persist) instead of an HttpOnly cookie; query cache, service worker or store not cleared at sign-out; personal data sent to the error tracker or analytics."
+cwe = "CWE-922"
+
+[[checklist]]
+domain = "react"
+id = "RC-07"
+title = "Server rendering"
+what_to_look_for = "Initial state written with JSON.stringify into a script without escaping <; whole entity passed as a prop to a client component, so sent to the browser; module-level variable that keeps the data of a user between two requests."
+cwe = "CWE-79"
+
+[[checklist]]
+domain = "react"
+id = "RC-08"
+title = "Frames, messages and third-party scripts"
+what_to_look_for = "message listeners that do not check event.origin; iframe without sandbox, or with allow-scripts and allow-same-origin on content of the same origin; tag managers and widgets loaded on the sign-in or payment pages without need."
+cwe = "CWE-346"
+
+[[checklist]]
+domain = "nextjs"
+id = "NX-01"
+title = "Server Actions"
+what_to_look_for = "Each 'use server' function is a public HTTP endpoint: session, rights on the object and schema validation (zod) must be checked inside the action itself, not only in the page that shows the form; arguments bound with .bind or hidden fields trusted; whole entity returned to the client."
+cwe = "CWE-862"
+
+[[checklist]]
+domain = "nextjs"
+id = "NX-02"
+title = "Authorization outside the middleware"
+what_to_look_for = "Rights checked only in the middleware (proxy.ts) or in a layout: the matcher can miss a path, a layout does not run again at each navigation, and a flaw such as CVE-2025-29927 skips it; the check must be next to the data access, for pages, route handlers and actions."
+cwe = "CWE-285"
+
+[[checklist]]
+domain = "nextjs"
+id = "NX-03"
+title = "Data sent to client components"
+what_to_look_for = "Entity with sensitive fields passed from a server component to a 'use client' one, as every prop is in the page; data-access modules without import 'server-only'; getServerSideProps or getStaticProps returning more than the page shows; secrets in the env key of next.config."
+cwe = "CWE-200"
+
+[[checklist]]
+domain = "nextjs"
+id = "NX-04"
+title = "Route handlers and CSRF"
+what_to_look_for = "Route handlers (app/**/route.ts, pages/api) that change data with a cookie session and no check of the Origin or token: only the Server Actions compare the Origin; state changed by a GET handler; serverActions.allowedOrigins too broad; webhooks parsed before the check of their signature."
+cwe = "CWE-352"
+
+[[checklist]]
+domain = "nextjs"
+id = "NX-05"
+title = "Cache shared between users"
+what_to_look_for = "Personalized data in 'use cache', unstable_cache, a cached fetch or a static page without the user in the key; Cache-Control: public on an authenticated answer; revalidation route without a secret; draft mode enabled without a check."
+cwe = "CWE-668"
+
+[[checklist]]
+domain = "nextjs"
+id = "NX-06"
+title = "Requests made by the server"
+what_to_look_for = "images.remotePatterns with a wildcard host; rewrites whose destination takes a parameter in the host; fetch in a server component or a handler to a URL of the request, or built with the Host header; redirect() to a parameter."
+cwe = "CWE-918"
+
+[[checklist]]
+domain = "nextjs"
+id = "NX-07"
+title = "Headers and exposure"
+what_to_look_for = "No Content-Security-Policy with a nonce, or unsafe-inline scripts; no frame-ancestors; dangerouslyAllowSVG; productionBrowserSourceMaps; test or preview deployments open to everyone with production data."
+cwe = "CWE-1021"
+
+[[checklist]]
+domain = "nextjs"
+id = "NX-08"
+title = "Versions of Next.js and React"
+what_to_look_for = "Version of next, react-server-dom-* or of a framework that embeds them without the fixes of CVE-2025-29927 (middleware bypass) and CVE-2025-55182 (code execution through React Server Components); check the installed version in the lockfile, not the range of package.json."
+cwe = "CWE-1395"
+
+[[checklist]]
+domain = "vue"
+id = "VU-01"
+title = "v-html and rendering functions"
+what_to_look_for = "v-html, or innerHTML in h() and JSX, on user or CMS data without a sanitizer; Markdown rendered with html: true."
+cwe = "CWE-79"
+
+[[checklist]]
+domain = "vue"
+id = "VU-02"
+title = "Templates built from data"
+what_to_look_for = "Template string or Vue.compile fed with user data; full build mounted on HTML rendered by the server that holds user content, where {{ }} is evaluated; <component :is> with a name taken from the data."
+cwe = "CWE-94"
+
+[[checklist]]
+domain = "vue"
+id = "VU-03"
+title = "URL, attribute and style bindings"
+what_to_look_for = ":href or :src from user data without a check of the scheme; v-bind=\"object\" with an object from the API; :style with user values (overlay, clickjacking); router.push, navigateTo or window.location with a query parameter."
+cwe = "CWE-601"
+
+[[checklist]]
+domain = "vue"
+id = "VU-04"
+title = "Navigation guards and stores"
+what_to_look_for = "beforeEach, route middleware or a Pinia role as the only protection, without a check in the API; token persisted in localStorage by pinia-plugin-persistedstate; stores not reset at sign-out."
+cwe = "CWE-602"
+
+[[checklist]]
+domain = "vue"
+id = "VU-05"
+title = "Nuxt server routes"
+what_to_look_for = "Files of server/api and server/routes are public endpoints: session and rights checked in each one, as the route middleware of the pages does not protect them; body and query read without readValidatedBody or getValidatedQuery; proxyRequest or $fetch to a URL of the request; no CSRF protection with a cookie session."
+cwe = "CWE-862"
+
+[[checklist]]
+domain = "vue"
+id = "VU-06"
+title = "Nuxt configuration and payload"
+what_to_look_for = "Secret in runtimeConfig.public or app.config; whole entity returned by useFetch or useAsyncData and written in the payload of the page (use pick or a DTO); devtools or source maps in production."
+cwe = "CWE-200"
+
+[[checklist]]
+domain = "vue"
+id = "VU-07"
+title = "State shared between requests (SSR)"
+what_to_look_for = "ref, reactive or store created at module level on the server, shared by every user, instead of useState or one store by request; cached routes (routeRules swr or isr, defineCachedEventHandler) that answer personalized data."
+cwe = "CWE-668"
+
+[[checklist]]
+domain = "express"
+id = "EX-01"
+title = "Order of the middlewares"
+what_to_look_for = "Routes or routers registered before the authentication, the rate limit or helmet; app.use('/admin', auth) while the same router is mounted on another path; middleware that calls next() after it refused, or that forgets return; authorization written in some handlers only."
+cwe = "CWE-862"
+
+[[checklist]]
+domain = "express"
+id = "EX-02"
+title = "Path comparison"
+what_to_look_for = "Rights decided on req.path or req.url with ===, startsWith or a regex, although the router ignores the case and the final slash (/Admin, /admin/) and decodes the parameters; req.originalUrl compared with its query string."
+cwe = "CWE-863"
+
+[[checklist]]
+domain = "express"
+id = "EX-03"
+title = "Type of the parameters"
+what_to_look_for = "req.query, req.body or req.params values used as strings although they can be an array or an object (?a[]=1, ?a[$ne]=1): checks with includes or length bypassed, NoSQL operators, exceptions; no schema at the entry of the handler."
+cwe = "CWE-20"
+
+[[checklist]]
+domain = "express"
+id = "EX-04"
+title = "Errors and rejected promises"
+what_to_look_for = "async handlers whose rejection is not passed to next() (Express 4 does not do it): request that hangs or process that stops; no final error handler with four arguments, or one that returns err.stack; response sent twice after an error."
+cwe = "CWE-755"
+
+[[checklist]]
+domain = "express"
+id = "EX-05"
+title = "Sessions"
+what_to_look_for = "express-session with MemoryStore, a constant secret or a default cookie; no req.session.regenerate at sign-in nor destroy at sign-out; saveUninitialized: true; no CSRF protection with a cookie session (csurf is no longer maintained)."
+cwe = "CWE-384"
+
+[[checklist]]
+domain = "express"
+id = "EX-06"
+title = "Views and files"
+what_to_look_for = "res.render(view, req.query) or a view name taken from the request; <%- %> in EJS, != in Pug and {{{ }}} in Handlebars; res.sendFile or res.download with a client path and no root option; express.static on the project directory."
+cwe = "CWE-94"
+
+[[checklist]]
+domain = "express"
+id = "EX-07"
+title = "Limits and proxy"
+what_to_look_for = "express.json and urlencoded with a huge limit; no rate limit on sign-in, or one whose key is forged because of trust proxy: true; server timeouts disabled; helmet or its policy missing; cors() with a function that accepts any origin."
+cwe = "CWE-770"
+
+[[checklist]]
+domain = "nestjs"
+id = "NS-01"
+title = "Guards"
+what_to_look_for = "Controllers without @UseGuards when no APP_GUARD protects everything; @Public or a metadata read only on the handler and not on the class (getAllAndOverride); role guard that returns true when no role is declared, or that runs before the authentication; global guards added with app.useGlobalGuards, which do not reach the gateways and hybrid microservices."
+cwe = "CWE-862"
+
+[[checklist]]
+domain = "nestjs"
+id = "NS-02"
+title = "Validation of the DTOs"
+what_to_look_for = "No global ValidationPipe, or without whitelist and forbidNonWhitelisted; DTO declared as an interface or a type, never validated; nested objects without @ValidateNested and @Type; @Body('field') or any, not validated; PartialType that makes a server field writable."
+cwe = "CWE-20"
+
+[[checklist]]
+domain = "nestjs"
+id = "NS-03"
+title = "Serialized answers"
+what_to_look_for = "@Exclude without ClassSerializerInterceptor, or on plain objects returned by the ORM (Prisma, find with lean), which it does not filter; entity returned with its password hash or tokens; @Res() that skips the interceptors."
+cwe = "CWE-200"
+
+[[checklist]]
+domain = "nestjs"
+id = "NS-04"
+title = "GraphQL, WebSocket and microservices"
+what_to_look_for = "Guard that reads switchToHttp() in a GraphQL or WebSocket context and lets it through when the request is undefined; @ResolveField without a check of its own; gateway with cors: true and no authentication in handleConnection; @MessagePattern handlers that trust the user given in the message."
+cwe = "CWE-863"
+
+[[checklist]]
+domain = "nestjs"
+id = "NS-05"
+title = "State of the providers"
+what_to_look_for = "User, tenant or request kept in a field of a provider, which is a singleton shared by every request; REQUEST-scoped provider expected inside a Passport strategy or a scheduled job; CacheInterceptor on an authenticated route, whose key is the URL alone."
+cwe = "CWE-362"
+
+[[checklist]]
+domain = "nestjs"
+id = "NS-06"
+title = "Persistence"
+what_to_look_for = "synchronize: true in production; query() or createQueryBuilder with interpolated strings, orderBy with a client field; repository.save(dto), which updates the row whose id is in the body; findOne({ where: { id: undefined } }), which returns the first row."
+cwe = "CWE-639"
+
+[[checklist]]
+domain = "nestjs"
+id = "NS-07"
+title = "Application configuration"
+what_to_look_for = "ConfigModule without a validation schema, so a missing secret becomes undefined; JwtModule with a constant secret or without signOptions; ThrottlerModule imported without its ThrottlerGuard; Swagger, GraphQL playground or devtools in production; exception filter that returns the message of the database."
+cwe = "CWE-16"
+
+[[checklist]]
+domain = "aspnet"
+id = "ASP-01"
+title = "Order of the pipeline"
+what_to_look_for = "UseAuthorization before UseAuthentication or UseRouting; private files served by UseStaticFiles before the authorization; UseForwardedHeaders after the components that read the address or the scheme; endpoint in a Map branch that does not go through the authorization."
+cwe = "CWE-862"
+
+[[checklist]]
+domain = "aspnet"
+id = "ASP-02"
+title = "Endpoints without a policy"
+what_to_look_for = "No FallbackPolicy; minimal API routes added outside the group that has RequireAuthorization; SignalR hubs, gRPC services, health checks and Razor Pages forgotten; [AllowAnonymous] on a class, which wins over the [Authorize] of its actions; several [Authorize] thought to be alternatives (they add up)."
+cwe = "CWE-862"
+
+[[checklist]]
+domain = "aspnet"
+id = "ASP-03"
+title = "Resource-based authorization"
+what_to_look_for = "FindAsync(id) without the user or the tenant; IAuthorizationService.AuthorizeAsync whose result is not read; EF Core global query filters removed by IgnoreQueryFilters, or absent from raw SQL; AuthorizationHandler that calls Succeed on an error or without the resource."
+cwe = "CWE-639"
+
+[[checklist]]
+domain = "aspnet"
+id = "ASP-04"
+title = "Antiforgery and cookies"
+what_to_look_for = "MVC without AutoValidateAntiforgeryToken; minimal APIs that change data from a JSON body with a cookie, as the antiforgery middleware covers the form binding only; SameSite=None without need; cookie shared between sub-domains."
+cwe = "CWE-352"
+
+[[checklist]]
+domain = "aspnet"
+id = "ASP-05"
+title = "Blazor"
+what_to_look_for = "[Authorize] on a component that is not a page, without effect; rights checked by AuthorizeView only and not in the handler or the service; secrets or business rules in Blazor WebAssembly, readable by the user; singleton service that keeps the data of a circuit; (MarkupString) on user data; JavaScript interop with user values."
+cwe = "CWE-602"
+
+[[checklist]]
+domain = "aspnet"
+id = "ASP-06"
+title = "Data Protection keys"
+what_to_look_for = "Keys not persisted (sessions lost at each start) or stored without ProtectKeysWith*; same key ring and application name for applications that do not trust each other; long-lived tokens protected without ToTimeLimitedDataProtector."
+cwe = "CWE-320"
+
+[[checklist]]
+domain = "aspnet"
+id = "ASP-07"
+title = "Proxy and host"
+what_to_look_for = "KnownProxies or KnownNetworks cleared; AllowedHosts set to *, while links of e-mails are built with Request.Host; rate limiter whose partition is an address given by the client."
+cwe = "CWE-348"
+
+[[checklist]]
+domain = "aspnet"
+id = "ASP-08"
+title = "ASP.NET Core Identity"
+what_to_look_for = "lockoutOnFailure: false; weak password options; RequireConfirmedAccount off; ExternalLoginSignInAsync with bypassTwoFactor, or accounts linked by e-mail alone; roles kept in the cookie after a change (security stamp interval); account existence revealed by the messages; MapIdentityApi endpoints published without need."
+cwe = "CWE-307"
+
+[[checklist]]
+domain = "laravel"
+id = "LV-01"
+title = "Policies and route model binding"
+what_to_look_for = "Route model binding used without authorize(), can or a policy: the binding finds the object of anybody; nested routes without scopeBindings(); FormRequest whose authorize() returns true without a check elsewhere; Gate::before that answers true too broadly; Filament or Nova resources without a policy."
+cwe = "CWE-639"
+
+[[checklist]]
+domain = "laravel"
+id = "LV-02"
+title = "Eloquent attributes"
+what_to_look_for = "$guarded = [], forceFill or create($request->all()); role, user_id or price in $fillable; $request->validate() called, then $request->all() used; models returned without $hidden or an API resource (password, remember_token)."
+cwe = "CWE-915"
+
+[[checklist]]
+domain = "laravel"
+id = "LV-03"
+title = "Raw expressions and column names"
+what_to_look_for = "DB::raw, whereRaw or orderByRaw with a variable; orderBy, select, pluck or a JSON path with a column of the request, which is never bound; unique rule whose ignore() takes a value of the request; scopes removed by withoutGlobalScopes in a multi-tenant application."
+cwe = "CWE-89"
+
+[[checklist]]
+domain = "laravel"
+id = "LV-04"
+title = "Blade"
+what_to_look_for = "{!! !!} on stored data; {{ }} inside a script, an event handler or a href, where the HTML escaping is not enough (use @js or Js::from); component attributes that receive user HTML; Blade::render on user text."
+cwe = "CWE-79"
+
+[[checklist]]
+domain = "laravel"
+id = "LV-05"
+title = "Livewire and Inertia"
+what_to_look_for = "Public Livewire properties changed by the client (identifier, price, role) without #[Locked] or a new check; public methods callable by anybody without authorize(); Inertia props or shared data that carry the whole user or model."
+cwe = "CWE-862"
+
+[[checklist]]
+domain = "laravel"
+id = "LV-06"
+title = "Keys, debug and consoles"
+what_to_look_for = "APP_DEBUG=true or APP_KEY committed (it decrypts the cookies and forges the signed links, up to code execution where a payload is unserialized); Telescope, Horizon, Pulse, Debugbar or log viewers without their gate; web root set on the project instead of public/, which serves .env."
+cwe = "CWE-489"
+
+[[checklist]]
+domain = "laravel"
+id = "LV-07"
+title = "CSRF, signed links and API tokens"
+what_to_look_for = "Routes exempted from the CSRF check beyond the signed webhooks; signed route without the signed middleware or without expiry; Sanctum tokens without abilities or expiration, abilities never checked with tokenCan; stateful domains too broad; sign-in without throttle."
+cwe = "CWE-352"
+
+[[checklist]]
+domain = "laravel"
+id = "LV-08"
+title = "Uploads and storage"
+what_to_look_for = "storeAs with getClientOriginalName() or getClientOriginalExtension(); no mimes, max or File rule; confidential files on the public disk; Storage::get or download with a path of the request; SVG served inline."
+cwe = "CWE-434"
+
+[[checklist]]
+domain = "symfony"
+id = "SF-01"
+title = "Firewalls and access_control"
+what_to_look_for = "Broad access_control rule before a precise one: only the first match applies; path without ^, or limited to some methods; path covered by no firewall, or by the dev one whose pattern is too broad; role_hierarchy ignored by an in_array on getRoles() instead of isGranted()."
+cwe = "CWE-862"
+
+[[checklist]]
+domain = "symfony"
+id = "SF-02"
+title = "Voters and object access"
+what_to_look_for = "Entity resolved from the route (#[MapEntity]) without #[IsGranted] with its subject or denyAccessUnlessGranted; voter whose supports() misses an attribute, so that nobody votes; allow_if_all_abstain; affirmative strategy with a voter that grants too easily."
+cwe = "CWE-639"
+
+[[checklist]]
+domain = "symfony"
+id = "SF-03"
+title = "Forms, payloads and serializer"
+what_to_look_for = "Form bound to an entity with a role or owner field; #[MapRequestPayload] or deserialize into an entity instead of a DTO, or without validation constraints; #[Groups] missing on output, so every property leaves; API Platform operations without security, or with security where securityPostDenormalize is needed."
+cwe = "CWE-915"
+
+[[checklist]]
+domain = "symfony"
+id = "SF-04"
+title = "Doctrine"
+what_to_look_for = "DQL, QueryBuilder expressions or DBAL queries built by concatenation; orderBy field or direction from the request; findBy($request->query->all()); SQL filters (tenant, soft delete) disabled or not applied to native queries."
+cwe = "CWE-89"
+
+[[checklist]]
+domain = "symfony"
+id = "SF-05"
+title = "Twig"
+what_to_look_for = "|raw or autoescape false on stored data; variables in a script or a href without the js or url escaping strategy; functions declared is_safe that return user data; createTemplate or template_from_string on user text (server-side template injection)."
+cwe = "CWE-79"
+
+[[checklist]]
+domain = "symfony"
+id = "SF-06"
+title = "CSRF"
+what_to_look_for = "Links and buttons outside the Form component that change data without isCsrfTokenValid or #[IsCsrfTokenValid]; actions accepted over GET; csrf_protection off; form_login without enable_csrf."
+cwe = "CWE-352"
+
+[[checklist]]
+domain = "symfony"
+id = "SF-07"
+title = "Environment, profiler and APP_SECRET"
+what_to_look_for = "APP_ENV=dev or APP_DEBUG=1 in production, /_profiler or /_wdt reachable; APP_SECRET with the default value or committed: with the fragments enabled, it signs /_fragment URLs, up to code execution; real secrets in .env instead of the vault or the environment."
+cwe = "CWE-489"
+
+[[checklist]]
+domain = "symfony"
+id = "SF-08"
+title = "Proxies, sign-in and messages"
+what_to_look_for = "trusted_proxies set to REMOTE_ADDR although the application is reachable directly; trusted_hosts missing while links are built from the request; no login_throttling; remember_me without signature on the password; Messenger with PhpSerializer on a queue that others can write to."
+cwe = "CWE-348"
+
+[[checklist]]
+domain = "rails"
+id = "RL-01"
+title = "Filters and object scope"
+what_to_look_for = "before_action with only: or except: that misses an action added later; skip_before_action :authenticate_user! inherited by sub-controllers; Model.find(params[:id]) instead of current_user.models.find; policy_scope or load_and_authorize_resource missing on index; nested resource loaded without its parent."
+cwe = "CWE-639"
+
+[[checklist]]
+domain = "rails"
+id = "RL-02"
+title = "Parameters and queries"
+what_to_look_for = "permit with a role, an owner id or *_attributes without need; permit(settings: {}), which accepts any key; find_by(token: params[:token]) with a nil or an array; order, pluck, calculate or a JSON path with a client column; Ransack without ransackable_attributes."
+cwe = "CWE-915"
+
+[[checklist]]
+domain = "rails"
+id = "RL-03"
+title = "Render and redirect"
+what_to_look_for = "render params[:template], render file: or inline: with request data; redirect_to with allow_other_host: true or a stored URL without url_from; to_json or as_json of a model without only:."
+cwe = "CWE-601"
+
+[[checklist]]
+domain = "rails"
+id = "RL-04"
+title = "CSRF and API controllers"
+what_to_look_for = "skip_forgery_protection on a controller that accepts the session cookie; null_session mixed with another authentication of the browser; ActionController::API with a cookie session and no CSRF check; state changed by a GET route (match without via:)."
+cwe = "CWE-352"
+
+[[checklist]]
+domain = "rails"
+id = "RL-05"
+title = "Active Storage and Action Text"
+what_to_look_for = "Blob links that work without sign-in for whoever knows them, for confidential files (use an authenticated controller); no check of content type and size on attachments; direct uploads open to anonymous users; content types served inline widened; image variants with parameters of the request."
+cwe = "CWE-434"
+
+[[checklist]]
+domain = "rails"
+id = "RL-06"
+title = "Action Cable, Turbo and jobs"
+what_to_look_for = "Channel that calls stream_from with a parameter without a check of the rights in subscribed; connection without identified_by nor reject_unauthorized_connection; partial broadcast to every subscriber with fields reserved to some; jobs that receive a user id and do not check the rights again; secrets in the arguments of the jobs, visible in the console."
+cwe = "CWE-862"
+
+[[checklist]]
+domain = "rails"
+id = "RL-07"
+title = "Production configuration"
+what_to_look_for = "force_ssl off, config.hosts empty, consider_all_requests_local true; content_security_policy missing or with unsafe-inline; filter_parameters without the tokens and personal data of the application; config.load_defaults left on an old version, which keeps the former insecure defaults."
+cwe = "CWE-16"
+
+[[checklist]]
+domain = "rails"
+id = "RL-08"
+title = "Devise and has_secure_password"
+what_to_look_for = "Devise without lockable or a rate limit (rack-attack, rate_limit), paranoid mode off (account enumeration); OmniAuth callback that links an account by e-mail alone, or request phase over GET; session not reset at sign-in (reset_session); generated tokens without expiry or purpose (generates_token_for, signed_id)."
+cwe = "CWE-287"

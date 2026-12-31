@@ -44,7 +44,7 @@ own criteria and leave no trace. Security Review gives them:
 
 | | |
 |---|---|
-| 🔍 **Detection** | 250+ rules and 190+ checklist items for about twenty languages and platforms (Python, Java, Go, C#, TypeScript, Docker, Kubernetes, Terraform, CI...), and 297 [OpenGrep](https://docs.security-review.net/review/analysis/opengrep/) SAST rules (165 taint rules) |
+| 🔍 **Detection** | 330+ rules and 300+ checklist items for about twenty languages and platforms (Python, Java, Go, C#, TypeScript, Docker, Kubernetes, Terraform, CI...) and [13 frameworks](https://docs.security-review.net/review/checklists/#frameworks) (Django, Spring, Next.js, Laravel...), and 297 [OpenGrep](https://docs.security-review.net/review/analysis/opengrep/) SAST rules (165 taint rules) |
 | 📦 **Dependencies** | manifests, lockfiles and SBOMs checked against the [OSV database](https://docs.security-review.net/review/analysis/dependencies/), offline; [projects affected](https://docs.security-review.net/usage/vulnerabilities/) by a new CVE, without a new scan |
 | 🛡️ **Prompt injection** | [detection of hidden instructions](https://docs.security-review.net/review/analysis/read-guard/) aimed at AI assistants in the files they read |
 | 📐 **Your standards** | your own [rules](https://docs.security-review.net/review/rules/), [checklists](https://docs.security-review.net/review/checklists/) and [development standards](https://docs.security-review.net/review/standards/), given to the assistant before it codes |
