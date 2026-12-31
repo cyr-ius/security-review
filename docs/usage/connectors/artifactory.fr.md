@@ -26,6 +26,8 @@ Activez ensuite le connecteur.
 
 Dans l'onglet **Projets**, un administrateur associe chaque projet aux applications qu'il livre (10
 au plus) : recherchez une partie du chemin (`acme/orders`), choisissez l'application, puis le projet.
+Si le projet n'existe pas encore, choisissez **+ Nouveau projet…** (permission `projects.create`) et
+donnez-lui le nom de son dépôt Git : ses prochaines revues rejoindront ainsi le même projet.
 
 Une application est le dossier qui contient ses versions :
 

@@ -15,6 +15,10 @@ export const artifacts = defineMessages({
       'Part of its path in Artifactory, 2 characters at least. Upper and lower case differ.',
     'artifacts.searchNone': 'No application found in the repositories of the connection.',
     'artifacts.choose': 'Choose an application',
+    'artifacts.newProject': '+ New project…',
+    'artifacts.newProjectName': 'Name of the new project',
+    'artifacts.newProjectHelp':
+      'The name of its Git repository, so that its next reviews reach the same project.',
     'artifacts.link': 'Link to the project',
     'artifacts.linked': 'Application linked to {project}.',
     'artifacts.unlink': 'Unlink {application} from {project}',
@@ -47,6 +51,10 @@ export const artifacts = defineMessages({
       'Une partie de son chemin dans Artifactory, 2 caractères au moins. Majuscules et minuscules comptent.',
     'artifacts.searchNone': 'Aucune application trouvée dans les dépôts de la connexion.',
     'artifacts.choose': 'Choisissez une application',
+    'artifacts.newProject': '+ Nouveau projet…',
+    'artifacts.newProjectName': 'Nom du nouveau projet',
+    'artifacts.newProjectHelp':
+      'Le nom de son dépôt Git, pour que ses prochaines revues rejoignent le même projet.',
     'artifacts.link': 'Associer au projet',
     'artifacts.linked': 'Application associée à {project}.',
     'artifacts.unlink': 'Dissocier {application} de {project}',
@@ -79,6 +87,10 @@ export const artifacts = defineMessages({
       'Parte de su ruta en Artifactory, 2 caracteres como mínimo. Distingue mayúsculas y minúsculas.',
     'artifacts.searchNone': 'Ninguna aplicación encontrada en los repositorios de la conexión.',
     'artifacts.choose': 'Elija una aplicación',
+    'artifacts.newProject': '+ Nuevo proyecto…',
+    'artifacts.newProjectName': 'Nombre del nuevo proyecto',
+    'artifacts.newProjectHelp':
+      'El nombre de su repositorio Git, para que sus próximas revisiones lleguen al mismo proyecto.',
     'artifacts.link': 'Asociar al proyecto',
     'artifacts.linked': 'Aplicación asociada a {project}.',
     'artifacts.unlink': 'Desasociar {application} de {project}',

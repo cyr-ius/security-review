@@ -24,6 +24,7 @@ from ..reports.services import NotFoundError
 from ..storage.database import session_scope
 from ..storage.models import ArtifactLink, utcnow
 from ..storage.project_names import normalize_project
+from ..storage.projects import project_exists
 from . import artifactory, connections, core
 from .api import Connection, ConnectorError
 from .registry import source
@@ -76,6 +77,7 @@ def add_link(settings: Settings, project: str, application: str, actor: str) -> 
     Raises:
         ValueError: If the project or the application is invalid, already linked, or if the
             project has too many applications.
+        NotFoundError: If the project does not exist.
         ConnectorError: If the application is outside the repositories of the connection.
     """
     project = normalize_project(project)
@@ -83,6 +85,9 @@ def add_link(settings: Settings, project: str, application: str, actor: str) -> 
         raise ValueError("invalid application: expected repository/path/name")
     artifactory.check_allowed(_connection(settings), application)
     with session_scope() as session:
+        # A mistyped name would link a project nobody sees: creating one takes projects.create
+        if not project_exists(session, project):
+            raise NotFoundError(f"Project '{project}' does not exist: create it first")
         links = _links(session, project)
         if any(link.application == application for link in links):
             raise ValueError(f"{application} is already linked to {project}")

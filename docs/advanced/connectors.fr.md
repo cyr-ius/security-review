@@ -108,7 +108,7 @@ Import depuis [Artifactory](../usage/connectors/artifactory.md) :
 |---|---|---|
 | `GET /api/v1/artifacts/applications?search=` | `settings.manage` | Applications des dépôts listés dont le chemin contient le texte (50 au plus) |
 | `GET /api/v1/artifacts/links` | `settings.manage` | Applications associées à tous les projets |
-| `POST /api/v1/projects/{project}/artifacts` | `settings.manage` | Associe une application : `{"application": "docker-prod-local/acme/orders"}` |
+| `POST /api/v1/projects/{project}/artifacts` | `settings.manage` | Associe une application : `{"application": "docker-prod-local/acme/orders"}` ; `404` si le projet n'existe pas (`POST /api/v1/projects` le crée) |
 | `DELETE /api/v1/projects/{project}/artifacts/{id}` | `settings.manage` | Dissocie une application (les rapports sont conservés) |
 | `GET /api/v1/projects/{project}/artifacts` | `reports.read` sur le projet | Ses applications, leur dernier import, et si l'appelant peut importer maintenant (`importable`) |
 | `GET /api/v1/projects/{project}/artifacts/{id}/versions` | `reports.write` sur le projet | Versions livrées, la plus récente d'abord (100 au plus) |

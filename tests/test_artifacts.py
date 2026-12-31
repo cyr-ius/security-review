@@ -7,7 +7,7 @@ import zipfile
 from urllib.parse import unquote, urlsplit
 
 import pytest
-from conftest import make_user
+from conftest import known_projects, make_user
 from starlette.testclient import TestClient
 from test_advisories import osv
 from test_depscan import load
@@ -122,6 +122,7 @@ def client(web_sessions, jfrog, tmp_path) -> TestClient:  # noqa: F811
     assert web_sessions.get(search, headers=admin).status_code == 409
     switched = web_sessions.put(f"{source}/enabled", headers=admin, json={"enabled": True})
     assert switched.status_code == 200
+    known_projects("shop", "secret", "web", "old-web")
     return web_sessions
 
 
@@ -142,6 +143,7 @@ def test_a_member_imports_the_versions_in_production_of_its_project(client):
     admin = auth("admin")
     found = client.get("/api/v1/artifacts/applications?search=orders", headers=admin).json()
     assert [(item["application"], item["latest"]) for item in found] == [(ORDERS, "1.10.0")]
+    assert link(client, "shpo", ORDERS).status_code == 404  # mistyped: no project is made up
     orders, billing = link(client, "shop", ORDERS), link(client, "shop", BILLING)
     assert (orders.status_code, billing.status_code) == (201, 201)
     assert link(client, "shop", ORDERS).status_code == 422  # already linked

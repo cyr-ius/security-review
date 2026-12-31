@@ -235,7 +235,7 @@
                 [links]="links.value() ?? []"
                 [projectNames]="projectNames()"
                 [enabled]="connector.enabled && !locked()"
-                (changed)="links.reload()"
+                (changed)="links.reload(); projects.reload()"
               />
             } @else {
               <app-connector-targets

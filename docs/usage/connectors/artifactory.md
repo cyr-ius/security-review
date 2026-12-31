@@ -27,6 +27,8 @@ Then switch the connector on.
 
 In the **Projects** tab, an administrator links each project to the applications it delivers (10 at
 most): search part of the path (`acme/orders`), choose the application, then the project.
+When the project does not exist yet, choose **+ New project…** (`projects.create` permission) and give
+it the name of its Git repository: its next reviews then reach the same project.
 
 An application is the folder that holds its versions:
 

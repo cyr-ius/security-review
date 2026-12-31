@@ -1,12 +1,16 @@
 import { DatePipe } from '@angular/common';
-import { Component, inject, input, output, signal } from '@angular/core';
-import { FormField, form, maxLength, minLength, required } from '@angular/forms/signals';
+import { Component, computed, inject, input, output, signal } from '@angular/core';
+import { FormField, form, hidden, maxLength, minLength, required } from '@angular/forms/signals';
 import { firstValueFrom } from 'rxjs';
 import { Message, msg } from '../../../core/i18n/i18n.service';
 import { TranslatePipe } from '../../../core/i18n/translate.pipe';
 import { ArtifactApplication, ArtifactLink } from '../../../core/models/api.models';
 import { ApiService } from '../../../core/services/api.service';
+import { AuthService } from '../../../core/services/auth.service';
 import { errorDetail } from '../../../shared/utils/error-detail';
+
+/** Choice of the project list that creates a project: never a project name, which has no "+". */
+const NEW_PROJECT = '+';
 
 /**
  * Applications of Artifactory linked to the projects, in the settings dialog of the source: an
@@ -19,6 +23,7 @@ import { errorDetail } from '../../../shared/utils/error-detail';
 })
 export class ArtifactLinksComponent {
   private readonly api = inject(ApiService);
+  readonly auth = inject(AuthService);
 
   readonly links = input.required<readonly ArtifactLink[]>();
   readonly projectNames = input.required<readonly string[]>();
@@ -33,14 +38,23 @@ export class ArtifactLinksComponent {
     minLength(path.text, 2);
     maxLength(path.text, 100);
   });
-  readonly linkModel = signal({ project: '', application: '' });
+  readonly newProject = NEW_PROJECT;
+  readonly linkModel = signal({ project: '', newName: '', application: '' });
   readonly linkForm = form(this.linkModel, (path) => {
     required(path.project);
     required(path.application);
+    hidden(path.newName, ({ valueOf }) => valueOf(path.project) !== NEW_PROJECT);
+    required(path.newName);
+    maxLength(path.newName, 200);
   });
 
   /** Applications found (null: no search yet). */
   readonly found = signal<readonly ArtifactApplication[] | null>(null);
+  /** Projects created here, until the page reloads its list. */
+  private readonly created = signal<readonly string[]>([]);
+  readonly projects = computed(() =>
+    [...new Set([...this.projectNames(), ...this.created()])].sort(),
+  );
   readonly busy = signal(false);
   readonly message = signal<Message | null>(null);
   readonly error = signal<Message | null>(null);
@@ -63,10 +77,20 @@ export class ArtifactLinksComponent {
     if (this.linkForm().invalid()) {
       return;
     }
-    const { project, application } = this.linkModel();
+    const { application, newName } = this.linkModel();
+    let project = this.linkModel().project;
     await this.run(async () => {
+      if (project === NEW_PROJECT) {
+        // The server normalizes the name; the project stays chosen if the link then fails
+        project = (await firstValueFrom(this.api.createProject(newName.trim()))).project;
+        // The session now reads this project
+        this.auth.setIdentity(await firstValueFrom(this.api.me()));
+        this.created.update((names) => [...names, project]);
+        this.linkModel.update((model) => ({ ...model, project, newName: '' }));
+        this.changed.emit();
+      }
       await firstValueFrom(this.api.linkArtifact(project, application));
-      this.linkModel.set({ project: '', application: '' });
+      this.linkModel.set({ project: '', newName: '', application: '' });
       this.changed.emit();
       return msg('artifacts.linked', { project });
     });

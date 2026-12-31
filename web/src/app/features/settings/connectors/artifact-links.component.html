@@ -113,11 +113,32 @@
             [formField]="linkForm.project"
           >
             <option value="">-</option>
-            @for (name of projectNames(); track name) {
+            @if (auth.can('projects.create')) {
+              <option [value]="newProject">{{ 'artifacts.newProject' | t }}</option>
+            }
+            @for (name of projects(); track name) {
               <option [value]="name">{{ name }}</option>
             }
           </select>
         </div>
+        @if (!linkForm.newName().hidden()) {
+          <div class="col-12">
+            <label class="form-label small mb-1" for="artifact-new-project">{{
+              'artifacts.newProjectName' | t
+            }}</label>
+            <input
+              id="artifact-new-project"
+              class="form-control form-control-sm"
+              type="text"
+              autocomplete="off"
+              aria-describedby="artifact-new-project-help"
+              [formField]="linkForm.newName"
+            />
+            <div class="form-text" id="artifact-new-project-help">
+              {{ 'artifacts.newProjectHelp' | t }}
+            </div>
+          </div>
+        }
         <div class="col-12">
           <button
             type="submit"
