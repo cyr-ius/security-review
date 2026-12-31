@@ -260,3 +260,9 @@ from .tokens import (  # noqa: F401
     ProjectTokenSecret,
     TokenRoleChoice,
 )
+from .vulnerabilities import (  # noqa: F401
+    AdvisoryPackage,
+    ProjectImpact,
+    Vulnerability,
+    VulnerabilityPage,
+)

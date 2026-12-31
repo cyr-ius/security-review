@@ -84,6 +84,7 @@ export const DOC_LINKS = {
       fr: 'mise-a-jour-automatique-par-le-serveur-controller',
     },
   },
+  vulnerabilities: { path: 'usage/vulnerabilities/' },
   connectors: { path: 'usage/connectors/' },
   audit: { path: 'usage/audit-metrics/' },
   syslog: {

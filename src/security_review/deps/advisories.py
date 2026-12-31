@@ -232,6 +232,7 @@ def convert_record(
         summary=str(record.get("summary") or record.get("details") or "")[:500],
         severity=extract_severity(record),
         aliases=json.dumps([str(a) for a in record.get("aliases", []) or []]),
+        published=str(record.get("published") or "")[:40] or None,
         modified=str(record.get("modified") or "")[:40] or None,
         imported_at=utcnow(),
     )

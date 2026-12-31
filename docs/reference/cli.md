@@ -45,7 +45,7 @@ start (code `2`) while `security-review-controller db upgrade` has not been run.
 |---|---|---|
 | `serve [--host …] [--port …] [--tls-certfile …] [--tls-keyfile …]` | Serves the REST API (`/api/v1`) and the web interface (`/ui`) | [Controller server](../advanced/architecture/controller.md), [TLS](../advanced/tls.md) |
 | `db upgrade` / `db status` | Migrates the schema (Alembic) and seeds the default rules, or shows the revision | [Schema migrations](../advanced/database.md#schema-migrations) |
-| `db prune [--days N]` | Deletes the reports without findings older than `N` days (default `SECREVIEW_EMPTY_REPORT_RETENTION_DAYS`), except the latest of each project | [Retention](../advanced/database.md#retention-of-reports-without-findings) |
+| `db prune [--days N]` | Deletes the reports without findings older than `N` days (default `SECREVIEW_EMPTY_REPORT_RETENTION_DAYS`), except the latest of each project and its current dependency scan | [Retention](../advanced/database.md#retention-of-reports-without-findings) |
 | `token create --label NAME [--role ROLE] [--project P …] [--expires-in-days N]` | Creates a Bearer token, possibly limited to several projects and with a validity, and shows its secret once | [Bearer tokens](../advanced/bearer-tokens.md), [roles](../usage/tokens.md) |
 | `token list [--project P]` / `token revoke ID\|LABEL` | Lists or revokes the tokens | [Bearer tokens](../advanced/bearer-tokens.md) |
 | `token rotate ID\|LABEL [--grace-hours H] [--expires-in-days N]` | Replaces the secret of a token (same label, role and projects) and shows the new one once; the previous one works for `H` more hours (`0` to `168`) | [Expiry and rotation](../advanced/bearer-tokens.md#expiry-and-rotation-of-tokens) |

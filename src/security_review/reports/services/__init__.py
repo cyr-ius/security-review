@@ -39,6 +39,7 @@ from .findings import (  # noqa: F401
     project_posture,
     project_revision,
 )
+from .inventories import current_inventory_reports  # noqa: F401
 from .persistence import (  # noqa: F401
     get_report,
     list_reports,

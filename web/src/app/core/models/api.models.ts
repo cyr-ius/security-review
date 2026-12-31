@@ -743,6 +743,22 @@ export type AdvisoryUpdate = Refine<Api.AdvisoryUpdate, { trigger: 'schedule' | 
 /** GET /api/v1/advisories */
 export type AdvisoryOverview = Refine<Api.AdvisoryOverview, { updates: AdvisoryUpdate[] }>;
 
+/** GET /api/v1/vulnerabilities: advisories found and the projects they affect. */
+export type VulnerabilityPage = Api.VulnerabilityPage;
+export type Vulnerability = Api.Vulnerability;
+
+/** Search, filter and sort of the vulnerabilities. */
+export interface VulnerabilityQuery {
+  /** Package, ``package@version`` or advisory id (none: what affects the projects). */
+  search?: string;
+  /** Any of these severities (empty: every one). */
+  severity: readonly Severity[];
+  sort_by: 'published' | 'severity';
+  sort_direction: 'asc' | 'desc';
+  limit: number;
+  offset: number;
+}
+
 /** GET /api/v1/permissions: a permission and whether it can be limited to projects. */
 export type PermissionInfo = Api.PermissionInfo;
 

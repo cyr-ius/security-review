@@ -51,6 +51,13 @@ export interface AdvisoryOverview {
   updates: Array<AdvisoryUpdate>;
 }
 
+/** A package covered by an advisory. */
+export interface AdvisoryPackage {
+  ecosystem: string;
+  name: string;
+  fixed_versions: Array<string>;
+}
+
 /** One OSV update of the history. */
 export interface AdvisoryUpdate {
   id: number;
@@ -1795,6 +1802,19 @@ export interface ProjectFrameworksReport {
   checks: Array<StoredChecklistResult>;
 }
 
+/** A vulnerable component version used by a project, in its last dependency scan. */
+export interface ProjectImpact {
+  project: string;
+  ecosystem: string;
+  package: string;
+  version: string;
+  file: string;
+  recommended_upgrade: string | null;
+  branch: string | null;
+  report_id: number;
+  scanned_at: string;
+}
+
 /**
  * A web user who has the project, with its per-project permissions given there (empty
  * when it only has every project) and those it holds on every project (read only here).
@@ -2762,6 +2782,32 @@ export interface ValidationError {
   type: string;
   input?: unknown;
   ctx?: Record<string, unknown>;
+}
+
+/** An advisory of the database and the projects it affects. */
+export interface Vulnerability {
+  advisory_id: string;
+  aliases: Array<string>;
+  summary: string;
+  severity: Severity;
+  severity_known: boolean;
+  published: string | null;
+  modified: string | null;
+  packages: Array<AdvisoryPackage>;
+  packages_total: number;
+  projects_affected: number;
+  impacts: Array<ProjectImpact>;
+  impacts_total: number;
+}
+
+/** Advisories found, among the projects the caller reads. */
+export interface VulnerabilityPage {
+  total: number;
+  advisories: Array<Vulnerability>;
+  projects_checked: number;
+  projects_unchecked: Array<string>;
+  last_imported_at: string | null;
+  stale: boolean;
 }
 
 /**

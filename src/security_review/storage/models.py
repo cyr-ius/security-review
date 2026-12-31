@@ -661,12 +661,16 @@ class Advisory(SQLModel, table=True):
     summary: str = Field(default="")
     severity: str | None = Field(default=None, max_length=10)  # critical/high/medium/low or None
     aliases: str = Field(default="[]")  # JSON list (CVE ids...)
+    published: str | None = Field(default=None, max_length=40)
     modified: str | None = Field(default=None, max_length=40)
     imported_at: datetime = Field(default_factory=utcnow, index=True)
 
 
 class AdvisoryAffected(SQLModel, table=True):
     """A package (and its affected versions) covered by an advisory."""
+
+    # The lookups give both: an ecosystem alone matches hundreds of thousands of rows
+    __table_args__ = (Index("ix_advisoryaffected_component", "ecosystem", "package"),)
 
     id: int | None = Field(default=None, primary_key=True)
     advisory_id: str = Field(foreign_key="advisory.id", index=True, max_length=100)

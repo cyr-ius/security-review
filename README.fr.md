@@ -46,7 +46,7 @@ leur apporte :
 | | |
 |---|---|
 | 🔍 **Détection** | plus de 250 règles et 190 items de checklist pour une vingtaine de langages et plateformes (Python, Java, Go, C#, TypeScript, Docker, Kubernetes, Terraform, CI...), et 297 règles SAST [OpenGrep](https://docs.security-review.net/fr/review/analysis/opengrep/) (dont 165 de propagation) |
-| 📦 **Dépendances** | manifestes, lockfiles et SBOM comparés à la [base OSV](https://docs.security-review.net/fr/review/analysis/dependencies/), hors ligne |
+| 📦 **Dépendances** | manifestes, lockfiles et SBOM comparés à la [base OSV](https://docs.security-review.net/fr/review/analysis/dependencies/), hors ligne ; [projets impactés](https://docs.security-review.net/fr/usage/vulnerabilities/) par une nouvelle CVE, sans rescanner |
 | 🛡️ **Injection de prompt** | [détection des instructions cachées](https://docs.security-review.net/fr/review/analysis/read-guard/) visant les assistants IA dans les fichiers qu'ils lisent |
 | 📐 **Vos normes** | vos propres [règles](https://docs.security-review.net/fr/review/rules/), [checklists](https://docs.security-review.net/fr/review/checklists/) et [normes de développement](https://docs.security-review.net/fr/review/standards/), transmises à l'assistant avant qu'il code |
 | 🧩 **Agents sans MCP** | la revue exportée en [Agent Skill](https://docs.security-review.net/fr/advanced/agent-skill/) (AWS Transform, Kiro...) depuis la page **Règles** ou la CLI, enregistrée avec `security-review-ci report` |

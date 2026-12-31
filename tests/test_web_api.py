@@ -28,7 +28,7 @@ from security_review.auth import access_control, oidc, token_store, web_users
 from security_review.clients import skill_bundle
 from security_review.config import get_settings
 from security_review.connectors import transport
-from security_review.deps import advisory_sync
+from security_review.deps import advisories, advisory_sync, depscan
 from security_review.http_server import Role
 from security_review.observability import audit
 from security_review.reports import policies, project_profile, services
@@ -486,6 +486,28 @@ def test_findings_of_every_project_stay_in_the_scope_of_a_project_reader(secured
     other = services.list_project_findings("billing")["findings"][0]["id"]
     assert secured.get(f"/api/v1/findings/{other}", headers=headers).status_code == 404
     assert secured.get("/api/v1/findings/99999", headers=headers).status_code == 404
+
+
+def test_vulnerabilities_only_name_the_projects_of_a_project_reader(secured, tmp_path):
+    record = {
+        "id": "GHSA-1",
+        "affected": [
+            {"package": {"ecosystem": "PyPI", "name": "requests"}, "versions": ["2.19.0"]}
+        ],
+    }
+    (tmp_path / "osv.json").write_text(json.dumps(record), encoding="utf-8")
+    advisories.import_advisories(tmp_path / "osv.json")
+    scans = depscan.scan_files([("requirements.txt", "requests==2.19.0\n")])
+    for project in ("shop-api", "billing"):
+        depscan.save(scans, project)
+    services.save_report("hidden", "Never scanned", [])
+    make_user("shop-only", USER_PASSWORD, "reader", ["shop-api"])
+    for params in ({}, {"search": "requests"}):
+        answer = secured.get(
+            "/api/v1/vulnerabilities", params=params, headers=session_headers(secured, "shop-only")
+        )
+        assert [i["project"] for i in answer.json()["advisories"][0]["impacts"]] == ["shop-api"]
+        assert "billing" not in answer.text and "hidden" not in answer.text
 
 
 def test_findings_and_reports_show_and_filter_the_review_type(client):

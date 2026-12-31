@@ -79,7 +79,9 @@ Le serveur Controller supprime ces rapports dès qu'ils ont plus de
 `SECREVIEW_EMPTY_REPORT_RETENTION_DAYS` jours (`90` par défaut) : au démarrage, puis
 chaque jour. Le dernier rapport de chaque projet est toujours conservé, si bien qu'un projet ne
 disparaît jamais de la liste, et un rapport avec des findings n'est jamais supprimé, quel que
-soit leur statut. `0` désactive la purge.
+soit leur statut. Le scan de dépendances qui donne les composants utilisés aujourd'hui par un projet
+est aussi conservé, pour les [projets impactés par une nouvelle vulnérabilité](../usage/vulnerabilities.md).
+`0` désactive la purge.
 
 La même purge peut être lancée à la demande, par exemple depuis une tâche planifiée quand le
 serveur Controller ne tourne pas :

@@ -43,7 +43,9 @@ export type SearchTarget =
   /** The checklists, searched the same way (``#PY-01``). */
   | { kind: 'checklists'; search: string }
   /** The development standards, searched for a text. */
-  | { kind: 'standards'; search: string };
+  | { kind: 'standards'; search: string }
+  /** The vulnerability database, searched for a package, one of its versions or an advisory. */
+  | { kind: 'vulnerabilities'; search: string };
 
 /** ``#report:<value>`` or ``#finding:<value>`` (case-insensitive). */
 const QUALIFIER = /^#(report|finding)s?:(.*)$/i;
@@ -98,6 +100,12 @@ const FINDING_NUMBER = /^#F\d{1,15}$/i;
 
 /** ``#5`` alone: a number without its letter, either the finding or the report. */
 const BARE_ID = /^#(\d{1,15})$/;
+
+/** ``vuln:lodash``: only the vulnerability database. */
+const VULNERABILITY = /^vuln:\s*(\S+)$/i;
+
+/** ``CVE-2026-1234``, ``GHSA-...`` or ``lodash@4.17.20``: surely for the vulnerability database. */
+const ADVISORY_OR_VERSION = /^(?:(?:CVE|PYSEC|OSV|RUSTSEC|GO|MAL)-\d\S*|GHSA-\w\S*|\S+@v?\d\S*)$/i;
 
 /** What the user typed, split into its parts. */
 interface ParsedSearch {
@@ -197,7 +205,8 @@ function parse(raw: string): ParsedSearch {
  * Targets of what the user typed, the first one opened by Enter. ``#R7`` alone opens report 7
  * and ``#F12`` alone finding 12, as the interface numbers them; ``#5`` alone offers finding 5
  * and report 5; ``#PY-004`` alone offers the rule, the checklist item and the findings of that
- * id; plain text also offers the rules, the checklists and the standards containing it. One qualifier, anywhere:
+ * id; ``vuln:lodash`` searches the vulnerability database, first offered for a CVE or
+ * ``lodash@4.17.20``; plain text also offers the rules, the checklists and the standards containing it. One qualifier, anywhere:
  * - ``#report:<number>``: that report, its findings searched for the rest of the text
  *   (``xss #report:1``: "xss" in report 1);
  * - ``#finding:<number>``: that finding, in its report;
@@ -215,6 +224,10 @@ export function parseSearch(raw: string): SearchTarget[] {
     return [];
   }
   const typed = raw.trim();
+  const vulnerability = VULNERABILITY.exec(typed);
+  if (vulnerability) {
+    return [{ kind: 'vulnerabilities', search: vulnerability[1].slice(0, MAX_SEARCH_CHARS) }];
+  }
   const ruleId = isRuleId(typed) ? RULE_ID.exec(typed) : null;
   if (ruleId) {
     // A rule or a checklist item: both offered, the likely one first, then the findings of the
@@ -265,7 +278,16 @@ export function parseSearch(raw: string): SearchTarget[] {
           { kind: 'standards', search: text },
         ]
       : [];
-  return [{ kind: 'findings', text, filters }, { kind: 'reports', text, filters }, ...references];
+  const lists: SearchTarget[] = [
+    { kind: 'findings', text, filters },
+    { kind: 'reports', text, filters },
+  ];
+  // The name of a package is one word
+  const packages: SearchTarget[] =
+    plain && text && !text.includes(' ') ? [{ kind: 'vulnerabilities', search: text }] : [];
+  return ADVISORY_OR_VERSION.test(text)
+    ? [...packages, ...lists, ...references]
+    : [...lists, ...packages, ...references];
 }
 
 /**

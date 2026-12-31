@@ -1,0 +1,78 @@
+# Vulnerabilities
+
+The **Vulnerabilities** page (`reports.read`) answers two questions:
+
+- a new vulnerability has just been published: **which of our projects are affected?**
+- is this package, or this version of it, **known to be vulnerable?**
+
+It compares the [OSV database](../review/analysis/dependencies.md#offline-vulnerability-database-osv-format)
+of the Controller server with the components of the last dependency scan of each project. A
+vulnerability published after this scan is found **without scanning again**, as soon as the
+database is updated.
+
+## Projects affected
+
+Without a search, the page lists the advisories that affect at least one of your projects, the
+latest published first. The button of the **Projects** column shows, for each project, the
+vulnerable version, the file, the version to upgrade to and the scan it comes from.
+
+You only see the projects you may read. The status of the findings is not taken into account: a
+project whose risk was accepted stays listed.
+
+## Searching a package or a CVE
+
+Type in the field of the top bar: on the page itself, or from any other page after Ctrl+Shift+K,
+where a CVE, a GHSA or `package@version` first offers the vulnerability database.
+
+| Input | To |
+|---|---|
+| `lodash` | List the advisories of the packages whose name contains it, the exact name first |
+| `lodash@4.17.20`, `log4j-core@2.14.1` | List only the advisories that affect this version (the group of a Maven artifact and the scope of an npm package may be left out) |
+| `CVE-2021-44228`, `GHSA-jfh8-c2jp-5v3q` | Find an advisory by its id or one of its aliases |
+| `vuln:lodash` | From any page, offer the vulnerability database only |
+
+The search covers the whole database, including the advisories that affect none of your projects.
+The page sorts by severity or publication date and filters on the severity.
+
+## Projects not checked
+
+A project whose dependencies are unknown **may be affected**: the page counts and names these
+projects instead of presenting them as safe. To have a project checked, save its dependency scan
+from its pipeline, on each change of the default branch:
+
+```bash
+security-review-ci scan-deps uv.lock web/package-lock.json --project my-project --save
+```
+
+- Only the scans saved by [`security-review-ci`](../review/analysis/dependencies.md#scan-in-a-pipeline-security-review-ci-scan-deps)
+  keep the components (up to `SECREVIEW_MAX_DEPENDENCY_INVENTORY`), not a review saved by an
+  agent.
+- The page reads the last scan of the default branch of the project, or of any branch when the
+  default branch is unknown or was never scanned. Several scans of the same commit are added up.
+- Only the exact versions are compared: scan the lockfile or an SBOM, since a range
+  (`requests>=2`) has no version.
+- The [purge](../advanced/database.md#retention-of-reports-without-findings) keeps these scans,
+  even without findings.
+
+The publication date (**Published**) is empty for the advisories imported before version 15.15,
+until the next update of the database.
+
+## REST API
+
+`GET /api/v1/vulnerabilities` returns the same data, for example from a script that watches the new
+advisories, with an [API token](tokens.md):
+
+```bash
+curl -H "Authorization: Bearer $TOKEN" \
+  "https://secreview.example.com/api/v1/vulnerabilities?search=CVE-2021-44228"
+```
+
+| Parameter | Value |
+|---|---|
+| `search` | Package, `package@version` or advisory id; left out: what affects the projects |
+| `severity` | `critical`, `high`, `medium` or `low`, may be repeated |
+| `sort_by`, `sort_direction` | `published` (default) or `severity`; `desc` (default) or `asc` |
+| `limit`, `offset` | Page (50 by default, at most `SECREVIEW_MAX_LIST_LIMIT`) |
+
+Each advisory has its `impacts` (project, package, version, file, `recommended_upgrade`,
+`report_id`); `projects_unchecked` names the projects not checked, to handle as "unknown".
