@@ -221,9 +221,13 @@ Les images vont sur `ghcr.io/sec-review/security-review` et
 `docker.io/cyrius44/security-review`. L'exécution manuelle est
 **Actions → Docker image → Run workflow**.
 
-Mise en place unique : un jeton d'accès Docker Hub (lecture et écriture) dans le secret du dépôt
-`DOCKERHUB_TOKEN` ; GHCR utilise le jeton du workflow. Après la première publication, rendez le
-paquet GHCR public (**Packages → security-review → Package settings**).
+Une version stable met aussi à jour la page Docker Hub : son texte est `.github/dockerhub.md` (en
+anglais seulement), sa description courte est dans `docker.yml`. Modifiez-les avec le README. Si
+cette étape échoue, le job signale une erreur, mais la publication continue.
+
+Mise en place unique : un jeton d'accès Docker Hub (lecture, écriture et suppression : Docker Hub
+exige cette portée pour modifier la page) dans le secret du dépôt `DOCKERHUB_TOKEN` ; GHCR
+utilise le jeton du workflow. Après la première publication, rendez le paquet GHCR public (**Packages → security-review → Package settings**).
 
 ### Actions épinglées
 
