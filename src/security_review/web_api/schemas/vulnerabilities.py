@@ -37,6 +37,8 @@ class Vulnerability(BaseModel):
     severity: Severity
     # False when the advisory has no severity (medium is assumed)
     severity_known: bool
+    # CVSS v3 base score, of an alias when the advisory has none; None when unknown
+    cvss_score: float | None
     # Unknown for an advisory imported by an older version
     published: str | None
     modified: str | None

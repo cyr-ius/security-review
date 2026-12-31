@@ -474,28 +474,45 @@ def find_vulnerabilities(queries: list[Query]) -> list[dict]:
     return results
 
 
+def _load_advisories(session: Session, ids: set[str]) -> dict[str, Advisory]:
+    """The advisories of the database, by id (an unknown one is left out)."""
+    ordered = sorted(ids)
+    return {
+        row.id: row
+        for start in range(0, len(ordered), BATCH_SIZE)
+        for row in session.exec(
+            select(Advisory).where(col(Advisory.id).in_(ordered[start : start + BATCH_SIZE]))
+        ).all()
+    }
+
+
+def cvss_scores(session: Session, advisories: dict[str, Advisory]) -> dict[str, float | None]:
+    """CVSS v3 base score of each advisory, by id.
+
+    Without one, the highest of the advisories that describe the same issue: PYSEC records often
+    have no vector when the GHSA one has.
+    """
+    aliases = {
+        key: json.loads(row.aliases) for key, row in advisories.items() if row.cvss_score is None
+    }
+    others = _load_advisories(session, {a for names in aliases.values() for a in names})
+    scores = {key: row.cvss_score for key, row in advisories.items()}
+    for key, names in aliases.items():
+        known = [others[a].cvss_score for a in names if a in others]
+        scores[key] = max((s for s in known if s is not None), default=None)
+    return scores
+
+
 def advisory_facts(session: Session, advisory_ids: set[str]) -> dict[str, dict]:
     """What the database knows of advisories, by id (an unknown one is left out).
 
-    ``cves`` are its CVE ids. ``cvss_score`` is its CVSS v3 base score or, without one, the
-    highest of the advisories that describe the same issue: PYSEC records often have no vector
-    when the GHSA one has. ``fixed`` gives the versions that fix each package, by ecosystem and
-    normalized name.
+    ``cves`` are its CVE ids. ``cvss_score`` is the one of ``cvss_scores``. ``fixed`` gives
+    the versions that fix each package, by ecosystem and normalized name.
     """
 
-    def load(ids: set[str]) -> dict[str, Advisory]:
-        ordered = sorted(ids)
-        return {
-            row.id: row
-            for start in range(0, len(ordered), BATCH_SIZE)
-            for row in session.exec(
-                select(Advisory).where(col(Advisory.id).in_(ordered[start : start + BATCH_SIZE]))
-            ).all()
-        }
-
-    known = load(advisory_ids)
+    known = _load_advisories(session, advisory_ids)
     aliases = {key: json.loads(row.aliases) for key, row in known.items()}
-    others = load({a for key, row in known.items() if row.cvss_score is None for a in aliases[key]})
+    scores = cvss_scores(session, known)
     fixed: dict[str, dict[tuple[str, str], list[str]]] = defaultdict(dict)
     ordered = sorted(known)
     for start in range(0, len(ordered), BATCH_SIZE):
@@ -506,17 +523,14 @@ def advisory_facts(session: Session, advisory_ids: set[str]) -> dict[str, dict]:
         ).all():
             versions = fixed[row.advisory_id].setdefault((row.ecosystem, row.package), [])
             versions.extend(json.loads(row.fixed))
-    facts = {}
-    for key, row in known.items():
-        scores = [others[a].cvss_score for a in aliases[key] if a in others]
-        facts[key] = {
+    return {
+        key: {
             "cves": sorted({a for a in (key, *aliases[key]) if a.startswith("CVE-")}),
-            "cvss_score": row.cvss_score
-            if row.cvss_score is not None
-            else max((s for s in scores if s is not None), default=None),
+            "cvss_score": scores[key],
             "fixed": fixed.get(key, {}),
         }
-    return facts
+        for key in known
+    }
 
 
 def severity_or_default(label: str | None) -> Severity:

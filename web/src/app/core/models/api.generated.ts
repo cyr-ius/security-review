@@ -2823,6 +2823,7 @@ export interface Vulnerability {
   summary: string;
   severity: Severity;
   severity_known: boolean;
+  cvss_score: number | null;
   published: string | null;
   modified: string | null;
   packages: Array<AdvisoryPackage>;

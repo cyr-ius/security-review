@@ -56,6 +56,14 @@ def test_an_advisory_published_after_the_scan_names_the_projects_it_affects(tmp_
     [found] = exposure.list_vulnerabilities(visible, "cve-2026-1")["advisories"]
     assert (found["advisory_id"], found["projects_affected"]) == ("GHSA-new", 1)
 
+    # Filtered by project: only what affects it, also with a search, never out of the scope
+    def of(project, search=None):
+        return exposure.list_vulnerabilities(visible, search, only=[project])
+
+    assert ids(of("shop")) == ids(of("shop", "requests")) == ["GHSA-new", "GHSA-old"]
+    assert ids(of("billing")) == ids(of("billing", "requests")) == []
+    assert ids(of("secret")) == ids(of("secret", "requests")) == []
+
 
 def test_search_of_a_package_and_of_one_of_its_versions(tmp_path):
     load(
@@ -109,15 +117,19 @@ def test_the_purge_keeps_the_scan_a_new_advisory_is_compared_with(tmp_path):
 
 
 def test_csv_export_lists_every_impact_and_neutralizes_formulas(tmp_path, monkeypatch):
+    vector = "AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:H"
     scan("shop", "requests==2.19.0\n")
     scan("billing", "requests==2.19.0\n")
     with session_scope() as session:
         ensure_project(session, "never-scanned")
     load(
-        osv("GHSA-1", fixed="2.20.0", summary='=HYPERLINK("http://evil")'),
+        osv("GHSA-1", fixed="2.20.0", summary='=HYPERLINK("http://evil")')
+        | {"severity": [{"type": "CVSS_V3", "score": f"CVSS:3.1/{vector}"}]},
         osv("GHSA-2", package="requests-oauth"),
         tmp_path=tmp_path,
     )
+    page = exposure.list_vulnerabilities(None, "requests")
+    assert [item["cvss_score"] for item in page["advisories"]] == [7.5, None]
     monkeypatch.setattr(exposure, "MAX_IMPACTS", 1)  # bound of a page, not of the export
     content, truncated = exposure.export_csv(None, "requests")
     rows = list(csv.DictReader(io.StringIO(content)))
@@ -128,6 +140,7 @@ def test_csv_export_lists_every_impact_and_neutralizes_formulas(tmp_path, monkey
         ("not_checked", "never-scanned", ""),
     ]
     assert rows[0]["summary"].startswith("'=")
+    assert [r["cvss_score"] for r in rows] == ["7.5", "7.5", "", ""]
     assert truncated is False
 
     monkeypatch.setattr(exposure, "MAX_EXPORT_ADVISORIES", 1)

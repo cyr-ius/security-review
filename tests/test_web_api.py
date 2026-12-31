@@ -515,6 +515,13 @@ def test_vulnerabilities_only_name_the_projects_of_a_project_reader(secured, tmp
         )
         assert export.status_code == 200 and "shop-api" in export.text
         assert "billing" not in export.text and "hidden" not in export.text
+    for path in ("vulnerabilities", "vulnerabilities/csv"):
+        refused = secured.get(
+            f"/api/v1/{path}",
+            params={"project": "billing"},
+            headers=session_headers(secured, "shop-only"),
+        )
+        assert refused.status_code == 404
 
 
 def test_findings_and_reports_show_and_filter_the_review_type(client):

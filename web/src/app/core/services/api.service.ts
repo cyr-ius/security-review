@@ -958,7 +958,7 @@ export class ApiService {
       .set('sort_direction', query.sort_direction)
       .set('limit', query.limit)
       .set('offset', query.offset)
-      .appendAll({ severity: [...query.severity] });
+      .appendAll({ severity: [...query.severity], project: [...query.project] });
     if (query.search) {
       params = params.set('search', query.search);
     }
@@ -972,7 +972,7 @@ export class ApiService {
     let params = new HttpParams()
       .set('sort_by', query.sort_by)
       .set('sort_direction', query.sort_direction)
-      .appendAll({ severity: [...query.severity] });
+      .appendAll({ severity: [...query.severity], project: [...query.project] });
     if (query.search) {
       params = params.set('search', query.search);
     }

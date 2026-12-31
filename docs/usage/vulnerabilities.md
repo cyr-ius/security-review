@@ -17,6 +17,12 @@ latest published first. Click a row to unfold the projects affected: for each on
 version, the file, the version to upgrade to and the scan it comes from. The button in the header
 of the last column unfolds or folds every advisory of the page.
 
+The **Project** filter keeps the advisories that affect one of the projects chosen, also with a
+search. The address of the page keeps it, to share or bookmark the vulnerabilities of a project.
+
+The CVSS v3 score is shown next to the severity. An advisory without one takes the highest score
+of its aliases; none is shown when they have none either (only a CVSS v4 vector, for example).
+
 You only see the projects you may read. The status of the findings is not taken into account: a
 project whose risk was accepted stays listed.
 
@@ -70,8 +76,8 @@ security-review-ci scan-deps uv.lock web/package-lock.json --project my-project 
 - The [purge](../advanced/database.md#retention-of-reports-without-findings) keeps these scans,
   even without findings.
 
-The publication date (**Published**) is empty for the advisories imported before version 15.15,
-until the next update of the database.
+The publication date (**Published**) and the CVSS score are empty for the advisories imported
+before version 15.15, until the next update of the database.
 
 ## REST API
 
@@ -86,11 +92,12 @@ curl -H "Authorization: Bearer $TOKEN" \
 | Parameter | Value |
 |---|---|
 | `search` | Package, `package@version` or advisory id; left out: what affects the projects |
+| `project` | Only what affects this project, may be repeated |
 | `severity` | `critical`, `high`, `medium` or `low`, may be repeated |
 | `sort_by`, `sort_direction` | `published` (default) or `severity`; `desc` (default) or `asc` |
 | `limit`, `offset` | Page (50 by default, at most `SECREVIEW_MAX_LIST_LIMIT`) |
 
-Each advisory has its `impacts` (project, package, version, file, `recommended_upgrade`,
+Each advisory has its `cvss_score` (CVSS v3, `null` when unknown) and its `impacts` (project, package, version, file, `recommended_upgrade`,
 `report_id`); `projects_unchecked` names the projects not checked, to handle as "unknown".
 `GET /api/v1/vulnerabilities/csv` takes the same search, filter and sort and returns the CSV export;
 its `X-Export-Truncated` header is `true` when it was cut.

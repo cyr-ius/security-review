@@ -760,6 +760,8 @@ export interface VulnerabilityQuery {
   search?: string;
   /** Any of these severities (empty: every one). */
   severity: readonly Severity[];
+  /** Affecting any of these projects (empty: no filter). */
+  project: readonly string[];
   sort_by: 'published' | 'severity';
   sort_direction: 'asc' | 'desc';
   limit: number;

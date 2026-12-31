@@ -26,6 +26,7 @@ from .advisories import (
     STALE_AFTER_DAYS,
     SUPPORTED_ECOSYSTEMS,
     Query,
+    cvss_scores,
     find_vulnerabilities,
     is_affected,
     last_imported_at,
@@ -49,6 +50,7 @@ CSV_COLUMNS = (
     "advisory_id",
     "aliases",
     "severity",
+    "cvss_score",
     "published",
     "ecosystem",
     "package",
@@ -207,15 +209,34 @@ def _search(session: Session, text: str) -> list[_Match]:
     return _matches(session, ranks)
 
 
-def _exposed(inventories: Inventories) -> set[str]:
-    """Ids of the advisories that affect a component of the inventories."""
+def _vulnerable_components(inventories: Inventories) -> list[dict]:
+    """The advisories of each component of the inventories (merged by alias)."""
     queries = {
         Query(ecosystem, package, use.version)
         for (ecosystem, package), uses in inventories.uses.items()
         for use in uses
     }
     ordered = sorted(queries, key=lambda q: (q.ecosystem, q.name, q.version))
-    return {item["advisory_id"] for item in find_vulnerabilities(ordered)}
+    return find_vulnerabilities(ordered)
+
+
+def _exposed(inventories: Inventories) -> set[str]:
+    """Ids of the advisories that affect a component of the inventories."""
+    return {item["advisory_id"] for item in _vulnerable_components(inventories)}
+
+
+def _affecting(session: Session, matches: list[_Match], inventories: Inventories) -> list[_Match]:
+    """The matches that affect a component of the inventories."""
+    known: set[str] = set()
+    for item in _vulnerable_components(inventories):
+        known |= {item["advisory_id"], *item["also_known_as"]}
+    # An alias may not affect the same versions: each candidate is checked
+    candidates = [m.advisory_id for m in matches if m.advisory_id in known]
+    kept: set[str] = set()
+    for start in range(0, len(candidates), BATCH_SIZE):
+        described = _describe(session, candidates[start : start + BATCH_SIZE], inventories, 1)
+        kept |= {item["advisory_id"] for item in described if item["projects_affected"]}
+    return [m for m in matches if m.advisory_id in kept]
 
 
 def _matches(session: Session, ranks: dict[str, int]) -> list[_Match]:
@@ -258,8 +279,10 @@ def _describe(
     )
     for row in rows:
         affected[row.advisory_id].append(row)
+    scores = cvss_scores(session, advisories)
     return [
         _describe_one(advisories[i], affected[i], inventories, max_impacts)
+        | {"cvss_score": scores[i]}
         for i in ids
         if i in advisories
     ]
@@ -328,14 +351,19 @@ def _find(
     severities: Sequence[Severity] | None,
     sort_by: SortKey,
     descending: bool,
+    only: Collection[str] | None,
 ) -> tuple[list[str], Inventories]:
     """Ids of the advisories found, sorted, and the inventories they are compared with."""
+    if only:
+        projects = {name for name in only if projects is None or name in projects}
     text = " ".join((search or "").replace("\x00", "").split())[:MAX_SEARCH_CHARS]
     with session_scope() as session:
         inventories = load_inventories(session, projects)
     exposed = {} if text else dict.fromkeys(_exposed(inventories), 0)
     with session_scope() as session:
         matches = _search(session, text) if text else _matches(session, exposed)
+        if text and only:
+            matches = _affecting(session, matches, inventories)
     if severities:
         matches = [m for m in matches if severity_or_default(m.severity) in severities]
     return [m.advisory_id for m in _sorted(matches, sort_by, descending)], inventories
@@ -349,15 +377,17 @@ def list_vulnerabilities(
     descending: bool = True,
     limit: int = 50,
     offset: int = 0,
+    only: Collection[str] | None = None,
 ) -> dict[str, Any]:
     """Advisories found by ``search``, or without it those that affect a project.
 
     ``projects`` are those the caller reads (None: every one): no other project is named nor
     counted. ``search`` is a package (``lodash``), one of its versions (``lodash@4.17.20``) or
-    the id of an advisory (CVE, GHSA...).
+    the id of an advisory (CVE, GHSA...). ``only`` keeps the advisories that affect one of these
+    projects, compared alone.
     """
     imported_at = last_imported_at()
-    ids, inventories = _find(projects, search, severities, sort_by, descending)
+    ids, inventories = _find(projects, search, severities, sort_by, descending, only)
     with session_scope() as session:
         found = _describe(session, ids[offset : offset + limit], inventories)
     return {
@@ -383,6 +413,7 @@ def _csv_rows(item: dict[str, Any]) -> list[dict[str, Any]]:
         "advisory_id": item["advisory_id"],
         "aliases": " ".join(item["aliases"]),
         "severity": item["severity"].value,
+        "cvss_score": item["cvss_score"],
         "published": item["published"],
         "summary": item["summary"],
     }
@@ -405,13 +436,14 @@ def export_csv(
     severities: Sequence[Severity] | None = None,
     sort_by: SortKey = "published",
     descending: bool = True,
+    only: Collection[str] | None = None,
 ) -> tuple[str, bool]:
     """Every result of list_vulnerabilities as CSV, and whether the bounds cut it.
 
     One row per vulnerable component of a project (``affected``), one per advisory that affects
     none (``none_known``), then one per project whose components are unknown (``not_checked``).
     """
-    ids, inventories = _find(projects, search, severities, sort_by, descending)
+    ids, inventories = _find(projects, search, severities, sort_by, descending, only)
     truncated = len(ids) > MAX_EXPORT_ADVISORIES
     rows: list[dict[str, Any]] = []
     with session_scope() as session:

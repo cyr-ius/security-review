@@ -17,6 +17,14 @@ publiés d'abord. Cliquez sur une ligne pour déplier les projets impactés : po
 vulnérable, le fichier, la version vers laquelle monter et le scan dont elle provient. Le bouton
 dans l'en-tête de la dernière colonne déplie ou replie tous les avis de la page.
 
+Le filtre **Projet** garde les avis qui touchent l'un des projets choisis, y compris avec une
+recherche. L'adresse de la page le conserve, pour partager les vulnérabilités d'un projet ou les
+mettre en favori.
+
+Le score CVSS v3 s'affiche à côté de la sévérité. Un avis qui n'en a pas prend le plus élevé de ses
+alias ; aucun score n'est affiché quand ceux-ci n'en ont pas non plus (uniquement un vecteur
+CVSS v4, par exemple).
+
 Vous ne voyez que les projets que vous pouvez lire. Le statut des findings n'est pas pris en
 compte : un projet dont le risque a été accepté reste listé.
 
@@ -74,8 +82,8 @@ security-review-ci scan-deps uv.lock web/package-lock.json --project my-project 
 - La [purge](../advanced/database.md#conservation-des-rapports-sans-findings) conserve ces scans,
   même sans findings.
 
-La date de publication (**Publié le**) est vide pour les avis importés avant la version 15.15,
-jusqu'à la prochaine mise à jour de la base.
+La date de publication (**Publié le**) et le score CVSS sont vides pour les avis importés avant la
+version 15.15, jusqu'à la prochaine mise à jour de la base.
 
 ## API REST
 
@@ -90,11 +98,12 @@ curl -H "Authorization: Bearer $TOKEN" \
 | Paramètre | Valeur |
 |---|---|
 | `search` | Paquet, `paquet@version` ou identifiant d'avis ; absent : ce qui touche les projets |
+| `project` | Uniquement ce qui touche ce projet, peut être répété |
 | `severity` | `critical`, `high`, `medium` ou `low`, peut être répété |
 | `sort_by`, `sort_direction` | `published` (par défaut) ou `severity` ; `desc` (par défaut) ou `asc` |
 | `limit`, `offset` | Page (50 par défaut, au plus `SECREVIEW_MAX_LIST_LIMIT`) |
 
-Chaque avis a ses `impacts` (projet, paquet, version, fichier, `recommended_upgrade`,
+Chaque avis a son `cvss_score` (CVSS v3, `null` si inconnu) et ses `impacts` (projet, paquet, version, fichier, `recommended_upgrade`,
 `report_id`) ; `projects_unchecked` nomme les projets non vérifiés, à traiter comme « inconnus ».
 `GET /api/v1/vulnerabilities/csv` prend les mêmes recherche, filtre et tri et renvoie l'export CSV ;
 son en-tête `X-Export-Truncated` vaut `true` quand il a été coupé.
