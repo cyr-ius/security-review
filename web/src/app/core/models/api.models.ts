@@ -456,6 +456,7 @@ export const PROFILE_FIELDS = [
   'urls',
   'authentication',
   'sensitive_data',
+  'business_criticality',
   'protections',
 ] as const;
 export type ProfileField = (typeof PROFILE_FIELDS)[number];
@@ -476,6 +477,8 @@ export interface ProjectProfileFacts {
   urls: string[] | null;
   authentication: string[] | null;
   sensitive_data: string[] | null;
+  /** Cost of a compromise for the company, given by a person only. */
+  business_criticality: string | null;
   protections: string[] | null;
 }
 
@@ -490,6 +493,10 @@ export type FrameworkId = 'owasp-top10-2025' | 'cra-annex-1';
 
 /** What the reviews of a project say about one requirement of a framework. */
 export type RequirementStatus = Api.RequirementStatus;
+
+/** Estimated inherent and residual risks of an application, with what explains them. */
+export type ProjectRisk = Api.ProjectRisk;
+export type RiskLevel = Api.RiskLevel;
 
 /** One requirement of a framework: the findings that break it and the checks linked to it. */
 export type FrameworkRequirement = Api.FrameworkRequirement;

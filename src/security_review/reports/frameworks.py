@@ -24,6 +24,7 @@ from typing import Any
 from sqlalchemy import case
 from sqlmodel import Session, col, func, select
 
+from ..deps import advisories
 from ..rules import registry
 from ..storage.database import session_scope
 from ..storage.models import (
@@ -35,6 +36,7 @@ from ..storage.models import (
     FindingStatusFilter,
     Project,
     ReviewType,
+    ScanSummary,
     SecurityReport,
     Severity,
     UnbranchedReports,
@@ -43,6 +45,7 @@ from ..storage.models import (
     utcnow,
 )
 from ..storage.project_names import normalize_project
+from . import project_profile, risk
 from .services.core import NotFoundError, _branch_filter, _current, _lineage_filter
 from .services.findings import _is_dependency, _status_filter
 
@@ -50,6 +53,8 @@ from .services.findings import _is_dependency, _status_filter
 MAX_REQUIREMENT_CWES = 5
 # Findings listed in the detailed report, the worst first (the totals count every one)
 MAX_REPORT_FINDINGS = 500
+# CVE ids given for one vulnerable component
+MAX_COMPONENT_CVES = 5
 
 
 class RequirementStatus(StrEnum):
@@ -382,7 +387,48 @@ def _requirement_state(
     }
 
 
-def _report_finding(finding: Finding, reported_at: datetime) -> dict[str, Any]:
+# Component of a finding of a dependency scan, as depscan.to_findings writes its evidence
+_COMPONENT_RE = re.compile(r"([\w.@/:+~-]{1,200})==([\w.+~!:-]{1,100}) \(([\w. -]{1,30})\)")
+
+
+def _components(findings: Iterable[Finding], session: Session) -> dict[int | None, dict[str, Any]]:
+    """The vulnerable component of each finding of the dependencies, by id of the finding: its
+    package and version (None when an agent wrote the finding), and what the vulnerability
+    database says of the advisory. The other findings are left out."""
+    parsed = {}
+    for finding in findings:
+        if finding.category.strip().lower() in DEPENDENCY_ALIASES and finding.rule_id:
+            match = _COMPONENT_RE.fullmatch(finding.evidence or "")
+            ecosystem = advisories.canonical_ecosystem(match[3]) if match else None
+            parsed[finding.id] = (finding.rule_id, match if ecosystem else None, ecosystem)
+    facts = advisories.advisory_facts(session, {advisory for advisory, *_ in parsed.values()})
+    components = {}
+    for finding_id, (advisory, match, ecosystem) in parsed.items():
+        known = facts.get(advisory)
+        # Neither a component nor an advisory: a hygiene rule (DEP-001...)
+        if known is None and match is None:
+            continue
+        upgrade = None
+        if known and match and ecosystem:
+            name = advisories.normalize_package(ecosystem, match[1])
+            upgrade = advisories.recommended_upgrade(
+                match[2], known["fixed"].get((ecosystem, name), [])
+            )
+        components[finding_id] = {
+            "package": match[1] if match else None,
+            "version": match[2] if match else None,
+            "ecosystem": ecosystem,
+            "advisory_id": advisory,
+            "cves": known["cves"][:MAX_COMPONENT_CVES] if known else [],
+            "cvss_score": known["cvss_score"] if known else None,
+            "fixed_version": upgrade,
+        }
+    return components
+
+
+def _report_finding(
+    finding: Finding, reported_at: datetime, component: dict[str, Any] | None
+) -> dict[str, Any]:
     """A finding of the detailed report: what names and dates it, never the code, its location,
     the reason of a decision nor a person, as the report leaves the organization."""
     is_dependency = finding.category.strip().lower() in DEPENDENCY_ALIASES
@@ -393,6 +439,7 @@ def _report_finding(finding: Finding, reported_at: datetime) -> dict[str, Any]:
         "severity": finding.severity,
         "cwe": finding.cwe,
         "dependency": is_dependency,
+        "component": component,
         "status": status,
         "first_seen_at": as_utc(finding.first_seen_at or reported_at).isoformat(),
         "accepted_until": as_utc(finding.status_expires_at).isoformat()
@@ -414,7 +461,7 @@ def project_frameworks(project: str, details: bool = False) -> dict[str, Any]:
     ``open_findings`` counts the open risks (the ``info`` observations aside, an expired decision
     included), each issue once; ``accepted_findings`` the accepted risks still in force. A finding
     may count in several requirements of the CRA. ``unclassified_findings`` are the open findings
-    that lead to no requirement of the framework.
+    that lead to no requirement of the framework. ``risk`` is the estimate of risk.assess.
 
     ``details`` adds what the report given to an auditor lists: the open and accepted findings
     (see _report_finding, at most MAX_REPORT_FINDINGS), their totals, and the checklist items of
@@ -456,24 +503,34 @@ def project_frameworks(project: str, details: bool = False) -> dict[str, Any]:
         opened = grouped(FindingStatusFilter.OPEN)
         accepted = grouped(FindingStatusFilter.ACCEPTED)
         review = _latest_review(session, project, branch)
-        scans = select(func.max(SecurityReport.created_at)).where(
+        scans = select(SecurityReport.created_at, SecurityReport.scan_summary).where(
             SecurityReport.project == project,
             SecurityReport.review_type == ReviewType.DEPENDENCY_SCAN,
         )
         by_branch = _branch_filter(branch, UnbranchedReports.INCLUDE)
         if by_branch is not None:
             scans = scans.where(by_branch)
-        last_scan = session.exec(scans).one()
+        latest = session.exec(
+            scans.order_by(
+                col(SecurityReport.created_at).desc(), col(SecurityReport.id).desc()
+            ).limit(1)
+        ).first()
+        last_scan, scan_summary = latest or (None, None)
+        card = project_profile.row_state(row, now)["fields"]
         findings: list[dict[str, Any]] = []
         if details:
             rank = case(*((Finding.severity == s, r) for s, r in SEVERITY_RANK.items()), else_=0)
+            listed: list[tuple[Finding, datetime]] = []
             for status in (FindingStatusFilter.OPEN, FindingStatusFilter.ACCEPTED):
-                rows = session.exec(
+                listed += session.exec(
                     of_branch(select(Finding, SecurityReport.created_at), status)
                     .order_by(rank.desc(), col(Finding.id))
-                    .limit(MAX_REPORT_FINDINGS - len(findings))
+                    .limit(MAX_REPORT_FINDINGS - len(listed))
                 ).all()
-                findings += [_report_finding(finding, at) for finding, at in rows]
+            components = _components((finding for finding, _ in listed), session)
+            findings = [
+                _report_finding(finding, at, components.get(finding.id)) for finding, at in listed
+            ]
 
     results = json.loads(review[1]) if review else []
     checks = _checks(results)
@@ -510,6 +567,19 @@ def project_frameworks(project: str, details: bool = False) -> dict[str, Any]:
         "last_codebase_review_at": as_utc(review[0]).isoformat() if review else None,
         "last_dependency_scan_at": as_utc(last_scan).isoformat() if last_scan else None,
         "frameworks": frameworks,
+        "risk": risk.assess(
+            card,
+            risk.Evidence(
+                reviewed_at=as_utc(review[0]) if review else None,
+                outcomes=tuple(result.get("outcome", "") for result in results),
+                scanned_at=as_utc(last_scan) if last_scan else None,
+                # Only a scan of the Controller server has a summary
+                scan_complete=bool(scan_summary)
+                and ScanSummary.model_validate_json(scan_summary).unchecked == 0,
+                findings=[(Severity(s), n) for *_, s, n in (*opened, *accepted)],
+            ),
+            now,
+        ),
     }
     if details:
         by_severity = {severity.value: 0 for severity in Severity if severity != Severity.INFO}

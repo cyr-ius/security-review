@@ -194,6 +194,9 @@ export interface AuthConfig {
 /** How the callers authenticate. */
 export type Authentication = "none" | "session" | "oidc" | "api_key" | "mtls";
 
+/** What a compromise or an outage of the application would cost the company. */
+export type BusinessCriticality = "low" | "moderate" | "high" | "critical";
+
 /** Changed line ranges on both sides of a diff, with optional rename metadata. */
 export interface ChangedRangeInput {
   path: string;
@@ -933,6 +936,7 @@ export interface FrameworkReportFinding {
   severity: Severity;
   cwe: string | null;
   dependency: boolean;
+  component: VulnerableComponent | null;
   status: FindingStatus;
   first_seen_at: string;
   accepted_until: string | null;
@@ -1677,6 +1681,8 @@ export interface ProfileConfirmation {
   protections?: Array<Protection> | null;
   /** Identifier in the software inventory of the company */
   reference?: string | null;
+  /** What a compromise or an outage would cost the company */
+  business_criticality?: BusinessCriticality | null;
 }
 
 /** One known field of the identity card of a project. */
@@ -1782,6 +1788,7 @@ export interface ProjectFrameworks {
   last_codebase_review_at: string | null;
   last_dependency_scan_at: string | null;
   frameworks: Array<FrameworkSummary>;
+  risk: ProjectRisk;
 }
 
 /**
@@ -1794,6 +1801,7 @@ export interface ProjectFrameworksReport {
   last_codebase_review_at: string | null;
   last_dependency_scan_at: string | null;
   frameworks: Array<FrameworkSummary>;
+  risk: ProjectRisk;
   generated_at: string;
   last_codebase_review_commit: string | null;
   open_findings_by_severity: Record<string, number>;
@@ -1872,10 +1880,10 @@ export interface ProjectPosture {
 /** Identity card of a project (GET and PUT /projects/{project}/profile). */
 export interface ProjectProfile {
   project: string;
-  fields: Partial<Record<"reference" | "description" | "kinds" | "exposure" | "urls" | "authentication" | "sensitive_data" | "protections", ProfileValue>>;
+  fields: Partial<Record<"reference" | "business_criticality" | "description" | "kinds" | "exposure" | "urls" | "authentication" | "sensitive_data" | "protections", ProfileValue>>;
   internet_exposed: boolean;
   to_confirm: boolean;
-  missing: Array<"reference" | "description" | "kinds" | "exposure" | "urls" | "authentication" | "sensitive_data" | "protections">;
+  missing: Array<"reference" | "business_criticality" | "description" | "kinds" | "exposure" | "urls" | "authentication" | "sensitive_data" | "protections">;
   reported_at: string | null;
   confirmed_at: string | null;
 }
@@ -1893,6 +1901,15 @@ export interface ProjectRenamed {
   findings: number;
   tokens_changed: number;
   mappings_changed: Array<string>;
+}
+
+/** Estimated risks of an application: neither a risk assessment nor a part of the gate. */
+export interface ProjectRisk {
+  inherent: RiskLevel | null;
+  residual: RiskLevel | null;
+  missing: Array<"reference" | "business_criticality" | "description" | "kinds" | "exposure" | "urls" | "authentication" | "sensitive_data" | "protections">;
+  serious_findings: number;
+  proofs: Array<RiskProof>;
 }
 
 /** One project with its open findings. */
@@ -1969,6 +1986,12 @@ export interface ProjectTokenSecret {
   personal: boolean;
   token: string;
 }
+
+/** What may lower the inherent risk. */
+export type Proof = "code_review" | "dependency_scan" | "no_serious_finding" | "authentication" | "waf";
+
+/** Whether something is proved, else why it is not. */
+export type ProofState = "met" | "missing" | "stale" | "incomplete" | "unconfirmed";
 
 /** What stands in front of the application. */
 export type Protection = "none" | "waf" | "cdn" | "api_gateway";
@@ -2207,6 +2230,15 @@ export interface RiskAcceptancePage {
   project: string | null;
   total: number;
   acceptances: Array<RiskAcceptance>;
+}
+
+/** Level of a risk, from the lowest. */
+export type RiskLevel = "low" | "moderate" | "high" | "critical";
+
+/** Something that may lower the inherent risk of an application. */
+export interface RiskProof {
+  id: Proof;
+  state: ProofState;
 }
 
 /**
@@ -2808,6 +2840,20 @@ export interface VulnerabilityPage {
   projects_unchecked: Array<string>;
   last_imported_at: string | null;
   stale: boolean;
+}
+
+/**
+ * The component of a finding of a dependency scan, with what the vulnerability database
+ * says of its advisory.
+ */
+export interface VulnerableComponent {
+  package: string | null;
+  version: string | null;
+  ecosystem: string | null;
+  advisory_id: string;
+  cves: Array<string>;
+  cvss_score: number | null;
+  fixed_version: string | null;
 }
 
 /**

@@ -662,6 +662,7 @@ class Advisory(SQLModel, table=True):
     severity: str | None = Field(default=None, max_length=10)  # critical/high/medium/low or None
     aliases: str = Field(default="[]")  # JSON list (CVE ids...)
     published: str | None = Field(default=None, max_length=40)
+    cvss_score: float | None = Field(default=None)  # CVSS v3 base score, None without a v3 vector
     modified: str | None = Field(default=None, max_length=40)
     imported_at: datetime = Field(default_factory=utcnow, index=True)
 

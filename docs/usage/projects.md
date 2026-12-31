@@ -101,18 +101,44 @@ the code. While the default branch is unknown, every branch counts.
     not necessarily met, and the CRA also covers the risk assessment, the documentation and the
     handling of the vulnerabilities.
 
+### Estimated risk
+
+The top of the page estimates two risks of the application, from **Low** to **Critical**:
+
+- the **inherent risk**: the exposure of the application times the impact of a compromise, whatever
+  protects it. The impact is the worst of the sensitive data and of the business criticality of the
+  [identity card](#identity-card);
+- the **residual risk**: the inherent risk, lowered only by what is proved.
+
+| Lowered by | When all of this is proved |
+|---|---|
+| One level | A full codebase review of less than 180 days that judged at least 80 % of its checklist items, a dependency scan of less than 180 days that compared every file with the advisories, and no critical or high finding |
+| One more level | In addition, an authentication and, on the Internet, a WAF, confirmed by a person on the identity card |
+
+Without these proofs, the residual risk equals the inherent one. An accepted risk still counts: accepting
+a finding does not remove it.
+
+**An agent never makes an application look safer.** A value it reports alone counts only when it is the
+worst one, such as an exposure on the Internet. The page shows **Not assessable** and names the fields to
+confirm on the card while the exposure, the sensitive data or the business criticality is unknown.
+
+The estimate changes neither the gate nor the findings. It does not replace a risk assessment.
+
 ### PDF report for an external auditor
 
 **PDF report**, at the top of the page, creates a dated report on both frameworks, in the language of
 the interface: identity of the reviewed code (branch, commit of the latest full review, dates),
 summary, the [identity card](#identity-card) of the application with the origin of each value (confirmed
-by a person, or reported by the agent), scope, method and limits, results by requirement, and the checklist items of the latest full
+by a person, or reported by the agent), [estimated risk](#estimated-risk), scope, method and limits, results by requirement, and the checklist items of the latest full
 review with their result. The recipient and the author are optional.
 
 The list of the open findings and of the accepted risks is attached only when you tick it: title,
 severity, CWE, dates and requirements (at most 500 findings, the worst first; the counts cover all of
 them). The report never holds the code, its location, the reason of an acceptance nor the name of its
-approver. Read the titles of the findings before sending the file: they are written by the reviewer
+approver. With this list comes that of the **vulnerable components**: package, version, CVE (or the id of the
+advisory), CVSS v3 base score, severity, version that fixes it and state. The score is that of the
+[advisory database](../review/analysis/dependencies.md): a dash means that the advisory has no CVSS v3
+vector, or that it was imported before the scores were kept (import it again). Read the titles of the findings before sending the file: they are written by the reviewer
 and may describe a flaw that is still open. The URLs of the identity card are left out too, unless you
 tick **Show the URLs of the application**.
 
@@ -205,6 +231,10 @@ until it is reported, even as unknown.
 The **internal reference** is the identifier of the application in the software inventory of your company
 (CMDB, application portfolio...), for example `APP-01234`. A person alone enters it: the agent neither
 reports it, is asked for it nor gets it. The PDF report shows it.
+
+The **business criticality** (low, moderate, high, critical) says what a compromise or an outage of the
+application would cost your company. No code shows it: a person alone enters it, and the agent never gets
+it. It serves to [estimate the risk](#estimated-risk).
 
 The **description** says what the application does and for whom, in one paragraph of 500 characters at most. The
 agent suggests it, you correct and confirm it. As it is free text, no agent ever gets it: it cannot carry

@@ -1,10 +1,12 @@
 """Summary of a project against security frameworks (reports.frameworks)."""
 
+import json
 from datetime import timedelta
 
 import pytest
 
 from security_review.auth import access_control
+from security_review.deps import advisories, depscan
 from security_review.reports import frameworks, services
 from security_review.rules import registry
 from security_review.storage.models import (
@@ -129,7 +131,7 @@ def test_the_report_for_an_auditor_names_the_findings_without_their_details():
         "shop-api",
         "Review",
         [
-            _finding("Weak hash", "medium", cwe="CWE-327", file_path="private/a.py"),
+            _finding("Weak hash", "high", cwe="CWE-327", file_path="private/a.py"),
             _finding("SQL injection", "critical", cwe="CWE-89", evidence="secret_table"),
             _finding("Observation", "info"),
         ],
@@ -158,5 +160,52 @@ def test_the_report_for_an_auditor_names_the_findings_without_their_details():
     }
     assert report["open_findings_by_severity"]["critical"] == 1
     assert report["accepted_findings_total"] == 1
+    assert report["risk"]["serious_findings"] == 2  # an accepted risk is still one
     for private in ("private/a.py", "secret_table", "Confidential business reason", "alice"):
         assert private not in str(report)
+
+
+def test_the_report_names_the_vulnerable_components_with_their_cve_and_score(tmp_path):
+    """The score of an advisory without a vector is that of its alias; a hygiene finding is no
+    vulnerable component."""
+    affected = {
+        "package": {"ecosystem": "PyPI", "name": "requests"},
+        "ranges": [
+            {"type": "ECOSYSTEM", "events": [{"introduced": "0"}, {"fixed": "2.20.0"}]},
+        ],
+    }
+    records = [
+        {"id": "PYSEC-2018-28", "aliases": ["CVE-2018-18074", "GHSA-x"], "affected": [affected]},
+        {
+            "id": "GHSA-x",
+            "aliases": ["CVE-2018-18074"],
+            "database_specific": {"severity": "HIGH"},
+            "severity": [
+                {"type": "CVSS_V3", "score": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:N/A:N"}
+            ],
+            "affected": [{**affected, "package": {"ecosystem": "npm", "name": "other"}}],
+        },
+    ]
+    (tmp_path / "osv.json").write_text(json.dumps(records), encoding="utf-8")
+    advisories.import_advisories(tmp_path / "osv.json")
+    depscan.save(
+        depscan.scan_files([("requirements.txt", "requests==2.19.0\nflask\n")]), "shop-api"
+    )
+
+    report = frameworks.project_frameworks("shop-api", details=True)
+
+    components = [f["component"] for f in report["findings"]]
+    assert [c for c in components if c] == [
+        {
+            "package": "requests",
+            "version": "2.19.0",
+            "ecosystem": "PyPI",
+            "advisory_id": "PYSEC-2018-28",
+            "cves": ["CVE-2018-18074"],
+            "cvss_score": 7.5,
+            "fixed_version": "2.20.0",
+        }
+    ]
+    assert None in components
+    proofs = {proof["id"]: proof["state"] for proof in report["risk"]["proofs"]}
+    assert proofs["dependency_scan"] == "met" and proofs["code_review"] == "missing"

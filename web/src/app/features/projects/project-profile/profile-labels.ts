@@ -12,8 +12,18 @@ export const EXPOSURE_LABELS: Labels = {
   unknown: 'profile.unknown',
 };
 
+export const CRITICALITY_LABELS: Labels = {
+  low: 'profile.criticality.low',
+  moderate: 'profile.criticality.moderate',
+  high: 'profile.criticality.high',
+  critical: 'profile.criticality.critical',
+};
+
 /** Fields whose value is a choice of several fixed values. */
-export type ChoiceField = Exclude<ProfileField, 'reference' | 'description' | 'exposure' | 'urls'>;
+export type ChoiceField = Exclude<
+  ProfileField,
+  'reference' | 'description' | 'exposure' | 'urls' | 'business_criticality'
+>;
 
 export const CHOICE_LABELS: Record<ChoiceField, Labels> = {
   kinds: {
@@ -46,6 +56,16 @@ export const CHOICE_LABELS: Record<ChoiceField, Labels> = {
   },
 };
 
+/** Label of each value of a field of fixed values. */
+export function fieldValueLabels(
+  field: Exclude<ProfileField, 'reference' | 'description' | 'urls'>,
+): Labels {
+  if (field === 'exposure') {
+    return EXPOSURE_LABELS;
+  }
+  return field === 'business_criticality' ? CRITICALITY_LABELS : CHOICE_LABELS[field];
+}
+
 /** Icon of each exposure, in the header of the card and in its list. */
 export const EXPOSURE_ICONS: Record<string, string> = {
   internet: 'bi-globe2',
@@ -53,6 +73,14 @@ export const EXPOSURE_ICONS: Record<string, string> = {
   internal: 'bi-building',
   not_deployed: 'bi-cloud-slash',
   unknown: 'bi-question-circle',
+};
+
+/** Icon of each business criticality, in its list. */
+export const CRITICALITY_ICONS: Record<string, string> = {
+  low: 'bi-reception-1',
+  moderate: 'bi-reception-2',
+  high: 'bi-reception-3',
+  critical: 'bi-reception-4',
 };
 
 /** Icon of each kind of sensitive data, in the header of the card and in its form ("none" has
@@ -71,6 +99,7 @@ export const FIELD_LABELS: Record<ProfileField, MessageKey> = {
   urls: 'profile.urls',
   authentication: 'profile.authentication',
   sensitive_data: 'profile.sensitiveData',
+  business_criticality: 'profile.criticality',
   protections: 'profile.protections',
 };
 

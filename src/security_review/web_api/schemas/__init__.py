@@ -94,6 +94,7 @@ from .findings import (  # noqa: F401
     ProjectPosture,
     ProjectRename,
     ProjectRenamed,
+    ProjectRisk,
     ProjectSummary,
     RemediationTime,
     ReportSummary,

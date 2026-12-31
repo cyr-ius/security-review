@@ -127,6 +127,14 @@
                     [options]="exposures()"
                     [formField]="profileForm.exposure"
                   />
+                } @else if (field === 'business_criticality') {
+                  <app-icon-select
+                    buttonId="profile-criticality"
+                    labelledBy="profile-label-business_criticality"
+                    [options]="criticalities()"
+                    [formField]="profileForm.criticality"
+                  />
+                  <div class="form-text">{{ 'profile.criticalityHelp' | t }}</div>
                 } @else {
                   <textarea
                     class="form-control form-control-sm urls"

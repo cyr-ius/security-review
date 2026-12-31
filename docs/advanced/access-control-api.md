@@ -212,7 +212,8 @@ digits and `. _ / : # -`, without spaces), `description` (500 characters at most
 paragraph, secrets masked), `kinds` (`api`, `web_app`, `library`, `cli`, `worker`, `mobile`,
 `infrastructure`), `exposure` (`internet`, `partner`, `internal`, `not_deployed`), `urls` (at most 20,
 without credentials, query nor fragment), `authentication` (`none`, `session`, `oidc`, `api_key`, `mtls`),
-`sensitive_data` (`none`, `personal`, `payment`, `health`) and `protections` (`none`, `waf`, `cdn`,
+`sensitive_data` (`none`, `personal`, `payment`, `health`), `business_criticality` (given by a person only:
+`low`, `moderate`, `high`, `critical`) and `protections` (`none`, `waf`, `cdn`,
 `api_gateway`). A change is written to the audit log (`project.profile_changed`).
 
 ```bash
@@ -232,8 +233,12 @@ framework](../usage/projects.md#security-frameworks) of a project the caller rea
 branch, `null` when unknown), `last_codebase_review_at`, `last_dependency_scan_at` and `frameworks`
 (`owasp-top10-2025`, `cra-annex-1`), each with its `unclassified_findings` and its `requirements`: `id`,
 `status` (`findings`, `reviewed`, `partial`, `not_assessed`, `manual`), `open_findings`,
-`worst_severity`, `accepted_findings`, `top_cwes`, `checks_done` and `checks_total`. A project outside
-the scope of the caller gives `404`.
+`worst_severity`, `accepted_findings`, `top_cwes`, `checks_done` and `checks_total`. `risk` holds the
+[estimated risk](../usage/projects.md#estimated-risk): `inherent` and `residual` (`low`, `moderate`, `high`,
+`critical`, `null` while the fields named by `missing` are to confirm), `serious_findings` (critical and
+high, open or accepted) and `proofs`: `id` (`code_review`, `dependency_scan`, `no_serious_finding`,
+`authentication`, `waf`) and `state` (`met`, `missing`, `stale`, `incomplete`, `unconfirmed`). A project
+outside the scope of the caller gives `404`.
 
 ```bash
 curl -H "Authorization: Bearer $TOKEN" \
@@ -244,7 +249,9 @@ curl -H "Authorization: Bearer $TOKEN" \
 report](../usage/projects.md#pdf-report-for-an-external-auditor): `generated_at`,
 `last_codebase_review_commit`, `open_findings_by_severity`, `accepted_findings_total`, `findings` (open,
 then accepted, at most 500; neither code, location, reason nor person) and `checks`, the checklist
-items of the latest full review.
+items of the latest full review. `component` of a finding of the dependencies gives `package`, `version`,
+`ecosystem`, `advisory_id`, `cves`, `cvss_score` (CVSS v3, `null` when the advisory has none) and
+`fixed_version`; it is `null` for the other findings.
 
 ### Renaming a project
 

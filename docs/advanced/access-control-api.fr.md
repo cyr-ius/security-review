@@ -218,7 +218,8 @@ invalide `422`. Les valeurs sont `reference` (référence interne, donnée par u
 paragraphe, secrets masqués), `kinds` (`api`, `web_app`, `library`, `cli`, `worker`, `mobile`,
 `infrastructure`), `exposure` (`internet`, `partner`, `internal`, `not_deployed`), `urls` (20 au plus,
 sans identifiants, paramètres ni fragment), `authentication` (`none`, `session`, `oidc`, `api_key`, `mtls`),
-`sensitive_data` (`none`, `personal`, `payment`, `health`) et `protections` (`none`, `waf`, `cdn`,
+`sensitive_data` (`none`, `personal`, `payment`, `health`), `business_criticality` (donnée par une personne
+seulement : `low`, `moderate`, `high`, `critical`) et `protections` (`none`, `waf`, `cdn`,
 `api_gateway`). Un changement est écrit dans le journal d'audit (`project.profile_changed`).
 
 ```bash
@@ -238,7 +239,11 @@ référentiel](../usage/projects.md#referentiels-de-securite) d'un projet que l'
 branche par défaut, `null` si elle est inconnue), `last_codebase_review_at`, `last_dependency_scan_at` et
 `frameworks` (`owasp-top10-2025`, `cra-annex-1`), chacun avec ses `unclassified_findings` et ses
 `requirements` : `id`, `status` (`findings`, `reviewed`, `partial`, `not_assessed`, `manual`),
-`open_findings`, `worst_severity`, `accepted_findings`, `top_cwes`, `checks_done` et `checks_total`. Un
+`open_findings`, `worst_severity`, `accepted_findings`, `top_cwes`, `checks_done` et `checks_total`. `risk` contient
+le [risque estimé](../usage/projects.md#risque-estime) : `inherent` et `residual` (`low`, `moderate`, `high`,
+`critical`, `null` tant que les champs nommés par `missing` sont à confirmer), `serious_findings` (critiques et
+élevés, ouverts ou acceptés) et `proofs` : `id` (`code_review`, `dependency_scan`, `no_serious_finding`,
+`authentication`, `waf`) et `state` (`met`, `missing`, `stale`, `incomplete`, `unconfirmed`). Un
 projet hors du périmètre de l'appelant donne `404`.
 
 ```bash
@@ -250,7 +255,9 @@ curl -H "Authorization: Bearer $TOKEN" \
 PDF](../usage/projects.md#rapport-pdf-pour-un-auditeur-externe) : `generated_at`,
 `last_codebase_review_commit`, `open_findings_by_severity`, `accepted_findings_total`, `findings`
 (ouverts, puis acceptés, 500 au plus ; ni code, ni emplacement, ni motif, ni personne) et `checks`, les
-points de checklist de la dernière revue complète.
+points de checklist de la dernière revue complète. `component` d'un finding des dépendances donne `package`,
+`version`, `ecosystem`, `advisory_id`, `cves`, `cvss_score` (CVSS v3, `null` si l'avis n'en a pas) et
+`fixed_version` ; il est `null` pour les autres findings.
 
 ### Renommage d'un projet
 
