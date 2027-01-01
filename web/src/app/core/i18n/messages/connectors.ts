@@ -5,12 +5,12 @@ export const connectors = defineMessages({
   en: {
     'connectors.title': 'Connectors',
     'connectors.subtitle':
-      'Send findings to the tools of your teams, and import the applications they delivered.',
+      'Send findings and notifications to the tools of your teams, and import the applications they delivered.',
     'connectors.loadError': 'Could not load the connectors.',
     'connectors.locked':
       'SECREVIEW_CONNECTORS_ENABLED is false: the operator locked every connector off.',
     'connectors.interval':
-      'A connector switched on sends the findings by hand from their card, and every {seconds} s for the projects given an automatic sending.',
+      'A connector switched on sends the findings by hand from their card, and every {seconds} s for the projects given an automatic sending. Notifications are sent at the same pace.',
     'connectors.builtin': 'Built-in',
     'connectors.plugin': 'Third-party',
     'connectors.about.jira': 'Create a Jira issue for each finding, in the project of your choice.',
@@ -22,6 +22,18 @@ export const connectors = defineMessages({
       'Open a confidential GitLab issue for each finding, in the project of your choice.',
     'connectors.about.artifactory':
       'Import from Artifactory the dependencies of the applications already delivered, with Xray.',
+    'connectors.about.slack':
+      'Send the notifications of the bell to a Slack or Mattermost channel.',
+    'connectors.about.webhook':
+      'Send the notifications of the bell to your own tool, as a signed JSON document.',
+    'connectors.notifyTargetsHelp':
+      'Without a destination of its own, a project is announced with the others to the webhook of the connection. With one, its new critical vulnerabilities go to this webhook instead.',
+    'connectors.level.danger': 'Urgent',
+    'connectors.level.warning': 'Warnings and above',
+    'connectors.level.info': 'Everything',
+    'connectors.lastFailure': 'Notification not sent: {message}',
+    'connectors.testSent': 'Test message sent.',
+    'connectors.testSend': 'Send a test message',
     'connectors.about.plugin': 'Third-party connector allowed by SECREVIEW_CONNECTORS_PLUGINS.',
     'connectors.state.on': 'Active',
     'connectors.state.off': 'Inactive',
@@ -61,12 +73,12 @@ export const connectors = defineMessages({
   fr: {
     'connectors.title': 'Connecteurs',
     'connectors.subtitle':
-      'Envoyez les findings vers les outils de vos équipes, et importez les applications qu’elles ont livrées.',
+      'Envoyez les findings et les notifications vers les outils de vos équipes, et importez les applications qu’elles ont livrées.',
     'connectors.loadError': 'Impossible de charger les connecteurs.',
     'connectors.locked':
       "SECREVIEW_CONNECTORS_ENABLED vaut false : l'opérateur a verrouillé tous les connecteurs.",
     'connectors.interval':
-      'Un connecteur activé envoie les findings à la main depuis leur carte, et toutes les {seconds} s pour les projets en envoi automatique.',
+      'Un connecteur activé envoie les findings à la main depuis leur carte, et toutes les {seconds} s pour les projets en envoi automatique. Les notifications partent au même rythme.',
     'connectors.builtin': 'Intégré',
     'connectors.plugin': 'Tiers',
     'connectors.about.jira':
@@ -79,6 +91,18 @@ export const connectors = defineMessages({
       'Ouvre un ticket GitLab confidentiel pour chaque finding, dans le projet de votre choix.',
     'connectors.about.artifactory':
       'Importe depuis Artifactory les dépendances des applications déjà livrées, avec Xray.',
+    'connectors.about.slack':
+      'Envoie les notifications de la cloche vers un canal Slack ou Mattermost.',
+    'connectors.about.webhook':
+      'Envoie les notifications de la cloche vers votre propre outil, en document JSON signé.',
+    'connectors.notifyTargetsHelp':
+      'Sans destination propre, un projet est annoncé avec les autres sur le webhook de la connexion. Avec une destination, ses nouvelles vulnérabilités critiques vont sur ce webhook à la place.',
+    'connectors.level.danger': 'Urgent',
+    'connectors.level.warning': 'Avertissements et au-dessus',
+    'connectors.level.info': 'Tout',
+    'connectors.lastFailure': 'Notification non envoyée : {message}',
+    'connectors.testSent': 'Message de test envoyé.',
+    'connectors.testSend': 'Envoyer un message de test',
     'connectors.about.plugin': 'Connecteur tiers autorisé par SECREVIEW_CONNECTORS_PLUGINS.',
     'connectors.state.on': 'Actif',
     'connectors.state.off': 'Inactif',
@@ -118,12 +142,12 @@ export const connectors = defineMessages({
   es: {
     'connectors.title': 'Conectores',
     'connectors.subtitle':
-      'Envíe los hallazgos a las herramientas de sus equipos e importe las aplicaciones que entregaron.',
+      'Envíe los hallazgos y las notificaciones a las herramientas de sus equipos e importe las aplicaciones que entregaron.',
     'connectors.loadError': 'No se pudieron cargar los conectores.',
     'connectors.locked':
       'SECREVIEW_CONNECTORS_ENABLED vale false: el operador bloqueó todos los conectores.',
     'connectors.interval':
-      'Un conector activado envía los hallazgos a mano desde su tarjeta, y cada {seconds} s para los proyectos con envío automático.',
+      'Un conector activado envía los hallazgos a mano desde su tarjeta, y cada {seconds} s para los proyectos con envío automático. Las notificaciones se envían al mismo ritmo.',
     'connectors.builtin': 'Integrado',
     'connectors.plugin': 'De terceros',
     'connectors.about.jira':
@@ -136,6 +160,18 @@ export const connectors = defineMessages({
       'Abre una incidencia confidencial de GitLab por cada hallazgo, en el proyecto que elija.',
     'connectors.about.artifactory':
       'Importa de Artifactory las dependencias de las aplicaciones ya entregadas, con Xray.',
+    'connectors.about.slack':
+      'Envía las notificaciones de la campana a un canal de Slack o Mattermost.',
+    'connectors.about.webhook':
+      'Envía las notificaciones de la campana a su propia herramienta, como documento JSON firmado.',
+    'connectors.notifyTargetsHelp':
+      'Sin destino propio, un proyecto se anuncia con los demás en el webhook de la conexión. Con un destino, sus nuevas vulnerabilidades críticas van a ese webhook en su lugar.',
+    'connectors.level.danger': 'Urgente',
+    'connectors.level.warning': 'Advertencias y superior',
+    'connectors.level.info': 'Todo',
+    'connectors.lastFailure': 'Notificación no enviada: {message}',
+    'connectors.testSent': 'Mensaje de prueba enviado.',
+    'connectors.testSend': 'Enviar un mensaje de prueba',
     'connectors.about.plugin': 'Conector de terceros autorizado por SECREVIEW_CONNECTORS_PLUGINS.',
     'connectors.state.on': 'Activo',
     'connectors.state.off': 'Inactivo',

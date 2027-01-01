@@ -386,6 +386,7 @@ diff-aware, et
 | `SECREVIEW_SERVICENOW_URL`, `SECREVIEW_SERVICENOW_USERNAME`, `SECREVIEW_SERVICENOW_PASSWORD`, `SECREVIEW_SERVICENOW_TABLE` (`incident`) | — | [Connexion ServiceNow](../advanced/connectors.md#servicenow) ; définies, elles sont prioritaires sur la page **Connecteurs** |
 | `SECREVIEW_GITHUB_URL`, `SECREVIEW_GITHUB_TOKEN` | — | [Connexion GitHub](../advanced/connectors.md#github) ; définies, elles sont prioritaires sur la page **Connecteurs** |
 | `SECREVIEW_GITLAB_URL`, `SECREVIEW_GITLAB_TOKEN`, `SECREVIEW_GITLAB_CONFIDENTIAL` (`true`) | — | [Connexion GitLab](../advanced/connectors.md#gitlab) ; définies, elles sont prioritaires sur la page **Connecteurs** |
+| `SECREVIEW_SLACK_URL`, `SECREVIEW_SLACK_MIN_LEVEL` (`danger`), `SECREVIEW_WEBHOOK_URL`, `SECREVIEW_WEBHOOK_SIGNING_SECRET`, `SECREVIEW_WEBHOOK_MIN_LEVEL` (`danger`) | — | [Webhooks de notification](../advanced/connectors.md#notifications) ; définies, elles sont prioritaires sur la page **Connecteurs** |
 | `SECREVIEW_ARTIFACTORY_URL`, `SECREVIEW_ARTIFACTORY_TOKEN`, `SECREVIEW_ARTIFACTORY_REPOSITORIES` | — | [Connexion Artifactory](../advanced/connectors.md#artifactory) (import) ; définies, elles sont prioritaires sur la page **Connecteurs** |
 | `SECREVIEW_<TYPE>_<CHAMP>` | — | Champ de la connexion d'un [connecteur tiers](../usage/connectors/third-party.md) (`SECREVIEW_ACME_API_KEY`) |
 
@@ -404,6 +405,8 @@ diff-aware, et
 | [ServiceNow](../advanced/connectors.md#servicenow) | `SECREVIEW_SERVICENOW_URL`, `SECREVIEW_SERVICENOW_USERNAME`, `SECREVIEW_SERVICENOW_PASSWORD`, `SECREVIEW_SERVICENOW_TABLE` (`incident`) |
 | [GitHub](../advanced/connectors.md#github) | `SECREVIEW_GITHUB_URL`, `SECREVIEW_GITHUB_TOKEN` |
 | [GitLab](../advanced/connectors.md#gitlab) | `SECREVIEW_GITLAB_URL`, `SECREVIEW_GITLAB_TOKEN`, `SECREVIEW_GITLAB_CONFIDENTIAL` (`true`) |
+| [Slack / Mattermost](../advanced/connectors.md#notifications) | `SECREVIEW_SLACK_URL`, `SECREVIEW_SLACK_MIN_LEVEL` (`danger`) |
+| [Webhook](../advanced/connectors.md#notifications) | `SECREVIEW_WEBHOOK_URL`, `SECREVIEW_WEBHOOK_SIGNING_SECRET`, `SECREVIEW_WEBHOOK_MIN_LEVEL` (`danger`) |
 | [Artifactory](../advanced/connectors.md#artifactory) (import) | `SECREVIEW_ARTIFACTORY_URL`, `SECREVIEW_ARTIFACTORY_TOKEN`, `SECREVIEW_ARTIFACTORY_REPOSITORIES` |
 
 ### Limitation des requêtes

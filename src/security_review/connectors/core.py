@@ -16,12 +16,14 @@ import threading
 from collections.abc import Callable, Collection
 from datetime import datetime, timedelta
 from typing import Any
+from urllib.parse import urlsplit
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from sqlalchemy import update
 from sqlalchemy.exc import IntegrityError
 from sqlmodel import Session, col, select
 
+from ..app_settings import PASSWORD_MASK
 from ..config import Settings, web_ui_url
 from ..observability import audit
 from ..reports.sarif import SarifItem, fingerprint
@@ -52,6 +54,7 @@ from .api import (
     ConnectorError,
     ExportedFinding,
     FindingContent,
+    Notifier,
 )
 from .transport import ConnectionClient
 
@@ -77,7 +80,11 @@ def validate_settings(settings: Settings) -> None:
             variable of the former ticketing name is still set.
     """
     _refuse_former_variables()
-    for connector in [*registry.connectors(settings).values(), *registry.sources().values()]:
+    for connector in [
+        *registry.connectors(settings).values(),
+        *registry.notifiers(settings).values(),
+        *registry.sources().values(),
+    ]:
         connections.validate_environment(connector)
 
 
@@ -239,12 +246,22 @@ def _check_created(connector: Connector, created: Any) -> ExportedFinding:
 # ── Destinations of the projects ─────────────────────────────────────────────
 
 
+def _shown_destination(kind: str, destination: str) -> str:
+    """A destination as it may be shown: only the host of a secret one (webhook). That of a
+    connector no longer allowed may be secret too."""
+    connector = registry.connectors().get(kind) or registry.notifiers().get(kind)
+    if not destination or (connector is not None and not connector.destination.secret):
+        return destination
+    host = urlsplit(destination).hostname if destination.startswith("https://") else None
+    return f"https://{host}/{PASSWORD_MASK}" if host else PASSWORD_MASK
+
+
 def _target_public(target: ConnectorTarget) -> dict[str, Any]:
     """A destination as returned by the API."""
     return {
         "project": target.project,
         "kind": target.kind,
-        "destination": target.destination,
+        "destination": _shown_destination(target.kind, target.destination),
         "auto_min_severity": target.auto_min_severity,
         "auto_since": target.auto_since,
         "updated_at": target.updated_at,
@@ -273,13 +290,22 @@ def set_target(
     """Create or replace the destination of ``project`` in a system; the change is audited.
 
     Setting a threshold where there was none starts the automatic sending from now: the
-    findings of older reports are only sent by hand.
+    findings of older reports are only sent by hand. A notifier has no threshold: its connection
+    has the lowest level of the notifications.
 
     Raises:
         ValueError: If the project or the destination is invalid.
     """
     project = normalize_project(project)
+    if connector.destination.secret and destination.strip().endswith(PASSWORD_MASK):
+        raise ValueError(f"enter the {connector.destination.label} again")
     destination = connector.check_destination(destination)
+    if isinstance(connector, Notifier):
+        if auto_min_severity is not None:
+            raise ValueError(f"{connector.name} receives no finding: no severity applies")
+        if destination and connector.destination_is_url:
+            label = connector.destination.label
+            destination = connections.check_base_url(destination, label, secret=True)
     kind = connector.kind
     with session_scope() as session:
         target = session.exec(
@@ -305,7 +331,10 @@ def set_target(
             "connector_target",
             kind,
             project=project,
-            details={"destination": destination, "auto_min_severity": auto_min_severity},
+            details={
+                "destination": _shown_destination(kind, destination),
+                "auto_min_severity": auto_min_severity,
+            },
         )
         session.flush()
         return _target_public(target)
@@ -628,15 +657,22 @@ def dispatch(settings: Settings) -> dict[str, int]:
 
 
 class ExportDispatcher:
-    """Background thread of the controller that sends the findings owed to the
-    connectors every SECREVIEW_CONNECTORS_INTERVAL_SECONDS.
+    """Background thread of the controller that sends what is owed through the connectors every
+    SECREVIEW_CONNECTORS_INTERVAL_SECONDS: the findings, and the notifications (``others``, see
+    deliveries, which this module cannot import).
 
     ``current`` returns the effective settings (a proxy changed in the web interface applies at
     the next round; the connections are read at each round).
     """
 
-    def __init__(self, settings: Settings, current: Callable[[], Settings] | None = None) -> None:
+    def __init__(
+        self,
+        settings: Settings,
+        current: Callable[[], Settings] | None = None,
+        others: tuple[Callable[[Settings], dict[str, int]], ...] = (),
+    ) -> None:
         """Prepare the dispatcher; ``start`` launches the thread."""
+        self.tasks = (dispatch, *others)
         self.settings = settings
         self.current = current or (lambda: settings)
         self._stop = threading.Event()
@@ -645,14 +681,17 @@ class ExportDispatcher:
     def run(self) -> None:
         """Send what is owed, then wait for the next round, until ``stop`` is called."""
         while not self._stop.wait(self.settings.connectors_interval_seconds):
-            try:
-                counts = dispatch(self.current())
-                if counts["sent"] or counts["failed"]:
-                    logger.info(
-                        "Automatic exports: %d sent, %d failed", counts["sent"], counts["failed"]
-                    )
-            except Exception:
-                logger.exception("Automatic export failed")
+            for task in self.tasks:
+                try:
+                    counts = task(self.current())
+                    if counts["sent"] or counts["failed"]:
+                        logger.info(
+                            "Automatic sending: %d sent, %d failed",
+                            counts["sent"],
+                            counts["failed"],
+                        )
+                except Exception:
+                    logger.exception("Automatic sending failed")
 
     def start(self) -> None:
         """Start the background thread."""

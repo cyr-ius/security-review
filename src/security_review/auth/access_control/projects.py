@@ -24,6 +24,7 @@ from ...storage.models import (
     Finding,
     FindingComment,
     FindingExport,
+    NotificationDelivery,
     OidcRoleMapping,
     OpenGrepRuleProposal,
     Project,
@@ -244,6 +245,7 @@ def delete_project(project: str, actor: str | None = None) -> dict[str, Any]:
         session.exec(delete(ArtifactLink).where(ArtifactLink.project == cleaned))
         session.exec(delete(ArtifactRequest).where(ArtifactRequest.project == cleaned))
         session.exec(delete(OpenGrepRuleProposal).where(OpenGrepRuleProposal.project == cleaned))
+        session.exec(delete(NotificationDelivery).where(NotificationDelivery.project == cleaned))
         session.exec(delete(VulnerabilityAlert).where(VulnerabilityAlert.project == cleaned))
         session.delete(row)
         audit.record(
@@ -353,6 +355,7 @@ def rename_project(project: str, new_name: str, actor: str | None = None) -> dic
                 ArtifactLink,
                 ArtifactRequest,
                 ConnectorTarget,
+                NotificationDelivery,
                 OpenGrepRuleProposal,
                 ScanTicket,
                 VulnerabilityAlert,

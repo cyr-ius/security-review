@@ -33,6 +33,8 @@ class ConnectorFieldInfo(BaseModel):
     placeholder: str
     secret: bool
     required: bool
+    # The only values accepted (empty: any value)
+    choices: list[str]
     translations: dict[str, dict[str, str]]
 
 
@@ -47,19 +49,29 @@ class ConnectorFieldState(ConnectorFieldInfo):
     effective: str | None
 
 
+class ConnectorFailure(BaseModel):
+    """Last notification a connector could not send (``project``: to the destination of this
+    project), until it is sent or what it announces is settled."""
+
+    error: str | None
+    project: str | None
+
+
 class ConnectorInfo(BaseModel):
     """A connector: its connection and what a project chooses (``destination``). ``purpose``:
-    ``export`` sends findings, ``import`` reads delivered applications (see connectors.imports)."""
+    ``export`` sends findings, ``notify`` sends notifications, ``import`` reads
+    delivered applications (see connectors.imports)."""
 
     kind: str
     name: str
-    purpose: Literal["export", "import"]
+    purpose: Literal["export", "notify", "import"]
     builtin: bool
     configured: bool
     # Switched on: findings may be sent (see connectors.connections.enabled)
     enabled: bool
     fields: list[ConnectorFieldState]
     destination: ConnectorFieldInfo
+    last_failure: ConnectorFailure | None
 
 
 class ConnectorSettings(BaseModel):

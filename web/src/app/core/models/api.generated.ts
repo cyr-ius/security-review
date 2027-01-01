@@ -426,6 +426,15 @@ export interface ConnectorDestination {
 }
 
 /**
+ * Last notification a connector could not send (``project``: to the destination of this
+ * project), until it is sent or what it announces is settled.
+ */
+export interface ConnectorFailure {
+  error: string | null;
+  project: string | null;
+}
+
+/**
  * A field declared by a connector: label, help and example in English, ``translations``
  * by language (``{"fr": {"label": ..., "help": ...}}``).
  */
@@ -436,6 +445,7 @@ export interface ConnectorFieldInfo {
   placeholder: string;
   secret: boolean;
   required: boolean;
+  choices: Array<string>;
   translations: Record<string, Record<string, string>>;
 }
 
@@ -450,6 +460,7 @@ export interface ConnectorFieldState {
   placeholder: string;
   secret: boolean;
   required: boolean;
+  choices: Array<string>;
   translations: Record<string, Record<string, string>>;
   variable: string;
   value: string | null;
@@ -460,17 +471,19 @@ export interface ConnectorFieldState {
 
 /**
  * A connector: its connection and what a project chooses (``destination``). ``purpose``:
- * ``export`` sends findings, ``import`` reads delivered applications (see connectors.imports).
+ * ``export`` sends findings, ``notify`` sends notifications, ``import`` reads
+ * delivered applications (see connectors.imports).
  */
 export interface ConnectorInfo {
   kind: string;
   name: string;
-  purpose: "export" | "import";
+  purpose: "export" | "notify" | "import";
   builtin: boolean;
   configured: boolean;
   enabled: boolean;
   fields: Array<ConnectorFieldState>;
   destination: ConnectorFieldInfo;
+  last_failure: ConnectorFailure | null;
 }
 
 /**
@@ -1304,7 +1317,7 @@ export interface Notification {
 }
 
 /** What a notification is about; the web interface holds its text and its link. */
-export type NotificationKind = "new_vulnerabilities" | "security_update" | "new_version" | "advisories_failed" | "advisories_partial" | "advisories_stale" | "scan_engines_offline" | "exports_failed" | "tokens_expiring" | "project_requests" | "rule_proposals" | "artifact_requests" | "status_proposals" | "acceptances_due";
+export type NotificationKind = "new_vulnerabilities" | "security_update" | "new_version" | "advisories_failed" | "advisories_partial" | "advisories_stale" | "scan_engines_offline" | "exports_failed" | "notifications_failed" | "tokens_expiring" | "project_requests" | "rule_proposals" | "artifact_requests" | "status_proposals" | "acceptances_due";
 
 /** How urgent a notification is, the most urgent first. */
 export type NotificationLevel = "danger" | "warning" | "info";

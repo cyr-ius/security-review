@@ -90,9 +90,9 @@ décrit où arrive chaque champ.
 | `GET /api/v1/connectors` | toutes | Connecteurs disponibles (`kind`, `name`) |
 | `PUT /api/v1/settings/connectors/{kind}` | `settings.manage` | Modifie des champs d'une connexion (`{"url": ..., "api_token": ...}`) ; `null` ou `""` supprime la valeur enregistrée ; `404` pour un connecteur inconnu |
 | `PUT /api/v1/settings/connectors/{kind}/enabled` | `settings.manage` | Active ou désactive un connecteur (`{"enabled": true}`) ; `422` tant que sa connexion n'est pas configurée ou si `SECREVIEW_CONNECTORS_ENABLED=false` |
-| `POST /api/v1/settings/connectors/{kind}/test` | `settings.manage` | Teste les valeurs enregistrées et celles du corps, non enregistrées, que le connecteur soit activé ou non |
+| `POST /api/v1/settings/connectors/{kind}/test` | `settings.manage` | Teste les valeurs enregistrées et celles du corps, non enregistrées, que le connecteur soit activé ou non ; envoie un message de test par un connecteur de notification |
 | `GET /api/v1/connectors/targets` | `settings.manage` | Destinations des projets |
-| `PUT /api/v1/projects/{project}/connector-targets/{kind}` | `settings.manage` | `{"destination": "SEC", "auto_min_severity": "high"}` (`null` : à la main uniquement) |
+| `PUT /api/v1/projects/{project}/connector-targets/{kind}` | `settings.manage` | `{"destination": "SEC", "auto_min_severity": "high"}` (`null` : à la main uniquement, toujours le cas d'un connecteur de notification, dont la destination est un webhook) |
 | `DELETE /api/v1/projects/{project}/connector-targets/{kind}` | `settings.manage` | Supprime une destination (les enregistrements sont conservés) |
 | `GET /api/v1/connectors/destinations` | toutes | Projets et connecteurs par lesquels l'appelant peut envoyer des findings |
 | `POST /api/v1/findings/{id}/exports/{kind}` | `findings.triage` | Envoie un finding : `201` avec son export ; `409` si le connecteur est désactivé, ou si la connexion ou la destination manque ; `502` si le système le refuse |
@@ -191,6 +191,58 @@ Pour GitHub et GitLab, les textes du rapport sont placés dans des portions et d
 dont le délimiteur est plus long que tout délimiteur du texte : écrits par un agent, ils ne
 mentionnent jamais personne, ne chargent aucune image, n'ajoutent aucun lien et, dans GitLab,
 n'exécutent aucune commande rapide. Le lien vers le rapport est le seul lien actif.
+
+## Notifications
+
+Les connecteurs **Slack / Mattermost** et **Webhook** envoient les
+[notifications](../usage/connectors/notifications.md) de la cloche, jamais un finding.
+
+| Variable | Défaut | Rôle |
+|---|---|---|
+| `SECREVIEW_SLACK_URL` | — | Webhook entrant de Slack ou Mattermost, `https://` uniquement, secret |
+| `SECREVIEW_SLACK_MIN_LEVEL` | `danger` | Niveau minimal envoyé : `danger`, `warning` ou `info` |
+| `SECREVIEW_WEBHOOK_URL` | — | Adresse qui reçoit le document JSON (`POST`), `https://` uniquement, secrète |
+| `SECREVIEW_WEBHOOK_SIGNING_SECRET` | — | Signe chaque document |
+| `SECREVIEW_WEBHOOK_MIN_LEVEL` | `danger` | Niveau minimal envoyé : `danger`, `warning` ou `info` |
+
+- **Rythme** : toutes les `SECREVIEW_CONNECTORS_INTERVAL_SECONDS`. Un échec est réessayé 5 fois au
+  plus, 15 minutes après le premier, puis avec un délai doublé.
+- **Une seule fois** : chaque envoi est une ligne en base, partagée par les réplicas du serveur
+  Controller, supprimée une fois le problème réglé.
+- **Nouvelles vulnérabilités critiques** : un message par mise à jour OSV et par webhook, avec 10 noms
+  de projet au plus. Celles révélées il y a plus de 24 heures ne sont plus envoyées.
+- **Webhook d'un projet** : toute adresse `https://`, définie par un administrateur. L'API et le
+  journal d'audit n'en montrent que l'hôte (`https://hooks.slack.com/***`), et la modification
+  suivante la redemande.
+- **Réponse** : tout `2xx` est un succès, son contenu est ignoré.
+
+Le connecteur **Webhook** envoie :
+
+```json
+{
+  "id": "0f6c1f4f2c0b4c0e8a3f5d1b7e9a2c44",
+  "kind": "new_vulnerabilities",
+  "level": "danger",
+  "title": "New critical vulnerabilities in shop-api: 2",
+  "project": "shop-api",
+  "count": 2,
+  "url": "https://secreview.example.com/ui/vulnerabilities?severity=critical&project=shop-api"
+}
+```
+
+`id` est le même quand un document est renvoyé après un échec. `project` n'est rempli que pour le
+webhook d'un projet, et `url` exige l'adresse publique du serveur.
+
+Avec un secret de signature, deux en-têtes authentifient le document : `X-Secreview-Timestamp` (heure
+Unix) et `X-Secreview-Signature`, le HMAC-SHA256 de l'horodatage, d'un point et du corps brut.
+Refusez une signature fausse ou un horodatage ancien :
+
+```python
+expected = hmac.new(secret, timestamp.encode() + b"." + body, hashlib.sha256).hexdigest()
+valid = (
+    hmac.compare_digest(f"sha256={expected}", signature) and abs(time.time() - int(timestamp)) < 300
+)
+```
 
 ## Artifactory
 

@@ -727,6 +727,11 @@ restent liés à l'hôte de leur URL. Un connecteur tiers n'est chargé que si
 `SECREVIEW_CONNECTORS_PLUGINS` le nomme, et ne joint que son URL configurée par le client du
 serveur Controller.
 
+Les [connecteurs de notification](connectors.md#notifications) (Slack, webhook) n'envoient aucun
+finding : un titre, un nombre, des noms de projet et un lien, jamais un identifiant de vulnérabilité ni
+du code. L'adresse d'un webhook est un secret : seul son hôte est affiché. Celle d'un projet peut être
+sur n'importe quel hôte, définie par un administrateur seulement.
+
 Le connecteur [Artifactory](connectors.md#artifactory), lui aussi désactivé par défaut, ne fait que
 lire : les SBOM des versions livrées, dans les dépôts listés, réponses bornées à 20 Mio, délai de
 60 secondes. Seul un administrateur y recherche ; un membre d'un projet ne voit que les

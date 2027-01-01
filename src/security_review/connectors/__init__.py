@@ -14,7 +14,8 @@ see registry).
 - registry: the available connectors;
 - connections: the values of each connection (variables, web interface, secrets);
 - transport: the HTTP client every connector goes through (HTTPS, proxy, no redirect, bounds);
-- core: destinations of the projects, sending, automatic sending.
+- core: destinations of the projects, sending, automatic sending;
+- webhook, deliveries: notification connectors (Slack, JSON webhook) and their sending.
 """
 
 from .api import ConnectorError

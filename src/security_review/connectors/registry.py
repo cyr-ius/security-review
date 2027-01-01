@@ -21,12 +21,15 @@ from .api import (
     URL_FIELD,
     Connector,
     ConnectorField,
+    Notifier,
 )
 from .artifactory import ArtifactorySource
+from .connections import LEVEL_FIELD
 from .github import GitHubConnector
 from .gitlab import GitLabConnector
 from .jira import JiraConnector
 from .servicenow import ServiceNowConnector
+from .webhook import JsonWebhookNotifier, SlackNotifier
 
 logger = logging.getLogger(__name__)
 
@@ -35,12 +38,14 @@ BUILTINS: tuple[type[Connector], ...] = (
     ServiceNowConnector,
     GitHubConnector,
     GitLabConnector,
+    SlackNotifier,
+    JsonWebhookNotifier,
 )
 # Import sources: they share the connection of the connectors but never receive a finding, so that
 # they are kept out of connectors() and get() (see artifactory)
 SOURCES: tuple[type[Connector], ...] = (ArtifactorySource,)
 # Field names the controller gives to every connector
-RESERVED_FIELDS = frozenset({URL_FIELD, "destination"})
+RESERVED_FIELDS = frozenset({URL_FIELD, "destination", LEVEL_FIELD})
 MAX_PLUGINS = 20
 
 
@@ -121,12 +126,24 @@ def _connectors(plugins: str) -> dict[str, Connector]:
 
 
 def connectors(settings: Settings | None = None) -> dict[str, Connector]:
-    """Every available connector, by kind (built-in first).
+    """Every connector the findings may be sent through, by kind (built-in first).
 
     Raises:
         ValueError: If an allowed third-party connector is missing or invalid.
     """
-    return _connectors((settings or get_settings()).connectors_plugins)
+    found = _connectors((settings or get_settings()).connectors_plugins)
+    return {kind: c for kind, c in found.items() if not isinstance(c, Notifier)}
+
+
+def notifiers(settings: Settings | None = None) -> dict[str, Notifier]:
+    """Every connector the notifications may be sent through, by kind (built-in first): no
+    finding is ever sent through them.
+
+    Raises:
+        ValueError: If an allowed third-party connector is missing or invalid.
+    """
+    found = _connectors((settings or get_settings()).connectors_plugins)
+    return {kind: c for kind, c in found.items() if isinstance(c, Notifier)}
 
 
 def get(kind: str, settings: Settings | None = None) -> Connector:

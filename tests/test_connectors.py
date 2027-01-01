@@ -1,6 +1,8 @@
 """Tests of the connectors: registry, connections, export of the findings."""
 
 import base64
+import hashlib
+import hmac
 import io
 import json
 import re
@@ -16,6 +18,7 @@ from security_review.connectors import (
     ConnectorError,
     connections,
     core,
+    deliveries,
     dispatch,
     registry,
     send_finding,
@@ -28,9 +31,17 @@ from security_review.connectors.api import (
     ConnectorField,
     ExportedFinding,
 )
-from security_review.observability import audit
+from security_review.observability import audit, notifications
+from security_review.observability.notifications import NotificationKind, NotificationLevel
 from security_review.reports import services
-from security_review.storage.models import ExportState, FindingCreate, Severity
+from security_review.storage.database import session_scope
+from security_review.storage.models import (
+    ExportState,
+    FindingCreate,
+    Severity,
+    VulnerabilityAlert,
+    utcnow,
+)
 
 JIRA_TOKEN = "jira-test-token-not-real"
 SN_PASSWORD = "servicenow-test-password"
@@ -492,3 +503,94 @@ def test_the_example_connector_follows_the_api():
     spec.loader.exec_module(module)
 
     registry.check_connector(module.AcmeConnector(), "example")
+
+
+SLACK_URL = "https://hooks.slack.example/services/T000/B000/not-a-real-webhook"
+TEAM_URL = "https://hooks.slack.example/services/T000/B111/webhook-of-the-shop-team"
+
+
+def switch_on_notifier(kind: str, **values):
+    """A notification connector with its connection, switched on."""
+    notifier = registry.notifiers(make_settings())[kind]
+    connections.set_connection(notifier, {"url": SLACK_URL} | values, "user:root")
+    connections.set_enabled(notifier, True, "user:root", make_settings())
+    return notifier
+
+
+def reveal(*projects: str) -> None:
+    """Critical vulnerabilities revealed in projects by one OSV update."""
+    now = utcnow()
+    with session_scope() as session:
+        for project in projects:
+            session.add(VulnerabilityAlert(project=project, advisory_id="GHSA-x", created_at=now))
+
+
+def test_a_notification_is_sent_once_to_the_webhook_of_its_project(remote, monkeypatch):
+    monkeypatch.setattr(deliveries, "_state_events", lambda: [])
+    slack = switch_on_notifier("slack")
+    target = set_target("shop", slack, TEAM_URL, None, "user:root")
+    reveal("shop", "a<b", "back")
+    opener = remote({}, {})
+
+    assert deliveries.dispatch(make_settings()) == {"sent": 2, "failed": 0}
+    assert deliveries.dispatch(make_settings()) == {"sent": 0, "failed": 0}
+
+    sent = {request.full_url: json.loads(request.data)["text"] for request in opener.requests}
+    assert set(sent) == {SLACK_URL, TEAM_URL}
+    assert "in shop: 1" in sent[TEAM_URL] and "shop" not in sent[SLACK_URL]
+    # Slack markup of a name is escaped, and the vulnerability itself is not named
+    assert "a&lt;b, back: 2" in sent[SLACK_URL] and "GHSA" not in str(sent)
+    assert "<https://secreview.acme.example/ui/vulnerabilities?" in sent[TEAM_URL]
+    # A webhook is a credential: masked in the API and in the audit log
+    shown = [target, core.list_targets(), audit.list_events()]
+    assert target["destination"] == "https://hooks.slack.example/***"
+    shown.append(connections.describe(slack, True, make_settings()))
+    assert "webhook-of-the-shop-team" not in str(shown) and "not-a-real-webhook" not in str(shown)
+    with pytest.raises(ValueError, match="again"):
+        set_target("shop", slack, target["destination"], None, "user:root")
+
+
+def test_a_state_is_sent_again_only_after_it_was_settled_or_failed(remote, monkeypatch):
+    slack = switch_on_notifier("slack")
+    states = [{"kind": "advisories_failed", "level": "danger", "count": 1, "version": None}]
+    states.append({"kind": "tokens_expiring", "level": "warning", "count": 2, "version": None})
+    listed = [
+        item | {"kind": NotificationKind(item["kind"]), "level": NotificationLevel(item["level"])}
+        for item in states
+    ]
+    monkeypatch.setattr(notifications, "list_notifications", lambda grants: listed)
+    refused = urllib.error.HTTPError(
+        SLACK_URL, 404, "x", None, io.BytesIO(json.dumps({"message": f"no {SLACK_URL}"}).encode())
+    )
+    opener = remote(refused, {}, {})
+
+    # Only the urgent one: the lowest level sent is "danger" by default
+    assert deliveries.dispatch(make_settings()) == {"sent": 0, "failed": 1}
+    failure = deliveries.last_failures()["slack"]["error"]
+    assert "HTTP 404" in failure and "not-a-real-webhook" not in failure
+    assert deliveries.dispatch(make_settings()) == {"sent": 0, "failed": 0}  # not yet due
+    deliveries.forget_failures(slack.kind)
+    assert deliveries.dispatch(make_settings()) == {"sent": 1, "failed": 0}
+
+    saved, listed[:] = list(listed), []
+    deliveries.dispatch(make_settings())
+    listed[:] = saved
+    assert deliveries.dispatch(make_settings()) == {"sent": 1, "failed": 0}
+    assert len(opener.requests) == 3
+
+
+def test_a_json_webhook_is_signed_and_receives_no_finding(remote):
+    webhook = switch_on_notifier("webhook", signing_secret="signing-test-secret")
+    opener = remote({})
+
+    core.test_connection(make_settings(), connections.resolve(webhook))
+
+    (request,) = opener.requests
+    headers = {name.lower(): value for name, value in request.header_items()}
+    payload = headers["x-secreview-timestamp"].encode() + b"." + request.data
+    expected = hmac.new(b"signing-test-secret", payload, hashlib.sha256).hexdigest()
+    assert headers["x-secreview-signature"] == f"sha256={expected}"
+    assert json.loads(request.data)["kind"] == "test"
+    assert webhook.kind not in registry.connectors(make_settings())
+    with pytest.raises(ValueError, match="no severity"):
+        set_target("shop", webhook, TEAM_URL, Severity.HIGH, "user:root")

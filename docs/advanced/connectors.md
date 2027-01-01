@@ -87,9 +87,9 @@ where each field lands.
 | `GET /api/v1/connectors` | any | Available connectors (`kind`, `name`) |
 | `PUT /api/v1/settings/connectors/{kind}` | `settings.manage` | Changes fields of a connection (`{"url": ..., "api_token": ...}`); `null` or `""` deletes the stored value; `404` for an unknown connector |
 | `PUT /api/v1/settings/connectors/{kind}/enabled` | `settings.manage` | Switches a connector on or off (`{"enabled": true}`); `422` while its connection is not configured or when `SECREVIEW_CONNECTORS_ENABLED=false` |
-| `POST /api/v1/settings/connectors/{kind}/test` | `settings.manage` | Tests the stored values and those of the body, not saved, the connector switched on or not |
+| `POST /api/v1/settings/connectors/{kind}/test` | `settings.manage` | Tests the stored values and those of the body, not saved, the connector switched on or not; sends a test message through a notification connector |
 | `GET /api/v1/connectors/targets` | `settings.manage` | Destinations of the projects |
-| `PUT /api/v1/projects/{project}/connector-targets/{kind}` | `settings.manage` | `{"destination": "SEC", "auto_min_severity": "high"}` (`null`: by hand only) |
+| `PUT /api/v1/projects/{project}/connector-targets/{kind}` | `settings.manage` | `{"destination": "SEC", "auto_min_severity": "high"}` (`null`: by hand only, always so for a notification connector, whose destination is a webhook) |
 | `DELETE /api/v1/projects/{project}/connector-targets/{kind}` | `settings.manage` | Deletes a destination (the records are kept) |
 | `GET /api/v1/connectors/destinations` | any | Projects and connectors the caller may send findings through now |
 | `POST /api/v1/findings/{id}/exports/{kind}` | `findings.triage` | Sends a finding: `201` with its export; `409` when the connector is switched off, or the connection or the destination is missing; `502` when the system refuses it |
@@ -186,6 +186,57 @@ The link of an issue must be on the configured address.
 For GitHub and GitLab, the texts of the report are put in code spans and code blocks whose fence
 is longer than any in the text: written by an agent, they never mention anyone, load an image,
 add a link nor, in GitLab, run a quick action. The link to the report is the only active link.
+
+## Notifications
+
+The **Slack / Mattermost** and **Webhook** connectors send the
+[notifications](../usage/connectors/notifications.md) of the bell, never a finding.
+
+| Variable | Default | Role |
+|---|---|---|
+| `SECREVIEW_SLACK_URL` | — | Incoming webhook of Slack or Mattermost, `https://` only, secret |
+| `SECREVIEW_SLACK_MIN_LEVEL` | `danger` | Lowest level sent: `danger`, `warning` or `info` |
+| `SECREVIEW_WEBHOOK_URL` | — | Address that receives the JSON document (`POST`), `https://` only, secret |
+| `SECREVIEW_WEBHOOK_SIGNING_SECRET` | — | Signs each document |
+| `SECREVIEW_WEBHOOK_MIN_LEVEL` | `danger` | Lowest level sent: `danger`, `warning` or `info` |
+
+- **Pace**: every `SECREVIEW_CONNECTORS_INTERVAL_SECONDS`. A failure is retried at most 5 times, 15
+  minutes after the first one, then with a doubled delay.
+- **Once**: each sending is a row in the database, shared by the replicas of the Controller server,
+  deleted once the problem is settled.
+- **New critical vulnerabilities**: one message per OSV update and per webhook, with 10 project names
+  at most. Those revealed more than 24 hours ago are no longer sent.
+- **Webhook of a project**: any `https://` address, set by an administrator. The API and the audit log
+  only show its host (`https://hooks.slack.com/***`), and the next change asks for it again.
+- **Answer**: any `2xx` is a success, its content is ignored.
+
+The **Webhook** connector sends:
+
+```json
+{
+  "id": "0f6c1f4f2c0b4c0e8a3f5d1b7e9a2c44",
+  "kind": "new_vulnerabilities",
+  "level": "danger",
+  "title": "New critical vulnerabilities in shop-api: 2",
+  "project": "shop-api",
+  "count": 2,
+  "url": "https://secreview.example.com/ui/vulnerabilities?severity=critical&project=shop-api"
+}
+```
+
+`id` is the same when a document is sent again after a failure. `project` is only set for the webhook
+of a project, and `url` needs the public address of the server.
+
+With a signing secret, two headers authenticate the document: `X-Secreview-Timestamp` (Unix time) and
+`X-Secreview-Signature`, the HMAC-SHA256 of the timestamp, a dot and the raw body. Refuse a wrong
+signature or an old timestamp:
+
+```python
+expected = hmac.new(secret, timestamp.encode() + b"." + body, hashlib.sha256).hexdigest()
+valid = (
+    hmac.compare_digest(f"sha256={expected}", signature) and abs(time.time() - int(timestamp)) < 300
+)
+```
 
 ## Artifactory
 

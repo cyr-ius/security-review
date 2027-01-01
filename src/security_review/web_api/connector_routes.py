@@ -10,8 +10,8 @@ from fastapi.concurrency import run_in_threadpool
 
 from .. import app_settings
 from ..config import get_settings
-from ..connectors import ConnectorError, connections, core, registry
-from ..connectors.api import Connector
+from ..connectors import ConnectorError, connections, core, deliveries, registry
+from ..connectors.api import Connector, Notifier
 from ..reports import services
 from ..storage.models import FindingExportPublic
 from ..storage.project_names import ProjectName
@@ -55,14 +55,29 @@ def _connector(kind: str) -> Connector:
         raise HTTPException(status.HTTP_404_NOT_FOUND, str(exc)) from exc
 
 
+def _targeted(kind: str) -> Connector:
+    """The connector or the notifier of ``kind``: the projects have a destination in both (404
+    when unknown)."""
+    return registry.notifiers().get(kind) or _connector(kind)
+
+
 def _connection(kind: str) -> Connector:
-    """The connector or the import source of ``kind``: both have a connection (404 when unknown)."""
-    return registry.sources().get(kind) or _connector(kind)
+    """The connector, notifier or import source of ``kind``: all have a connection (404 when
+    unknown)."""
+    return registry.sources().get(kind) or _targeted(kind)
+
+
+def _purpose(connector: Connector) -> str:
+    """What a connector is for (see schemas.ConnectorInfo)."""
+    if registry.is_source(connector):
+        return "import"
+    return "notify" if isinstance(connector, Notifier) else "export"
 
 
 def _describe() -> dict:
     """Connector settings and every connection."""
     settings = get_settings()
+    failures = deliveries.last_failures()
     return {
         "enabled": settings.connectors_enabled,
         "interval_seconds": settings.connectors_interval_seconds,
@@ -70,9 +85,10 @@ def _describe() -> dict:
         "plugins": registry.plugin_names(settings.connectors_plugins),
         "connectors": [
             connections.describe(connector, registry.is_builtin(connector), settings)
-            | {"purpose": "import" if registry.is_source(connector) else "export"}
+            | {"purpose": _purpose(connector), "last_failure": failures.get(connector.kind)}
             for connector in [
                 *registry.connectors(settings).values(),
+                *registry.notifiers(settings).values(),
                 *registry.sources().values(),
             ]
         ],
@@ -103,6 +119,7 @@ async def set_connector(
     connector = _connection(kind)
     try:
         await run_in_threadpool(connections.set_connection, connector, body, actor_of(identity))
+        await run_in_threadpool(deliveries.forget_failures, kind)
     except ValueError as exc:
         raise unprocessable(exc) from exc
     # Names only: the values may be secrets
@@ -134,8 +151,8 @@ async def test_connector(
     kind: KindPath, body: Annotated[ConnectorValues, Body()], identity: SettingsManager
 ) -> ConnectorTestResult:
     """Test the connection with the stored values and those of the body (not stored), with a
-    read-only request to the system, the connector switched on or not. The same checks as a
-    change apply."""
+    read-only request to the system (a test message for a notification connector), the
+    connector switched on or not. The same checks as a change apply."""
     connector = _connection(kind)
     try:
         state = await run_in_threadpool(connections.candidate, connector, body)
@@ -164,8 +181,10 @@ async def set_connector_target(
     project: ProjectPath, kind: KindPath, body: ConnectorTargetUpdate, identity: SettingsManager
 ) -> ConnectorTarget:
     """Set where the findings of a project go through a connector, and its automatic
-    sending (a threshold set now only applies to the reports saved from now)."""
-    connector = _connector(kind)
+    sending (a threshold set now only applies to the reports saved from now). Through a
+    notification connector: where the notifications of the project go, instead of the
+    destination of the connection (a webhook is a secret, never returned)."""
+    connector = _targeted(kind)
     try:
         target = await run_in_threadpool(
             core.set_target,
@@ -175,6 +194,7 @@ async def set_connector_target(
             body.auto_min_severity,
             actor_of(identity),
         )
+        await run_in_threadpool(deliveries.forget_failures, kind)
     except ValueError as exc:
         raise unprocessable(exc) from exc
     logger.info("%s destination of %s set by %s", kind, project, identity.client)
@@ -190,6 +210,7 @@ async def delete_connector_target(
     """Delete the destination of a project for a connector (its exports are kept)."""
     try:
         await run_in_threadpool(core.delete_target, project, kind, actor_of(identity))
+        await run_in_threadpool(deliveries.forget_failures, kind)
     except services.NotFoundError as exc:
         raise HTTPException(status.HTTP_404_NOT_FOUND, str(exc)) from exc
     logger.info("%s destination of %s deleted by %s", kind, project, identity.client)

@@ -440,11 +440,35 @@ class ConnectorTarget(SQLModel, table=True):
     id: int | None = Field(default=None, primary_key=True)
     project: str = Field(index=True, max_length=200)
     kind: str = Field(max_length=20)
-    destination: str = Field(default="", max_length=200)
+    destination: str = Field(default="", max_length=500)
     auto_min_severity: Severity | None = Field(default=None, sa_type=String(10))
     auto_since: datetime | None = Field(default=None)
     updated_at: datetime = Field(default_factory=utcnow)
     updated_by: str | None = Field(default=None, max_length=200)
+
+
+class NotificationDelivery(SQLModel, table=True):
+    """A notification sent through a connector (see connectors.deliveries), deleted once what it
+    announces is settled.
+
+    The row is inserted before the request (``sending``): the unique constraint makes it the
+    claim of the controller that sends it. ``project`` is empty for the destination of the
+    connection, and ``ref`` tells apart two events of a kind (version, date of the OSV update).
+    """
+
+    __table_args__ = (UniqueConstraint("connector", "kind", "project", "ref"),)
+
+    id: int | None = Field(default=None, primary_key=True)
+    connector: str = Field(max_length=20)
+    kind: str = Field(max_length=40)
+    project: str = Field(default="", max_length=200)
+    ref: str = Field(default="", max_length=64)
+    state: ExportState = Field(default=ExportState.SENDING, sa_type=String(20))
+    # Short reason of the last failure (no secret, see connectors.ConnectorError)
+    error: str | None = Field(default=None, max_length=500)
+    attempts: int = Field(default=0)
+    created_at: datetime = Field(default_factory=utcnow)
+    updated_at: datetime = Field(default_factory=utcnow)
 
 
 class ArtifactLink(SQLModel, table=True):

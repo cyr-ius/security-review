@@ -116,7 +116,7 @@ You only see what your permissions let you settle:
 | New version of Security Review (needs [`SECREVIEW_UPDATE_CHECK_ENABLED=true`](../reference/configuration.md)) | `settings.manage` |
 | OSV database update failed or incomplete, or database older than 30 days | `settings.manage` |
 | No scan engine online, although they are in use | `settings.manage` |
-| Findings a connector could not send in the last 7 days | `settings.manage` |
+| Findings a connector could not send in the last 7 days, notifications not sent | `settings.manage` |
 | Artifactory applications requested | `settings.manage` |
 | Tokens that expire within 14 days | `tokens.manage` |
 | Projects requested by the agents | `projects.create` |
@@ -125,6 +125,9 @@ You only see what your permissions let you settle:
 
 The new critical vulnerabilities stay until you click **Mark as read** (for you only) or until they
 no longer affect the project ([details](vulnerabilities.md#being-told-of-a-new-critical-vulnerability)).
+
+An administrator can also send these notifications to
+[Slack, Mattermost or a webhook](connectors/notifications.md).
 
 ### Your account and the display
 

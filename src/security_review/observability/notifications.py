@@ -27,6 +27,7 @@ from ..storage.database import session_scope
 from ..storage.models import (
     ExportState,
     FindingExport,
+    NotificationDelivery,
     VulnerabilityAlert,
     WebUser,
     as_utc,
@@ -56,6 +57,7 @@ class NotificationKind(StrEnum):
     ADVISORIES_STALE = "advisories_stale"
     SCAN_ENGINES_OFFLINE = "scan_engines_offline"
     EXPORTS_FAILED = "exports_failed"
+    NOTIFICATIONS_FAILED = "notifications_failed"
     TOKENS_EXPIRING = "tokens_expiring"
     PROJECT_REQUESTS = "project_requests"
     RULE_PROPOSALS = "rule_proposals"
@@ -213,6 +215,26 @@ def _failed_exports(settings: Settings) -> int:
         ).one()
 
 
+def _failed_deliveries(settings: Settings) -> int:
+    """Notifications a connector in use could not send."""
+    kinds = [
+        kind
+        for kind, notifier in registry.notifiers(settings).items()
+        if connections.enabled(notifier, settings)
+    ]
+    if not kinds:
+        return 0
+    with session_scope() as session:
+        return session.exec(
+            select(func.count())
+            .select_from(NotificationDelivery)
+            .where(
+                NotificationDelivery.state == ExportState.FAILED,
+                col(NotificationDelivery.connector).in_(kinds),
+            )
+        ).one()
+
+
 def _expiring_tokens(projects: Collection[str] | None) -> list[str]:
     """Expiry dates of the shared tokens about to expire, among those whose projects the caller
     reads (``projects``), as on the Tokens page."""
@@ -254,10 +276,14 @@ def list_notifications(grants: Grants, user_id: int | None = None) -> list[dict[
     if Permission.SETTINGS_MANAGE in grants:
         settings = app_settings.effective_settings(get_settings())
         found += _version(settings) + _advisories(settings) + _scan_engines(settings)
-        if failed := _failed_exports(settings):
-            found.append(
-                _notification(NotificationKind.EXPORTS_FAILED, NotificationLevel.WARNING, failed)
+        found += [
+            _notification(kind, NotificationLevel.WARNING, failed)
+            for kind, failed in (
+                (NotificationKind.EXPORTS_FAILED, _failed_exports(settings)),
+                (NotificationKind.NOTIFICATIONS_FAILED, _failed_deliveries(settings)),
             )
+            if failed
+        ]
     if Permission.TOKENS_MANAGE in grants:
         if dates := _expiring_tokens(grants.get(Permission.REPORTS_READ, ())):
             found.append(

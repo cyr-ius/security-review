@@ -2,6 +2,7 @@ import { Component, computed, inject, input, linkedSignal, output, signal } from
 import { FormField, applyEach, form, maxLength } from '@angular/forms/signals';
 import { firstValueFrom } from 'rxjs';
 import { I18nService, Message, msg } from '../../../core/i18n/i18n.service';
+import { MessageKey } from '../../../core/i18n/messages';
 import { TranslatePipe } from '../../../core/i18n/translate.pipe';
 import {
   ConnectorInfo,
@@ -14,6 +15,13 @@ import { describeError } from '../settings-page';
 
 /** Longest value accepted by the server (connectors.api.MAX_FIELD_CHARS). */
 const MAX_VALUE_CHARS = 500;
+
+/** Texts of the levels of the notifications, the field the server adds to every notifier. */
+const LEVEL_LABELS: Record<string, MessageKey> = {
+  danger: 'connectors.level.danger',
+  warning: 'connectors.level.warning',
+  info: 'connectors.level.info',
+};
 
 /**
  * Connection of one connector, in its settings dialog. Its fields are those the connector
@@ -35,7 +43,13 @@ export class ConnectorConnectionComponent {
 
   /** Values of the form, by field name, filled with the stored values. */
   readonly model = linkedSignal<Record<string, string>>(() =>
-    Object.fromEntries(this.connector().fields.map((f) => [f.name, f.value ?? ''])),
+    Object.fromEntries(
+      this.connector().fields.map((f) => [
+        f.name,
+        // A list shows the value in use
+        f.value ?? (f.choices.length ? (f.effective ?? '') : ''),
+      ]),
+    ),
   );
   // Every field has the same bound: the schema must not read the input (not set yet when the
   // form is built)
@@ -46,6 +60,9 @@ export class ConnectorConnectionComponent {
   /** Fields the web interface may change. */
   readonly editable = computed(() => this.connector().fields.filter((f) => !f.env_set));
 
+  /** A notifier is tested with a message, not with a read-only request. */
+  readonly notifier = computed(() => this.connector().purpose === 'notify');
+
   readonly busy = signal(false);
   readonly message = signal<Message | null>(null);
   readonly error = signal<Message | null>(null);
@@ -53,6 +70,12 @@ export class ConnectorConnectionComponent {
   /** Text of a field in the language of the interface. */
   text(field: ConnectorFieldInfo, key: 'label' | 'help' | 'placeholder'): string {
     return fieldText(field, key, this.i18n.language());
+  }
+
+  /** Text of a value of a list: only the levels of the notifications are translated. */
+  choice(field: ConnectorFieldInfo, value: string): string {
+    const label = field.name === 'min_level' ? LEVEL_LABELS[value] : undefined;
+    return label ? this.i18n.translate(label) : value;
   }
 
   /** Values of the editable fields ('' deletes the stored value). */
@@ -84,7 +107,7 @@ export class ConnectorConnectionComponent {
       const kind = this.connector().kind;
       const result = await firstValueFrom(this.api.testConnector(kind, this.values()));
       if (result.ok) {
-        this.message.set(msg('connectors.testOk'));
+        this.message.set(msg(this.notifier() ? 'connectors.testSent' : 'connectors.testOk'));
       } else {
         this.error.set(msg('connectors.testFailed', { message: result.message ?? '' }));
       }

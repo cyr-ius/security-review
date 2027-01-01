@@ -80,7 +80,12 @@ class ConnectionClient:
         self.name = name
         self.base_url = base_url.rstrip("/")
         self.headers = dict(headers)
+        self.url = base_url
         self.secrets = [secret for secret in secrets if secret]
+        # A secret URL (webhook) is also hidden when an error only quotes its path or its query
+        if base_url in self.secrets:
+            parts = urlsplit(base_url)
+            self.secrets += [p for p in (parts.path.strip("/"), parts.query) if len(p) >= 8]
         self._origin = urlsplit(self.base_url)
 
     def scrub(self, text: str) -> str:
@@ -159,6 +164,21 @@ class ConnectionClient:
         request = urllib.request.Request(
             self._url(path, query), data=data, headers=headers, method=method
         )
+        return self._open(request, max_bytes, timeout)
+
+    def deliver(self, body: bytes, headers: Mapping[str, str] | None = None) -> None:
+        """POST a JSON document to the configured URL itself (see api.HttpClient)."""
+        sent = {
+            "User-Agent": f"secreview/{__version__}",
+            **self.headers,
+            **(headers or {}),
+            "Content-Type": "application/json",
+        }
+        request = urllib.request.Request(self.url, data=body, headers=sent, method="POST")
+        self._open(request, MAX_RESPONSE_BYTES, HTTP_TIMEOUT)
+
+    def _open(self, request: urllib.request.Request, max_bytes: int, timeout: float) -> bytes:
+        """Send a request and return its bounded answer; a failure raises ConnectorError."""
         try:
             with _opener(self.settings).open(request, timeout=timeout) as response:
                 raw = response.read(max_bytes + 1)

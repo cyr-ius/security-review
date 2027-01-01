@@ -1,5 +1,7 @@
 @let kind = connector().kind;
-<p class="text-body-secondary small">{{ 'connectors.targetsHelp' | t }}</p>
+<p class="text-body-secondary small">
+  {{ (notifier() ? 'connectors.notifyTargetsHelp' : 'connectors.targetsHelp') | t }}
+</p>
 @if (error(); as text) {
   <div class="alert alert-danger py-2 text-break" role="alert">{{ text | t }}</div>
 }
@@ -14,7 +16,9 @@
         <tr>
           <th scope="col">{{ 'connectors.project' | t }}</th>
           <th scope="col">{{ destinationLabel() }}</th>
-          <th scope="col">{{ 'connectors.auto' | t }}</th>
+          @if (!notifier()) {
+            <th scope="col">{{ 'connectors.auto' | t }}</th>
+          }
           <th scope="col">{{ 'connectors.updatedBy' | t }}</th>
           <th scope="col">
             <span class="visually-hidden">{{ 'common.delete' | t }}</span>
@@ -30,13 +34,15 @@
               </button>
             </td>
             <td class="font-monospace text-break">{{ target.destination || '-' }}</td>
-            <td>
-              @if (target.auto_min_severity; as severity) {
-                {{ 'connectors.autoFrom' | t: { severity: severityMeta[severity].label | t } }}
-              } @else {
-                {{ 'connectors.autoNone' | t }}
-              }
-            </td>
+            @if (!notifier()) {
+              <td>
+                @if (target.auto_min_severity; as severity) {
+                  {{ 'connectors.autoFrom' | t: { severity: severityMeta[severity].label | t } }}
+                } @else {
+                  {{ 'connectors.autoNone' | t }}
+                }
+              </td>
+            }
             <td class="small text-body-secondary">
               {{ target.updated_by ?? '' }} · {{ target.updated_at | date: 'dd/MM/yyyy' }}
             </td>
@@ -83,30 +89,32 @@
     <input
       [id]="kind + '-target-destination'"
       class="form-control form-control-sm font-monospace"
-      type="text"
+      [type]="connector().destination.secret ? 'password' : 'text'"
       autocomplete="off"
       spellcheck="false"
       [placeholder]="destinationPlaceholder()"
       [formField]="targetForm.destination"
     />
   </div>
-  <div class="col-12 col-md-4">
-    <label class="form-label small mb-1" [for]="kind + '-target-auto'">{{
-      'connectors.auto' | t
-    }}</label>
-    <select
-      [id]="kind + '-target-auto'"
-      class="form-select form-select-sm"
-      [formField]="targetForm.auto"
-    >
-      <option value="">{{ 'connectors.autoNone' | t }}</option>
-      @for (severity of severities; track severity) {
-        <option [value]="severity">
-          {{ 'connectors.autoFrom' | t: { severity: severityMeta[severity].label | t } }}
-        </option>
-      }
-    </select>
-  </div>
+  @if (!notifier()) {
+    <div class="col-12 col-md-4">
+      <label class="form-label small mb-1" [for]="kind + '-target-auto'">{{
+        'connectors.auto' | t
+      }}</label>
+      <select
+        [id]="kind + '-target-auto'"
+        class="form-select form-select-sm"
+        [formField]="targetForm.auto"
+      >
+        <option value="">{{ 'connectors.autoNone' | t }}</option>
+        @for (severity of severities; track severity) {
+          <option [value]="severity">
+            {{ 'connectors.autoFrom' | t: { severity: severityMeta[severity].label | t } }}
+          </option>
+        }
+      </select>
+    </div>
+  }
   <div class="col-12">
     <button type="submit" class="btn btn-sm btn-primary" [disabled]="busy()">
       <i class="bi bi-check-lg" aria-hidden="true"></i>

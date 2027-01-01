@@ -12,6 +12,9 @@ connector creates in that tool is the **record** of the finding.
 | GitLab (gitlab.com or self-managed) | Confidential issue | [GitLab](gitlab.md) |
 | Third party | Whatever the connector creates | [Third-party connectors](third-party.md) |
 
+The [**Slack / Mattermost** and **Webhook**](notifications.md) connectors send notifications instead of
+findings.
+
 The [**Artifactory**](artifactory.md) connector goes the other way: it imports the dependencies of the
 applications already delivered. The rest of this page is about sending findings.
 

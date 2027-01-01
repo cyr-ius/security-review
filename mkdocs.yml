@@ -217,6 +217,7 @@ nav:
           - ServiceNow: usage/connectors/servicenow.md
           - GitHub: usage/connectors/github.md
           - GitLab: usage/connectors/gitlab.md
+          - Notifications: usage/connectors/notifications.md
           - Artifactory: usage/connectors/artifactory.md
           - Third-party connectors: usage/connectors/third-party.md
   - Advanced:

@@ -121,7 +121,7 @@ Vous ne voyez que ce que vos permissions vous laissent régler :
 | Nouvelle version de Security Review (exige [`SECREVIEW_UPDATE_CHECK_ENABLED=true`](../reference/configuration.md)) | `settings.manage` |
 | Mise à jour de la base OSV échouée ou incomplète, ou base de plus de 30 jours | `settings.manage` |
 | Aucun moteur de scan en ligne, alors qu'ils sont utilisés | `settings.manage` |
-| Findings qu'un connecteur n'a pas pu envoyer ces 7 derniers jours | `settings.manage` |
+| Findings qu'un connecteur n'a pas pu envoyer ces 7 derniers jours, notifications non envoyées | `settings.manage` |
 | Applications Artifactory demandées | `settings.manage` |
 | Jetons qui expirent dans les 14 jours | `tokens.manage` |
 | Projets demandés par les agents | `projects.create` |
@@ -131,6 +131,9 @@ Vous ne voyez que ce que vos permissions vous laissent régler :
 Les nouvelles vulnérabilités critiques restent jusqu'à ce que vous cliquiez sur **Marquer comme
 lu** (pour vous seulement) ou qu'elles n'affectent plus le projet
 ([détails](vulnerabilities.md#etre-prevenu-dune-nouvelle-vulnerabilite-critique)).
+
+Un administrateur peut aussi envoyer ces notifications vers
+[Slack, Mattermost ou un webhook](connectors/notifications.md).
 
 ### Votre compte et l'affichage
 

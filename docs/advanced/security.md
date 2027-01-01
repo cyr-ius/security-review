@@ -698,6 +698,10 @@ stay bound to the host of their URL. A third-party connector is only loaded when
 `SECREVIEW_CONNECTORS_PLUGINS` names it, and only reaches its configured URL through the client of
 the Controller server.
 
+The [notification connectors](connectors.md#notifications) (Slack, webhook) send no finding: a title, a
+number, project names and a link, never a vulnerability identifier nor code. A webhook address is a
+secret: only its host is shown. That of a project may be on any host, set by an administrator only.
+
 The [Artifactory](connectors.md#artifactory) connector, off by default too, only reads: the SBOMs
 of the versions delivered, in the listed repositories, answers bounded to 20 MiB, 60 second
 timeout. Only an administrator searches them; a member of a project only sees the applications

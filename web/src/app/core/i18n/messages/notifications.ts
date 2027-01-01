@@ -19,6 +19,7 @@ export const notifications = defineMessages({
     'notifications.advisoriesStale': 'The OSV database has not been updated since {date}',
     'notifications.scanEnginesOffline': 'No scan engine online',
     'notifications.exportsFailed': 'Findings the connectors could not send: {count}',
+    'notifications.notificationsFailed': 'Notifications the connectors could not send: {count}',
     'notifications.tokensExpiring': 'Tokens about to expire: {count} (the first on {date})',
     'notifications.projectRequests': 'Requested projects awaiting a decision: {count}',
     'notifications.ruleProposals': 'Proposed rules awaiting review: {count}',
@@ -45,6 +46,8 @@ export const notifications = defineMessages({
     'notifications.advisoriesStale': "La base OSV n'a pas été mise à jour depuis le {date}",
     'notifications.scanEnginesOffline': 'Aucun moteur de scan en ligne',
     'notifications.exportsFailed': "Findings que les connecteurs n'ont pas pu envoyer : {count}",
+    'notifications.notificationsFailed':
+      "Notifications que les connecteurs n'ont pas pu envoyer : {count}",
     'notifications.tokensExpiring': 'Jetons bientôt expirés : {count} (le premier le {date})',
     'notifications.projectRequests': 'Projets demandés en attente de décision : {count}',
     'notifications.ruleProposals': 'Règles proposées à examiner : {count}',
@@ -71,6 +74,8 @@ export const notifications = defineMessages({
     'notifications.advisoriesStale': 'La base OSV no se actualiza desde el {date}',
     'notifications.scanEnginesOffline': 'Ningún motor de escaneo en línea',
     'notifications.exportsFailed': 'Hallazgos que los conectores no pudieron enviar: {count}',
+    'notifications.notificationsFailed':
+      'Notificaciones que los conectores no pudieron enviar: {count}',
     'notifications.tokensExpiring': 'Tokens a punto de caducar: {count} (el primero el {date})',
     'notifications.projectRequests': 'Proyectos solicitados pendientes de decisión: {count}',
     'notifications.ruleProposals': 'Reglas propuestas por revisar: {count}',

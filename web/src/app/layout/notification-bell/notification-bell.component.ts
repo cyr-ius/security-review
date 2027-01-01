@@ -55,6 +55,11 @@ const META: Record<NotificationKind, NotificationMeta> = {
     icon: 'bi-plug',
     path: '/settings/connectors',
   },
+  notifications_failed: {
+    label: 'notifications.notificationsFailed',
+    icon: 'bi-plug',
+    path: '/settings/connectors',
+  },
   tokens_expiring: { label: 'notifications.tokensExpiring', icon: 'bi-key', path: '/tokens' },
   project_requests: {
     label: 'notifications.projectRequests',

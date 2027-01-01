@@ -36,6 +36,8 @@ const BUILTIN_LOOK: Record<string, { icon: string; about: MessageKey }> = {
   servicenow: { icon: 'bi-headset', about: 'connectors.about.servicenow' },
   github: { icon: 'bi-github', about: 'connectors.about.github' },
   gitlab: { icon: 'bi-gitlab', about: 'connectors.about.gitlab' },
+  slack: { icon: 'bi-slack', about: 'connectors.about.slack' },
+  webhook: { icon: 'bi-broadcast', about: 'connectors.about.webhook' },
   artifactory: { icon: 'bi-box-seam', about: 'connectors.about.artifactory' },
 };
 const PLUGIN_LOOK = { icon: 'bi-puzzle', about: 'connectors.about.plugin' as MessageKey };

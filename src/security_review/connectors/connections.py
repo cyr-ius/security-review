@@ -28,14 +28,17 @@ from ..app_settings import PASSWORD_MASK, _apply, _stored
 from ..config import Settings
 from ..observability import audit
 from ..storage.database import session_scope
-from .api import MAX_FIELD_CHARS, URL_FIELD, Connector, ConnectorField
+from .api import MAX_FIELD_CHARS, URL_FIELD, Connector, ConnectorField, Notifier
 
 MAX_URL_CHARS = 500
+# Name of the field every notifier gets from the controller
+LEVEL_FIELD = "min_level"
 
 
-def check_base_url(value: str, name: str) -> str:
+def check_base_url(value: str, name: str, secret: bool = False) -> str:
     """Return the base URL of a system without its final slash, or raise ValueError unless it is
-    an https://host[:port][/path] URL without credentials, query nor fragment."""
+    an https://host[:port][/path] URL without credentials, query nor fragment. A ``secret`` URL
+    (webhook) is kept as given and may have a query."""
     url = value.strip()
     if len(url) > MAX_URL_CHARS:
         raise ValueError(f"{name} too long (max {MAX_URL_CHARS} chars)")
@@ -50,9 +53,9 @@ def check_base_url(value: str, name: str) -> str:
         raise ValueError(f"{name} must be an https:// URL")
     if parts.username or parts.password or "@" in parts.netloc:
         raise ValueError(f"{name} must not contain credentials")
-    if parts.query or parts.fragment:
+    if (parts.query and not secret) or parts.fragment:
         raise ValueError(f"{name} must not have a query or a fragment")
-    return url.rstrip("/")
+    return url if secret else url.rstrip("/")
 
 
 def _origin(url: str) -> tuple[str, str]:
@@ -66,6 +69,7 @@ def url_field(connector: Connector) -> ConnectorField:
     return ConnectorField(
         name=URL_FIELD,
         label="URL",
+        secret=connector.url_secret,
         required=True,
         help=connector.url_help,
         placeholder=connector.url_placeholder,
@@ -74,9 +78,30 @@ def url_field(connector: Connector) -> ConnectorField:
     )
 
 
+_LEVEL = ConnectorField(
+    name=LEVEL_FIELD,
+    label="Lowest level sent",
+    default="danger",
+    choices=("danger", "warning", "info"),
+    help="Urgent notifications only by default.",
+    translations={
+        "fr": {
+            "label": "Niveau minimal envoyé",
+            "help": "Par défaut, seulement les notifications urgentes.",
+        },
+        "es": {
+            "label": "Nivel mínimo enviado",
+            "help": "Por defecto, solo las notificaciones urgentes.",
+        },
+    },
+)
+
+
 def all_fields(connector: Connector) -> tuple[ConnectorField, ...]:
-    """The fields of a connection: the URL, then those of the connector."""
-    return (url_field(connector), *connector.fields)
+    """The fields of a connection: the URL, those of the connector, and for a notifier the
+    lowest level it sends."""
+    level = (_LEVEL,) if isinstance(connector, Notifier) else ()
+    return (url_field(connector), *connector.fields, *level)
 
 
 def variable(connector: Connector, name: str) -> str:
@@ -128,7 +153,7 @@ def set_enabled(connector: Connector, on: bool, actor: str, settings: Settings) 
 def check_value(connector: Connector, spec: ConnectorField, value: str) -> str:
     """Return the value to store for a field, or raise ValueError."""
     if spec.name == URL_FIELD:
-        return check_base_url(value, f"{connector.name} URL")
+        return check_base_url(value, f"{connector.name} URL", spec.secret)
     return spec.check(value)
 
 
@@ -164,7 +189,8 @@ class ConnectionState:
     @property
     def base_url(self) -> str:
         """URL of the system, without final slash ("" when not set)."""
-        return self.values.get(URL_FIELD, "").rstrip("/")
+        url = self.values.get(URL_FIELD, "")
+        return url if self.connector.url_secret else url.rstrip("/")
 
     @property
     def configured(self) -> bool:
@@ -177,7 +203,7 @@ class ConnectionState:
         """Values of the secret fields."""
         return [
             self.values[spec.name]
-            for spec in self.connector.fields
+            for spec in all_fields(self.connector)
             if spec.secret and self.values.get(spec.name)
         ]
 
@@ -274,7 +300,7 @@ def set_connection(connector: Connector, values: Mapping[str, str | None], actor
     changes = _changes(connector, values, resolve(connector))
     if not changes:
         return
-    secret = {spec.name for spec in connector.fields if spec.secret}
+    secret = {spec.name for spec in all_fields(connector) if spec.secret}
     shown = {
         name: (PASSWORD_MASK if value and name in secret else value)
         for name, value in changes.items()
@@ -325,6 +351,7 @@ def _describe_field(spec: ConnectorField) -> dict[str, Any]:
         "placeholder": spec.placeholder,
         "secret": spec.secret,
         "required": spec.required,
+        "choices": list(spec.choices),
         "translations": {lang: dict(texts) for lang, texts in spec.translations.items()},
     }
 
