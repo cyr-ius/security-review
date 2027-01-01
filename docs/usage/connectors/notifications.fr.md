@@ -1,4 +1,4 @@
-# Notifications (Slack, webhook)
+# Notifications (Slack, Teams, webhook)
 
 Un **connecteur de notification** envoie les [notifications de la cloche](../index.md#notifications)
 vers un canal de vos équipes : mise à jour OSV échouée, nouvelle vulnérabilité critique... Il
@@ -7,11 +7,15 @@ n'envoie jamais de finding.
 | Connecteur | Reçoit |
 |---|---|
 | **Slack / Mattermost** | Un message dans le canal d'un webhook entrant |
+| **Microsoft Teams** | Une carte dans le canal d'un workflow |
 | **Webhook** | Un document JSON, pour votre propre outil |
 
 ## Connexion
 
-1. Dans Slack ou Mattermost, créez un **webhook entrant** pour le canal et copiez son adresse.
+1. Créez le webhook du canal et copiez son adresse :
+    - Slack ou Mattermost : un **webhook entrant** ;
+    - Teams : dans l'application **Workflows**, un workflow qui publie dans un canal **à la réception
+      d'une requête de webhook**, ouvert à toute personne qui a son adresse.
 2. Dans la page **Connecteurs**, ouvrez les paramètres du connecteur et collez-la dans **URL**.
 3. Choisissez le **Niveau minimal envoyé** : **Urgent** (par défaut), **Avertissements et
    au-dessus** ou **Tout**.

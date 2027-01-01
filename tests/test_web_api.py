@@ -2355,6 +2355,7 @@ def test_a_triager_sends_a_finding_to_the_jira_project_set_by_an_administrator(
         "github": False,
         "gitlab": False,
         "slack": False,
+        "teams": False,
         "webhook": False,
         "artifactory": False,
     }

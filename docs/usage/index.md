@@ -127,7 +127,7 @@ The new critical vulnerabilities stay until you click **Mark as read** (for you 
 no longer affect the project ([details](vulnerabilities.md#being-told-of-a-new-critical-vulnerability)).
 
 An administrator can also send these notifications to
-[Slack, Mattermost or a webhook](connectors/notifications.md).
+[Slack, Mattermost, Teams or a webhook](connectors/notifications.md).
 
 ### Your account and the display
 

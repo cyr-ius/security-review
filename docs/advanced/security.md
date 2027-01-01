@@ -698,7 +698,7 @@ stay bound to the host of their URL. A third-party connector is only loaded when
 `SECREVIEW_CONNECTORS_PLUGINS` names it, and only reaches its configured URL through the client of
 the Controller server.
 
-The [notification connectors](connectors.md#notifications) (Slack, webhook) send no finding: a title, a
+The [notification connectors](connectors.md#notifications) (Slack, Teams, webhook) send no finding: a title, a
 number, project names and a link, never a vulnerability identifier nor code. A webhook address is a
 secret: only its host is shown. That of a project may be on any host, set by an administrator only.
 

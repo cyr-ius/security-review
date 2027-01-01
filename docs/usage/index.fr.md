@@ -133,7 +133,7 @@ lu** (pour vous seulement) ou qu'elles n'affectent plus le projet
 ([détails](vulnerabilities.md#etre-prevenu-dune-nouvelle-vulnerabilite-critique)).
 
 Un administrateur peut aussi envoyer ces notifications vers
-[Slack, Mattermost ou un webhook](connectors/notifications.md).
+[Slack, Mattermost, Teams ou un webhook](connectors/notifications.md).
 
 ### Votre compte et l'affichage
 

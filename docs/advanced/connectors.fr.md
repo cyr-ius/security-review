@@ -194,13 +194,15 @@ n'exécutent aucune commande rapide. Le lien vers le rapport est le seul lien ac
 
 ## Notifications
 
-Les connecteurs **Slack / Mattermost** et **Webhook** envoient les
+Les connecteurs **Slack / Mattermost**, **Microsoft Teams** et **Webhook** envoient les
 [notifications](../usage/connectors/notifications.md) de la cloche, jamais un finding.
 
 | Variable | Défaut | Rôle |
 |---|---|---|
 | `SECREVIEW_SLACK_URL` | — | Webhook entrant de Slack ou Mattermost, `https://` uniquement, secret |
 | `SECREVIEW_SLACK_MIN_LEVEL` | `danger` | Niveau minimal envoyé : `danger`, `warning` ou `info` |
+| `SECREVIEW_TEAMS_URL` | — | Webhook d'un workflow Teams, `https://` uniquement, secret |
+| `SECREVIEW_TEAMS_MIN_LEVEL` | `danger` | Niveau minimal envoyé : `danger`, `warning` ou `info` |
 | `SECREVIEW_WEBHOOK_URL` | — | Adresse qui reçoit le document JSON (`POST`), `https://` uniquement, secrète |
 | `SECREVIEW_WEBHOOK_SIGNING_SECRET` | — | Signe chaque document |
 | `SECREVIEW_WEBHOOK_MIN_LEVEL` | `danger` | Niveau minimal envoyé : `danger`, `warning` ou `info` |

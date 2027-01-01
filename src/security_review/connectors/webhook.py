@@ -1,4 +1,5 @@
-"""Built-in notification connectors over an incoming webhook: Slack (or Mattermost) and JSON.
+"""Built-in notification connectors over an incoming webhook: Slack (or Mattermost),
+Microsoft Teams and JSON.
 
 The address of an incoming webhook is its credential: it is declared secret, never shown again.
 The destination of a project is another webhook (``destination_is_url``), for its own channel.
@@ -15,6 +16,7 @@ from typing import Any
 from .api import Connection, ConnectorField, NotificationContent, Notifier
 
 _LEVEL_EMOJI = {"danger": ":rotating_light:", "warning": ":warning:"}
+_CARD_COLOR = {"danger": "Attention", "warning": "Warning"}
 
 
 class WebhookNotifier(Notifier):
@@ -78,6 +80,44 @@ class SlackNotifier(WebhookNotifier):
         if content.url:
             text += f"\n<{_slack_escape(content.url)}|Open Security Review>"
         return {"text": text}
+
+
+class TeamsNotifier(WebhookNotifier):
+    """Webhook of a Microsoft Teams workflow, which posts the Adaptive Card it receives."""
+
+    kind = "teams"
+    name = "Microsoft Teams"
+    url_help = "Webhook of a Teams workflow, HTTPS only. It is a secret."
+    url_placeholder = "https://..."
+    url_translations = {
+        "fr": {"help": "Webhook d'un workflow Teams, en HTTPS uniquement. C'est un secret."},
+        "es": {"help": "Webhook de un flujo de trabajo de Teams, solo HTTPS. Es un secreto."},
+    }
+
+    def message(self, content: NotificationContent) -> dict[str, Any]:
+        """A card; a TextRun, unlike a TextBlock, never reads its text as Markdown."""
+        run = {
+            "type": "TextRun",
+            "text": content.title,
+            "weight": "Bolder",
+            "color": _CARD_COLOR.get(content.level, "Default"),
+        }
+        card: dict[str, Any] = {
+            "$schema": "http://adaptivecards.io/schemas/adaptive-card.json",
+            "type": "AdaptiveCard",
+            "version": "1.2",
+            "body": [{"type": "RichTextBlock", "inlines": [run]}],
+        }
+        if content.url:
+            card["actions"] = [
+                {"type": "Action.OpenUrl", "title": "Open Security Review", "url": content.url}
+            ]
+        attachment = {
+            "contentType": "application/vnd.microsoft.card.adaptive",
+            "contentUrl": None,
+            "content": card,
+        }
+        return {"type": "message", "attachments": [attachment]}
 
 
 class JsonWebhookNotifier(WebhookNotifier):

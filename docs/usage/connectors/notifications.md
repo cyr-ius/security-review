@@ -1,4 +1,4 @@
-# Notifications (Slack, webhook)
+# Notifications (Slack, Teams, webhook)
 
 A **notification connector** sends the [notifications of the bell](../index.md#notifications) to a
 channel of your teams: a failed OSV update, a new critical vulnerability... It never sends a finding.
@@ -6,11 +6,15 @@ channel of your teams: a failed OSV update, a new critical vulnerability... It n
 | Connector | Receives |
 |---|---|
 | **Slack / Mattermost** | A message in the channel of an incoming webhook |
+| **Microsoft Teams** | A card in the channel of a workflow |
 | **Webhook** | A JSON document, for your own tool |
 
 ## Connection
 
-1. In Slack or Mattermost, create an **incoming webhook** for the channel and copy its address.
+1. Create the webhook of the channel and copy its address:
+    - Slack or Mattermost: an **incoming webhook**;
+    - Teams: in the **Workflows** app, a workflow that posts to a channel **when a webhook request is
+      received**, open to anyone who has its address.
 2. On the **Connectors** page, open the settings of the connector and paste it in **URL**.
 3. Choose the **Lowest level sent**: **Urgent** (default), **Warnings and above** or **Everything**.
 4. Click **Send a test message**, save, then switch the connector on.

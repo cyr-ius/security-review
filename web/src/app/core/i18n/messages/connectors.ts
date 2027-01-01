@@ -24,6 +24,7 @@ export const connectors = defineMessages({
       'Import from Artifactory the dependencies of the applications already delivered, with Xray.',
     'connectors.about.slack':
       'Send the notifications of the bell to a Slack or Mattermost channel.',
+    'connectors.about.teams': 'Send the notifications of the bell to a Microsoft Teams channel.',
     'connectors.about.webhook':
       'Send the notifications of the bell to your own tool, as a signed JSON document.',
     'connectors.notifyTargetsHelp':
@@ -93,6 +94,8 @@ export const connectors = defineMessages({
       'Importe depuis Artifactory les dépendances des applications déjà livrées, avec Xray.',
     'connectors.about.slack':
       'Envoie les notifications de la cloche vers un canal Slack ou Mattermost.',
+    'connectors.about.teams':
+      'Envoie les notifications de la cloche vers un canal Microsoft Teams.',
     'connectors.about.webhook':
       'Envoie les notifications de la cloche vers votre propre outil, en document JSON signé.',
     'connectors.notifyTargetsHelp':
@@ -162,6 +165,8 @@ export const connectors = defineMessages({
       'Importa de Artifactory las dependencias de las aplicaciones ya entregadas, con Xray.',
     'connectors.about.slack':
       'Envía las notificaciones de la campana a un canal de Slack o Mattermost.',
+    'connectors.about.teams':
+      'Envía las notificaciones de la campana a un canal de Microsoft Teams.',
     'connectors.about.webhook':
       'Envía las notificaciones de la campana a su propia herramienta, como documento JSON firmado.',
     'connectors.notifyTargetsHelp':

@@ -189,13 +189,15 @@ add a link nor, in GitLab, run a quick action. The link to the report is the onl
 
 ## Notifications
 
-The **Slack / Mattermost** and **Webhook** connectors send the
+The **Slack / Mattermost**, **Microsoft Teams** and **Webhook** connectors send the
 [notifications](../usage/connectors/notifications.md) of the bell, never a finding.
 
 | Variable | Default | Role |
 |---|---|---|
 | `SECREVIEW_SLACK_URL` | — | Incoming webhook of Slack or Mattermost, `https://` only, secret |
 | `SECREVIEW_SLACK_MIN_LEVEL` | `danger` | Lowest level sent: `danger`, `warning` or `info` |
+| `SECREVIEW_TEAMS_URL` | — | Webhook of a Teams workflow, `https://` only, secret |
+| `SECREVIEW_TEAMS_MIN_LEVEL` | `danger` | Lowest level sent: `danger`, `warning` or `info` |
 | `SECREVIEW_WEBHOOK_URL` | — | Address that receives the JSON document (`POST`), `https://` only, secret |
 | `SECREVIEW_WEBHOOK_SIGNING_SECRET` | — | Signs each document |
 | `SECREVIEW_WEBHOOK_MIN_LEVEL` | `danger` | Lowest level sent: `danger`, `warning` or `info` |

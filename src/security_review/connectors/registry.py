@@ -29,7 +29,7 @@ from .github import GitHubConnector
 from .gitlab import GitLabConnector
 from .jira import JiraConnector
 from .servicenow import ServiceNowConnector
-from .webhook import JsonWebhookNotifier, SlackNotifier
+from .webhook import JsonWebhookNotifier, SlackNotifier, TeamsNotifier
 
 logger = logging.getLogger(__name__)
 
@@ -39,6 +39,7 @@ BUILTINS: tuple[type[Connector], ...] = (
     GitHubConnector,
     GitLabConnector,
     SlackNotifier,
+    TeamsNotifier,
     JsonWebhookNotifier,
 )
 # Import sources: they share the connection of the connectors but never receive a finding, so that

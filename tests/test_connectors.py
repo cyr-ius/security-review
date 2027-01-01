@@ -579,6 +579,23 @@ def test_a_state_is_sent_again_only_after_it_was_settled_or_failed(remote, monke
     assert len(opener.requests) == 3
 
 
+def test_a_teams_workflow_receives_a_card_at_its_signed_address(remote):
+    url = "https://prod-1.logic.azure.example:443/workflows/0a1b/invoke?api-version=1&sig=not-real"
+    teams = registry.notifiers(make_settings())["teams"]
+    connections.set_connection(teams, {"url": url}, "user:root")
+    opener = remote({})
+
+    core.test_connection(make_settings(), connections.resolve(teams))
+
+    (request,) = opener.requests
+    assert request.full_url == url  # the query is the signature of the workflow
+    (attachment,) = json.loads(request.data)["attachments"]
+    assert attachment["contentType"] == "application/vnd.microsoft.card.adaptive"
+    (block,) = attachment["content"]["body"]
+    assert block["inlines"][0]["text"] == "Test message of Security Review"
+    assert "not-real" not in str(connections.describe(teams, True, make_settings()))
+
+
 def test_a_json_webhook_is_signed_and_receives_no_finding(remote):
     webhook = switch_on_notifier("webhook", signing_secret="signing-test-secret")
     opener = remote({})
