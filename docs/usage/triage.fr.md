@@ -20,6 +20,8 @@ Pour utiliser l'API REST, voir [Triage par l'API REST](../advanced/reports/triag
   code : vérifiez-la avant de l'appliquer.
     - Un [commentaire `secreview:ignore`](../review/rules.md#effet-sur-un-finding-deja-enregistre)
       motivé crée aussi une proposition, signée `secreview:ignore`.
+    - Un [ticket fermé](connectors/index.md#quand-un-ticket-est-ferme) aussi, si un administrateur le
+      demande, signée du nom de l'outil (`Jira`).
     - **Appliquer** reprend la proposition (le formulaire s'ouvre pour une acceptation ou un faux
       positif).
     - **Rejeter** supprime la proposition.

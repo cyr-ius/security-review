@@ -8,7 +8,7 @@ issue as ``correlation_id``. Basic authentication.
 import base64
 import re
 from collections.abc import Mapping
-from urllib.parse import urlencode
+from urllib.parse import parse_qs, urlencode
 
 from .api import (
     MAX_KEY_CHARS,
@@ -18,9 +18,13 @@ from .api import (
     ConnectorField,
     ExportedFinding,
     FindingContent,
+    RecordState,
 )
 
 TABLE = r"[a-z][a-z0-9_]{0,79}"
+# States of an incident: resolved (still active), cancelled
+INCIDENT_RESOLVED = "6"
+INCIDENT_CANCELED = "8"
 # Urgency and impact (1 high, 3 low) of each severity
 LEVELS = {
     "critical": ("1", "1"),
@@ -120,6 +124,34 @@ class ServiceNowConnector(Connector):
             f"{connection.base_url}/nav_to.do?{urlencode({'uri': f'{table}.do?sys_id={sys_id}'})}"
         )
         return ExportedFinding(key=key[:MAX_KEY_CHARS], url=link)
+
+    def record_state(
+        self, connection: Connection, destination: str, record: ExportedFinding
+    ) -> RecordState | None:
+        """Done when the record is no longer active, or is a resolved incident; a cancelled
+        incident is not done."""
+        prefix = f"{connection.base_url}/nav_to.do?"
+        target = parse_qs(record.url.removeprefix(prefix)).get("uri", [""])[0]
+        found = re.fullmatch(rf"({TABLE})\.do\?sys_id=([0-9a-f]{{32}})", target)
+        if not record.url.startswith(prefix) or found is None:
+            raise ConnectorError("refused", f"{record.key} is not on the configured ServiceNow")
+        table, sys_id = found.groups()
+        answer = connection.http.request(
+            "GET",
+            f"/api/now/table/{table}/{sys_id}",
+            query={"sysparm_display_value": "all", "sysparm_fields": "active,state"},
+        )
+        result = answer.get("result")
+        active = result.get("active") if isinstance(result, dict) else None
+        state = result.get("state") if isinstance(result, dict) else None
+        if not isinstance(active, dict) and not isinstance(state, dict):
+            raise ConnectorError("invalid", "servicenow sent no state")
+        value = str(state.get("value")) if isinstance(state, dict) else ""
+        label = str(state.get("display_value") or "") if isinstance(state, dict) else ""
+        done = isinstance(active, dict) and active.get("value") == "false"
+        if table == "incident":
+            done = (done or value == INCIDENT_RESOLVED) and value != INCIDENT_CANCELED
+        return RecordState(done=done, status=label)
 
     def test_connection(self, connection: Connection) -> None:
         """Read one record of the table."""

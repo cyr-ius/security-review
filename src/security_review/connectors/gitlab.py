@@ -9,6 +9,7 @@ nor runs a quick action (``/close``). The issues are confidential unless the con
 otherwise.
 """
 
+import re
 from collections.abc import Mapping
 
 from .api import (
@@ -19,6 +20,7 @@ from .api import (
     ConnectorField,
     ExportedFinding,
     FindingContent,
+    RecordState,
 )
 from .markdown import markdown_description
 
@@ -122,6 +124,19 @@ class GitLabConnector(Connector):
         full = references.get("full") if isinstance(references, dict) else None
         key = full if isinstance(full, str) and full.endswith(f"#{iid}") else f"{destination}#{iid}"
         return ExportedFinding(key=key[:MAX_KEY_CHARS], url=link)
+
+    def record_state(
+        self, connection: Connection, destination: str, record: ExportedFinding
+    ) -> RecordState | None:
+        """Done when the issue is closed."""
+        iid = record.url.rpartition("/-/issues/")[2]
+        if not re.fullmatch(PROJECT_ID, destination) or not re.fullmatch(PROJECT_ID, iid):
+            raise ConnectorError("refused", f"no GitLab project to read {record.key}")
+        answer = connection.http.request("GET", f"/api/v4/projects/{destination}/issues/{iid}")
+        if answer.get("web_url") != record.url:
+            raise ConnectorError("refused", f"{record.key} is not in the configured project")
+        status = str(answer.get("state") or "")
+        return RecordState(done=status == "closed", status=status)
 
     def test_connection(self, connection: Connection) -> None:
         """Read the user of the token."""

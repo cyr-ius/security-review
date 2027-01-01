@@ -162,6 +162,16 @@ class ExportedFinding:
 
 
 @dataclass(frozen=True)
+class RecordState:
+    """State of a record, read again (see Connector.record_state)."""
+
+    #: The work is done: closed as resolved, not cancelled nor refused when the system tells
+    done: bool
+    #: Status as the system names it (``Done``), shown to the person who decides
+    status: str = ""
+
+
+@dataclass(frozen=True)
 class NotificationContent:
     """A notification: what happened, in one line (``title``), and the page that settles it.
 
@@ -290,6 +300,21 @@ class Connector(ABC):
             ConnectorError: If the connection cannot be used.
         """
 
+    def record_state(
+        self, connection: Connection, destination: str, record: ExportedFinding
+    ) -> RecordState | None:
+        """Read the state of a record created earlier (optional; None: unknown).
+
+        A connector that overrides it gets the ``closed_records`` field: when an administrator
+        sets it to ``propose``, the findings of a closed record are proposed as fixed. Check
+        that ``record`` is still on the configured URL: the connection may have changed since,
+        like ``destination``, the current one of the project ("" when it has none).
+
+        Raises:
+            ConnectorError: If the record cannot be read.
+        """
+        return None
+
 
 class Notifier(Connector):
     """A channel the notifications are sent to (chat, webhook...), instead of the findings.
@@ -349,5 +374,6 @@ __all__ = [
     "MailClient",
     "NotificationContent",
     "Notifier",
+    "RecordState",
     "ConnectorError",
 ]

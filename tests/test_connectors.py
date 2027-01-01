@@ -22,6 +22,7 @@ from security_review.connectors import (
     core,
     deliveries,
     dispatch,
+    followup,
     registry,
     send_finding,
     set_target,
@@ -330,6 +331,122 @@ def test_a_failed_automatic_export_is_retried_later(remote, jira):
     assert core.pending_findings("jira") == []
     later = services.utcnow() + core.RETRY_DELAY + timedelta(seconds=1)
     assert core.pending_findings("jira", now=later) == [finding]
+
+
+def close_records(connector, **fields):
+    """Ask for the proposals on closed records; return a function that follows them later."""
+    connections.set_connection(connector, {"closed_records": "propose"} | fields, "user:root")
+    later = [utcnow()]
+
+    def _follow() -> dict[str, int]:
+        later[0] += followup.CHECK_INTERVAL + timedelta(seconds=1)
+        return followup.follow_records(make_settings(), later[0])
+
+    return _follow
+
+
+def issue(category: str, name: str) -> dict:
+    """Answer of Jira about the status of an issue."""
+    status = {"name": name, "statusCategory": {"key": category}}
+    return {"fields": {"status": status, "resolution": {"name": "Fixed"}}}
+
+
+def test_a_closed_record_proposes_its_finding_as_fixed_once_per_closing(remote, jira):
+    set_target("shop", jira, "SEC", None, "user:root")
+    remote({"key": "SEC-7"})
+    send_finding(save_finding(), jira, "user:ann", make_settings())
+    save_finding()  # found again: this occurrence is the one to decide
+    idle = remote()
+    assert followup.follow_records(make_settings()) == {"proposed": 0, "failed": 0}
+    assert idle.requests == []  # off by default
+
+    follow = close_records(jira)
+    opener = remote(issue("indeterminate", "In progress"), issue("done", "Done"))
+    assert follow()["proposed"] == 0
+    assert follow() == {"proposed": 1, "failed": 0}
+    assert opener.requests[0].full_url == (
+        "https://acme.atlassian.net/rest/api/2/issue/SEC-7?fields=status%2Cresolution"
+    )
+    finding = services.get_report(2).findings[0]
+    assert (finding.status, finding.proposed_status) == ("open", "fixed")
+    assert finding.proposed_by == "Jira"
+    assert finding.proposed_reason == "Jira record SEC-7 closed (Done, Fixed)"
+    assert services.get_report(1).findings[0].proposed_status is None
+
+    # Rejected, it only comes back once the ticket is reopened then closed again
+    services.clear_finding_proposal(finding.id, "user:ann")
+    remote(issue("done", "Done"), issue("new", "To do"), issue("done", "Done"))
+    assert [follow()["proposed"] for _ in range(3)] == [0, 0, 1]
+
+
+@pytest.mark.parametrize(
+    ("kind", "destination", "key", "url", "answer", "done"),
+    [
+        (
+            "github",
+            "acme/shop",
+            "acme/shop#12",
+            "https://github.com/acme/shop/issues/12",
+            {"state": "closed", "state_reason": "completed"},
+            True,
+        ),
+        (
+            "github",
+            "acme/shop",
+            "acme/shop#12",
+            "https://github.com/acme/shop/issues/12",
+            {"state": "closed", "state_reason": "not_planned"},
+            False,
+        ),
+        (
+            "gitlab",
+            "42",
+            "acme/shop#7",
+            "https://gitlab.example/acme/shop/-/issues/7",
+            {"state": "closed"},
+            True,
+        ),
+        (
+            "servicenow",
+            "",
+            "INC0010001",
+            "https://sn.example/nav_to.do?uri=incident.do%3Fsys_id%3D" + "a" * 32,
+            {"active": {"value": "true"}, "state": {"value": "6", "display_value": "Resolved"}},
+            True,
+        ),
+        (
+            "servicenow",
+            "",
+            "INC0010001",
+            "https://sn.example/nav_to.do?uri=incident.do%3Fsys_id%3D" + "a" * 32,
+            {"active": {"value": "false"}, "state": {"value": "8", "display_value": "Canceled"}},
+            False,
+        ),
+    ],
+)
+def test_a_record_is_done_only_when_resolved_on_its_own_system(
+    remote, kind, destination, key, url, answer, done
+):
+    connector = registry.get(kind)
+    base = {
+        "github": "https://api.github.com",
+        "gitlab": "https://gitlab.example",
+        "servicenow": "https://sn.example",
+    }[kind]
+    links = {"github": "html_url", "gitlab": "web_url"}
+
+    def read(link: str):
+        sent = answer | {links[kind]: link} if kind in links else {"result": answer}
+        remote(sent)
+        client = transport.ConnectionClient(make_settings(), kind, base, {}, [])
+        connection = Connection(base_url=base, values={}, http=client)
+        return connector.record_state(connection, destination, ExportedFinding(key, url))
+
+    assert read(url).done is done
+    # Another record of the same number, after a change of the connection
+    url, elsewhere = url.replace("https://", "https://old-"), url
+    with pytest.raises(ConnectorError, match="is not"):
+        read(elsewhere)
 
 
 # ── Connections ──────────────────────────────────────────────────────────────

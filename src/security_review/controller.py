@@ -17,7 +17,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from . import __version__, app_settings, cli, connectors, http_server, web_api
 from .auth import oidc, token_store, web_users
 from .config import Settings, configure_logging, get_settings
-from .connectors import deliveries
+from .connectors import deliveries, followup
 from .deps import advisory_sync
 from .engines import backend as scan_engines
 from .observability import audit_syslog
@@ -187,7 +187,7 @@ def serve(argv: list[str]) -> None:
         connectors.ExportDispatcher(
             settings,
             current=lambda: app_settings.effective_settings(settings),
-            others=(deliveries.dispatch,),
+            others=(deliveries.dispatch, followup.follow_records),
         )
         if settings.connectors_enabled
         else None

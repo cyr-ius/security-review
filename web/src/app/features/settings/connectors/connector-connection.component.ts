@@ -16,11 +16,18 @@ import { describeError } from '../settings-page';
 /** Longest value accepted by the server (connectors.api.MAX_FIELD_CHARS). */
 const MAX_VALUE_CHARS = 500;
 
-/** Texts of the levels of the notifications, the field the server adds to every notifier. */
-const LEVEL_LABELS: Record<string, MessageKey> = {
-  danger: 'connectors.level.danger',
-  warning: 'connectors.level.warning',
-  info: 'connectors.level.info',
+/** Texts of the values of the fields that the server adds: the lowest level sent by a notifier, and
+ * what to do when a ticket is closed. */
+const CHOICE_LABELS: Record<string, Record<string, MessageKey>> = {
+  min_level: {
+    danger: 'connectors.level.danger',
+    warning: 'connectors.level.warning',
+    info: 'connectors.level.info',
+  },
+  closed_records: {
+    ignore: 'connectors.closed.ignore',
+    propose: 'connectors.closed.propose',
+  },
 };
 
 /**
@@ -72,9 +79,9 @@ export class ConnectorConnectionComponent {
     return fieldText(field, key, this.i18n.language());
   }
 
-  /** Text of a value of a list: only the levels of the notifications are translated. */
+  /** Text of a value of a list: only those of the fields the server adds are translated. */
   choice(field: ConnectorFieldInfo, value: string): string {
-    const label = field.name === 'min_level' ? LEVEL_LABELS[value] : undefined;
+    const label = CHOICE_LABELS[field.name]?.[value];
     return label ? this.i18n.translate(label) : value;
   }
 

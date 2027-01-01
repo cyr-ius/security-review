@@ -34,6 +34,9 @@ MAX_URL_CHARS = 500
 SMTP_SCHEMES = frozenset({"smtp", "smtps"})
 # Name of the field every notifier gets from the controller
 LEVEL_FIELD = "min_level"
+# Name of the field of the connectors able to read their records, and its value that asks for it
+CLOSED_FIELD = "closed_records"
+CLOSED_PROPOSE = "propose"
 
 
 def check_base_url(value: str, name: str, secret: bool = False) -> str:
@@ -111,11 +114,36 @@ _LEVEL = ConnectorField(
 )
 
 
+_CLOSED = ConnectorField(
+    name=CLOSED_FIELD,
+    label="When a ticket is closed",
+    default="ignore",
+    choices=("ignore", CLOSED_PROPOSE),
+    help="The status of a finding never changes without a person.",
+    translations={
+        "fr": {
+            "label": "Quand un ticket est fermé",
+            "help": "Le statut d'un finding ne change jamais sans une personne.",
+        },
+        "es": {
+            "label": "Cuando se cierra un ticket",
+            "help": "El estado de un finding nunca cambia sin una persona.",
+        },
+    },
+)
+
+
+def reads_records(connector: Connector) -> bool:
+    """True when ``connector`` is able to read the records it created."""
+    return type(connector).record_state is not Connector.record_state
+
+
 def all_fields(connector: Connector) -> tuple[ConnectorField, ...]:
-    """The fields of a connection: the URL, those of the connector, and for a notifier the
-    lowest level it sends."""
+    """The fields of a connection: the URL, those of the connector, for a notifier the lowest
+    level it sends, and what to do of a closed record for a connector able to read it."""
     level = (_LEVEL,) if isinstance(connector, Notifier) else ()
-    return (url_field(connector), *connector.fields, *level)
+    closed = (_CLOSED,) if reads_records(connector) else ()
+    return (url_field(connector), *connector.fields, *level, *closed)
 
 
 def variable(connector: Connector, name: str) -> str:
@@ -247,6 +275,11 @@ def _stored_values(connector: Connector, rows: Mapping[str, str]) -> dict[str, s
 def resolve(connector: Connector) -> ConnectionState:
     """Current values of the connection of ``connector``."""
     return _state(connector, _stored_values(connector, _stored()), _environment(connector))
+
+
+def follows_records(state: ConnectionState) -> bool:
+    """True when the connection asks to read its records again."""
+    return state.values.get(CLOSED_FIELD) == CLOSED_PROPOSE
 
 
 def _changes(

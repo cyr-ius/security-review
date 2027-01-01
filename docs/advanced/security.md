@@ -695,6 +695,9 @@ ServiceNow, GitHub and GitLab, records of a third-party connector):
 - in Jira they are never read as wiki markup, in GitHub and GitLab never as Markdown (mentions,
   images, links, quick actions).
 
+A closed ticket never changes a status: when the connection asks for it (off by default), it only stores
+a [proposal](connectors.md#closed-records) that a person approves or rejects.
+
 The secrets entered on the **Connectors** page are stored in clear, never returned (`***`), and
 stay bound to the host of their URL. A third-party connector is only loaded when
 `SECREVIEW_CONNECTORS_PLUGINS` names it, and only reaches its configured URL through the client of

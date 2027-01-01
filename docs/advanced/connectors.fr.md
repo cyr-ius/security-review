@@ -59,6 +59,27 @@ Chaque connecteur reçoit le même contenu :
 Les textes du rapport sont de nouveau masqués (secrets) avant de partir. La page de chaque connecteur
 décrit où arrive chaque champ.
 
+### Enregistrements fermés
+
+Avec `SECREVIEW_<CONNECTEUR>_CLOSED_RECORDS=propose` (`SECREVIEW_JIRA_CLOSED_RECORDS`..., ou **Quand un
+ticket est fermé** dans la page ; `ignore` par défaut), le serveur Controller relit chaque enregistrement
+dont le finding est encore ouvert, au plus une fois par heure et 50 enregistrements par connecteur et par
+passage. Un enregistrement terminé laisse une proposition `fixed` sur la dernière occurrence du finding,
+signée du nom du connecteur :
+
+| Connecteur | Terminé quand |
+|---|---|
+| Jira | Le statut est dans la catégorie *Done* ; le motif de la proposition cite la résolution (*Won't do* est aussi terminé) |
+| ServiceNow | L'enregistrement n'est plus actif, ou l'incident est *Resolved* ; un incident *Canceled* n'est pas terminé |
+| GitHub | Le ticket est fermé comme terminé, pas comme *not planned* ni comme doublon |
+| GitLab | Le ticket est fermé |
+
+- Le statut, la gate et la posture ne changent pas : une personne décide.
+- Une proposition par fermeture ; une proposition en attente n'est jamais remplacée.
+- Le compte doit aussi pouvoir **lire** les enregistrements.
+- Un enregistrement qui n'est plus sur le système configuré n'est pas lu : changer l'URL ne fait jamais
+  correspondre le ticket de même numéro ailleurs.
+
 ## Sécurité
 
 - Connexions sortantes du **serveur Controller** uniquement, chaque connecteur désactivé par défaut

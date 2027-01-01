@@ -49,10 +49,20 @@ Every connector is **off by default**: nothing leaves until an administrator ena
 A finding reported again by a later report reuses the record of the first occurrence: no
 duplicate is created.
 
+## When a ticket is closed
+
+By default, nothing happens in Security Review. In the **Connection** tab, **When a ticket is closed**
+may be set to **Propose the finding as fixed**: the Controller server then reads the tickets again every
+hour, and a closed one leaves a **proposal** on its finding.
+
+A person [applies or rejects it](../triage.md), as for the proposal of an agent: a closed ticket does not
+prove that the code is fixed. A rejected proposal only comes back if the ticket is reopened, then closed
+again.
+
 ## Points to watch
 
-- **Sending is one way**: the status of the finding is never changed from the record. A person
-  still decides it in the [triage](../triage.md).
+- **The record never decides**: closing it changes no status, it may only
+  [propose one](#when-a-ticket-is-closed).
 - **Use an account with few rights** in the tool: creating records is enough.
 - **The secrets are never shown again** (`***`): leave `***` to keep the stored one. Changing
   the address of the tool asks for its secrets again.

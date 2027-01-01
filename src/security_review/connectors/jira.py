@@ -20,6 +20,7 @@ from .api import (
     ConnectorField,
     ExportedFinding,
     FindingContent,
+    RecordState,
 )
 
 PROJECT_KEY = r"[A-Z][A-Z0-9_]{0,49}"
@@ -140,6 +141,27 @@ class JiraConnector(Connector):
         if not (project == destination and number.isdigit()) or len(key) > MAX_KEY_CHARS:
             raise ConnectorError("invalid", "jira sent no issue key")
         return ExportedFinding(key=key, url=f"{connection.base_url}/browse/{quote(key)}")
+
+    def record_state(
+        self, connection: Connection, destination: str, record: ExportedFinding
+    ) -> RecordState | None:
+        """Done when the status of the issue is in the category of the same name."""
+        if record.url != f"{connection.base_url}/browse/{quote(record.key)}":
+            raise ConnectorError("refused", f"{record.key} is not on the configured Jira")
+        answer = connection.http.request(
+            "GET",
+            f"/rest/api/2/issue/{quote(record.key)}",
+            query={"fields": "status,resolution"},
+        )
+        fields = answer.get("fields")
+        status = fields.get("status") if isinstance(fields, dict) else None
+        category = status.get("statusCategory") if isinstance(status, dict) else None
+        if not isinstance(category, dict):
+            raise ConnectorError("invalid", "jira sent no status")
+        # "Won't do" is done too: the person who decides reads the resolution
+        resolution = fields.get("resolution")
+        names = [str(item["name"]) for item in (status, resolution) if item and item.get("name")]
+        return RecordState(done=category.get("key") == "done", status=", ".join(names))
 
     def test_connection(self, connection: Connection) -> None:
         """Read the account of the credentials."""

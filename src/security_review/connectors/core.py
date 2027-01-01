@@ -8,7 +8,8 @@ saved since the threshold was set.
 The export row is inserted before the request (``sending``): its unique constraint is the claim
 of the controller that sends it, so that two replicas never create two records. An issue found
 again by a later report (same fingerprint, see sarif.fingerprint) reuses its record. Sending is
-one way: an export never changes the status of a finding.
+one way: an export never changes the status of a finding (a closed record may only propose one,
+see followup).
 """
 
 import logging
@@ -659,8 +660,9 @@ def dispatch(settings: Settings) -> dict[str, int]:
 
 class ExportDispatcher:
     """Background thread of the controller that sends what is owed through the connectors every
-    SECREVIEW_CONNECTORS_INTERVAL_SECONDS: the findings, and the notifications (``others``, see
-    deliveries, which this module cannot import).
+    SECREVIEW_CONNECTORS_INTERVAL_SECONDS: the findings, then the other tasks (``others``: the
+    notifications and the closed records, see deliveries and followup, which this module cannot
+    import).
 
     ``current`` returns the effective settings (a proxy changed in the web interface applies at
     the next round; the connections are read at each round).
@@ -685,12 +687,9 @@ class ExportDispatcher:
             for task in self.tasks:
                 try:
                     counts = task(self.current())
-                    if counts["sent"] or counts["failed"]:
-                        logger.info(
-                            "Automatic sending: %d sent, %d failed",
-                            counts["sent"],
-                            counts["failed"],
-                        )
+                    if any(counts.values()):
+                        done = ", ".join(f"{count} {name}" for name, count in counts.items())
+                        logger.info("Connectors: %s", done)
                 except Exception:
                     logger.exception("Automatic sending failed")
 

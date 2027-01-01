@@ -74,6 +74,7 @@ acme = "acme_connector:AcmeConnector"
 | `auth_headers(values)` | En-têtes d'authentification, ajoutés par le serveur Controller à chaque requête |
 | `export_finding(connection, destination, content)` | Crée l'enregistrement du finding et renvoie `ExportedFinding(key, url)` (lien `https://`) |
 | `test_connection(connection)` | Requête en lecture seule qui exige des identifiants valides |
+| `record_state(connection, destination, record)` | Facultatif : lit l'état d'un enregistrement (`RecordState(done, status)`). La redéfinir ajoute le champ [`closed_records`](../advanced/connectors.md#enregistrements-fermes). Vérifiez que `record.url` est sur `connection.base_url` |
 
 ## Connecteur de notification
 

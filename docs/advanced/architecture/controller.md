@@ -73,6 +73,7 @@ locks between replicas and dedicated migration job: see
 | Purge of the reports without findings and of the audit log | `SECREVIEW_EMPTY_REPORT_RETENTION_DAYS` (90), `SECREVIEW_AUDIT_RETENTION_DAYS` (365), `SECREVIEW_AUDIT_MAX_EVENTS` | [Retention](../database.md#retention-of-reports-without-findings), [audit retention](../audit-log.md#retention) |
 | Forwarding of the audit log to syslog | a syslog server set in the environment or in the interface | [Forwarding to syslog](../audit-log.md#forwarding-to-syslog) |
 | Automatic sending of the findings by the connectors | a connector switched on, a severity threshold on the project; `SECREVIEW_CONNECTORS_ENABLED=false` locks everything | [Connectors](../../usage/connectors/index.md) |
+| Reading of the tickets, to propose the findings of the closed ones as fixed | **When a ticket is closed** on the connection of a connector switched on | [Connectors](../../usage/connectors/index.md#when-a-ticket-is-closed) |
 | Sending of the notifications to Slack, Teams, a webhook or by e-mail | a notification connector switched on; `SECREVIEW_CONNECTORS_ENABLED=false` locks everything | [Notifications](../../usage/connectors/notifications.md) |
 
 The MCP server runs none of them.

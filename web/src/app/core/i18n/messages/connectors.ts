@@ -31,6 +31,8 @@ export const connectors = defineMessages({
       'Send the notifications of the bell to your own tool, as a signed JSON document.',
     'connectors.notifyTargetsHelp':
       'Without a destination of its own, a project is announced with the others to the destination of the connection. With one, its new critical vulnerabilities go there instead.',
+    'connectors.closed.ignore': 'Do nothing',
+    'connectors.closed.propose': 'Propose the finding as fixed',
     'connectors.level.danger': 'Urgent',
     'connectors.level.warning': 'Warnings and above',
     'connectors.level.info': 'Everything',
@@ -104,6 +106,8 @@ export const connectors = defineMessages({
       'Envoie les notifications de la cloche vers votre propre outil, en document JSON signé.',
     'connectors.notifyTargetsHelp':
       'Sans destination propre, un projet est annoncé avec les autres à la destination de la connexion. Avec une destination, ses nouvelles vulnérabilités critiques y vont à la place.',
+    'connectors.closed.ignore': 'Ne rien faire',
+    'connectors.closed.propose': 'Proposer le finding comme corrigé',
     'connectors.level.danger': 'Urgent',
     'connectors.level.warning': 'Avertissements et au-dessus',
     'connectors.level.info': 'Tout',
@@ -177,6 +181,8 @@ export const connectors = defineMessages({
       'Envía las notificaciones de la campana a su propia herramienta, como documento JSON firmado.',
     'connectors.notifyTargetsHelp':
       'Sin destino propio, un proyecto se anuncia con los demás en el destino de la conexión. Con un destino propio, sus nuevas vulnerabilidades críticas van allí en su lugar.',
+    'connectors.closed.ignore': 'No hacer nada',
+    'connectors.closed.propose': 'Proponer el finding como corregido',
     'connectors.level.danger': 'Urgente',
     'connectors.level.warning': 'Advertencias y superior',
     'connectors.level.info': 'Todo',

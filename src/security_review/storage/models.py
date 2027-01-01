@@ -410,6 +410,9 @@ class FindingExport(SQLModel, table=True):
     created_by: str | None = Field(default=None, max_length=200)
     created_at: datetime = Field(default_factory=utcnow)
     updated_at: datetime = Field(default_factory=utcnow, index=True)
+    # Last reading of the external record, and since when it is closed (connectors.followup)
+    checked_at: datetime | None = Field(default=None)
+    closed_at: datetime | None = Field(default=None)
     finding: Finding = Relationship(back_populates="exports")
 
 

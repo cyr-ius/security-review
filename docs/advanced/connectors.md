@@ -56,6 +56,26 @@ Every connector receives the same content:
 The texts of the report are masked again (secrets) before they leave. The page of each connector says
 where each field lands.
 
+### Closed records
+
+With `SECREVIEW_<CONNECTOR>_CLOSED_RECORDS=propose` (`SECREVIEW_JIRA_CLOSED_RECORDS`..., or **When a ticket
+is closed** on the page; `ignore` by default), the Controller server reads each record whose finding is
+still open, at most once an hour and 50 records per connector and round. A record that is done stores a
+`fixed` proposal on the latest occurrence of the finding, signed with the name of the connector:
+
+| Connector | Done when |
+|---|---|
+| Jira | The status is in the *Done* category; the reason of the proposal quotes the resolution (*Won't do* is done too) |
+| ServiceNow | The record is no longer active, or the incident is *Resolved*; a *Canceled* incident is not done |
+| GitHub | The issue is closed as completed, not as *not planned* nor as a duplicate |
+| GitLab | The issue is closed |
+
+- The status, the gate and the posture do not change: a person decides.
+- One proposal per closing; a pending proposal is never replaced.
+- The account also needs to **read** the records.
+- A record that is no longer on the configured system is not read: changing the URL never matches the
+  ticket of the same number elsewhere.
+
 ## Security
 
 - Outgoing connections of the **Controller server** only, every connector disabled by default (switched

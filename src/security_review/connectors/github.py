@@ -7,6 +7,7 @@ text written by an agent never mentions anyone nor loads an image. GitHub issues
 confidential flag: whoever reads the repository reads them.
 """
 
+import re
 from collections.abc import Mapping
 from urllib.parse import urlsplit
 
@@ -18,6 +19,7 @@ from .api import (
     ConnectorField,
     ExportedFinding,
     FindingContent,
+    RecordState,
 )
 from .markdown import markdown_description
 
@@ -140,6 +142,20 @@ class GitHubConnector(Connector):
             if not isinstance(link, str) or not link.endswith(f"/issues/{number}"):
                 raise ConnectorError("invalid", "github sent no issue link")
         return ExportedFinding(key=key[:MAX_KEY_CHARS], url=link)
+
+    def record_state(
+        self, connection: Connection, destination: str, record: ExportedFinding
+    ) -> RecordState | None:
+        """Done when the issue is closed as completed (not as not planned or duplicate)."""
+        repository, _, number = record.key.rpartition("#")
+        if not re.fullmatch(REPOSITORY, repository) or not number.isdigit():
+            return None  # key cut off: too long
+        answer = connection.http.request("GET", f"/repos/{repository}/issues/{number}")
+        if answer.get("html_url") != record.url:
+            raise ConnectorError("refused", f"{record.key} is not on the configured GitHub")
+        reason = answer.get("state_reason")
+        done = answer.get("state") == "closed" and reason in (None, "completed")
+        return RecordState(done=done, status=str(reason or answer.get("state") or ""))
 
     def test_connection(self, connection: Connection) -> None:
         """Read the rate limit of the token: refused when the token is not valid."""

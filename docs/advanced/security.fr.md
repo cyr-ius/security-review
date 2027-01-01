@@ -724,6 +724,10 @@ ServiceNow, GitHub et GitLab configurés, enregistrements d'un connecteur tiers)
 - dans Jira ils ne sont jamais interprétés comme balisage wiki, dans GitHub et GitLab jamais comme
   Markdown (mentions, images, liens, commandes rapides).
 
+Un ticket fermé ne change jamais un statut : si la connexion le demande (désactivé par défaut), il
+enregistre seulement une [proposition](connectors.md#enregistrements-fermes) qu'une personne approuve ou
+rejette.
+
 Les secrets saisis dans la page **Connecteurs** sont stockés en clair, jamais renvoyés (`***`), et
 restent liés à l'hôte de leur URL. Un connecteur tiers n'est chargé que si
 `SECREVIEW_CONNECTORS_PLUGINS` le nomme, et ne joint que son URL configurée par le client du

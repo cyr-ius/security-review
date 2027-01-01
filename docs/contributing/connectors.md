@@ -74,6 +74,7 @@ acme = "acme_connector:AcmeConnector"
 | `auth_headers(values)` | Authentication headers, added by the Controller server to each request |
 | `export_finding(connection, destination, content)` | Creates the record of the finding and returns `ExportedFinding(key, url)` (`https://` link) |
 | `test_connection(connection)` | Read-only request that needs valid credentials |
+| `record_state(connection, destination, record)` | Optional: reads the state of a record (`RecordState(done, status)`). Overriding it adds the [`closed_records`](../advanced/connectors.md#closed-records) field. Check that `record.url` is on `connection.base_url` |
 
 ## Notification connector
 

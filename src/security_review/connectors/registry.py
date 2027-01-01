@@ -24,7 +24,7 @@ from .api import (
     Notifier,
 )
 from .artifactory import ArtifactorySource
-from .connections import LEVEL_FIELD
+from .connections import CLOSED_FIELD, LEVEL_FIELD
 from .github import GitHubConnector
 from .gitlab import GitLabConnector
 from .jira import JiraConnector
@@ -48,7 +48,7 @@ BUILTINS: tuple[type[Connector], ...] = (
 # they are kept out of connectors() and get() (see artifactory)
 SOURCES: tuple[type[Connector], ...] = (ArtifactorySource,)
 # Field names the controller gives to every connector
-RESERVED_FIELDS = frozenset({URL_FIELD, "destination", LEVEL_FIELD})
+RESERVED_FIELDS = frozenset({URL_FIELD, "destination", LEVEL_FIELD, CLOSED_FIELD})
 MAX_PLUGINS = 20
 
 
