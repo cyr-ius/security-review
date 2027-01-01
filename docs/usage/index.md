@@ -125,6 +125,9 @@ The question mark next to a title opens the documentation of the page.
 - **Projects**, **Findings**, **Reports** and **Audit log** reload when you come back to the
   browser tab. Not after **Load more**, nor on **Findings** once you triaged there: use
   **Refresh** (circular arrow). Settings and reference pages have no **Refresh**.
+- The numbers on the menu and on the **Findings** tabs are read again when you change page or tab,
+  or come back to the browser tab; **Findings** also reads those of its tabs each time its list
+  loads.
 - If the Controller server stops answering, **Backend unavailable** opens. It retries after 5 s,
   then up to every 60 s (paused while hidden), or when you click **Retry**, and brings you back.
 

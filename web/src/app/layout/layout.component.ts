@@ -15,6 +15,7 @@ import { ThemeService } from '../core/services/theme.service';
 import { BrandMarkComponent } from '../shared/components/brand-mark/brand-mark.component';
 import { hasDraft, isPageKey } from '../shared/utils/page-keys';
 import { describeGrants } from '../shared/utils/permission-utils';
+import { reloadOnReturn } from '../shared/utils/reload-on-return';
 import { scanEngineOutage } from '../shared/utils/scan-engine-outage';
 import { GlobalSearchComponent } from './global-search/global-search.component';
 import { SessionExpiredComponent } from './session-expired/session-expired.component';
@@ -320,6 +321,8 @@ export class LayoutComponent {
   constructor() {
     // The theme kept in the account of the user replaces the one of this browser
     void this.theme.load();
+    // Agents add findings, proposals and requests while the browser tab is hidden
+    reloadOnReturn(() => this.pendingCounts.changed());
     try {
       const query = window.matchMedia(NARROW_QUERY);
       this.narrow.set(query.matches);

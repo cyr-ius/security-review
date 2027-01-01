@@ -128,6 +128,9 @@ Le point d'interrogation à côté d'un titre ouvre la documentation de la page.
   sur l'onglet. Pas après **Afficher plus**, ni sur **Findings** après un triage : utilisez
   **Actualiser** (flèche circulaire). Les pages de réglages et de référentiel n'ont pas
   d'**Actualiser**.
+- Les nombres du menu et des onglets de **Findings** sont relus quand vous changez de page ou
+  d'onglet, ou revenez sur l'onglet du navigateur ; **Findings** relit aussi ceux de ses onglets à
+  chaque chargement de sa liste.
 - Si le serveur Controller ne répond plus, **Backend indisponible** s'ouvre. La page réessaie après
   5 s, puis jusqu'à toutes les 60 s (en pause si masquée), ou quand vous cliquez sur
   **Réessayer**, et vous ramène à votre page.
