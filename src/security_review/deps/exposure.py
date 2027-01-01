@@ -220,6 +220,32 @@ def _vulnerable_components(inventories: Inventories) -> list[dict]:
     return find_vulnerabilities(ordered)
 
 
+def critical_exposures(inventories: Inventories) -> list[tuple[str, str, set[str]]]:
+    """The critical vulnerabilities of the projects: project, advisory and all its ids.
+
+    The worst severity of the aliases counts, whichever of them the merge kept.
+    """
+    found = _vulnerable_components(inventories)
+    ids = sorted({i for item in found for i in (item["advisory_id"], *item["also_known_as"])})
+    critical: set[str] = set()
+    with session_scope() as session:
+        for start in range(0, len(ids), BATCH_SIZE):
+            query = select(Advisory.id).where(
+                col(Advisory.id).in_(ids[start : start + BATCH_SIZE]),
+                Advisory.severity == Severity.CRITICAL.value,
+            )
+            critical.update(session.exec(query).all())
+    exposures = []
+    for item in found:
+        keys = {item["advisory_id"], *item["also_known_as"]}
+        if critical.isdisjoint(keys):
+            continue
+        uses = inventories.uses[item["ecosystem"], item["package"]]
+        projects = {use.project for use in uses if use.version == item["version"]}
+        exposures += [(project, item["advisory_id"], keys) for project in sorted(projects)]
+    return exposures
+
+
 def _exposed(inventories: Inventories) -> set[str]:
     """Ids of the advisories that affect a component of the inventories."""
     return {item["advisory_id"] for item in _vulnerable_components(inventories)}

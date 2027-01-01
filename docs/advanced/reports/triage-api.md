@@ -223,8 +223,17 @@ the most urgent first, according to the permissions of the caller:
 
 ```bash
 curl -H "Authorization: Bearer $TOKEN" https://secreview.example.com/api/v1/notifications
-# [{"kind": "advisories_failed", "level": "danger", "count": 1, "at": "2027-01-01T03:00:12", "version": null}]
+# [{"kind": "advisories_failed", "level": "danger", "count": 1, "at": "2027-01-01T03:00:12", "version": null, "project": null}]
 ```
 
 `level` is `danger`, `warning` or `info`, and `count` the number of items. `at` is the date it
 refers to (failed update, last import, first expiry) and `version` the version available.
+
+`new_vulnerabilities` has one line per `project`, or a single one with `project` at `null` above 5
+projects. A web session marks them as read with the `at` of the latest one (`403` for a token,
+which always gets those that still apply):
+
+```bash
+curl -X POST -H "Authorization: Bearer $SESSION" -H "Content-Type: application/json" \
+  https://secreview.example.com/api/v1/notifications/read -d '{"until": "2027-01-01T03:04:10.120000+00:00"}'
+```

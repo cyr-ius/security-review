@@ -228,9 +228,18 @@ la plus urgente d'abord, selon les permissions de l'appelant :
 
 ```bash
 curl -H "Authorization: Bearer $TOKEN" https://secreview.example.com/api/v1/notifications
-# [{"kind": "advisories_failed", "level": "danger", "count": 1, "at": "2027-01-01T03:00:12", "version": null}]
+# [{"kind": "advisories_failed", "level": "danger", "count": 1, "at": "2027-01-01T03:00:12", "version": null, "project": null}]
 ```
 
 `level` vaut `danger`, `warning` ou `info`, et `count` est le nombre d'éléments. `at` est la date
 concernée (mise à jour échouée, dernier import, première expiration) et `version` la version
 disponible.
+
+`new_vulnerabilities` a une ligne par `project`, ou une seule avec `project` à `null` au-delà de 5
+projets. Une session web les marque comme lues avec le `at` de la plus récente (`403` pour un
+jeton, qui reçoit toujours celles encore d'actualité) :
+
+```bash
+curl -X POST -H "Authorization: Bearer $SESSION" -H "Content-Type: application/json" \
+  https://secreview.example.com/api/v1/notifications/read -d '{"until": "2027-01-01T03:04:10.120000+00:00"}'
+```

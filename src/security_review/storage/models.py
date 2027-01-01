@@ -1224,6 +1224,18 @@ class AdvisoryUpdate(SQLModel, table=True):
     results: str = Field(default="{}")  # JSON: counters or error of each ecosystem
 
 
+class VulnerabilityAlert(SQLModel, table=True):
+    """A critical vulnerability that an update of the advisory database revealed in a project
+    (see deps.exposure_alerts), deleted once it no longer affects the project."""
+
+    __table_args__ = (UniqueConstraint("project", "advisory_id"),)
+
+    id: int | None = Field(default=None, primary_key=True)
+    project: str = Field(max_length=200)
+    advisory_id: str = Field(max_length=100)
+    created_at: datetime = Field(default_factory=utcnow, index=True)
+
+
 # ── Web users (username and password login, see web_users) ───────────────────
 
 
@@ -1262,6 +1274,8 @@ class WebUser(SQLModel, table=True):
     created_by: str | None = Field(default=None, max_length=64)
     # Theme of the web interface chosen by the user: light, dark or auto (system preference)
     theme: str = Field(default="auto", max_length=10)
+    # The vulnerability alerts up to this date are read (None: none since the creation)
+    notifications_read_at: datetime | None = Field(default=None)
     # Per-project permissions (JSON list) the user holds on every project (see access_control)
     all_projects_permissions: str = Field(default="[]")
 

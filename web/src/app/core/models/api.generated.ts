@@ -1300,13 +1300,19 @@ export interface Notification {
   count: number;
   at: string | null;
   version: string | null;
+  project: string | null;
 }
 
 /** What a notification is about; the web interface holds its text and its link. */
-export type NotificationKind = "security_update" | "new_version" | "advisories_failed" | "advisories_partial" | "advisories_stale" | "scan_engines_offline" | "exports_failed" | "tokens_expiring" | "project_requests" | "rule_proposals" | "artifact_requests" | "status_proposals" | "acceptances_due";
+export type NotificationKind = "new_vulnerabilities" | "security_update" | "new_version" | "advisories_failed" | "advisories_partial" | "advisories_stale" | "scan_engines_offline" | "exports_failed" | "tokens_expiring" | "project_requests" | "rule_proposals" | "artifact_requests" | "status_proposals" | "acceptances_due";
 
 /** How urgent a notification is, the most urgent first. */
 export type NotificationLevel = "danger" | "warning" | "info";
+
+/** Body of POST /notifications/read. */
+export interface NotificationsRead {
+  until: string;
+}
 
 /** A registered MCP client (its name and redirect URIs are chosen by the client). */
 export interface OAuthClientAdmin {

@@ -1045,6 +1045,11 @@ export class ApiService {
     return this.http.get<AppNotification[]>(`${API_URL}/notifications`);
   }
 
+  /** Mark as read the new vulnerabilities revealed up to ``until``. */
+  markNotificationsRead(until: string): Observable<void> {
+    return this.http.post<void>(`${API_URL}/notifications/read`, { until });
+  }
+
   /** Advisories found by a search, or those that affect a project, with these projects. */
   vulnerabilities(query: VulnerabilityQuery): Observable<VulnerabilityPage> {
     let params = new HttpParams()

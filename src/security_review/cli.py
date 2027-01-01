@@ -20,7 +20,7 @@ from . import http_server
 from .auth import access_control, token_store, web_users
 from .clients import skill_bundle
 from .config import get_settings
-from .deps import advisories, advisory_sync
+from .deps import advisories, advisory_sync, exposure_alerts
 from .observability import audit
 from .reports import services
 from .reports.services import NotFoundError
@@ -82,7 +82,8 @@ def advisories_command(argv: list[str]) -> int:
     try:
         init_db()
         if args.action == "import":
-            stats = advisories.import_advisories(args.path, set(args.ecosystem or []) or None)
+            with exposure_alerts.watch_new_exposures():
+                stats = advisories.import_advisories(args.path, set(args.ecosystem or []) or None)
             print(json.dumps(stats, indent=2))
         elif args.action == "update":
             return _advisories_update(args.ecosystem)

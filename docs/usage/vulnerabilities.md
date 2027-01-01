@@ -26,6 +26,18 @@ of its aliases; none is shown when they have none either (only a CVSS v4 vector,
 You only see the projects you may read. The status of the findings is not taken into account: a
 project whose risk was accepted stays listed.
 
+## Being told of a new critical vulnerability
+
+After each update of the OSV database, the [bell](index.md#notifications) names the projects where
+it reveals a **critical** vulnerability: a new advisory, or one that became critical.
+
+- Only what the update changes is announced: neither the vulnerabilities already known, nor those
+  of a project scanned for the first time, nor the first import of the database.
+- The line disappears when you click **Mark as read**, or at the first update after the project no
+  longer uses a vulnerable version.
+- An update interrupted by a restart of the Controller server announces nothing: this page always
+  shows the whole state.
+
 ## Searching a package or a CVE
 
 Type in the field of the top bar: on the page itself, or from any other page after Ctrl+Shift+K,

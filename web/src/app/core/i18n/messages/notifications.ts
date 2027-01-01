@@ -7,6 +7,10 @@ export const notifications = defineMessages({
     'notifications.open': 'Notifications: {count}',
     'notifications.none': 'Nothing needs your attention.',
     'notifications.urgent': 'Urgent:',
+    'notifications.newVulnerabilities': 'New critical vulnerabilities in several projects: {count}',
+    'notifications.newVulnerabilitiesIn': 'New critical vulnerabilities in {project}: {count}',
+    'notifications.markRead': 'Mark as read',
+    'notifications.markReadHelp': 'Hide the new vulnerabilities, for you only',
     'notifications.securityUpdate': 'Version {version} fixes a vulnerability of this server',
     'notifications.newVersion': 'Version {version} is available',
     'notifications.advisoriesFailed': 'The OSV database update failed on {date}',
@@ -27,6 +31,12 @@ export const notifications = defineMessages({
     'notifications.open': 'Notifications : {count}',
     'notifications.none': 'Rien ne demande votre attention.',
     'notifications.urgent': 'Urgent :',
+    'notifications.newVulnerabilities':
+      'Nouvelles vulnérabilités critiques dans plusieurs projets : {count}',
+    'notifications.newVulnerabilitiesIn':
+      'Nouvelles vulnérabilités critiques dans {project} : {count}',
+    'notifications.markRead': 'Marquer comme lu',
+    'notifications.markReadHelp': 'Masquer les nouvelles vulnérabilités, pour vous seulement',
     'notifications.securityUpdate': 'La version {version} corrige une vulnérabilité de ce serveur',
     'notifications.newVersion': 'La version {version} est disponible',
     'notifications.advisoriesFailed': 'La mise à jour de la base OSV a échoué le {date}',
@@ -47,6 +57,11 @@ export const notifications = defineMessages({
     'notifications.open': 'Notificaciones: {count}',
     'notifications.none': 'Nada requiere su atención.',
     'notifications.urgent': 'Urgente:',
+    'notifications.newVulnerabilities':
+      'Nuevas vulnerabilidades críticas en varios proyectos: {count}',
+    'notifications.newVulnerabilitiesIn': 'Nuevas vulnerabilidades críticas en {project}: {count}',
+    'notifications.markRead': 'Marcar como leído',
+    'notifications.markReadHelp': 'Ocultar las nuevas vulnerabilidades, solo para usted',
     'notifications.securityUpdate':
       'La versión {version} corrige una vulnerabilidad de este servidor',
     'notifications.newVersion': 'La versión {version} está disponible',

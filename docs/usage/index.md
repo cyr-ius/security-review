@@ -108,6 +108,7 @@ You only see what your permissions let you settle:
 
 | Notification | Permission |
 |---|---|
+| Critical vulnerabilities that an update of the OSV database reveals in your projects | `reports.read` |
 | New version of Security Review (needs [`SECREVIEW_UPDATE_CHECK_ENABLED=true`](../reference/configuration.md)) | `settings.manage` |
 | OSV database update failed or incomplete, or database older than 30 days | `settings.manage` |
 | No scan engine online, although they are in use | `settings.manage` |
@@ -117,6 +118,9 @@ You only see what your permissions let you settle:
 | Projects requested by the agents | `projects.create` |
 | Scan rules proposed by the agents | `rules.manage` |
 | Statuses proposed by the agents, risk acceptances expired or to renew | `findings.triage` |
+
+The new critical vulnerabilities stay until you click **Mark as read** (for you only) or until they
+no longer affect the project ([details](vulnerabilities.md#being-told-of-a-new-critical-vulnerability)).
 
 ### Your account and the display
 

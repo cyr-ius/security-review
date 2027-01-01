@@ -1,7 +1,9 @@
 """Notifications of the web interface (controller): what deserves the attention of a user.
 
-They are states, computed at each request from what the database holds: a notification
-disappears once its cause is settled, so nothing is stored nor marked as read. Each one is given
+Most are states, computed at each request from what the database holds: such a notification
+disappears once its cause is settled, so it is neither stored nor marked as read. The critical
+vulnerabilities revealed by an update of the OSV database are events (see
+deps.exposure_alerts): each web user marks them as read (``mark_read``). Each notification is given
 only to the callers who hold the permission of the page that settles it, and counts only the
 projects they reach.
 """
@@ -22,12 +24,22 @@ from ..deps import advisories, advisory_sync
 from ..reports import services
 from ..rules import opengrep_proposals
 from ..storage.database import session_scope
-from ..storage.models import ExportState, FindingExport, as_utc, utcnow
+from ..storage.models import (
+    ExportState,
+    FindingExport,
+    VulnerabilityAlert,
+    WebUser,
+    as_utc,
+    utcnow,
+)
 
 # A shared token (agent, pipeline...) that expires within this delay is announced
 TOKEN_EXPIRY_WARNING = timedelta(days=14)
 # A failed export is announced this long: a manual one is never tried again on its own
 EXPORT_FAILURE_WINDOW = timedelta(days=7)
+
+# Above this number of projects, their new vulnerabilities make a single notification
+MAX_PROJECT_LINES = 5
 
 # Projects each permission of the caller reaches (None: every project), see schemas.Identity
 Grants = Mapping[str, Collection[str] | None]
@@ -36,6 +48,7 @@ Grants = Mapping[str, Collection[str] | None]
 class NotificationKind(StrEnum):
     """What a notification is about; the web interface holds its text and its link."""
 
+    NEW_VULNERABILITIES = "new_vulnerabilities"
     SECURITY_UPDATE = "security_update"
     NEW_VERSION = "new_version"
     ADVISORIES_FAILED = "advisories_failed"
@@ -68,9 +81,61 @@ def _notification(
     count: int = 1,
     at: str | None = None,
     version: str | None = None,
+    project: str | None = None,
 ) -> dict[str, Any]:
     """A notification as returned by the API."""
-    return {"kind": kind, "level": level, "count": count, "at": at, "version": version}
+    return {
+        "kind": kind,
+        "level": level,
+        "count": count,
+        "at": at,
+        "version": version,
+        "project": project,
+    }
+
+
+def _new_vulnerabilities(
+    projects: Collection[str] | None, user_id: int | None
+) -> list[dict[str, Any]]:
+    """The critical vulnerabilities an OSV update revealed in ``projects``, that the web user
+    ``user_id`` has not read (None, a token: all those that still apply)."""
+    query = select(
+        VulnerabilityAlert.project, func.count(), func.max(VulnerabilityAlert.created_at)
+    ).group_by(VulnerabilityAlert.project)
+    if projects is not None:
+        query = query.where(col(VulnerabilityAlert.project).in_(list(projects)))
+    with session_scope() as session:
+        user = None if user_id is None else session.get(WebUser, user_id)
+        if user is not None:
+            read_at = user.notifications_read_at or user.created_at
+            query = query.where(col(VulnerabilityAlert.created_at) > read_at)
+        rows = session.exec(query.order_by(VulnerabilityAlert.project)).all()
+    lines = [(project, count, as_utc(latest)) for project, count, latest in rows]
+    if len(lines) > MAX_PROJECT_LINES:
+        lines = [(None, sum(line[1] for line in lines), max(line[2] for line in lines))]
+    return [
+        _notification(
+            NotificationKind.NEW_VULNERABILITIES,
+            NotificationLevel.DANGER,
+            count,
+            at=latest.isoformat(),
+            project=project,
+        )
+        for project, count, latest in lines
+    ]
+
+
+def mark_read(user_id: int, until: datetime) -> None:
+    """Mark as read, for a web user, the vulnerabilities revealed up to ``until``: the date of
+    the latest one it was shown, so that one found meanwhile stays unread."""
+    until = min(as_utc(until), utcnow())
+    with session_scope() as session:
+        user = session.get(WebUser, user_id)
+        if user is None:
+            return
+        if user.notifications_read_at is None or as_utc(user.notifications_read_at) < until:
+            user.notifications_read_at = until
+            session.add(user)
 
 
 def _version(settings: Settings) -> list[dict[str, Any]]:
@@ -180,9 +245,12 @@ def _waiting(grants: Grants) -> dict[NotificationKind, int]:
     return counts
 
 
-def list_notifications(grants: Grants) -> list[dict[str, Any]]:
-    """The notifications of a caller who holds ``grants``, the most urgent first."""
+def list_notifications(grants: Grants, user_id: int | None = None) -> list[dict[str, Any]]:
+    """The notifications of a caller who holds ``grants`` (``user_id``: the web user of the
+    session, None for a token), the most urgent first."""
     found: list[dict[str, Any]] = []
+    if Permission.REPORTS_READ in grants:
+        found += _new_vulnerabilities(grants[Permission.REPORTS_READ], user_id)
     if Permission.SETTINGS_MANAGE in grants:
         settings = app_settings.effective_settings(get_settings())
         found += _version(settings) + _advisories(settings) + _scan_engines(settings)

@@ -1,15 +1,15 @@
 """Tests for the notifications of the web interface."""
 
-from datetime import timedelta
+from datetime import datetime, timedelta
 
 import pytest
-from conftest import ADMIN_GRANTS
+from conftest import ADMIN_GRANTS, make_user
 from test_advisories import osv
 from test_depscan import load
 
 from security_review import update_check
 from security_review.auth import token_store
-from security_review.config import get_settings
+from security_review.config import Settings
 from security_review.observability import notifications
 from security_review.reports import services
 from security_review.rules import opengrep_proposals
@@ -20,6 +20,7 @@ from security_review.storage.models import (
     FindingCreate,
     FindingStatus,
     Severity,
+    VulnerabilityAlert,
     utcnow,
 )
 
@@ -103,6 +104,40 @@ def test_a_new_version_is_announced(monkeypatch, security, expected):
 
 
 def test_scan_engines_in_use_but_none_online(monkeypatch):
-    monkeypatch.setenv("SECREVIEW_SCAN_ENGINE_TOKEN", "e" * 40)
-    get_settings.cache_clear()
+    settings = Settings(_env_file=None, scan_engine_token="e" * 40)
+    monkeypatch.setattr(notifications, "get_settings", lambda: settings)
     assert kinds() == {"scan_engines_offline": ("danger", 1)}
+
+
+def add_alert(project: str, advisory_id: str) -> None:
+    """Record a critical vulnerability revealed by an OSV update."""
+    with session_scope() as session:
+        session.add(VulnerabilityAlert(project=project, advisory_id=advisory_id))
+
+
+def test_each_user_marks_the_new_vulnerabilities_of_its_projects_as_read():
+    alice, bob = (make_user(name, "Correct horse battery 9")["id"] for name in ("alice", "bob"))
+    add_alert("shop", "GHSA-1")
+    add_alert("shop", "GHSA-2")
+    add_alert("secret", "GHSA-1")
+    member = {"reports.read": ["shop"]}
+
+    [shown] = notifications.list_notifications(member, alice)
+    assert (shown["kind"], shown["level"]) == ("new_vulnerabilities", "danger")
+    assert (shown["project"], shown["count"]) == ("shop", 2)
+    add_alert("shop", "GHSA-3")  # revealed after the list was shown
+    notifications.mark_read(alice, datetime.fromisoformat(shown["at"]))
+    [unread] = notifications.list_notifications(member, alice)
+    assert unread["count"] == 1
+    # Never for another user, nor beyond now
+    assert notifications.list_notifications(member, bob)[0]["count"] == 3
+    notifications.mark_read(bob, utcnow() + timedelta(days=365))
+    assert notifications.list_notifications(member, bob) == []
+    add_alert("shop", "GHSA-4")
+    assert notifications.list_notifications(member, bob)[0]["count"] == 1
+
+    # Many projects make a single line
+    for index in range(notifications.MAX_PROJECT_LINES):
+        add_alert(f"app-{index}", "GHSA-1")
+    [grouped] = notifications.list_notifications({"reports.read": None})
+    assert (grouped["project"], grouped["count"]) == (None, 5 + notifications.MAX_PROJECT_LINES)

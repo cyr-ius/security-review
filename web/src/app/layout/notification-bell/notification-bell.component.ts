@@ -2,6 +2,7 @@ import { DatePipe } from '@angular/common';
 import { Component, computed, inject, input, linkedSignal, signal } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { Params, RouterLink } from '@angular/router';
+import { firstValueFrom } from 'rxjs';
 import { MessageKey } from '../../core/i18n/messages';
 import { TranslatePipe } from '../../core/i18n/translate.pipe';
 import { AppNotification, NotificationKind } from '../../core/models/api.models';
@@ -17,6 +18,12 @@ interface NotificationMeta {
 }
 
 const META: Record<NotificationKind, NotificationMeta> = {
+  new_vulnerabilities: {
+    label: 'notifications.newVulnerabilities',
+    icon: 'bi-bug',
+    path: '/vulnerabilities',
+    query: { severity: 'critical' },
+  },
   security_update: {
     label: 'notifications.securityUpdate',
     icon: 'bi-shield-exclamation',
@@ -101,6 +108,7 @@ export class NotificationBellComponent {
   readonly navigation = input.required<number>();
 
   readonly open = signal(false);
+  readonly marking = signal(false);
 
   private readonly notifications = rxResource({
     params: () => ({ navigation: this.navigation(), changes: this.pendingCounts.version() }),
@@ -117,9 +125,41 @@ export class NotificationBellComponent {
     this.latest()
       // A page older than the server does not know its new kinds
       .filter((item) => item.kind in META)
-      .map((item) => ({ ...item, ...META[item.kind] })),
+      .map((item) => {
+        const meta = META[item.kind];
+        return item.project
+          ? {
+              ...item,
+              ...meta,
+              label: 'notifications.newVulnerabilitiesIn' as const,
+              query: { ...meta.query, project: item.project },
+            }
+          : { ...item, ...meta };
+      }),
+  );
+  /** Date of the latest new vulnerability shown (null: none), the only ones marked as read. */
+  readonly readUntil = computed(() =>
+    this.items()
+      .filter((item) => item.kind === 'new_vulnerabilities')
+      .reduce<string | null>(
+        (latest, { at }) => (at && (!latest || at > latest) ? at : latest),
+        null,
+      ),
   );
   readonly urgent = computed(() => this.items().some((item) => item.level === 'danger'));
+
+  /** Mark the new vulnerabilities shown as read, for this user only. */
+  async markRead(until: string): Promise<void> {
+    this.marking.set(true);
+    try {
+      await firstValueFrom(this.api.markNotificationsRead(until));
+      this.notifications.reload();
+    } catch {
+      // They stay in the list: the user may try again
+    } finally {
+      this.marking.set(false);
+    }
+  }
 
   /** Close the list when the focus leaves it. */
   onFocusOut(event: FocusEvent): void {

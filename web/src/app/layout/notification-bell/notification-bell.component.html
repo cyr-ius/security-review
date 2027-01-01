@@ -26,9 +26,22 @@
   [class.show]="open()"
   tabindex="-1"
 >
-  <p class="fw-semibold small px-3 py-2 mb-0 border-bottom">{{ 'notifications.title' | t }}</p>
+  <div class="d-flex align-items-center justify-content-between px-3 py-2 border-bottom small">
+    <span class="fw-semibold">{{ 'notifications.title' | t }}</span>
+    @if (readUntil(); as until) {
+      <button
+        type="button"
+        class="btn btn-link btn-sm p-0"
+        [title]="'notifications.markReadHelp' | t"
+        [attr.aria-disabled]="marking()"
+        (click)="marking() || markRead(until)"
+      >
+        {{ 'notifications.markRead' | t }}
+      </button>
+    }
+  </div>
   <ul class="list-unstyled mb-0 entries">
-    @for (item of items(); track item.kind) {
+    @for (item of items(); track item.kind + (item.project ?? '')) {
       <li>
         <a
           class="dropdown-item d-flex gap-2 py-2 text-wrap"
@@ -54,6 +67,7 @@
                   : {
                       count: item.count,
                       version: item.version ?? '',
+                      project: item.project ?? '',
                       date: (item.at | date: 'yyyy-MM-dd') ?? '',
                     }
             }}

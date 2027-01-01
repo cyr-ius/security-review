@@ -32,7 +32,7 @@ from ..config import Settings, get_settings
 from ..proxy import check_proxy_url, proxy_handler
 from ..storage.database import STOP_WAIT_SECONDS, session_scope
 from ..storage.models import AdvisoryUpdate, utcnow
-from . import advisories
+from . import advisories, exposure_alerts
 
 logger = logging.getLogger("security_review.advisory_sync")
 
@@ -232,7 +232,8 @@ def _finish(update_id: int, status: str, results: dict) -> None:
 def _execute(update_id: int, settings: Settings) -> dict:
     """Run a recorded update and store its outcome; an unexpected error is stored and raised."""
     try:
-        result = update_advisories(settings)
+        with exposure_alerts.watch_new_exposures():
+            result = update_advisories(settings)
     except Exception as exc:
         _finish(update_id, "failed", {"error": _scrub(f"{type(exc).__name__}: {exc}", settings)})
         raise

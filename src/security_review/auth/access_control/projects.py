@@ -31,6 +31,7 @@ from ...storage.models import (
     ScanTicket,
     SecurityReport,
     UserProject,
+    VulnerabilityAlert,
     WebUser,
     as_utc,
     utcnow,
@@ -243,6 +244,7 @@ def delete_project(project: str, actor: str | None = None) -> dict[str, Any]:
         session.exec(delete(ArtifactLink).where(ArtifactLink.project == cleaned))
         session.exec(delete(ArtifactRequest).where(ArtifactRequest.project == cleaned))
         session.exec(delete(OpenGrepRuleProposal).where(OpenGrepRuleProposal.project == cleaned))
+        session.exec(delete(VulnerabilityAlert).where(VulnerabilityAlert.project == cleaned))
         session.delete(row)
         audit.record(
             session,
@@ -353,6 +355,7 @@ def rename_project(project: str, new_name: str, actor: str | None = None) -> dic
                 ConnectorTarget,
                 OpenGrepRuleProposal,
                 ScanTicket,
+                VulnerabilityAlert,
             ):
                 session.exec(
                     update(model).where(col(model.project) == cleaned).values(project=renamed)  # type: ignore[attr-defined]

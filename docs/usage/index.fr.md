@@ -111,6 +111,7 @@ Vous ne voyez que ce que vos permissions vous laissent régler :
 
 | Notification | Permission |
 |---|---|
+| Vulnérabilités critiques qu'une mise à jour de la base OSV révèle dans vos projets | `reports.read` |
 | Nouvelle version de Security Review (exige [`SECREVIEW_UPDATE_CHECK_ENABLED=true`](../reference/configuration.md)) | `settings.manage` |
 | Mise à jour de la base OSV échouée ou incomplète, ou base de plus de 30 jours | `settings.manage` |
 | Aucun moteur de scan en ligne, alors qu'ils sont utilisés | `settings.manage` |
@@ -120,6 +121,10 @@ Vous ne voyez que ce que vos permissions vous laissent régler :
 | Projets demandés par les agents | `projects.create` |
 | Règles de scan proposées par les agents | `rules.manage` |
 | Statuts proposés par les agents, acceptations de risque expirées ou à renouveler | `findings.triage` |
+
+Les nouvelles vulnérabilités critiques restent jusqu'à ce que vous cliquiez sur **Marquer comme
+lu** (pour vous seulement) ou qu'elles n'affectent plus le projet
+([détails](vulnerabilities.md#etre-prevenu-dune-nouvelle-vulnerabilite-critique)).
 
 ### Votre compte et l'affichage
 

@@ -28,6 +28,18 @@ CVSS v4, par exemple).
 Vous ne voyez que les projets que vous pouvez lire. Le statut des findings n'est pas pris en
 compte : un projet dont le risque a été accepté reste listé.
 
+## Être prévenu d'une nouvelle vulnérabilité critique
+
+Après chaque mise à jour de la base OSV, la [cloche](index.md#notifications) nomme les projets où
+elle révèle une vulnérabilité **critique** : un nouvel avis, ou un avis devenu critique.
+
+- Seul ce que la mise à jour change est annoncé : ni les vulnérabilités déjà connues, ni celles
+  d'un projet scanné pour la première fois, ni le premier import de la base.
+- La ligne disparaît quand vous cliquez sur **Marquer comme lu**, ou à la première mise à jour qui
+  suit l'abandon de la version vulnérable par le projet.
+- Une mise à jour interrompue par un redémarrage du serveur Controller n'annonce rien : cette page
+  montre toujours l'état complet.
+
 ## Rechercher un paquet ou une CVE
 
 Saisissez dans le champ de la barre du haut : sur la page elle-même, ou depuis toute autre page

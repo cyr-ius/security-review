@@ -4600,3 +4600,15 @@ def test_security_policies_are_managed_by_web_users_and_judge_the_ci_scans(
     assert dropped["override"] is None
     actions = [event["action"] for event in audit.list_events(limit=50)["events"]]
     assert "project.policy_overridden" in actions
+
+
+# ── Notifications ────────────────────────────────────────────────────────────
+
+
+def test_only_a_web_session_marks_the_notifications_as_read(web_sessions):
+    body = {"until": "2027-01-01T00:00:00Z"}
+    for role, expected in (("reader", 204), ("admin", 403)):
+        assert web_sessions.get("/api/v1/notifications", headers=auth(role)).status_code == 200
+        response = web_sessions.post("/api/v1/notifications/read", json=body, headers=auth(role))
+        assert response.status_code == expected
+    assert web_sessions.get("/api/v1/notifications").status_code == 401
