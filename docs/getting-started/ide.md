@@ -208,7 +208,7 @@ The agent must be connected to the Security Review [MCP server](host.md).
 | **My changes before the push** | You changed code by hand. Covers the commits to push and what is not committed |
 | **A file** | You want to check a file, or only the selected lines |
 | **The dependencies** | You added or updated a library |
-| **The whole codebase** | You want a full picture of the repository. Takes time and uses the tokens of your agent |
+| **The whole codebase** | You want a full picture of the repository, on its default branch. Takes time and uses the tokens of your agent |
 
 ### Where to start it
 

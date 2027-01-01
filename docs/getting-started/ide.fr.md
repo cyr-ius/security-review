@@ -215,7 +215,7 @@ L'agent doit être connecté au [serveur MCP](host.md) Security Review.
 | **Mes changements avant le push** | Vous avez modifié du code à la main. Couvre les commits à pousser et ce qui n'est pas commité |
 | **Un fichier** | Vous voulez vérifier un fichier, ou seulement les lignes sélectionnées |
 | **Les dépendances** | Vous avez ajouté ou mis à jour une bibliothèque |
-| **Tout le code** | Vous voulez un état complet du dépôt. Prend du temps et consomme les jetons de votre agent |
+| **Tout le code** | Vous voulez un état complet du dépôt, sur sa branche par défaut. Prend du temps et consomme les jetons de votre agent |
 
 ### Où la lancer
 
