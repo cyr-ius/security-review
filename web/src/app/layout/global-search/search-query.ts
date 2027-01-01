@@ -6,7 +6,7 @@ import {
   Severity,
 } from '../../core/models/api.models';
 import { withoutHash } from '../../shared/utils/search-syntax';
-import { matchesText, splitSearch, textTerms } from '../../shared/utils/text-search';
+import { OR, matchesText, splitSearch, textGroups } from '../../shared/utils/text-search';
 
 /** Longest text sent to the search of the findings or of the reports (the API refuses more). */
 export const MAX_SEARCH_CHARS = 200;
@@ -105,7 +105,7 @@ interface ParsedSearch {
   /** ``report:`` or ``finding:``, with its value (the first one only). */
   qualifier?: { scope: 'report' | 'finding'; value: string };
   filters: SearchFilters;
-  /** Words searched as text (one of them or more; an exact text between double quotes), ``*`` alone for everything. */
+  /** Words searched as text (all of them, see matchesText; an exact text between double quotes), ``*`` alone for everything. */
   text: string;
   /** Nothing but text: the projects may be offered. */
   plain: boolean;
@@ -257,7 +257,8 @@ function numberTargets(words: string[]): SearchTarget[] {
     return letter === 'F' ? [finding] : letter === 'R' ? [report] : [finding, report];
   }
   const reports = words.filter((word) => /^R\d{1,15}$/i.test(word));
-  if (reports.length !== 1 || !parse(words.join(' ')).plain) {
+  // "xss OR R7": a choice, not a search in report 7
+  if (reports.length !== 1 || words.includes(OR) || !parse(words.join(' ')).plain) {
     return [];
   }
   const text = words.filter((word) => word !== reports[0]).join(' ');
@@ -301,9 +302,8 @@ function listTargets(raw: string): SearchTarget[] {
     { kind: 'reports', text, filters },
   ];
   // The name of a package is one word
-  const terms = textTerms(text);
   const packages: SearchTarget[] =
-    plain && terms.length === 1 && !terms[0].includes(' ')
+    plain && textGroups(text).length && !text.includes(' ')
       ? [{ kind: 'vulnerabilities', search: text.replaceAll('"', '') }]
       : [];
   return ADVISORY_OR_VERSION.test(text)

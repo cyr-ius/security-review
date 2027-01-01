@@ -26,7 +26,7 @@ from ..rules.scanner import redact_secrets
 from ..storage.database import session_scope
 from ..storage.models import AuditEvent, as_utc, utcnow
 from ..storage.project_names import normalize_project
-from ..storage.text_search import contains_any, search_words, text_terms
+from ..storage.text_search import contains, search_filters, search_words
 
 logger = logging.getLogger("security_review.audit")
 
@@ -257,16 +257,16 @@ def list_events(
         conditions.append(AuditEvent.actor == actor)
     if since is not None:
         conditions.append(col(AuditEvent.created_at) >= as_utc(since))
-    if terms := text_terms(search_words(search)):
-        searched = (
-            AuditEvent.action,
-            AuditEvent.actor,
-            AuditEvent.target_type,
-            AuditEvent.target_id,
-            AuditEvent.project,
-            AuditEvent.details,
-        )
-        conditions.append(contains_any(searched, terms))
+    searched = (
+        AuditEvent.action,
+        AuditEvent.actor,
+        AuditEvent.target_type,
+        AuditEvent.target_id,
+        AuditEvent.project,
+        AuditEvent.details,
+    )
+    words = search_words(search)
+    conditions.extend(search_filters(words, lambda word: contains(searched, word)))
     sort_columns = {
         "created_at": (col(AuditEvent.created_at),),
         "action": (col(AuditEvent.action),),

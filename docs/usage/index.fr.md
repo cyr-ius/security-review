@@ -67,8 +67,9 @@ les projets dont le nom contient le texte. Elle affiche les 5 premiers findings 
 
 | Saisie | Pour |
 |---|---|
-| `sql injection` | Trouver « sql », « injection » ou les deux dans les findings, rapports, règles, checklists et normes |
+| `sql injection` | Trouver les deux mots, dans n'importe quel ordre, dans les findings, rapports, règles, checklists et normes |
 | `"sql injection"` | Trouver ce texte exact |
+| `xss OR csrf` | Trouver l'un des mots, ou les deux (`OR` en majuscules) |
 | `R12`, `report:12` | Ouvrir le rapport 12 |
 | `xss R12`, `xss report:12` | Ouvrir le rapport 12 en cherchant « xss » dans ses findings |
 | `F34`, `finding:34` | Ouvrir le finding 34 parmi ceux de son projet, quel que soit son statut |
@@ -95,8 +96,8 @@ les projets dont le nom contient le texte. Elle affiche les 5 premiers findings 
 - Règles, checklists et normes sont cherchées sans filtre, selon vos droits. Les règles et
   checklists exigent `rules.read`, les findings `reports.read`.
 - Majuscules et minuscules sont équivalentes.
-- Plusieurs mots élargissent la recherche : un seul suffit. Les filtres la restreignent : tous
-  s'appliquent.
+- Chaque mot ou filtre ajouté restreint la recherche. `OR` ne relie que les deux mots qui
+  l'entourent : `xss OR csrf login` trouve « login » avec « xss » ou « csrf ».
 - Les guillemets doubles désignent toujours du texte : `"F5"` n'ouvre pas le finding 5. Ils
   fonctionnent aussi dans la recherche d'une liste.
 - Les rapports sont numérotés `R12` et les findings `F34`, comme dans les pages. Un tel mot peut

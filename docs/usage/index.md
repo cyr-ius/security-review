@@ -65,8 +65,9 @@ reports. **Enter** opens the first suggestion.
 
 | Type | To |
 |---|---|
-| `sql injection` | Find "sql", "injection" or both in findings, reports, rules, checklists and standards |
+| `sql injection` | Find both words, in any order, in findings, reports, rules, checklists and standards |
 | `"sql injection"` | Find this exact text |
+| `xss OR csrf` | Find one of the words, or both (`OR` in capitals) |
 | `R12`, `report:12` | Open report 12 |
 | `xss R12`, `xss report:12` | Open report 12 and search "xss" in its findings |
 | `F34`, `finding:34` | Open finding 34 among those of its project, whatever its status |
@@ -93,8 +94,8 @@ Good to know:
 - Rules, checklists and standards are searched without filter, according to your permissions.
   Rules and checklists need `rules.read`; findings need `reports.read`.
 - Upper and lower case are the same.
-- Several words widen the search: one of them is enough.
-  Filters narrow it: all of them apply.
+- Each word or filter you add narrows the search. `OR` links only the two words around it:
+  `xss OR csrf login` finds "login" with "xss" or "csrf".
 - Double quotes always mean text: `"F5"` does not open finding 5. They also work in the search of
   a list.
 - Reports are numbered `R12` and findings `F34`, as on the pages. Such a word can also be text

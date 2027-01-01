@@ -45,7 +45,7 @@ from ...storage.models import (
 )
 from ...storage.project_names import normalize_project
 from ...storage.projects import ensure_project
-from ...storage.text_search import contains_any, search_words, text_terms
+from ...storage.text_search import contains, search_filters, search_words
 from .. import coverage, policies
 from ..sarif import issue_fingerprint
 from .core import (
@@ -772,23 +772,19 @@ def _search_filters(
     to_filter: Callable[[str], ColumnElement[bool] | None],
     columns: Collection[Any],
 ) -> list[ColumnElement[bool]]:
-    """The filters of a search: the words ``to_filter`` reads (``rule:GEN-007``,
-    ``author:alice``) all apply; the other words are text, at least one of them being in one of
-    ``columns`` (``"scan base"``: this exact text). ``F5`` or ``R2`` keeps what has this number
-    and what has this word in its text."""
-    filters: list[ColumnElement[bool]] = []
-    words: list[str] = []
-    for word in _search_words(search):
+    """The filters of a search, which all apply: the words ``to_filter`` reads
+    (``rule:GEN-007``, ``author:alice``), and the others, each in one of ``columns`` (see
+    text_search). ``F5`` or ``R2`` keeps what has this number and what has this word in its
+    text."""
+
+    def word_filter(word: str) -> ColumnElement[bool] | None:
         found = to_filter(word)
-        if found is None:
-            words.append(word)
-        elif _BARE_NUMBER.fullmatch(word):
-            filters.append(or_(found, contains_any(columns, [word])))
-        else:
-            filters.append(found)
-    if terms := text_terms(words):
-        filters.append(contains_any(columns, terms))
-    return filters
+        text = contains(columns, word)
+        if found is None or text is None:
+            return text
+        return or_(found, text) if _BARE_NUMBER.fullmatch(word) else found
+
+    return search_filters(_search_words(search), word_filter)
 
 
 def list_reports(

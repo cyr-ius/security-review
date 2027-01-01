@@ -57,8 +57,9 @@ export const layout = defineMessages({
     'layout.searchSiteShortcut': 'Ctrl Shift K',
     'layout.searchHelp': 'Syntax',
     'layout.searchHelpText':
-      'one of the words, or both: findings, reports, rules, checklists, standards',
+      'every word, in any order: findings, reports, rules, checklists, standards',
     'layout.searchHelpPhrase': 'this exact text',
+    'layout.searchHelpOr': 'one of the words, or both',
     'layout.searchHelpOpen': 'open report R12, finding F34',
     'layout.searchHelpNumber': 'finding F5 or report R5',
     'layout.searchHelpRule': 'rule, checklist item or findings of this id',
@@ -149,8 +150,9 @@ export const layout = defineMessages({
     'layout.searchSiteShortcut': 'Ctrl Maj K',
     'layout.searchHelp': 'Syntaxe',
     'layout.searchHelpText':
-      'un des mots, ou les deux : findings, rapports, règles, checklists, normes',
+      'tous les mots, dans n’importe quel ordre : findings, rapports, règles, checklists, normes',
     'layout.searchHelpPhrase': 'ce texte exact',
+    'layout.searchHelpOr': 'un des mots, ou les deux',
     'layout.searchHelpOpen': 'ouvrir le rapport R12, le finding F34',
     'layout.searchHelpNumber': 'le finding F5 ou le rapport R5',
     'layout.searchHelpRule': "la règle, l'élément de checklist ou les findings de cet identifiant",
@@ -242,8 +244,9 @@ export const layout = defineMessages({
     'layout.searchSiteShortcut': 'Ctrl Mayús K',
     'layout.searchHelp': 'Sintaxis',
     'layout.searchHelpText':
-      'una de las palabras, o ambas: hallazgos, informes, reglas, listas de control, normas',
+      'todas las palabras, en cualquier orden: hallazgos, informes, reglas, listas de control, normas',
     'layout.searchHelpPhrase': 'este texto exacto',
+    'layout.searchHelpOr': 'una de las palabras, o ambas',
     'layout.searchHelpOpen': 'abrir el informe R12, el hallazgo F34',
     'layout.searchHelpNumber': 'el hallazgo F5 o el informe R5',
     'layout.searchHelpRule':
