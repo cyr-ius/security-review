@@ -7,6 +7,8 @@ export const notifications = defineMessages({
     'notifications.open': 'Notifications: {count}',
     'notifications.none': 'Nothing needs your attention.',
     'notifications.urgent': 'Urgent:',
+    'notifications.exploited': 'Actively exploited vulnerabilities in several projects: {count}',
+    'notifications.exploitedIn': 'Actively exploited vulnerabilities in {project}: {count}',
     'notifications.newVulnerabilities': 'New critical vulnerabilities in several projects: {count}',
     'notifications.newVulnerabilitiesIn': 'New critical vulnerabilities in {project}: {count}',
     'notifications.markRead': 'Mark as read',
@@ -32,6 +34,9 @@ export const notifications = defineMessages({
     'notifications.open': 'Notifications : {count}',
     'notifications.none': 'Rien ne demande votre attention.',
     'notifications.urgent': 'Urgent :',
+    'notifications.exploited':
+      'Vulnérabilités activement exploitées dans plusieurs projets : {count}',
+    'notifications.exploitedIn': 'Vulnérabilités activement exploitées dans {project} : {count}',
     'notifications.newVulnerabilities':
       'Nouvelles vulnérabilités critiques dans plusieurs projets : {count}',
     'notifications.newVulnerabilitiesIn':
@@ -60,6 +65,9 @@ export const notifications = defineMessages({
     'notifications.open': 'Notificaciones: {count}',
     'notifications.none': 'Nada requiere su atención.',
     'notifications.urgent': 'Urgente:',
+    'notifications.exploited':
+      'Vulnerabilidades explotadas activamente en varios proyectos: {count}',
+    'notifications.exploitedIn': 'Vulnerabilidades explotadas activamente en {project}: {count}',
     'notifications.newVulnerabilities':
       'Nuevas vulnerabilidades críticas en varios proyectos: {count}',
     'notifications.newVulnerabilitiesIn': 'Nuevas vulnerabilidades críticas en {project}: {count}',

@@ -82,7 +82,7 @@ The MCP server runs none of them.
 The Controller server is the only process that may connect outside, and every connection is
 **off by default**:
 
-- the OSV download;
+- the OSV download, and the exploitation data (KEV, EPSS) downloaded with it;
 - the [OIDC](../oidc.md) provider;
 - the search for a newer release and its security advisories
   (`SECREVIEW_UPDATE_CHECK_ENABLED`);

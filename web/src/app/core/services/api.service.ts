@@ -1057,6 +1057,7 @@ export class ApiService {
       .set('sort_direction', query.sort_direction)
       .set('limit', query.limit)
       .set('offset', query.offset)
+      .set('exploited', query.exploited)
       .appendAll({ severity: [...query.severity], project: [...query.project] });
     if (query.search) {
       params = params.set('search', query.search);
@@ -1071,6 +1072,7 @@ export class ApiService {
     let params = new HttpParams()
       .set('sort_by', query.sort_by)
       .set('sort_direction', query.sort_direction)
+      .set('exploited', query.exploited)
       .appendAll({ severity: [...query.severity], project: [...query.project] });
     if (query.search) {
       params = params.set('search', query.search);

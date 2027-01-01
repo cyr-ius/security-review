@@ -9,7 +9,7 @@ import io
 import json
 from collections import defaultdict
 from collections.abc import Collection, Iterable, Sequence
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 from datetime import UTC, datetime
 from typing import Any, Literal
 
@@ -34,6 +34,7 @@ from .advisories import (
     recommended_upgrade,
     severity_or_default,
 )
+from .exploits import Signal, signals
 from .versions import sort_versions
 
 MAX_SEARCH_CHARS = 200
@@ -61,11 +62,13 @@ CSV_COLUMNS = (
     "report_id",
     "scanned_at",
     "summary",
+    "exploited_since",
+    "epss",
 )
 # First characters a spreadsheet reads as a formula
 _FORMULA_STARTS = ("=", "+", "-", "@", "\t", "\r", "\n")
 
-SortKey = Literal["published", "severity"]
+SortKey = Literal["published", "severity", "epss"]
 Component = tuple[str, str]  # ecosystem, normalized package name
 
 
@@ -99,6 +102,7 @@ class _Match:
     rank: int
     severity: str | None
     date: str
+    signal: Signal = Signal()
 
 
 def load_inventories(session: Session, projects: Collection[str] | None) -> Inventories:
@@ -170,7 +174,7 @@ def _date(advisory_date: tuple[str | None, str | None]) -> str:
     return published or modified or ""
 
 
-def _search(session: Session, text: str) -> list[_Match]:
+def _search(session: Session, text: str, exploits: bool) -> list[_Match]:
     """Advisories of a package (``name`` or ``name@version``), or of this id or alias."""
     name, version = parse_package(text)
     exact, artifact, contains = _name_conditions(name)
@@ -206,7 +210,7 @@ def _search(session: Session, text: str) -> list[_Match]:
         )
     ).all()
     ranks |= dict.fromkeys(by_id, 0)
-    return _matches(session, ranks)
+    return _matches(session, ranks, exploits)
 
 
 def _vulnerable_components(inventories: Inventories) -> list[dict]:
@@ -220,8 +224,19 @@ def _vulnerable_components(inventories: Inventories) -> list[dict]:
     return find_vulnerabilities(ordered)
 
 
-def critical_exposures(inventories: Inventories) -> list[tuple[str, str, set[str]]]:
-    """The critical vulnerabilities of the projects: project, advisory and all its ids.
+@dataclass(frozen=True)
+class UrgentExposure:
+    """A critical or exploited vulnerability of a project."""
+
+    project: str
+    advisory_id: str
+    # Aliases included
+    ids: frozenset[str]
+    exploited: bool
+
+
+def urgent_exposures(inventories: Inventories) -> list[UrgentExposure]:
+    """The critical vulnerabilities of the projects, and those known to be exploited.
 
     The worst severity of the aliases counts, whichever of them the merge kept.
     """
@@ -235,14 +250,19 @@ def critical_exposures(inventories: Inventories) -> list[tuple[str, str, set[str
                 Advisory.severity == Severity.CRITICAL.value,
             )
             critical.update(session.exec(query).all())
+        known = signals(session, {item["advisory_id"]: item["also_known_as"] for item in found})
     exposures = []
     for item in found:
         keys = {item["advisory_id"], *item["also_known_as"]}
-        if critical.isdisjoint(keys):
+        exploited = known.get(item["advisory_id"], Signal()).exploited_since is not None
+        if critical.isdisjoint(keys) and not exploited:
             continue
         uses = inventories.uses[item["ecosystem"], item["package"]]
         projects = {use.project for use in uses if use.version == item["version"]}
-        exposures += [(project, item["advisory_id"], keys) for project in sorted(projects)]
+        exposures += [
+            UrgentExposure(project, item["advisory_id"], frozenset(keys), exploited)
+            for project in sorted(projects)
+        ]
     return exposures
 
 
@@ -265,27 +285,44 @@ def _affecting(session: Session, matches: list[_Match], inventories: Inventories
     return [m for m in matches if m.advisory_id in kept]
 
 
-def _matches(session: Session, ranks: dict[str, int]) -> list[_Match]:
-    """Read the sort keys of the advisories."""
+def _matches(session: Session, ranks: dict[str, int], exploits: bool) -> list[_Match]:
+    """Read the sort keys of the advisories, those of their exploitation only with ``exploits``."""
     ids = list(ranks)
     found: list[_Match] = []
     for start in range(0, len(ids), BATCH_SIZE):
-        query = select(Advisory.id, Advisory.severity, Advisory.published, Advisory.modified).where(
-            col(Advisory.id).in_(ids[start : start + BATCH_SIZE])
-        )
+        query = select(
+            Advisory.id, Advisory.severity, Advisory.published, Advisory.modified, Advisory.aliases
+        ).where(col(Advisory.id).in_(ids[start : start + BATCH_SIZE]))
+        rows = session.exec(query).all()
+        known = signals(session, {row[0]: json.loads(row[4]) for row in rows}) if exploits else {}
         found += [
-            _Match(advisory_id, ranks[advisory_id], severity, _date((published, modified)))
-            for advisory_id, severity, published, modified in session.exec(query).all()
+            _Match(
+                advisory_id,
+                ranks[advisory_id],
+                severity,
+                _date((published, modified)),
+                known.get(advisory_id, Signal()),
+            )
+            for advisory_id, severity, published, modified, _ in rows
         ]
     return found
 
 
 def _sorted(matches: Iterable[_Match], sort_by: SortKey, descending: bool) -> list[_Match]:
-    """Closest names first, then by date or severity (the newest first when equal)."""
+    """Closest names first, then by date, severity or probability of exploitation (the newest
+    first when equal). An unknown probability always comes last."""
     items = sorted(matches, key=lambda m: m.advisory_id)
-    items.sort(key=lambda m: m.date, reverse=True if sort_by == "severity" else descending)
+    items.sort(key=lambda m: m.date, reverse=descending if sort_by == "published" else True)
     if sort_by == "severity":
         items.sort(key=lambda m: SEVERITY_RANK[severity_or_default(m.severity)], reverse=descending)
+    if sort_by == "epss":
+        sign = -1 if descending else 1
+        items.sort(
+            key=lambda m: (
+                m.signal.epss is None,
+                0 if m.signal.epss is None else sign * m.signal.epss,
+            )
+        )
     items.sort(key=lambda m: m.rank)
     return items
 
@@ -306,9 +343,11 @@ def _describe(
     for row in rows:
         affected[row.advisory_id].append(row)
     scores = cvss_scores(session, advisories)
+    known = signals(session, {i: json.loads(row.aliases) for i, row in advisories.items()})
     return [
         _describe_one(advisories[i], affected[i], inventories, max_impacts)
         | {"cvss_score": scores[i]}
+        | asdict(known.get(i, Signal()))
         for i in ids
         if i in advisories
     ]
@@ -378,6 +417,7 @@ def _find(
     sort_by: SortKey,
     descending: bool,
     only: Collection[str] | None,
+    exploited: bool,
 ) -> tuple[list[str], Inventories]:
     """Ids of the advisories found, sorted, and the inventories they are compared with."""
     if only:
@@ -387,9 +427,15 @@ def _find(
         inventories = load_inventories(session, projects)
     exposed = {} if text else dict.fromkeys(_exposed(inventories), 0)
     with session_scope() as session:
-        matches = _search(session, text) if text else _matches(session, exposed)
+        exploits = exploited or sort_by == "epss"
+        if text:
+            matches = _search(session, text, exploits)
+        else:
+            matches = _matches(session, exposed, exploits)
         if text and only:
             matches = _affecting(session, matches, inventories)
+    if exploited:
+        matches = [m for m in matches if m.signal.exploited_since is not None]
     if severities:
         matches = [m for m in matches if severity_or_default(m.severity) in severities]
     return [m.advisory_id for m in _sorted(matches, sort_by, descending)], inventories
@@ -404,16 +450,17 @@ def list_vulnerabilities(
     limit: int = 50,
     offset: int = 0,
     only: Collection[str] | None = None,
+    exploited: bool = False,
 ) -> dict[str, Any]:
     """Advisories found by ``search``, or without it those that affect a project.
 
     ``projects`` are those the caller reads (None: every one): no other project is named nor
     counted. ``search`` is a package (``lodash``), one of its versions (``lodash@4.17.20``) or
     the id of an advisory (CVE, GHSA...). ``only`` keeps the advisories that affect one of these
-    projects, compared alone.
+    projects, compared alone, and ``exploited`` those known to be exploited (CISA KEV).
     """
     imported_at = last_imported_at()
-    ids, inventories = _find(projects, search, severities, sort_by, descending, only)
+    ids, inventories = _find(projects, search, severities, sort_by, descending, only, exploited)
     with session_scope() as session:
         found = _describe(session, ids[offset : offset + limit], inventories)
     return {
@@ -442,6 +489,8 @@ def _csv_rows(item: dict[str, Any]) -> list[dict[str, Any]]:
         "cvss_score": item["cvss_score"],
         "published": item["published"],
         "summary": item["summary"],
+        "exploited_since": item["exploited_since"],
+        "epss": item["epss"],
     }
     if item["impacts"]:
         return [advisory | impact | {"status": "affected"} for impact in item["impacts"]]
@@ -463,13 +512,14 @@ def export_csv(
     sort_by: SortKey = "published",
     descending: bool = True,
     only: Collection[str] | None = None,
+    exploited: bool = False,
 ) -> tuple[str, bool]:
     """Every result of list_vulnerabilities as CSV, and whether the bounds cut it.
 
     One row per vulnerable component of a project (``affected``), one per advisory that affects
     none (``none_known``), then one per project whose components are unknown (``not_checked``).
     """
-    ids, inventories = _find(projects, search, severities, sort_by, descending, only)
+    ids, inventories = _find(projects, search, severities, sort_by, descending, only, exploited)
     truncated = len(ids) > MAX_EXPORT_ADVISORIES
     rows: list[dict[str, Any]] = []
     with session_scope() as session:

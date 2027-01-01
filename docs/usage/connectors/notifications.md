@@ -25,7 +25,7 @@ again (`***`).
 
 | Level | Examples |
 |---|---|
-| **Urgent** | New critical vulnerabilities, security update of Security Review, failed OSV update |
+| **Urgent** | New critical or exploited vulnerabilities, security update of Security Review, failed OSV update |
 | **Warnings and above** | Tokens about to expire, findings a connector could not send |
 | **Everything** | New version, proposals of the agents awaiting a decision |
 

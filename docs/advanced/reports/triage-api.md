@@ -206,10 +206,11 @@ curl -H "Authorization: Bearer $TOKEN" \
 | `search` | Package, `package@version` or advisory id; left out: what affects the projects |
 | `project` | Only what affects this project, may be repeated |
 | `severity` | `critical`, `high`, `medium` or `low`, may be repeated |
-| `sort_by`, `sort_direction` | `published` (default) or `severity`; `desc` (default) or `asc` |
+| `exploited` | `true`: only the vulnerabilities known to be exploited |
+| `sort_by`, `sort_direction` | `published` (default), `severity` or `epss`; `desc` (default) or `asc` |
 | `limit`, `offset` | Page (50 by default, at most `SECREVIEW_MAX_LIST_LIMIT`) |
 
-Each advisory has its `cvss_score` (CVSS v3, `null` when unknown) and its `impacts` (project,
+Each advisory has its `cvss_score` (CVSS v3, `null` when unknown), its `exploited_since` (CISA KEV), its `epss` (0 to 1) and its `impacts` (project,
 package, version, file, `recommended_upgrade`, `report_id`). `projects_unchecked` names the
 projects not checked, to handle as "unknown".
 
@@ -229,7 +230,7 @@ curl -H "Authorization: Bearer $TOKEN" https://secreview.example.com/api/v1/noti
 `level` is `danger`, `warning` or `info`, and `count` the number of items. `at` is the date it
 refers to (failed update, last import, first expiry) and `version` the version available.
 
-`new_vulnerabilities` has one line per `project`, or a single one with `project` at `null` above 5
+`exploited_vulnerabilities` and `new_vulnerabilities` have one line per `project`, or a single one with `project` at `null` above 5
 projects. A web session marks them as read with the `at` of the latest one (`403` for a token,
 which always gets those that still apply):
 

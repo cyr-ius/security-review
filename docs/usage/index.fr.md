@@ -125,6 +125,7 @@ Vous ne voyez que ce que vos permissions vous laissent régler :
 | Notification | Permission |
 |---|---|
 | Vulnérabilités critiques qu'une mise à jour de la base OSV révèle dans vos projets | `reports.read` |
+| Vulnérabilités dont l'exploitation est connue ([à activer](vulnerabilities.md#lesquelles-corriger-dabord)) qu'une mise à jour révèle dans vos projets | `reports.read` |
 | Nouvelle version de Security Review (exige [`SECREVIEW_UPDATE_CHECK_ENABLED=true`](../reference/configuration.md)) | `settings.manage` |
 | Mise à jour de la base OSV échouée ou incomplète, ou base de plus de 30 jours | `settings.manage` |
 | Aucun moteur de scan en ligne, alors qu'ils sont utilisés | `settings.manage` |

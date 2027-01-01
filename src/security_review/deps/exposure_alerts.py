@@ -1,4 +1,5 @@
-"""Critical vulnerabilities that an update of the advisory database reveals in the projects.
+"""Critical and exploited vulnerabilities that an update of the advisory database reveals in the
+projects. One already known is announced again when it becomes exploited.
 
 The inventories of the projects are compared with the database before and after an update
 (``watch_new_exposures``): the same inventories both times, so that only the advisories make the
@@ -24,11 +25,12 @@ logger = logging.getLogger("security_review.exposure_alerts")
 
 @dataclass(frozen=True)
 class _Snapshot:
-    """Critical vulnerabilities of the projects before an update."""
+    """Critical and exploited vulnerabilities of the projects before an update."""
 
     inventories: exposure.Inventories
     # Ids (aliases included) known to affect each project
     known: dict[str, set[str]]
+    exploited: dict[str, set[str]]
 
 
 def _snapshot() -> _Snapshot | None:
@@ -37,10 +39,20 @@ def _snapshot() -> _Snapshot | None:
         return None
     with session_scope() as session:
         inventories = exposure.load_inventories(session, None)
+    return _Snapshot(inventories, *_by_project(exposure.urgent_exposures(inventories)))
+
+
+def _by_project(
+    found: list[exposure.UrgentExposure],
+) -> tuple[dict[str, set[str]], dict[str, set[str]]]:
+    """Ids of the vulnerabilities of each project: all of them, and the exploited ones."""
     known: dict[str, set[str]] = defaultdict(set)
-    for project, _, ids in exposure.critical_exposures(inventories):
-        known[project] |= ids
-    return _Snapshot(inventories, known)
+    exploited: dict[str, set[str]] = defaultdict(set)
+    for item in found:
+        known[item.project] |= item.ids
+        if item.exploited:
+            exploited[item.project] |= item.ids
+    return known, exploited
 
 
 def _forget_settled(session: Session, current: dict[str, set[str]]) -> None:
@@ -51,38 +63,41 @@ def _forget_settled(session: Session, current: dict[str, set[str]]) -> None:
 
 
 def _record(before: _Snapshot) -> int:
-    """Keep the critical vulnerabilities that were not known before; return their number."""
-    found = exposure.critical_exposures(before.inventories)
-    current: dict[str, set[str]] = defaultdict(set)
-    for project, _, ids in found:
-        current[project] |= ids
+    """Keep the vulnerabilities that were not known before; return their number."""
+    found = exposure.urgent_exposures(before.inventories)
+    current, _ = _by_project(found)
     now = utcnow()
     created = 0
     with session_scope() as session:
         _forget_settled(session, current)
         # A project deleted during the download is not created again
         projects = known_projects(session)
-        alerted: dict[str, set[str]] = defaultdict(set)
-        for project, advisory_id in session.exec(
-            select(VulnerabilityAlert.project, VulnerabilityAlert.advisory_id)
-        ).all():
-            alerted[project].add(advisory_id)
-        for project, advisory_id, ids in found:
-            seen = before.known.get(project, set()) | alerted[project]
-            if project not in projects or ids & seen:
+        alerts: dict[str, list[VulnerabilityAlert]] = defaultdict(list)
+        for alert in session.exec(select(VulnerabilityAlert)).all():
+            alerts[alert.project].append(alert)
+        for item in found:
+            if item.project not in projects:
                 continue
-            session.add(
-                VulnerabilityAlert(project=project, advisory_id=advisory_id, created_at=now)
-            )
-            # The same issue found in another component of the project
-            alerted[project] |= ids
+            alert = next((a for a in alerts[item.project] if a.advisory_id in item.ids), None)
+            known = before.exploited if item.exploited else before.known
+            if item.ids & known.get(item.project, set()):
+                continue
+            if alert is None:
+                alert = VulnerabilityAlert(project=item.project, advisory_id=item.advisory_id)
+                # The same issue may be found in another component of the project
+                alerts[item.project].append(alert)
+            elif alert.exploited or not item.exploited:
+                continue
+            alert.exploited = item.exploited
+            alert.created_at = now
+            session.add(alert)
             created += 1
     return created
 
 
 @contextmanager
 def watch_new_exposures() -> Iterator[None]:
-    """Record the critical vulnerabilities that the update run in this context reveals.
+    """Record the critical or exploited vulnerabilities revealed by the update run in this context.
 
     Even when the update fails half-way: the ecosystems imported before count. A failure of the
     comparison is only logged, it never makes an update fail.
@@ -98,6 +113,8 @@ def watch_new_exposures() -> Iterator[None]:
         if before is not None:
             try:
                 if created := _record(before):
-                    logger.warning("New critical vulnerabilities in the projects: %d", created)
+                    logger.warning(
+                        "New critical or exploited vulnerabilities in the projects: %d", created
+                    )
             except Exception:
                 logger.exception("Cannot compare the vulnerabilities of the projects")

@@ -793,7 +793,9 @@ export interface VulnerabilityQuery {
   severity: readonly Severity[];
   /** Affecting any of these projects (empty: no filter). */
   project: readonly string[];
-  sort_by: 'published' | 'severity';
+  /** Known to be exploited (CISA KEV) only. */
+  exploited: boolean;
+  sort_by: 'published' | 'severity' | 'epss';
   sort_direction: 'asc' | 'desc';
   limit: number;
   offset: number;

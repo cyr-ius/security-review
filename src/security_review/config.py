@@ -455,6 +455,14 @@ class Settings(BaseSettings):
     osv_ecosystems: str = "PyPI,npm,Maven,Go,crates.io,NuGet"
     osv_cafile: str | None = None
     osv_max_download_mb: int = 1024
+    # Controller only: download with each OSV update the CISA KEV catalog (vulnerabilities known to
+    # be exploited) and the EPSS scores (probability of exploitation). Same proxy, CA bundle and
+    # HTTPS rules as the OSV download. Disabled by default.
+    exploit_data_enabled: bool = False
+    exploit_kev_url: str = (
+        "https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json"
+    )
+    exploit_epss_url: str = "https://epss.empiricalsecurity.com/epss_scores-current.csv.gz"
 
     # Language of the review reports (reply and free-text fields of save_security_report), for
     # example "French". Empty: the agent chooses. The `report_language` argument of the review

@@ -656,6 +656,8 @@ Le serveur Controller ne les télécharge que si un administrateur l'active :
 
 - Uniquement depuis `SECREVIEW_OSV_URL`, en HTTPS avec vérification du certificat.
 - Redirections limitées à HTTPS, taille bornée (`SECREVIEW_OSV_MAX_DOWNLOAD_MB`).
+- Avec `SECREVIEW_EXPLOIT_DATA_ENABLED=true` (désactivé par défaut), aussi les fichiers KEV et EPSS, depuis
+  leurs propres adresses, selon les mêmes règles, 50 Mio au plus chacun.
 - Proxy facultatif dont les identifiants ne sont jamais journalisés.
 - Le bouton **Mettre à jour** de l'interface web (`settings.manage`) n'est accepté que si le
   téléchargement est activé.

@@ -38,6 +38,22 @@ it reveals a **critical** vulnerability: a new advisory, or one that became crit
 - An update interrupted by a restart of the Controller server announces nothing: this page always
   shows the whole state.
 
+## Which ones to fix first
+
+Two public sources tell how likely a vulnerability is to be used against you. They are **off by
+default**: the operator sets `SECREVIEW_EXPLOIT_DATA_ENABLED=true` on the Controller server.
+
+| Shown | Meaning |
+|---|---|
+| **Exploited** | Attackers already use it: it is in the KEV catalog of the CISA |
+| **EPSS 94%** | Probability that it is exploited in the next 30 days |
+
+Fix the **Exploited** ones first, whatever their severity, then sort by **Exploitation**. A filter keeps
+only the exploited ones. The bell announces them too, even for a vulnerability already known.
+
+No badge does not mean no risk: many exploited vulnerabilities are not in the catalog. Details and
+offline import: [exploitation data](../advanced/scans.md#exploitation-data-kev-and-epss).
+
 ## Searching a package or a CVE
 
 Type in the field of the top bar: on the page itself, or from any other page after Ctrl+Shift+K,

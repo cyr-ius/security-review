@@ -5,9 +5,9 @@ notifier switched on gets the notifications at least as urgent as its lowest lev
 
 - a state (failed OSV update, scan engines offline..., see observability.notifications) once, when
   it appears; its row is deleted once it is settled, so that it is sent again if it comes back;
-- the critical vulnerabilities an OSV update revealed (``VulnerabilityAlert``) once per update:
-  to the destination of the project when it has one, the other projects together in one message
-  to the destination of the connection.
+- the critical or exploited vulnerabilities an OSV update revealed (``VulnerabilityAlert``) once per
+  update: to the destination of the project when it has one, the other projects together in one
+  message to the destination of the connection.
 
 The row (NotificationDelivery) is inserted before the request: its unique constraint is the claim
 of the controller that sends it, as for the exports. A message tells what happened and where to
@@ -138,53 +138,72 @@ def _state_events() -> list[_Event]:
     ]
 
 
-def _revealed() -> dict[datetime, dict[str, int]]:
-    """Number of critical vulnerabilities revealed lately, by OSV update then project."""
-    found: dict[datetime, dict[str, int]] = defaultdict(dict)
+# Date of an OSV update, and whether the vulnerabilities are known to be exploited
+_Reveal = tuple[datetime, bool]
+
+
+def _revealed() -> dict[_Reveal, dict[str, int]]:
+    """Number of critical, or exploited, vulnerabilities revealed lately in each project."""
+    found: dict[_Reveal, dict[str, int]] = defaultdict(dict)
     with session_scope() as session:
         rows = session.exec(
-            select(VulnerabilityAlert.created_at, VulnerabilityAlert.project, func.count())
+            select(
+                VulnerabilityAlert.created_at,
+                VulnerabilityAlert.exploited,
+                VulnerabilityAlert.project,
+                func.count(),
+            )
             .where(col(VulnerabilityAlert.created_at) > utcnow() - ALERT_WINDOW)
-            .group_by(col(VulnerabilityAlert.created_at), col(VulnerabilityAlert.project))
+            .group_by(
+                col(VulnerabilityAlert.created_at),
+                col(VulnerabilityAlert.exploited),
+                col(VulnerabilityAlert.project),
+            )
         ).all()
-    for created_at, project, count in rows:
-        found[as_utc(created_at)][project] = count
+    for created_at, exploited, project, count in rows:
+        found[as_utc(created_at), exploited][project] = count
     return found
 
 
-def _vulnerability_event(ref: str, project: str, counts: dict[str, int]) -> _Event:
+def _vulnerability_event(reveal: _Reveal, project: str, counts: dict[str, int]) -> _Event:
     """The message about the projects of ``counts``, for the destination of ``project``."""
     names = sorted(counts)
     shown = ", ".join(names[:MAX_NAMED_PROJECTS])
     if len(names) > MAX_NAMED_PROJECTS:
         shown += f" and {len(names) - MAX_NAMED_PROJECTS} more"
     total = sum(counts.values())
-    query = [("severity", "critical")]
+    created_at, exploited = reveal
+    query = [("exploited", "true") if exploited else ("severity", "critical")]
+    kind = (
+        NotificationKind.EXPLOITED_VULNERABILITIES
+        if exploited
+        else NotificationKind.NEW_VULNERABILITIES
+    )
+    what = "Actively exploited vulnerabilities" if exploited else "New critical vulnerabilities"
     if len(names) == 1:
         query.append(("project", names[0]))
     return _Event(
-        NotificationKind.NEW_VULNERABILITIES,
+        kind,
         NotificationLevel.DANGER,
         project,
-        ref,
+        created_at.isoformat(),
         total,
-        f"New critical vulnerabilities in {shown}: {total}",
+        f"{what} in {shown}: {total}",
         f"/vulnerabilities?{urlencode(query)}",
     )
 
 
 def _vulnerability_events(
-    revealed: dict[datetime, dict[str, int]], own: Collection[str]
+    revealed: dict[_Reveal, dict[str, int]], own: Collection[str]
 ) -> list[_Event]:
     """One event per project with its ``own`` destination, one for all the others."""
     events = []
-    for created_at, counts in revealed.items():
-        ref = created_at.isoformat()
+    for reveal, counts in revealed.items():
         shared = {name: count for name, count in counts.items() if name not in own}
         if shared:
-            events.append(_vulnerability_event(ref, "", shared))
+            events.append(_vulnerability_event(reveal, "", shared))
         events += [
-            _vulnerability_event(ref, name, {name: count})
+            _vulnerability_event(reveal, name, {name: count})
             for name, count in counts.items()
             if name in own
         ]

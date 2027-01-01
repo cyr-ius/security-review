@@ -629,6 +629,8 @@ The Controller server downloads them only if an administrator enables it:
 
 - Only from `SECREVIEW_OSV_URL`, over HTTPS with certificate verification.
 - Redirects limited to HTTPS, bounded size (`SECREVIEW_OSV_MAX_DOWNLOAD_MB`).
+- With `SECREVIEW_EXPLOIT_DATA_ENABLED=true` (off by default), the KEV and EPSS files too, from their own
+  addresses, under the same rules, 50 MiB at most each.
 - Optional proxy whose credentials are never logged.
 - The **Update** button of the web interface (`settings.manage`) is only accepted while the
   download is turned on.

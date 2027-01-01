@@ -1317,7 +1317,7 @@ export interface Notification {
 }
 
 /** What a notification is about; the web interface holds its text and its link. */
-export type NotificationKind = "new_vulnerabilities" | "security_update" | "new_version" | "advisories_failed" | "advisories_partial" | "advisories_stale" | "scan_engines_offline" | "exports_failed" | "notifications_failed" | "tokens_expiring" | "project_requests" | "rule_proposals" | "artifact_requests" | "status_proposals" | "acceptances_due";
+export type NotificationKind = "exploited_vulnerabilities" | "new_vulnerabilities" | "security_update" | "new_version" | "advisories_failed" | "advisories_partial" | "advisories_stale" | "scan_engines_offline" | "exports_failed" | "notifications_failed" | "tokens_expiring" | "project_requests" | "rule_proposals" | "artifact_requests" | "status_proposals" | "acceptances_due";
 
 /** How urgent a notification is, the most urgent first. */
 export type NotificationLevel = "danger" | "warning" | "info";
@@ -2975,6 +2975,8 @@ export interface Vulnerability {
   severity: Severity;
   severity_known: boolean;
   cvss_score: number | null;
+  exploited_since: string | null;
+  epss: number | null;
   published: string | null;
   modified: string | null;
   packages: Array<AdvisoryPackage>;

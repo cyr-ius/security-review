@@ -39,6 +39,10 @@ class Vulnerability(BaseModel):
     severity_known: bool
     # CVSS v3 base score, of an alias when the advisory has none; None when unknown
     cvss_score: float | None
+    # Date it was listed as known to be exploited (CISA KEV); None: not listed, or no data
+    exploited_since: str | None
+    # EPSS: probability, 0 to 1, that it is exploited in the next 30 days; None when unknown
+    epss: float | None
     # Unknown for an advisory imported by an older version
     published: str | None
     modified: str | None

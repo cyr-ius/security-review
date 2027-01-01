@@ -1,5 +1,6 @@
 """Tests for the critical vulnerabilities revealed by an update of the advisory database."""
 
+import gzip
 import json
 
 import pytest
@@ -8,7 +9,8 @@ from test_advisories import osv
 from test_exposure import scan
 
 from security_review import cli
-from security_review.deps import exposure_alerts
+from security_review.deps import exposure, exposure_alerts
+from security_review.observability import notifications
 from security_review.storage.database import session_scope
 from security_review.storage.models import VulnerabilityAlert
 
@@ -62,6 +64,44 @@ def test_only_what_an_update_reveals_is_announced_once(update):
     assert alerts() == [("late", "GHSA-4")]
 
 
+def test_a_known_vulnerability_is_announced_again_once_exploited(update, tmp_path):
+    scan("shop", "requests==2.19.0\n")
+    update(
+        critical("GHSA-1", aliases=["CVE-2026-1001"]),
+        osv("GHSA-2", severity="LOW", fixed="2.20.0", aliases=["CVE-2026-1002"]),
+        osv("GHSA-3", severity="HIGH", fixed="2.20.0", aliases=["CVE-2026-1003"]),
+    )
+    kev, epss = tmp_path / "kev.json", tmp_path / "epss.csv.gz"
+    listed = [{"cveID": f"CVE-2026-{n}", "dateAdded": "2026-12-30"} for n in (1001, 1002)]
+    kev.write_text(json.dumps({"vulnerabilities": listed}), encoding="utf-8")
+    scores = "#model_version:v1\ncve,epss,percentile\nCVE-2026-1003,0.91,0.9\nCVE-1999-1,0.5,0.5\n"
+    epss.write_bytes(gzip.compress(scores.encode()))
+    command = ["import-exploits", "--kev", str(kev), "--epss", str(epss)]
+    assert cli.advisories_command(command) == 0
+    assert cli.advisories_command(command) == 0
+
+    # Whatever the severity, and even if its critical severity was already known
+    assert sorted(alerts()) == [("shop", "GHSA-1"), ("shop", "GHSA-2")]
+    [notified] = notifications.list_notifications({"reports.read": None})
+    assert (notified["kind"], notified["count"]) == ("exploited_vulnerabilities", 2)
+
+    def ids(**query):
+        found = exposure.list_vulnerabilities(None, **query)["advisories"]
+        return [(item["advisory_id"], item["exploited_since"], item["epss"]) for item in found]
+
+    assert sorted(ids(exploited=True)) == [
+        ("GHSA-1", "2026-12-30", None),
+        ("GHSA-2", "2026-12-30", None),
+    ]
+    assert ids(sort_by="epss")[0] == ids(sort_by="epss", descending=False)[0]
+    assert ids(sort_by="epss")[0] == ("GHSA-3", None, 0.91)
+
+    # A file without data never erases what is stored
+    kev.write_text("{}", encoding="utf-8")
+    assert cli.advisories_command(["import-exploits", "--kev", str(kev)]) == 2
+    assert len(ids(exploited=True)) == 2
+
+
 def test_a_failed_comparison_never_fails_the_update(update, monkeypatch):
     scan("shop", "requests==2.19.0\n")
     update(osv("GHSA-1"))
@@ -69,6 +109,6 @@ def test_a_failed_comparison_never_fails_the_update(update, monkeypatch):
     def broken(_inventories):
         raise RuntimeError("broken")
 
-    monkeypatch.setattr(exposure_alerts.exposure, "critical_exposures", broken)
+    monkeypatch.setattr(exposure_alerts.exposure, "urgent_exposures", broken)
     update(critical("GHSA-4"))
     assert alerts() == []

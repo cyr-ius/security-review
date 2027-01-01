@@ -321,6 +321,29 @@ autre chose que HTTPS sont refusés.
 dossier temporaire puis supprimée. Le serveur Controller télécharge au plus quelques centaines de Mio
 par jour (l'export npm est le plus gros) : prévoyez cet espace dans son dossier temporaire (`/tmp`).
 
+### Données d'exploitation (KEV et EPSS)
+
+Avec `SECREVIEW_EXPLOIT_DATA_ENABLED=true`, chaque mise à jour OSV (planifiée, CLI ou web) télécharge
+aussi :
+
+- le catalogue **KEV** de la CISA (vulnérabilités dont l'exploitation est connue), depuis
+  `SECREVIEW_EXPLOIT_KEV_URL` ;
+- les scores **EPSS** de FIRST (probabilité d'exploitation), depuis `SECREVIEW_EXPLOIT_EPSS_URL`.
+
+Mêmes règles que le téléchargement OSV : HTTPS uniquement, proxy sortant, `SECREVIEW_OSV_CAFILE` ; 50 Mio
+au plus par fichier. Rien sur vos projets n'est envoyé. L'historique des mises à jour montre les deux
+sources ; celle qui échoue garde ses données précédentes. Seuls les scores des CVE de la base OSV sont
+conservés.
+
+Sans accès à Internet, téléchargez les fichiers ailleurs puis, après l'import des avis OSV :
+
+```bash
+security-review-controller advisories import-exploits \
+  --kev known_exploited_vulnerabilities.json --epss epss_scores-current.csv.gz
+```
+
+Un avis sans CVE n'a ni l'un ni l'autre. Ces données ne changent ni la sévérité d'un finding ni la gate.
+
 ### Proxy sortant et hôtes sans proxy
 
 Le téléchargement passe par le proxy sortant du serveur Controller :

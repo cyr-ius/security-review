@@ -26,6 +26,10 @@ export const vulnerabilities = defineMessages({
       '{count} project(s) not checked ({checked} checked): they may be affected',
     'vulnerabilities.uncheckedHelp':
       'Their dependencies are unknown: no dependency scan saved by the pipeline client, or too many components to keep. Run “security-review-ci scan-deps --save” on them.',
+    'vulnerabilities.exploitation': 'Exploitation',
+    'vulnerabilities.exploited': 'Exploited',
+    'vulnerabilities.exploitedSince': 'Known to be exploited: in the CISA KEV catalog since {date}',
+    'vulnerabilities.epss': 'EPSS: probability of exploitation in the next 30 days',
     'vulnerabilities.advisory': 'Advisory',
     'vulnerabilities.packages': 'Packages',
     'vulnerabilities.published': 'Published',
@@ -65,6 +69,11 @@ export const vulnerabilities = defineMessages({
       '{count} projet(s) non vérifié(s) ({checked} vérifié(s)) : ils peuvent être impactés',
     'vulnerabilities.uncheckedHelp':
       'Leurs dépendances sont inconnues : aucun scan de dépendances enregistré par le client de pipeline, ou trop de composants à conserver. Lancez-y « security-review-ci scan-deps --save ».',
+    'vulnerabilities.exploitation': 'Exploitation',
+    'vulnerabilities.exploited': 'Exploitée',
+    'vulnerabilities.exploitedSince':
+      'Exploitation connue : au catalogue KEV de la CISA depuis le {date}',
+    'vulnerabilities.epss': 'EPSS : probabilité d’exploitation dans les 30 prochains jours',
     'vulnerabilities.advisory': 'Avis',
     'vulnerabilities.packages': 'Paquets',
     'vulnerabilities.published': 'Publié le',
@@ -105,6 +114,11 @@ export const vulnerabilities = defineMessages({
       '{count} proyecto(s) sin comprobar ({checked} comprobado(s)): pueden estar afectados',
     'vulnerabilities.uncheckedHelp':
       'Sus dependencias son desconocidas: ningún análisis de dependencias guardado por el cliente de pipeline, o demasiados componentes para conservarlos. Ejecute en ellos «security-review-ci scan-deps --save».',
+    'vulnerabilities.exploitation': 'Explotación',
+    'vulnerabilities.exploited': 'Explotada',
+    'vulnerabilities.exploitedSince':
+      'Explotación conocida: en el catálogo KEV de la CISA desde el {date}',
+    'vulnerabilities.epss': 'EPSS: probabilidad de explotación en los próximos 30 días',
     'vulnerabilities.advisory': 'Aviso',
     'vulnerabilities.packages': 'Paquetes',
     'vulnerabilities.published': 'Publicado el',

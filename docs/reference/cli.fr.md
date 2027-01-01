@@ -402,6 +402,7 @@ Pages complètes : [Règles](../review/rules.md#commande-rules),
 | `advisories status` | Affiche l'état de la base |
 | `advisories update` | Télécharge et importe les avis OSV |
 | `advisories import PATH` | Importe des avis depuis un fichier, hors ligne |
+| `advisories import-exploits --kev FICHIER --epss FICHIER` | Importe les [données d'exploitation](../advanced/scans.md#donnees-dexploitation-kev-et-epss) depuis des fichiers, hors ligne |
 
 `advisories update --ecosystem E` se limite à un écosystème (répétable). La commande sort avec `2`
 si l'un d'eux échoue.

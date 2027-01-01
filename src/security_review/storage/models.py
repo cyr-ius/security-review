@@ -740,6 +740,15 @@ class AdvisoryAffected(SQLModel, table=True):
     fixed: str = Field(default="[]")  # JSON: versions that fix the issue
 
 
+class ExploitSignal(SQLModel, table=True):
+    """What is known of the exploitation of a CVE (see deps.exploits)."""
+
+    cve: str = Field(primary_key=True, max_length=30)
+    # Date it was added to the KEV catalog; None: not known to be exploited
+    kev_added: str | None = Field(default=None, max_length=10)
+    epss: float | None = Field(default=None)  # probability, 0 to 1
+
+
 # ── Bearer tokens ────────────────────────────────────────────────────────────
 
 
@@ -1249,14 +1258,16 @@ class AdvisoryUpdate(SQLModel, table=True):
 
 
 class VulnerabilityAlert(SQLModel, table=True):
-    """A critical vulnerability that an update of the advisory database revealed in a project
-    (see deps.exposure_alerts), deleted once it no longer affects the project."""
+    """A critical or exploited vulnerability that an update of the advisory database revealed in a
+    project (see deps.exposure_alerts), deleted once it no longer affects the project."""
 
     __table_args__ = (UniqueConstraint("project", "advisory_id"),)
 
     id: int | None = Field(default=None, primary_key=True)
     project: str = Field(max_length=200)
     advisory_id: str = Field(max_length=100)
+    # Known to be exploited (CISA KEV), whatever its severity
+    exploited: bool = Field(default=False)
     created_at: datetime = Field(default_factory=utcnow, index=True)
 
 

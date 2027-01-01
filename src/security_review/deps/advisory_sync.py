@@ -6,7 +6,8 @@ them with advisories.import_advisories, and an administrator may start an update
 interface; ``security-review-controller advisories update`` does the same on demand. The MCP
 server never makes an outgoing connection. The download goes through the proxy of the
 controller (see proxy, effective settings read at each update), only over HTTPS, and its size
-is bounded by ``SECREVIEW_OSV_MAX_DOWNLOAD_MB``.
+is bounded by ``SECREVIEW_OSV_MAX_DOWNLOAD_MB``. With ``SECREVIEW_EXPLOIT_DATA_ENABLED``, each
+update also downloads the exploitation data (see exploits).
 
 Every update is recorded in the ``advisoryupdate`` table (history shown in the web interface).
 One update at a time runs in a controller process.
@@ -32,12 +33,14 @@ from ..config import Settings, get_settings
 from ..proxy import check_proxy_url, proxy_handler
 from ..storage.database import STOP_WAIT_SECONDS, session_scope
 from ..storage.models import AdvisoryUpdate, utcnow
-from . import advisories, exposure_alerts
+from . import advisories, exploits, exposure_alerts
 
 logger = logging.getLogger("security_review.advisory_sync")
 
 DOWNLOAD_TIMEOUT = 60
 CHUNK_BYTES = 1024 * 1024
+# Largest KEV or EPSS file downloaded (2 and 3 MB today)
+MAX_EXPLOIT_BYTES = 50 * 1024 * 1024
 # Delay before trying again when an update failed or imported nothing
 RETRY_SECONDS = 3600
 # Longest wait of the updater between two reads of the settings: a download turned on, off or
@@ -98,11 +101,13 @@ def ecosystems_of(settings: Settings) -> list[str]:
 
 def validate_settings(settings: Settings) -> None:
     """Check the download settings; raise ValueError with the name of the wrong variable."""
-    url = urlsplit(settings.osv_url)
-    if url.scheme != "https" or not url.hostname:
-        raise ValueError("SECREVIEW_OSV_URL must be an https:// URL")
-    if url.username or url.password:
-        raise ValueError("SECREVIEW_OSV_URL must not contain credentials")
+    for name in ("osv_url", "exploit_kev_url", "exploit_epss_url"):
+        url = urlsplit(getattr(settings, name))
+        variable = f"SECREVIEW_{name.upper()}"
+        if url.scheme != "https" or not url.hostname:
+            raise ValueError(f"{variable} must be an https:// URL")
+        if url.username or url.password:
+            raise ValueError(f"{variable} must not contain credentials")
     if settings.proxy:
         check_proxy_url(settings.proxy, "HTTPS_PROXY / HTTP_PROXY")
     if settings.osv_cafile and not Path(settings.osv_cafile).is_file():
@@ -149,6 +154,24 @@ def download_export(
     return size
 
 
+def _update_exploits(
+    opener: urllib.request.OpenerDirector, settings: Settings, target: Path
+) -> dict[str, dict]:
+    """Download and import the exploitation data; same results as the ecosystems."""
+    results: dict[str, dict] = {}
+    sources = {exploits.KEV: settings.exploit_kev_url, exploits.EPSS: settings.exploit_epss_url}
+    for source, url in sources.items():
+        try:
+            size = download_export(opener, url, target, MAX_EXPLOIT_BYTES)
+            results[source] = {"downloaded_bytes": size, **exploits.import_file(source, target)}
+        except (OSError, ValueError) as exc:
+            logger.warning("%s update failed: %s", source, exc)
+            results[source] = {"error": f"{type(exc).__name__}: {exc}"}
+        finally:
+            target.unlink(missing_ok=True)
+    return results
+
+
 def update_advisories(
     settings: Settings | None = None, ecosystems: list[str] | None = None
 ) -> dict:
@@ -183,6 +206,9 @@ def update_advisories(
                 results[ecosystem] = {"error": f"{type(exc).__name__}: {exc}"}
             finally:
                 archive.unlink(missing_ok=True)
+        if settings.exploit_data_enabled:
+            # After the advisories: only the scores of their CVEs are kept
+            results |= _update_exploits(opener, settings, Path(directory) / "exploits")
     return {"source": settings.osv_url, "ecosystems": results}
 
 
@@ -241,8 +267,9 @@ def _execute(update_id: int, settings: Settings) -> dict:
     for stats in ecosystems.values():
         if "error" in stats:
             stats["error"] = _scrub(stats["error"], settings)
-    failed = sum("error" in stats for stats in ecosystems.values())
-    status = "success" if not failed else "failed" if failed == len(ecosystems) else "partial"
+    failed = {name for name, stats in ecosystems.items() if "error" in stats}
+    osv = ecosystems.keys() - {exploits.KEV, exploits.EPSS}
+    status = "success" if not failed else "failed" if osv <= failed else "partial"
     _finish(update_id, status, ecosystems)
     return result
 

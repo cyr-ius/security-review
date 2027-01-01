@@ -82,7 +82,7 @@ Le serveur MCP n'en exécute aucune.
 Le serveur Controller est le seul processus qui peut se connecter à l'extérieur, et chaque
 connexion est **désactivée par défaut** :
 
-- le téléchargement OSV ;
+- le téléchargement OSV, et les données d'exploitation (KEV, EPSS) téléchargées avec lui ;
 - le fournisseur [OIDC](../oidc.md) ;
 - la recherche d'une nouvelle version et de ses avis de sécurité
   (`SECREVIEW_UPDATE_CHECK_ENABLED`) ;

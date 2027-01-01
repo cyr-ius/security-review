@@ -307,6 +307,26 @@ anything other than HTTPS are refused.
 temporary folder then deleted. The Controller server downloads at most a few hundred MiB a day (the
 npm export is the largest): plan that space in its temporary folder (`/tmp`).
 
+### Exploitation data (KEV and EPSS)
+
+With `SECREVIEW_EXPLOIT_DATA_ENABLED=true`, each OSV update (scheduled, CLI or web) also downloads:
+
+- the **KEV** catalog of the CISA (vulnerabilities known to be exploited), from `SECREVIEW_EXPLOIT_KEV_URL`;
+- the **EPSS** scores of FIRST (probability of exploitation), from `SECREVIEW_EXPLOIT_EPSS_URL`.
+
+Same rules as the OSV download: HTTPS only, outgoing proxy, `SECREVIEW_OSV_CAFILE`; 50 MiB at most per
+file. Nothing about your projects is sent. The history of the updates shows both sources; one that
+fails keeps its previous data. Only the scores of the CVEs of the OSV database are kept.
+
+Without Internet access, download the files elsewhere, then, after the import of the OSV advisories:
+
+```bash
+security-review-controller advisories import-exploits \
+  --kev known_exploited_vulnerabilities.json --epss epss_scores-current.csv.gz
+```
+
+An advisory without a CVE has neither. This data changes neither the severity of a finding nor the gate.
+
 ### Outgoing proxy and hosts without proxy
 
 The download goes through the outgoing proxy of the Controller server:

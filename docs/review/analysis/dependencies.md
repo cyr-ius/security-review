@@ -89,7 +89,8 @@ The same page shows the state of the database, the history, and an **Update** bu
 while the download is on).
 
 Behind a proxy, a mirror or with other ecosystems:
-[OSV download in detail](../../advanced/scans.md#automatic-osv-download).
+[OSV download in detail](../../advanced/scans.md#automatic-osv-download). It can also tell
+[which vulnerabilities are exploited](../../usage/vulnerabilities.md#which-ones-to-fix-first).
 
 To update on demand, or from a `CronJob`:
 

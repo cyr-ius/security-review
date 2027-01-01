@@ -90,7 +90,8 @@ La même page montre l'état de la base, l'historique et un bouton **Mettre à j
 le téléchargement est activé).
 
 Derrière un proxy, avec un miroir ou d'autres écosystèmes :
-[le téléchargement OSV en détail](../../advanced/scans.md#telechargement-automatique-osv).
+[le téléchargement OSV en détail](../../advanced/scans.md#telechargement-automatique-osv). Il peut aussi
+dire [quelles vulnérabilités sont exploitées](../../usage/vulnerabilities.md#lesquelles-corriger-dabord).
 
 Pour mettre à jour à la demande, ou depuis un `CronJob` :
 

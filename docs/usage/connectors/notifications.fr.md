@@ -27,7 +27,7 @@ jamais réaffichée (`***`).
 
 | Niveau | Exemples |
 |---|---|
-| **Urgent** | Nouvelles vulnérabilités critiques, mise à jour de sécurité de Security Review, mise à jour OSV échouée |
+| **Urgent** | Nouvelles vulnérabilités critiques ou exploitées, mise à jour de sécurité de Security Review, mise à jour OSV échouée |
 | **Avertissements et au-dessus** | Jetons bientôt expirés, findings qu'un connecteur n'a pas pu envoyer |
 | **Tout** | Nouvelle version, propositions des agents en attente de décision |
 

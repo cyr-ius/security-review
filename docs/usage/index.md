@@ -120,6 +120,7 @@ You only see what your permissions let you settle:
 | Notification | Permission |
 |---|---|
 | Critical vulnerabilities that an update of the OSV database reveals in your projects | `reports.read` |
+| Vulnerabilities known to be exploited ([to be turned on](vulnerabilities.md#which-ones-to-fix-first)) that an update reveals in your projects | `reports.read` |
 | New version of Security Review (needs [`SECREVIEW_UPDATE_CHECK_ENABLED=true`](../reference/configuration.md)) | `settings.manage` |
 | OSV database update failed or incomplete, or database older than 30 days | `settings.manage` |
 | No scan engine online, although they are in use | `settings.manage` |

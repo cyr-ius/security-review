@@ -211,10 +211,11 @@ curl -H "Authorization: Bearer $TOKEN" \
 | `search` | Paquet, `paquet@version` ou identifiant d'avis ; absent : ce qui touche les projets |
 | `project` | Uniquement ce qui touche ce projet, peut être répété |
 | `severity` | `critical`, `high`, `medium` ou `low`, peut être répété |
-| `sort_by`, `sort_direction` | `published` (par défaut) ou `severity` ; `desc` (par défaut) ou `asc` |
+| `exploited` | `true` : uniquement les vulnérabilités dont l'exploitation est connue |
+| `sort_by`, `sort_direction` | `published` (par défaut), `severity` ou `epss` ; `desc` (par défaut) ou `asc` |
 | `limit`, `offset` | Page (50 par défaut, au plus `SECREVIEW_MAX_LIST_LIMIT`) |
 
-Chaque avis a son `cvss_score` (CVSS v3, `null` si inconnu) et ses `impacts` (projet, paquet,
+Chaque avis a son `cvss_score` (CVSS v3, `null` si inconnu), son `exploited_since` (CISA KEV), son `epss` (0 à 1) et ses `impacts` (projet, paquet,
 version, fichier, `recommended_upgrade`, `report_id`). `projects_unchecked` nomme les projets non
 vérifiés, à traiter comme « inconnus ».
 
@@ -235,7 +236,7 @@ curl -H "Authorization: Bearer $TOKEN" https://secreview.example.com/api/v1/noti
 concernée (mise à jour échouée, dernier import, première expiration) et `version` la version
 disponible.
 
-`new_vulnerabilities` a une ligne par `project`, ou une seule avec `project` à `null` au-delà de 5
+`exploited_vulnerabilities` et `new_vulnerabilities` ont une ligne par `project`, ou une seule avec `project` à `null` au-delà de 5
 projets. Une session web les marque comme lues avec le `at` de la plus récente (`403` pour un
 jeton, qui reçoit toujours celles encore d'actualité) :
 

@@ -15,11 +15,21 @@ interface NotificationMeta {
   icon: string;
   path: string;
   query?: Params;
+  /** Text of a line about a single project. */
+  projectLabel?: MessageKey;
 }
 
 const META: Record<NotificationKind, NotificationMeta> = {
+  exploited_vulnerabilities: {
+    label: 'notifications.exploited',
+    projectLabel: 'notifications.exploitedIn',
+    icon: 'bi-fire',
+    path: '/vulnerabilities',
+    query: { exploited: 'true' },
+  },
   new_vulnerabilities: {
     label: 'notifications.newVulnerabilities',
+    projectLabel: 'notifications.newVulnerabilitiesIn',
     icon: 'bi-bug',
     path: '/vulnerabilities',
     query: { severity: 'critical' },
@@ -90,6 +100,9 @@ const META: Record<NotificationKind, NotificationMeta> = {
   },
 };
 
+/** Kinds marked as read by the user; the others are states, settled on their page. */
+const READABLE: readonly NotificationKind[] = ['exploited_vulnerabilities', 'new_vulnerabilities'];
+
 /**
  * Bell of the top bar: what deserves the attention of the user, each line leading to the page
  * that settles it.
@@ -136,7 +149,7 @@ export class NotificationBellComponent {
           ? {
               ...item,
               ...meta,
-              label: 'notifications.newVulnerabilitiesIn' as const,
+              label: meta.projectLabel ?? meta.label,
               query: { ...meta.query, project: item.project },
             }
           : { ...item, ...meta };
@@ -145,7 +158,7 @@ export class NotificationBellComponent {
   /** Date of the latest new vulnerability shown (null: none), the only ones marked as read. */
   readonly readUntil = computed(() =>
     this.items()
-      .filter((item) => item.kind === 'new_vulnerabilities')
+      .filter((item) => READABLE.includes(item.kind))
       .reduce<string | null>(
         (latest, { at }) => (at && (!latest || at > latest) ? at : latest),
         null,

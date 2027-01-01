@@ -49,6 +49,7 @@ Grants = Mapping[str, Collection[str] | None]
 class NotificationKind(StrEnum):
     """What a notification is about; the web interface holds its text and its link."""
 
+    EXPLOITED_VULNERABILITIES = "exploited_vulnerabilities"
     NEW_VULNERABILITIES = "new_vulnerabilities"
     SECURITY_UPDATE = "security_update"
     NEW_VERSION = "new_version"
@@ -99,11 +100,14 @@ def _notification(
 def _new_vulnerabilities(
     projects: Collection[str] | None, user_id: int | None
 ) -> list[dict[str, Any]]:
-    """The critical vulnerabilities an OSV update revealed in ``projects``, that the web user
-    ``user_id`` has not read (None, a token: all those that still apply)."""
+    """The critical and exploited vulnerabilities an OSV update revealed in ``projects``, that the
+    web user ``user_id`` has not read (None, a token: all those that still apply)."""
     query = select(
-        VulnerabilityAlert.project, func.count(), func.max(VulnerabilityAlert.created_at)
-    ).group_by(VulnerabilityAlert.project)
+        VulnerabilityAlert.exploited,
+        VulnerabilityAlert.project,
+        func.count(),
+        func.max(VulnerabilityAlert.created_at),
+    ).group_by(col(VulnerabilityAlert.exploited), col(VulnerabilityAlert.project))
     if projects is not None:
         query = query.where(col(VulnerabilityAlert.project).in_(list(projects)))
     with session_scope() as session:
@@ -112,19 +116,25 @@ def _new_vulnerabilities(
             read_at = user.notifications_read_at or user.created_at
             query = query.where(col(VulnerabilityAlert.created_at) > read_at)
         rows = session.exec(query.order_by(VulnerabilityAlert.project)).all()
-    lines = [(project, count, as_utc(latest)) for project, count, latest in rows]
-    if len(lines) > MAX_PROJECT_LINES:
-        lines = [(None, sum(line[1] for line in lines), max(line[2] for line in lines))]
-    return [
-        _notification(
-            NotificationKind.NEW_VULNERABILITIES,
-            NotificationLevel.DANGER,
-            count,
-            at=latest.isoformat(),
-            project=project,
-        )
-        for project, count, latest in lines
-    ]
+    found = []
+    for kind, exploited in (
+        (NotificationKind.EXPLOITED_VULNERABILITIES, True),
+        (NotificationKind.NEW_VULNERABILITIES, False),
+    ):
+        lines: list[tuple[str | None, int, datetime]] = [
+            (project, count, as_utc(latest))
+            for flag, project, count, latest in rows
+            if flag == exploited
+        ]
+        if len(lines) > MAX_PROJECT_LINES:
+            lines = [(None, sum(line[1] for line in lines), max(line[2] for line in lines))]
+        found += [
+            _notification(
+                kind, NotificationLevel.DANGER, count, at=latest.isoformat(), project=project
+            )
+            for project, count, latest in lines
+        ]
+    return found
 
 
 def mark_read(user_id: int, until: datetime) -> None:

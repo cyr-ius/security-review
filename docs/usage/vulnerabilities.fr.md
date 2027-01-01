@@ -40,6 +40,24 @@ elle révèle une vulnérabilité **critique** : un nouvel avis, ou un avis deve
 - Une mise à jour interrompue par un redémarrage du serveur Controller n'annonce rien : cette page
   montre toujours l'état complet.
 
+## Lesquelles corriger d'abord
+
+Deux sources publiques disent à quel point une vulnérabilité risque d'être utilisée contre vous. Elles
+sont **désactivées par défaut** : l'opérateur définit `SECREVIEW_EXPLOIT_DATA_ENABLED=true` sur le serveur
+Controller.
+
+| Affiché | Sens |
+|---|---|
+| **Exploitée** | Des attaquants l'utilisent déjà : elle est au catalogue KEV de la CISA |
+| **EPSS 94 %** | Probabilité qu'elle soit exploitée dans les 30 prochains jours |
+
+Corrigez d'abord les **Exploitée**, quelle que soit leur sévérité, puis triez par **Exploitation**. Un
+filtre ne garde que les exploitées. La cloche les annonce aussi, même pour une vulnérabilité déjà connue.
+
+Pas de badge ne veut pas dire pas de risque : beaucoup de vulnérabilités exploitées ne sont pas au
+catalogue. Détails et import hors ligne :
+[données d'exploitation](../advanced/scans.md#donnees-dexploitation-kev-et-epss).
+
 ## Rechercher un paquet ou une CVE
 
 Saisissez dans le champ de la barre du haut : sur la page elle-même, ou depuis toute autre page
