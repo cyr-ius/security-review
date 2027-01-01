@@ -94,6 +94,7 @@ les projets dont le nom contient le texte. Elle affiche les 5 premiers findings 
   aussi l'auteur ; pour les autres, `author:` est du simple texte.
 - Règles, checklists et normes sont cherchées sans filtre, selon vos droits. Les règles et
   checklists exigent `rules.read`, les findings `reports.read`.
+- Majuscules et minuscules sont équivalentes.
 - Plusieurs mots élargissent la recherche : un seul suffit. Les filtres la restreignent : tous
   s'appliquent.
 - Les guillemets doubles désignent toujours du texte : `"F5"` n'ouvre pas le finding 5. Ils
@@ -138,7 +139,7 @@ lu** (pour vous seulement) ou qu'elles n'affectent plus le projet
 ([détails](vulnerabilities.md#etre-prevenu-dune-nouvelle-vulnerabilite-critique)).
 
 Un administrateur peut aussi envoyer ces notifications vers
-[Slack, Mattermost, Teams ou un webhook](connectors/notifications.md).
+[Slack, Mattermost, Teams, une adresse e-mail ou un webhook](connectors/notifications.md).
 
 ### Votre compte et l'affichage
 

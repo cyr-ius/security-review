@@ -92,7 +92,9 @@ Good to know:
   others.
 - Rules, checklists and standards are searched without filter, according to your permissions.
   Rules and checklists need `rules.read`; findings need `reports.read`.
-- Several words widen the search: one of them is enough. Filters narrow it: all of them apply.
+- Upper and lower case are the same.
+- Several words widen the search: one of them is enough.
+  Filters narrow it: all of them apply.
 - Double quotes always mean text: `"F5"` does not open finding 5. They also work in the search of
   a list.
 - Reports are numbered `R12` and findings `F34`, as on the pages. Such a word can also be text
@@ -131,7 +133,7 @@ The new critical vulnerabilities stay until you click **Mark as read** (for you 
 no longer affect the project ([details](vulnerabilities.md#being-told-of-a-new-critical-vulnerability)).
 
 An administrator can also send these notifications to
-[Slack, Mattermost, Teams or a webhook](connectors/notifications.md).
+[Slack, Mattermost, Teams, an e-mail address or a webhook](connectors/notifications.md).
 
 ### Your account and the display
 

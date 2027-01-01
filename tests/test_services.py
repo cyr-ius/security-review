@@ -394,6 +394,10 @@ def test_list_project_findings_across_reports(monkeypatch, triage):
     assert services.list_project_findings("shop", search='"rce status:accepted"')["total"] == 0
     many = " ".join(f"{chr(0x4E00 + n)}" for n in range(100))  # bounded: no error of the database
     assert services.list_project_findings("shop", search=many)["total"] == 0
+    # Case-insensitive, accented letters included (SQLite only lowers the ASCII ones)
+    services.save_report("accents", "report", [make_finding(title="Élévation de PRIVILÈGES")])
+    for typed in ("élévation", "privilèges", '"ÉLÉVATION DE"', "Sev:High"):
+        assert services.list_project_findings("accents", search=typed)["total"] == 1, typed
     # The former "#" syntax of the saved links; "#include" stays text
     for link in (f"#F{low.id}", f"#finding:{low.id}"):
         assert services.list_project_findings("shop", search=link)["total"] == 1
