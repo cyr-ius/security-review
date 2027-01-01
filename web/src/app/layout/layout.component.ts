@@ -231,7 +231,7 @@ export class LayoutComponent {
     stream: () => this.api.pendingProjects(),
   });
 
-  /** Applications of Artifactory requested by the members (only settings.manage decides). */
+  /** Delivered applications requested by the members (only settings.manage decides). */
   private readonly pendingArtifacts = rxResource({
     params: () =>
       this.auth.can('settings.manage')

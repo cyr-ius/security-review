@@ -15,7 +15,8 @@ vulnerability affects.
 
 It is a script to run yourself: use it without Xray, or for many applications at once. With
 Artifactory and Xray, the [Artifactory connector](../usage/connectors/artifactory.md) imports the
-versions in production of a project from the web interface.
+versions in production of a project from the web interface; so does the
+[Harbor connector](../usage/connectors/harbor.md) with the SBOMs of Harbor.
 
 ## What an image tells
 

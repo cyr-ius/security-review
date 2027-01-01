@@ -88,7 +88,7 @@ The Controller server is the only process that may connect outside, and every co
 - the search for a newer release and its security advisories
   (`SECREVIEW_UPDATE_CHECK_ENABLED`);
 - the syslog server;
-- the connectors (the Artifactory import included).
+- the connectors (the Artifactory and Harbor imports included).
 
 They use HTTPS (syslog: UDP, TCP or TLS), through the outgoing proxy (`HTTPS_PROXY`,
 `NO_PROXY`, or the **General** page). See

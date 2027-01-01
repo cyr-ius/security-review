@@ -6,6 +6,9 @@ import { ArtifactLink } from '../../../core/models/api.models';
 import { ApiService } from '../../../core/services/api.service';
 import { errorDetail } from '../../../shared/utils/error-detail';
 
+/** A label of Harbor is stored as ``label=<name>``, a property of Artifactory as ``key=value``. */
+const LABEL = 'label=';
+
 type RuleKind = 'manual' | 'latest' | 'property';
 
 /** How the version in production of an application is recognized; saved as soon as it changes. */
@@ -25,9 +28,14 @@ export class ArtifactRuleComponent {
     const rule = this.link().production_rule;
     return rule === null ? 'manual' : rule === 'latest' ? 'latest' : 'property';
   });
+  /** Images of Harbor have labels instead of properties. */
+  readonly labelled = computed(() => this.link().source === 'harbor');
   readonly property = computed(() => {
     const rule = this.link().production_rule;
-    return rule === null || rule === 'latest' ? '' : rule;
+    if (rule === null || rule === 'latest') {
+      return '';
+    }
+    return this.labelled() ? rule.slice(LABEL.length) : rule;
   });
   readonly busy = signal(false);
   readonly error = signal<Message | null>(null);
@@ -44,7 +52,7 @@ export class ArtifactRuleComponent {
   async typed(event: Event): Promise<void> {
     const property = (event.target as HTMLInputElement).value.trim();
     if (property) {
-      await this.save(property);
+      await this.save(this.labelled() ? LABEL + property : property);
     }
   }
 

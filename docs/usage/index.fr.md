@@ -130,7 +130,7 @@ Vous ne voyez que ce que vos permissions vous laissent régler :
 | Mise à jour de la base OSV échouée ou incomplète, ou base de plus de 30 jours | `settings.manage` |
 | Aucun moteur de scan en ligne, alors qu'ils sont utilisés | `settings.manage` |
 | Findings qu'un connecteur n'a pas pu envoyer ces 7 derniers jours, notifications non envoyées | `settings.manage` |
-| Applications Artifactory demandées | `settings.manage` |
+| Applications livrées demandées | `settings.manage` |
 | Jetons qui expirent dans les 14 jours | `tokens.manage` |
 | Projets demandés par les agents | `projects.create` |
 | Règles de scan proposées par les agents | `rules.manage` |
@@ -275,7 +275,7 @@ toujours les modifications.
 | **Utilisateurs** | Un onglet chacun : **Comptes**, avec leurs rôles et leurs projets ([comptes utilisateurs](user-accounts.md)), **Rôles** ([rôles et permissions](access-control.md)) et **Connexion OIDC**, la connexion d'entreprise ([connexion OIDC](sso.md)) (`users.manage`) |
 | **Jetons** | Les jetons des agents et des pipelines ([jetons](tokens.md)) |
 | **Clients MCP** | Les clients MCP qui se connectent par le navigateur ([connexion OAuth](../advanced/mcp-oauth.md#administration)) : activation de la connexion, applications enregistrées avec leurs utilisateurs, révocation (`tokens.manage`) |
-| **Connecteurs** | Envoi des findings vers Jira, ServiceNow..., import depuis Artifactory ([connecteurs](connectors/index.md)) |
+| **Connecteurs** | Envoi des findings vers Jira, ServiceNow..., import depuis Artifactory ou Harbor ([connecteurs](connectors/index.md)) |
 | **Journal d'audit** | Qui a fait quoi : décisions de triage, jetons, demandes de projet ([journal d'audit](audit-metrics.md)) ; ouvert par le bouton **Journal d'audit** d'**Activité**, dans le menu seulement pour les comptes qui ont `audit.read` sans `settings.manage` |
 
 ### Activité

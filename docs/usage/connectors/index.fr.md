@@ -16,7 +16,7 @@ interne... Ce que le connecteur crée dans cet outil est l'**enregistrement** du
 Les connecteurs [**Slack / Mattermost**, **Microsoft Teams**, **E-mail** et **Webhook**](notifications.md) envoient des notifications au
 lieu de findings.
 
-Le connecteur [**Artifactory**](artifactory.md) va dans l'autre sens : il importe les dépendances des
+Les connecteurs [**Artifactory**](artifactory.md) et [**Harbor**](harbor.md) vont dans l'autre sens : ils importent les dépendances des
 applications déjà livrées. La suite de cette page concerne l'envoi des findings.
 
 Les variables, les garanties et l'API REST sont dans

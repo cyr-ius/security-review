@@ -708,7 +708,8 @@ number, project names and a link, never a vulnerability identifier nor code. A w
 secret: only its host is shown. That of a project may be on any host, set by an administrator only. E-mails only leave over
 TLS (STARTTLS or `smtps://`), directly to the configured SMTP server, without the outgoing proxy.
 
-The [Artifactory](connectors.md#artifactory) connector, off by default too, only reads: the SBOMs
+The [Artifactory](connectors.md#artifactory) and [Harbor](connectors.md#harbor) connectors, off by
+default too, only read: the SBOMs
 of the versions delivered, in the listed repositories, answers bounded to 20 MiB, 60 second
 timeout. Only an administrator searches them; a member of a project only sees the applications
 linked to it.

@@ -118,15 +118,17 @@
         <i class="bi bi-link-45deg" aria-hidden="true"></i>
         {{ 'artifacts.bulkLink' | t: { count: checked().length } }}
       </button>
-      <button
-        type="button"
-        class="btn btn-sm btn-outline-secondary"
-        [disabled]="busy() || checked().length === 0"
-        (click)="readNames()"
-      >
-        <i class="bi bi-git" aria-hidden="true"></i>
-        {{ 'artifacts.bulkNames' | t }}
-      </button>
+      @if (source() === 'artifactory') {
+        <button
+          type="button"
+          class="btn btn-sm btn-outline-secondary"
+          [disabled]="busy() || checked().length === 0"
+          (click)="readNames()"
+        >
+          <i class="bi bi-git" aria-hidden="true"></i>
+          {{ 'artifacts.bulkNames' | t }}
+        </button>
+      }
       @if (progress(); as step) {
         <span class="small text-body-secondary" role="status">
           {{ step.done }} / {{ step.total }}

@@ -957,27 +957,28 @@ export class ApiService {
     return this.http.post<FindingExport>(`${API_URL}/findings/${id}/exports/${kind}`, {});
   }
 
-  /** Applications of the allowed repositories of Artifactory whose path contains ``search``. */
-  searchArtifacts(search: string): Observable<ArtifactApplication[]> {
+  /** Applications of an import source whose path contains ``search``. */
+  searchArtifacts(source: string, search: string): Observable<ArtifactApplication[]> {
     return this.http.get<ArtifactApplication[]>(`${API_URL}/artifacts/applications`, {
-      params: { search },
+      params: { search, source },
     });
   }
 
-  /** Applications of Artifactory linked to every project (settings.manage). */
+  /** Applications linked to every project (settings.manage). */
   artifactLinks(): Observable<ArtifactLink[]> {
     return this.http.get<ArtifactLink[]>(`${API_URL}/artifacts/links`);
   }
 
-  linkArtifact(project: string, application: string): Observable<ArtifactLink> {
-    return this.http.post<ArtifactLink>(this.artifactsUrl(project), { application });
+  linkArtifact(source: string, project: string, application: string): Observable<ArtifactLink> {
+    return this.http.post<ArtifactLink>(this.artifactsUrl(project), { application, source });
   }
 
   unlinkArtifact(project: string, id: number): Observable<void> {
     return this.http.delete<void>(`${this.artifactsUrl(project)}/${id}`);
   }
 
-  /** Set how the version in production is recognized: ``latest``, ``key=value`` or null. */
+  /** Set how the version in production is recognized: ``latest``, ``key=value`` (Harbor:
+   * ``label=name``) or null. */
   setArtifactRule(project: string, id: number, rule: string | null): Observable<ArtifactLink> {
     return this.http.put<ArtifactLink>(`${this.artifactsUrl(project)}/${id}`, {
       production_rule: rule,
@@ -985,8 +986,10 @@ export class ApiService {
   }
 
   /** Applications linked to no project (settings.manage). */
-  unlinkedArtifacts(): Observable<UnlinkedApplications> {
-    return this.http.get<UnlinkedApplications>(`${API_URL}/artifacts/unlinked`);
+  unlinkedArtifacts(source: string): Observable<UnlinkedApplications> {
+    return this.http.get<UnlinkedApplications>(`${API_URL}/artifacts/unlinked`, {
+      params: { source },
+    });
   }
 
   /** Names of the Git repositories that built these versions (20 at most). */
@@ -1009,9 +1012,14 @@ export class ApiService {
     return this.http.delete<void>(`${API_URL}/artifacts/requests/${id}`);
   }
 
-  requestArtifact(project: string, application: string): Observable<ArtifactRequest> {
+  requestArtifact(
+    source: string,
+    project: string,
+    application: string,
+  ): Observable<ArtifactRequest> {
     return this.http.post<ArtifactRequest>(`${this.artifactsUrl(project)}/requests`, {
       application,
+      source,
     });
   }
 

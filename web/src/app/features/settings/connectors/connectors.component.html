@@ -253,10 +253,11 @@
           <div role="tabpanel" id="panel-projects" aria-labelledby="tab-projects">
             @if (connector.purpose === 'import') {
               <app-artifact-links
-                [links]="links.value() ?? []"
+                [source]="connector"
+                [links]="linksOf(connector)"
                 [projectNames]="projectNames()"
                 [enabled]="connector.enabled && !locked()"
-                [requests]="requests.value() ?? []"
+                [requests]="requestsOf(connector)"
                 (changed)="artifactsChanged()"
               />
             } @else {

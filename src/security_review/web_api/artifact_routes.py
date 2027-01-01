@@ -1,5 +1,6 @@
-"""Routes of the import from Artifactory (see connectors.imports): an administrator links the
-applications to the projects, the members who may save reports import the version in production."""
+"""Routes of the import from Artifactory and Harbor (see connectors.imports): an administrator
+links the applications to the projects, the members who may save reports import the version in
+production."""
 
 import logging
 from collections.abc import Callable
@@ -32,6 +33,8 @@ from .schemas import (
     ArtifactNamesRequest,
     ArtifactRepositoryName,
     ArtifactRequestPublic,
+    ArtifactSource,
+    ArtifactSourceKind,
     ArtifactStatus,
     ArtifactVersion,
     Identity,
@@ -45,7 +48,9 @@ router = APIRouter(tags=["artifacts"])
 
 ProjectPath = Annotated[ProjectName, Path()]
 ReportWriter = Annotated[Identity, Depends(require(Permission.REPORTS_WRITE))]
-# The configuration or another import is at fault, not Artifactory
+# The source of the applications
+SourceQuery = Annotated[ArtifactSourceKind, Query()]
+# The configuration or another import is at fault, not the source
 _CONFLICT_CODES = frozenset({"disabled", "not_configured", "in_progress"})
 # This application or version cannot be imported
 _CONTENT_CODES = frozenset({"not_listed", "not_indexed", "no_dependency"})
@@ -83,9 +88,10 @@ def _reachable(identity: Identity, permission: Permission, project: str) -> None
 async def search_applications(
     identity: SettingsManager,
     search: Annotated[str, Query(pattern=f"^{artifactory.SEARCH.pattern}$", max_length=100)],
+    source: SourceQuery = "artifactory",
 ) -> list[ArtifactApplication]:
     """Applications of the allowed repositories whose path contains ``search`` (50 at most)."""
-    found = await _call(imports.search, await _settings(), search)
+    found = await _call(imports.search, await _settings(), search, source)
     return [ArtifactApplication.model_validate(item) for item in found]
 
 
@@ -97,17 +103,21 @@ async def artifact_links(identity: SettingsManager) -> list[ArtifactLinkPublic]:
 
 
 @router.get("/artifacts/unlinked")
-async def unlinked_applications(identity: SettingsManager) -> UnlinkedApplications:
+async def unlinked_applications(
+    identity: SettingsManager, source: SourceQuery = "artifactory"
+) -> UnlinkedApplications:
     """Applications of the allowed repositories linked to no project (500 at most), each with a
     suggested project name, to link them all at once."""
-    return UnlinkedApplications.model_validate(await _call(imports.unlinked, await _settings()))
+    found = await _call(imports.unlinked, await _settings(), source)
+    return UnlinkedApplications.model_validate(found)
 
 
 @router.post("/artifacts/repository-names")
 async def repository_names(
     body: ArtifactNamesRequest, identity: SettingsManager
 ) -> list[ArtifactRepositoryName]:
-    """Name of the Git repository that built each version, read from its build-info."""
+    """Name of the Git repository that built each version, read from its build-info
+    (Artifactory only)."""
     found = await _call(imports.suggest_names, await _settings(), body.versions)
     return [ArtifactRepositoryName.model_validate(item) for item in found]
 
@@ -139,9 +149,14 @@ async def reject_request(request_id: int, identity: SettingsManager) -> Response
 async def link_application(
     project: ProjectPath, body: ArtifactLinkCreate, identity: SettingsManager
 ) -> ArtifactLinkPublic:
-    """Link an application of Artifactory to a project: its members may then import it."""
+    """Link an application of a source to a project: its members may then import it."""
     link = await _call(
-        imports.add_link, await _settings(), project, body.application, actor_of(identity)
+        imports.add_link,
+        await _settings(),
+        project,
+        body.application,
+        actor_of(identity),
+        body.source,
     )
     logger.info("Application linked to %s by %s", project, identity.client)
     return ArtifactLinkPublic.model_validate(link)
@@ -166,7 +181,12 @@ async def request_link(
     """Ask an administrator to link an application to a project."""
     _reachable(identity, Permission.REPORTS_WRITE, project)
     row = await _call(
-        imports.request_link, await _settings(), project, body.application, actor_of(identity)
+        imports.request_link,
+        await _settings(),
+        project,
+        body.application,
+        actor_of(identity),
+        body.source,
     )
     logger.info("Application requested for %s by %s", project, identity.client)
     return ArtifactRequestPublic.model_validate(row)
@@ -191,7 +211,8 @@ async def project_artifacts(project: ProjectPath, identity: CurrentIdentity) -> 
     pending = await run_in_threadpool(imports.list_requests, project)
     available = await run_in_threadpool(imports.available, await _settings())
     return ProjectArtifacts(
-        importable=available and has_permission(identity, Permission.REPORTS_WRITE, project),
+        importable=bool(available) and has_permission(identity, Permission.REPORTS_WRITE, project),
+        sources=[ArtifactSource.model_validate(item) for item in available],
         applications=[ArtifactLinkPublic.model_validate(link) for link in links],
         requests=[ArtifactRequestPublic.model_validate(row) for row in pending],
     )
@@ -200,7 +221,7 @@ async def project_artifacts(project: ProjectPath, identity: CurrentIdentity) -> 
 @router.get("/projects/{project}/artifacts/status")
 async def artifact_status(project: ProjectPath, identity: CurrentIdentity) -> list[ArtifactStatus]:
     """Whether another version than the one imported is in production, or was delivered since
-    (read from Artifactory at most every 5 minutes)."""
+    (read from the source at most every 5 minutes)."""
     _reachable(identity, Permission.REPORTS_READ, project)
     found = await _call(imports.status, await _settings(), project)
     return [ArtifactStatus.model_validate(item) for item in found]
@@ -223,7 +244,7 @@ async def import_artifacts(
     """Save the dependency scan of the version in production of every application of a project.
 
     409 when the import is switched off or another one runs, 422 when a version has no SBOM or no
-    application dependency (nothing is saved then), 502 when Artifactory cannot be read.
+    application dependency (nothing is saved then), 502 when the source cannot be read.
     """
     _reachable(identity, Permission.REPORTS_WRITE, project)
     author = identity.client if identity.auth_source is not None else None

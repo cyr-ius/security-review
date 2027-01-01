@@ -475,9 +475,10 @@ class NotificationDelivery(SQLModel, table=True):
 
 
 class ArtifactLink(SQLModel, table=True):
-    """An application of Artifactory delivered by a project, linked by an administrator.
+    """An application delivered by a project, linked by an administrator.
 
-    ``application`` is the folder of its versions (``docker-prod/acme/orders``), ``imported_path``
+    ``source`` is the registry it is read from (``artifactory``, ``harbor``), ``application`` the
+    folder of its versions (``docker-prod/acme/orders``), ``imported_path``
     the file of the last version imported (see connectors.imports).
     """
 
@@ -485,6 +486,7 @@ class ArtifactLink(SQLModel, table=True):
 
     id: int | None = Field(default=None, primary_key=True)
     project: str = Field(index=True, max_length=200)
+    source: str = Field(default="artifactory", max_length=20)
     application: str = Field(max_length=500)
     created_at: datetime = Field(default_factory=utcnow)
     created_by: str | None = Field(default=None, max_length=200)
@@ -496,13 +498,14 @@ class ArtifactLink(SQLModel, table=True):
 
 
 class ArtifactRequest(SQLModel, table=True):
-    """A member asks an administrator to link an application of Artifactory to its project; the
+    """A member asks an administrator to link an application of a source to its project; the
     row is deleted by the decision, which the audit log keeps (see connectors.imports)."""
 
     __table_args__ = (UniqueConstraint("project", "application"),)
 
     id: int | None = Field(default=None, primary_key=True)
     project: str = Field(index=True, max_length=200)
+    source: str = Field(default="artifactory", max_length=20)
     application: str = Field(max_length=500)
     created_at: datetime = Field(default_factory=utcnow)
     created_by: str | None = Field(default=None, max_length=200)

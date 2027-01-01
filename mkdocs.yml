@@ -220,6 +220,7 @@ nav:
           - Azure DevOps: usage/connectors/azure-devops.md
           - Notifications: usage/connectors/notifications.md
           - Artifactory: usage/connectors/artifactory.md
+          - Harbor: usage/connectors/harbor.md
           - Third-party connectors: usage/connectors/third-party.md
   - Advanced:
       - Architecture:

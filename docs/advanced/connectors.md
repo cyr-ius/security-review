@@ -124,7 +124,7 @@ curl -X POST -H "Authorization: Bearer $TOKEN" \
 The exports of a finding are also in its `exports` list, in the reports and lists of findings
 (REST API and MCP tools).
 
-Import from [Artifactory](../usage/connectors/artifactory.md):
+Import from [Artifactory](../usage/connectors/artifactory.md) and [Harbor](../usage/connectors/harbor.md):
 
 | Route | Permission | Role |
 |---|---|---|
@@ -150,7 +150,7 @@ The import takes `{"versions": ["docker-prod-local/acme/orders/1.4.2/manifest.js
 | `201` | Imported: `report_id`, `components` and `vulnerabilities` |
 | `409` | The connector is off, or another import runs |
 | `422` | A version has no dependency to import |
-| `502` | Artifactory or Xray fails |
+| `502` | Artifactory, Xray or Harbor fails |
 
 ## Jira
 
@@ -303,6 +303,25 @@ switch and guarantees are those of the other connectors, except its bounds:
 - An import calls Xray (`summary/artifact`, then `component/exportDetails`) and, for an image
   without application dependency, the build-info of Artifactory.
 - Requests, their decisions, changing the links and importing are recorded in the audit log (`project.artifacts_changed`).
+
+## Harbor
+
+| Variable | Default | Role |
+|---|---|---|
+| `SECREVIEW_HARBOR_URL` | — | Address of Harbor, `https://` only |
+| `SECREVIEW_HARBOR_USERNAME` | — | Full name of the robot account (`robot$secreview`), sent with its secret by basic authentication |
+| `SECREVIEW_HARBOR_PASSWORD` | — | Secret of the robot account |
+| `SECREVIEW_HARBOR_PROJECTS` | — | Projects of Harbor it may read, separated by commas |
+
+Same role, guarantees and bounds as [Artifactory](#artifactory), with an SBOM of 50 MiB at most. It reads
+at most 1,000 repositories per project and the last 100 tagged images of an application.
+
+- **Test** reads one repository of each project.
+- An import reads the image, then its SPDX SBOM (`additions/sbom`). It never asks Harbor to generate one.
+- The `source` parameter (`artifactory` by default, or `harbor`) tells which registry the routes search
+  (`/artifacts/applications`, `/artifacts/unlinked`), and the same field of the body where an application is
+  linked or requested. `/artifacts/repository-names` is for Artifactory only.
+- The rule of the version in production is `latest` or `label=<name>`.
 
 ## Third-party connectors
 

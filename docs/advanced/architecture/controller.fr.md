@@ -88,7 +88,7 @@ connexion est **désactivée par défaut** :
 - la recherche d'une nouvelle version et de ses avis de sécurité
   (`SECREVIEW_UPDATE_CHECK_ENABLED`) ;
 - le serveur syslog ;
-- les connecteurs (import depuis Artifactory compris).
+- les connecteurs (imports depuis Artifactory et Harbor compris).
 
 Elles passent en HTTPS (syslog : UDP, TCP ou TLS), par le proxy sortant (`HTTPS_PROXY`,
 `NO_PROXY`, ou la page **Général**). Voir

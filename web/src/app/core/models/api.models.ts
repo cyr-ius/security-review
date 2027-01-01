@@ -557,10 +557,10 @@ export type ConnectorTarget = Api.ConnectorTarget;
 /** Body of PUT /api/v1/projects/{project}/connector-targets/{kind}. */
 export type ConnectorTargetUpdate = Api.ConnectorTargetUpdate;
 
-/** An application found in Artifactory, with its last version. */
+/** An application found in an import source, with its last version. */
 export type ArtifactApplication = Api.ArtifactApplication;
 
-/** An application of Artifactory linked to a project, and its last version imported. */
+/** An application of an import source linked to a project, and its last version imported. */
 export type ArtifactLink = Api.ArtifactLinkPublic;
 
 /** GET /api/v1/projects/{project}/artifacts */

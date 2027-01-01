@@ -128,7 +128,7 @@ curl -X POST -H "Authorization: Bearer $TOKEN" \
 Les exports d'un finding figurent aussi dans sa liste `exports`, dans les rapports et les listes
 de findings (API REST et outils MCP).
 
-Import depuis [Artifactory](../usage/connectors/artifactory.md) :
+Import depuis [Artifactory](../usage/connectors/artifactory.md) et [Harbor](../usage/connectors/harbor.md) :
 
 | Route | Permission | Rôle |
 |---|---|---|
@@ -154,7 +154,7 @@ L'import attend `{"versions": ["docker-prod-local/acme/orders/1.4.2/manifest.jso
 | `201` | Importé : `report_id`, `components` et `vulnerabilities` |
 | `409` | Le connecteur est désactivé, ou un autre import est en cours |
 | `422` | Une version n'a aucune dépendance à importer |
-| `502` | Artifactory ou Xray échoue |
+| `502` | Artifactory, Xray ou Harbor échoue |
 
 ## Jira
 
@@ -313,6 +313,25 @@ ses limites :
   sans dépendance applicative, le build-info d'Artifactory.
 - Les demandes, leurs décisions, le changement des associations et l'import sont enregistrés dans le journal d'audit
   (`project.artifacts_changed`).
+
+## Harbor
+
+| Variable | Défaut | Rôle |
+|---|---|---|
+| `SECREVIEW_HARBOR_URL` | — | Adresse de Harbor, `https://` uniquement |
+| `SECREVIEW_HARBOR_USERNAME` | — | Nom complet du compte robot (`robot$secreview`), envoyé avec son secret en authentification Basic |
+| `SECREVIEW_HARBOR_PASSWORD` | — | Secret du compte robot |
+| `SECREVIEW_HARBOR_PROJECTS` | — | Projets de Harbor qu'il peut lire, séparés par des virgules |
+
+Même rôle, mêmes garanties et mêmes bornes qu'[Artifactory](#artifactory), avec un SBOM de 50 Mio au plus. Il
+lit au plus 1 000 dépôts par projet et les 100 dernières images taguées d'une application.
+
+- **Tester** lit un dépôt de chaque projet.
+- Un import lit l'image, puis son SBOM SPDX (`additions/sbom`). Il ne demande jamais à Harbor d'en générer.
+- Le paramètre `source` (`artifactory` par défaut, ou `harbor`) indique le registre où cherchent les routes
+  (`/artifacts/applications`, `/artifacts/unlinked`), et le même champ du corps là où une application est
+  associée ou demandée. `/artifacts/repository-names` ne concerne qu'Artifactory.
+- La règle de la version en production est `latest` ou `label=<nom>`.
 
 ## Connecteurs tiers
 

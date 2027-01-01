@@ -142,7 +142,10 @@ export interface AppSettings {
   osv: OsvSettings;
 }
 
-/** An application found in Artifactory: the folder of its versions, and the last one. */
+/**
+ * An application found in a source: the folder of its versions, and the last one (``latest``
+ * and ``path`` are empty for Harbor, which would need a request per application).
+ */
 export interface ArtifactApplication {
   application: string;
   latest: string;
@@ -168,12 +171,14 @@ export interface ArtifactImported {
 /** Body of POST /projects/{project}/artifacts. */
 export interface ArtifactLinkCreate {
   application: string;
+  source?: "artifactory" | "harbor";
 }
 
 /** An application linked to a project, and the last version imported (``null``: none). */
 export interface ArtifactLinkPublic {
   id: number;
   project: string;
+  source: "artifactory" | "harbor";
   application: string;
   created_at: string;
   created_by: string | null;
@@ -185,7 +190,8 @@ export interface ArtifactLinkPublic {
 
 /**
  * Body of PUT /projects/{project}/artifacts/{id}: how the version in production is
- * recognized (``latest``, a property ``key=value``, or ``null``: a person chooses it).
+ * recognized (``latest``, a property ``key=value``, of Harbor a
+ * label ``label=name``, or ``null``: a person chooses it).
  */
 export interface ArtifactLinkUpdate {
   production_rule: string | null;
@@ -206,9 +212,16 @@ export interface ArtifactRepositoryName {
 export interface ArtifactRequestPublic {
   id: number;
   project: string;
+  source: "artifactory" | "harbor";
   application: string;
   created_at: string;
   created_by: string | null;
+}
+
+/** A source switched on. */
+export interface ArtifactSource {
+  kind: "artifactory" | "harbor";
+  name: string;
 }
 
 /**
@@ -222,7 +235,7 @@ export interface ArtifactStatus {
   outdated: boolean;
 }
 
-/** A version delivered: ``path`` is the file in Artifactory, to send to the import. */
+/** A version delivered: ``path`` is the file in its source, to send to the import. */
 export interface ArtifactVersion {
   path: string;
   version: string;
@@ -1825,6 +1838,7 @@ export interface ProfileValue {
  */
 export interface ProjectArtifacts {
   importable: boolean;
+  sources: Array<ArtifactSource>;
   applications: Array<ArtifactLinkPublic>;
   requests: Array<ArtifactRequestPublic>;
 }

@@ -739,7 +739,8 @@ du code. L'adresse d'un webhook est un secret : seul son hôte est affiché. Cel
 sur n'importe quel hôte, définie par un administrateur seulement. Les e-mails ne partent
 qu'en TLS (STARTTLS ou `smtps://`), directement vers le serveur SMTP configuré, sans le proxy sortant.
 
-Le connecteur [Artifactory](connectors.md#artifactory), lui aussi désactivé par défaut, ne fait que
+Les connecteurs [Artifactory](connectors.md#artifactory) et [Harbor](connectors.md#harbor), eux aussi
+désactivés par défaut, ne font que
 lire : les SBOM des versions livrées, dans les dépôts listés, réponses bornées à 20 Mio, délai de
 60 secondes. Seul un administrateur y recherche ; un membre d'un projet ne voit que les
 applications associées à ce projet.

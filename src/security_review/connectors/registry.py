@@ -28,6 +28,7 @@ from .azure_devops import AzureDevOpsConnector
 from .connections import CLOSED_FIELD, LEVEL_FIELD
 from .github import GitHubConnector
 from .gitlab import GitLabConnector
+from .harbor import HarborSource
 from .jira import JiraConnector
 from .mail import EmailNotifier
 from .servicenow import ServiceNowConnector
@@ -47,8 +48,8 @@ BUILTINS: tuple[type[Connector], ...] = (
     JsonWebhookNotifier,
 )
 # Import sources: they share the connection of the connectors but never receive a finding, so that
-# they are kept out of connectors() and get() (see artifactory)
-SOURCES: tuple[type[Connector], ...] = (ArtifactorySource,)
+# they are kept out of connectors() and get() (see artifactory and harbor)
+SOURCES: tuple[type[Connector], ...] = (ArtifactorySource, HarborSource)
 # Field names the controller gives to every connector
 RESERVED_FIELDS = frozenset({URL_FIELD, "destination", LEVEL_FIELD, CLOSED_FIELD})
 MAX_PLUGINS = 20

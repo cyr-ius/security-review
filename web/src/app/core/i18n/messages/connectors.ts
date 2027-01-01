@@ -41,6 +41,8 @@ export const connectors = defineMessages({
     'connectors.lastFailure': 'Notification not sent: {message}',
     'connectors.testSent': 'Test message sent.',
     'connectors.testSend': 'Send a test message',
+    'connectors.about.harbor':
+      'Import from Harbor the dependencies of the images already delivered, from their SBOMs.',
     'connectors.about.plugin': 'Third-party connector allowed by SECREVIEW_CONNECTORS_PLUGINS.',
     'connectors.state.on': 'Active',
     'connectors.state.off': 'Inactive',
@@ -118,6 +120,8 @@ export const connectors = defineMessages({
     'connectors.lastFailure': 'Notification non envoyée : {message}',
     'connectors.testSent': 'Message de test envoyé.',
     'connectors.testSend': 'Envoyer un message de test',
+    'connectors.about.harbor':
+      'Importe depuis Harbor les dépendances des images déjà livrées, à partir de leurs SBOM.',
     'connectors.about.plugin': 'Connecteur tiers autorisé par SECREVIEW_CONNECTORS_PLUGINS.',
     'connectors.state.on': 'Actif',
     'connectors.state.off': 'Inactif',
@@ -195,6 +199,8 @@ export const connectors = defineMessages({
     'connectors.lastFailure': 'Notificación no enviada: {message}',
     'connectors.testSent': 'Mensaje de prueba enviado.',
     'connectors.testSend': 'Enviar un mensaje de prueba',
+    'connectors.about.harbor':
+      'Importa de Harbor las dependencias de las imágenes ya entregadas, a partir de sus SBOM.',
     'connectors.about.plugin': 'Conector de terceros autorizado por SECREVIEW_CONNECTORS_PLUGINS.',
     'connectors.state.on': 'Activo',
     'connectors.state.off': 'Inactivo',

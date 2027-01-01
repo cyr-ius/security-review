@@ -85,7 +85,7 @@ _STATES: dict[NotificationKind, tuple[str, str]] = {
         "/rules/opengrep",
     ),
     NotificationKind.ARTIFACT_REQUESTS: (
-        "Requested Artifactory applications: {count}",
+        "Requested delivered applications: {count}",
         "/settings/connectors",
     ),
     NotificationKind.STATUS_PROPOSALS: (

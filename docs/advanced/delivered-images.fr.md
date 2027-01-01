@@ -17,7 +17,8 @@ nouvelle vulnérabilité touche.
 C'est un script à lancer vous-même : utilisez-le sans Xray, ou pour de nombreuses applications à la
 fois. Avec Artifactory et Xray, le
 [connecteur Artifactory](../usage/connectors/artifactory.md) importe les versions en production d'un
-projet depuis l'interface web.
+projet depuis l'interface web ; le [connecteur Harbor](../usage/connectors/harbor.md) aussi, avec les SBOM
+de Harbor.
 
 ## Ce que dit une image
 

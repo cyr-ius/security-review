@@ -125,7 +125,7 @@ You only see what your permissions let you settle:
 | OSV database update failed or incomplete, or database older than 30 days | `settings.manage` |
 | No scan engine online, although they are in use | `settings.manage` |
 | Findings a connector could not send in the last 7 days, notifications not sent | `settings.manage` |
-| Artifactory applications requested | `settings.manage` |
+| Delivered applications requested | `settings.manage` |
 | Tokens that expire within 14 days | `tokens.manage` |
 | Projects requested by the agents | `projects.create` |
 | Scan rules proposed by the agents | `rules.manage` |
@@ -263,7 +263,7 @@ or **Preview**. The form still saves or cancels the changes.
 | **Users** | One tab each: **Accounts**, with their roles and their projects ([user accounts](user-accounts.md)), **Roles** ([roles and permissions](access-control.md)) and **OIDC sign-in**, the company login ([OIDC login](sso.md)) (`users.manage`) |
 | **Tokens** | The tokens of the agents and the pipelines ([tokens](tokens.md)) |
 | **MCP clients** | The MCP clients that log in through the browser ([OAuth login](../advanced/mcp-oauth.md#administration)): turning the login on or off, registered applications with their users, revocation (`tokens.manage`) |
-| **Connectors** | Sending the findings to Jira, ServiceNow..., import from Artifactory ([connectors](connectors/index.md)) |
+| **Connectors** | Sending the findings to Jira, ServiceNow..., import from Artifactory or Harbor ([connectors](connectors/index.md)) |
 | **Audit log** | Who did what: triage decisions, tokens, project requests ([audit log](audit-metrics.md)); opened by the **Audit log** button of **Activity**, in the menu only for the accounts that hold `audit.read` without `settings.manage` |
 
 ### Activity

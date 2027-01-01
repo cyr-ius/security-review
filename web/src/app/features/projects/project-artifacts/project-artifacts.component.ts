@@ -12,7 +12,7 @@ import { HelpLinkComponent } from '../../../shared/components/help-link/help-lin
 import { errorDetail } from '../../../shared/utils/error-detail';
 
 /**
- * Applications of Artifactory delivered by the project: who may save its reports requests one,
+ * Applications delivered by the project: who may save its reports requests one,
  * chooses the version in production of each one and imports their dependencies. The card tells
  * when the inventory is behind. Nothing is shown to a reader without any application.
  */
@@ -39,6 +39,10 @@ export class ProjectArtifactsComponent {
     () => this.artifacts.hasValue() && this.artifacts.value().importable,
   );
 
+  /** Sources switched on: the choice is only shown when there are several. */
+  readonly sources = computed(() =>
+    this.artifacts.hasValue() ? this.artifacts.value().sources : [],
+  );
   readonly requests = computed(() =>
     this.artifacts.hasValue() ? this.artifacts.value().requests : [],
   );
@@ -46,7 +50,7 @@ export class ProjectArtifactsComponent {
     () => this.importable() || this.applications().length > 0 || this.requests().length > 0,
   );
 
-  /** Read apart: it queries Artifactory, and its failure only hides the warning. */
+  /** Read apart: it queries the sources, and its failure only hides the warning. */
   private readonly status = rxResource({
     params: () =>
       this.applications().some((link) => link.imported_path) ? this.applications() : undefined,
@@ -61,14 +65,14 @@ export class ProjectArtifactsComponent {
 
   /** The application is being requested. */
   readonly requesting = linkedSignal({ source: this.project, computation: () => false });
-  readonly requestModel = signal({ application: '' });
+  readonly requestModel = signal({ application: '', source: '' });
   readonly requestForm = form(this.requestModel, (path) => {
     required(path.application);
     minLength(path.application, 3);
     maxLength(path.application, 500);
   });
 
-  /** The versions are being chosen: they are only read from Artifactory then. */
+  /** The versions are being chosen: they are only read from their source then. */
   readonly choosing = linkedSignal({ source: this.project, computation: () => false });
   readonly versions = rxResource({
     params: () => (this.choosing() ? this.applications() : undefined),
@@ -143,8 +147,9 @@ export class ProjectArtifactsComponent {
     this.error.set(null);
     try {
       const application = this.requestModel().application.trim();
-      await firstValueFrom(this.api.requestArtifact(this.project(), application));
-      this.requestModel.set({ application: '' });
+      const source = this.requestModel().source || this.sources()[0].kind;
+      await firstValueFrom(this.api.requestArtifact(source, this.project(), application));
+      this.requestModel.set({ application: '', source: '' });
       this.requesting.set(false);
       this.artifacts.reload();
     } catch (error: unknown) {

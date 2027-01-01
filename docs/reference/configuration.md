@@ -375,6 +375,7 @@ of the diff-aware gate, and [reports without findings](../advanced/database.md#r
 | `SECREVIEW_JIRA_CLOSED_RECORDS`, `SECREVIEW_SERVICENOW_CLOSED_RECORDS`, `SECREVIEW_GITHUB_CLOSED_RECORDS`, `SECREVIEW_GITLAB_CLOSED_RECORDS`, `SECREVIEW_AZURE_DEVOPS_CLOSED_RECORDS` | `ignore` | `propose`: a [closed ticket](../advanced/connectors.md#closed-records) proposes its finding as fixed |
 | `SECREVIEW_SLACK_URL`, `SECREVIEW_SLACK_MIN_LEVEL` (`danger`), `SECREVIEW_TEAMS_URL`, `SECREVIEW_TEAMS_MIN_LEVEL` (`danger`), `SECREVIEW_EMAIL_URL`, `SECREVIEW_EMAIL_USERNAME`, `SECREVIEW_EMAIL_PASSWORD`, `SECREVIEW_EMAIL_SENDER`, `SECREVIEW_EMAIL_RECIPIENTS`, `SECREVIEW_EMAIL_MIN_LEVEL` (`danger`), `SECREVIEW_WEBHOOK_URL`, `SECREVIEW_WEBHOOK_SIGNING_SECRET`, `SECREVIEW_WEBHOOK_MIN_LEVEL` (`danger`) | — | [Notification webhooks](../advanced/connectors.md#notifications); when set, takes precedence over the **Connectors** page |
 | `SECREVIEW_ARTIFACTORY_URL`, `SECREVIEW_ARTIFACTORY_TOKEN`, `SECREVIEW_ARTIFACTORY_REPOSITORIES` | — | [Artifactory connection](../advanced/connectors.md#artifactory) (import); when set, takes precedence over the **Connectors** page |
+| `SECREVIEW_HARBOR_URL`, `SECREVIEW_HARBOR_USERNAME`, `SECREVIEW_HARBOR_PASSWORD`, `SECREVIEW_HARBOR_PROJECTS` | — | [Harbor connection](../advanced/connectors.md#harbor) (import); when set, takes precedence over the **Connectors** page |
 | `SECREVIEW_<KIND>_<FIELD>` | — | Field of the connection of a [third-party connector](../usage/connectors/third-party.md) (`SECREVIEW_ACME_API_KEY`) |
 
 - With `true`, each connector is switched on on the **Connectors** page (all off by default).
@@ -397,6 +398,7 @@ of the diff-aware gate, and [reports without findings](../advanced/database.md#r
 | [E-mail](../advanced/connectors.md#notifications) | `SECREVIEW_EMAIL_URL`, `SECREVIEW_EMAIL_USERNAME`, `SECREVIEW_EMAIL_PASSWORD`, `SECREVIEW_EMAIL_SENDER`, `SECREVIEW_EMAIL_RECIPIENTS`, `SECREVIEW_EMAIL_MIN_LEVEL` (`danger`) |
 | [Webhook](../advanced/connectors.md#notifications) | `SECREVIEW_WEBHOOK_URL`, `SECREVIEW_WEBHOOK_SIGNING_SECRET`, `SECREVIEW_WEBHOOK_MIN_LEVEL` (`danger`) |
 | [Artifactory](../advanced/connectors.md#artifactory) (import) | `SECREVIEW_ARTIFACTORY_URL`, `SECREVIEW_ARTIFACTORY_TOKEN`, `SECREVIEW_ARTIFACTORY_REPOSITORIES` |
+| [Harbor](../advanced/connectors.md#harbor) (import) | `SECREVIEW_HARBOR_URL`, `SECREVIEW_HARBOR_USERNAME`, `SECREVIEW_HARBOR_PASSWORD`, `SECREVIEW_HARBOR_PROJECTS` |
 
 ### Rate limiting
 

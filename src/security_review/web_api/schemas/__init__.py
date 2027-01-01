@@ -39,6 +39,8 @@ from .artifacts import (  # noqa: F401
     ArtifactNamesRequest,
     ArtifactRepositoryName,
     ArtifactRequestPublic,
+    ArtifactSource,
+    ArtifactSourceKind,
     ArtifactStatus,
     ArtifactVersion,
     ProjectArtifacts,
