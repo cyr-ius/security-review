@@ -73,6 +73,7 @@ signée du nom du connecteur :
 | ServiceNow | L'enregistrement n'est plus actif, ou l'incident est *Resolved* ; un incident *Canceled* n'est pas terminé |
 | GitHub | Le ticket est fermé comme terminé, pas comme *not planned* ni comme doublon |
 | GitLab | Le ticket est fermé |
+| Azure DevOps | L'état est dans la catégorie *Completed*, pas *Removed* ; le motif de la proposition cite celui de l'état |
 
 - Le statut, la gate et la posture ne changent pas : une personne décide.
 - Une proposition par fermeture ; une proposition en attente n'est jamais remplacée.
@@ -212,6 +213,19 @@ Pour GitHub et GitLab, les textes du rapport sont placés dans des portions et d
 dont le délimiteur est plus long que tout délimiteur du texte : écrits par un agent, ils ne
 mentionnent jamais personne, ne chargent aucune image, n'ajoutent aucun lien et, dans GitLab,
 n'exécutent aucune commande rapide. Le lien vers le rapport est le seul lien actif.
+
+## Azure DevOps
+
+| Variable | Défaut | Rôle |
+|---|---|---|
+| `SECREVIEW_AZURE_DEVOPS_URL` | — | Adresse de l'organisation (`https://dev.azure.com/acme`) ou de la collection d'un serveur, `https://` uniquement |
+| `SECREVIEW_AZURE_DEVOPS_TOKEN` | — | Jeton d'accès personnel avec le scope *Work Items (read and write)*, envoyé en authentification Basic |
+| `SECREVIEW_AZURE_DEVOPS_WORK_ITEM_TYPE` | `Bug` | Type des éléments de travail créés |
+
+API REST 7.1 : un serveur doit être Azure DevOps Server 2022.1 ou plus récent. **Tester** lit les types de liens entre éléments de travail
+(`GET /_apis/wit/workitemrelationtypes`). À un jeton invalide ou expiré, Azure DevOps répond par une
+redirection vers la page de connexion, qui est refusée : l'erreur affiche `HTTP 302`. Chaque texte du
+rapport est échappé dans la description HTML.
 
 ## Notifications
 

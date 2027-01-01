@@ -48,7 +48,7 @@ The contract is versioned by API_VERSION: a connector built for another version 
 
 import re
 from abc import ABC, abstractmethod
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from email.message import EmailMessage
 from typing import Any, ClassVar, Protocol
@@ -205,8 +205,9 @@ class HttpClient(Protocol):
         method: str,
         path: str,
         *,
-        json_body: Mapping[str, Any] | None = None,
+        json_body: Mapping[str, Any] | Sequence[Any] | None = None,
         query: Mapping[str, str] | None = None,
+        content_type: str = "application/json",
     ) -> dict[str, Any]:
         """Send a request to the system and return its JSON answer (an object)."""
         ...

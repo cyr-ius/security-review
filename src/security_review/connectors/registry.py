@@ -24,6 +24,7 @@ from .api import (
     Notifier,
 )
 from .artifactory import ArtifactorySource
+from .azure_devops import AzureDevOpsConnector
 from .connections import CLOSED_FIELD, LEVEL_FIELD
 from .github import GitHubConnector
 from .gitlab import GitLabConnector
@@ -39,6 +40,7 @@ BUILTINS: tuple[type[Connector], ...] = (
     ServiceNowConnector,
     GitHubConnector,
     GitLabConnector,
+    AzureDevOpsConnector,
     SlackNotifier,
     TeamsNotifier,
     EmailNotifier,

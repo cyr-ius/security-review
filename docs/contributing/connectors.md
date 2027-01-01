@@ -108,7 +108,7 @@ class AcmeChat(Notifier):
 
 What the Controller server guarantees, whatever the connector:
 
-- `connection.http.request(method, path, json_body=..., query=...)` is the only way out: `path`
+- `connection.http.request(method, path, json_body=..., query=..., content_type=...)` is the only way out: `path`
   is relative to the configured URL (no other host), over HTTPS, through the outgoing proxy,
   **without following redirects**, 15 second timeout, JSON answer bounded to 1 MiB; a failure
   raises `ConnectorError` (`auth`, `refused`, `unreachable`, `invalid`) without the secrets;

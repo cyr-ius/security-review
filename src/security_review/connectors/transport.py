@@ -17,7 +17,7 @@ import smtplib
 import ssl
 import urllib.error
 import urllib.request
-from collections.abc import Callable, Iterable, Mapping
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from email.message import EmailMessage
 from typing import Any
 from urllib.parse import urlencode, urlsplit
@@ -129,11 +129,12 @@ class ConnectionClient:
         method: str,
         path: str,
         *,
-        json_body: Mapping[str, Any] | None = None,
+        json_body: Mapping[str, Any] | Sequence[Any] | None = None,
         query: Mapping[str, str] | None = None,
+        content_type: str = "application/json",
     ) -> dict[str, Any]:
         """Send a request to the system and return its JSON answer (see api.HttpClient)."""
-        raw = self.fetch(method, path, json_body=json_body, query=query)
+        raw = self.fetch(method, path, json_body=json_body, query=query, content_type=content_type)
         try:
             document = json.loads(raw)
         except ValueError:
@@ -147,9 +148,10 @@ class ConnectionClient:
         method: str,
         path: str,
         *,
-        json_body: Mapping[str, Any] | None = None,
+        json_body: Mapping[str, Any] | Sequence[Any] | None = None,
         text_body: str | None = None,
         query: Mapping[str, str] | None = None,
+        content_type: str = "application/json",
         max_bytes: int = MAX_RESPONSE_BYTES,
         timeout: float = HTTP_TIMEOUT,
     ) -> bytes:
@@ -165,7 +167,7 @@ class ConnectionClient:
         data = None
         if json_body is not None:
             data = json.dumps(json_body).encode("utf-8")
-            headers["Content-Type"] = "application/json"
+            headers["Content-Type"] = content_type
         elif text_body is not None:
             data = text_body.encode("utf-8")
             headers["Content-Type"] = "text/plain"

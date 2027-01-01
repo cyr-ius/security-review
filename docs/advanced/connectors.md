@@ -69,6 +69,7 @@ still open, at most once an hour and 50 records per connector and round. A recor
 | ServiceNow | The record is no longer active, or the incident is *Resolved*; a *Canceled* incident is not done |
 | GitHub | The issue is closed as completed, not as *not planned* nor as a duplicate |
 | GitLab | The issue is closed |
+| Azure DevOps | The state is in the *Completed* category, not *Removed*; the reason of the proposal quotes the one of the state |
 
 - The status, the gate and the posture do not change: a person decides.
 - One proposal per closing; a pending proposal is never replaced.
@@ -206,6 +207,18 @@ The link of an issue must be on the configured address.
 For GitHub and GitLab, the texts of the report are put in code spans and code blocks whose fence
 is longer than any in the text: written by an agent, they never mention anyone, load an image,
 add a link nor, in GitLab, run a quick action. The link to the report is the only active link.
+
+## Azure DevOps
+
+| Variable | Default | Role |
+|---|---|---|
+| `SECREVIEW_AZURE_DEVOPS_URL` | — | Address of the organization (`https://dev.azure.com/acme`) or of the collection of a server, `https://` only |
+| `SECREVIEW_AZURE_DEVOPS_TOKEN` | — | Personal access token with the *Work Items (read and write)* scope, sent with basic authentication |
+| `SECREVIEW_AZURE_DEVOPS_WORK_ITEM_TYPE` | `Bug` | Type of the work items created |
+
+REST API 7.1: a server must be Azure DevOps Server 2022.1 or later. **Test** reads the types of links between work items (`GET /_apis/wit/workitemrelationtypes`).
+An invalid or expired token is answered by a redirect to the login page, which is refused: the error
+shows `HTTP 302`. Every text of the report is escaped in the HTML description.
 
 ## Notifications
 

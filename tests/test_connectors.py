@@ -231,6 +231,43 @@ def test_a_finding_becomes_a_forge_issue_whose_texts_stay_inert(
         assert body["confidential"] is True
 
 
+def test_a_finding_becomes_an_azure_work_item_read_again_by_its_state(remote):
+    azure = registry.get("azure_devops")
+    values = {"url": "https://dev.azure.com/acme", "token": "azure-token-not-real"}
+    connections.set_connection(azure, values, "user:root")
+    connections.set_enabled(azure, True, "user:root", make_settings())
+    for invalid in ("../other", "a/b", "$Bug"):
+        with pytest.raises(ValueError):
+            set_target("shop", azure, invalid, None, "user:root")
+    set_target("shop", azure, "My Shop", None, "user:root")
+    opener = remote({"id": 42})
+
+    trap = "</pre><img src=https://evil.example/x.png>"
+    export = send_finding(save_finding(evidence=trap), azure, "user:ann", make_settings())
+
+    assert export.external_key == "My Shop#42"
+    assert export.url == "https://dev.azure.com/acme/My%20Shop/_workitems/edit/42"
+    (request,) = opener.requests
+    assert request.full_url == (
+        "https://dev.azure.com/acme/My%20Shop/_apis/wit/workitems/$Bug?api-version=7.1"
+    )
+    assert request.get_header("Content-type") == "application/json-patch+json"
+    expected = base64.b64encode(b":azure-token-not-real").decode()
+    assert request.get_header("Authorization") == f"Basic {expected}"
+    fields = {item["path"]: item["value"] for item in json.loads(request.data)}
+    assert fields["/fields/System.Title"] == "[HIGH] shop: SQL injection"
+    steps = fields["/fields/Microsoft.VSTS.TCM.ReproSteps"]
+    assert steps == fields["/fields/System.Description"]
+    assert "<img" not in steps and "&lt;img" in steps
+    assert '<a href="https://secreview.acme.example/ui/reports/' in steps
+
+    follow = close_records(azure)
+    item = {"System.State": "Done", "System.Reason": "Fixed", "System.WorkItemType": "Bug"}
+    for category, proposed in (("Removed", 0), ("Completed", 1)):
+        remote({"fields": item}, {"value": [{"name": "Done", "category": category}]})
+        assert follow() == {"proposed": proposed, "failed": 0}
+
+
 def test_a_refused_export_keeps_a_short_reason_without_secret(remote, jira, caplog):
     set_target("shop", jira, "SEC", None, "user:root")
     finding = save_finding()
@@ -569,7 +606,13 @@ def plugins(monkeypatch):
 
 
 def test_a_third_party_connector_is_loaded_only_when_allowed(plugins, remote):
-    assert set(registry.connectors(make_settings())) == {"jira", "servicenow", "github", "gitlab"}
+    assert set(registry.connectors(make_settings())) == {
+        "jira",
+        "servicenow",
+        "github",
+        "gitlab",
+        "azure_devops",
+    }
     settings = make_settings(connectors_plugins="acme")
     acme = registry.get("acme", settings)
     assert not registry.is_builtin(acme)

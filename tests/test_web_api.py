@@ -2354,6 +2354,7 @@ def test_a_triager_sends_a_finding_to_the_jira_project_set_by_an_administrator(
         "servicenow": False,
         "github": False,
         "gitlab": False,
+        "azure_devops": False,
         "slack": False,
         "teams": False,
         "email": False,

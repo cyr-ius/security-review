@@ -42,7 +42,7 @@ En mode partagé, 297 règles d'[analyse statique](review/analysis/opengrep.md) 
   [dépendances](review/analysis/dependencies.md) sont vérifiées avec OSV, même sans Internet.
 - **Outils de l'entreprise.** [Authentification unique (OIDC)](usage/sso.md),
   [rôles et projets](usage/access-control.md), envoi des findings vers
-  [Jira, ServiceNow, GitHub ou GitLab](usage/connectors/index.md),
+  [Jira, ServiceNow, GitHub, GitLab ou Azure DevOps](usage/connectors/index.md),
   [syslog et Prometheus](usage/audit-metrics.md).
 
 ### Garder la maîtrise

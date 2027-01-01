@@ -716,13 +716,13 @@ verrouillés par `SECREVIEW_CONNECTORS_ENABLED=false`. Voir
 [connecteurs](connectors.md#securite).
 
 Le serveur Controller envoie alors les findings par ce connecteur (tickets dans les Jira,
-ServiceNow, GitHub et GitLab configurés, enregistrements d'un connecteur tiers) :
+ServiceNow, GitHub, GitLab et Azure DevOps configurés, enregistrements d'un connecteur tiers) :
 
 - HTTPS uniquement, par le proxy sortant, **aucune redirection** ;
 - réponse bornée à 1 Mio, délai de 15 secondes ;
 - les textes envoyés sont de nouveau masqués ;
 - dans Jira ils ne sont jamais interprétés comme balisage wiki, dans GitHub et GitLab jamais comme
-  Markdown (mentions, images, liens, commandes rapides).
+  Markdown (mentions, images, liens, commandes rapides), dans Azure DevOps jamais comme HTML.
 
 Un ticket fermé ne change jamais un statut : si la connexion le demande (désactivé par défaut), il
 enregistre seulement une [proposition](connectors.md#enregistrements-fermes) qu'une personne approuve ou

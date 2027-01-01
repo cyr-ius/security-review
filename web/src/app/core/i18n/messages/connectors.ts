@@ -22,6 +22,8 @@ export const connectors = defineMessages({
       'Open a confidential GitLab issue for each finding, in the project of your choice.',
     'connectors.about.artifactory':
       'Import from Artifactory the dependencies of the applications already delivered, with Xray.',
+    'connectors.about.azureDevops':
+      'Create an Azure Boards work item for each finding, in the project of your choice.',
     'connectors.about.slack':
       'Send the notifications of the bell to a Slack or Mattermost channel.',
     'connectors.about.teams': 'Send the notifications of the bell to a Microsoft Teams channel.',
@@ -96,6 +98,8 @@ export const connectors = defineMessages({
       'Ouvre un ticket GitLab confidentiel pour chaque finding, dans le projet de votre choix.',
     'connectors.about.artifactory':
       'Importe depuis Artifactory les dépendances des applications déjà livrées, avec Xray.',
+    'connectors.about.azureDevops':
+      'Crée un élément de travail Azure Boards pour chaque finding, dans le projet de votre choix.',
     'connectors.about.slack':
       'Envoie les notifications de la cloche vers un canal Slack ou Mattermost.',
     'connectors.about.teams':
@@ -171,6 +175,8 @@ export const connectors = defineMessages({
       'Abre una incidencia confidencial de GitLab por cada hallazgo, en el proyecto que elija.',
     'connectors.about.artifactory':
       'Importa de Artifactory las dependencias de las aplicaciones ya entregadas, con Xray.',
+    'connectors.about.azureDevops':
+      'Crea un elemento de trabajo de Azure Boards por cada hallazgo, en el proyecto que elija.',
     'connectors.about.slack':
       'Envía las notificaciones de la campana a un canal de Slack o Mattermost.',
     'connectors.about.teams':

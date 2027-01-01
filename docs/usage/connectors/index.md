@@ -1,7 +1,7 @@
 # Connectors
 
 A **connector** sends the findings to another tool of your teams: a ticket in **Jira**,
-**ServiceNow**, **GitHub** or **GitLab**, an entry in a vulnerability register, an item in an internal tracker... What the
+**ServiceNow**, **GitHub**, **GitLab** or **Azure DevOps**, an entry in a vulnerability register, an item in an internal tracker... What the
 connector creates in that tool is the **record** of the finding.
 
 | Connector | Record | Page |
@@ -10,6 +10,7 @@ connector creates in that tool is the **record** of the finding.
 | ServiceNow | Incident (or a record of another table) | [ServiceNow](servicenow.md) |
 | GitHub (github.com or Enterprise Server) | Issue | [GitHub](github.md) |
 | GitLab (gitlab.com or self-managed) | Confidential issue | [GitLab](gitlab.md) |
+| Azure DevOps (Services or Server) | Azure Boards work item | [Azure DevOps](azure-devops.md) |
 | Third party | Whatever the connector creates | [Third-party connectors](third-party.md) |
 
 The [**Slack / Mattermost**, **Microsoft Teams**, **E-mail** and **Webhook**](notifications.md) connectors send notifications instead of

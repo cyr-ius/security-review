@@ -1,7 +1,7 @@
 # Connecteurs
 
 Un **connecteur** envoie les findings vers un autre outil de vos équipes : un ticket dans **Jira**,
-**ServiceNow**, **GitHub** ou **GitLab**, une entrée dans un registre de vulnérabilités, un élément dans un outil de suivi
+**ServiceNow**, **GitHub**, **GitLab** ou **Azure DevOps**, une entrée dans un registre de vulnérabilités, un élément dans un outil de suivi
 interne... Ce que le connecteur crée dans cet outil est l'**enregistrement** du finding.
 
 | Connecteur | Enregistrement | Page |
@@ -10,6 +10,7 @@ interne... Ce que le connecteur crée dans cet outil est l'**enregistrement** du
 | ServiceNow | Incident (ou enregistrement d'une autre table) | [ServiceNow](servicenow.md) |
 | GitHub (github.com ou Enterprise Server) | Issue | [GitHub](github.md) |
 | GitLab (gitlab.com ou autogéré) | Ticket confidentiel | [GitLab](gitlab.md) |
+| Azure DevOps (Services ou Server) | Élément de travail Azure Boards | [Azure DevOps](azure-devops.md) |
 | Tiers | Ce que crée le connecteur | [Connecteurs tiers](third-party.md) |
 
 Les connecteurs [**Slack / Mattermost**, **Microsoft Teams**, **E-mail** et **Webhook**](notifications.md) envoient des notifications au

@@ -687,13 +687,13 @@ Every connector is off by default and switched on on the **Connectors** page. Al
 `SECREVIEW_CONNECTORS_ENABLED=false`. See [connectors](connectors.md#security).
 
 The Controller server then sends the findings through it (tickets in the configured Jira,
-ServiceNow, GitHub and GitLab, records of a third-party connector):
+ServiceNow, GitHub, GitLab and Azure DevOps, records of a third-party connector):
 
 - HTTPS only, through the outgoing proxy, **no redirect**;
 - answer bounded to 1 MiB, 15 second timeout;
 - texts sent are masked again;
 - in Jira they are never read as wiki markup, in GitHub and GitLab never as Markdown (mentions,
-  images, links, quick actions).
+  images, links, quick actions), in Azure DevOps never as HTML.
 
 A closed ticket never changes a status: when the connection asks for it (off by default), it only stores
 a [proposal](connectors.md#closed-records) that a person approves or rejects.

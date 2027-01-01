@@ -110,7 +110,7 @@ class AcmeChat(Notifier):
 
 Ce que le serveur Controller garantit, quel que soit le connecteur :
 
-- `connection.http.request(method, path, json_body=..., query=...)` est la seule sortie : `path`
+- `connection.http.request(method, path, json_body=..., query=..., content_type=...)` est la seule sortie : `path`
   est relatif à l'URL configurée (aucun autre hôte), en HTTPS, par le proxy sortant, **sans suivre
   les redirections**, délai de 15 secondes, réponse JSON bornée à 1 Mio ; un échec lève
   `ConnectorError` (`auth`, `refused`, `unreachable`, `invalid`) sans les secrets ;
