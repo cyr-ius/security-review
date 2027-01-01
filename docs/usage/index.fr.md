@@ -39,7 +39,7 @@ par vos permissions.
 
 **Findings** et **Vulnérabilités** exigent `reports.read`. **Rapports** est ouvert à tout
 utilisateur. Chacune ne montre que les projets que vous lisez. Ouvrez **Rapports** depuis le champ
-de recherche (`#report:*`) ou avec **Tous les rapports** sur **Findings**.
+de recherche (`report:*`) ou avec **Tous les rapports** sur **Findings**.
 
 **Findings** affiche le nombre de findings ouverts de vos projets. Un sablier compte les
 acceptations de risque expirées ou bientôt expirées.
@@ -68,22 +68,23 @@ les projets dont le nom contient le texte. Elle affiche les 5 premiers findings 
 | Saisie | Pour |
 |---|---|
 | `sql injection` | Chercher dans les findings, rapports, règles, checklists et normes |
-| `#R12`, `#report:12` | Ouvrir le rapport 12 |
-| `xss #R12`, `xss #report:12` | Ouvrir le rapport 12 en cherchant « xss » dans ses findings |
-| `#F34`, `#finding:34` | Ouvrir le finding 34 parmi ceux de son projet, quel que soit son statut |
-| `#5` | Proposer le finding F5 et le rapport R5 |
-| `#PY-004`, `#PY-01` | Proposer la règle, l'élément de checklist et les findings de cet identifiant |
-| `scan code #GEN-007`, `xss #F12`, `#R12 #PY-004` | Chercher ces mots dans les findings de cette règle, ce numéro ou ce rapport |
-| `#F1*`, `#R2*`, `#AI*` | Trouver les numéros ou identifiants commençant par `1`, `2` ou `AI` (`*` après tout `#`) |
-| `#report:texte`, `xss #F*` | Chercher uniquement dans les rapports, ou dans les findings |
-| `#R*`, `#F*`, `*` (ou `#report:*`, `#finding:*`) | Lister tous les rapports, tous les findings, ou proposer les deux |
+| `R12`, `report:12` | Ouvrir le rapport 12 |
+| `xss R12`, `xss report:12` | Ouvrir le rapport 12 en cherchant « xss » dans ses findings |
+| `F34`, `finding:34` | Ouvrir le finding 34 parmi ceux de son projet, quel que soit son statut |
+| `5` | Proposer le finding F5 et le rapport R5, puis chercher le texte |
+| `PY-004`, `PY-01` | Ouvrir la règle ou l'élément de checklist de cet identifiant, ou chercher le texte |
+| `rule:PY-004` | Proposer seulement la règle, l'élément de checklist et les findings de cet identifiant |
+| `scan code rule:GEN-007`, `xss finding:12`, `report:12 rule:PY-004` | Chercher ces mots dans les findings de cette règle, ce numéro ou ce rapport |
+| `F1*`, `R2*`, `rule:AI*` | Trouver les numéros ou identifiants commençant par `1`, `2` ou `AI` |
+| `report:texte`, `xss F*` | Chercher uniquement dans les rapports, ou dans les findings |
+| `R*`, `F*`, `*` (ou `report:*`, `finding:*`) | Lister tous les rapports, tous les findings, ou proposer les deux |
 | `sql project:shop` | Chercher uniquement dans le projet `shop` |
 | `date:2026-11`, `date:>=2026-11-01`, `date:<2026` | Filtrer par jour, mois ou année (UTC), après (`>`, `>=`) ou avant (`<`, `<=`) |
 | `author:alice`, `xss author:ali*` | Filtrer par auteur, ou auteurs commençant par `ali` |
 | `severity:high,critical` (ou `sev:`) | Garder ces sévérités (niveau de risque pour les rapports) |
 | `status:accepted` | Garder les findings de ce statut |
 | `CVE-2021-44228`, `lodash@4.17.20`, `vuln:lodash` | Trouver un avis ou un paquet, avec les [projets impactés](vulnerabilities.md) |
-| `rule:PY-004`, `cwe:89` | Chercher cela comme du texte |
+| `cwe:89` | Chercher cela comme du texte |
 
 À savoir :
 
@@ -92,12 +93,17 @@ les projets dont le nom contient le texte. Elle affiche les 5 premiers findings 
   aussi l'auteur ; pour les autres, `author:` est du simple texte.
 - Règles, checklists et normes sont cherchées sans filtre, selon vos droits. Les règles et
   checklists exigent `rules.read`, les findings `reports.read`.
-- Les rapports sont numérotés `R12` et les findings `F34`. Un identifiant de règle exige un
-  chiffre ou `*` : `#include` reste du texte.
+- Les rapports sont numérotés `R12` et les findings `F34`, comme dans les pages. Un tel mot peut
+  aussi être du texte (`F5`, `R2`) : les deux sont cherchés. Saisissez `finding:5` ou `report:2`
+  pour le numéro seul.
+- `rule:` trouve l'identifiant exact, ceux qui commencent par le texte (`rule:AI*`) ou, sans
+  chiffre, ceux qui le contiennent (`rule:sql`).
+- Les liens enregistrés avec l'ancienne syntaxe `#` (`#F34`) fonctionnent encore jusqu'à la
+  prochaine version majeure.
 - Les statuts sont `open`, `unread`, `fixed`, `accepted`, `false_positive`, `acknowledged`. Sans
   `status:`, tous les statuts sont trouvés. Deux filtres `date:` font un intervalle.
-- Filtres et texte se combinent dans n'importe quel ordre : `sql project:shop sev:high #F*`.
-  Un seul `#report:` ou `#finding:` (`#R`, `#F`) par recherche.
+- Filtres et texte se combinent dans n'importe quel ordre : `sql project:shop sev:high F*`.
+  Un seul `report:` ou `finding:` par recherche.
 - Une valeur de filtre inconnue (`sev:urgent`) est cherchée comme du texte. Un nom de projet
   saisi en entier passe en premier.
 
@@ -197,7 +203,7 @@ depuis le champ de recherche ; **Entrée** ouvre celui en surbrillance.
 
 À l'ouverture de la page, **Entrée** mène à **Revoir les findings ouverts**.
 
-**Revue** : **Findings** et **Vulnérabilités** pour les utilisateurs qui ont `reports.read` (sur les projets qu'ils lisent) ; **Rapports** pour tout utilisateur (sur les projets qu'il lit), ouvert depuis le champ de recherche (`#report:*`) ou **Tous les rapports** sur la page **Findings**
+**Revue** : **Findings** et **Vulnérabilités** pour les utilisateurs qui ont `reports.read` (sur les projets qu'ils lisent) ; **Rapports** pour tout utilisateur (sur les projets qu'il lit), ouvert depuis le champ de recherche (`report:*`) ou **Tous les rapports** sur la page **Findings**
 
 | Page | À quoi elle sert |
 |---|---|
@@ -212,15 +218,15 @@ replier ou la déplier. **Tous les rapports** ouvre les rapports des projets lis
 - Restreignez la liste avec le champ de recherche (même syntaxe que [plus haut](#rechercher))
   et les filtres de projet, statut, sévérité et type de revue, qui acceptent plusieurs valeurs.
 - `status:` remplace le filtre de statut.
-- Sur cette page, `#report:<n°>` ou `#R<n°>` liste les findings de ce rapport. `#F<n°>` seul
-  affiche un finding, `#PY-004` seul les findings d'une règle.
+- Sur cette page, `report:<n°>` liste les findings de ce rapport, `finding:<n°>` affiche un
+  finding et `rule:PY-004` les findings d'une règle.
 - [Code et dépendances](triage.md#code-et-dependances) sont sur des onglets séparés.
 - Les avis d'une même dépendance vulnérable sont repliés sur une ligne, dont la case les
   sélectionne tous. Quand un agent propose le même statut et motif pour tous, appliquez ou
   rejetez en une fois.
 - Un finding s'ouvre aussi à [`/ui/findings/<id>`](triage.md#ouvrir-un-finding-directement).
 
-**Rapports** filtre par projet et niveau de risque (sa recherche comprend aussi `#R12`, `#R1*`,
+**Rapports** filtre par projet et niveau de risque (sa recherche comprend aussi `R12`, `R1*`,
 `project:`, `sev:`, `date:` et `author:`). Un **Rapport** montre :
 
 - le résumé, la [durée](../reference/prompts-tools.md#duree-dun-rapport), la

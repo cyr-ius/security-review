@@ -51,13 +51,13 @@ from .core import (
 )
 from .persistence import (
     _author_filter,
-    _contains_pattern,
     _date_filter,
     _filter_of_word,
     _filter_word,
-    _id_filter,
     _number_filter,
-    _split_search,
+    _rule_filter,
+    _search_filters,
+    _search_words,
     _typed_statuses,
 )
 
@@ -168,20 +168,21 @@ def _status_filter(value: FindingStatusFilter | str, now: datetime) -> ColumnEle
     return _status_is(FindingStatus(value.value), now)
 
 
-# "#F12": one finding by its number (its status is not filtered then)
-_EXACT_FINDING = re.compile(r"#[Ff]\d{1,18}")
+# "F12", "finding:12": one finding by its number (shown whatever its status)
+_EXACT_FINDING = re.compile(r"(?:F|findings?:)(\d{1,18})", re.IGNORECASE)
 
 
 def _search_word(word: str) -> ColumnElement[bool] | None:
-    """The word ``#F12`` / ``#F1*`` (finding number), ``#R7`` / ``#R7*`` (report number), else
-    ``#PY-004`` / ``#AI*`` (rule id); None for a word searched as text."""
+    """The word ``F12`` / ``finding:12`` / ``F1*`` (finding number), ``R7`` / ``report:7`` /
+    ``R7*`` (report number), else ``rule:PY-004`` / ``rule:AI*`` (rule id); None for a word
+    searched as text."""
     for by_number in (
         _number_filter(word, "F", Finding.id),
         _number_filter(word, "R", Finding.report_id),
     ):
         if by_number is not None:
             return by_number
-    return _id_filter(word, Finding.rule_id)
+    return _rule_filter(word, Finding.rule_id)
 
 
 def _is_dependency() -> ColumnElement[bool]:
@@ -229,12 +230,13 @@ def list_project_findings(
     None (or empty) lists every project;
     ``projects`` (the scope of a restricted caller) keeps only the findings of these projects.
     ``search`` keeps the findings whose title, rule, CWE, file, description, project or branch
-    contains it (case-insensitive, first 200 characters); ``#F12`` alone keeps the finding 12 (the
-    link of a finding to the findings of its project), ``#F1*`` the findings whose number starts
-    with 1, ``#R7`` / ``#R7*`` the findings of the reports so numbered, ``#PY-004`` / ``#AI*`` the
-    findings of that rule or of the rules starting with AI; these words combine with each other
-    and with the text (``scan code #GEN-007``). With ``#F12``, the status is not filtered: a
-    link to a finding shows it whatever its status. The text is also searched in the token label
+    contains it (case-insensitive, first 200 characters); ``finding:12`` keeps the finding 12 (the
+    link of a finding to the findings of its project), ``F1*`` the findings whose number starts
+    with 1, ``report:7`` / ``R7*`` the findings of the reports so numbered, ``rule:PY-004`` /
+    ``rule:AI*`` the findings of that rule or of the rules starting with AI; ``F12`` and ``R7``
+    keep the finding 12 or the report 7, and the findings with this word in their text. These
+    words combine with each other and with the text (``scan code rule:GEN-007``). A finding named
+    by its number is shown whatever its status. The text is also searched in the token label
     of the report, and in its author with ``with_author`` (a caller who may see it), as for the
     reports; ``author:alice`` (or ``author:ali*``) then keeps the findings of that author.
     ``project:shop``, ``sev:high,critical`` and ``status:accepted`` typed in ``search`` filter
@@ -263,9 +265,12 @@ def list_project_findings(
     names = _project_names(project)
     single = names[0] if len(names) == 1 else None
     filters = [_current()]
-    # "#F12" names one finding: shown whatever its status (a link opens it there)
-    if not any(_EXACT_FINDING.fullmatch(word) for word in (search or "")[:200].split()):
-        filters.append(or_(*(_status_filter(s, now) for s in statuses)))
+    # "F12" names one finding: shown whatever its status (a link opens it there)
+    named = [m.group(1) for w in _search_words(search) if (m := _EXACT_FINDING.fullmatch(w))]
+    by_status = [_status_filter(s, now) for s in statuses]
+    if named:
+        by_status.append(col(Finding.id).in_([int(number) for number in named]))
+    filters.append(or_(*by_status))
     if names:
         filters.append(col(SecurityReport.project).in_(names))
     if projects is not None:
@@ -300,23 +305,19 @@ def list_project_findings(
             found = true() if _typed_statuses(word) else None
         return found
 
-    by_id, text = _split_search(search or "", search_word)
-    filters.extend(by_id)
-    if text:
-        pattern = _contains_pattern(text)
-        searched = [
-            Finding.title,
-            Finding.rule_id,
-            Finding.cwe,
-            Finding.file_path,
-            Finding.description,
-            SecurityReport.project,
-            SecurityReport.branch,
-            SecurityReport.submitted_by,
-        ]
-        if with_author:
-            searched.append(SecurityReport.author)
-        filters.append(or_(*(col(column).ilike(pattern, escape="\\") for column in searched)))
+    searched = [
+        Finding.title,
+        Finding.rule_id,
+        Finding.cwe,
+        Finding.file_path,
+        Finding.description,
+        SecurityReport.project,
+        SecurityReport.branch,
+        SecurityReport.submitted_by,
+    ]
+    if with_author:
+        searched.append(SecurityReport.author)
+    filters.extend(_search_filters(search, search_word, searched))
     rank = case(*((Finding.severity == s, r) for s, r in SEVERITY_RANK.items()), else_=0)
 
     sort_columns: dict[str, list[ColumnElement]] = {
@@ -610,7 +611,7 @@ def list_risk_acceptances(
     acceptance, for paging.
     ``state`` and ``severity`` take one value or several (any of them matches). ``search`` keeps
     the acceptances whose title, rule, file, project, approver or reason contains it
-    (case-insensitive, first 200 characters); ``#F12``, ``#R7`` and ``#PY-004`` read as in
+    (case-insensitive, first 200 characters); ``F12``, ``R7`` and ``rule:PY-004`` read as in
     list_project_findings. ``dated`` keeps the acceptances with an expiry date (True) or without
     one (False).
     ``projects`` (the scope of a restricted caller) keeps only the acceptances of these projects.
@@ -637,19 +638,15 @@ def list_risk_acceptances(
         filters.append(or_(*(conditions[AcceptanceState(value)] for value in states)))
     if severities := _values(severity):
         filters.append(col(Finding.severity).in_(severities))
-    by_id, text = _split_search(search or "", _search_word)
-    filters.extend(by_id)
-    if text:
-        pattern = _contains_pattern(text)
-        searched = [
-            Finding.title,
-            Finding.rule_id,
-            Finding.file_path,
-            SecurityReport.project,
-            Finding.status_approver,
-            Finding.status_reason,
-        ]
-        filters.append(or_(*(col(column).ilike(pattern, escape="\\") for column in searched)))
+    searched = [
+        Finding.title,
+        Finding.rule_id,
+        Finding.file_path,
+        SecurityReport.project,
+        Finding.status_approver,
+        Finding.status_reason,
+    ]
+    filters.extend(_search_filters(search, _search_word, searched))
     comments = (
         select(func.count())
         .select_from(FindingComment)

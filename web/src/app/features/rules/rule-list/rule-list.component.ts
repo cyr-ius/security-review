@@ -108,7 +108,7 @@ export class RuleListComponent implements TabWithHeader {
   readonly catalog = rxResource({ stream: () => this.api.customRules() });
   /** Origin filter of the table ('' shows every rule). */
   readonly originFilter = signal<RuleOrigin[]>([]);
-  /** ``?search=`` of the address (the global search opens ``#PY-004`` here), then typed. */
+  /** ``?search=`` of the address (the global search opens ``rule:PY-004`` here), then typed. */
   readonly searchParam = input<string | undefined>(undefined, { alias: 'search' });
   readonly search = linkedSignal(() => this.searchParam() ?? '');
   readonly sort = new TableSort<RuleSortKey>('rules', ['id', 'severity', 'updated'], 'id', 'asc');
@@ -139,7 +139,7 @@ export class RuleListComponent implements TabWithHeader {
     const rules = this.catalog.value()?.rules ?? [];
     const origin = this.originFilter();
     const severity = this.severityFilter();
-    // "#PY-004" / "#AI*": that id, or the ids starting with AI (the global search opens it)
+    // "rule:PY-004" / "rule:AI*": that id, or the ids starting with AI (the global search opens it)
     const byId = idSearch(this.search());
     const filtered = rules.filter(
       (rule) =>

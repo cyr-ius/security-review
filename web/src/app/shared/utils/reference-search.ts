@@ -14,7 +14,7 @@ export function checklistSearchText(item: ChecklistItem): string {
 }
 
 /**
- * Whether a rule or a checklist item matches a search: ``#PY-004`` / ``#AI*`` its id (or the ids
+ * Whether a rule or a checklist item matches a search: ``rule:PY-004`` / ``rule:AI*`` its id (or the ids
  * starting so), else the text, case-insensitive; an empty search matches everything.
  */
 export function referenceMatches(id: string, text: string, query: string): boolean {

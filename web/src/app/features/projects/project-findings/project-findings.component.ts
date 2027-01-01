@@ -180,7 +180,7 @@ export class ProjectFindingsComponent {
   readonly appliedSearch = linkedSignal(() => (this.search() ?? '').trim());
   private searchTimer?: ReturnType<typeof setTimeout>;
 
-  /** Applied search split into ``#report:<number>`` (the findings of that report) and text. */
+  /** Applied search split into ``report:<number>`` (the findings of that report) and text. */
   private readonly searchQuery = computed(() => {
     const { reportId, text } = reportSearch(this.appliedSearch());
     return { reportId, search: text || undefined };

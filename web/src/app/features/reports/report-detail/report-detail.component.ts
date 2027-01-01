@@ -168,7 +168,7 @@ export class ReportDetailComponent {
   /** Local copy of the findings, updated in place after a triage decision. */
   readonly findings = linkedSignal<Finding[]>(() => this.report.value()?.findings ?? []);
 
-  /** Query parameter ?search= (set by the search of the top bar: ``text #report:<id>``). */
+  /** Query parameter ?search= (set by the search of the top bar: ``text report:<id>``). */
   readonly search = input<string>();
   /** Text searched in the findings of the report (title, rule, CWE, file, description...). */
   readonly searchInput = linkedSignal(() => this.search() ?? '');

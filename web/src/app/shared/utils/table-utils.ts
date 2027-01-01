@@ -1,19 +1,27 @@
+import { withoutHash } from './search-syntax';
+
 export type TableSortDirection = 'asc' | 'desc';
 
-/** Filter rows by searchable text, then sort a copy without mutating the source collection. */
 /**
- * ``#PY-004`` (that id) or ``#AI*`` (the ids starting with AI), case-insensitive, typed alone in
- * the search of a list of rules or checklist items; null for a text search.
+ * ``rule:PY-004`` (that id), ``rule:AI*`` (the ids starting with AI) or ``rule:sql`` (without
+ * digit: the ids containing it), case-insensitive, typed alone in the search of a list of rules
+ * or checklist items; null for a text search.
  */
 export function idSearch(query: string): ((id: string) => boolean) | null {
-  const found = /^#([A-Za-z][\w.:-]{0,59})(\*?)$/.exec(query.trim());
+  const found = /^rule:([A-Z][\w.:-]{0,59})(\*?)$/i.exec(withoutHash(query.trim()));
   if (!found) {
     return null;
   }
   const name = found[1].toUpperCase();
-  return found[2] ? (id) => id.toUpperCase().startsWith(name) : (id) => id.toUpperCase() === name;
+  if (found[2]) {
+    return (id) => id.toUpperCase().startsWith(name);
+  }
+  return /\d/.test(name)
+    ? (id) => id.toUpperCase() === name
+    : (id) => id.toUpperCase().includes(name);
 }
 
+/** Filter rows by searchable text, then sort a copy without mutating the source collection. */
 export function filterAndSortRows<T>(
   rows: readonly T[],
   query: string,

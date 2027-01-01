@@ -116,7 +116,7 @@ export class FindingsPageComponent {
   readonly list = computed(() => this.findingList() ?? this.acceptanceList());
 
   constructor() {
-    // A link to a finding (?search=#F12) does not tell its kind: open the view that lists it
+    // A link to a finding (?search=finding:12) does not tell its kind: open the view that lists it
     effect(() => {
       const list = this.findingList();
       if (!this.view() && list?.onlyElsewhere()) {

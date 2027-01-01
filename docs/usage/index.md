@@ -37,7 +37,7 @@ allow.
 - **Review**
 
 **Findings** and **Vulnerabilities** need `reports.read`. **Reports** is open to every user.
-Each shows only the projects you read. Open **Reports** from the search field (`#report:*`) or
+Each shows only the projects you read. Open **Reports** from the search field (`report:*`) or
 with **All reports** on **Findings**.
 
 **Findings** shows the number of open findings in your projects. An hourglass counts the risk
@@ -66,22 +66,23 @@ reports. **Enter** opens the first suggestion.
 | Type | To |
 |---|---|
 | `sql injection` | Search findings, reports, rules, checklists and standards |
-| `#R12`, `#report:12` | Open report 12 |
-| `xss #R12`, `xss #report:12` | Open report 12 and search "xss" in its findings |
-| `#F34`, `#finding:34` | Open finding 34 among those of its project, whatever its status |
-| `#5` | Offer finding F5 and report R5 |
-| `#PY-004`, `#PY-01` | Offer the rule, checklist item and findings of that id |
-| `scan code #GEN-007`, `xss #F12`, `#R12 #PY-004` | Search these words in the findings of that rule, number or report |
-| `#F1*`, `#R2*`, `#AI*` | Find numbers or ids starting with `1`, `2` or `AI` (`*` after any `#`) |
-| `#report:text`, `xss #F*` | Search only the reports, or only the findings |
-| `#R*`, `#F*`, `*` (or `#report:*`, `#finding:*`) | List every report, every finding, or offer both |
+| `R12`, `report:12` | Open report 12 |
+| `xss R12`, `xss report:12` | Open report 12 and search "xss" in its findings |
+| `F34`, `finding:34` | Open finding 34 among those of its project, whatever its status |
+| `5` | Offer finding F5 and report R5, then search the text |
+| `PY-004`, `PY-01` | Open the rule or checklist item of that id, or search the text |
+| `rule:PY-004` | Offer only the rule, checklist item and findings of that id |
+| `scan code rule:GEN-007`, `xss finding:12`, `report:12 rule:PY-004` | Search these words in the findings of that rule, number or report |
+| `F1*`, `R2*`, `rule:AI*` | Find numbers or ids starting with `1`, `2` or `AI` |
+| `report:text`, `xss F*` | Search only the reports, or only the findings |
+| `R*`, `F*`, `*` (or `report:*`, `finding:*`) | List every report, every finding, or offer both |
 | `sql project:shop` | Search only in project `shop` |
 | `date:2026-11`, `date:>=2026-11-01`, `date:<2026` | Filter by day, month or year (UTC), after (`>`, `>=`) or before (`<`, `<=`) |
 | `author:alice`, `xss author:ali*` | Filter by author, or authors starting with `ali` |
 | `severity:high,critical` (or `sev:`) | Keep these severities (risk level for reports) |
 | `status:accepted` | Keep findings of this status |
 | `CVE-2021-44228`, `lodash@4.17.20`, `vuln:lodash` | Find an advisory or package, with the [projects affected](vulnerabilities.md) |
-| `rule:PY-004`, `cwe:89` | Search this as plain text |
+| `cwe:89` | Search this as plain text |
 
 Good to know:
 
@@ -90,12 +91,15 @@ Good to know:
   others.
 - Rules, checklists and standards are searched without filter, according to your permissions.
   Rules and checklists need `rules.read`; findings need `reports.read`.
-- Reports are numbered `R12` and findings `F34`. A rule id needs a digit or `*`: `#include` stays
-  text.
+- Reports are numbered `R12` and findings `F34`, as on the pages. Such a word can also be text
+  (`F5`, `R2`): both are searched. Type `finding:5` or `report:2` for the number only.
+- `rule:` finds the exact id, the ids starting with the text (`rule:AI*`) or, without a digit,
+  those containing it (`rule:sql`).
+- Links saved with the former `#` syntax (`#F34`) still work until the next major version.
 - Statuses are `open`, `unread`, `fixed`, `accepted`, `false_positive`, `acknowledged`. Without
   `status:`, every status is found. Two `date:` filters make a range.
-- Filters and text combine in any order: `sql project:shop sev:high #F*`. Use one `#report:` or
-  `#finding:` (`#R`, `#F`) per search.
+- Filters and text combine in any order: `sql project:shop sev:high F*`. Use one `report:` or
+  `finding:` per search.
 - An unknown filter value (`sev:urgent`) is searched as text. A project name typed in full comes
   first.
 
@@ -189,7 +193,7 @@ highlighted one.
 
 When the page opens, **Enter** goes to **Review open findings**.
 
-**Review**: **Findings** and **Vulnerabilities** for the users holding `reports.read` (on the projects they read); **Reports** for every user (on the projects they read), opened from the search field (`#report:*`) or **All reports** on the **Findings** page
+**Review**: **Findings** and **Vulnerabilities** for the users holding `reports.read` (on the projects they read); **Reports** for every user (on the projects they read), opened from the search field (`report:*`) or **All reports** on the **Findings** page
 
 | Page | What for |
 |---|---|
@@ -204,14 +208,14 @@ reports of the listed projects.
 - Narrow the list with the search field (same syntax as [above](#searching)) and the project,
   status, severity and review type filters, which accept several values.
 - `status:` replaces the status filter.
-- On this page, `#report:<number>` or `#R<number>` lists the findings of that report. `#F<number>`
-  alone shows one finding, `#PY-004` alone the findings of one rule.
+- On this page, `report:<number>` lists the findings of that report, `finding:<number>` shows
+  one finding and `rule:PY-004` the findings of one rule.
 - [Code and dependencies](triage.md#code-and-dependencies) are on separate tabs.
 - The advisories of one vulnerable dependency are folded in one row, whose box selects them all.
   When an agent proposes the same status and reason for all, apply or reject it once.
 - A finding also opens at [`/ui/findings/<id>`](triage.md#opening-a-finding-directly).
 
-**Reports** filters by project and risk level (its search also reads `#R12`, `#R1*`,
+**Reports** filters by project and risk level (its search also reads `R12`, `R1*`,
 `project:`, `sev:`, `date:` and `author:`). A **Report** shows:
 
 - summary, [duration](../reference/prompts-tools.md#duration-of-a-report),
