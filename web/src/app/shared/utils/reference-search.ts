@@ -1,5 +1,6 @@
 import { ChecklistItem, CustomRule } from '../../core/models/api.models';
 import { idSearch } from './table-utils';
+import { matchesText } from './text-search';
 
 /** Text of a rule searched by the Rules page and by the global search. */
 export function ruleSearchText(rule: CustomRule): string {
@@ -15,13 +16,9 @@ export function checklistSearchText(item: ChecklistItem): string {
 
 /**
  * Whether a rule or a checklist item matches a search: ``rule:PY-004`` / ``rule:AI*`` its id (or the ids
- * starting so), else the text, case-insensitive; an empty search matches everything.
+ * starting so), else its text (see matchesText).
  */
 export function referenceMatches(id: string, text: string, query: string): boolean {
   const byId = idSearch(query);
-  if (byId) {
-    return byId(id);
-  }
-  const normalized = query.trim().toLocaleLowerCase();
-  return !normalized || text.toLocaleLowerCase().includes(normalized);
+  return byId ? byId(id) : matchesText(text, query);
 }

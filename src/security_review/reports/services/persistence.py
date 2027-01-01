@@ -45,6 +45,7 @@ from ...storage.models import (
 )
 from ...storage.project_names import normalize_project
 from ...storage.projects import ensure_project
+from ...storage.text_search import contains_any, search_words, text_terms
 from .. import coverage, policies
 from ..sarif import issue_fingerprint
 from .core import (
@@ -655,8 +656,8 @@ def _without_hash(word: str) -> str:
 
 
 def _search_words(search: str | None) -> list[str]:
-    """The words of a search (its first 200 characters)."""
-    return [_without_hash(word) for word in (search or "")[:200].split()]
+    """The words of a search (a quoted text is one word, see text_search.search_words)."""
+    return [_without_hash(word) for word in search_words(search)]
 
 
 # "author:alice" / "author:ali*": the reports of that author, or of the authors starting so
@@ -701,7 +702,7 @@ def _known(values: list[str], known: type[StrEnum]) -> list[Any] | None:
 def _typed_statuses(search: str | None) -> list[FindingStatusFilter]:
     """The statuses typed in ``search`` (``status:accepted``), which replace the status filter."""
     typed: list[FindingStatusFilter] = []
-    for word in (search or "")[:200].split():
+    for word in _search_words(search):
         found = _filter_word(word)
         if found and found[0] == "status" and (statuses := _known(found[1], FindingStatusFilter)):
             typed.extend(statuses)
@@ -766,25 +767,15 @@ def _date_filter(word: str, column: Any) -> ColumnElement[bool] | None:
     return and_(col(column) >= start, col(column) < end)
 
 
-def _contains_pattern(search: str) -> str:
-    """ILIKE pattern matching ``search`` anywhere (first 200 characters, wildcards escaped)."""
-    escaped = search[:200].replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
-    return f"%{escaped}%"
-
-
 def _search_filters(
     search: str | None,
     to_filter: Callable[[str], ColumnElement[bool] | None],
     columns: Collection[Any],
 ) -> list[ColumnElement[bool]]:
     """The filters of a search: the words ``to_filter`` reads (``rule:GEN-007``,
-    ``author:alice``), and the rest of the words, searched together as text in ``columns``.
-    ``F5`` or ``R2`` keeps what has this number and what has this word in its text."""
-
-    def contains(text: str) -> ColumnElement[bool]:
-        pattern = _contains_pattern(text)
-        return or_(*(col(column).ilike(pattern, escape="\\") for column in columns))
-
+    ``author:alice``) all apply; the other words are text, at least one of them being in one of
+    ``columns`` (``"scan base"``: this exact text). ``F5`` or ``R2`` keeps what has this number
+    and what has this word in its text."""
     filters: list[ColumnElement[bool]] = []
     words: list[str] = []
     for word in _search_words(search):
@@ -792,11 +783,11 @@ def _search_filters(
         if found is None:
             words.append(word)
         elif _BARE_NUMBER.fullmatch(word):
-            filters.append(or_(found, contains(word)))
+            filters.append(or_(found, contains_any(columns, [word])))
         else:
             filters.append(found)
-    if words:
-        filters.append(contains(" ".join(words)))
+    if terms := text_terms(words):
+        filters.append(contains_any(columns, terms))
     return filters
 
 

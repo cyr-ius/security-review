@@ -1,4 +1,5 @@
 import { withoutHash } from './search-syntax';
+import { matchesText } from './text-search';
 
 export type TableSortDirection = 'asc' | 'desc';
 
@@ -29,12 +30,8 @@ export function filterAndSortRows<T>(
   searchableText: (row: T) => string,
   compare: (left: T, right: T) => number,
 ): T[] {
-  const normalizedQuery = query.trim().toLocaleLowerCase();
   return rows
-    .filter(
-      (row) =>
-        !normalizedQuery || searchableText(row).toLocaleLowerCase().includes(normalizedQuery),
-    )
+    .filter((row) => matchesText(searchableText(row), query))
     .sort((left, right) => {
       const result = compare(left, right);
       return direction === 'asc' ? result : -result;

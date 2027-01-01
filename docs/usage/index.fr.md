@@ -67,7 +67,8 @@ les projets dont le nom contient le texte. Elle affiche les 5 premiers findings 
 
 | Saisie | Pour |
 |---|---|
-| `sql injection` | Chercher dans les findings, rapports, règles, checklists et normes |
+| `sql injection` | Trouver « sql », « injection » ou les deux dans les findings, rapports, règles, checklists et normes |
+| `"sql injection"` | Trouver ce texte exact |
 | `R12`, `report:12` | Ouvrir le rapport 12 |
 | `xss R12`, `xss report:12` | Ouvrir le rapport 12 en cherchant « xss » dans ses findings |
 | `F34`, `finding:34` | Ouvrir le finding 34 parmi ceux de son projet, quel que soit son statut |
@@ -93,6 +94,10 @@ les projets dont le nom contient le texte. Elle affiche les 5 premiers findings 
   aussi l'auteur ; pour les autres, `author:` est du simple texte.
 - Règles, checklists et normes sont cherchées sans filtre, selon vos droits. Les règles et
   checklists exigent `rules.read`, les findings `reports.read`.
+- Plusieurs mots élargissent la recherche : un seul suffit. Les filtres la restreignent : tous
+  s'appliquent.
+- Les guillemets doubles désignent toujours du texte : `"F5"` n'ouvre pas le finding 5. Ils
+  fonctionnent aussi dans la recherche d'une liste.
 - Les rapports sont numérotés `R12` et les findings `F34`, comme dans les pages. Un tel mot peut
   aussi être du texte (`F5`, `R2`) : les deux sont cherchés. Saisissez `finding:5` ou `report:2`
   pour le numéro seul.

@@ -6,6 +6,7 @@ import {
   Severity,
 } from '../../core/models/api.models';
 import { withoutHash } from '../../shared/utils/search-syntax';
+import { matchesText, splitSearch, textTerms } from '../../shared/utils/text-search';
 
 /** Longest text sent to the search of the findings or of the reports (the API refuses more). */
 export const MAX_SEARCH_CHARS = 200;
@@ -104,7 +105,7 @@ interface ParsedSearch {
   /** ``report:`` or ``finding:``, with its value (the first one only). */
   qualifier?: { scope: 'report' | 'finding'; value: string };
   filters: SearchFilters;
-  /** Words searched as text, spaces collapsed, ``*`` alone for everything. */
+  /** Words searched as text (one of them or more; an exact text between double quotes), ``*`` alone for everything. */
   text: string;
   /** Nothing but text: the projects may be offered. */
   plain: boolean;
@@ -117,9 +118,9 @@ function values<T extends string>(value: string, known: readonly T[]): T[] | nul
   return kept.length === given.length ? kept : null;
 }
 
-/** The words of a search. */
+/** The words of a search (``"scan base"`` is one, always searched as text). */
 function searchWords(raw: string): string[] {
-  return raw.trim().split(/\s+/).filter(Boolean).map(withoutHash);
+  return splitSearch(raw).map(withoutHash);
 }
 
 function parse(raw: string): ParsedSearch {
@@ -300,8 +301,11 @@ function listTargets(raw: string): SearchTarget[] {
     { kind: 'reports', text, filters },
   ];
   // The name of a package is one word
+  const terms = textTerms(text);
   const packages: SearchTarget[] =
-    plain && text && !text.includes(' ') ? [{ kind: 'vulnerabilities', search: text }] : [];
+    plain && terms.length === 1 && !terms[0].includes(' ')
+      ? [{ kind: 'vulnerabilities', search: text.replaceAll('"', '') }]
+      : [];
   return ADVISORY_OR_VERSION.test(text)
     ? [...packages, ...lists, ...references]
     : [...lists, ...packages, ...references];
@@ -328,7 +332,7 @@ export function reportSearch(raw: string): { reportId?: number; text: string } {
 }
 
 /**
- * Projects whose name contains the query (text only), at most three: the exact name first.
+ * Projects whose name matches the query (text only, see matchesText), at most three: the exact name first.
  * Each one can be opened, or give its findings or its reports.
  */
 export function projectTargets(raw: string, projects: readonly string[]): SearchTarget[] {
@@ -338,7 +342,7 @@ export function projectTargets(raw: string, projects: readonly string[]): Search
     return [];
   }
   return projects
-    .filter((name) => name.toLowerCase().includes(query))
+    .filter((name) => matchesText(name, text))
     .sort((a, b) => Number(b.toLowerCase() === query) - Number(a.toLowerCase() === query))
     .slice(0, MAX_PROJECTS)
     .flatMap((name): SearchTarget[] => [

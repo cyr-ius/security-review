@@ -65,7 +65,8 @@ reports. **Enter** opens the first suggestion.
 
 | Type | To |
 |---|---|
-| `sql injection` | Search findings, reports, rules, checklists and standards |
+| `sql injection` | Find "sql", "injection" or both in findings, reports, rules, checklists and standards |
+| `"sql injection"` | Find this exact text |
 | `R12`, `report:12` | Open report 12 |
 | `xss R12`, `xss report:12` | Open report 12 and search "xss" in its findings |
 | `F34`, `finding:34` | Open finding 34 among those of its project, whatever its status |
@@ -91,6 +92,9 @@ Good to know:
   others.
 - Rules, checklists and standards are searched without filter, according to your permissions.
   Rules and checklists need `rules.read`; findings need `reports.read`.
+- Several words widen the search: one of them is enough. Filters narrow it: all of them apply.
+- Double quotes always mean text: `"F5"` does not open finding 5. They also work in the search of
+  a list.
 - Reports are numbered `R12` and findings `F34`, as on the pages. Such a word can also be text
   (`F5`, `R2`): both are searched. Type `finding:5` or `report:2` for the number only.
 - `rule:` finds the exact id, the ids starting with the text (`rule:AI*`) or, without a digit,

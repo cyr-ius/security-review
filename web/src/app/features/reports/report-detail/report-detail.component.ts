@@ -50,6 +50,7 @@ import {
 } from '../../../shared/components/table-controls/table-controls.component';
 import { formatDuration } from '../../../shared/utils/duration';
 import { PackageGroup, groupByPackage } from '../../../shared/utils/package-groups';
+import { matchesText } from '../../../shared/utils/text-search';
 
 /** One report: metadata, summary and findings, with triage for triagers. */
 @Component({
@@ -398,13 +399,9 @@ export class ReportDetailComponent {
   }
 }
 
-/** True when the finding contains the text (case-insensitive; no text: every finding). */
+/** True when the finding matches the search (see matchesText; no text: every finding). */
 function matches(finding: Finding, search: string): boolean {
-  const text = search.trim().toLowerCase();
-  if (!text) {
-    return true;
-  }
-  return [
+  const text = [
     finding.title,
     finding.rule_id,
     finding.cwe,
@@ -414,5 +411,6 @@ function matches(finding: Finding, search: string): boolean {
     finding.description,
     finding.evidence,
     finding.recommendation,
-  ].some((value) => value?.toLowerCase().includes(text));
+  ].join('\n');
+  return matchesText(text, search);
 }

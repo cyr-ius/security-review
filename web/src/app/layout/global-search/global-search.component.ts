@@ -69,6 +69,7 @@ const SECTION_TITLES: Record<SuggestionSection, MessageKey | null> = {
 /** Syntax reminded while the field is empty. */
 const SYNTAX: readonly { example: string; label: MessageKey }[] = [
   { example: 'sql injection', label: 'layout.searchHelpText' },
+  { example: '"sql injection"', label: 'layout.searchHelpPhrase' },
   { example: 'R12 · F34', label: 'layout.searchHelpOpen' },
   { example: '5', label: 'layout.searchHelpNumber' },
   { example: 'PY-004 · rule:PY-004', label: 'layout.searchHelpRule' },

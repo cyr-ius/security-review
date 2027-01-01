@@ -36,6 +36,8 @@ def test_create_normalizes_and_lists_without_content():
     # The search reads the content too, which the listing leaves out
     assert [item["slug"] for item in standards.list_standards(search="USE RUFF")] == ["python"]
     assert standards.list_standards(search="%") == []
+    assert len(standards.list_standards(search="nowhere ruff")) == 1
+    assert standards.list_standards(search='"nowhere ruff"') == []
 
 
 @pytest.mark.parametrize(

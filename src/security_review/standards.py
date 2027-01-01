@@ -17,7 +17,6 @@ import tomllib
 from collections.abc import Iterable
 
 import tomlkit
-from sqlalchemy import or_
 from sqlalchemy.exc import IntegrityError
 from sqlmodel import col, func, select
 
@@ -25,6 +24,7 @@ from .config import get_settings
 from .reports.services import NotFoundError
 from .storage.database import session_scope
 from .storage.models import DevStandard, utcnow
+from .storage.text_search import contains_any, search_words, text_terms
 
 MAX_STANDARDS = 200
 MAX_TITLE_CHARS = 200
@@ -148,25 +148,22 @@ def _full(row: DevStandard) -> dict:
 def list_standards(include_disabled: bool = False, search: str | None = None) -> list[dict]:
     """Return the standards without their content, ordered by slug.
 
-    ``search`` keeps the standards whose slug, title, description or content contains it
-    (case-insensitive, first 200 characters): the web interface searches the content it does
-    not load.
+    ``search`` keeps the standards whose slug, title, description or content contains one of
+    its words, or the exact text between double quotes (case-insensitive, first 200 characters):
+    the web interface searches the content it does not load.
     """
     with session_scope() as session:
         query = select(DevStandard).order_by(col(DevStandard.slug))
         if not include_disabled:
             query = query.where(col(DevStandard.enabled).is_(True))
-        if search and search.strip():
-            text = search.strip()[:200]
-            escaped = text.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
-            pattern = f"%{escaped}%"
-            searched = (DevStandard.slug, DevStandard.title, DevStandard.description)
-            query = query.where(
-                or_(
-                    *(col(column).ilike(pattern, escape="\\") for column in searched),
-                    col(DevStandard.content).ilike(pattern, escape="\\"),
-                )
+        if terms := text_terms(search_words(search)):
+            searched = (
+                DevStandard.slug,
+                DevStandard.title,
+                DevStandard.description,
+                DevStandard.content,
             )
+            query = query.where(contains_any(searched, terms))
         return [_summary(row) for row in session.exec(query).all()]
 
 

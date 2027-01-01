@@ -218,7 +218,7 @@ def test_list_reports_filters_and_counts():
     assert [r["project"] for r in services.list_reports(search=f"report report:{first_id}")] == [
         "a"
     ]
-    assert services.list_reports(search=f"report b R{first_id}") == []
+    assert services.list_reports(search=f'"report b" R{first_id}') == []
     assert [r["project"] for r in services.list_reports(search="sev:critical")] == ["a"]
     assert [r["project"] for r in services.list_reports(search="project:b")] == ["b"]
     assert services.list_reports(search="project:..") == []
@@ -385,6 +385,15 @@ def test_list_project_findings_across_reports(monkeypatch, triage):
     assert services.list_project_findings("shop", search="rce rule:PY-004")["total"] == 1
     assert services.list_project_findings("shop", search="weak rule:PY-004")["total"] == 0
     assert services.list_project_findings("shop", search=f"sql F{high['id']}")["total"] == 1
+    # Words: one of them or both; between double quotes, the exact text, never read as a filter
+    assert services.list_project_findings("shop", search="rce nowhere")["total"] == 1
+    assert services.list_project_findings("shop", search='"rce nowhere"')["total"] == 0
+    assert services.list_project_findings("shop", search='"User  input concatenated"')["total"] == 2
+    assert services.list_project_findings("shop", search='"input user"')["total"] == 0
+    assert services.list_project_findings("shop", search=f'"F{high["id"]}"')["total"] == 0
+    assert services.list_project_findings("shop", search='"rce status:accepted"')["total"] == 0
+    many = " ".join(f"{chr(0x4E00 + n)}" for n in range(100))  # bounded: no error of the database
+    assert services.list_project_findings("shop", search=many)["total"] == 0
     # The former "#" syntax of the saved links; "#include" stays text
     for link in (f"#F{low.id}", f"#finding:{low.id}"):
         assert services.list_project_findings("shop", search=link)["total"] == 1

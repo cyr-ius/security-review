@@ -230,7 +230,8 @@ def list_project_findings(
     None (or empty) lists every project;
     ``projects`` (the scope of a restricted caller) keeps only the findings of these projects.
     ``search`` keeps the findings whose title, rule, CWE, file, description, project or branch
-    contains it (case-insensitive, first 200 characters); ``finding:12`` keeps the finding 12 (the
+    contains one of its words, or the exact text between double quotes (``"scan base"``;
+    case-insensitive, first 200 characters); ``finding:12`` keeps the finding 12 (the
     link of a finding to the findings of its project), ``F1*`` the findings whose number starts
     with 1, ``report:7`` / ``R7*`` the findings of the reports so numbered, ``rule:PY-004`` /
     ``rule:AI*`` the findings of that rule or of the rules starting with AI; ``F12`` and ``R7``
@@ -610,8 +611,8 @@ def list_risk_acceptances(
     ``limit`` is capped by SECREVIEW_MAX_LIST_LIMIT; ``total`` counts every matching
     acceptance, for paging.
     ``state`` and ``severity`` take one value or several (any of them matches). ``search`` keeps
-    the acceptances whose title, rule, file, project, approver or reason contains it
-    (case-insensitive, first 200 characters); ``F12``, ``R7`` and ``rule:PY-004`` read as in
+    the acceptances whose title, rule, file, project, approver or reason contains one of its
+    words (case-insensitive, first 200 characters); ``F12``, ``R7`` and ``rule:PY-004`` read as in
     list_project_findings. ``dated`` keeps the acceptances with an expiry date (True) or without
     one (False).
     ``projects`` (the scope of a restricted caller) keeps only the acceptances of these projects.
