@@ -146,6 +146,7 @@ from .new_code import (  # noqa: F401
     DiffAwareGateResult,
     NewCodeEvaluationPublic,
 )
+from .notifications import Notification  # noqa: F401
 from .policies import (  # noqa: F401
     FallbackFixSeverity,
     PolicyRef,

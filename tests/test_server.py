@@ -1810,6 +1810,7 @@ CONTROLLER_MODULES = (
     "security_review.auth.oidc",
     "security_review.auth.oauth_server",
     "security_review.observability.audit_syslog",
+    "security_review.observability.notifications",
     "security_review.connectors",
     "security_review.update_check",
     "security_review.web_api",

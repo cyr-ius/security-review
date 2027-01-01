@@ -220,3 +220,17 @@ vérifiés, à traiter comme « inconnus ».
 
 `GET /api/v1/vulnerabilities/csv` prend les mêmes recherche, filtre et tri et renvoie l'export
 CSV. Son en-tête `X-Export-Truncated` vaut `true` quand il a été coupé.
+
+## API des notifications
+
+`GET /api/v1/notifications` renvoie les lignes de la [cloche](../../usage/index.md#notifications),
+la plus urgente d'abord, selon les permissions de l'appelant :
+
+```bash
+curl -H "Authorization: Bearer $TOKEN" https://secreview.example.com/api/v1/notifications
+# [{"kind": "advisories_failed", "level": "danger", "count": 1, "at": "2027-01-01T03:00:12", "version": null}]
+```
+
+`level` vaut `danger`, `warning` ou `info`, et `count` est le nombre d'éléments. `at` est la date
+concernée (mise à jour échouée, dernier import, première expiration) et `version` la version
+disponible.

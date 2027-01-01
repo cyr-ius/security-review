@@ -159,6 +159,7 @@ l'utiliser.
 | Normalisation des noms de projet (minuscules, nom du dépôt, `-` seul séparateur), appliquée à toute entrée | `storage/project_names.py` |
 | Persistance, schéma (purge des rapports sans findings et de l'audit : `storage/retention.py` ; couverture déclarée d'une revue, contrôlée avec le registre : `reports/coverage.py` ; battements de cœur des processus Controller et MCP en marche, pour la page **Activité** : `storage/server_instances.py`) | `storage/models.py`, `reports/services/` (paquet par domaine : `core`, `persistence`, `triage`, `findings`, `exports`, `scope`), `reports/coverage.py`, `storage/retention.py`, `storage/database.py`, `storage/migrations/` (Alembic) |
 | Journal d'audit (écrit par `services`, `token_store` et `access_control` dans la transaction du changement ; envoi syslog facultatif par le contrôleur) ; métriques Prometheus du contrôleur (`/metrics`, rôle `metrics`) | `observability/audit.py`, `observability/audit_syslog.py` ; `observability/metrics.py` |
+| Notifications de l'interface web (cloche) : états calculés à chaque requête, selon les permissions de l'appelant | `observability/notifications.py`, `web_api/notification_routes.py` |
 | Carte d'identité d'un projet (exposition, URL, type..., signalée par l'agent dans `save_security_report`, confirmée par une personne : deux colonnes de `Project`) ; recommandations WAF (familles de l'OWASP Core Rule Set selon les findings ouverts, outil `get_waf_recommendations`) ; risque brut et résiduel de la page **Référentiels de sécurité** et du rapport PDF | `reports/project_profile.py` ; `reports/waf.py` ; `reports/risk.py` |
 | Export et tendances | `reports/sarif.py`, `reports/trends.py` |
 | Connecteurs : envoi des findings vers des systèmes externes (tickets, registre de vulnérabilités...), manuel et automatique par le contrôleur : API publique des connecteurs (contrat des connecteurs tiers, versionné), registre (intégrés + plugins autorisés par `SECREVIEW_CONNECTORS_PLUGINS`), connexions, client HTTP imposé, Jira et ServiceNow | paquet `connectors/` (`api.py`, `registry.py`, `connections.py`, `transport.py`, `core.py`, `jira.py`, `servicenow.py`), `web_api/connector_routes.py`, exemple `examples/connector/` |
@@ -250,7 +251,7 @@ C'est un outil de sécurité : un écart ici est un bug bloquant.
   route d'écriture sans jeton. N'ajoutez pas de route
   web au serveur MCP ni d'endpoint MCP au contrôleur.
 - **Le serveur MCP ne charge aucun module du contrôleur** qui sort sur le réseau ou sert ses
-  routes (`controller`, `advisory_sync`, `oidc`, `oauth_server`, `audit_syslog`, `connectors`,
+  routes (`controller`, `advisory_sync`, `oidc`, `oauth_server`, `audit_syslog`, `observability.notifications`, `connectors`,
   `update_check`, `web_api`, `engines.remote`, `engines.worker`, `engines.enrollment`, `engines.controller_client`, `engines.rule_sync`, `auth.engine_clients`), même indirectement ;
   `tests/test_server.py` le vérifie. Un module partagé par les
   deux processus (comme `app_settings`) les importe dans la fonction qui s'en sert.

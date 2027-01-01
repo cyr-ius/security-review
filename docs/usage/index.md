@@ -99,6 +99,25 @@ Good to know:
 - An unknown filter value (`sev:urgent`) is searched as text. A project name typed in full comes
   first.
 
+### Notifications
+
+The **bell** in the top bar lists what needs your attention, and its number is red when something
+is urgent. Click a line to open the page that settles it: the line disappears once it is done.
+
+You only see what your permissions let you settle:
+
+| Notification | Permission |
+|---|---|
+| New version of Security Review (needs [`SECREVIEW_UPDATE_CHECK_ENABLED=true`](../reference/configuration.md)) | `settings.manage` |
+| OSV database update failed or incomplete, or database older than 30 days | `settings.manage` |
+| No scan engine online, although they are in use | `settings.manage` |
+| Findings a connector could not send in the last 7 days | `settings.manage` |
+| Artifactory applications requested | `settings.manage` |
+| Tokens that expire within 14 days | `tokens.manage` |
+| Projects requested by the agents | `projects.create` |
+| Scan rules proposed by the agents | `rules.manage` |
+| Statuses proposed by the agents, risk acceptances expired or to renew | `findings.triage` |
+
 ### Your account and the display
 
 Your name, at the right of the top bar, opens **My account** and **Log out**. **My account**
@@ -125,7 +144,7 @@ The question mark next to a title opens the documentation of the page.
 - **Projects**, **Findings**, **Reports** and **Audit log** reload when you come back to the
   browser tab. Not after **Load more**, nor on **Findings** once you triaged there: use
   **Refresh** (circular arrow). Settings and reference pages have no **Refresh**.
-- The numbers on the menu and on the **Findings** tabs are read again when you change page or tab,
+- The bell, the numbers on the menu and on the **Findings** tabs are read again when you change page or tab,
   or come back to the browser tab; **Findings** also reads those of its tabs each time its list
   loads.
 - If the Controller server stops answering, **Backend unavailable** opens. It retries after 5 s,

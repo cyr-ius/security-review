@@ -777,6 +777,10 @@ export type AdvisoryUpdate = Refine<Api.AdvisoryUpdate, { trigger: 'schedule' | 
 /** GET /api/v1/advisories */
 export type AdvisoryOverview = Refine<Api.AdvisoryOverview, { updates: AdvisoryUpdate[] }>;
 
+/** GET /api/v1/notifications (named apart from the Notification of the browser). */
+export type AppNotification = Api.Notification;
+export type NotificationKind = Api.NotificationKind;
+
 /** GET /api/v1/vulnerabilities: advisories found and the projects they affect. */
 export type VulnerabilityPage = Api.VulnerabilityPage;
 export type Vulnerability = Api.Vulnerability;

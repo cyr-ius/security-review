@@ -18,6 +18,7 @@ import { describeGrants } from '../shared/utils/permission-utils';
 import { reloadOnReturn } from '../shared/utils/reload-on-return';
 import { scanEngineOutage } from '../shared/utils/scan-engine-outage';
 import { GlobalSearchComponent } from './global-search/global-search.component';
+import { NotificationBellComponent } from './notification-bell/notification-bell.component';
 import { SessionExpiredComponent } from './session-expired/session-expired.component';
 import { UserAvatarComponent } from '../shared/components/user-avatar/user-avatar.component';
 
@@ -51,6 +52,7 @@ interface NavItem {
   selector: 'app-layout',
   imports: [
     GlobalSearchComponent,
+    NotificationBellComponent,
     RouterOutlet,
     RouterLink,
     RouterLinkActive,
@@ -192,8 +194,8 @@ export class LayoutComponent {
   /** Entries of the Revue section the current user may open. */
   readonly reviewNav = computed(() => this.allowed(this.reviewItems));
 
-  /** Counts the navigations, so that the badges follow the triage done on the pages. */
-  private readonly navigations = toSignal(
+  /** Counts the navigations, so that the badges and the bell follow the triage done on the pages. */
+  readonly navigations = toSignal(
     this.router.events.pipe(
       filter((event) => event instanceof NavigationEnd),
       map((_, index) => index),

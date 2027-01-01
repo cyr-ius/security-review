@@ -10,6 +10,7 @@ import {
   AuditPage,
   AuditQuery,
   AuditSyslogSettings,
+  AppNotification,
   AuditSyslogUpdate,
   AuthConfig,
   AuthSource,
@@ -1037,6 +1038,11 @@ export class ApiService {
 
   advisories(): Observable<AdvisoryOverview> {
     return this.http.get<AdvisoryOverview>(`${API_URL}/advisories`);
+  }
+
+  /** What deserves the attention of the user, the most urgent first. */
+  notifications(): Observable<AppNotification[]> {
+    return this.http.get<AppNotification[]>(`${API_URL}/notifications`);
   }
 
   /** Advisories found by a search, or those that affect a project, with these projects. */

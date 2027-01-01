@@ -215,3 +215,16 @@ projects not checked, to handle as "unknown".
 
 `GET /api/v1/vulnerabilities/csv` takes the same search, filter and sort and returns the CSV
 export. Its `X-Export-Truncated` header is `true` when it was cut.
+
+## Notifications API
+
+`GET /api/v1/notifications` returns the lines of the [bell](../../usage/index.md#notifications),
+the most urgent first, according to the permissions of the caller:
+
+```bash
+curl -H "Authorization: Bearer $TOKEN" https://secreview.example.com/api/v1/notifications
+# [{"kind": "advisories_failed", "level": "danger", "count": 1, "at": "2027-01-01T03:00:12", "version": null}]
+```
+
+`level` is `danger`, `warning` or `info`, and `count` the number of items. `at` is the date it
+refers to (failed update, last import, first expiry) and `version` the version available.

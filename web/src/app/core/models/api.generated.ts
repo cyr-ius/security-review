@@ -1293,6 +1293,21 @@ export interface NewCodeEvaluationPublic {
   created_at: string;
 }
 
+/** Something that deserves the attention of the caller. */
+export interface Notification {
+  kind: NotificationKind;
+  level: NotificationLevel;
+  count: number;
+  at: string | null;
+  version: string | null;
+}
+
+/** What a notification is about; the web interface holds its text and its link. */
+export type NotificationKind = "security_update" | "new_version" | "advisories_failed" | "advisories_partial" | "advisories_stale" | "scan_engines_offline" | "exports_failed" | "tokens_expiring" | "project_requests" | "rule_proposals" | "artifact_requests" | "status_proposals" | "acceptances_due";
+
+/** How urgent a notification is, the most urgent first. */
+export type NotificationLevel = "danger" | "warning" | "info";
+
 /** A registered MCP client (its name and redirect URIs are chosen by the client). */
 export interface OAuthClientAdmin {
   client_id: string;

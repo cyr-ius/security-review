@@ -101,6 +101,26 @@ les projets dont le nom contient le texte. Elle affiche les 5 premiers findings 
 - Une valeur de filtre inconnue (`sev:urgent`) est cherchée comme du texte. Un nom de projet
   saisi en entier passe en premier.
 
+### Notifications
+
+La **cloche** de la barre du haut liste ce qui demande votre attention ; son nombre est rouge
+quand quelque chose est urgent. Cliquez sur une ligne pour ouvrir la page qui la règle : la ligne
+disparaît une fois la chose faite.
+
+Vous ne voyez que ce que vos permissions vous laissent régler :
+
+| Notification | Permission |
+|---|---|
+| Nouvelle version de Security Review (exige [`SECREVIEW_UPDATE_CHECK_ENABLED=true`](../reference/configuration.md)) | `settings.manage` |
+| Mise à jour de la base OSV échouée ou incomplète, ou base de plus de 30 jours | `settings.manage` |
+| Aucun moteur de scan en ligne, alors qu'ils sont utilisés | `settings.manage` |
+| Findings qu'un connecteur n'a pas pu envoyer ces 7 derniers jours | `settings.manage` |
+| Applications Artifactory demandées | `settings.manage` |
+| Jetons qui expirent dans les 14 jours | `tokens.manage` |
+| Projets demandés par les agents | `projects.create` |
+| Règles de scan proposées par les agents | `rules.manage` |
+| Statuts proposés par les agents, acceptations de risque expirées ou à renouveler | `findings.triage` |
+
 ### Votre compte et l'affichage
 
 Votre nom, à droite de la barre du haut, ouvre **Mon compte** et **Déconnexion**. **Mon compte**
@@ -128,7 +148,7 @@ Le point d'interrogation à côté d'un titre ouvre la documentation de la page.
   sur l'onglet. Pas après **Afficher plus**, ni sur **Findings** après un triage : utilisez
   **Actualiser** (flèche circulaire). Les pages de réglages et de référentiel n'ont pas
   d'**Actualiser**.
-- Les nombres du menu et des onglets de **Findings** sont relus quand vous changez de page ou
+- La cloche, les nombres du menu et des onglets de **Findings** sont relus quand vous changez de page ou
   d'onglet, ou revenez sur l'onglet du navigateur ; **Findings** relit aussi ceux de ses onglets à
   chaque chargement de sa liste.
 - Si le serveur Controller ne répond plus, **Backend indisponible** s'ouvre. La page réessaie après
