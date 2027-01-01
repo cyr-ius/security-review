@@ -194,7 +194,7 @@ n'exécutent aucune commande rapide. Le lien vers le rapport est le seul lien ac
 
 ## Notifications
 
-Les connecteurs **Slack / Mattermost**, **Microsoft Teams** et **Webhook** envoient les
+Les connecteurs **Slack / Mattermost**, **Microsoft Teams**, **E-mail** et **Webhook** envoient les
 [notifications](../usage/connectors/notifications.md) de la cloche, jamais un finding.
 
 | Variable | Défaut | Rôle |
@@ -203,6 +203,12 @@ Les connecteurs **Slack / Mattermost**, **Microsoft Teams** et **Webhook** envoi
 | `SECREVIEW_SLACK_MIN_LEVEL` | `danger` | Niveau minimal envoyé : `danger`, `warning` ou `info` |
 | `SECREVIEW_TEAMS_URL` | — | Webhook d'un workflow Teams, `https://` uniquement, secret |
 | `SECREVIEW_TEAMS_MIN_LEVEL` | `danger` | Niveau minimal envoyé : `danger`, `warning` ou `info` |
+| `SECREVIEW_EMAIL_URL` | — | Serveur SMTP : `smtp://hôte[:587]` (STARTTLS) ou `smtps://hôte[:465]` (TLS) |
+| `SECREVIEW_EMAIL_USERNAME` | — | Compte ; vide, avec le mot de passe, pour un serveur sans authentification |
+| `SECREVIEW_EMAIL_PASSWORD` | — | Son mot de passe, secret |
+| `SECREVIEW_EMAIL_SENDER` | — | Adresse de l'expéditeur |
+| `SECREVIEW_EMAIL_RECIPIENTS` | — | Adresses séparées par des virgules (500 caractères au plus) |
+| `SECREVIEW_EMAIL_MIN_LEVEL` | `danger` | Niveau minimal envoyé : `danger`, `warning` ou `info` |
 | `SECREVIEW_WEBHOOK_URL` | — | Adresse qui reçoit le document JSON (`POST`), `https://` uniquement, secrète |
 | `SECREVIEW_WEBHOOK_SIGNING_SECRET` | — | Signe chaque document |
 | `SECREVIEW_WEBHOOK_MIN_LEVEL` | `danger` | Niveau minimal envoyé : `danger`, `warning` ou `info` |
@@ -216,7 +222,11 @@ Les connecteurs **Slack / Mattermost**, **Microsoft Teams** et **Webhook** envoi
 - **Webhook d'un projet** : toute adresse `https://`, définie par un administrateur. L'API et le
   journal d'audit n'en montrent que l'hôte (`https://hooks.slack.com/***`), et la modification
   suivante la redemande.
-- **Réponse** : tout `2xx` est un succès, son contenu est ignoré.
+- **E-mail** : TLS est obligatoire (un serveur sans STARTTLS est refusé) et son certificat vérifié
+  (`SECREVIEW_CONNECTORS_CAFILE`). La connexion est directe : le proxy HTTP sortant ne transporte pas
+  d'e-mail. Chaque destinataire voit les autres. Si le serveur n'en refuse que certains, le message
+  compte comme envoyé et le journal donne le nombre de refus ; le message de test les nomme.
+- **Réponse** d'un webhook : tout `2xx` est un succès, son contenu est ignoré.
 
 Le connecteur **Webhook** envoie :
 

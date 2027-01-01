@@ -25,10 +25,12 @@ export const connectors = defineMessages({
     'connectors.about.slack':
       'Send the notifications of the bell to a Slack or Mattermost channel.',
     'connectors.about.teams': 'Send the notifications of the bell to a Microsoft Teams channel.',
+    'connectors.about.email':
+      'Send the notifications of the bell by e-mail, through your SMTP server.',
     'connectors.about.webhook':
       'Send the notifications of the bell to your own tool, as a signed JSON document.',
     'connectors.notifyTargetsHelp':
-      'Without a destination of its own, a project is announced with the others to the webhook of the connection. With one, its new critical vulnerabilities go to this webhook instead.',
+      'Without a destination of its own, a project is announced with the others to the destination of the connection. With one, its new critical vulnerabilities go there instead.',
     'connectors.level.danger': 'Urgent',
     'connectors.level.warning': 'Warnings and above',
     'connectors.level.info': 'Everything',
@@ -96,10 +98,12 @@ export const connectors = defineMessages({
       'Envoie les notifications de la cloche vers un canal Slack ou Mattermost.',
     'connectors.about.teams':
       'Envoie les notifications de la cloche vers un canal Microsoft Teams.',
+    'connectors.about.email':
+      'Envoie les notifications de la cloche par e-mail, avec votre serveur SMTP.',
     'connectors.about.webhook':
       'Envoie les notifications de la cloche vers votre propre outil, en document JSON signé.',
     'connectors.notifyTargetsHelp':
-      'Sans destination propre, un projet est annoncé avec les autres sur le webhook de la connexion. Avec une destination, ses nouvelles vulnérabilités critiques vont sur ce webhook à la place.',
+      'Sans destination propre, un projet est annoncé avec les autres à la destination de la connexion. Avec une destination, ses nouvelles vulnérabilités critiques y vont à la place.',
     'connectors.level.danger': 'Urgent',
     'connectors.level.warning': 'Avertissements et au-dessus',
     'connectors.level.info': 'Tout',
@@ -167,10 +171,12 @@ export const connectors = defineMessages({
       'Envía las notificaciones de la campana a un canal de Slack o Mattermost.',
     'connectors.about.teams':
       'Envía las notificaciones de la campana a un canal de Microsoft Teams.',
+    'connectors.about.email':
+      'Envía las notificaciones de la campana por correo electrónico, con su servidor SMTP.',
     'connectors.about.webhook':
       'Envía las notificaciones de la campana a su propia herramienta, como documento JSON firmado.',
     'connectors.notifyTargetsHelp':
-      'Sin destino propio, un proyecto se anuncia con los demás en el webhook de la conexión. Con un destino, sus nuevas vulnerabilidades críticas van a ese webhook en su lugar.',
+      'Sin destino propio, un proyecto se anuncia con los demás en el destino de la conexión. Con un destino propio, sus nuevas vulnerabilidades críticas van allí en su lugar.',
     'connectors.level.danger': 'Urgente',
     'connectors.level.warning': 'Advertencias y superior',
     'connectors.level.info': 'Todo',

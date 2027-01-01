@@ -6,6 +6,8 @@ import hmac
 import io
 import json
 import re
+import smtplib
+import ssl
 import urllib.error
 import urllib.request
 from datetime import timedelta
@@ -594,6 +596,84 @@ def test_a_teams_workflow_receives_a_card_at_its_signed_address(remote):
     (block,) = attachment["content"]["body"]
     assert block["inlines"][0]["text"] == "Test message of Security Review"
     assert "not-real" not in str(connections.describe(teams, True, make_settings()))
+
+
+class FakeSmtp:
+    """SMTP server that records what it is told, in order."""
+
+    def __init__(self, host, port, timeout) -> None:
+        self.calls = [("connect", host, port)]
+        FakeSmtp.last = self
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *args):
+        return None
+
+    def close(self):
+        self.calls.append(("close",))
+
+    def starttls(self, context):
+        assert context.check_hostname and context.verify_mode == ssl.CERT_REQUIRED
+        self.calls.append(("starttls",))
+
+    def login(self, username, password):
+        self.calls.append(("login", username))
+
+    def send_message(self, message, sender, recipients):
+        self.calls.append(("send", sender, recipients))
+        self.message = message
+        return {}
+
+
+def test_an_email_goes_to_the_recipients_of_its_project_over_tls(monkeypatch):
+    monkeypatch.setattr(transport.smtplib, "SMTP", FakeSmtp)
+    monkeypatch.setattr(deliveries, "_state_events", lambda: [])
+    email = registry.notifiers(make_settings())["email"]
+    values = {"url": "smtp://smtp.acme.example", "username": "bot", "password": "smtp-test-pw"}
+    values |= {"sender": "bot@acme.example", "recipients": "all@acme.example"}
+    connections.set_connection(email, values, "user:root")
+    connections.set_enabled(email, True, "user:root", make_settings())
+    set_target("shop", email, "a@acme.example; b@acme.example,a@acme.example", None, "user:root")
+    reveal("shop")
+
+    assert deliveries.dispatch(make_settings()) == {"sent": 1, "failed": 0}
+
+    assert FakeSmtp.last.calls == [
+        ("connect", "smtp.acme.example", 587),
+        ("starttls",),
+        ("login", "bot"),
+        ("send", "bot@acme.example", ["a@acme.example", "b@acme.example"]),
+    ]
+    message = FakeSmtp.last.message
+    assert message["Subject"] == "[Security Review] New critical vulnerabilities in shop: 1"
+    assert "https://secreview.acme.example/ui/vulnerabilities?" in message.get_content()
+
+    # Without STARTTLS, neither the password nor the message leaves
+    def refuse(self, context):
+        raise smtplib.SMTPNotSupportedError("STARTTLS extension not supported by server.")
+
+    monkeypatch.setattr(FakeSmtp, "starttls", refuse)
+    with pytest.raises(ConnectorError, match="STARTTLS"):
+        core.test_connection(make_settings(), connections.resolve(email))
+    assert FakeSmtp.last.calls == [("connect", "smtp.acme.example", 587), ("close",)]
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        {"url": "https://smtp.acme.example"},
+        {"url": "smtp://bot:pw@smtp.acme.example"},
+        {"url": "smtps://smtp.acme.example/path"},
+        {"recipients": "a@acme.example\nBcc: x@evil.example"},
+        {"recipients": "not an address"},
+    ],
+)
+def test_an_invalid_mail_setting_is_refused(change):
+    email = registry.notifiers(make_settings())["email"]
+    with pytest.raises(ValueError):
+        connections.set_connection(email, change, "user:root")
 
 
 def test_a_json_webhook_is_signed_and_receives_no_finding(remote):

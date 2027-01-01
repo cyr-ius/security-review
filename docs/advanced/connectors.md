@@ -189,7 +189,7 @@ add a link nor, in GitLab, run a quick action. The link to the report is the onl
 
 ## Notifications
 
-The **Slack / Mattermost**, **Microsoft Teams** and **Webhook** connectors send the
+The **Slack / Mattermost**, **Microsoft Teams**, **E-mail** and **Webhook** connectors send the
 [notifications](../usage/connectors/notifications.md) of the bell, never a finding.
 
 | Variable | Default | Role |
@@ -198,6 +198,12 @@ The **Slack / Mattermost**, **Microsoft Teams** and **Webhook** connectors send 
 | `SECREVIEW_SLACK_MIN_LEVEL` | `danger` | Lowest level sent: `danger`, `warning` or `info` |
 | `SECREVIEW_TEAMS_URL` | — | Webhook of a Teams workflow, `https://` only, secret |
 | `SECREVIEW_TEAMS_MIN_LEVEL` | `danger` | Lowest level sent: `danger`, `warning` or `info` |
+| `SECREVIEW_EMAIL_URL` | — | SMTP server: `smtp://host[:587]` (STARTTLS) or `smtps://host[:465]` (TLS) |
+| `SECREVIEW_EMAIL_USERNAME` | — | Account; empty with the password for a server without authentication |
+| `SECREVIEW_EMAIL_PASSWORD` | — | Its password, secret |
+| `SECREVIEW_EMAIL_SENDER` | — | Address of the sender |
+| `SECREVIEW_EMAIL_RECIPIENTS` | — | Addresses separated by commas (500 characters at most) |
+| `SECREVIEW_EMAIL_MIN_LEVEL` | `danger` | Lowest level sent: `danger`, `warning` or `info` |
 | `SECREVIEW_WEBHOOK_URL` | — | Address that receives the JSON document (`POST`), `https://` only, secret |
 | `SECREVIEW_WEBHOOK_SIGNING_SECRET` | — | Signs each document |
 | `SECREVIEW_WEBHOOK_MIN_LEVEL` | `danger` | Lowest level sent: `danger`, `warning` or `info` |
@@ -210,7 +216,11 @@ The **Slack / Mattermost**, **Microsoft Teams** and **Webhook** connectors send 
   at most. Those revealed more than 24 hours ago are no longer sent.
 - **Webhook of a project**: any `https://` address, set by an administrator. The API and the audit log
   only show its host (`https://hooks.slack.com/***`), and the next change asks for it again.
-- **Answer**: any `2xx` is a success, its content is ignored.
+- **E-mail**: TLS is required (a server without STARTTLS is refused) and its certificate verified
+  (`SECREVIEW_CONNECTORS_CAFILE`). The connection is direct: the outgoing HTTP proxy carries no e-mail.
+  Every recipient sees the others. If the server refuses only some of them, the message still counts as
+  sent and the log says how many were refused; the test message names them.
+- **Answer** of a webhook: any `2xx` is a success, its content is ignored.
 
 The **Webhook** connector sends:
 

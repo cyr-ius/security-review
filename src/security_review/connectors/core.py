@@ -56,7 +56,7 @@ from .api import (
     FindingContent,
     Notifier,
 )
-from .transport import ConnectionClient
+from .transport import ConnectionClient, SmtpClient
 
 logger = logging.getLogger("security_review.connectors")
 
@@ -127,7 +127,7 @@ def _connection(settings: Settings, connector: Connector) -> Connection:
 
 
 def connection_of(settings: Settings, state: connections.ConnectionState) -> Connection:
-    """Connection of a set of values (stored or candidate), with its HTTP client.
+    """Connection of a set of values (stored or candidate), with its HTTP or SMTP client.
 
     Raises:
         ConnectorError: If the connection is not configured.
@@ -142,7 +142,8 @@ def connection_of(settings: Settings, state: connections.ConnectionState) -> Con
         connector.auth_headers(state.values),
         state.secrets(),
     )
-    return Connection(base_url=state.base_url, values=dict(state.values), http=client)
+    mail = SmtpClient(settings, state.base_url, client.scrub) if connector.smtp else None
+    return Connection(base_url=state.base_url, values=dict(state.values), http=client, mail=mail)
 
 
 def test_connection(settings: Settings, state: connections.ConnectionState) -> None:

@@ -368,7 +368,7 @@ of the diff-aware gate, and [reports without findings](../advanced/database.md#r
 | `SECREVIEW_SERVICENOW_URL`, `SECREVIEW_SERVICENOW_USERNAME`, `SECREVIEW_SERVICENOW_PASSWORD`, `SECREVIEW_SERVICENOW_TABLE` (`incident`) | — | [ServiceNow connection](../advanced/connectors.md#servicenow); when set, takes precedence over the **Connectors** page |
 | `SECREVIEW_GITHUB_URL`, `SECREVIEW_GITHUB_TOKEN` | — | [GitHub connection](../advanced/connectors.md#github); when set, takes precedence over the **Connectors** page |
 | `SECREVIEW_GITLAB_URL`, `SECREVIEW_GITLAB_TOKEN`, `SECREVIEW_GITLAB_CONFIDENTIAL` (`true`) | — | [GitLab connection](../advanced/connectors.md#gitlab); when set, takes precedence over the **Connectors** page |
-| `SECREVIEW_SLACK_URL`, `SECREVIEW_SLACK_MIN_LEVEL` (`danger`), `SECREVIEW_TEAMS_URL`, `SECREVIEW_TEAMS_MIN_LEVEL` (`danger`), `SECREVIEW_WEBHOOK_URL`, `SECREVIEW_WEBHOOK_SIGNING_SECRET`, `SECREVIEW_WEBHOOK_MIN_LEVEL` (`danger`) | — | [Notification webhooks](../advanced/connectors.md#notifications); when set, takes precedence over the **Connectors** page |
+| `SECREVIEW_SLACK_URL`, `SECREVIEW_SLACK_MIN_LEVEL` (`danger`), `SECREVIEW_TEAMS_URL`, `SECREVIEW_TEAMS_MIN_LEVEL` (`danger`), `SECREVIEW_EMAIL_URL`, `SECREVIEW_EMAIL_USERNAME`, `SECREVIEW_EMAIL_PASSWORD`, `SECREVIEW_EMAIL_SENDER`, `SECREVIEW_EMAIL_RECIPIENTS`, `SECREVIEW_EMAIL_MIN_LEVEL` (`danger`), `SECREVIEW_WEBHOOK_URL`, `SECREVIEW_WEBHOOK_SIGNING_SECRET`, `SECREVIEW_WEBHOOK_MIN_LEVEL` (`danger`) | — | [Notification webhooks](../advanced/connectors.md#notifications); when set, takes precedence over the **Connectors** page |
 | `SECREVIEW_ARTIFACTORY_URL`, `SECREVIEW_ARTIFACTORY_TOKEN`, `SECREVIEW_ARTIFACTORY_REPOSITORIES` | — | [Artifactory connection](../advanced/connectors.md#artifactory) (import); when set, takes precedence over the **Connectors** page |
 | `SECREVIEW_<KIND>_<FIELD>` | — | Field of the connection of a [third-party connector](../usage/connectors/third-party.md) (`SECREVIEW_ACME_API_KEY`) |
 
@@ -388,6 +388,7 @@ of the diff-aware gate, and [reports without findings](../advanced/database.md#r
 | [GitLab](../advanced/connectors.md#gitlab) | `SECREVIEW_GITLAB_URL`, `SECREVIEW_GITLAB_TOKEN`, `SECREVIEW_GITLAB_CONFIDENTIAL` (`true`) |
 | [Slack / Mattermost](../advanced/connectors.md#notifications) | `SECREVIEW_SLACK_URL`, `SECREVIEW_SLACK_MIN_LEVEL` (`danger`) |
 | [Microsoft Teams](../advanced/connectors.md#notifications) | `SECREVIEW_TEAMS_URL`, `SECREVIEW_TEAMS_MIN_LEVEL` (`danger`) |
+| [E-mail](../advanced/connectors.md#notifications) | `SECREVIEW_EMAIL_URL`, `SECREVIEW_EMAIL_USERNAME`, `SECREVIEW_EMAIL_PASSWORD`, `SECREVIEW_EMAIL_SENDER`, `SECREVIEW_EMAIL_RECIPIENTS`, `SECREVIEW_EMAIL_MIN_LEVEL` (`danger`) |
 | [Webhook](../advanced/connectors.md#notifications) | `SECREVIEW_WEBHOOK_URL`, `SECREVIEW_WEBHOOK_SIGNING_SECRET`, `SECREVIEW_WEBHOOK_MIN_LEVEL` (`danger`) |
 | [Artifactory](../advanced/connectors.md#artifactory) (import) | `SECREVIEW_ARTIFACTORY_URL`, `SECREVIEW_ARTIFACTORY_TOKEN`, `SECREVIEW_ARTIFACTORY_REPOSITORIES` |
 

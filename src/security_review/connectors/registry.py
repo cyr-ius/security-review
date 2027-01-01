@@ -28,6 +28,7 @@ from .connections import LEVEL_FIELD
 from .github import GitHubConnector
 from .gitlab import GitLabConnector
 from .jira import JiraConnector
+from .mail import EmailNotifier
 from .servicenow import ServiceNowConnector
 from .webhook import JsonWebhookNotifier, SlackNotifier, TeamsNotifier
 
@@ -40,6 +41,7 @@ BUILTINS: tuple[type[Connector], ...] = (
     GitLabConnector,
     SlackNotifier,
     TeamsNotifier,
+    EmailNotifier,
     JsonWebhookNotifier,
 )
 # Import sources: they share the connection of the connectors but never receive a finding, so that

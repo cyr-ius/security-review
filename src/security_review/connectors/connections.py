@@ -31,6 +31,7 @@ from ..storage.database import session_scope
 from .api import MAX_FIELD_CHARS, URL_FIELD, Connector, ConnectorField, Notifier
 
 MAX_URL_CHARS = 500
+SMTP_SCHEMES = frozenset({"smtp", "smtps"})
 # Name of the field every notifier gets from the controller
 LEVEL_FIELD = "min_level"
 
@@ -56,6 +57,19 @@ def check_base_url(value: str, name: str, secret: bool = False) -> str:
     if (parts.query and not secret) or parts.fragment:
         raise ValueError(f"{name} must not have a query or a fragment")
     return url if secret else url.rstrip("/")
+
+
+def check_smtp_url(value: str, name: str) -> str:
+    """Return the URL of an SMTP server, or raise ValueError unless it is smtp://host[:port] or
+    smtps://host[:port]."""
+    scheme, separator, rest = value.strip().partition("://")
+    if scheme.lower() not in SMTP_SCHEMES or not separator:
+        raise ValueError(f"{name} must be an smtp:// or smtps:// URL")
+    # Same checks as any other URL, then no path
+    host = check_base_url(f"https://{rest}", name).removeprefix("https://")
+    if "/" in host:
+        raise ValueError(f"{name} must not have a path")
+    return f"{scheme.lower()}://{host}"
 
 
 def _origin(url: str) -> tuple[str, str]:
@@ -152,6 +166,8 @@ def set_enabled(connector: Connector, on: bool, actor: str, settings: Settings) 
 
 def check_value(connector: Connector, spec: ConnectorField, value: str) -> str:
     """Return the value to store for a field, or raise ValueError."""
+    if spec.name == URL_FIELD and connector.smtp:
+        return check_smtp_url(value, f"{connector.name} URL")
     if spec.name == URL_FIELD:
         return check_base_url(value, f"{connector.name} URL", spec.secret)
     return spec.check(value)

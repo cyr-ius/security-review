@@ -727,10 +727,11 @@ restent liés à l'hôte de leur URL. Un connecteur tiers n'est chargé que si
 `SECREVIEW_CONNECTORS_PLUGINS` le nomme, et ne joint que son URL configurée par le client du
 serveur Controller.
 
-Les [connecteurs de notification](connectors.md#notifications) (Slack, Teams, webhook) n'envoient aucun
+Les [connecteurs de notification](connectors.md#notifications) (Slack, Teams, e-mail, webhook) n'envoient aucun
 finding : un titre, un nombre, des noms de projet et un lien, jamais un identifiant de vulnérabilité ni
 du code. L'adresse d'un webhook est un secret : seul son hôte est affiché. Celle d'un projet peut être
-sur n'importe quel hôte, définie par un administrateur seulement.
+sur n'importe quel hôte, définie par un administrateur seulement. Les e-mails ne partent
+qu'en TLS (STARTTLS ou `smtps://`), directement vers le serveur SMTP configuré, sans le proxy sortant.
 
 Le connecteur [Artifactory](connectors.md#artifactory), lui aussi désactivé par défaut, ne fait que
 lire : les SBOM des versions livrées, dans les dépôts listés, réponses bornées à 20 Mio, délai de

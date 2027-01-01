@@ -38,6 +38,7 @@ const BUILTIN_LOOK: Record<string, { icon: string; about: MessageKey }> = {
   gitlab: { icon: 'bi-gitlab', about: 'connectors.about.gitlab' },
   slack: { icon: 'bi-slack', about: 'connectors.about.slack' },
   teams: { icon: 'bi-microsoft-teams', about: 'connectors.about.teams' },
+  email: { icon: 'bi-envelope', about: 'connectors.about.email' },
   webhook: { icon: 'bi-broadcast', about: 'connectors.about.webhook' },
   artifactory: { icon: 'bi-box-seam', about: 'connectors.about.artifactory' },
 };

@@ -12,7 +12,7 @@ interne... Ce que le connecteur crée dans cet outil est l'**enregistrement** du
 | GitLab (gitlab.com ou autogéré) | Ticket confidentiel | [GitLab](gitlab.md) |
 | Tiers | Ce que crée le connecteur | [Connecteurs tiers](third-party.md) |
 
-Les connecteurs [**Slack / Mattermost**, **Microsoft Teams** et **Webhook**](notifications.md) envoient des notifications au
+Les connecteurs [**Slack / Mattermost**, **Microsoft Teams**, **E-mail** et **Webhook**](notifications.md) envoient des notifications au
 lieu de findings.
 
 Le connecteur [**Artifactory**](artifactory.md) va dans l'autre sens : il importe les dépendances des

@@ -99,6 +99,9 @@ class AcmeChat(Notifier):
   `count`, `url`. Échappez `title` si le système interprète un balisage.
 - `connection.http.deliver(body, headers)` envoie un document JSON à l'URL configurée elle-même et
   ignore le contenu de la réponse.
+- Avec `smtp = True`, l'URL est un serveur SMTP (`smtp://` ou `smtps://`) et
+  `connection.mail.send(message, sender, recipients, login)` envoie un `EmailMessage` en TLS, à la place
+  de `connection.http`.
 - `test_connection` envoie un message de test. Le champ `min_level` est ajouté par le serveur
   Controller.
 

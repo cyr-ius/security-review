@@ -50,6 +50,7 @@ import re
 from abc import ABC, abstractmethod
 from collections.abc import Mapping
 from dataclasses import dataclass, field
+from email.message import EmailMessage
 from typing import Any, ClassVar, Protocol
 
 API_VERSION = 2
@@ -206,14 +207,32 @@ class HttpClient(Protocol):
         ...
 
 
+class MailClient(Protocol):
+    """SMTP client of a connection (see Connector.smtp), provided by the controller: to the
+    configured server only, always over TLS."""
+
+    def send(
+        self,
+        message: EmailMessage,
+        sender: str,
+        recipients: list[str],
+        login: tuple[str, str] | None = None,
+    ) -> list[str]:
+        """Send an e-mail and return the recipients the server refused; raises ConnectorError
+        when it refuses them all."""
+        ...
+
+
 @dataclass(frozen=True)
 class Connection:
     """A configured connection: its URL (without final slash), the values of the fields of the
-    connector (secrets included, defaults applied) and its HTTP client."""
+    connector (secrets included, defaults applied) and its HTTP client, or its SMTP client
+    (``mail``) for a connector that declares ``smtp``."""
 
     base_url: str
     values: Mapping[str, str]
     http: HttpClient
+    mail: MailClient | None = None
 
 
 class Connector(ABC):
@@ -239,6 +258,8 @@ class Connector(ABC):
     url_translations: ClassVar[Mapping[str, Mapping[str, str]]] = {}
     #: The URL is a credential (incoming webhook): never shown again, a query is accepted
     url_secret: ClassVar[bool] = False
+    #: The system is an SMTP server: its URL is smtp:// (STARTTLS) or smtps://, without path
+    smtp: ClassVar[bool] = False
 
     def check_destination(self, value: str) -> str:
         """Return the destination to store, or raise ValueError. Override it to normalize."""
@@ -300,18 +321,19 @@ class Notifier(Connector):
 
     def test_connection(self, connection: Connection) -> None:
         """Send a test message: a channel has nothing to read."""
-        self.send_notification(
-            connection,
-            "",
-            NotificationContent(
-                notification_id="test",
-                kind="test",
-                level="info",
-                title="Test message of Security Review",
-                project=None,
-                count=1,
-                url=None,
-            ),
+        self.send_notification(connection, "", self.test_content())
+
+    @staticmethod
+    def test_content() -> NotificationContent:
+        """The test message."""
+        return NotificationContent(
+            notification_id="test",
+            kind="test",
+            level="info",
+            title="Test message of Security Review",
+            project=None,
+            count=1,
+            url=None,
         )
 
 
@@ -324,6 +346,7 @@ __all__ = [
     "HttpClient",
     "Connector",
     "FindingContent",
+    "MailClient",
     "NotificationContent",
     "Notifier",
     "ConnectorError",

@@ -6,13 +6,19 @@ through the outgoing proxy, with a timeout; redirects are refused (they would ca
 credentials elsewhere) and the answer, a JSON object, is bounded. A failure raises
 ConnectorError with a short code and a bounded excerpt of the error message of the system,
 without the secrets of the connection nor those that redact_secrets recognizes.
+
+An SMTP connector gets SmtpClient instead: to its configured server only, always over TLS with the
+same verification, without the outgoing proxy (an HTTP proxy carries no e-mail).
 """
 
 import json
+import logging
+import smtplib
 import ssl
 import urllib.error
 import urllib.request
-from collections.abc import Iterable, Mapping
+from collections.abc import Callable, Iterable, Mapping
+from email.message import EmailMessage
 from typing import Any
 from urllib.parse import urlencode, urlsplit
 
@@ -21,6 +27,8 @@ from ..config import Settings
 from ..proxy import masked_url, proxy_handler
 from ..rules.scanner import redact_secrets
 from .api import ConnectorError
+
+logger = logging.getLogger("security_review.connectors")
 
 HTTP_TIMEOUT = 15
 MAX_RESPONSE_BYTES = 1024 * 1024
@@ -209,3 +217,61 @@ class ConnectionClient:
         else:
             code, message = "unreachable", f"{self.name} answered {detail}"
         raise ConnectorError(code, message) from None
+
+
+class SmtpClient:
+    """SMTP client of one connection (implements api.MailClient)."""
+
+    def __init__(self, settings: Settings, url: str, scrub: Callable[[str], str]) -> None:
+        """``url`` is smtp:// (STARTTLS) or smtps://; ``scrub`` masks the errors."""
+        self.settings = settings
+        self.scrub = scrub
+        self.server = urlsplit(url)
+
+    def _connect(self) -> smtplib.SMTP:
+        """Connection to the server, encrypted before anything is sent."""
+        context = ssl.create_default_context(cafile=self.settings.connectors_cafile)
+        host = self.server.hostname or ""
+        if self.server.scheme == "smtps":
+            port = self.server.port or 465
+            return smtplib.SMTP_SSL(host, port, timeout=HTTP_TIMEOUT, context=context)
+        smtp = smtplib.SMTP(host, self.server.port or 587, timeout=HTTP_TIMEOUT)
+        try:
+            # Raises when the server does not offer it: never in clear
+            smtp.starttls(context=context)
+        except BaseException:
+            smtp.close()
+            raise
+        return smtp
+
+    def send(
+        self,
+        message: EmailMessage,
+        sender: str,
+        recipients: list[str],
+        login: tuple[str, str] | None = None,
+    ) -> list[str]:
+        """Send an e-mail; return the recipients refused (see api.MailClient)."""
+        try:
+            with self._connect() as smtp:
+                if login:
+                    smtp.login(*login)
+                refused = list(smtp.send_message(message, sender, recipients))
+        except smtplib.SMTPAuthenticationError as exc:
+            raise ConnectorError("auth", self._error("refused the credentials", exc)) from None
+        except (
+            smtplib.SMTPResponseException,
+            smtplib.SMTPRecipientsRefused,
+            smtplib.SMTPNotSupportedError,
+        ) as exc:
+            raise ConnectorError("refused", self._error("refused the message", exc)) from None
+        except OSError as exc:  # smtplib.SMTPException included
+            raise ConnectorError("unreachable", self._error("unreachable", exc)) from None
+        if refused:
+            logger.warning("E-mail refused for %d of %d recipients", len(refused), len(recipients))
+        return refused
+
+    def _error(self, what: str, exc: Exception) -> str:
+        """Bounded message of a failure, without secret."""
+        text = "".join(c if c.isprintable() else " " for c in str(exc))
+        return self.scrub(f"SMTP server {what}: {text}")[:MAX_ERROR_CHARS]

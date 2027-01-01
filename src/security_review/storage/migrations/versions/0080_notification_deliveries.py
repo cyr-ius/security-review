@@ -62,7 +62,7 @@ def downgrade() -> None:
     targets = sa.table(_TARGETS, sa.column("kind"), sa.column("destination"))
     op.execute(
         targets.delete().where(
-            targets.c.kind.in_(["slack", "teams", "webhook"])
+            targets.c.kind.in_(["slack", "teams", "email", "webhook"])
             | (sa.func.length(targets.c.destination) > 200)
         )
     )

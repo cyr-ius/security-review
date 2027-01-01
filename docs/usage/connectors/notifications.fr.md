@@ -1,4 +1,4 @@
-# Notifications (Slack, Teams, webhook)
+# Notifications (Slack, Teams, e-mail, webhook)
 
 Un **connecteur de notification** envoie les [notifications de la cloche](../index.md#notifications)
 vers un canal de vos équipes : mise à jour OSV échouée, nouvelle vulnérabilité critique... Il
@@ -8,6 +8,7 @@ n'envoie jamais de finding.
 |---|---|
 | **Slack / Mattermost** | Un message dans le canal d'un webhook entrant |
 | **Microsoft Teams** | Une carte dans le canal d'un workflow |
+| **E-mail** | Un e-mail en texte brut, avec votre serveur SMTP |
 | **Webhook** | Un document JSON, pour votre propre outil |
 
 ## Connexion
@@ -30,10 +31,22 @@ jamais réaffichée (`***`).
 | **Avertissements et au-dessus** | Jetons bientôt expirés, findings qu'un connecteur n'a pas pu envoyer |
 | **Tout** | Nouvelle version, propositions des agents en attente de décision |
 
+## E-mail
+
+| Champ | Valeur |
+|---|---|
+| **URL** | `smtp://smtp.acme.example` (STARTTLS, port 587) ou `smtps://smtp.acme.example` (TLS, port 465) |
+| **Nom d'utilisateur**, **Mot de passe** | Le compte d'envoi ; tous deux vides si le serveur n'en demande pas |
+| **Expéditeur** | L'adresse d'où partent les e-mails |
+| **Destinataires** | Une ou plusieurs adresses, séparées par des virgules ; préférez une boîte d'équipe |
+
+Le serveur doit proposer le chiffrement : rien n'est jamais envoyé en clair.
+
 ## Un canal pour un projet
 
-Par défaut, chaque message va au webhook de la connexion. Dans l'onglet **Projets**, donnez à un
-projet son propre webhook : ses nouvelles vulnérabilités critiques vont dans ce canal à la place.
+Par défaut, chaque message va à la destination de la connexion. Dans l'onglet **Projets**, donnez à
+un projet son propre webhook, ou ses propres destinataires : ses nouvelles vulnérabilités critiques y
+vont à la place.
 
 ## Ce que dit un message
 

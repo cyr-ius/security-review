@@ -73,7 +73,7 @@ verrou entre réplicas et tâche de migration dédiée : voir
 | Purge des rapports sans finding et du journal d'audit | `SECREVIEW_EMPTY_REPORT_RETENTION_DAYS` (90), `SECREVIEW_AUDIT_RETENTION_DAYS` (365), `SECREVIEW_AUDIT_MAX_EVENTS` | [Conservation](../database.md#conservation-des-rapports-sans-findings), [conservation de l'audit](../audit-log.md#conservation) |
 | Envoi du journal d'audit vers syslog | un serveur syslog défini dans l'environnement ou dans l'interface | [Envoi vers syslog](../audit-log.md#envoi-vers-syslog) |
 | Envoi automatique des findings par les connecteurs | un connecteur activé, un seuil de sévérité sur le projet ; `SECREVIEW_CONNECTORS_ENABLED=false` verrouille tout | [Connecteurs](../../usage/connectors/index.md) |
-| Envoi des notifications vers Slack, Teams ou un webhook | un connecteur de notification activé ; `SECREVIEW_CONNECTORS_ENABLED=false` verrouille tout | [Notifications](../../usage/connectors/notifications.md) |
+| Envoi des notifications vers Slack, Teams, un webhook ou par e-mail | un connecteur de notification activé ; `SECREVIEW_CONNECTORS_ENABLED=false` verrouille tout | [Notifications](../../usage/connectors/notifications.md) |
 
 Le serveur MCP n'en exécute aucune.
 

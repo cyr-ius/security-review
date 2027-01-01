@@ -1,4 +1,4 @@
-# Notifications (Slack, Teams, webhook)
+# Notifications (Slack, Teams, e-mail, webhook)
 
 A **notification connector** sends the [notifications of the bell](../index.md#notifications) to a
 channel of your teams: a failed OSV update, a new critical vulnerability... It never sends a finding.
@@ -7,6 +7,7 @@ channel of your teams: a failed OSV update, a new critical vulnerability... It n
 |---|---|
 | **Slack / Mattermost** | A message in the channel of an incoming webhook |
 | **Microsoft Teams** | A card in the channel of a workflow |
+| **E-mail** | A plain text e-mail, through your SMTP server |
 | **Webhook** | A JSON document, for your own tool |
 
 ## Connection
@@ -28,10 +29,21 @@ again (`***`).
 | **Warnings and above** | Tokens about to expire, findings a connector could not send |
 | **Everything** | New version, proposals of the agents awaiting a decision |
 
+## E-mail
+
+| Field | Value |
+|---|---|
+| **URL** | `smtp://smtp.acme.example` (STARTTLS, port 587) or `smtps://smtp.acme.example` (TLS, port 465) |
+| **Username**, **Password** | The sending account; both empty if the server asks for none |
+| **Sender** | The address the e-mails come from |
+| **Recipients** | One or more addresses, separated by commas; prefer a team mailbox |
+
+The server must offer encryption: nothing is ever sent in clear.
+
 ## A channel for a project
 
-By default, every message goes to the webhook of the connection. In the **Projects** tab, give a
-project its own webhook: its new critical vulnerabilities go to this channel instead.
+By default, every message goes to the destination of the connection. In the **Projects** tab, give a
+project its own webhook, or its own recipients: its new critical vulnerabilities go there instead.
 
 ## What a message says
 
