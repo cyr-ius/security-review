@@ -563,3 +563,12 @@ def test_exploitation_data_is_downloaded_with_the_advisories_only_when_enabled(o
     results = advisory_sync.run_update(settings, "cli")["ecosystems"]
     assert results["EPSS"]["imported"] == 1 and "error" in results["CISA KEV"]
     assert advisory_sync.list_updates()[0]["status"] == "partial"
+
+    # A malformed file is the failure of its source, not of the whole update
+    opener.bodies |= {
+        settings.exploit_kev_url: b"[" * 200_000,
+        settings.exploit_epss_url: b"cve,epss\n" + b"a" * 200_000 + b",1\n",
+    }
+    results = advisory_sync.run_update(settings, "cli")["ecosystems"]
+    assert "error" not in results["PyPI"]
+    assert "error" in results["CISA KEV"] and "error" in results["EPSS"]
