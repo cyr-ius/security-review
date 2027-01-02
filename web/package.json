@@ -1,6 +1,6 @@
 {
   "name": "security-review-web",
-  "version": "15.16.1",
+  "version": "15.17.0",
   "scripts": {
     "ng": "ng",
     "start": "ng serve",

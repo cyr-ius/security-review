@@ -1,5 +1,38 @@
 # Changelog
 
+## [15.17.0](https://github.com/sec-review/security-review/compare/v15.16.1...v15.17.0) (2027-01-02)
+
+
+### Features
+
+* **connectors:** import the delivered images of Harbor from their SBOMs ([6efa69a](https://github.com/sec-review/security-review/commit/6efa69a8a6f429134aaf79ef5a77f0714405747b))
+* **connectors:** propose a finding as fixed when its ticket is closed ([493f952](https://github.com/sec-review/security-review/commit/493f95281b1faa279edabfe786edee721733b36a))
+* **connectors:** send the findings to Azure DevOps ([5d7d524](https://github.com/sec-review/security-review/commit/5d7d524a6de9f9a8d2c9c124870752b1b6342f24))
+* **connectors:** send the notifications by e-mail ([1bc5ef5](https://github.com/sec-review/security-review/commit/1bc5ef532b5bfa96c2f6d66463503dbd4f50cc2d))
+* **connectors:** send the notifications to Microsoft Teams ([3392629](https://github.com/sec-review/security-review/commit/33926297f186672fe2f8eab6f647ab1a76052390))
+* **connectors:** send the notifications to Slack, Mattermost or a webhook ([0370329](https://github.com/sec-review/security-review/commit/037032959724cfe7b0de19fe1686b1ffc4dfc500))
+* every word of a search must match, OR links two words ([7a09ecc](https://github.com/sec-review/security-review/commit/7a09eccadcb76aa07f5645ebfa9334aa3a74e35e))
+* list the vulnerable packages of the projects with the version to upgrade to ([9e5d8e8](https://github.com/sec-review/security-review/commit/9e5d8e85592afe16f1cfe58f17ff322d5c887b69))
+* paquets vulnérables, notifications, KEV/EPSS, retour des tickets, Azure DevOps et Harbor ([424f367](https://github.com/sec-review/security-review/commit/424f36715f3e384fcb9fba1422a6d51eca1f1189))
+* search any of the words, or an exact text between double quotes ([122e910](https://github.com/sec-review/security-review/commit/122e91083899d68c0a928b42d557bcb81e874c5f))
+* tell which vulnerabilities are exploited (CISA KEV) or likely to be (EPSS) ([252a940](https://github.com/sec-review/security-review/commit/252a940f01e7bb1a5c3df9f244cf7b5fbbc80d2b))
+* **web:** announce the critical vulnerabilities an OSV update reveals ([2ff24c9](https://github.com/sec-review/security-review/commit/2ff24c940e49028f0a839c1db82265cc123802dd))
+* **web:** bell with what needs the attention of the user ([70131a0](https://github.com/sec-review/security-review/commit/70131a0bc31eaae071b2ef5058c15807641501fb))
+* **web:** search numbers and rules without the "#" ([6d85c1e](https://github.com/sec-review/security-review/commit/6d85c1ecea40b33aa08632e46121ef5054a41b8f))
+* **web:** turn on the exploitation data (KEV, EPSS) on the OSV database page ([422ce77](https://github.com/sec-review/security-review/commit/422ce7787ae9b3e7c87e40bb6f5763c7269b369d))
+
+
+### Bug Fixes
+
+* **advisories:** a malformed KEV or EPSS file no longer fails the whole OSV update ([ce1db86](https://github.com/sec-review/security-review/commit/ce1db86493eaf1f6bcccc9ea612ae7b24541a151))
+* ignore the case of accented letters in the searches on SQLite ([16f56aa](https://github.com/sec-review/security-review/commit/16f56aa29c9e929ec48eb566afd577057c6ba55b))
+* **web:** refresh the counts of the Findings tabs with the list ([1e92101](https://github.com/sec-review/security-review/commit/1e92101abca10318fbf31181cce7448ee0be4c4e))
+
+
+### Documentation
+
+* **ide:** say that the whole codebase review runs on the default branch ([aa36fd8](https://github.com/sec-review/security-review/commit/aa36fd8e43e6c070c1d90b29ad50fa0f257549b5))
+
 ## [15.16.1](https://github.com/sec-review/security-review/compare/v15.16.0...v15.16.1) (2026-12-31)
 
 
