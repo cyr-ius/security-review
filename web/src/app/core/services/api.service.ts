@@ -876,10 +876,12 @@ export class ApiService {
     return this.http.put<AppSettings>(`${API_URL}/settings/proxy`, values);
   }
 
-  /** Turn on or off the OSV download, or set its interval; a field left out is unchanged. */
+  /** Turn on or off the OSV download or that of the exploitation data, or set the interval; a
+   * field left out is unchanged. */
   setOsvDownload(values: {
     enabled?: boolean;
     update_interval_hours?: number;
+    exploit_data?: boolean;
   }): Observable<AppSettings> {
     return this.http.put<AppSettings>(`${API_URL}/settings/osv-download`, values);
   }

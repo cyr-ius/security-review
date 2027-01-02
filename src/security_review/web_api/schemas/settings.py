@@ -179,22 +179,25 @@ class OsvEcosystemsUpdate(BaseModel):
 
 
 class OsvDownloadUpdate(BaseModel):
-    """Body of PUT /settings/osv-download: turn on or off the OSV download of the controller and
-    set its interval in hours; a field left out is unchanged.
+    """Body of PUT /settings/osv-download: turn on or off the OSV download of the controller, set
+    its interval in hours, and download the exploitation data (CISA KEV, EPSS) with each update;
+    a field left out is unchanged.
 
     Refused (422) when the variable of a given field is set (SECREVIEW_OSV_AUTO_UPDATE,
-    SECREVIEW_OSV_UPDATE_INTERVAL_HOURS), or when the download settings are invalid.
+    SECREVIEW_OSV_UPDATE_INTERVAL_HOURS, SECREVIEW_EXPLOIT_DATA_ENABLED), or when the download
+    settings are invalid.
     """
 
     model_config = ConfigDict(extra="forbid")
 
     enabled: bool | None = None
     update_interval_hours: int | None = Field(default=None, ge=1, le=8760)
+    exploit_data: bool | None = None
 
 
 class OsvBoolSetting(BaseModel):
-    """The OSV download turned on or off in the web interface (None: never set) and whether
-    SECREVIEW_OSV_AUTO_UPDATE is set (it then takes precedence)."""
+    """The OSV download, or the one of the exploitation data, turned on or off in the web
+    interface (None: never set) and whether its variable is set (it then takes precedence)."""
 
     value: bool | None
     env_set: bool
@@ -229,6 +232,9 @@ class OsvSettings(BaseModel):
     update_interval_hours: int
     download: OsvBoolSetting
     interval: OsvIntervalSetting
+    # Exploitation data (CISA KEV, EPSS) downloaded with each update: effective state, setting
+    exploit_data_enabled: bool
+    exploit_data: OsvBoolSetting
     url: str
     ecosystems: OsvEcosystemsSetting
     cafile: str | None

@@ -1615,8 +1615,8 @@ export interface OpenGrepRuleWrite {
 }
 
 /**
- * The OSV download turned on or off in the web interface (None: never set) and whether
- * SECREVIEW_OSV_AUTO_UPDATE is set (it then takes precedence).
+ * The OSV download, or the one of the exploitation data, turned on or off in the web
+ * interface (None: never set) and whether its variable is set (it then takes precedence).
  */
 export interface OsvBoolSetting {
   value: boolean | null;
@@ -1624,15 +1624,18 @@ export interface OsvBoolSetting {
 }
 
 /**
- * Body of PUT /settings/osv-download: turn on or off the OSV download of the controller and
- * set its interval in hours; a field left out is unchanged.
+ * Body of PUT /settings/osv-download: turn on or off the OSV download of the controller, set
+ * its interval in hours, and download the exploitation data (CISA KEV, EPSS) with each update;
+ * a field left out is unchanged.
  *
  * Refused (422) when the variable of a given field is set (SECREVIEW_OSV_AUTO_UPDATE,
- * SECREVIEW_OSV_UPDATE_INTERVAL_HOURS), or when the download settings are invalid.
+ * SECREVIEW_OSV_UPDATE_INTERVAL_HOURS, SECREVIEW_EXPLOIT_DATA_ENABLED), or when the download
+ * settings are invalid.
  */
 export interface OsvDownloadUpdate {
   enabled?: boolean | null;
   update_interval_hours?: number | null;
+  exploit_data?: boolean | null;
 }
 
 /**
@@ -1677,6 +1680,8 @@ export interface OsvSettings {
   update_interval_hours: number;
   download: OsvBoolSetting;
   interval: OsvIntervalSetting;
+  exploit_data_enabled: boolean;
+  exploit_data: OsvBoolSetting;
   url: string;
   ecosystems: OsvEcosystemsSetting;
   cafile: string | null;

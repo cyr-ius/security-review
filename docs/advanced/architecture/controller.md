@@ -399,7 +399,7 @@ A change applies without restart:
 
 | `PUT /api/v1/settings/proxy` | `url` and `no_proxy` of the outgoing proxy (details below) |
 
-| `PUT /api/v1/settings/osv-download` | `enabled` and `update_interval_hours` of the OSV download (details below) |
+| `PUT /api/v1/settings/osv-download` | `enabled`, `update_interval_hours` and `exploit_data` of the OSV download (details below) |
 
 | `PUT /api/v1/settings/osv-ecosystems` | `ecosystems` to download, among `supported` of `GET /api/v1/settings`; `null` deletes the stored list |
 
@@ -422,8 +422,9 @@ A change applies without restart:
 
 **`osv-download`**
 
-- `enabled` (boolean) and `update_interval_hours` (`1` to `8760`), each optional. It turns the
-  OSV download on or off and sets its interval, applied within 15 minutes.
+- `enabled` (boolean), `update_interval_hours` (`1` to `8760`) and `exploit_data` (boolean), each
+  optional. It turns the OSV download on or off, sets its interval, and adds the
+  [exploitation data](../scans.md#exploitation-data-kev-and-epss) to it, applied within 15 minutes.
 - `422` when the variable of a given field is set or the download settings are invalid.
   Audited, `osv_download.changed`.
 

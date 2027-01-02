@@ -409,7 +409,7 @@ Un changement s'applique sans redémarrage :
 
 | `PUT /api/v1/settings/proxy` | `url` et `no_proxy` du proxy sortant (détails ci-dessous) |
 
-| `PUT /api/v1/settings/osv-download` | `enabled` et `update_interval_hours` du téléchargement OSV (détails ci-dessous) |
+| `PUT /api/v1/settings/osv-download` | `enabled`, `update_interval_hours` et `exploit_data` du téléchargement OSV (détails ci-dessous) |
 
 | `PUT /api/v1/settings/osv-ecosystems` | `ecosystems` à télécharger, parmi `supported` de `GET /api/v1/settings` ; `null` supprime la liste enregistrée |
 
@@ -434,8 +434,10 @@ Un changement s'applique sans redémarrage :
 
 **`osv-download`**
 
-- `enabled` (booléen) et `update_interval_hours` (`1` à `8760`), chacun facultatif. La route
-  active ou désactive le téléchargement OSV et règle son intervalle, appliqués sous 15 minutes.
+- `enabled` (booléen), `update_interval_hours` (`1` à `8760`) et `exploit_data` (booléen), chacun
+  facultatif. La route active ou désactive le téléchargement OSV, règle son intervalle et y ajoute
+  les [données d'exploitation](../scans.md#donnees-dexploitation-kev-et-epss), appliqués sous
+  15 minutes.
 - `422` quand la variable d'un champ donné est définie ou que les paramètres du téléchargement
   sont invalides. Audité, `osv_download.changed`.
 

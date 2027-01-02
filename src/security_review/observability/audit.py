@@ -109,8 +109,8 @@ class AuditAction(StrEnum):
     # Scans offered to the agents by the MCP server changed on the Activity page (see
     # app_settings.set_agent_scans)
     AGENT_SCANS_CHANGED = "agent_scans.changed"
-    # OSV download of the controller turned on or off, or its interval changed, in the web
-    # interface (see app_settings.set_osv_download)
+    # OSV download of the controller, or that of the exploitation data, turned on or off, or the
+    # interval changed, in the web interface (see app_settings.set_osv_download)
     OSV_DOWNLOAD_CHANGED = "osv_download.changed"
     # Ecosystems of the OSV download chosen in the web interface, or the stored choice removed
     # (see app_settings.set_osv_ecosystems): removing one stops the updates of its advisories

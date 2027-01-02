@@ -284,7 +284,7 @@ The MCP server never connects outside: only the Controller server downloads.
 
 - A change made on the **OSV database** page applies within 15 minutes, without a restart, and is
   recorded in the [audit log](audit-log.md) (`osv_download.changed`).
-- The switch and interval are locked while `SECREVIEW_OSV_AUTO_UPDATE` or
+- The download switch and interval are locked while `SECREVIEW_OSV_AUTO_UPDATE` or
   `SECREVIEW_OSV_UPDATE_INTERVAL_HOURS` is set.
 - The due time depends on the age of the database (last import, manual or automatic). A restart or a
   second replica does not download again before the end of the interval
@@ -309,14 +309,15 @@ npm export is the largest): plan that space in its temporary folder (`/tmp`).
 
 ### Exploitation data (KEV and EPSS)
 
-With `SECREVIEW_EXPLOIT_DATA_ENABLED=true`, each OSV update (scheduled, CLI or web) also downloads:
+Turned on with the switch of the **OSV database** page, or with `SECREVIEW_EXPLOIT_DATA_ENABLED=true`
+(which locks the switch), each OSV update (scheduled, CLI or web) also downloads:
 
 - the **KEV** catalog of the CISA (vulnerabilities known to be exploited), from `SECREVIEW_EXPLOIT_KEV_URL`;
 - the **EPSS** scores of FIRST (probability of exploitation), from `SECREVIEW_EXPLOIT_EPSS_URL`.
 
 Same rules as the OSV download: HTTPS only, outgoing proxy, `SECREVIEW_OSV_CAFILE`; 50 MiB at most per
 file. Nothing about your projects is sent. The history of the updates shows both sources; one that
-fails keeps its previous data. Only the scores of the CVEs of the OSV database are kept.
+fails keeps its previous data. Once turned off, the data already downloaded stays shown, without updates. Only the scores of the CVEs of the OSV database are kept.
 
 Without Internet access, download the files elsewhere, then, after the import of the OSV advisories:
 

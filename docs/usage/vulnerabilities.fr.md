@@ -43,8 +43,9 @@ elle révèle une vulnérabilité **critique** : un nouvel avis, ou un avis deve
 ## Lesquelles corriger d'abord
 
 Deux sources publiques disent à quel point une vulnérabilité risque d'être utilisée contre vous. Elles
-sont **désactivées par défaut** : l'opérateur définit `SECREVIEW_EXPLOIT_DATA_ENABLED=true` sur le serveur
-Controller.
+sont **désactivées par défaut** : sur la page **Base OSV**, un administrateur active **Télécharger aussi
+les données d'exploitation (CISA KEV, EPSS)**, puis clique sur **Mettre à jour** ou attend la prochaine
+mise à jour.
 
 | Affiché | Sens |
 |---|---|

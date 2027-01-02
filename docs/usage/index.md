@@ -248,7 +248,7 @@ reports of the listed projects.
 | **Rules** | The rules of the code scan, one tab per engine: **Pattern rules** ([rules](../review/rules.md)) and **OpenGrep rules**, with the rules proposed by the agents ([OpenGrep](../review/analysis/opengrep.md#managing-rules-from-the-web-interface)) |
 | **Checklists** | The check items followed by the agents ([checklists](../review/checklists.md)) |
 | **Standards** | The development standards given to the AI agents, and the [guidance](../review/standards.md#agent-guidance) they already get ([standards](../review/standards.md)) |
-| **OSV database** | State and update of the vulnerability database, automatic download (on/off, interval), choice of the downloaded ecosystems ([dependencies](../review/analysis/dependencies.md#automatic-update-by-the-controller-server)) (`settings.manage`) |
+| **OSV database** | State and update of the vulnerability database, automatic download (on/off, interval, exploitation data), choice of the downloaded ecosystems ([dependencies](../review/analysis/dependencies.md#automatic-update-by-the-controller-server)) (`settings.manage`) |
 
 In the edit form, long text fields (standard content, rule advice, checklist point) have a
 full screen button. It opens a large editor with a Markdown preview: **Edit**, **Side by side**

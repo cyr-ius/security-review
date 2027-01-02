@@ -328,7 +328,7 @@ of the diff-aware gate, and [reports without findings](../advanced/database.md#r
 | `SECREVIEW_OSV_ECOSYSTEMS` | `PyPI,npm,Maven,Go,crates.io,NuGet` | Downloaded ecosystems, comma separated |
 | `SECREVIEW_OSV_CAFILE` | — | CA bundle used instead of the system one (internal mirror, proxy that inspects TLS) |
 | `SECREVIEW_OSV_MAX_DOWNLOAD_MB` | `1024` | Maximum size of a downloaded archive |
-| `SECREVIEW_EXPLOIT_DATA_ENABLED` | `false` | Downloads the [exploitation data](../advanced/scans.md#exploitation-data-kev-and-epss) (CISA KEV, EPSS) with each OSV update |
+| `SECREVIEW_EXPLOIT_DATA_ENABLED` | `false` | Downloads the [exploitation data](../advanced/scans.md#exploitation-data-kev-and-epss) (CISA KEV, EPSS) with each OSV update; unset, it can be turned on on the **OSV database** page |
 | `SECREVIEW_EXPLOIT_KEV_URL` | `https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json` | KEV catalog (HTTPS only, mirror possible) |
 | `SECREVIEW_EXPLOIT_EPSS_URL` | `https://epss.empiricalsecurity.com/epss_scores-current.csv.gz` | EPSS scores (HTTPS only, mirror possible) |
 

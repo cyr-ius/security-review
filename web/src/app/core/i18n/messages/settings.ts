@@ -93,6 +93,12 @@ export const settings = defineMessages({
     'settings.downloadLocked': 'Set by {variable}: change the variable to change it.',
     'settings.downloadOnSaved': 'OSV download turned on',
     'settings.downloadOffSaved': 'OSV download turned off',
+    'settings.exploitSwitch': 'Also download the exploitation data (CISA KEV, EPSS)',
+    'settings.exploitHelp':
+      'With each OSV update: which vulnerabilities are exploited, or likely to be.',
+    'settings.exploitOnSaved': 'Exploitation data turned on: downloaded at the next update',
+    'settings.exploitOffSaved':
+      'Exploitation data turned off: what was downloaded stays shown, without updates',
     'settings.interval': 'Interval (hours)',
     'settings.intervalSaved': 'Interval saved',
     'settings.intervalInvalid': 'Enter a number of hours between 1 and 8760.',
@@ -242,6 +248,13 @@ export const settings = defineMessages({
     'settings.downloadLocked': 'Défini par {variable} : modifiez la variable pour le changer.',
     'settings.downloadOnSaved': 'Téléchargement OSV activé',
     'settings.downloadOffSaved': 'Téléchargement OSV désactivé',
+    'settings.exploitSwitch': "Télécharger aussi les données d'exploitation (CISA KEV, EPSS)",
+    'settings.exploitHelp':
+      "À chaque mise à jour OSV : quelles vulnérabilités sont exploitées, ou risquent de l'être.",
+    'settings.exploitOnSaved':
+      "Données d'exploitation activées : téléchargées à la prochaine mise à jour",
+    'settings.exploitOffSaved':
+      "Données d'exploitation désactivées : celles déjà téléchargées restent affichées, sans mise à jour",
     'settings.interval': 'Intervalle (heures)',
     'settings.intervalSaved': 'Intervalle enregistré',
     'settings.intervalInvalid': 'Saisissez un nombre d’heures entre 1 et 8760.',
@@ -399,6 +412,13 @@ export const settings = defineMessages({
     'settings.downloadLocked': 'Definido por {variable}: modifique la variable para cambiarlo.',
     'settings.downloadOnSaved': 'Descarga OSV activada',
     'settings.downloadOffSaved': 'Descarga OSV desactivada',
+    'settings.exploitSwitch': 'Descargar también los datos de explotación (CISA KEV, EPSS)',
+    'settings.exploitHelp':
+      'Con cada actualización OSV: qué vulnerabilidades se explotan o podrían explotarse.',
+    'settings.exploitOnSaved':
+      'Datos de explotación activados: se descargan en la próxima actualización',
+    'settings.exploitOffSaved':
+      'Datos de explotación desactivados: los ya descargados siguen visibles, sin actualizarse',
     'settings.interval': 'Intervalo (horas)',
     'settings.intervalSaved': 'Intervalo guardado',
     'settings.intervalInvalid': 'Introduzca un número de horas entre 1 y 8760.',

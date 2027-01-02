@@ -9,10 +9,10 @@ there only), the delegation of the scan_code tool to that URL or to the address 
 SECREVIEW_SCANCODE_DELEGATED (see set_mcp_scan_delegation and sync_mcp_scan_delegation), the
 scans offered to the agents (read by the MCP server, see agent_scans), the
 OAuth login of the MCP clients (see set_mcp_oauth), the proxy of the outgoing connections, the
-OSV download (turned on, interval and ecosystems), the single sign-on settings and the syslog
-server of the audit log (read by the controller, see effective_settings). A variable that is set
-(environment or ``.env`` file) always wins: the web interface cannot change it, and a value
-stored before is ignored (see env_set).
+OSV download (turned on, interval, ecosystems and exploitation data), the single sign-on settings
+and the syslog server of the audit log (read by the controller, see effective_settings). A
+variable that is set (environment or ``.env`` file) always wins: the web interface cannot change
+it, and a value stored before is ignored (see env_set).
 
 The proxy URL and the OIDC client secret are secrets: they are stored as given, but never
 returned by the API nor logged (``masked_url``, PASSWORD_MASK).
@@ -87,6 +87,9 @@ OSV_ECOSYSTEMS = "osv_ecosystems"
 # SECREVIEW_OSV_AUTO_UPDATE and SECREVIEW_OSV_UPDATE_INTERVAL_HOURS win
 OSV_AUTO_UPDATE = "osv_auto_update"
 OSV_UPDATE_INTERVAL = "osv_update_interval_hours"
+# Key of the exploitation data (CISA KEV, EPSS) downloaded with each OSV update ("true" /
+# "false"), also the name of its Settings field; SECREVIEW_EXPLOIT_DATA_ENABLED wins
+EXPLOIT_DATA = "exploit_data_enabled"
 # Bounds of the interval set in the web interface: one hour to one year
 MIN_OSV_INTERVAL_HOURS = 1
 MAX_OSV_INTERVAL_HOURS = 8760
@@ -877,17 +880,19 @@ def set_osv_download(
     interval_hours: int | None,
     actor: str,
     settings: Settings | None = None,
+    exploit_data: bool | None = None,
 ) -> None:
-    """Turn on or off the OSV download of the controller and set its interval (read by its
-    updater within OSV_CHECK_SECONDS, see advisory_sync.AdvisoryUpdater); None leaves a value
+    """Turn on or off the OSV download of the controller, set its interval (read by its
+    updater within OSV_CHECK_SECONDS, see advisory_sync.AdvisoryUpdater) and choose whether each
+    update downloads the exploitation data too (see deps.exploits); None leaves a value
     unchanged. The change is recorded in the audit log, in the same transaction: turning on an
     outgoing connection leaves a trace.
 
     Raises:
         ValueError: If the interval is out of bounds, if the download settings would be invalid
             once turned on, or if the variable of a given value is set
-            (SECREVIEW_OSV_AUTO_UPDATE, SECREVIEW_OSV_UPDATE_INTERVAL_HOURS); nothing is
-            stored then.
+            (SECREVIEW_OSV_AUTO_UPDATE, SECREVIEW_OSV_UPDATE_INTERVAL_HOURS,
+            SECREVIEW_EXPLOIT_DATA_ENABLED); nothing is stored then.
     """
     from .deps import advisory_sync  # controller only
 
@@ -904,11 +909,14 @@ def set_osv_download(
                 f"{MAX_OSV_INTERVAL_HOURS} hours"
             )
         changes[OSV_UPDATE_INTERVAL] = str(interval_hours)
+    if exploit_data is not None:
+        _check_not_env(settings, EXPLOIT_DATA, "SECREVIEW_EXPLOIT_DATA_ENABLED")
+        changes[EXPLOIT_DATA] = "true" if exploit_data else "false"
     if not changes:
         return
     stored = _stored() | {key: value for key, value in changes.items() if value is not None}
     candidate = settings.model_copy(update=_overrides(stored, settings))
-    if candidate.osv_auto_update:
+    if candidate.osv_auto_update or candidate.exploit_data_enabled:
         # The variables of the URL, CA file and size are checked before anything is stored
         advisory_sync.validate_settings(candidate)
     with session_scope() as session:
@@ -922,6 +930,7 @@ def set_osv_download(
             details={
                 "enabled": candidate.osv_auto_update,
                 "interval_hours": candidate.osv_update_interval_hours,
+                "exploit_data": candidate.exploit_data_enabled,
             },
         )
 
@@ -941,8 +950,9 @@ def _overrides(stored: dict[str, str], settings: Settings) -> dict[str, Any]:
     for key in (CONTROLLER_URL, OSV_ECOSYSTEMS):
         if key in stored:
             overrides[key] = stored[key]
-    if OSV_AUTO_UPDATE in stored:
-        overrides[OSV_AUTO_UPDATE] = stored[OSV_AUTO_UPDATE] == "true"
+    for key in (OSV_AUTO_UPDATE, EXPLOIT_DATA):
+        if key in stored:
+            overrides[key] = stored[key] == "true"
     if stored.get(OSV_UPDATE_INTERVAL, "").isdigit():
         overrides[OSV_UPDATE_INTERVAL] = int(stored[OSV_UPDATE_INTERVAL])
     return {key: value for key, value in overrides.items() if not env_set(settings, key)}
@@ -1248,6 +1258,11 @@ def describe(settings: Settings | None = None) -> dict:
                     else None
                 ),
                 "env_set": env_set(settings, OSV_UPDATE_INTERVAL),
+            },
+            "exploit_data_enabled": effective.exploit_data_enabled,
+            "exploit_data": {
+                "value": stored[EXPLOIT_DATA] == "true" if EXPLOIT_DATA in stored else None,
+                "env_set": env_set(settings, EXPLOIT_DATA),
             },
             "url": settings.osv_url,
             "ecosystems": {

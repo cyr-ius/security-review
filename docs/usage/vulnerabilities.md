@@ -41,7 +41,8 @@ it reveals a **critical** vulnerability: a new advisory, or one that became crit
 ## Which ones to fix first
 
 Two public sources tell how likely a vulnerability is to be used against you. They are **off by
-default**: the operator sets `SECREVIEW_EXPLOIT_DATA_ENABLED=true` on the Controller server.
+default**: on the **OSV database** page, an administrator turns on **Also download the exploitation data
+(CISA KEV, EPSS)**, then clicks **Update** or waits for the next update.
 
 | Shown | Meaning |
 |---|---|

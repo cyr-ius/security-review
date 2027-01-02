@@ -267,7 +267,7 @@ C'est un outil de sécurité : un écart ici est un bug bloquant.
   du projet une fois chacun, droits du demandeur relus à chaque usage, durée courte, prolongée d'une heure au plus tant que le scan attend dans la file) que l'agent
   passe à `security-review-ci` sur l'entrée standard, et `propose_opengrep_rule` fait exécuter sa règle
   sur son code de test par `POST /api/v1/scan/rule-tests` (`rules/opengrep_rule_tests.py`, qui ne lit
-  ni n'enregistre rien). Ce sont les trois seules routes du contrôleur ouvertes au rôle `mcp`. Autres exceptions : `security-review-ci`, qui contacte l'URL donnée par l'opérateur, et le téléchargement OSV du contrôleur (`advisory_sync`, avec les fichiers KEV et EPSS si `SECREVIEW_EXPLOIT_DATA_ENABLED`), **désactivé par défaut**, en HTTPS
+  ni n'enregistre rien). Ce sont les trois seules routes du contrôleur ouvertes au rôle `mcp`. Autres exceptions : `security-review-ci`, qui contacte l'URL donnée par l'opérateur, et le téléchargement OSV du contrôleur (`advisory_sync`, avec les fichiers KEV et EPSS si `SECREVIEW_EXPLOIT_DATA_ENABLED` ou la page **Base OSV** les active), **désactivé par défaut**, en HTTPS
   uniquement, taille bornée, proxy facultatif (`proxy`, partagé avec le OIDC) jamais journalisé
   avec ses identifiants, et la
   connexion OIDC du contrôleur (`oidc`), **désactivée par défaut**, qui ne contacte que le
