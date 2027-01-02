@@ -22,7 +22,7 @@ A page is missing? You do not hold its permission: ask an administrator (see
 | See the state of a project | **Projects**, then click the project |
 | Decide on a finding | **Findings** ([triage](triage.md)) |
 | Approve a project asked by an agent | **Pending projects** on **Projects** |
-| Know which projects a CVE affects | **Vulnerabilities** ([vulnerabilities](vulnerabilities.md)) |
+| Know which packages to upgrade, or which projects a CVE affects | **Vulnerabilities** ([vulnerabilities](vulnerabilities.md)) |
 | Create a token for a pipeline | **Tokens** ([tokens](tokens.md)) |
 | Give someone access | **Users** ([user accounts](user-accounts.md)) |
 
@@ -209,7 +209,7 @@ When the page opens, **Enter** goes to **Review open findings**.
 | Page | What for |
 |---|---|
 | **Findings** | Triage, in [four views](triage.md#the-findings-page) |
-| **Vulnerabilities** | Known [vulnerabilities](vulnerabilities.md) of your projects, and the OSV database search |
+| **Vulnerabilities** | Vulnerable [packages](vulnerabilities.md) of your projects and the version to upgrade to, and the OSV database search |
 | **Reports**, **Report** | Every saved review and its detail |
 
 **Findings** shows each finding once, for one project or all, in **Code**, **Dependencies (SCA)**,

@@ -217,6 +217,16 @@ projects not checked, to handle as "unknown".
 `GET /api/v1/vulnerabilities/csv` takes the same search, filter and sort and returns the CSV
 export. Its `X-Export-Truncated` header is `true` when it was cut.
 
+`GET /api/v1/vulnerabilities/packages` returns the **Packages** view, and
+`GET /api/v1/vulnerabilities/packages/csv` its export, with the same parameters except:
+
+- `sort_by` is `severity` (default, the exploited ones first), `epss`, `package` or `projects`;
+- `search` only looks among the packages used by the projects.
+
+Each package has its `version`, its worst `severity`, the version to upgrade to (`upgrade`, `null` without
+a known fix), the number of advisories that still affect it (`unresolved`), its `advisories` and its `uses`
+(project, file, `report_id`).
+
 ## Notifications API
 
 `GET /api/v1/notifications` returns the lines of the [bell](../../usage/index.md#notifications),

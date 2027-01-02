@@ -111,6 +111,7 @@ import {
   Trend,
   VulnerabilityPage,
   VulnerabilityQuery,
+  VulnerablePackagePage,
   UpdateStatus,
   UserProjectBinding,
   WebUser,
@@ -119,6 +120,7 @@ import {
   OidcRoleMappingWrite,
   ProjectMember,
   Versioned,
+  PackageSortKey,
 } from '../models/api.models';
 
 /** Base path of the REST API (served by the same origin as the application). */
@@ -1062,36 +1064,49 @@ export class ApiService {
 
   /** Advisories found by a search, or those that affect a project, with these projects. */
   vulnerabilities(query: VulnerabilityQuery): Observable<VulnerabilityPage> {
-    let params = new HttpParams()
-      .set('sort_by', query.sort_by)
-      .set('sort_direction', query.sort_direction)
-      .set('limit', query.limit)
-      .set('offset', query.offset)
-      .set('exploited', query.exploited)
-      .appendAll({ severity: [...query.severity], project: [...query.project] });
-    if (query.search) {
-      params = params.set('search', query.search);
-    }
-    return this.http.get<VulnerabilityPage>(`${API_URL}/vulnerabilities`, { params });
+    return this.http.get<VulnerabilityPage>(`${API_URL}/vulnerabilities`, {
+      params: this.vulnerabilityParams(query).set('limit', query.limit).set('offset', query.offset),
+    });
+  }
+
+  /** Vulnerable package versions used by the projects, each with the version to upgrade to. */
+  vulnerablePackages(query: VulnerabilityQuery<PackageSortKey>): Observable<VulnerablePackagePage> {
+    return this.http.get<VulnerablePackagePage>(`${API_URL}/vulnerabilities/packages`, {
+      params: this.vulnerabilityParams(query).set('limit', query.limit).set('offset', query.offset),
+    });
   }
 
   /** Every result as CSV; the X-Export-Truncated header tells whether it was cut. */
   vulnerabilitiesCsv(
     query: Omit<VulnerabilityQuery, 'limit' | 'offset'>,
   ): Observable<HttpResponse<Blob>> {
-    let params = new HttpParams()
+    return this.http.get(`${API_URL}/vulnerabilities/csv`, {
+      params: this.vulnerabilityParams(query),
+      responseType: 'blob',
+      observe: 'response',
+    });
+  }
+
+  /** Same as vulnerabilitiesCsv, by package. */
+  vulnerablePackagesCsv(
+    query: Omit<VulnerabilityQuery<PackageSortKey>, 'limit' | 'offset'>,
+  ): Observable<HttpResponse<Blob>> {
+    return this.http.get(`${API_URL}/vulnerabilities/packages/csv`, {
+      params: this.vulnerabilityParams(query),
+      responseType: 'blob',
+      observe: 'response',
+    });
+  }
+
+  private vulnerabilityParams(
+    query: Omit<VulnerabilityQuery<string>, 'limit' | 'offset'>,
+  ): HttpParams {
+    const params = new HttpParams()
       .set('sort_by', query.sort_by)
       .set('sort_direction', query.sort_direction)
       .set('exploited', query.exploited)
       .appendAll({ severity: [...query.severity], project: [...query.project] });
-    if (query.search) {
-      params = params.set('search', query.search);
-    }
-    return this.http.get(`${API_URL}/vulnerabilities/csv`, {
-      params,
-      responseType: 'blob',
-      observe: 'response',
-    });
+    return query.search ? params.set('search', query.search) : params;
   }
 
   startAdvisoryUpdate(): Observable<{ id: number }> {

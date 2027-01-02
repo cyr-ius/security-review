@@ -515,7 +515,20 @@ def test_vulnerabilities_only_name_the_projects_of_a_project_reader(secured, tmp
         )
         assert export.status_code == 200 and "shop-api" in export.text
         assert "billing" not in export.text and "hidden" not in export.text
-    for path in ("vulnerabilities", "vulnerabilities/csv"):
+        for path in ("packages", "packages/csv"):
+            answer = secured.get(
+                f"/api/v1/vulnerabilities/{path}",
+                params=params,
+                headers=session_headers(secured, "shop-only"),
+            )
+            assert answer.status_code == 200 and "shop-api" in answer.text
+            assert "billing" not in answer.text and "hidden" not in answer.text
+    for path in (
+        "vulnerabilities",
+        "vulnerabilities/csv",
+        "vulnerabilities/packages",
+        "vulnerabilities/packages/csv",
+    ):
         refused = secured.get(
             f"/api/v1/{path}",
             params={"project": "billing"},

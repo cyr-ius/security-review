@@ -23,7 +23,7 @@ Une page manque ? Vous n'avez pas sa permission : demandez-la à un administrate
 | Voir l'état d'un projet | **Projets**, puis cliquez sur le projet |
 | Décider du sort d'un finding | **Findings** ([triage](triage.md)) |
 | Valider un projet demandé par un agent | **Projets en attente** sur **Projets** |
-| Savoir quels projets une CVE touche | **Vulnérabilités** ([vulnérabilités](vulnerabilities.md)) |
+| Savoir quels paquets mettre à jour, ou quels projets une CVE touche | **Vulnérabilités** ([vulnérabilités](vulnerabilities.md)) |
 | Créer un jeton pour un pipeline | **Jetons** ([jetons](tokens.md)) |
 | Donner un accès à quelqu'un | **Utilisateurs** ([comptes utilisateurs](user-accounts.md)) |
 
@@ -219,7 +219,7 @@ depuis le champ de recherche ; **Entrée** ouvre celui en surbrillance.
 | Page | À quoi elle sert |
 |---|---|
 | **Findings** | Le triage, en [quatre vues](triage.md#la-page-findings) |
-| **Vulnérabilités** | [Vulnérabilités](vulnerabilities.md) connues de vos projets, et recherche dans la base OSV |
+| **Vulnérabilités** | [Paquets vulnérables](vulnerabilities.md) de vos projets et version vers laquelle monter, et recherche dans la base OSV |
 | **Rapports**, **Rapport** | Toutes les revues enregistrées et leur détail |
 
 **Findings** montre chaque finding une seule fois, pour un projet ou tous, dans **Code**,

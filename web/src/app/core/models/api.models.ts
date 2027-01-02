@@ -785,8 +785,15 @@ export type NotificationKind = Api.NotificationKind;
 export type VulnerabilityPage = Api.VulnerabilityPage;
 export type Vulnerability = Api.Vulnerability;
 
-/** Search, filter and sort of the vulnerabilities. */
-export interface VulnerabilityQuery {
+/** GET /api/v1/vulnerabilities/packages: vulnerable package versions used by the projects. */
+export type VulnerablePackagePage = Api.VulnerablePackagePage;
+export type VulnerablePackage = Api.VulnerablePackage;
+
+export type AdvisorySortKey = 'published' | 'severity' | 'epss';
+export type PackageSortKey = 'severity' | 'epss' | 'package' | 'projects';
+
+/** Search, filter and sort of the vulnerabilities, by advisory or by package. */
+export interface VulnerabilityQuery<K extends string = AdvisorySortKey> {
   /** Package, ``package@version`` or advisory id (none: what affects the projects). */
   search?: string;
   /** Any of these severities (empty: every one). */
@@ -795,7 +802,7 @@ export interface VulnerabilityQuery {
   project: readonly string[];
   /** Known to be exploited (CISA KEV) only. */
   exploited: boolean;
-  sort_by: 'published' | 'severity' | 'epss';
+  sort_by: K;
   sort_direction: 'asc' | 'desc';
   limit: number;
   offset: number;

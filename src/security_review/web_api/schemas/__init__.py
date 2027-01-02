@@ -284,4 +284,5 @@ from .vulnerabilities import (  # noqa: F401
     ProjectImpact,
     Vulnerability,
     VulnerabilityPage,
+    VulnerablePackagePage,
 )

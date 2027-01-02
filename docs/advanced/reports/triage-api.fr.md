@@ -222,6 +222,16 @@ vérifiés, à traiter comme « inconnus ».
 `GET /api/v1/vulnerabilities/csv` prend les mêmes recherche, filtre et tri et renvoie l'export
 CSV. Son en-tête `X-Export-Truncated` vaut `true` quand il a été coupé.
 
+`GET /api/v1/vulnerabilities/packages` renvoie la vue **Paquets**, et
+`GET /api/v1/vulnerabilities/packages/csv` son export, avec les mêmes paramètres sauf :
+
+- `sort_by` vaut `severity` (par défaut, les exploités d'abord), `epss`, `package` ou `projects` ;
+- `search` ne cherche que parmi les paquets utilisés par les projets.
+
+Chaque paquet a sa `version`, sa pire `severity`, la version vers laquelle monter (`upgrade`, `null` sans
+correctif connu), le nombre d'avis qui la touchent encore (`unresolved`), ses `advisories` et ses `uses`
+(projet, fichier, `report_id`).
+
 ## API des notifications
 
 `GET /api/v1/notifications` renvoie les lignes de la [cloche](../../usage/index.md#notifications),

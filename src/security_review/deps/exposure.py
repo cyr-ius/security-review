@@ -213,7 +213,7 @@ def _search(session: Session, text: str, exploits: bool) -> list[_Match]:
     return _matches(session, ranks, exploits)
 
 
-def _vulnerable_components(inventories: Inventories) -> list[dict]:
+def vulnerable_components(inventories: Inventories) -> list[dict]:
     """The advisories of each component of the inventories (merged by alias)."""
     queries = {
         Query(ecosystem, package, use.version)
@@ -240,7 +240,7 @@ def urgent_exposures(inventories: Inventories) -> list[UrgentExposure]:
 
     The worst severity of the aliases counts, whichever of them the merge kept.
     """
-    found = _vulnerable_components(inventories)
+    found = vulnerable_components(inventories)
     ids = sorted({i for item in found for i in (item["advisory_id"], *item["also_known_as"])})
     critical: set[str] = set()
     with session_scope() as session:
@@ -268,13 +268,13 @@ def urgent_exposures(inventories: Inventories) -> list[UrgentExposure]:
 
 def _exposed(inventories: Inventories) -> set[str]:
     """Ids of the advisories that affect a component of the inventories."""
-    return {item["advisory_id"] for item in _vulnerable_components(inventories)}
+    return {item["advisory_id"] for item in vulnerable_components(inventories)}
 
 
 def _affecting(session: Session, matches: list[_Match], inventories: Inventories) -> list[_Match]:
     """The matches that affect a component of the inventories."""
     known: set[str] = set()
-    for item in _vulnerable_components(inventories):
+    for item in vulnerable_components(inventories):
         known |= {item["advisory_id"], *item["also_known_as"]}
     # An alias may not affect the same versions: each candidate is checked
     candidates = [m.advisory_id for m in matches if m.advisory_id in known]
@@ -410,6 +410,32 @@ def _describe_one(
     }
 
 
+def visible_projects(
+    projects: Collection[str] | None, only: Collection[str] | None
+) -> Collection[str] | None:
+    """The projects to compare: those the caller reads, among ``only`` when it is given."""
+    if only:
+        return {name for name in only if projects is None or name in projects}
+    return projects
+
+
+def search_text(search: str | None) -> str:
+    """A search on one line, bounded."""
+    return " ".join((search or "").replace("\x00", "").split())[:MAX_SEARCH_CHARS]
+
+
+def coverage(inventories: Inventories) -> dict[str, Any]:
+    """What an answer was compared with: the projects checked or not, and the database."""
+    imported_at = last_imported_at()
+    return {
+        "projects_checked": inventories.checked,
+        "projects_unchecked": inventories.unchecked,
+        "last_imported_at": imported_at.isoformat() if imported_at else None,
+        "stale": imported_at is not None
+        and (datetime.now(UTC) - imported_at).days > STALE_AFTER_DAYS,
+    }
+
+
 def _find(
     projects: Collection[str] | None,
     search: str | None,
@@ -420,11 +446,9 @@ def _find(
     exploited: bool,
 ) -> tuple[list[str], Inventories]:
     """Ids of the advisories found, sorted, and the inventories they are compared with."""
-    if only:
-        projects = {name for name in only if projects is None or name in projects}
-    text = " ".join((search or "").replace("\x00", "").split())[:MAX_SEARCH_CHARS]
+    text = search_text(search)
     with session_scope() as session:
-        inventories = load_inventories(session, projects)
+        inventories = load_inventories(session, visible_projects(projects, only))
     exposed = {} if text else dict.fromkeys(_exposed(inventories), 0)
     with session_scope() as session:
         exploits = exploited or sort_by == "epss"
@@ -459,25 +483,25 @@ def list_vulnerabilities(
     the id of an advisory (CVE, GHSA...). ``only`` keeps the advisories that affect one of these
     projects, compared alone, and ``exploited`` those known to be exploited (CISA KEV).
     """
-    imported_at = last_imported_at()
     ids, inventories = _find(projects, search, severities, sort_by, descending, only, exploited)
     with session_scope() as session:
         found = _describe(session, ids[offset : offset + limit], inventories)
-    return {
-        "total": len(ids),
-        "advisories": found,
-        "projects_checked": inventories.checked,
-        "projects_unchecked": inventories.unchecked,
-        "last_imported_at": imported_at.isoformat() if imported_at else None,
-        "stale": imported_at is not None
-        and (datetime.now(UTC) - imported_at).days > STALE_AFTER_DAYS,
-    }
+    return {"total": len(ids), "advisories": found} | coverage(inventories)
 
 
 def _cell(value: object) -> str:
     """Text of a CSV cell that a spreadsheet never runs as a formula."""
     text = "" if value is None else str(value)
     return f"'{text}" if text.startswith(_FORMULA_STARTS) else text
+
+
+def csv_text(columns: Sequence[str], rows: Iterable[dict[str, Any]]) -> str:
+    """A CSV file, without any cell a spreadsheet would run."""
+    output = io.StringIO()
+    writer = csv.writer(output)
+    writer.writerow(columns)
+    writer.writerows([_cell(row.get(column)) for column in columns] for row in rows)
+    return output.getvalue()
 
 
 def _csv_rows(item: dict[str, Any]) -> list[dict[str, Any]]:
@@ -532,8 +556,4 @@ def export_csv(
                 break
     rows = rows[:MAX_EXPORT_ROWS]
     rows += [{"status": "not_checked", "project": name} for name in inventories.unchecked]
-    output = io.StringIO()
-    writer = csv.writer(output)
-    writer.writerow(CSV_COLUMNS)
-    writer.writerows([_cell(row.get(column)) for column in CSV_COLUMNS] for row in rows)
-    return output.getvalue(), truncated
+    return csv_text(CSV_COLUMNS, rows), truncated

@@ -404,8 +404,9 @@ def _merge_aliases(entries: list[dict]) -> list[dict]:
             if keys & existing["_keys"]:
                 existing["_keys"] |= keys
                 existing["also_known_as"] = sorted(existing["_keys"] - {existing["advisory_id"]})
-                if existing["severity"] is None and entry["severity"] is not None:
-                    existing["severity"] = entry["severity"]
+                for field in ("severity", "recommended_upgrade"):
+                    if existing[field] is None:
+                        existing[field] = entry[field]
                 break
         else:
             entry["_keys"] = keys

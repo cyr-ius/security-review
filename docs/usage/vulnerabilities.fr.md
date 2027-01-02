@@ -10,10 +10,28 @@ du serveur Controller aux composants du dernier scan de dépendances de chaque p
 vulnérabilité publiée après ce scan est trouvée **sans rescanner**, dès que la base est mise à
 jour.
 
+## Paquets vulnérables
+
+La page s'ouvre sur la vue **Paquets** : une ligne par version de paquet vulnérable que vos projets
+utilisent.
+
+| Colonne | Sens |
+|---|---|
+| **Sévérité** | La pire de ses avis ; c'est elle que compare le filtre |
+| **Exploitation** | Vulnérabilité exploitée, ou EPSS le plus élevé |
+| **Monter vers** | La plus basse version trouvée sans vulnérabilité connue ayant un correctif |
+| **Avis**, **Projets** | Combien la touchent, combien de projets l'utilisent |
+
+Les paquets exploités viennent d'abord, puis les pires sévérités. Dépliez une ligne pour voir les
+projets, leurs fichiers et chaque avis. Quand des avis n'ont pas de correctif, la ligne indique combien
+restent après la montée de version.
+
+Une montée de version peut changer la version majeure : lisez d'abord les notes de version du paquet.
+
 ## Projets impactés
 
-Sans recherche, la page liste les avis qui touchent au moins un de vos projets, les derniers
-publiés d'abord. Cliquez sur une ligne pour déplier les projets impactés : pour chacun, la version
+La vue **Avis** part de la vulnérabilité. Sans recherche, elle liste les avis qui touchent au moins un
+de vos projets, les derniers publiés d'abord. Cliquez sur une ligne pour déplier les projets impactés : pour chacun, la version
 vulnérable, le fichier, la version vers laquelle monter et le scan dont elle provient. Le bouton
 dans l'en-tête de la dernière colonne déplie ou replie tous les avis de la page.
 
@@ -65,6 +83,12 @@ Saisissez dans le champ de la barre du haut : sur la page elle-même, ou depuis 
 après Ctrl+Maj+K, où une CVE, une GHSA ou `paquet@version` propose d'abord la base de
 vulnérabilités.
 
+La vue **Paquets** ne cherche que dans ce que vos projets utilisent : aucun résultat n'y signifie pas
+qu'une version est saine. Le lien sous les filtres lance la même recherche dans la vue **Avis**, sur
+toute la base. Un identifiant CVE ou GHSA ouvre directement cette vue.
+
+Dans la vue **Avis** :
+
 | Saisie | Pour |
 |---|---|
 | `lodash` | Lister les avis des paquets dont le nom contient ce texte, le nom exact d'abord |
@@ -72,13 +96,14 @@ vulnérabilités.
 | `CVE-2021-44228`, `GHSA-jfh8-c2jp-5v3q` | Trouver un avis par son identifiant ou l'un de ses alias |
 | `vuln:lodash` | Depuis toute page, proposer uniquement la base de vulnérabilités |
 
-La recherche porte sur toute la base, y compris les avis qui ne touchent aucun de vos projets. La
-page trie par sévérité ou date de publication et filtre sur la sévérité.
+Cette recherche porte sur toute la base, y compris les avis qui ne touchent aucun de vos projets. La
+vue trie par sévérité, exploitation ou date de publication et filtre sur la sévérité.
 
 ## Export CSV
 
 **Exporter en CSV** télécharge tous les résultats de la recherche et des filtres, pas seulement la
-page affichée, avec une ligne par composant vulnérable d'un projet. La colonne `status` distingue
+page affichée, avec une ligne par composant vulnérable d'un projet. Depuis la vue **Paquets**, le fichier donne la
+version vers laquelle monter (`upgrade`) et les avis restants (`unresolved`). La colonne `status` distingue
 les lignes :
 
 | `status` | Ligne |

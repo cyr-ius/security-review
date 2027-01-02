@@ -1,0 +1,170 @@
+<div class="table-responsive table-scroll">
+  <table class="table align-middle mb-0">
+    <thead>
+      <tr>
+        <th scope="col" [appSortHeader]="sort()" sortKey="severity">
+          {{ 'project.colSeverity' | t }}
+        </th>
+        <th scope="col" [appSortHeader]="sort()" sortKey="epss">
+          {{ 'vulnerabilities.exploitation' | t }}
+        </th>
+        <th scope="col" [appSortHeader]="sort()" sortKey="package">
+          {{ 'vulnerabilities.package' | t }}
+        </th>
+        <th scope="col">{{ 'vulnerabilities.upgradeTo' | t }}</th>
+        <th scope="col">{{ 'vulnerabilities.advisories' | t }}</th>
+        <th scope="col" [appSortHeader]="sort()" sortKey="projects">
+          {{ 'vulnerabilities.projects' | t }}
+        </th>
+        <th scope="col" class="disclosure-col text-end">
+          @let label =
+            (allExpanded() ? 'projectFindings.collapseAll' : 'projectFindings.expandAll') | t;
+          <button
+            type="button"
+            class="btn btn-sm disclosure"
+            [title]="label"
+            [attr.aria-label]="label"
+            (click)="toggleAll()"
+          >
+            <i
+              class="bi"
+              [class]="allExpanded() ? 'bi-chevron-contract' : 'bi-chevron-expand'"
+              aria-hidden="true"
+            ></i>
+          </button>
+        </th>
+      </tr>
+    </thead>
+    <tbody>
+      @for (row of rows(); track keyOf(row); let index = $index) {
+        @let open = isExpanded(row);
+        <tr class="summary-row" (click)="onRowClick(row, $event)">
+          <td class="text-nowrap"><app-severity-badge [severity]="row.severity" /></td>
+          <td class="text-nowrap small">
+            @if (row.exploited_since; as since) {
+              <span
+                class="badge text-bg-danger"
+                [title]="
+                  'vulnerabilities.exploitedSince' | t: { date: (since | date: 'dd/MM/yyyy') ?? '' }
+                "
+                >{{ 'vulnerabilities.exploited' | t }}</span
+              >
+            }
+            @if (row.epss !== null) {
+              <div [title]="'vulnerabilities.epss' | t">EPSS {{ row.epss | percent: '1.0-1' }}</div>
+            } @else if (!row.exploited_since) {
+              —
+            }
+          </td>
+          <td>
+            <span class="font-monospace fw-semibold text-break">{{ row.name }}</span>
+            <span class="font-monospace ms-2">{{ row.version }}</span>
+            <div class="small text-body-secondary">{{ row.ecosystem }}</div>
+          </td>
+          <td>
+            @if (row.upgrade) {
+              <span class="badge text-bg-success font-monospace">{{ row.upgrade }}</span>
+              @if (row.unresolved) {
+                <div class="small text-body-secondary">
+                  {{ 'vulnerabilities.unresolved' | t: { count: row.unresolved } }}
+                </div>
+              }
+            } @else {
+              <span class="text-body-secondary small">{{ 'vulnerabilities.noFix' | t }}</span>
+            }
+          </td>
+          <td>{{ row.advisories_total }}</td>
+          <td>{{ row.projects_affected }}</td>
+          <td class="disclosure-col text-end">
+            <button
+              type="button"
+              class="btn btn-sm disclosure"
+              [class.open]="open"
+              [attr.aria-expanded]="open"
+              [attr.aria-controls]="'package-' + index"
+              [attr.aria-label]="
+                'vulnerabilities.packageToggle' | t: { name: row.name + ' ' + row.version }
+              "
+              (click)="toggle(row)"
+            >
+              <i class="bi bi-chevron-down" aria-hidden="true"></i>
+            </button>
+          </td>
+        </tr>
+        @if (open) {
+          <tr [id]="'package-' + index">
+            <td colspan="7" class="bg-body-tertiary small">
+              <h2 class="h6 mb-1">{{ 'vulnerabilities.projects' | t }}</h2>
+              <ul class="list-unstyled mb-2">
+                @for (use of row.uses; track $index) {
+                  <li class="py-1">
+                    <a class="fw-semibold" [routerLink]="['/projects', use.project]">{{
+                      use.project
+                    }}</a>
+                    <span class="text-body-secondary ms-2 text-break">{{ use.file }}</span>
+                    <a class="ms-2" [routerLink]="['/reports', use.report_id]">{{
+                      'vulnerabilities.scan'
+                        | t
+                          : {
+                              id: use.report_id,
+                              date: (use.scanned_at | date: 'dd/MM/yyyy') ?? '',
+                            }
+                    }}</a>
+                    @if (use.branch) {
+                      <span class="text-body-secondary ms-1">({{ use.branch }})</span>
+                    }
+                  </li>
+                }
+              </ul>
+              @if (row.uses_total > row.uses.length) {
+                <p class="text-body-secondary mb-2">
+                  {{ 'vulnerabilities.more' | t: { count: row.uses_total - row.uses.length } }}
+                </p>
+              }
+              <h2 class="h6 mb-1">{{ 'vulnerabilities.advisories' | t }}</h2>
+              <ul class="list-unstyled mb-0">
+                @for (item of row.advisories; track item.advisory_id) {
+                  <li class="py-1">
+                    <app-severity-badge
+                      [severity]="item.severity"
+                      [title]="item.severity_known ? '' : ('vulnerabilities.severityAssumed' | t)"
+                    />
+                    <a
+                      class="ms-2"
+                      [href]="osvUrl() + item.advisory_id"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      >{{ item.advisory_id }}</a
+                    >
+                    @if (item.aliases.length) {
+                      <span class="text-body-secondary ms-1">{{ item.aliases.join(', ') }}</span>
+                    }
+                    @if (item.exploited_since) {
+                      <span class="badge text-bg-danger ms-2">{{
+                        'vulnerabilities.exploited' | t
+                      }}</span>
+                    }
+                    <span class="text-body-secondary ms-2">{{
+                      item.recommended_upgrade
+                        ? ('vulnerabilities.fixedIn' | t: { versions: item.recommended_upgrade })
+                        : ('vulnerabilities.noFix' | t)
+                    }}</span>
+                    <div class="text-break">{{ item.summary }}</div>
+                  </li>
+                }
+              </ul>
+              @if (row.advisories_total > row.advisories.length) {
+                <p class="text-body-secondary mb-0">
+                  {{
+                    'vulnerabilities.more'
+                      | t: { count: row.advisories_total - row.advisories.length }
+                  }}
+                </p>
+              }
+            </td>
+          </tr>
+        }
+      }
+    </tbody>
+  </table>
+</div>

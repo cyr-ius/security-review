@@ -54,11 +54,9 @@ class Vulnerability(BaseModel):
     impacts_total: int
 
 
-class VulnerabilityPage(BaseModel):
-    """Advisories found, among the projects the caller reads."""
+class VulnerabilityCoverage(BaseModel):
+    """What the components were compared with."""
 
-    total: int
-    advisories: list[Vulnerability]
     # Projects whose components were compared with the database
     projects_checked: int
     # Projects whose components are unknown: they may be affected
@@ -66,3 +64,64 @@ class VulnerabilityPage(BaseModel):
     # None: no advisory was imported
     last_imported_at: str | None
     stale: bool
+
+
+class VulnerabilityPage(VulnerabilityCoverage):
+    """Advisories found, among the projects the caller reads."""
+
+    total: int
+    advisories: list[Vulnerability]
+
+
+class PackageAdvisory(BaseModel):
+    """An advisory that affects a package version (its aliases are merged)."""
+
+    advisory_id: str
+    aliases: list[str]
+    summary: str
+    severity: Severity
+    # False when no advisory of the issue has a severity (medium is assumed)
+    severity_known: bool
+    exploited_since: str | None
+    epss: float | None
+    # Lowest version that fixes this advisory alone; None when no fix is known
+    recommended_upgrade: str | None
+
+
+class PackageUse(BaseModel):
+    """A file of a project that uses a package version, in its last dependency scan."""
+
+    project: str
+    file: str
+    branch: str | None
+    report_id: int
+    scanned_at: str
+
+
+class VulnerablePackage(BaseModel):
+    """A vulnerable package version used by the projects."""
+
+    ecosystem: str
+    name: str
+    version: str
+    # The worst of the advisories
+    severity: Severity
+    exploited_since: str | None
+    epss: float | None
+    # Lowest version found free of every advisory that has a fix; None when no fix is known
+    upgrade: str | None
+    # Advisories that still affect ``upgrade`` (the current version without one)
+    unresolved: int
+    # ``advisories`` and ``uses`` are cut: the totals are not
+    advisories: list[PackageAdvisory]
+    advisories_total: int
+    projects_affected: int
+    uses: list[PackageUse]
+    uses_total: int
+
+
+class VulnerablePackagePage(VulnerabilityCoverage):
+    """Vulnerable package versions, among the projects the caller reads."""
+
+    total: int
+    packages: list[VulnerablePackage]

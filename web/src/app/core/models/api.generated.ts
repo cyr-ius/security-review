@@ -1694,6 +1694,27 @@ export interface PackUpload {
   content: string;
 }
 
+/** An advisory that affects a package version (its aliases are merged). */
+export interface PackageAdvisory {
+  advisory_id: string;
+  aliases: Array<string>;
+  summary: string;
+  severity: Severity;
+  severity_known: boolean;
+  exploited_since: string | null;
+  epss: number | null;
+  recommended_upgrade: string | null;
+}
+
+/** A file of a project that uses a package version, in its last dependency scan. */
+export interface PackageUse {
+  project: string;
+  file: string;
+  branch: string | null;
+  report_id: number;
+  scanned_at: string;
+}
+
 /** Body of PUT /me/password: the current password and the new one. */
 export interface PasswordChange {
   current_password: string;
@@ -3007,12 +3028,12 @@ export interface Vulnerability {
 
 /** Advisories found, among the projects the caller reads. */
 export interface VulnerabilityPage {
-  total: number;
-  advisories: Array<Vulnerability>;
   projects_checked: number;
   projects_unchecked: Array<string>;
   last_imported_at: string | null;
   stale: boolean;
+  total: number;
+  advisories: Array<Vulnerability>;
 }
 
 /**
@@ -3027,6 +3048,33 @@ export interface VulnerableComponent {
   cves: Array<string>;
   cvss_score: number | null;
   fixed_version: string | null;
+}
+
+/** A vulnerable package version used by the projects. */
+export interface VulnerablePackage {
+  ecosystem: string;
+  name: string;
+  version: string;
+  severity: Severity;
+  exploited_since: string | null;
+  epss: number | null;
+  upgrade: string | null;
+  unresolved: number;
+  advisories: Array<PackageAdvisory>;
+  advisories_total: number;
+  projects_affected: number;
+  uses: Array<PackageUse>;
+  uses_total: number;
+}
+
+/** Vulnerable package versions, among the projects the caller reads. */
+export interface VulnerablePackagePage {
+  projects_checked: number;
+  projects_unchecked: Array<string>;
+  last_imported_at: string | null;
+  stale: boolean;
+  total: number;
+  packages: Array<VulnerablePackage>;
 }
 
 /**
