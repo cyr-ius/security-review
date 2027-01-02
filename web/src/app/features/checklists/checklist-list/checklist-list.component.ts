@@ -79,7 +79,7 @@ export class ChecklistListComponent {
   readonly canManage = computed(() => this.auth.can('rules.manage'));
   readonly catalog = rxResource({ stream: () => this.api.checklistItems() });
   readonly domainFilter = signal<string[]>([]);
-  /** ``?search=`` of the address (the global search opens ``#PY-004`` here), then typed. */
+  /** ``?search=`` of the address (the global search opens ``rule:PY-004`` here), then typed. */
   readonly searchParam = input<string | undefined>(undefined, { alias: 'search' });
   readonly search = linkedSignal(() => this.searchParam() ?? '');
   readonly sort = new TableSort<ChecklistSortKey>(
@@ -114,7 +114,7 @@ export class ChecklistListComponent {
   readonly visibleItems = computed(() => {
     const domain = this.domainFilter();
     const origin = this.originFilter();
-    // "#PY-01" / "#AI*": that id, or the ids starting with AI (the global search opens it)
+    // "rule:PY-01" / "rule:AI*": that id, or the ids starting with AI (the global search opens it)
     const byId = idSearch(this.search());
     const items = (this.catalog.value()?.checklist_items ?? []).filter(
       (item) =>

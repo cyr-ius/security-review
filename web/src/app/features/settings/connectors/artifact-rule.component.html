@@ -15,7 +15,7 @@
           {{ 'artifacts.ruleLatest' | t }}
         }
         @case ('property') {
-          {{ 'artifacts.ruleProperty' | t }}
+          {{ (labelled() ? 'artifacts.ruleLabel' : 'artifacts.ruleProperty') | t }}
         }
       }
     </option>
@@ -25,8 +25,8 @@
   <input
     class="form-control form-control-sm font-monospace mt-1"
     type="text"
-    placeholder="env=prod"
-    maxlength="129"
+    [placeholder]="labelled() ? 'production' : 'env=prod'"
+    [attr.maxlength]="labelled() ? 64 : 129"
     autocomplete="off"
     spellcheck="false"
     [attr.aria-label]="label"

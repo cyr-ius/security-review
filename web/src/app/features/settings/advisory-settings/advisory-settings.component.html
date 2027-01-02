@@ -123,6 +123,28 @@
               'settings.downloadSwitch' | t
             }}</label>
           </div>
+          <div class="form-check form-switch mt-2">
+            <input
+              id="osv-exploit-data"
+              class="form-check-input"
+              type="checkbox"
+              role="switch"
+              aria-describedby="osv-exploit-data-help"
+              [checked]="current.osv.exploit_data_enabled"
+              [disabled]="busy() || current.osv.exploit_data.env_set"
+              (change)="setExploitData($event)"
+            />
+            <label class="form-check-label" for="osv-exploit-data">{{
+              'settings.exploitSwitch' | t
+            }}</label>
+            <div id="osv-exploit-data-help" class="form-text mt-0">
+              {{
+                current.osv.exploit_data.env_set
+                  ? ('settings.downloadLocked' | t: { variable: 'SECREVIEW_EXPLOIT_DATA_ENABLED' })
+                  : ('settings.exploitHelp' | t)
+              }}
+            </div>
+          </div>
         </div>
         <form
           class="d-flex flex-wrap align-items-end gap-2"

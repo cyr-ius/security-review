@@ -8,6 +8,7 @@ import {
   ArtifactApplication,
   ArtifactLink,
   ArtifactRequest,
+  ConnectorInfo,
 } from '../../../core/models/api.models';
 import { ApiService } from '../../../core/services/api.service';
 import { AuthService } from '../../../core/services/auth.service';
@@ -19,7 +20,7 @@ import { ArtifactRuleComponent } from './artifact-rule.component';
 const NEW_PROJECT = '+';
 
 /**
- * Applications of Artifactory linked to the projects, in the settings dialog of the source: an
+ * Applications of an import source linked to the projects, in the settings dialog of the source: an
  * administrator searches the allowed repositories, the members only see their own applications.
  */
 @Component({
@@ -31,11 +32,12 @@ export class ArtifactLinksComponent {
   private readonly api = inject(ApiService);
   readonly auth = inject(AuthService);
 
+  readonly source = input.required<ConnectorInfo>();
   readonly links = input.required<readonly ArtifactLink[]>();
   /** Applications the members ask to link. */
   readonly requests = input.required<readonly ArtifactRequest[]>();
   readonly projectNames = input.required<readonly string[]>();
-  /** The source is switched on: Artifactory can be searched. */
+  /** The source is switched on: it can be searched. */
   readonly enabled = input.required<boolean>();
   /** An application was linked or unlinked: the page reloads them. */
   readonly changed = output<void>();
@@ -74,7 +76,7 @@ export class ArtifactLinksComponent {
     }
     await this.run(async () => {
       const text = this.searchModel().text.trim();
-      this.found.set(await firstValueFrom(this.api.searchArtifacts(text)));
+      this.found.set(await firstValueFrom(this.api.searchArtifacts(this.source().kind, text)));
       this.linkModel.update((model) => ({ ...model, application: '' }));
       return null;
     });
@@ -97,7 +99,7 @@ export class ArtifactLinksComponent {
         this.linkModel.update((model) => ({ ...model, project, newName: '' }));
         this.changed.emit();
       }
-      await firstValueFrom(this.api.linkArtifact(project, application));
+      await firstValueFrom(this.api.linkArtifact(this.source().kind, project, application));
       this.linkModel.set({ project: '', newName: '', application: '' });
       this.changed.emit();
       return msg('artifacts.linked', { project });

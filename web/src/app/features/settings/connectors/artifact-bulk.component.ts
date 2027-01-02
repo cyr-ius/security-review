@@ -28,7 +28,7 @@ function normalized(name: string): string {
 }
 
 /**
- * Applications of Artifactory linked to no project: an administrator checks them, corrects the
+ * Applications of an import source linked to no project: an administrator checks them, corrects the
  * suggested names, then links them all at once, their missing projects created on the way.
  */
 @Component({
@@ -40,6 +40,8 @@ export class ArtifactBulkComponent {
   private readonly api = inject(ApiService);
   private readonly auth = inject(AuthService);
 
+  /** Kind of the import source. */
+  readonly source = input.required<string>();
   readonly projectNames = input.required<readonly string[]>();
   /** Applications were linked: the page reloads them. */
   readonly changed = output<void>();
@@ -108,7 +110,7 @@ export class ArtifactBulkComponent {
 
   async list(): Promise<void> {
     await this.run(async () => {
-      const found = await firstValueFrom(this.api.unlinkedArtifacts());
+      const found = await firstValueFrom(this.api.unlinkedArtifacts(this.source()));
       this.truncated.set(found.truncated);
       this.rows.set(
         found.applications.map((item) => ({
@@ -160,7 +162,7 @@ export class ArtifactBulkComponent {
             created = (await this.create(project)) || created;
             known.add(project);
           }
-          await firstValueFrom(this.api.linkArtifact(project, row.application));
+          await firstValueFrom(this.api.linkArtifact(this.source(), project, row.application));
           this.rows.update(
             (all) => all?.filter((item) => item.application !== row.application) ?? null,
           );

@@ -1,6 +1,7 @@
 import { NgTemplateOutlet } from '@angular/common';
 import {
   Component,
+  Resource,
   computed,
   effect,
   inject,
@@ -115,7 +116,7 @@ export class FindingsPageComponent {
   readonly list = computed(() => this.findingList() ?? this.acceptanceList());
 
   constructor() {
-    // A link to a finding (?search=#F12) does not tell its kind: open the view that lists it
+    // A link to a finding (?search=finding:12) does not tell its kind: open the view that lists it
     effect(() => {
       const list = this.findingList();
       if (!this.view() && list?.onlyElsewhere()) {
@@ -179,9 +180,25 @@ export class FindingsPageComponent {
         },
   );
 
-  /** Counts of the tabs, which follow the project filter and the decisions taken. */
+  /** Last page read by the list shown, kept while the next one loads. */
+  private readonly loadedPage = linkedSignal<unknown, unknown>({
+    source: () => {
+      const page: Resource<unknown> | undefined = this.list()?.firstPage;
+      return page?.hasValue() ? page.value() : undefined;
+    },
+    computation: (page, previous) => page ?? previous?.value,
+  });
+
+  /**
+   * Counts of the tabs, which follow the project filter and the decisions taken. They load again
+   * with the list: agents save findings and proposals while the page is open.
+   */
   private readonly loadedCounts = rxResource({
-    params: () => ({ projects: this.projects(), changes: this.pendingCounts.version() }),
+    params: () => ({
+      projects: this.projects(),
+      changes: this.pendingCounts.version(),
+      page: this.loadedPage(),
+    }),
     stream: ({ params }) => this.api.findingCounts(params.projects),
   });
   /** Kept while they load again. */

@@ -82,6 +82,7 @@ def url_of(ecosystem: str) -> str:
         ({"osv_url": "http://osv.example"}, "SECREVIEW_OSV_URL"),
         ({"osv_url": "file:///etc"}, "SECREVIEW_OSV_URL"),
         ({"osv_url": "https://user:pw@osv.example"}, "SECREVIEW_OSV_URL"),
+        ({"exploit_kev_url": "http://kev.example"}, "SECREVIEW_EXPLOIT_KEV_URL"),
         ({"https_proxy": "socks5://proxy:1080"}, "HTTPS_PROXY"),
         ({"https_proxy": "https://proxy:3128"}, "HTTPS_PROXY"),
         ({"osv_cafile": "/nonexistent/ca.pem"}, "SECREVIEW_OSV_CAFILE"),
@@ -546,3 +547,28 @@ def test_web_update_is_refused_while_another_replica_updates(opener):
     with pytest.raises(advisory_sync.UpdateInProgress):
         advisory_sync.start_web_update(make_settings(osv_auto_update=True), "web-admin")
     assert not advisory_sync._lock.locked() and opener.requests == []
+
+
+def test_exploitation_data_is_downloaded_with_the_advisories_only_when_enabled(opener):
+    record = osv("GHSA-1", aliases=["CVE-2026-1001"])
+    settings = make_settings(osv_ecosystems="PyPI")
+    opener.bodies = {url_of("PyPI"): osv_zip(record)}
+    assert set(advisory_sync.run_update(settings, "cli")["ecosystems"]) == {"PyPI"}
+
+    settings = settings.model_copy(update={"exploit_data_enabled": True})
+    opener.bodies |= {
+        settings.exploit_kev_url: urllib.error.URLError("down"),
+        settings.exploit_epss_url: b"cve,epss,percentile\nCVE-2026-1001,0.5,0.9\n",
+    }
+    results = advisory_sync.run_update(settings, "cli")["ecosystems"]
+    assert results["EPSS"]["imported"] == 1 and "error" in results["CISA KEV"]
+    assert advisory_sync.list_updates()[0]["status"] == "partial"
+
+    # A malformed file is the failure of its source, not of the whole update
+    opener.bodies |= {
+        settings.exploit_kev_url: b"[" * 200_000,
+        settings.exploit_epss_url: b"cve,epss\n" + b"a" * 200_000 + b",1\n",
+    }
+    results = advisory_sync.run_update(settings, "cli")["ecosystems"]
+    assert "error" not in results["PyPI"]
+    assert "error" in results["CISA KEV"] and "error" in results["EPSS"]

@@ -23,7 +23,7 @@ Une page manque ? Vous n'avez pas sa permission : demandez-la à un administrate
 | Voir l'état d'un projet | **Projets**, puis cliquez sur le projet |
 | Décider du sort d'un finding | **Findings** ([triage](triage.md)) |
 | Valider un projet demandé par un agent | **Projets en attente** sur **Projets** |
-| Savoir quels projets une CVE touche | **Vulnérabilités** ([vulnérabilités](vulnerabilities.md)) |
+| Savoir quels paquets mettre à jour, ou quels projets une CVE touche | **Vulnérabilités** ([vulnérabilités](vulnerabilities.md)) |
 | Créer un jeton pour un pipeline | **Jetons** ([jetons](tokens.md)) |
 | Donner un accès à quelqu'un | **Utilisateurs** ([comptes utilisateurs](user-accounts.md)) |
 
@@ -39,7 +39,7 @@ par vos permissions.
 
 **Findings** et **Vulnérabilités** exigent `reports.read`. **Rapports** est ouvert à tout
 utilisateur. Chacune ne montre que les projets que vous lisez. Ouvrez **Rapports** depuis le champ
-de recherche (`#report:*`) ou avec **Tous les rapports** sur **Findings**.
+de recherche (`report:*`) ou avec **Tous les rapports** sur **Findings**.
 
 **Findings** affiche le nombre de findings ouverts de vos projets. Un sablier compte les
 acceptations de risque expirées ou bientôt expirées.
@@ -67,23 +67,26 @@ les projets dont le nom contient le texte. Elle affiche les 5 premiers findings 
 
 | Saisie | Pour |
 |---|---|
-| `sql injection` | Chercher dans les findings, rapports, règles, checklists et normes |
-| `#R12`, `#report:12` | Ouvrir le rapport 12 |
-| `xss #R12`, `xss #report:12` | Ouvrir le rapport 12 en cherchant « xss » dans ses findings |
-| `#F34`, `#finding:34` | Ouvrir le finding 34 parmi ceux de son projet, quel que soit son statut |
-| `#5` | Proposer le finding F5 et le rapport R5 |
-| `#PY-004`, `#PY-01` | Proposer la règle, l'élément de checklist et les findings de cet identifiant |
-| `scan code #GEN-007`, `xss #F12`, `#R12 #PY-004` | Chercher ces mots dans les findings de cette règle, ce numéro ou ce rapport |
-| `#F1*`, `#R2*`, `#AI*` | Trouver les numéros ou identifiants commençant par `1`, `2` ou `AI` (`*` après tout `#`) |
-| `#report:texte`, `xss #F*` | Chercher uniquement dans les rapports, ou dans les findings |
-| `#R*`, `#F*`, `*` (ou `#report:*`, `#finding:*`) | Lister tous les rapports, tous les findings, ou proposer les deux |
+| `sql injection` | Trouver les deux mots, dans n'importe quel ordre, dans les findings, rapports, règles, checklists et normes |
+| `"sql injection"` | Trouver ce texte exact |
+| `xss OR csrf` | Trouver l'un des mots, ou les deux (`OR` en majuscules) |
+| `R12`, `report:12` | Ouvrir le rapport 12 |
+| `xss R12`, `xss report:12` | Ouvrir le rapport 12 en cherchant « xss » dans ses findings |
+| `F34`, `finding:34` | Ouvrir le finding 34 parmi ceux de son projet, quel que soit son statut |
+| `5` | Proposer le finding F5 et le rapport R5, puis chercher le texte |
+| `PY-004`, `PY-01` | Ouvrir la règle ou l'élément de checklist de cet identifiant, ou chercher le texte |
+| `rule:PY-004` | Proposer seulement la règle, l'élément de checklist et les findings de cet identifiant |
+| `scan code rule:GEN-007`, `xss finding:12`, `report:12 rule:PY-004` | Chercher ces mots dans les findings de cette règle, ce numéro ou ce rapport |
+| `F1*`, `R2*`, `rule:AI*` | Trouver les numéros ou identifiants commençant par `1`, `2` ou `AI` |
+| `report:texte`, `xss F*` | Chercher uniquement dans les rapports, ou dans les findings |
+| `R*`, `F*`, `*` (ou `report:*`, `finding:*`) | Lister tous les rapports, tous les findings, ou proposer les deux |
 | `sql project:shop` | Chercher uniquement dans le projet `shop` |
 | `date:2026-11`, `date:>=2026-11-01`, `date:<2026` | Filtrer par jour, mois ou année (UTC), après (`>`, `>=`) ou avant (`<`, `<=`) |
 | `author:alice`, `xss author:ali*` | Filtrer par auteur, ou auteurs commençant par `ali` |
 | `severity:high,critical` (ou `sev:`) | Garder ces sévérités (niveau de risque pour les rapports) |
 | `status:accepted` | Garder les findings de ce statut |
 | `CVE-2021-44228`, `lodash@4.17.20`, `vuln:lodash` | Trouver un avis ou un paquet, avec les [projets impactés](vulnerabilities.md) |
-| `rule:PY-004`, `cwe:89` | Chercher cela comme du texte |
+| `cwe:89` | Chercher cela comme du texte |
 
 À savoir :
 
@@ -92,14 +95,53 @@ les projets dont le nom contient le texte. Elle affiche les 5 premiers findings 
   aussi l'auteur ; pour les autres, `author:` est du simple texte.
 - Règles, checklists et normes sont cherchées sans filtre, selon vos droits. Les règles et
   checklists exigent `rules.read`, les findings `reports.read`.
-- Les rapports sont numérotés `R12` et les findings `F34`. Un identifiant de règle exige un
-  chiffre ou `*` : `#include` reste du texte.
+- Majuscules et minuscules sont équivalentes.
+- Chaque mot ou filtre ajouté restreint la recherche. `OR` ne relie que les deux mots qui
+  l'entourent : `xss OR csrf login` trouve « login » avec « xss » ou « csrf ».
+- Les guillemets doubles désignent toujours du texte : `"F5"` n'ouvre pas le finding 5. Ils
+  fonctionnent aussi dans la recherche d'une liste.
+- Les rapports sont numérotés `R12` et les findings `F34`, comme dans les pages. Un tel mot peut
+  aussi être du texte (`F5`, `R2`) : les deux sont cherchés. Saisissez `finding:5` ou `report:2`
+  pour le numéro seul.
+- `rule:` trouve l'identifiant exact, ceux qui commencent par le texte (`rule:AI*`) ou, sans
+  chiffre, ceux qui le contiennent (`rule:sql`).
+- Les liens enregistrés avec l'ancienne syntaxe `#` (`#F34`) fonctionnent encore jusqu'à la
+  prochaine version majeure.
 - Les statuts sont `open`, `unread`, `fixed`, `accepted`, `false_positive`, `acknowledged`. Sans
   `status:`, tous les statuts sont trouvés. Deux filtres `date:` font un intervalle.
-- Filtres et texte se combinent dans n'importe quel ordre : `sql project:shop sev:high #F*`.
-  Un seul `#report:` ou `#finding:` (`#R`, `#F`) par recherche.
+- Filtres et texte se combinent dans n'importe quel ordre : `sql project:shop sev:high F*`.
+  Un seul `report:` ou `finding:` par recherche.
 - Une valeur de filtre inconnue (`sev:urgent`) est cherchée comme du texte. Un nom de projet
   saisi en entier passe en premier.
+
+### Notifications
+
+La **cloche** de la barre du haut liste ce qui demande votre attention ; son nombre est rouge
+quand quelque chose est urgent. Cliquez sur une ligne pour ouvrir la page qui la règle : la ligne
+disparaît une fois la chose faite.
+
+Vous ne voyez que ce que vos permissions vous laissent régler :
+
+| Notification | Permission |
+|---|---|
+| Vulnérabilités critiques qu'une mise à jour de la base OSV révèle dans vos projets | `reports.read` |
+| Vulnérabilités dont l'exploitation est connue ([à activer](vulnerabilities.md#lesquelles-corriger-dabord)) qu'une mise à jour révèle dans vos projets | `reports.read` |
+| Nouvelle version de Security Review (exige [`SECREVIEW_UPDATE_CHECK_ENABLED=true`](../reference/configuration.md)) | `settings.manage` |
+| Mise à jour de la base OSV échouée ou incomplète, ou base de plus de 30 jours | `settings.manage` |
+| Aucun moteur de scan en ligne, alors qu'ils sont utilisés | `settings.manage` |
+| Findings qu'un connecteur n'a pas pu envoyer ces 7 derniers jours, notifications non envoyées | `settings.manage` |
+| Applications livrées demandées | `settings.manage` |
+| Jetons qui expirent dans les 14 jours | `tokens.manage` |
+| Projets demandés par les agents | `projects.create` |
+| Règles de scan proposées par les agents | `rules.manage` |
+| Statuts proposés par les agents, acceptations de risque expirées ou à renouveler | `findings.triage` |
+
+Les nouvelles vulnérabilités critiques restent jusqu'à ce que vous cliquiez sur **Marquer comme
+lu** (pour vous seulement) ou qu'elles n'affectent plus le projet
+([détails](vulnerabilities.md#etre-prevenu-dune-nouvelle-vulnerabilite-critique)).
+
+Un administrateur peut aussi envoyer ces notifications vers
+[Slack, Mattermost, Teams, une adresse e-mail ou un webhook](connectors/notifications.md).
 
 ### Votre compte et l'affichage
 
@@ -128,6 +170,9 @@ Le point d'interrogation à côté d'un titre ouvre la documentation de la page.
   sur l'onglet. Pas après **Afficher plus**, ni sur **Findings** après un triage : utilisez
   **Actualiser** (flèche circulaire). Les pages de réglages et de référentiel n'ont pas
   d'**Actualiser**.
+- La cloche, les nombres du menu et des onglets de **Findings** sont relus quand vous changez de page ou
+  d'onglet, ou revenez sur l'onglet du navigateur ; **Findings** relit aussi ceux de ses onglets à
+  chaque chargement de sa liste.
 - Si le serveur Controller ne répond plus, **Backend indisponible** s'ouvre. La page réessaie après
   5 s, puis jusqu'à toutes les 60 s (en pause si masquée), ou quand vous cliquez sur
   **Réessayer**, et vous ramène à votre page.
@@ -169,12 +214,12 @@ depuis le champ de recherche ; **Entrée** ouvre celui en surbrillance.
 
 À l'ouverture de la page, **Entrée** mène à **Revoir les findings ouverts**.
 
-**Revue** : **Findings** et **Vulnérabilités** pour les utilisateurs qui ont `reports.read` (sur les projets qu'ils lisent) ; **Rapports** pour tout utilisateur (sur les projets qu'il lit), ouvert depuis le champ de recherche (`#report:*`) ou **Tous les rapports** sur la page **Findings**
+**Revue** : **Findings** et **Vulnérabilités** pour les utilisateurs qui ont `reports.read` (sur les projets qu'ils lisent) ; **Rapports** pour tout utilisateur (sur les projets qu'il lit), ouvert depuis le champ de recherche (`report:*`) ou **Tous les rapports** sur la page **Findings**
 
 | Page | À quoi elle sert |
 |---|---|
 | **Findings** | Le triage, en [quatre vues](triage.md#la-page-findings) |
-| **Vulnérabilités** | [Vulnérabilités](vulnerabilities.md) connues de vos projets, et recherche dans la base OSV |
+| **Vulnérabilités** | [Paquets vulnérables](vulnerabilities.md) de vos projets et version vers laquelle monter, et recherche dans la base OSV |
 | **Rapports**, **Rapport** | Toutes les revues enregistrées et leur détail |
 
 **Findings** montre chaque finding une seule fois, pour un projet ou tous, dans **Code**,
@@ -184,15 +229,15 @@ replier ou la déplier. **Tous les rapports** ouvre les rapports des projets lis
 - Restreignez la liste avec le champ de recherche (même syntaxe que [plus haut](#rechercher))
   et les filtres de projet, statut, sévérité et type de revue, qui acceptent plusieurs valeurs.
 - `status:` remplace le filtre de statut.
-- Sur cette page, `#report:<n°>` ou `#R<n°>` liste les findings de ce rapport. `#F<n°>` seul
-  affiche un finding, `#PY-004` seul les findings d'une règle.
+- Sur cette page, `report:<n°>` liste les findings de ce rapport, `finding:<n°>` affiche un
+  finding et `rule:PY-004` les findings d'une règle.
 - [Code et dépendances](triage.md#code-et-dependances) sont sur des onglets séparés.
 - Les avis d'une même dépendance vulnérable sont repliés sur une ligne, dont la case les
   sélectionne tous. Quand un agent propose le même statut et motif pour tous, appliquez ou
   rejetez en une fois.
 - Un finding s'ouvre aussi à [`/ui/findings/<id>`](triage.md#ouvrir-un-finding-directement).
 
-**Rapports** filtre par projet et niveau de risque (sa recherche comprend aussi `#R12`, `#R1*`,
+**Rapports** filtre par projet et niveau de risque (sa recherche comprend aussi `R12`, `R1*`,
 `project:`, `sev:`, `date:` et `author:`). Un **Rapport** montre :
 
 - le résumé, la [durée](../reference/prompts-tools.md#duree-dun-rapport), la
@@ -214,7 +259,7 @@ replier ou la déplier. **Tous les rapports** ouvre les rapports des projets lis
 | **Règles** | Les règles du scan de code, un onglet par moteur : **Règles par motifs** ([règles](../review/rules.md)) et **Règles OpenGrep**, avec les règles proposées par les agents ([OpenGrep](../review/analysis/opengrep.md#gestion-des-regles-depuis-linterface-web)) |
 | **Checklists** | Les points de contrôle suivis par les agents ([checklists](../review/checklists.md)) |
 | **Normes** | Les normes de développement données aux agents IA, et les [consignes](../review/standards.md#consignes-de-lagent) qu'ils reçoivent déjà ([normes](../review/standards.md)) |
-| **Base OSV** | État et mise à jour de la base de vulnérabilités, téléchargement automatique (activation, intervalle), choix des écosystèmes téléchargés ([dépendances](../review/analysis/dependencies.md#mise-a-jour-automatique-par-le-serveur-controller)) (`settings.manage`) |
+| **Base OSV** | État et mise à jour de la base de vulnérabilités, téléchargement automatique (activation, intervalle, données d'exploitation), choix des écosystèmes téléchargés ([dépendances](../review/analysis/dependencies.md#mise-a-jour-automatique-par-le-serveur-controller)) (`settings.manage`) |
 
 Dans le formulaire d'édition, les champs de texte long (contenu d'une norme, conseil d'une
 règle, point de checklist) ont un bouton plein écran. Il ouvre un grand éditeur avec aperçu
@@ -230,7 +275,7 @@ toujours les modifications.
 | **Utilisateurs** | Un onglet chacun : **Comptes**, avec leurs rôles et leurs projets ([comptes utilisateurs](user-accounts.md)), **Rôles** ([rôles et permissions](access-control.md)) et **Connexion OIDC**, la connexion d'entreprise ([connexion OIDC](sso.md)) (`users.manage`) |
 | **Jetons** | Les jetons des agents et des pipelines ([jetons](tokens.md)) |
 | **Clients MCP** | Les clients MCP qui se connectent par le navigateur ([connexion OAuth](../advanced/mcp-oauth.md#administration)) : activation de la connexion, applications enregistrées avec leurs utilisateurs, révocation (`tokens.manage`) |
-| **Connecteurs** | Envoi des findings vers Jira, ServiceNow..., import depuis Artifactory ([connecteurs](connectors/index.md)) |
+| **Connecteurs** | Envoi des findings vers Jira, ServiceNow..., import depuis Artifactory ou Harbor ([connecteurs](connectors/index.md)) |
 | **Journal d'audit** | Qui a fait quoi : décisions de triage, jetons, demandes de projet ([journal d'audit](audit-metrics.md)) ; ouvert par le bouton **Journal d'audit** d'**Activité**, dans le menu seulement pour les comptes qui ont `audit.read` sans `settings.manage` |
 
 ### Activité

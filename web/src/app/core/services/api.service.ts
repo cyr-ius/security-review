@@ -10,6 +10,7 @@ import {
   AuditPage,
   AuditQuery,
   AuditSyslogSettings,
+  AppNotification,
   AuditSyslogUpdate,
   AuthConfig,
   AuthSource,
@@ -110,6 +111,7 @@ import {
   Trend,
   VulnerabilityPage,
   VulnerabilityQuery,
+  VulnerablePackagePage,
   UpdateStatus,
   UserProjectBinding,
   WebUser,
@@ -118,6 +120,7 @@ import {
   OidcRoleMappingWrite,
   ProjectMember,
   Versioned,
+  PackageSortKey,
 } from '../models/api.models';
 
 /** Base path of the REST API (served by the same origin as the application). */
@@ -875,10 +878,12 @@ export class ApiService {
     return this.http.put<AppSettings>(`${API_URL}/settings/proxy`, values);
   }
 
-  /** Turn on or off the OSV download, or set its interval; a field left out is unchanged. */
+  /** Turn on or off the OSV download or that of the exploitation data, or set the interval; a
+   * field left out is unchanged. */
   setOsvDownload(values: {
     enabled?: boolean;
     update_interval_hours?: number;
+    exploit_data?: boolean;
   }): Observable<AppSettings> {
     return this.http.put<AppSettings>(`${API_URL}/settings/osv-download`, values);
   }
@@ -956,27 +961,28 @@ export class ApiService {
     return this.http.post<FindingExport>(`${API_URL}/findings/${id}/exports/${kind}`, {});
   }
 
-  /** Applications of the allowed repositories of Artifactory whose path contains ``search``. */
-  searchArtifacts(search: string): Observable<ArtifactApplication[]> {
+  /** Applications of an import source whose path contains ``search``. */
+  searchArtifacts(source: string, search: string): Observable<ArtifactApplication[]> {
     return this.http.get<ArtifactApplication[]>(`${API_URL}/artifacts/applications`, {
-      params: { search },
+      params: { search, source },
     });
   }
 
-  /** Applications of Artifactory linked to every project (settings.manage). */
+  /** Applications linked to every project (settings.manage). */
   artifactLinks(): Observable<ArtifactLink[]> {
     return this.http.get<ArtifactLink[]>(`${API_URL}/artifacts/links`);
   }
 
-  linkArtifact(project: string, application: string): Observable<ArtifactLink> {
-    return this.http.post<ArtifactLink>(this.artifactsUrl(project), { application });
+  linkArtifact(source: string, project: string, application: string): Observable<ArtifactLink> {
+    return this.http.post<ArtifactLink>(this.artifactsUrl(project), { application, source });
   }
 
   unlinkArtifact(project: string, id: number): Observable<void> {
     return this.http.delete<void>(`${this.artifactsUrl(project)}/${id}`);
   }
 
-  /** Set how the version in production is recognized: ``latest``, ``key=value`` or null. */
+  /** Set how the version in production is recognized: ``latest``, ``key=value`` (Harbor:
+   * ``label=name``) or null. */
   setArtifactRule(project: string, id: number, rule: string | null): Observable<ArtifactLink> {
     return this.http.put<ArtifactLink>(`${this.artifactsUrl(project)}/${id}`, {
       production_rule: rule,
@@ -984,8 +990,10 @@ export class ApiService {
   }
 
   /** Applications linked to no project (settings.manage). */
-  unlinkedArtifacts(): Observable<UnlinkedApplications> {
-    return this.http.get<UnlinkedApplications>(`${API_URL}/artifacts/unlinked`);
+  unlinkedArtifacts(source: string): Observable<UnlinkedApplications> {
+    return this.http.get<UnlinkedApplications>(`${API_URL}/artifacts/unlinked`, {
+      params: { source },
+    });
   }
 
   /** Names of the Git repositories that built these versions (20 at most). */
@@ -1008,9 +1016,14 @@ export class ApiService {
     return this.http.delete<void>(`${API_URL}/artifacts/requests/${id}`);
   }
 
-  requestArtifact(project: string, application: string): Observable<ArtifactRequest> {
+  requestArtifact(
+    source: string,
+    project: string,
+    application: string,
+  ): Observable<ArtifactRequest> {
     return this.http.post<ArtifactRequest>(`${this.artifactsUrl(project)}/requests`, {
       application,
+      source,
     });
   }
 
@@ -1039,36 +1052,61 @@ export class ApiService {
     return this.http.get<AdvisoryOverview>(`${API_URL}/advisories`);
   }
 
+  /** What deserves the attention of the user, the most urgent first. */
+  notifications(): Observable<AppNotification[]> {
+    return this.http.get<AppNotification[]>(`${API_URL}/notifications`);
+  }
+
+  /** Mark as read the new vulnerabilities revealed up to ``until``. */
+  markNotificationsRead(until: string): Observable<void> {
+    return this.http.post<void>(`${API_URL}/notifications/read`, { until });
+  }
+
   /** Advisories found by a search, or those that affect a project, with these projects. */
   vulnerabilities(query: VulnerabilityQuery): Observable<VulnerabilityPage> {
-    let params = new HttpParams()
-      .set('sort_by', query.sort_by)
-      .set('sort_direction', query.sort_direction)
-      .set('limit', query.limit)
-      .set('offset', query.offset)
-      .appendAll({ severity: [...query.severity], project: [...query.project] });
-    if (query.search) {
-      params = params.set('search', query.search);
-    }
-    return this.http.get<VulnerabilityPage>(`${API_URL}/vulnerabilities`, { params });
+    return this.http.get<VulnerabilityPage>(`${API_URL}/vulnerabilities`, {
+      params: this.vulnerabilityParams(query).set('limit', query.limit).set('offset', query.offset),
+    });
+  }
+
+  /** Vulnerable package versions used by the projects, each with the version to upgrade to. */
+  vulnerablePackages(query: VulnerabilityQuery<PackageSortKey>): Observable<VulnerablePackagePage> {
+    return this.http.get<VulnerablePackagePage>(`${API_URL}/vulnerabilities/packages`, {
+      params: this.vulnerabilityParams(query).set('limit', query.limit).set('offset', query.offset),
+    });
   }
 
   /** Every result as CSV; the X-Export-Truncated header tells whether it was cut. */
   vulnerabilitiesCsv(
     query: Omit<VulnerabilityQuery, 'limit' | 'offset'>,
   ): Observable<HttpResponse<Blob>> {
-    let params = new HttpParams()
-      .set('sort_by', query.sort_by)
-      .set('sort_direction', query.sort_direction)
-      .appendAll({ severity: [...query.severity], project: [...query.project] });
-    if (query.search) {
-      params = params.set('search', query.search);
-    }
     return this.http.get(`${API_URL}/vulnerabilities/csv`, {
-      params,
+      params: this.vulnerabilityParams(query),
       responseType: 'blob',
       observe: 'response',
     });
+  }
+
+  /** Same as vulnerabilitiesCsv, by package. */
+  vulnerablePackagesCsv(
+    query: Omit<VulnerabilityQuery<PackageSortKey>, 'limit' | 'offset'>,
+  ): Observable<HttpResponse<Blob>> {
+    return this.http.get(`${API_URL}/vulnerabilities/packages/csv`, {
+      params: this.vulnerabilityParams(query),
+      responseType: 'blob',
+      observe: 'response',
+    });
+  }
+
+  private vulnerabilityParams(
+    query: Omit<VulnerabilityQuery<string>, 'limit' | 'offset'>,
+  ): HttpParams {
+    const params = new HttpParams()
+      .set('sort_by', query.sort_by)
+      .set('sort_direction', query.sort_direction)
+      .set('exploited', query.exploited)
+      .appendAll({ severity: [...query.severity], project: [...query.project] });
+    return query.search ? params.set('search', query.search) : params;
   }
 
   startAdvisoryUpdate(): Observable<{ id: number }> {

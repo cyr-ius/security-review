@@ -28,7 +28,8 @@ interface TargetFormModel {
 
 /**
  * Where the findings of each project go in one connector (Jira project key, ServiceNow
- * assignment group...), with the optional automatic sending, in its settings dialog.
+ * assignment group...), with the optional automatic sending, or the channel its notifications go to,
+ * in its settings dialog.
  */
 @Component({
   selector: 'app-connector-targets',
@@ -61,6 +62,9 @@ export class ConnectorTargetsComponent {
     fieldText(this.connector().destination, 'placeholder', this.i18n.language()),
   );
 
+  /** Notifications go to the destination, without any severity: no automatic sending to set. */
+  readonly notifier = computed(() => this.connector().purpose === 'notify');
+
   readonly busy = signal(false);
   readonly message = signal<Message | null>(null);
   readonly error = signal<Message | null>(null);
@@ -69,7 +73,8 @@ export class ConnectorTargetsComponent {
   edit(target: ConnectorTarget): void {
     this.targetModel.set({
       project: target.project,
-      destination: target.destination,
+      // A secret destination is masked: it is entered again
+      destination: this.connector().destination.secret ? '' : target.destination,
       auto: target.auto_min_severity ?? '',
     });
   }

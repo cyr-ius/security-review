@@ -656,6 +656,9 @@ Le serveur Controller ne les télécharge que si un administrateur l'active :
 
 - Uniquement depuis `SECREVIEW_OSV_URL`, en HTTPS avec vérification du certificat.
 - Redirections limitées à HTTPS, taille bornée (`SECREVIEW_OSV_MAX_DOWNLOAD_MB`).
+- Avec les données d'exploitation activées (`SECREVIEW_EXPLOIT_DATA_ENABLED` ou la même page,
+  désactivées par défaut), aussi les fichiers KEV et EPSS, depuis
+  leurs propres adresses, selon les mêmes règles, 50 Mio au plus chacun.
 - Proxy facultatif dont les identifiants ne sont jamais journalisés.
 - Le bouton **Mettre à jour** de l'interface web (`settings.manage`) n'est accepté que si le
   téléchargement est activé.
@@ -714,20 +717,31 @@ verrouillés par `SECREVIEW_CONNECTORS_ENABLED=false`. Voir
 [connecteurs](connectors.md#securite).
 
 Le serveur Controller envoie alors les findings par ce connecteur (tickets dans les Jira,
-ServiceNow, GitHub et GitLab configurés, enregistrements d'un connecteur tiers) :
+ServiceNow, GitHub, GitLab et Azure DevOps configurés, enregistrements d'un connecteur tiers) :
 
 - HTTPS uniquement, par le proxy sortant, **aucune redirection** ;
 - réponse bornée à 1 Mio, délai de 15 secondes ;
 - les textes envoyés sont de nouveau masqués ;
 - dans Jira ils ne sont jamais interprétés comme balisage wiki, dans GitHub et GitLab jamais comme
-  Markdown (mentions, images, liens, commandes rapides).
+  Markdown (mentions, images, liens, commandes rapides), dans Azure DevOps jamais comme HTML.
+
+Un ticket fermé ne change jamais un statut : si la connexion le demande (désactivé par défaut), il
+enregistre seulement une [proposition](connectors.md#enregistrements-fermes) qu'une personne approuve ou
+rejette.
 
 Les secrets saisis dans la page **Connecteurs** sont stockés en clair, jamais renvoyés (`***`), et
 restent liés à l'hôte de leur URL. Un connecteur tiers n'est chargé que si
 `SECREVIEW_CONNECTORS_PLUGINS` le nomme, et ne joint que son URL configurée par le client du
 serveur Controller.
 
-Le connecteur [Artifactory](connectors.md#artifactory), lui aussi désactivé par défaut, ne fait que
+Les [connecteurs de notification](connectors.md#notifications) (Slack, Teams, e-mail, webhook) n'envoient aucun
+finding : un titre, un nombre, des noms de projet et un lien, jamais un identifiant de vulnérabilité ni
+du code. L'adresse d'un webhook est un secret : seul son hôte est affiché. Celle d'un projet peut être
+sur n'importe quel hôte, définie par un administrateur seulement. Les e-mails ne partent
+qu'en TLS (STARTTLS ou `smtps://`), directement vers le serveur SMTP configuré, sans le proxy sortant.
+
+Les connecteurs [Artifactory](connectors.md#artifactory) et [Harbor](connectors.md#harbor), eux aussi
+désactivés par défaut, ne font que
 lire : les SBOM des versions livrées, dans les dépôts listés, réponses bornées à 20 Mio, délai de
 60 secondes. Seul un administrateur y recherche ; un membre d'un projet ne voit que les
 applications associées à ce projet.

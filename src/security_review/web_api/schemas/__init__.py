@@ -39,6 +39,8 @@ from .artifacts import (  # noqa: F401
     ArtifactNamesRequest,
     ArtifactRepositoryName,
     ArtifactRequestPublic,
+    ArtifactSource,
+    ArtifactSourceKind,
     ArtifactStatus,
     ArtifactVersion,
     ProjectArtifacts,
@@ -146,6 +148,7 @@ from .new_code import (  # noqa: F401
     DiffAwareGateResult,
     NewCodeEvaluationPublic,
 )
+from .notifications import Notification, NotificationsRead  # noqa: F401
 from .policies import (  # noqa: F401
     FallbackFixSeverity,
     PolicyRef,
@@ -281,4 +284,5 @@ from .vulnerabilities import (  # noqa: F401
     ProjectImpact,
     Vulnerability,
     VulnerabilityPage,
+    VulnerablePackagePage,
 )

@@ -17,7 +17,7 @@ keeps every finding until a person decides what to do with it.
 - **Dependencies**: manifests, lockfiles and SBOMs checked against the OSV database
 - **Web interface**: dashboard, triage, projects, roles and OIDC login, in English, French or Spanish
 - **CI/CD gate**: blocks a merge while serious findings stay open, with SARIF export
-- **Connectors**: findings sent to Jira, ServiceNow, GitHub or GitLab
+- **Connectors**: findings sent to Jira, ServiceNow, GitHub, GitLab or Azure DevOps
 
 ## Quick start
 

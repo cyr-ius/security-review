@@ -202,21 +202,23 @@ async def set_osv_ecosystems(body: OsvEcosystemsUpdate, identity: SettingsManage
 
 @router.put("/settings/osv-download")
 async def set_osv_download(body: OsvDownloadUpdate, identity: SettingsManager) -> AppSettings:
-    """Turn on or off the OSV download of the controller and set its interval (applied by its
-    updater within 15 minutes; recorded in the audit log)."""
+    """Turn on or off the OSV download of the controller and that of the exploitation data, and
+    set the interval (applied by its updater within 15 minutes; recorded in the audit log)."""
     try:
         await run_in_threadpool(
             app_settings.set_osv_download,
             body.enabled,
             body.update_interval_hours,
             actor_of(identity),
+            exploit_data=body.exploit_data,
         )
     except ValueError as exc:
         raise unprocessable(exc) from exc
     logger.info(
-        "OSV download set to %s (interval %s h) by %s",
+        "OSV download set to %s (interval %s h, exploitation data %s) by %s",
         body.enabled,
         body.update_interval_hours,
+        body.exploit_data,
         identity.client,
     )
     return await run_in_threadpool(app_settings.describe)

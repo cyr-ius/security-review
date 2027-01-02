@@ -18,7 +18,7 @@ from datetime import datetime, timedelta
 from enum import StrEnum
 from typing import Any, Literal
 
-from sqlalchemy import delete, or_
+from sqlalchemy import delete
 from sqlmodel import Session, col, func, select
 
 from ..config import MAX_AUDIT_EVENTS, MAX_RETENTION_DAYS, get_settings
@@ -26,6 +26,7 @@ from ..rules.scanner import redact_secrets
 from ..storage.database import session_scope
 from ..storage.models import AuditEvent, as_utc, utcnow
 from ..storage.project_names import normalize_project
+from ..storage.text_search import contains, search_filters, search_words
 
 logger = logging.getLogger("security_review.audit")
 
@@ -108,8 +109,8 @@ class AuditAction(StrEnum):
     # Scans offered to the agents by the MCP server changed on the Activity page (see
     # app_settings.set_agent_scans)
     AGENT_SCANS_CHANGED = "agent_scans.changed"
-    # OSV download of the controller turned on or off, or its interval changed, in the web
-    # interface (see app_settings.set_osv_download)
+    # OSV download of the controller, or that of the exploitation data, turned on or off, or the
+    # interval changed, in the web interface (see app_settings.set_osv_download)
     OSV_DOWNLOAD_CHANGED = "osv_download.changed"
     # Ecosystems of the OSV download chosen in the web interface, or the stored choice removed
     # (see app_settings.set_osv_ecosystems): removing one stops the updates of its advisories
@@ -256,19 +257,16 @@ def list_events(
         conditions.append(AuditEvent.actor == actor)
     if since is not None:
         conditions.append(col(AuditEvent.created_at) >= as_utc(since))
-    if search:
-        escaped = search[:200].replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
-        pattern = f"%{escaped}%"
-        conditions.append(
-            or_(
-                col(AuditEvent.action).ilike(pattern, escape="\\"),
-                col(AuditEvent.actor).ilike(pattern, escape="\\"),
-                col(AuditEvent.target_type).ilike(pattern, escape="\\"),
-                col(AuditEvent.target_id).ilike(pattern, escape="\\"),
-                col(AuditEvent.project).ilike(pattern, escape="\\"),
-                col(AuditEvent.details).ilike(pattern, escape="\\"),
-            )
-        )
+    searched = (
+        AuditEvent.action,
+        AuditEvent.actor,
+        AuditEvent.target_type,
+        AuditEvent.target_id,
+        AuditEvent.project,
+        AuditEvent.details,
+    )
+    words = search_words(search)
+    conditions.extend(search_filters(words, lambda word: contains(searched, word)))
     sort_columns = {
         "created_at": (col(AuditEvent.created_at),),
         "action": (col(AuditEvent.action),),

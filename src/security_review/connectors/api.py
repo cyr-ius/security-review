@@ -39,13 +39,18 @@ What the controller does for it, so that every connector keeps the same guarante
 A connector must never open a connection by itself, log the values of its fields, nor change
 anything but the record it creates: an export never changes the status of a finding.
 
+A :class:`Notifier` is the other kind of connector: instead of the findings, it sends the
+notifications of the web interface (bell) to a channel. It implements ``send_notification``; the
+controller decides what is sent, when and to which destination, once, and retries a failure.
+
 The contract is versioned by API_VERSION: a connector built for another version is refused.
 """
 
 import re
 from abc import ABC, abstractmethod
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
+from email.message import EmailMessage
 from typing import Any, ClassVar, Protocol
 
 API_VERSION = 2
@@ -98,6 +103,8 @@ class ConnectorField:
     pattern: str | None = None
     max_length: int = MAX_FIELD_CHARS
     translations: Mapping[str, Mapping[str, str]] = field(default_factory=dict)
+    # The only values accepted, shown as a list (empty: any value)
+    choices: tuple[str, ...] = ()
 
     def check(self, value: str) -> str:
         """Return the value to store, or raise ValueError (the message names the field)."""
@@ -108,6 +115,8 @@ class ConnectorField:
             raise ValueError(f"{self.label} must not contain control characters")
         if text and self.pattern and not re.fullmatch(self.pattern, text):
             raise ValueError(f"invalid {self.label}")
+        if text and self.choices and text not in self.choices:
+            raise ValueError(f"{self.label} must be one of: {', '.join(self.choices)}")
         return text
 
 
@@ -152,6 +161,36 @@ class ExportedFinding:
     url: str
 
 
+@dataclass(frozen=True)
+class RecordState:
+    """State of a record, read again (see Connector.record_state)."""
+
+    #: The work is done: closed as resolved, not cancelled nor refused when the system tells
+    done: bool
+    #: Status as the system names it (``Done``), shown to the person who decides
+    status: str = ""
+
+
+@dataclass(frozen=True)
+class NotificationContent:
+    """A notification: what happened, in one line (``title``), and the page that settles it.
+
+    ``kind`` is its stable identifier (``advisories_failed``, ``new_vulnerabilities``...),
+    ``level`` ``danger``, ``warning`` or ``info``, and ``project`` the one it is sent to the
+    destination of (None: the destination of the connection). ``notification_id`` is the same
+    when the message is sent again after a failure. ``url`` is None while the address of the
+    controller is unknown.
+    """
+
+    notification_id: str
+    kind: str
+    level: str
+    title: str
+    project: str | None
+    count: int
+    url: str | None
+
+
 class HttpClient(Protocol):
     """HTTP client of a connection, provided by the controller.
 
@@ -166,21 +205,45 @@ class HttpClient(Protocol):
         method: str,
         path: str,
         *,
-        json_body: Mapping[str, Any] | None = None,
+        json_body: Mapping[str, Any] | Sequence[Any] | None = None,
         query: Mapping[str, str] | None = None,
+        content_type: str = "application/json",
     ) -> dict[str, Any]:
         """Send a request to the system and return its JSON answer (an object)."""
+        ...
+
+    def deliver(self, body: bytes, headers: Mapping[str, str] | None = None) -> None:
+        """POST a JSON document to the configured URL itself (incoming webhook); the content of
+        the answer is ignored."""
+        ...
+
+
+class MailClient(Protocol):
+    """SMTP client of a connection (see Connector.smtp), provided by the controller: to the
+    configured server only, always over TLS."""
+
+    def send(
+        self,
+        message: EmailMessage,
+        sender: str,
+        recipients: list[str],
+        login: tuple[str, str] | None = None,
+    ) -> list[str]:
+        """Send an e-mail and return the recipients the server refused; raises ConnectorError
+        when it refuses them all."""
         ...
 
 
 @dataclass(frozen=True)
 class Connection:
     """A configured connection: its URL (without final slash), the values of the fields of the
-    connector (secrets included, defaults applied) and its HTTP client."""
+    connector (secrets included, defaults applied) and its HTTP client, or its SMTP client
+    (``mail``) for a connector that declares ``smtp``."""
 
     base_url: str
     values: Mapping[str, str]
     http: HttpClient
+    mail: MailClient | None = None
 
 
 class Connector(ABC):
@@ -204,6 +267,10 @@ class Connector(ABC):
     url_help: ClassVar[str] = ""
     url_placeholder: ClassVar[str] = ""
     url_translations: ClassVar[Mapping[str, Mapping[str, str]]] = {}
+    #: The URL is a credential (incoming webhook): never shown again, a query is accepted
+    url_secret: ClassVar[bool] = False
+    #: The system is an SMTP server: its URL is smtp:// (STARTTLS) or smtps://, without path
+    smtp: ClassVar[bool] = False
 
     def check_destination(self, value: str) -> str:
         """Return the destination to store, or raise ValueError. Override it to normalize."""
@@ -234,6 +301,67 @@ class Connector(ABC):
             ConnectorError: If the connection cannot be used.
         """
 
+    def record_state(
+        self, connection: Connection, destination: str, record: ExportedFinding
+    ) -> RecordState | None:
+        """Read the state of a record created earlier (optional; None: unknown).
+
+        A connector that overrides it gets the ``closed_records`` field: when an administrator
+        sets it to ``propose``, the findings of a closed record are proposed as fixed. Check
+        that ``record`` is still on the configured URL: the connection may have changed since,
+        like ``destination``, the current one of the project ("" when it has none).
+
+        Raises:
+            ConnectorError: If the record cannot be read.
+        """
+        return None
+
+
+class Notifier(Connector):
+    """A channel the notifications are sent to (chat, webhook...), instead of the findings.
+
+    Its connection gives the default destination; the ``destination`` of a project, optional,
+    receives what concerns this project instead. The controller adds the lowest level sent
+    (``min_level``) to its fields.
+    """
+
+    #: The destination of a project is an https:// URL that replaces the one of the connection
+    destination_is_url: ClassVar[bool] = False
+
+    @abstractmethod
+    def send_notification(
+        self, connection: Connection, destination: str, content: NotificationContent
+    ) -> None:
+        """Send a notification to ``destination`` ("": the one of the connection, always so with
+        ``destination_is_url``).
+
+        Raises:
+            ConnectorError: If the system refuses it or answers unexpectedly.
+        """
+
+    def export_finding(
+        self, connection: Connection, destination: str, content: FindingContent
+    ) -> ExportedFinding:
+        """Never called: no finding is sent through a notifier."""
+        raise ConnectorError("refused", f"{self.name} receives no finding")
+
+    def test_connection(self, connection: Connection) -> None:
+        """Send a test message: a channel has nothing to read."""
+        self.send_notification(connection, "", self.test_content())
+
+    @staticmethod
+    def test_content() -> NotificationContent:
+        """The test message."""
+        return NotificationContent(
+            notification_id="test",
+            kind="test",
+            level="info",
+            title="Test message of Security Review",
+            project=None,
+            count=1,
+            url=None,
+        )
+
 
 __all__ = [
     "API_VERSION",
@@ -244,5 +372,9 @@ __all__ = [
     "HttpClient",
     "Connector",
     "FindingContent",
+    "MailClient",
+    "NotificationContent",
+    "Notifier",
+    "RecordState",
     "ConnectorError",
 ]

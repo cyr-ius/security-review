@@ -1,13 +1,24 @@
-"""Schemas of the import from Artifactory (see connectors.imports)."""
+"""Schemas of the import from Artifactory and Harbor (see connectors.imports)."""
 
 from datetime import datetime
-from typing import Annotated
+from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
+# Kind of the connectors the applications are imported from (registry.SOURCES)
+ArtifactSourceKind = Literal["artifactory", "harbor"]
+
+
+class ArtifactSource(BaseModel):
+    """A source switched on."""
+
+    kind: ArtifactSourceKind
+    name: str
+
 
 class ArtifactApplication(BaseModel):
-    """An application found in Artifactory: the folder of its versions, and the last one."""
+    """An application found in a source: the folder of its versions, and the last one (``latest``
+    and ``path`` are empty for Harbor, which would need a request per application)."""
 
     application: str
     latest: str
@@ -50,6 +61,7 @@ class ArtifactRequestPublic(BaseModel):
 
     id: int
     project: str
+    source: ArtifactSourceKind
     application: str
     created_at: datetime
     created_by: str | None
@@ -61,6 +73,7 @@ class ArtifactLinkCreate(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     application: str = Field(min_length=3, max_length=500)
+    source: ArtifactSourceKind = "artifactory"
 
 
 class ArtifactLinkPublic(BaseModel):
@@ -68,6 +81,7 @@ class ArtifactLinkPublic(BaseModel):
 
     id: int
     project: str
+    source: ArtifactSourceKind
     application: str
     created_at: datetime
     created_by: str | None
@@ -79,7 +93,8 @@ class ArtifactLinkPublic(BaseModel):
 
 class ArtifactLinkUpdate(BaseModel):
     """Body of PUT /projects/{project}/artifacts/{id}: how the version in production is
-    recognized (``latest``, a property ``key=value``, or ``null``: a person chooses it)."""
+    recognized (``latest``, a property ``key=value``, of Harbor a
+    label ``label=name``, or ``null``: a person chooses it)."""
 
     model_config = ConfigDict(extra="forbid")
 
@@ -91,12 +106,14 @@ class ProjectArtifacts(BaseModel):
     a version, or request an application, now."""
 
     importable: bool
+    # Those switched on: where an application may be requested
+    sources: list[ArtifactSource]
     applications: list[ArtifactLinkPublic]
     requests: list[ArtifactRequestPublic]
 
 
 class ArtifactVersion(BaseModel):
-    """A version delivered: ``path`` is the file in Artifactory, to send to the import."""
+    """A version delivered: ``path`` is the file in its source, to send to the import."""
 
     path: str
     version: str

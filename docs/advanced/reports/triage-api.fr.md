@@ -211,12 +211,46 @@ curl -H "Authorization: Bearer $TOKEN" \
 | `search` | Paquet, `paquet@version` ou identifiant d'avis ; absent : ce qui touche les projets |
 | `project` | Uniquement ce qui touche ce projet, peut être répété |
 | `severity` | `critical`, `high`, `medium` ou `low`, peut être répété |
-| `sort_by`, `sort_direction` | `published` (par défaut) ou `severity` ; `desc` (par défaut) ou `asc` |
+| `exploited` | `true` : uniquement les vulnérabilités dont l'exploitation est connue |
+| `sort_by`, `sort_direction` | `published` (par défaut), `severity` ou `epss` ; `desc` (par défaut) ou `asc` |
 | `limit`, `offset` | Page (50 par défaut, au plus `SECREVIEW_MAX_LIST_LIMIT`) |
 
-Chaque avis a son `cvss_score` (CVSS v3, `null` si inconnu) et ses `impacts` (projet, paquet,
+Chaque avis a son `cvss_score` (CVSS v3, `null` si inconnu), son `exploited_since` (CISA KEV), son `epss` (0 à 1) et ses `impacts` (projet, paquet,
 version, fichier, `recommended_upgrade`, `report_id`). `projects_unchecked` nomme les projets non
 vérifiés, à traiter comme « inconnus ».
 
 `GET /api/v1/vulnerabilities/csv` prend les mêmes recherche, filtre et tri et renvoie l'export
 CSV. Son en-tête `X-Export-Truncated` vaut `true` quand il a été coupé.
+
+`GET /api/v1/vulnerabilities/packages` renvoie la vue **Paquets**, et
+`GET /api/v1/vulnerabilities/packages/csv` son export, avec les mêmes paramètres sauf :
+
+- `sort_by` vaut `severity` (par défaut, les exploités d'abord), `epss`, `package` ou `projects` ;
+- `search` ne cherche que parmi les paquets utilisés par les projets.
+
+Chaque paquet a sa `version`, sa pire `severity`, la version vers laquelle monter (`upgrade`, `null` sans
+correctif connu), le nombre d'avis qui la touchent encore (`unresolved`), ses `advisories` et ses `uses`
+(projet, fichier, `report_id`).
+
+## API des notifications
+
+`GET /api/v1/notifications` renvoie les lignes de la [cloche](../../usage/index.md#notifications),
+la plus urgente d'abord, selon les permissions de l'appelant :
+
+```bash
+curl -H "Authorization: Bearer $TOKEN" https://secreview.example.com/api/v1/notifications
+# [{"kind": "advisories_failed", "level": "danger", "count": 1, "at": "2027-01-01T03:00:12", "version": null, "project": null}]
+```
+
+`level` vaut `danger`, `warning` ou `info`, et `count` est le nombre d'éléments. `at` est la date
+concernée (mise à jour échouée, dernier import, première expiration) et `version` la version
+disponible.
+
+`exploited_vulnerabilities` et `new_vulnerabilities` ont une ligne par `project`, ou une seule avec `project` à `null` au-delà de 5
+projets. Une session web les marque comme lues avec le `at` de la plus récente (`403` pour un
+jeton, qui reçoit toujours celles encore d'actualité) :
+
+```bash
+curl -X POST -H "Authorization: Bearer $SESSION" -H "Content-Type: application/json" \
+  https://secreview.example.com/api/v1/notifications/read -d '{"until": "2027-01-01T03:04:10.120000+00:00"}'
+```

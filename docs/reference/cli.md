@@ -400,6 +400,7 @@ Full pages: [Rules](../review/rules.md#rules-command),
 | `advisories status` | Shows the state of the database |
 | `advisories update` | Downloads and imports the OSV advisories |
 | `advisories import PATH` | Imports advisories from a file, offline |
+| `advisories import-exploits --kev FILE --epss FILE` | Imports the [exploitation data](../advanced/scans.md#exploitation-data-kev-and-epss) from files, offline |
 
 `advisories update --ecosystem E` is limited to one ecosystem (repeatable). The command exits with
 `2` when one of them fails.

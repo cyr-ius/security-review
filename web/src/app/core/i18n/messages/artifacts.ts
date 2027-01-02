@@ -1,6 +1,6 @@
 import { defineMessages } from '../catalog';
 
-/** Import of the delivered applications from Artifactory: links of the projects and versions. */
+/** Import of the delivered applications (Artifactory, Harbor): links of the projects and versions. */
 export const artifacts = defineMessages({
   en: {
     'artifacts.linksHelp':
@@ -11,8 +11,7 @@ export const artifacts = defineMessages({
     'artifacts.lastImport': 'Last import',
     'artifacts.never': 'Never imported',
     'artifacts.search': 'Search an application',
-    'artifacts.searchHelp':
-      'Part of its path in Artifactory, 2 characters at least. Upper and lower case differ.',
+    'artifacts.searchHelp': 'Part of its path, 2 characters at least. Upper and lower case differ.',
     'artifacts.searchNone': 'No application found in the repositories of the connection.',
     'artifacts.choose': 'Choose an application',
     'artifacts.newProject': '+ New project…',
@@ -28,6 +27,8 @@ export const artifacts = defineMessages({
     'artifacts.ruleManual': 'Chosen by hand',
     'artifacts.ruleLatest': 'Last version delivered',
     'artifacts.ruleProperty': 'Property…',
+    'artifacts.ruleLabel': 'Label…',
+    'artifacts.source': 'Registry',
     'artifacts.requests': 'Requested applications',
     'artifacts.requestedFor': 'For {project}, on {date} by {user}',
     'artifacts.approve': 'Approve',
@@ -35,9 +36,9 @@ export const artifacts = defineMessages({
     'artifacts.requestRejected': 'Request rejected.',
     'artifacts.pending': '{count} requests to decide',
     'artifacts.request': 'Request an application',
-    'artifacts.requestPath': 'Path of the application in Artifactory',
+    'artifacts.requestPath': 'Path of the application',
     'artifacts.requestHelp':
-      'The folder that holds its versions, starting with the repository. An administrator approves the request.',
+      'The folder that holds its versions, starting with the repository (the project for Harbor). An administrator approves the request.',
     'artifacts.requestSend': 'Send the request',
     'artifacts.requestPending': 'Waiting for an administrator',
     'artifacts.projectNone': 'No application is linked to this project yet.',
@@ -87,7 +88,7 @@ export const artifacts = defineMessages({
     'artifacts.never': 'Jamais importée',
     'artifacts.search': 'Rechercher une application',
     'artifacts.searchHelp':
-      'Une partie de son chemin dans Artifactory, 2 caractères au moins. Majuscules et minuscules comptent.',
+      'Une partie de son chemin, 2 caractères au moins. Majuscules et minuscules comptent.',
     'artifacts.searchNone': 'Aucune application trouvée dans les dépôts de la connexion.',
     'artifacts.choose': 'Choisissez une application',
     'artifacts.newProject': '+ Nouveau projet…',
@@ -103,6 +104,8 @@ export const artifacts = defineMessages({
     'artifacts.ruleManual': 'Choisie à la main',
     'artifacts.ruleLatest': 'Dernière version livrée',
     'artifacts.ruleProperty': 'Propriété…',
+    'artifacts.ruleLabel': 'Label…',
+    'artifacts.source': 'Registre',
     'artifacts.requests': 'Applications demandées',
     'artifacts.requestedFor': 'Pour {project}, le {date} par {user}',
     'artifacts.approve': 'Approuver',
@@ -110,9 +113,9 @@ export const artifacts = defineMessages({
     'artifacts.requestRejected': 'Demande rejetée.',
     'artifacts.pending': '{count} demandes à traiter',
     'artifacts.request': 'Demander une application',
-    'artifacts.requestPath': 'Chemin de l’application dans Artifactory',
+    'artifacts.requestPath': 'Chemin de l’application',
     'artifacts.requestHelp':
-      'Le dossier qui contient ses versions, en commençant par le dépôt. Un administrateur approuve la demande.',
+      'Le dossier qui contient ses versions, en commençant par le dépôt (le projet pour Harbor). Un administrateur approuve la demande.',
     'artifacts.requestSend': 'Envoyer la demande',
     'artifacts.requestPending': 'En attente d’un administrateur',
     'artifacts.projectNone': 'Aucune application n’est encore associée à ce projet.',
@@ -163,7 +166,7 @@ export const artifacts = defineMessages({
     'artifacts.never': 'Nunca importada',
     'artifacts.search': 'Buscar una aplicación',
     'artifacts.searchHelp':
-      'Parte de su ruta en Artifactory, 2 caracteres como mínimo. Distingue mayúsculas y minúsculas.',
+      'Parte de su ruta, 2 caracteres como mínimo. Distingue mayúsculas y minúsculas.',
     'artifacts.searchNone': 'Ninguna aplicación encontrada en los repositorios de la conexión.',
     'artifacts.choose': 'Elija una aplicación',
     'artifacts.newProject': '+ Nuevo proyecto…',
@@ -179,6 +182,8 @@ export const artifacts = defineMessages({
     'artifacts.ruleManual': 'Elegida a mano',
     'artifacts.ruleLatest': 'Última versión entregada',
     'artifacts.ruleProperty': 'Propiedad…',
+    'artifacts.ruleLabel': 'Etiqueta…',
+    'artifacts.source': 'Registro',
     'artifacts.requests': 'Aplicaciones solicitadas',
     'artifacts.requestedFor': 'Para {project}, el {date} por {user}',
     'artifacts.approve': 'Aprobar',
@@ -186,9 +191,9 @@ export const artifacts = defineMessages({
     'artifacts.requestRejected': 'Solicitud rechazada.',
     'artifacts.pending': '{count} solicitudes por decidir',
     'artifacts.request': 'Solicitar una aplicación',
-    'artifacts.requestPath': 'Ruta de la aplicación en Artifactory',
+    'artifacts.requestPath': 'Ruta de la aplicación',
     'artifacts.requestHelp':
-      'La carpeta que contiene sus versiones, empezando por el repositorio. Un administrador aprueba la solicitud.',
+      'La carpeta que contiene sus versiones, empezando por el repositorio (el proyecto en Harbor). Un administrador aprueba la solicitud.',
     'artifacts.requestSend': 'Enviar la solicitud',
     'artifacts.requestPending': 'A la espera de un administrador',
     'artifacts.projectNone': 'Ninguna aplicación está asociada a este proyecto todavía.',

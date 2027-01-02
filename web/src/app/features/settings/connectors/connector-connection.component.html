@@ -20,17 +20,30 @@
           {{ 'settings.variableLocked' | t: { variable: field.variable, value: field.env ?? '' } }}
         </div>
       } @else {
-        <input
-          class="form-control form-control-sm"
-          autocomplete="off"
-          spellcheck="false"
-          [class.font-monospace]="field.secret || field.name === 'url'"
-          [type]="field.secret ? 'password' : 'text'"
-          [id]="id"
-          [placeholder]="text(field, 'placeholder')"
-          [attr.aria-describedby]="id + '-help'"
-          [formField]="connectionForm[field.name]"
-        />
+        @if (field.choices.length) {
+          <select
+            class="form-select form-select-sm"
+            [id]="id"
+            [attr.aria-describedby]="id + '-help'"
+            [formField]="connectionForm[field.name]"
+          >
+            @for (value of field.choices; track value) {
+              <option [value]="value">{{ choice(field, value) }}</option>
+            }
+          </select>
+        } @else {
+          <input
+            class="form-control form-control-sm"
+            autocomplete="off"
+            spellcheck="false"
+            [class.font-monospace]="field.secret || field.name === 'url'"
+            [type]="field.secret ? 'password' : 'text'"
+            [id]="id"
+            [placeholder]="text(field, 'placeholder')"
+            [attr.aria-describedby]="id + '-help'"
+            [formField]="connectionForm[field.name]"
+          />
+        }
         <div class="form-text" [id]="id + '-help'">
           @if (text(field, 'help'); as help) {
             {{ help }}
@@ -55,7 +68,7 @@
       (click)="test()"
     >
       <i class="bi bi-plug" aria-hidden="true"></i>
-      {{ 'connectors.test' | t }}
+      {{ (notifier() ? 'connectors.testSend' : 'connectors.test') | t }}
     </button>
   </div>
 </form>

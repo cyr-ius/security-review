@@ -1,7 +1,7 @@
 # Connectors
 
 A **connector** sends the findings to another tool of your teams: a ticket in **Jira**,
-**ServiceNow**, **GitHub** or **GitLab**, an entry in a vulnerability register, an item in an internal tracker... What the
+**ServiceNow**, **GitHub**, **GitLab** or **Azure DevOps**, an entry in a vulnerability register, an item in an internal tracker... What the
 connector creates in that tool is the **record** of the finding.
 
 | Connector | Record | Page |
@@ -10,9 +10,13 @@ connector creates in that tool is the **record** of the finding.
 | ServiceNow | Incident (or a record of another table) | [ServiceNow](servicenow.md) |
 | GitHub (github.com or Enterprise Server) | Issue | [GitHub](github.md) |
 | GitLab (gitlab.com or self-managed) | Confidential issue | [GitLab](gitlab.md) |
+| Azure DevOps (Services or Server) | Azure Boards work item | [Azure DevOps](azure-devops.md) |
 | Third party | Whatever the connector creates | [Third-party connectors](third-party.md) |
 
-The [**Artifactory**](artifactory.md) connector goes the other way: it imports the dependencies of the
+The [**Slack / Mattermost**, **Microsoft Teams**, **E-mail** and **Webhook**](notifications.md) connectors send notifications instead of
+findings.
+
+The [**Artifactory**](artifactory.md) and [**Harbor**](harbor.md) connectors go the other way: they import the dependencies of the
 applications already delivered. The rest of this page is about sending findings.
 
 The variables, the guarantees and the REST API are in
@@ -46,10 +50,20 @@ Every connector is **off by default**: nothing leaves until an administrator ena
 A finding reported again by a later report reuses the record of the first occurrence: no
 duplicate is created.
 
+## When a ticket is closed
+
+By default, nothing happens in Security Review. In the **Connection** tab, **When a ticket is closed**
+may be set to **Propose the finding as fixed**: the Controller server then reads the tickets again every
+hour, and a closed one leaves a **proposal** on its finding.
+
+A person [applies or rejects it](../triage.md), as for the proposal of an agent: a closed ticket does not
+prove that the code is fixed. A rejected proposal only comes back if the ticket is reopened, then closed
+again.
+
 ## Points to watch
 
-- **Sending is one way**: the status of the finding is never changed from the record. A person
-  still decides it in the [triage](../triage.md).
+- **The record never decides**: closing it changes no status, it may only
+  [propose one](#when-a-ticket-is-closed).
 - **Use an account with few rights** in the tool: creating records is enough.
 - **The secrets are never shown again** (`***`): leave `***` to keep the stored one. Changing
   the address of the tool asks for its secrets again.

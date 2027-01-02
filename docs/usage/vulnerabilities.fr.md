@@ -10,10 +10,28 @@ du serveur Controller aux composants du dernier scan de dépendances de chaque p
 vulnérabilité publiée après ce scan est trouvée **sans rescanner**, dès que la base est mise à
 jour.
 
+## Paquets vulnérables
+
+La page s'ouvre sur la vue **Paquets** : une ligne par version de paquet vulnérable que vos projets
+utilisent.
+
+| Colonne | Sens |
+|---|---|
+| **Sévérité** | La pire de ses avis ; c'est elle que compare le filtre |
+| **Exploitation** | Vulnérabilité exploitée, ou EPSS le plus élevé |
+| **Monter vers** | La plus basse version trouvée sans vulnérabilité connue ayant un correctif |
+| **Avis**, **Projets** | Combien la touchent, combien de projets l'utilisent |
+
+Les paquets exploités viennent d'abord, puis les pires sévérités. Dépliez une ligne pour voir les
+projets, leurs fichiers et chaque avis. Quand des avis n'ont pas de correctif, la ligne indique combien
+restent après la montée de version.
+
+Une montée de version peut changer la version majeure : lisez d'abord les notes de version du paquet.
+
 ## Projets impactés
 
-Sans recherche, la page liste les avis qui touchent au moins un de vos projets, les derniers
-publiés d'abord. Cliquez sur une ligne pour déplier les projets impactés : pour chacun, la version
+La vue **Avis** part de la vulnérabilité. Sans recherche, elle liste les avis qui touchent au moins un
+de vos projets, les derniers publiés d'abord. Cliquez sur une ligne pour déplier les projets impactés : pour chacun, la version
 vulnérable, le fichier, la version vers laquelle monter et le scan dont elle provient. Le bouton
 dans l'en-tête de la dernière colonne déplie ou replie tous les avis de la page.
 
@@ -28,11 +46,48 @@ CVSS v4, par exemple).
 Vous ne voyez que les projets que vous pouvez lire. Le statut des findings n'est pas pris en
 compte : un projet dont le risque a été accepté reste listé.
 
+## Être prévenu d'une nouvelle vulnérabilité critique
+
+Après chaque mise à jour de la base OSV, la [cloche](index.md#notifications) nomme les projets où
+elle révèle une vulnérabilité **critique** : un nouvel avis, ou un avis devenu critique.
+
+- Seul ce que la mise à jour change est annoncé : ni les vulnérabilités déjà connues, ni celles
+  d'un projet scanné pour la première fois, ni le premier import de la base.
+- La ligne disparaît quand vous cliquez sur **Marquer comme lu**, ou à la première mise à jour qui
+  suit l'abandon de la version vulnérable par le projet.
+- Une mise à jour interrompue par un redémarrage du serveur Controller n'annonce rien : cette page
+  montre toujours l'état complet.
+
+## Lesquelles corriger d'abord
+
+Deux sources publiques disent à quel point une vulnérabilité risque d'être utilisée contre vous. Elles
+sont **désactivées par défaut** : sur la page **Base OSV**, un administrateur active **Télécharger aussi
+les données d'exploitation (CISA KEV, EPSS)**, puis clique sur **Mettre à jour** ou attend la prochaine
+mise à jour.
+
+| Affiché | Sens |
+|---|---|
+| **Exploitée** | Des attaquants l'utilisent déjà : elle est au catalogue KEV de la CISA |
+| **EPSS 94 %** | Probabilité qu'elle soit exploitée dans les 30 prochains jours |
+
+Corrigez d'abord les **Exploitée**, quelle que soit leur sévérité, puis triez par **Exploitation**. Un
+filtre ne garde que les exploitées. La cloche les annonce aussi, même pour une vulnérabilité déjà connue.
+
+Pas de badge ne veut pas dire pas de risque : beaucoup de vulnérabilités exploitées ne sont pas au
+catalogue. Détails et import hors ligne :
+[données d'exploitation](../advanced/scans.md#donnees-dexploitation-kev-et-epss).
+
 ## Rechercher un paquet ou une CVE
 
 Saisissez dans le champ de la barre du haut : sur la page elle-même, ou depuis toute autre page
 après Ctrl+Maj+K, où une CVE, une GHSA ou `paquet@version` propose d'abord la base de
 vulnérabilités.
+
+La vue **Paquets** ne cherche que dans ce que vos projets utilisent : aucun résultat n'y signifie pas
+qu'une version est saine. Le lien sous les filtres lance la même recherche dans la vue **Avis**, sur
+toute la base. Un identifiant CVE ou GHSA ouvre directement cette vue.
+
+Dans la vue **Avis** :
 
 | Saisie | Pour |
 |---|---|
@@ -41,13 +96,14 @@ vulnérabilités.
 | `CVE-2021-44228`, `GHSA-jfh8-c2jp-5v3q` | Trouver un avis par son identifiant ou l'un de ses alias |
 | `vuln:lodash` | Depuis toute page, proposer uniquement la base de vulnérabilités |
 
-La recherche porte sur toute la base, y compris les avis qui ne touchent aucun de vos projets. La
-page trie par sévérité ou date de publication et filtre sur la sévérité.
+Cette recherche porte sur toute la base, y compris les avis qui ne touchent aucun de vos projets. La
+vue trie par sévérité, exploitation ou date de publication et filtre sur la sévérité.
 
 ## Export CSV
 
 **Exporter en CSV** télécharge tous les résultats de la recherche et des filtres, pas seulement la
-page affichée, avec une ligne par composant vulnérable d'un projet. La colonne `status` distingue
+page affichée, avec une ligne par composant vulnérable d'un projet. Depuis la vue **Paquets**, le fichier donne la
+version vers laquelle monter (`upgrade`) et les avis restants (`unresolved`). La colonne `status` distingue
 les lignes :
 
 | `status` | Ligne |

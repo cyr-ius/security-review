@@ -1,0 +1,81 @@
+<button
+  type="button"
+  class="btn btn-sm btn-outline-secondary position-relative"
+  aria-controls="notification-list"
+  [attr.aria-expanded]="open()"
+  [attr.aria-label]="'notifications.open' | t: { count: items().length }"
+  [title]="'notifications.title' | t"
+  data-testid="notification-bell"
+  (click)="open.set(!open())"
+>
+  <i class="bi" [class]="items().length ? 'bi-bell-fill' : 'bi-bell'" aria-hidden="true"></i>
+  @if (items().length; as count) {
+    <span
+      class="position-absolute top-0 start-100 translate-middle badge rounded-pill"
+      [class.text-bg-danger]="urgent()"
+      [class.text-bg-secondary]="!urgent()"
+      aria-hidden="true"
+      >{{ count }}</span
+    >
+  }
+</button>
+<!-- tabindex: a click on the text of the list keeps the focus in it, and the list open -->
+<div
+  id="notification-list"
+  class="dropdown-menu dropdown-menu-end end-0 shadow-sm p-0"
+  [class.show]="open()"
+  tabindex="-1"
+>
+  <div class="d-flex align-items-center justify-content-between px-3 py-2 border-bottom small">
+    <span class="fw-semibold">{{ 'notifications.title' | t }}</span>
+    @if (readUntil(); as until) {
+      <button
+        type="button"
+        class="btn btn-link btn-sm p-0"
+        [title]="'notifications.markReadHelp' | t"
+        [attr.aria-disabled]="marking()"
+        (click)="marking() || markRead(until)"
+      >
+        {{ 'notifications.markRead' | t }}
+      </button>
+    }
+  </div>
+  <ul class="list-unstyled mb-0 entries">
+    @for (item of items(); track item.kind + (item.project ?? '')) {
+      <li>
+        <a
+          class="dropdown-item d-flex gap-2 py-2 text-wrap"
+          [routerLink]="item.path"
+          [queryParams]="item.query"
+          (click)="open.set(false)"
+        >
+          <i
+            class="bi"
+            [class]="item.icon"
+            [class.text-danger]="item.level === 'danger'"
+            [class.text-warning]="item.level === 'warning'"
+            [class.text-body-secondary]="item.level === 'info'"
+            aria-hidden="true"
+          ></i>
+          <span class="small">
+            @if (item.level === 'danger') {
+              <span class="visually-hidden">{{ 'notifications.urgent' | t }}</span>
+            }
+            {{
+              item.label
+                | t
+                  : {
+                      count: item.count,
+                      version: item.version ?? '',
+                      project: item.project ?? '',
+                      date: (item.at | date: 'yyyy-MM-dd') ?? '',
+                    }
+            }}
+          </span>
+        </a>
+      </li>
+    } @empty {
+      <li class="px-3 py-3 small text-body-secondary">{{ 'notifications.none' | t }}</li>
+    }
+  </ul>
+</div>

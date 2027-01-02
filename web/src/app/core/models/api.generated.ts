@@ -142,7 +142,10 @@ export interface AppSettings {
   osv: OsvSettings;
 }
 
-/** An application found in Artifactory: the folder of its versions, and the last one. */
+/**
+ * An application found in a source: the folder of its versions, and the last one (``latest``
+ * and ``path`` are empty for Harbor, which would need a request per application).
+ */
 export interface ArtifactApplication {
   application: string;
   latest: string;
@@ -168,12 +171,14 @@ export interface ArtifactImported {
 /** Body of POST /projects/{project}/artifacts. */
 export interface ArtifactLinkCreate {
   application: string;
+  source?: "artifactory" | "harbor";
 }
 
 /** An application linked to a project, and the last version imported (``null``: none). */
 export interface ArtifactLinkPublic {
   id: number;
   project: string;
+  source: "artifactory" | "harbor";
   application: string;
   created_at: string;
   created_by: string | null;
@@ -185,7 +190,8 @@ export interface ArtifactLinkPublic {
 
 /**
  * Body of PUT /projects/{project}/artifacts/{id}: how the version in production is
- * recognized (``latest``, a property ``key=value``, or ``null``: a person chooses it).
+ * recognized (``latest``, a property ``key=value``, of Harbor a
+ * label ``label=name``, or ``null``: a person chooses it).
  */
 export interface ArtifactLinkUpdate {
   production_rule: string | null;
@@ -206,9 +212,16 @@ export interface ArtifactRepositoryName {
 export interface ArtifactRequestPublic {
   id: number;
   project: string;
+  source: "artifactory" | "harbor";
   application: string;
   created_at: string;
   created_by: string | null;
+}
+
+/** A source switched on. */
+export interface ArtifactSource {
+  kind: "artifactory" | "harbor";
+  name: string;
 }
 
 /**
@@ -222,7 +235,7 @@ export interface ArtifactStatus {
   outdated: boolean;
 }
 
-/** A version delivered: ``path`` is the file in Artifactory, to send to the import. */
+/** A version delivered: ``path`` is the file in its source, to send to the import. */
 export interface ArtifactVersion {
   path: string;
   version: string;
@@ -426,6 +439,15 @@ export interface ConnectorDestination {
 }
 
 /**
+ * Last notification a connector could not send (``project``: to the destination of this
+ * project), until it is sent or what it announces is settled.
+ */
+export interface ConnectorFailure {
+  error: string | null;
+  project: string | null;
+}
+
+/**
  * A field declared by a connector: label, help and example in English, ``translations``
  * by language (``{"fr": {"label": ..., "help": ...}}``).
  */
@@ -436,6 +458,7 @@ export interface ConnectorFieldInfo {
   placeholder: string;
   secret: boolean;
   required: boolean;
+  choices: Array<string>;
   translations: Record<string, Record<string, string>>;
 }
 
@@ -450,6 +473,7 @@ export interface ConnectorFieldState {
   placeholder: string;
   secret: boolean;
   required: boolean;
+  choices: Array<string>;
   translations: Record<string, Record<string, string>>;
   variable: string;
   value: string | null;
@@ -460,17 +484,19 @@ export interface ConnectorFieldState {
 
 /**
  * A connector: its connection and what a project chooses (``destination``). ``purpose``:
- * ``export`` sends findings, ``import`` reads delivered applications (see connectors.imports).
+ * ``export`` sends findings, ``notify`` sends notifications, ``import`` reads
+ * delivered applications (see connectors.imports).
  */
 export interface ConnectorInfo {
   kind: string;
   name: string;
-  purpose: "export" | "import";
+  purpose: "export" | "notify" | "import";
   builtin: boolean;
   configured: boolean;
   enabled: boolean;
   fields: Array<ConnectorFieldState>;
   destination: ConnectorFieldInfo;
+  last_failure: ConnectorFailure | null;
 }
 
 /**
@@ -1293,6 +1319,27 @@ export interface NewCodeEvaluationPublic {
   created_at: string;
 }
 
+/** Something that deserves the attention of the caller. */
+export interface Notification {
+  kind: NotificationKind;
+  level: NotificationLevel;
+  count: number;
+  at: string | null;
+  version: string | null;
+  project: string | null;
+}
+
+/** What a notification is about; the web interface holds its text and its link. */
+export type NotificationKind = "exploited_vulnerabilities" | "new_vulnerabilities" | "security_update" | "new_version" | "advisories_failed" | "advisories_partial" | "advisories_stale" | "scan_engines_offline" | "exports_failed" | "notifications_failed" | "tokens_expiring" | "project_requests" | "rule_proposals" | "artifact_requests" | "status_proposals" | "acceptances_due";
+
+/** How urgent a notification is, the most urgent first. */
+export type NotificationLevel = "danger" | "warning" | "info";
+
+/** Body of POST /notifications/read. */
+export interface NotificationsRead {
+  until: string;
+}
+
 /** A registered MCP client (its name and redirect URIs are chosen by the client). */
 export interface OAuthClientAdmin {
   client_id: string;
@@ -1568,8 +1615,8 @@ export interface OpenGrepRuleWrite {
 }
 
 /**
- * The OSV download turned on or off in the web interface (None: never set) and whether
- * SECREVIEW_OSV_AUTO_UPDATE is set (it then takes precedence).
+ * The OSV download, or the one of the exploitation data, turned on or off in the web
+ * interface (None: never set) and whether its variable is set (it then takes precedence).
  */
 export interface OsvBoolSetting {
   value: boolean | null;
@@ -1577,15 +1624,18 @@ export interface OsvBoolSetting {
 }
 
 /**
- * Body of PUT /settings/osv-download: turn on or off the OSV download of the controller and
- * set its interval in hours; a field left out is unchanged.
+ * Body of PUT /settings/osv-download: turn on or off the OSV download of the controller, set
+ * its interval in hours, and download the exploitation data (CISA KEV, EPSS) with each update;
+ * a field left out is unchanged.
  *
  * Refused (422) when the variable of a given field is set (SECREVIEW_OSV_AUTO_UPDATE,
- * SECREVIEW_OSV_UPDATE_INTERVAL_HOURS), or when the download settings are invalid.
+ * SECREVIEW_OSV_UPDATE_INTERVAL_HOURS, SECREVIEW_EXPLOIT_DATA_ENABLED), or when the download
+ * settings are invalid.
  */
 export interface OsvDownloadUpdate {
   enabled?: boolean | null;
   update_interval_hours?: number | null;
+  exploit_data?: boolean | null;
 }
 
 /**
@@ -1630,6 +1680,8 @@ export interface OsvSettings {
   update_interval_hours: number;
   download: OsvBoolSetting;
   interval: OsvIntervalSetting;
+  exploit_data_enabled: boolean;
+  exploit_data: OsvBoolSetting;
   url: string;
   ecosystems: OsvEcosystemsSetting;
   cafile: string | null;
@@ -1640,6 +1692,27 @@ export interface OsvSettings {
 export interface PackUpload {
   name?: string;
   content: string;
+}
+
+/** An advisory that affects a package version (its aliases are merged). */
+export interface PackageAdvisory {
+  advisory_id: string;
+  aliases: Array<string>;
+  summary: string;
+  severity: Severity;
+  severity_known: boolean;
+  exploited_since: string | null;
+  epss: number | null;
+  recommended_upgrade: string | null;
+}
+
+/** A file of a project that uses a package version, in its last dependency scan. */
+export interface PackageUse {
+  project: string;
+  file: string;
+  branch: string | null;
+  report_id: number;
+  scanned_at: string;
 }
 
 /** Body of PUT /me/password: the current password and the new one. */
@@ -1791,6 +1864,7 @@ export interface ProfileValue {
  */
 export interface ProjectArtifacts {
   importable: boolean;
+  sources: Array<ArtifactSource>;
   applications: Array<ArtifactLinkPublic>;
   requests: Array<ArtifactRequestPublic>;
 }
@@ -2941,6 +3015,8 @@ export interface Vulnerability {
   severity: Severity;
   severity_known: boolean;
   cvss_score: number | null;
+  exploited_since: string | null;
+  epss: number | null;
   published: string | null;
   modified: string | null;
   packages: Array<AdvisoryPackage>;
@@ -2952,12 +3028,12 @@ export interface Vulnerability {
 
 /** Advisories found, among the projects the caller reads. */
 export interface VulnerabilityPage {
-  total: number;
-  advisories: Array<Vulnerability>;
   projects_checked: number;
   projects_unchecked: Array<string>;
   last_imported_at: string | null;
   stale: boolean;
+  total: number;
+  advisories: Array<Vulnerability>;
 }
 
 /**
@@ -2972,6 +3048,33 @@ export interface VulnerableComponent {
   cves: Array<string>;
   cvss_score: number | null;
   fixed_version: string | null;
+}
+
+/** A vulnerable package version used by the projects. */
+export interface VulnerablePackage {
+  ecosystem: string;
+  name: string;
+  version: string;
+  severity: Severity;
+  exploited_since: string | null;
+  epss: number | null;
+  upgrade: string | null;
+  unresolved: number;
+  advisories: Array<PackageAdvisory>;
+  advisories_total: number;
+  projects_affected: number;
+  uses: Array<PackageUse>;
+  uses_total: number;
+}
+
+/** Vulnerable package versions, among the projects the caller reads. */
+export interface VulnerablePackagePage {
+  projects_checked: number;
+  projects_unchecked: Array<string>;
+  last_imported_at: string | null;
+  stale: boolean;
+  total: number;
+  packages: Array<VulnerablePackage>;
 }
 
 /**

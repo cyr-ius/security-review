@@ -19,6 +19,8 @@ Worth knowing:
   applying it.
     - A [`secreview:ignore` comment](../review/rules.md#effect-on-a-finding-already-recorded) with a
       reason also makes a proposal, signed `secreview:ignore`.
+    - So does a [closed ticket](connectors/index.md#when-a-ticket-is-closed) when an administrator asks
+      for it, signed with the name of the tool (`Jira`).
     - **Apply** takes the proposal over (the form opens for an acceptance or a false positive).
     - **Reject** removes the proposal.
     - On the **Findings** page, the **Proposals** view lists the findings waiting for this check.

@@ -69,17 +69,46 @@ acme = "acme_connector:AcmeConnector"
 | Element | Role |
 |---|---|
 | `kind` | Lowercase letters, digits and `_` (2 to 20 characters, not `connectors`); stored with the exports |
-| `fields` | `ConnectorField`: `name`, `label`, `secret`, `required`, `default`, `help`, `placeholder`, `pattern` (full match), `max_length`, `translations` (`{"fr": {"label": ..., "help": ...}}`) |
+| `fields` | `ConnectorField`: `name`, `label`, `secret`, `required`, `default`, `help`, `placeholder`, `pattern` (full match), `max_length`, `choices` (the only values accepted), `translations` (`{"fr": {"label": ..., "help": ...}}`) |
 | `destination` | What an administrator chooses per project; override `check_destination` to normalize it |
 | `auth_headers(values)` | Authentication headers, added by the Controller server to each request |
 | `export_finding(connection, destination, content)` | Creates the record of the finding and returns `ExportedFinding(key, url)` (`https://` link) |
 | `test_connection(connection)` | Read-only request that needs valid credentials |
+| `record_state(connection, destination, record)` | Optional: reads the state of a record (`RecordState(done, status)`). Overriding it adds the [`closed_records`](../advanced/connectors.md#closed-records) field. Check that `record.url` is on `connection.base_url` |
+
+## Notification connector
+
+To send the [notifications](../usage/connectors/notifications.md) instead of the findings, subclass
+`Notifier` and write `send_notification` in place of `export_finding`:
+
+```python
+class AcmeChat(Notifier):
+    kind = "acme_chat"
+    name = "Acme Chat"
+    url_secret = True  # the URL is a webhook: masked, may have a query
+    destination_is_url = True  # the destination of a project is another webhook
+    destination = ConnectorField(name="destination", label="Webhook", secret=True, required=True)
+
+    def auth_headers(self, values):
+        return {}
+
+    def send_notification(self, connection, destination, content):
+        connection.http.deliver(json.dumps({"text": content.title}).encode())
+```
+
+- `content` is a `NotificationContent`: `notification_id`, `kind`, `level`, `title`, `project`,
+  `count`, `url`. Escape `title` if the system renders markup.
+- `connection.http.deliver(body, headers)` posts a JSON document to the configured URL itself and
+  ignores the content of the answer.
+- With `smtp = True`, the URL is an SMTP server (`smtp://` or `smtps://`) and `connection.mail.send(message,
+  sender, recipients, login)` sends an `EmailMessage` over TLS, in place of `connection.http`.
+- `test_connection` sends a test message. The `min_level` field is added by the Controller server.
 
 ## Guarantees of the Controller server
 
 What the Controller server guarantees, whatever the connector:
 
-- `connection.http.request(method, path, json_body=..., query=...)` is the only way out: `path`
+- `connection.http.request(method, path, json_body=..., query=..., content_type=...)` is the only way out: `path`
   is relative to the configured URL (no other host), over HTTPS, through the outgoing proxy,
   **without following redirects**, 15 second timeout, JSON answer bounded to 1 MiB; a failure
   raises `ConnectorError` (`auth`, `refused`, `unreachable`, `invalid`) without the secrets;

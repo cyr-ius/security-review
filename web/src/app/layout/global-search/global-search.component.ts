@@ -69,11 +69,13 @@ const SECTION_TITLES: Record<SuggestionSection, MessageKey | null> = {
 /** Syntax reminded while the field is empty. */
 const SYNTAX: readonly { example: string; label: MessageKey }[] = [
   { example: 'sql injection', label: 'layout.searchHelpText' },
-  { example: '#R12 · #F34', label: 'layout.searchHelpOpen' },
-  { example: '#5', label: 'layout.searchHelpNumber' },
-  { example: '#PY-004', label: 'layout.searchHelpRule' },
-  { example: '#F1* · #AI*', label: 'layout.searchHelpPrefix' },
-  { example: 'xss #R12', label: 'layout.searchHelpCombine' },
+  { example: '"sql injection"', label: 'layout.searchHelpPhrase' },
+  { example: 'xss OR csrf', label: 'layout.searchHelpOr' },
+  { example: 'R12 · F34', label: 'layout.searchHelpOpen' },
+  { example: '5', label: 'layout.searchHelpNumber' },
+  { example: 'PY-004 · rule:PY-004', label: 'layout.searchHelpRule' },
+  { example: 'F1* · rule:AI*', label: 'layout.searchHelpPrefix' },
+  { example: 'xss R12 · xss rule:GEN-007', label: 'layout.searchHelpCombine' },
   { example: 'vuln:lodash · CVE-2026-1234', label: 'layout.searchHelpVulnerabilities' },
   { example: 'project:shop sev:high', label: 'layout.searchHelpFilters' },
   { example: 'status:accepted', label: 'layout.searchHelpStatus' },
@@ -87,9 +89,9 @@ const SYNTAX: readonly { example: string; label: MessageKey }[] = [
  *
  * Search of the whole site: plain text searches the findings and the reports (the first ones
  * found are listed under the field) and offers the projects whose name contains it,
- * ``#R<n>`` / ``#report:<n>`` and ``#F<n>`` / ``#finding:<n>`` open one of them
- * (``xss #R<n>`` searches the report, ``#R*`` / ``#F*`` list them), ``#<n>`` offers both, ``#PY-004`` a rule or a
- * checklist item, ``project:``, ``severity:`` and ``status:`` filter, ``*`` lists them all.
+ * ``R<n>`` / ``report:<n>`` and ``F<n>`` / ``finding:<n>`` open one of them
+ * (``xss R<n>`` searches the report, ``R*`` / ``F*`` list them), ``<n>`` offers both,
+ * ``PY-004`` / ``rule:PY-004`` a rule or a checklist item, ``project:``, ``severity:`` and ``status:`` filter, ``*`` lists them all.
  */
 @Component({
   selector: 'app-global-search',
@@ -157,9 +159,15 @@ export class GlobalSearchComponent {
     const searches = parseSearch(query);
     const projects = projectTargets(query, names);
     // A project typed in full comes first: Enter opens it
-    const targets = isProjectName(query, names)
+    const ordered = isProjectName(query, names)
       ? [...projects, ...searches]
       : [...searches, ...projects];
+    // So does the id of a rule or of a checklist item ("PY-004")
+    const named = this.namedReferences();
+    const targets = [
+      ...ordered.filter((target) => named.includes(target.kind)),
+      ...ordered.filter((target) => !named.includes(target.kind)),
+    ];
     return targets.filter((target) =>
       target.kind === 'findings' || target.kind === 'vulnerabilities'
         ? this.auth.can('reports.read')
@@ -199,6 +207,18 @@ export class GlobalSearchComponent {
   private readonly checklistCatalog = rxResource({
     params: () => (this.wanted() && this.auth.can('rules.read') ? true : undefined),
     stream: () => this.api.checklistItems(),
+  });
+
+  /** Lists in which the query is exactly an id. */
+  private readonly namedReferences = computed<SearchTarget['kind'][]>(() => {
+    const id = this.query().trim().toUpperCase();
+    const isNamed = (entry: { id: string }) => entry.id.toUpperCase() === id;
+    return [
+      ...(this.ruleCatalog.value()?.rules.some(isNamed) ? (['rules'] as const) : []),
+      ...(this.checklistCatalog.value()?.checklist_items.some(isNamed)
+        ? (['checklists'] as const)
+        : []),
+    ];
   });
 
   /** Rules and checklist items found, with the same criteria as their pages. */
@@ -494,7 +514,7 @@ export class GlobalSearchComponent {
   }
 
   /**
-   * Open a finding among the findings of its project (searched "#F<id>", shown whatever its
+   * Open a finding among the findings of its project (searched "finding:<id>", shown whatever its
    * status); false when it cannot be shown.
    */
   private async openFinding(id: number, project?: string): Promise<boolean> {
@@ -502,7 +522,7 @@ export class GlobalSearchComponent {
     try {
       const name = project ?? (await firstValueFrom(this.api.projectFinding(id))).project;
       await this.router.navigate(['/projects', name, 'findings'], {
-        queryParams: { search: `#F${id}` },
+        queryParams: { search: `finding:${id}` },
       });
       return true;
     } catch (error) {

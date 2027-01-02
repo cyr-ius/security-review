@@ -1,15 +1,17 @@
 """Database engine, session management and schema migrations (Alembic)."""
 
 import logging
+import sqlite3
 from collections.abc import Iterator
 from contextlib import contextmanager
 from pathlib import Path
+from typing import Any
 
 from alembic import command
 from alembic.config import Config
 from alembic.runtime.migration import MigrationContext
 from alembic.script import ScriptDirectory
-from sqlalchemy import func, select
+from sqlalchemy import event, func, select
 from sqlalchemy.engine import Connection, Engine, make_url
 from sqlmodel import Session, create_engine
 
@@ -28,6 +30,16 @@ MIGRATION_LOCK_KEY = 0x5EC_2E71E3
 STOP_WAIT_SECONDS = 10.0
 
 _engine: Engine | None = None
+
+
+@event.listens_for(Engine, "connect")
+def _lower_accented_letters(connection: Any, _record: Any) -> None:
+    """Make ``lower()`` of SQLite lower every letter, as PostgreSQL does, not only the ASCII ones:
+    a case-insensitive search (``ilike``) of "élévation" finds "Élévation"."""
+    if isinstance(connection, sqlite3.Connection):
+        connection.create_function(
+            "lower", 1, lambda v: None if v is None else str(v).lower(), deterministic=True
+        )
 
 
 def get_engine() -> Engine:

@@ -56,6 +56,27 @@ Every connector receives the same content:
 The texts of the report are masked again (secrets) before they leave. The page of each connector says
 where each field lands.
 
+### Closed records
+
+With `SECREVIEW_<CONNECTOR>_CLOSED_RECORDS=propose` (`SECREVIEW_JIRA_CLOSED_RECORDS`..., or **When a ticket
+is closed** on the page; `ignore` by default), the Controller server reads each record whose finding is
+still open, at most once an hour and 50 records per connector and round. A record that is done stores a
+`fixed` proposal on the latest occurrence of the finding, signed with the name of the connector:
+
+| Connector | Done when |
+|---|---|
+| Jira | The status is in the *Done* category; the reason of the proposal quotes the resolution (*Won't do* is done too) |
+| ServiceNow | The record is no longer active, or the incident is *Resolved*; a *Canceled* incident is not done |
+| GitHub | The issue is closed as completed, not as *not planned* nor as a duplicate |
+| GitLab | The issue is closed |
+| Azure DevOps | The state is in the *Completed* category, not *Removed*; the reason of the proposal quotes the one of the state |
+
+- The status, the gate and the posture do not change: a person decides.
+- One proposal per closing; a pending proposal is never replaced.
+- The account also needs to **read** the records.
+- A record that is no longer on the configured system is not read: changing the URL never matches the
+  ticket of the same number elsewhere.
+
 ## Security
 
 - Outgoing connections of the **Controller server** only, every connector disabled by default (switched
@@ -87,9 +108,9 @@ where each field lands.
 | `GET /api/v1/connectors` | any | Available connectors (`kind`, `name`) |
 | `PUT /api/v1/settings/connectors/{kind}` | `settings.manage` | Changes fields of a connection (`{"url": ..., "api_token": ...}`); `null` or `""` deletes the stored value; `404` for an unknown connector |
 | `PUT /api/v1/settings/connectors/{kind}/enabled` | `settings.manage` | Switches a connector on or off (`{"enabled": true}`); `422` while its connection is not configured or when `SECREVIEW_CONNECTORS_ENABLED=false` |
-| `POST /api/v1/settings/connectors/{kind}/test` | `settings.manage` | Tests the stored values and those of the body, not saved, the connector switched on or not |
+| `POST /api/v1/settings/connectors/{kind}/test` | `settings.manage` | Tests the stored values and those of the body, not saved, the connector switched on or not; sends a test message through a notification connector |
 | `GET /api/v1/connectors/targets` | `settings.manage` | Destinations of the projects |
-| `PUT /api/v1/projects/{project}/connector-targets/{kind}` | `settings.manage` | `{"destination": "SEC", "auto_min_severity": "high"}` (`null`: by hand only) |
+| `PUT /api/v1/projects/{project}/connector-targets/{kind}` | `settings.manage` | `{"destination": "SEC", "auto_min_severity": "high"}` (`null`: by hand only, always so for a notification connector, whose destination is a webhook) |
 | `DELETE /api/v1/projects/{project}/connector-targets/{kind}` | `settings.manage` | Deletes a destination (the records are kept) |
 | `GET /api/v1/connectors/destinations` | any | Projects and connectors the caller may send findings through now |
 | `POST /api/v1/findings/{id}/exports/{kind}` | `findings.triage` | Sends a finding: `201` with its export; `409` when the connector is switched off, or the connection or the destination is missing; `502` when the system refuses it |
@@ -103,7 +124,7 @@ curl -X POST -H "Authorization: Bearer $TOKEN" \
 The exports of a finding are also in its `exports` list, in the reports and lists of findings
 (REST API and MCP tools).
 
-Import from [Artifactory](../usage/connectors/artifactory.md):
+Import from [Artifactory](../usage/connectors/artifactory.md) and [Harbor](../usage/connectors/harbor.md):
 
 | Route | Permission | Role |
 |---|---|---|
@@ -129,7 +150,7 @@ The import takes `{"versions": ["docker-prod-local/acme/orders/1.4.2/manifest.js
 | `201` | Imported: `report_id`, `components` and `vulnerabilities` |
 | `409` | The connector is off, or another import runs |
 | `422` | A version has no dependency to import |
-| `502` | Artifactory or Xray fails |
+| `502` | Artifactory, Xray or Harbor fails |
 
 ## Jira
 
@@ -187,6 +208,81 @@ For GitHub and GitLab, the texts of the report are put in code spans and code bl
 is longer than any in the text: written by an agent, they never mention anyone, load an image,
 add a link nor, in GitLab, run a quick action. The link to the report is the only active link.
 
+## Azure DevOps
+
+| Variable | Default | Role |
+|---|---|---|
+| `SECREVIEW_AZURE_DEVOPS_URL` | — | Address of the organization (`https://dev.azure.com/acme`) or of the collection of a server, `https://` only |
+| `SECREVIEW_AZURE_DEVOPS_TOKEN` | — | Personal access token with the *Work Items (read and write)* scope, sent with basic authentication |
+| `SECREVIEW_AZURE_DEVOPS_WORK_ITEM_TYPE` | `Bug` | Type of the work items created |
+
+REST API 7.1: a server must be Azure DevOps Server 2022.1 or later. **Test** reads the types of links between work items (`GET /_apis/wit/workitemrelationtypes`).
+An invalid or expired token is answered by a redirect to the login page, which is refused: the error
+shows `HTTP 302`. Every text of the report is escaped in the HTML description.
+
+## Notifications
+
+The **Slack / Mattermost**, **Microsoft Teams**, **E-mail** and **Webhook** connectors send the
+[notifications](../usage/connectors/notifications.md) of the bell, never a finding.
+
+| Variable | Default | Role |
+|---|---|---|
+| `SECREVIEW_SLACK_URL` | — | Incoming webhook of Slack or Mattermost, `https://` only, secret |
+| `SECREVIEW_SLACK_MIN_LEVEL` | `danger` | Lowest level sent: `danger`, `warning` or `info` |
+| `SECREVIEW_TEAMS_URL` | — | Webhook of a Teams workflow, `https://` only, secret |
+| `SECREVIEW_TEAMS_MIN_LEVEL` | `danger` | Lowest level sent: `danger`, `warning` or `info` |
+| `SECREVIEW_EMAIL_URL` | — | SMTP server: `smtp://host[:587]` (STARTTLS) or `smtps://host[:465]` (TLS) |
+| `SECREVIEW_EMAIL_USERNAME` | — | Account; empty with the password for a server without authentication |
+| `SECREVIEW_EMAIL_PASSWORD` | — | Its password, secret |
+| `SECREVIEW_EMAIL_SENDER` | — | Address of the sender |
+| `SECREVIEW_EMAIL_RECIPIENTS` | — | Addresses separated by commas (500 characters at most) |
+| `SECREVIEW_EMAIL_MIN_LEVEL` | `danger` | Lowest level sent: `danger`, `warning` or `info` |
+| `SECREVIEW_WEBHOOK_URL` | — | Address that receives the JSON document (`POST`), `https://` only, secret |
+| `SECREVIEW_WEBHOOK_SIGNING_SECRET` | — | Signs each document |
+| `SECREVIEW_WEBHOOK_MIN_LEVEL` | `danger` | Lowest level sent: `danger`, `warning` or `info` |
+
+- **Pace**: every `SECREVIEW_CONNECTORS_INTERVAL_SECONDS`. A failure is retried at most 5 times, 15
+  minutes after the first one, then with a doubled delay.
+- **Once**: each sending is a row in the database, shared by the replicas of the Controller server,
+  deleted once the problem is settled.
+- **New critical vulnerabilities**: one message per OSV update and per webhook, with 10 project names
+  at most. Those revealed more than 24 hours ago are no longer sent.
+- **Webhook of a project**: any `https://` address, set by an administrator. The API and the audit log
+  only show its host (`https://hooks.slack.com/***`), and the next change asks for it again.
+- **E-mail**: TLS is required (a server without STARTTLS is refused) and its certificate verified
+  (`SECREVIEW_CONNECTORS_CAFILE`). The connection is direct: the outgoing HTTP proxy carries no e-mail.
+  Every recipient sees the others. If the server refuses only some of them, the message still counts as
+  sent and the log says how many were refused; the test message names them.
+- **Answer** of a webhook: any `2xx` is a success, its content is ignored.
+
+The **Webhook** connector sends:
+
+```json
+{
+  "id": "0f6c1f4f2c0b4c0e8a3f5d1b7e9a2c44",
+  "kind": "new_vulnerabilities",
+  "level": "danger",
+  "title": "New critical vulnerabilities in shop-api: 2",
+  "project": "shop-api",
+  "count": 2,
+  "url": "https://secreview.example.com/ui/vulnerabilities?severity=critical&project=shop-api"
+}
+```
+
+`id` is the same when a document is sent again after a failure. `project` is only set for the webhook
+of a project, and `url` needs the public address of the server.
+
+With a signing secret, two headers authenticate the document: `X-Secreview-Timestamp` (Unix time) and
+`X-Secreview-Signature`, the HMAC-SHA256 of the timestamp, a dot and the raw body. Refuse a wrong
+signature or an old timestamp:
+
+```python
+expected = hmac.new(secret, timestamp.encode() + b"." + body, hashlib.sha256).hexdigest()
+valid = (
+    hmac.compare_digest(f"sha256={expected}", signature) and abs(time.time() - int(timestamp)) < 300
+)
+```
+
 ## Artifactory
 
 | Variable | Default | Role |
@@ -207,6 +303,25 @@ switch and guarantees are those of the other connectors, except its bounds:
 - An import calls Xray (`summary/artifact`, then `component/exportDetails`) and, for an image
   without application dependency, the build-info of Artifactory.
 - Requests, their decisions, changing the links and importing are recorded in the audit log (`project.artifacts_changed`).
+
+## Harbor
+
+| Variable | Default | Role |
+|---|---|---|
+| `SECREVIEW_HARBOR_URL` | — | Address of Harbor, `https://` only |
+| `SECREVIEW_HARBOR_USERNAME` | — | Full name of the robot account (`robot$secreview`), sent with its secret by basic authentication |
+| `SECREVIEW_HARBOR_PASSWORD` | — | Secret of the robot account |
+| `SECREVIEW_HARBOR_PROJECTS` | — | Projects of Harbor it may read, separated by commas |
+
+Same role, guarantees and bounds as [Artifactory](#artifactory), with an SBOM of 50 MiB at most. It reads
+at most 1,000 repositories per project and the last 100 tagged images of an application.
+
+- **Test** reads one repository of each project.
+- An import reads the image, then its SPDX SBOM (`additions/sbom`). It never asks Harbor to generate one.
+- The `source` parameter (`artifactory` by default, or `harbor`) tells which registry the routes search
+  (`/artifacts/applications`, `/artifacts/unlinked`), and the same field of the body where an application is
+  linked or requested. `/artifacts/repository-names` is for Artifactory only.
+- The rule of the version in production is `latest` or `label=<name>`.
 
 ## Third-party connectors
 

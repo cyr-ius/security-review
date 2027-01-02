@@ -210,13 +210,15 @@ def test_list_reports_filters_and_counts():
     assert [r["project"] for r in services.list_reports(risk_level=Severity.CRITICAL)] == ["a"]
     assert len(services.list_reports(limit=1)) == 1
     assert len(services.list_reports(limit=1, offset=1)) == 1
-    # "#R<n>": the report numbered n; "#R<n>*" and "#R*": the numbers starting with n, every one
+    # "R<n>", "report:<n>": the report n; "R<n>*", "R*": the numbers starting with n, every one
     first_id = everything[1]["report_id"]
-    assert [r["project"] for r in services.list_reports(search=f"#r{first_id}")] == ["a"]
-    assert len(services.list_reports(search="#R*")) == 2
-    assert services.list_reports(search=f"#R{first_id}*")[0]["report_id"] == first_id
-    assert [r["project"] for r in services.list_reports(search=f"report #R{first_id}")] == ["a"]
-    assert services.list_reports(search=f"report b #R{first_id}") == []
+    assert [r["project"] for r in services.list_reports(search=f"r{first_id}")] == ["a"]
+    assert len(services.list_reports(search="R*")) == 2
+    assert services.list_reports(search=f"R{first_id}*")[0]["report_id"] == first_id
+    assert [r["project"] for r in services.list_reports(search=f"report report:{first_id}")] == [
+        "a"
+    ]
+    assert services.list_reports(search=f"report b R{first_id}") == []
     assert [r["project"] for r in services.list_reports(search="sev:critical")] == ["a"]
     assert [r["project"] for r in services.list_reports(search="project:b")] == ["b"]
     assert services.list_reports(search="project:..") == []
@@ -348,26 +350,26 @@ def test_list_project_findings_across_reports(monkeypatch, triage):
     assert services.list_project_findings("shop", search="main")["total"] == 1
     assert services.list_project_findings("shop", search="%")["total"] == 0
     assert services.list_project_findings("shop", search="APP/DB")["total"] == 2  # file path
-    # "#F<id>" names one finding, numbered F<id> by the web interface
-    by_id = services.list_project_findings("shop", search=f" #f{high['id']} ")
+    # "F<id>" names one finding, numbered F<id> by the web interface
+    by_id = services.list_project_findings("shop", search=f" f{high['id']} ")
     assert [f["id"] for f in by_id["findings"]] == [high["id"]]
-    assert services.list_project_findings("other", search=f"#F{high['id']}")["total"] == 0
-    # "#F<id>" shows the finding whatever its status (here an accepted one)
+    assert services.list_project_findings("other", search=f"finding:{high['id']}")["total"] == 0
+    # "F<id>" and "finding:<id>" show the finding whatever its status (here an accepted one)
     assert [
-        f["id"] for f in services.list_project_findings("shop", search=f"#F{low.id}")["findings"]
+        f["id"] for f in services.list_project_findings("shop", search=f"F{low.id}")["findings"]
     ] == [low.id]
-    # "#F1*": the numbers starting with 1; "#R<n>": the findings of report n; "#<rule>" and
-    # "#<prefix>*": the findings of that rule or of the rules starting with it (not the text)
-    starting = services.list_project_findings("shop", search=f"#F{str(high['id'])[0]}*")
+    # "F1*": the numbers starting with 1; "R<n>": the findings of report n; "rule:<id>" and
+    # "rule:<prefix>*": the findings of that rule or of the rules starting with it (not the text)
+    starting = services.list_project_findings("shop", search=f"F{str(high['id'])[0]}*")
     assert high["id"] in [f["id"] for f in starting["findings"]]
-    by_report = services.list_project_findings("shop", search=f"#r{first['report_id']}")
+    by_report = services.list_project_findings("shop", search=f"r{first['report_id']}")
     assert [f["id"] for f in by_report["findings"]] == [high["id"]]
     assert [
-        f["title"] for f in services.list_project_findings("shop", search="#py-004")["findings"]
+        f["title"] for f in services.list_project_findings("shop", search="rule:py-004")["findings"]
     ] == ["RCE"]
-    assert services.list_project_findings("shop", search="#PY*")["total"] == 1
-    assert services.list_project_findings("shop", search="#AI*")["total"] == 0
-    assert services.list_project_findings("shop", search="#RC*")["total"] == 0  # not the title
+    assert services.list_project_findings("shop", search="rule:PY*")["total"] == 1
+    assert services.list_project_findings("shop", search="rule:AI*")["total"] == 0
+    assert services.list_project_findings("shop", search="rule:RC*")["total"] == 0  # not the title
     # The filters of the global search, typed in the search of the list
     assert [
         f["title"]
@@ -379,10 +381,43 @@ def test_list_project_findings_across_reports(monkeypatch, triage):
     assert services.list_project_findings("shop", search="sev:urgent")["total"] == 0  # text
     # Not a project name: searched as text, not an error
     assert services.list_project_findings(None, search="project:..")["total"] == 0
-    # Words and "#…" combine: the text in the findings of that rule, that number...
+    # Words and numbers or rules combine: the text in the findings of that rule, that number...
+    assert services.list_project_findings("shop", search="rce rule:PY-004")["total"] == 1
+    assert services.list_project_findings("shop", search="weak rule:PY-004")["total"] == 0
+    assert services.list_project_findings("shop", search=f"sql F{high['id']}")["total"] == 1
+    # Words: all of them, in any order and any column, or one of those linked by OR
+    for typed, total in (
+        ("concatenated input app/db", 2),
+        ("rce nowhere", 0),
+        ("rce OR nowhere", 1),
+        ("nowhere OR rce concatenated", 1),
+        ("rce OR concatenated nowhere", 0),
+        ("rce OR", 1),  # being typed
+        ("rce or nowhere", 0),
+        ('"rce OR nowhere"', 0),
+        (f"rule:PY-004 OR F{low.id}", 2),
+    ):
+        assert services.list_project_findings("shop", search=typed)["total"] == total, typed
+    # Between double quotes, the exact text, never read as a filter
+    assert services.list_project_findings("shop", search='"User  input concatenated"')["total"] == 2
+    assert services.list_project_findings("shop", search='"input user"')["total"] == 0
+    assert services.list_project_findings("shop", search=f'"F{high["id"]}"')["total"] == 0
+    assert services.list_project_findings("shop", search='"rce status:accepted"')["total"] == 0
+    many = " ".join(f"{chr(0x4E00 + n)}" for n in range(100))  # no error of the database
+    assert services.list_project_findings("shop", search=many)["total"] == 0
+    # Case-insensitive, accented letters included (SQLite only lowers the ASCII ones)
+    services.save_report("accents", "report", [make_finding(title="Élévation de PRIVILÈGES")])
+    for typed in ("élévation", "privilèges", '"ÉLÉVATION DE"', "Sev:High"):
+        assert services.list_project_findings("accents", search=typed)["total"] == 1, typed
+    # The former "#" syntax of the saved links; "#include" stays text
+    for link in (f"#F{low.id}", f"#finding:{low.id}"):
+        assert services.list_project_findings("shop", search=link)["total"] == 1
     assert services.list_project_findings("shop", search="rce #PY-004")["total"] == 1
-    assert services.list_project_findings("shop", search="weak #PY-004")["total"] == 0
-    assert services.list_project_findings("shop", search=f"sql #F{high['id']}")["total"] == 1
+    assert services.list_project_findings("shop", search="#include")["total"] == 0
+    # "F<n>" may also be a word of the text: both are found
+    services.save_report("vendor", "report", [make_finding(title="F900 appliance exposed")])
+    assert services.list_project_findings("vendor", search="f900 exposed")["total"] == 1
+    assert services.list_project_findings("vendor", search="finding:900 exposed")["total"] == 0
     # One report, and the findings with a proposal of an agent
     by_report = services.list_project_findings(None, report_id=first["report_id"])
     assert [f["id"] for f in by_report["findings"]] == [high["id"]]

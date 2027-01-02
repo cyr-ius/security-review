@@ -515,6 +515,7 @@ def test_renaming_a_project_moves_every_reference_and_keeps_the_triage():
         FindingExport,
         FindingStatus,
         Severity,
+        VulnerabilityAlert,
     )
 
     finding = FindingCreate(
@@ -527,6 +528,7 @@ def test_renaming_a_project_moves_every_reference_and_keeps_the_triage():
     )
     set_target("shop", registry.get("jira"), "SEC", None, "user:root")
     with session_scope() as session:
+        session.add(VulnerabilityAlert(project="shop", advisory_id="GHSA-1"))
         session.add(
             FindingExport(
                 finding_id=shop_finding.id,
@@ -559,6 +561,7 @@ def test_renaming_a_project_moves_every_reference_and_keeps_the_triage():
     with session_scope() as session:
         assert not access_control.project_exists(session, "shop")
         assert session.exec(select(ConnectorTarget.project)).all() == ["shop-api"]
+        assert session.exec(select(VulnerabilityAlert.project)).all() == ["shop-api"]
         (export,) = session.exec(select(FindingExport)).all()
         assert export.project == "shop-api"
         renamed_digest = export.fingerprint

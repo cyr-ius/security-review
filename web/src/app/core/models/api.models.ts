@@ -557,10 +557,10 @@ export type ConnectorTarget = Api.ConnectorTarget;
 /** Body of PUT /api/v1/projects/{project}/connector-targets/{kind}. */
 export type ConnectorTargetUpdate = Api.ConnectorTargetUpdate;
 
-/** An application found in Artifactory, with its last version. */
+/** An application found in an import source, with its last version. */
 export type ArtifactApplication = Api.ArtifactApplication;
 
-/** An application of Artifactory linked to a project, and its last version imported. */
+/** An application of an import source linked to a project, and its last version imported. */
 export type ArtifactLink = Api.ArtifactLinkPublic;
 
 /** GET /api/v1/projects/{project}/artifacts */
@@ -777,19 +777,32 @@ export type AdvisoryUpdate = Refine<Api.AdvisoryUpdate, { trigger: 'schedule' | 
 /** GET /api/v1/advisories */
 export type AdvisoryOverview = Refine<Api.AdvisoryOverview, { updates: AdvisoryUpdate[] }>;
 
+/** GET /api/v1/notifications (named apart from the Notification of the browser). */
+export type AppNotification = Api.Notification;
+export type NotificationKind = Api.NotificationKind;
+
 /** GET /api/v1/vulnerabilities: advisories found and the projects they affect. */
 export type VulnerabilityPage = Api.VulnerabilityPage;
 export type Vulnerability = Api.Vulnerability;
 
-/** Search, filter and sort of the vulnerabilities. */
-export interface VulnerabilityQuery {
+/** GET /api/v1/vulnerabilities/packages: vulnerable package versions used by the projects. */
+export type VulnerablePackagePage = Api.VulnerablePackagePage;
+export type VulnerablePackage = Api.VulnerablePackage;
+
+export type AdvisorySortKey = 'published' | 'severity' | 'epss';
+export type PackageSortKey = 'severity' | 'epss' | 'package' | 'projects';
+
+/** Search, filter and sort of the vulnerabilities, by advisory or by package. */
+export interface VulnerabilityQuery<K extends string = AdvisorySortKey> {
   /** Package, ``package@version`` or advisory id (none: what affects the projects). */
   search?: string;
   /** Any of these severities (empty: every one). */
   severity: readonly Severity[];
   /** Affecting any of these projects (empty: no filter). */
   project: readonly string[];
-  sort_by: 'published' | 'severity';
+  /** Known to be exploited (CISA KEV) only. */
+  exploited: boolean;
+  sort_by: K;
   sort_direction: 'asc' | 'desc';
   limit: number;
   offset: number;

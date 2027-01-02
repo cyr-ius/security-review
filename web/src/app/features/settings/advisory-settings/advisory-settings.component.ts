@@ -51,8 +51,8 @@ export const TRIGGER_LABELS: Record<AdvisoryUpdate['trigger'], MessageKey> = {
 
 /**
  * Administrator page: state of the OSV advisory database, its download configuration (the
- * download may be turned on, given an interval and its ecosystems chosen here while their
- * variable is not set), history of its updates and manual update.
+ * download may be turned on, given an interval, its ecosystems and the exploitation data chosen
+ * here while their variable is not set), history of its updates and manual update.
  */
 @Component({
   selector: 'app-advisory-settings',
@@ -207,6 +207,15 @@ export class AdvisorySettingsComponent extends SettingsPage {
     await this.run(
       () => firstValueFrom(this.api.setOsvDownload({ enabled })),
       enabled ? msg('settings.downloadOnSaved') : msg('settings.downloadOffSaved'),
+    );
+  }
+
+  /** Download the exploitation data (CISA KEV, EPSS) with each OSV update, or stop. */
+  async setExploitData(event: Event): Promise<void> {
+    const enabled = (event.target as HTMLInputElement).checked;
+    await this.run(
+      () => firstValueFrom(this.api.setOsvDownload({ exploit_data: enabled })),
+      enabled ? msg('settings.exploitOnSaved') : msg('settings.exploitOffSaved'),
     );
   }
 

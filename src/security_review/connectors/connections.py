@@ -28,14 +28,21 @@ from ..app_settings import PASSWORD_MASK, _apply, _stored
 from ..config import Settings
 from ..observability import audit
 from ..storage.database import session_scope
-from .api import MAX_FIELD_CHARS, URL_FIELD, Connector, ConnectorField
+from .api import MAX_FIELD_CHARS, URL_FIELD, Connector, ConnectorField, Notifier
 
 MAX_URL_CHARS = 500
+SMTP_SCHEMES = frozenset({"smtp", "smtps"})
+# Name of the field every notifier gets from the controller
+LEVEL_FIELD = "min_level"
+# Name of the field of the connectors able to read their records, and its value that asks for it
+CLOSED_FIELD = "closed_records"
+CLOSED_PROPOSE = "propose"
 
 
-def check_base_url(value: str, name: str) -> str:
+def check_base_url(value: str, name: str, secret: bool = False) -> str:
     """Return the base URL of a system without its final slash, or raise ValueError unless it is
-    an https://host[:port][/path] URL without credentials, query nor fragment."""
+    an https://host[:port][/path] URL without credentials, query nor fragment. A ``secret`` URL
+    (webhook) is kept as given and may have a query."""
     url = value.strip()
     if len(url) > MAX_URL_CHARS:
         raise ValueError(f"{name} too long (max {MAX_URL_CHARS} chars)")
@@ -50,9 +57,22 @@ def check_base_url(value: str, name: str) -> str:
         raise ValueError(f"{name} must be an https:// URL")
     if parts.username or parts.password or "@" in parts.netloc:
         raise ValueError(f"{name} must not contain credentials")
-    if parts.query or parts.fragment:
+    if (parts.query and not secret) or parts.fragment:
         raise ValueError(f"{name} must not have a query or a fragment")
-    return url.rstrip("/")
+    return url if secret else url.rstrip("/")
+
+
+def check_smtp_url(value: str, name: str) -> str:
+    """Return the URL of an SMTP server, or raise ValueError unless it is smtp://host[:port] or
+    smtps://host[:port]."""
+    scheme, separator, rest = value.strip().partition("://")
+    if scheme.lower() not in SMTP_SCHEMES or not separator:
+        raise ValueError(f"{name} must be an smtp:// or smtps:// URL")
+    # Same checks as any other URL, then no path
+    host = check_base_url(f"https://{rest}", name).removeprefix("https://")
+    if "/" in host:
+        raise ValueError(f"{name} must not have a path")
+    return f"{scheme.lower()}://{host}"
 
 
 def _origin(url: str) -> tuple[str, str]:
@@ -66,6 +86,7 @@ def url_field(connector: Connector) -> ConnectorField:
     return ConnectorField(
         name=URL_FIELD,
         label="URL",
+        secret=connector.url_secret,
         required=True,
         help=connector.url_help,
         placeholder=connector.url_placeholder,
@@ -74,9 +95,55 @@ def url_field(connector: Connector) -> ConnectorField:
     )
 
 
+_LEVEL = ConnectorField(
+    name=LEVEL_FIELD,
+    label="Lowest level sent",
+    default="danger",
+    choices=("danger", "warning", "info"),
+    help="Urgent notifications only by default.",
+    translations={
+        "fr": {
+            "label": "Niveau minimal envoyé",
+            "help": "Par défaut, seulement les notifications urgentes.",
+        },
+        "es": {
+            "label": "Nivel mínimo enviado",
+            "help": "Por defecto, solo las notificaciones urgentes.",
+        },
+    },
+)
+
+
+_CLOSED = ConnectorField(
+    name=CLOSED_FIELD,
+    label="When a ticket is closed",
+    default="ignore",
+    choices=("ignore", CLOSED_PROPOSE),
+    help="The status of a finding never changes without a person.",
+    translations={
+        "fr": {
+            "label": "Quand un ticket est fermé",
+            "help": "Le statut d'un finding ne change jamais sans une personne.",
+        },
+        "es": {
+            "label": "Cuando se cierra un ticket",
+            "help": "El estado de un finding nunca cambia sin una persona.",
+        },
+    },
+)
+
+
+def reads_records(connector: Connector) -> bool:
+    """True when ``connector`` is able to read the records it created."""
+    return type(connector).record_state is not Connector.record_state
+
+
 def all_fields(connector: Connector) -> tuple[ConnectorField, ...]:
-    """The fields of a connection: the URL, then those of the connector."""
-    return (url_field(connector), *connector.fields)
+    """The fields of a connection: the URL, those of the connector, for a notifier the lowest
+    level it sends, and what to do of a closed record for a connector able to read it."""
+    level = (_LEVEL,) if isinstance(connector, Notifier) else ()
+    closed = (_CLOSED,) if reads_records(connector) else ()
+    return (url_field(connector), *connector.fields, *level, *closed)
 
 
 def variable(connector: Connector, name: str) -> str:
@@ -127,8 +194,10 @@ def set_enabled(connector: Connector, on: bool, actor: str, settings: Settings) 
 
 def check_value(connector: Connector, spec: ConnectorField, value: str) -> str:
     """Return the value to store for a field, or raise ValueError."""
+    if spec.name == URL_FIELD and connector.smtp:
+        return check_smtp_url(value, f"{connector.name} URL")
     if spec.name == URL_FIELD:
-        return check_base_url(value, f"{connector.name} URL")
+        return check_base_url(value, f"{connector.name} URL", spec.secret)
     return spec.check(value)
 
 
@@ -164,7 +233,8 @@ class ConnectionState:
     @property
     def base_url(self) -> str:
         """URL of the system, without final slash ("" when not set)."""
-        return self.values.get(URL_FIELD, "").rstrip("/")
+        url = self.values.get(URL_FIELD, "")
+        return url if self.connector.url_secret else url.rstrip("/")
 
     @property
     def configured(self) -> bool:
@@ -177,7 +247,7 @@ class ConnectionState:
         """Values of the secret fields."""
         return [
             self.values[spec.name]
-            for spec in self.connector.fields
+            for spec in all_fields(self.connector)
             if spec.secret and self.values.get(spec.name)
         ]
 
@@ -205,6 +275,11 @@ def _stored_values(connector: Connector, rows: Mapping[str, str]) -> dict[str, s
 def resolve(connector: Connector) -> ConnectionState:
     """Current values of the connection of ``connector``."""
     return _state(connector, _stored_values(connector, _stored()), _environment(connector))
+
+
+def follows_records(state: ConnectionState) -> bool:
+    """True when the connection asks to read its records again."""
+    return state.values.get(CLOSED_FIELD) == CLOSED_PROPOSE
 
 
 def _changes(
@@ -274,7 +349,7 @@ def set_connection(connector: Connector, values: Mapping[str, str | None], actor
     changes = _changes(connector, values, resolve(connector))
     if not changes:
         return
-    secret = {spec.name for spec in connector.fields if spec.secret}
+    secret = {spec.name for spec in all_fields(connector) if spec.secret}
     shown = {
         name: (PASSWORD_MASK if value and name in secret else value)
         for name, value in changes.items()
@@ -325,6 +400,7 @@ def _describe_field(spec: ConnectorField) -> dict[str, Any]:
         "placeholder": spec.placeholder,
         "secret": spec.secret,
         "required": spec.required,
+        "choices": list(spec.choices),
         "translations": {lang: dict(texts) for lang, texts in spec.translations.items()},
     }
 

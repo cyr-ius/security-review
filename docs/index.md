@@ -41,7 +41,7 @@ In shared mode, 297 [static analysis](review/analysis/opengrep.md) rules can be 
   [dependencies](review/analysis/dependencies.md) are checked against OSV, even without Internet.
 - **Company tools.** [Single sign-on (OIDC)](usage/sso.md),
   [roles and projects](usage/access-control.md), findings sent to
-  [Jira, ServiceNow, GitHub or GitLab](usage/connectors/index.md),
+  [Jira, ServiceNow, GitHub, GitLab or Azure DevOps](usage/connectors/index.md),
   [syslog and Prometheus](usage/audit-metrics.md).
 
 ### Keep control

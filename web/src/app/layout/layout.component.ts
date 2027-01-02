@@ -15,8 +15,10 @@ import { ThemeService } from '../core/services/theme.service';
 import { BrandMarkComponent } from '../shared/components/brand-mark/brand-mark.component';
 import { hasDraft, isPageKey } from '../shared/utils/page-keys';
 import { describeGrants } from '../shared/utils/permission-utils';
+import { reloadOnReturn } from '../shared/utils/reload-on-return';
 import { scanEngineOutage } from '../shared/utils/scan-engine-outage';
 import { GlobalSearchComponent } from './global-search/global-search.component';
+import { NotificationBellComponent } from './notification-bell/notification-bell.component';
 import { SessionExpiredComponent } from './session-expired/session-expired.component';
 import { UserAvatarComponent } from '../shared/components/user-avatar/user-avatar.component';
 
@@ -50,6 +52,7 @@ interface NavItem {
   selector: 'app-layout',
   imports: [
     GlobalSearchComponent,
+    NotificationBellComponent,
     RouterOutlet,
     RouterLink,
     RouterLinkActive,
@@ -191,8 +194,8 @@ export class LayoutComponent {
   /** Entries of the Revue section the current user may open. */
   readonly reviewNav = computed(() => this.allowed(this.reviewItems));
 
-  /** Counts the navigations, so that the badges follow the triage done on the pages. */
-  private readonly navigations = toSignal(
+  /** Counts the navigations, so that the badges and the bell follow the triage done on the pages. */
+  readonly navigations = toSignal(
     this.router.events.pipe(
       filter((event) => event instanceof NavigationEnd),
       map((_, index) => index),
@@ -228,7 +231,7 @@ export class LayoutComponent {
     stream: () => this.api.pendingProjects(),
   });
 
-  /** Applications of Artifactory requested by the members (only settings.manage decides). */
+  /** Delivered applications requested by the members (only settings.manage decides). */
   private readonly pendingArtifacts = rxResource({
     params: () =>
       this.auth.can('settings.manage')
@@ -320,6 +323,8 @@ export class LayoutComponent {
   constructor() {
     // The theme kept in the account of the user replaces the one of this browser
     void this.theme.load();
+    // Agents add findings, proposals and requests while the browser tab is hidden
+    reloadOnReturn(() => this.pendingCounts.changed());
     try {
       const query = window.matchMedia(NARROW_QUERY);
       this.narrow.set(query.matches);

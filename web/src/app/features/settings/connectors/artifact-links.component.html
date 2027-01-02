@@ -141,7 +141,11 @@
           >
             <option value="">{{ 'artifacts.choose' | t }}</option>
             @for (item of applications; track item.application) {
-              <option [value]="item.application">{{ item.application }} ({{ item.latest }})</option>
+              <option [value]="item.application">
+                {{ item.application }} ({{
+                  item.latest || (item.delivered_at | date: 'dd/MM/yyyy')
+                }})
+              </option>
             }
           </select>
         </div>
@@ -195,5 +199,9 @@
     }
   }
   <hr />
-  <app-artifact-bulk [projectNames]="projects()" (changed)="changed.emit()" />
+  <app-artifact-bulk
+    [source]="source().kind"
+    [projectNames]="projects()"
+    (changed)="changed.emit()"
+  />
 }

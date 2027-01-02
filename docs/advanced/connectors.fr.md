@@ -59,6 +59,28 @@ Chaque connecteur reçoit le même contenu :
 Les textes du rapport sont de nouveau masqués (secrets) avant de partir. La page de chaque connecteur
 décrit où arrive chaque champ.
 
+### Enregistrements fermés
+
+Avec `SECREVIEW_<CONNECTEUR>_CLOSED_RECORDS=propose` (`SECREVIEW_JIRA_CLOSED_RECORDS`..., ou **Quand un
+ticket est fermé** dans la page ; `ignore` par défaut), le serveur Controller relit chaque enregistrement
+dont le finding est encore ouvert, au plus une fois par heure et 50 enregistrements par connecteur et par
+passage. Un enregistrement terminé laisse une proposition `fixed` sur la dernière occurrence du finding,
+signée du nom du connecteur :
+
+| Connecteur | Terminé quand |
+|---|---|
+| Jira | Le statut est dans la catégorie *Done* ; le motif de la proposition cite la résolution (*Won't do* est aussi terminé) |
+| ServiceNow | L'enregistrement n'est plus actif, ou l'incident est *Resolved* ; un incident *Canceled* n'est pas terminé |
+| GitHub | Le ticket est fermé comme terminé, pas comme *not planned* ni comme doublon |
+| GitLab | Le ticket est fermé |
+| Azure DevOps | L'état est dans la catégorie *Completed*, pas *Removed* ; le motif de la proposition cite celui de l'état |
+
+- Le statut, la gate et la posture ne changent pas : une personne décide.
+- Une proposition par fermeture ; une proposition en attente n'est jamais remplacée.
+- Le compte doit aussi pouvoir **lire** les enregistrements.
+- Un enregistrement qui n'est plus sur le système configuré n'est pas lu : changer l'URL ne fait jamais
+  correspondre le ticket de même numéro ailleurs.
+
 ## Sécurité
 
 - Connexions sortantes du **serveur Controller** uniquement, chaque connecteur désactivé par défaut
@@ -90,9 +112,9 @@ décrit où arrive chaque champ.
 | `GET /api/v1/connectors` | toutes | Connecteurs disponibles (`kind`, `name`) |
 | `PUT /api/v1/settings/connectors/{kind}` | `settings.manage` | Modifie des champs d'une connexion (`{"url": ..., "api_token": ...}`) ; `null` ou `""` supprime la valeur enregistrée ; `404` pour un connecteur inconnu |
 | `PUT /api/v1/settings/connectors/{kind}/enabled` | `settings.manage` | Active ou désactive un connecteur (`{"enabled": true}`) ; `422` tant que sa connexion n'est pas configurée ou si `SECREVIEW_CONNECTORS_ENABLED=false` |
-| `POST /api/v1/settings/connectors/{kind}/test` | `settings.manage` | Teste les valeurs enregistrées et celles du corps, non enregistrées, que le connecteur soit activé ou non |
+| `POST /api/v1/settings/connectors/{kind}/test` | `settings.manage` | Teste les valeurs enregistrées et celles du corps, non enregistrées, que le connecteur soit activé ou non ; envoie un message de test par un connecteur de notification |
 | `GET /api/v1/connectors/targets` | `settings.manage` | Destinations des projets |
-| `PUT /api/v1/projects/{project}/connector-targets/{kind}` | `settings.manage` | `{"destination": "SEC", "auto_min_severity": "high"}` (`null` : à la main uniquement) |
+| `PUT /api/v1/projects/{project}/connector-targets/{kind}` | `settings.manage` | `{"destination": "SEC", "auto_min_severity": "high"}` (`null` : à la main uniquement, toujours le cas d'un connecteur de notification, dont la destination est un webhook) |
 | `DELETE /api/v1/projects/{project}/connector-targets/{kind}` | `settings.manage` | Supprime une destination (les enregistrements sont conservés) |
 | `GET /api/v1/connectors/destinations` | toutes | Projets et connecteurs par lesquels l'appelant peut envoyer des findings |
 | `POST /api/v1/findings/{id}/exports/{kind}` | `findings.triage` | Envoie un finding : `201` avec son export ; `409` si le connecteur est désactivé, ou si la connexion ou la destination manque ; `502` si le système le refuse |
@@ -106,7 +128,7 @@ curl -X POST -H "Authorization: Bearer $TOKEN" \
 Les exports d'un finding figurent aussi dans sa liste `exports`, dans les rapports et les listes
 de findings (API REST et outils MCP).
 
-Import depuis [Artifactory](../usage/connectors/artifactory.md) :
+Import depuis [Artifactory](../usage/connectors/artifactory.md) et [Harbor](../usage/connectors/harbor.md) :
 
 | Route | Permission | Rôle |
 |---|---|---|
@@ -132,7 +154,7 @@ L'import attend `{"versions": ["docker-prod-local/acme/orders/1.4.2/manifest.jso
 | `201` | Importé : `report_id`, `components` et `vulnerabilities` |
 | `409` | Le connecteur est désactivé, ou un autre import est en cours |
 | `422` | Une version n'a aucune dépendance à importer |
-| `502` | Artifactory ou Xray échoue |
+| `502` | Artifactory, Xray ou Harbor échoue |
 
 ## Jira
 
@@ -192,6 +214,83 @@ dont le délimiteur est plus long que tout délimiteur du texte : écrits par un
 mentionnent jamais personne, ne chargent aucune image, n'ajoutent aucun lien et, dans GitLab,
 n'exécutent aucune commande rapide. Le lien vers le rapport est le seul lien actif.
 
+## Azure DevOps
+
+| Variable | Défaut | Rôle |
+|---|---|---|
+| `SECREVIEW_AZURE_DEVOPS_URL` | — | Adresse de l'organisation (`https://dev.azure.com/acme`) ou de la collection d'un serveur, `https://` uniquement |
+| `SECREVIEW_AZURE_DEVOPS_TOKEN` | — | Jeton d'accès personnel avec le scope *Work Items (read and write)*, envoyé en authentification Basic |
+| `SECREVIEW_AZURE_DEVOPS_WORK_ITEM_TYPE` | `Bug` | Type des éléments de travail créés |
+
+API REST 7.1 : un serveur doit être Azure DevOps Server 2022.1 ou plus récent. **Tester** lit les types de liens entre éléments de travail
+(`GET /_apis/wit/workitemrelationtypes`). À un jeton invalide ou expiré, Azure DevOps répond par une
+redirection vers la page de connexion, qui est refusée : l'erreur affiche `HTTP 302`. Chaque texte du
+rapport est échappé dans la description HTML.
+
+## Notifications
+
+Les connecteurs **Slack / Mattermost**, **Microsoft Teams**, **E-mail** et **Webhook** envoient les
+[notifications](../usage/connectors/notifications.md) de la cloche, jamais un finding.
+
+| Variable | Défaut | Rôle |
+|---|---|---|
+| `SECREVIEW_SLACK_URL` | — | Webhook entrant de Slack ou Mattermost, `https://` uniquement, secret |
+| `SECREVIEW_SLACK_MIN_LEVEL` | `danger` | Niveau minimal envoyé : `danger`, `warning` ou `info` |
+| `SECREVIEW_TEAMS_URL` | — | Webhook d'un workflow Teams, `https://` uniquement, secret |
+| `SECREVIEW_TEAMS_MIN_LEVEL` | `danger` | Niveau minimal envoyé : `danger`, `warning` ou `info` |
+| `SECREVIEW_EMAIL_URL` | — | Serveur SMTP : `smtp://hôte[:587]` (STARTTLS) ou `smtps://hôte[:465]` (TLS) |
+| `SECREVIEW_EMAIL_USERNAME` | — | Compte ; vide, avec le mot de passe, pour un serveur sans authentification |
+| `SECREVIEW_EMAIL_PASSWORD` | — | Son mot de passe, secret |
+| `SECREVIEW_EMAIL_SENDER` | — | Adresse de l'expéditeur |
+| `SECREVIEW_EMAIL_RECIPIENTS` | — | Adresses séparées par des virgules (500 caractères au plus) |
+| `SECREVIEW_EMAIL_MIN_LEVEL` | `danger` | Niveau minimal envoyé : `danger`, `warning` ou `info` |
+| `SECREVIEW_WEBHOOK_URL` | — | Adresse qui reçoit le document JSON (`POST`), `https://` uniquement, secrète |
+| `SECREVIEW_WEBHOOK_SIGNING_SECRET` | — | Signe chaque document |
+| `SECREVIEW_WEBHOOK_MIN_LEVEL` | `danger` | Niveau minimal envoyé : `danger`, `warning` ou `info` |
+
+- **Rythme** : toutes les `SECREVIEW_CONNECTORS_INTERVAL_SECONDS`. Un échec est réessayé 5 fois au
+  plus, 15 minutes après le premier, puis avec un délai doublé.
+- **Une seule fois** : chaque envoi est une ligne en base, partagée par les réplicas du serveur
+  Controller, supprimée une fois le problème réglé.
+- **Nouvelles vulnérabilités critiques** : un message par mise à jour OSV et par webhook, avec 10 noms
+  de projet au plus. Celles révélées il y a plus de 24 heures ne sont plus envoyées.
+- **Webhook d'un projet** : toute adresse `https://`, définie par un administrateur. L'API et le
+  journal d'audit n'en montrent que l'hôte (`https://hooks.slack.com/***`), et la modification
+  suivante la redemande.
+- **E-mail** : TLS est obligatoire (un serveur sans STARTTLS est refusé) et son certificat vérifié
+  (`SECREVIEW_CONNECTORS_CAFILE`). La connexion est directe : le proxy HTTP sortant ne transporte pas
+  d'e-mail. Chaque destinataire voit les autres. Si le serveur n'en refuse que certains, le message
+  compte comme envoyé et le journal donne le nombre de refus ; le message de test les nomme.
+- **Réponse** d'un webhook : tout `2xx` est un succès, son contenu est ignoré.
+
+Le connecteur **Webhook** envoie :
+
+```json
+{
+  "id": "0f6c1f4f2c0b4c0e8a3f5d1b7e9a2c44",
+  "kind": "new_vulnerabilities",
+  "level": "danger",
+  "title": "New critical vulnerabilities in shop-api: 2",
+  "project": "shop-api",
+  "count": 2,
+  "url": "https://secreview.example.com/ui/vulnerabilities?severity=critical&project=shop-api"
+}
+```
+
+`id` est le même quand un document est renvoyé après un échec. `project` n'est rempli que pour le
+webhook d'un projet, et `url` exige l'adresse publique du serveur.
+
+Avec un secret de signature, deux en-têtes authentifient le document : `X-Secreview-Timestamp` (heure
+Unix) et `X-Secreview-Signature`, le HMAC-SHA256 de l'horodatage, d'un point et du corps brut.
+Refusez une signature fausse ou un horodatage ancien :
+
+```python
+expected = hmac.new(secret, timestamp.encode() + b"." + body, hashlib.sha256).hexdigest()
+valid = (
+    hmac.compare_digest(f"sha256={expected}", signature) and abs(time.time() - int(timestamp)) < 300
+)
+```
+
 ## Artifactory
 
 | Variable | Défaut | Rôle |
@@ -214,6 +313,25 @@ ses limites :
   sans dépendance applicative, le build-info d'Artifactory.
 - Les demandes, leurs décisions, le changement des associations et l'import sont enregistrés dans le journal d'audit
   (`project.artifacts_changed`).
+
+## Harbor
+
+| Variable | Défaut | Rôle |
+|---|---|---|
+| `SECREVIEW_HARBOR_URL` | — | Adresse de Harbor, `https://` uniquement |
+| `SECREVIEW_HARBOR_USERNAME` | — | Nom complet du compte robot (`robot$secreview`), envoyé avec son secret en authentification Basic |
+| `SECREVIEW_HARBOR_PASSWORD` | — | Secret du compte robot |
+| `SECREVIEW_HARBOR_PROJECTS` | — | Projets de Harbor qu'il peut lire, séparés par des virgules |
+
+Même rôle, mêmes garanties et mêmes bornes qu'[Artifactory](#artifactory), avec un SBOM de 50 Mio au plus. Il
+lit au plus 1 000 dépôts par projet et les 100 dernières images taguées d'une application.
+
+- **Tester** lit un dépôt de chaque projet.
+- Un import lit l'image, puis son SBOM SPDX (`additions/sbom`). Il ne demande jamais à Harbor d'en générer.
+- Le paramètre `source` (`artifactory` par défaut, ou `harbor`) indique le registre où cherchent les routes
+  (`/artifacts/applications`, `/artifacts/unlinked`), et le même champ du corps là où une application est
+  associée ou demandée. `/artifacts/repository-names` ne concerne qu'Artifactory.
+- La règle de la version en production est `latest` ou `label=<nom>`.
 
 ## Connecteurs tiers
 

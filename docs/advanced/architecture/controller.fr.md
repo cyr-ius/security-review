@@ -73,6 +73,8 @@ verrou entre réplicas et tâche de migration dédiée : voir
 | Purge des rapports sans finding et du journal d'audit | `SECREVIEW_EMPTY_REPORT_RETENTION_DAYS` (90), `SECREVIEW_AUDIT_RETENTION_DAYS` (365), `SECREVIEW_AUDIT_MAX_EVENTS` | [Conservation](../database.md#conservation-des-rapports-sans-findings), [conservation de l'audit](../audit-log.md#conservation) |
 | Envoi du journal d'audit vers syslog | un serveur syslog défini dans l'environnement ou dans l'interface | [Envoi vers syslog](../audit-log.md#envoi-vers-syslog) |
 | Envoi automatique des findings par les connecteurs | un connecteur activé, un seuil de sévérité sur le projet ; `SECREVIEW_CONNECTORS_ENABLED=false` verrouille tout | [Connecteurs](../../usage/connectors/index.md) |
+| Lecture des tickets, pour proposer comme corrigés les findings des tickets fermés | **Quand un ticket est fermé** dans la connexion d'un connecteur activé | [Connecteurs](../../usage/connectors/index.md#quand-un-ticket-est-ferme) |
+| Envoi des notifications vers Slack, Teams, un webhook ou par e-mail | un connecteur de notification activé ; `SECREVIEW_CONNECTORS_ENABLED=false` verrouille tout | [Notifications](../../usage/connectors/notifications.md) |
 
 Le serveur MCP n'en exécute aucune.
 
@@ -81,12 +83,12 @@ Le serveur MCP n'en exécute aucune.
 Le serveur Controller est le seul processus qui peut se connecter à l'extérieur, et chaque
 connexion est **désactivée par défaut** :
 
-- le téléchargement OSV ;
+- le téléchargement OSV, et les données d'exploitation (KEV, EPSS) téléchargées avec lui ;
 - le fournisseur [OIDC](../oidc.md) ;
 - la recherche d'une nouvelle version et de ses avis de sécurité
   (`SECREVIEW_UPDATE_CHECK_ENABLED`) ;
 - le serveur syslog ;
-- les connecteurs (import depuis Artifactory compris).
+- les connecteurs (imports depuis Artifactory et Harbor compris).
 
 Elles passent en HTTPS (syslog : UDP, TCP ou TLS), par le proxy sortant (`HTTPS_PROXY`,
 `NO_PROXY`, ou la page **Général**). Voir
@@ -407,7 +409,7 @@ Un changement s'applique sans redémarrage :
 
 | `PUT /api/v1/settings/proxy` | `url` et `no_proxy` du proxy sortant (détails ci-dessous) |
 
-| `PUT /api/v1/settings/osv-download` | `enabled` et `update_interval_hours` du téléchargement OSV (détails ci-dessous) |
+| `PUT /api/v1/settings/osv-download` | `enabled`, `update_interval_hours` et `exploit_data` du téléchargement OSV (détails ci-dessous) |
 
 | `PUT /api/v1/settings/osv-ecosystems` | `ecosystems` à télécharger, parmi `supported` de `GET /api/v1/settings` ; `null` supprime la liste enregistrée |
 
@@ -432,8 +434,10 @@ Un changement s'applique sans redémarrage :
 
 **`osv-download`**
 
-- `enabled` (booléen) et `update_interval_hours` (`1` à `8760`), chacun facultatif. La route
-  active ou désactive le téléchargement OSV et règle son intervalle, appliqués sous 15 minutes.
+- `enabled` (booléen), `update_interval_hours` (`1` à `8760`) et `exploit_data` (booléen), chacun
+  facultatif. La route active ou désactive le téléchargement OSV, règle son intervalle et y ajoute
+  les [données d'exploitation](../scans.md#donnees-dexploitation-kev-et-epss), appliqués sous
+  15 minutes.
 - `422` quand la variable d'un champ donné est définie ou que les paramètres du téléchargement
   sont invalides. Audité, `osv_download.changed`.
 

@@ -5,7 +5,12 @@ import { Message, msg } from '../../../core/i18n/i18n.service';
 import { MessageKey } from '../../../core/i18n/messages';
 import { TranslatePipe } from '../../../core/i18n/translate.pipe';
 import { HelpLinkComponent } from '../../../shared/components/help-link/help-link.component';
-import { ConnectorTarget, ConnectorInfo } from '../../../core/models/api.models';
+import {
+  ArtifactLink,
+  ArtifactRequest,
+  ConnectorInfo,
+  ConnectorTarget,
+} from '../../../core/models/api.models';
 import { ApiService } from '../../../core/services/api.service';
 import { PendingCountsService } from '../../../core/services/pending-counts.service';
 import { describeError } from '../settings-page';
@@ -36,7 +41,13 @@ const BUILTIN_LOOK: Record<string, { icon: string; about: MessageKey }> = {
   servicenow: { icon: 'bi-headset', about: 'connectors.about.servicenow' },
   github: { icon: 'bi-github', about: 'connectors.about.github' },
   gitlab: { icon: 'bi-gitlab', about: 'connectors.about.gitlab' },
+  azure_devops: { icon: 'bi-microsoft', about: 'connectors.about.azureDevops' },
+  slack: { icon: 'bi-slack', about: 'connectors.about.slack' },
+  teams: { icon: 'bi-microsoft-teams', about: 'connectors.about.teams' },
+  email: { icon: 'bi-envelope', about: 'connectors.about.email' },
+  webhook: { icon: 'bi-broadcast', about: 'connectors.about.webhook' },
   artifactory: { icon: 'bi-box-seam', about: 'connectors.about.artifactory' },
+  harbor: { icon: 'bi-box-seam', about: 'connectors.about.harbor' },
 };
 const PLUGIN_LOOK = { icon: 'bi-puzzle', about: 'connectors.about.plugin' as MessageKey };
 
@@ -62,7 +73,7 @@ export class ConnectorsComponent {
 
   readonly settings = rxResource({ stream: () => this.api.connectors() });
   readonly targets = rxResource({ stream: () => this.api.connectorTargets() });
-  /** Applications of Artifactory linked to the projects. */
+  /** Applications of the import sources linked to the projects. */
   readonly links = rxResource({ stream: () => this.api.artifactLinks() });
   /** Applications the members ask to link to their projects. */
   readonly requests = rxResource({ stream: () => this.api.artifactRequests() });
@@ -122,14 +133,22 @@ export class ConnectorsComponent {
   /** Projects that use a connector (applications linked, for an import). */
   projectCount(connector: ConnectorInfo): number {
     if (connector.purpose === 'import') {
-      return new Set((this.links.value() ?? []).map((link) => link.project)).size;
+      return new Set(this.linksOf(connector).map((link) => link.project)).size;
     }
     return this.targetsOf(connector).length;
   }
 
   /** Applications waiting for a decision (import source only). */
   pending(connector: ConnectorInfo): number {
-    return connector.purpose === 'import' ? (this.requests.value() ?? []).length : 0;
+    return this.requestsOf(connector).length;
+  }
+
+  linksOf(connector: ConnectorInfo): ArtifactLink[] {
+    return (this.links.value() ?? []).filter((link) => link.source === connector.kind);
+  }
+
+  requestsOf(connector: ConnectorInfo): ArtifactRequest[] {
+    return (this.requests.value() ?? []).filter((item) => item.source === connector.kind);
   }
 
   artifactsChanged(): void {

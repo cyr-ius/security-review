@@ -328,6 +328,9 @@ of the diff-aware gate, and [reports without findings](../advanced/database.md#r
 | `SECREVIEW_OSV_ECOSYSTEMS` | `PyPI,npm,Maven,Go,crates.io,NuGet` | Downloaded ecosystems, comma separated |
 | `SECREVIEW_OSV_CAFILE` | — | CA bundle used instead of the system one (internal mirror, proxy that inspects TLS) |
 | `SECREVIEW_OSV_MAX_DOWNLOAD_MB` | `1024` | Maximum size of a downloaded archive |
+| `SECREVIEW_EXPLOIT_DATA_ENABLED` | `false` | Downloads the [exploitation data](../advanced/scans.md#exploitation-data-kev-and-epss) (CISA KEV, EPSS) with each OSV update; unset, it can be turned on on the **OSV database** page |
+| `SECREVIEW_EXPLOIT_KEV_URL` | `https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json` | KEV catalog (HTTPS only, mirror possible) |
+| `SECREVIEW_EXPLOIT_EPSS_URL` | `https://epss.empiricalsecurity.com/epss_scores-current.csv.gz` | EPSS scores (HTTPS only, mirror possible) |
 
 - Auto update is [daily](../review/analysis/dependencies.md#automatic-update-by-the-controller-server),
   done by `serve`; the interval is at least `1` hour.
@@ -368,7 +371,11 @@ of the diff-aware gate, and [reports without findings](../advanced/database.md#r
 | `SECREVIEW_SERVICENOW_URL`, `SECREVIEW_SERVICENOW_USERNAME`, `SECREVIEW_SERVICENOW_PASSWORD`, `SECREVIEW_SERVICENOW_TABLE` (`incident`) | — | [ServiceNow connection](../advanced/connectors.md#servicenow); when set, takes precedence over the **Connectors** page |
 | `SECREVIEW_GITHUB_URL`, `SECREVIEW_GITHUB_TOKEN` | — | [GitHub connection](../advanced/connectors.md#github); when set, takes precedence over the **Connectors** page |
 | `SECREVIEW_GITLAB_URL`, `SECREVIEW_GITLAB_TOKEN`, `SECREVIEW_GITLAB_CONFIDENTIAL` (`true`) | — | [GitLab connection](../advanced/connectors.md#gitlab); when set, takes precedence over the **Connectors** page |
+| `SECREVIEW_AZURE_DEVOPS_URL`, `SECREVIEW_AZURE_DEVOPS_TOKEN`, `SECREVIEW_AZURE_DEVOPS_WORK_ITEM_TYPE` (`Bug`) | — | [Azure DevOps connection](../advanced/connectors.md#azure-devops); when set, takes precedence over the **Connectors** page |
+| `SECREVIEW_JIRA_CLOSED_RECORDS`, `SECREVIEW_SERVICENOW_CLOSED_RECORDS`, `SECREVIEW_GITHUB_CLOSED_RECORDS`, `SECREVIEW_GITLAB_CLOSED_RECORDS`, `SECREVIEW_AZURE_DEVOPS_CLOSED_RECORDS` | `ignore` | `propose`: a [closed ticket](../advanced/connectors.md#closed-records) proposes its finding as fixed |
+| `SECREVIEW_SLACK_URL`, `SECREVIEW_SLACK_MIN_LEVEL` (`danger`), `SECREVIEW_TEAMS_URL`, `SECREVIEW_TEAMS_MIN_LEVEL` (`danger`), `SECREVIEW_EMAIL_URL`, `SECREVIEW_EMAIL_USERNAME`, `SECREVIEW_EMAIL_PASSWORD`, `SECREVIEW_EMAIL_SENDER`, `SECREVIEW_EMAIL_RECIPIENTS`, `SECREVIEW_EMAIL_MIN_LEVEL` (`danger`), `SECREVIEW_WEBHOOK_URL`, `SECREVIEW_WEBHOOK_SIGNING_SECRET`, `SECREVIEW_WEBHOOK_MIN_LEVEL` (`danger`) | — | [Notification webhooks](../advanced/connectors.md#notifications); when set, takes precedence over the **Connectors** page |
 | `SECREVIEW_ARTIFACTORY_URL`, `SECREVIEW_ARTIFACTORY_TOKEN`, `SECREVIEW_ARTIFACTORY_REPOSITORIES` | — | [Artifactory connection](../advanced/connectors.md#artifactory) (import); when set, takes precedence over the **Connectors** page |
+| `SECREVIEW_HARBOR_URL`, `SECREVIEW_HARBOR_USERNAME`, `SECREVIEW_HARBOR_PASSWORD`, `SECREVIEW_HARBOR_PROJECTS` | — | [Harbor connection](../advanced/connectors.md#harbor) (import); when set, takes precedence over the **Connectors** page |
 | `SECREVIEW_<KIND>_<FIELD>` | — | Field of the connection of a [third-party connector](../usage/connectors/third-party.md) (`SECREVIEW_ACME_API_KEY`) |
 
 - With `true`, each connector is switched on on the **Connectors** page (all off by default).
@@ -385,7 +392,13 @@ of the diff-aware gate, and [reports without findings](../advanced/database.md#r
 | [ServiceNow](../advanced/connectors.md#servicenow) | `SECREVIEW_SERVICENOW_URL`, `SECREVIEW_SERVICENOW_USERNAME`, `SECREVIEW_SERVICENOW_PASSWORD`, `SECREVIEW_SERVICENOW_TABLE` (`incident`) |
 | [GitHub](../advanced/connectors.md#github) | `SECREVIEW_GITHUB_URL`, `SECREVIEW_GITHUB_TOKEN` |
 | [GitLab](../advanced/connectors.md#gitlab) | `SECREVIEW_GITLAB_URL`, `SECREVIEW_GITLAB_TOKEN`, `SECREVIEW_GITLAB_CONFIDENTIAL` (`true`) |
+| [Azure DevOps](../advanced/connectors.md#azure-devops) | `SECREVIEW_AZURE_DEVOPS_URL`, `SECREVIEW_AZURE_DEVOPS_TOKEN`, `SECREVIEW_AZURE_DEVOPS_WORK_ITEM_TYPE` (`Bug`) |
+| [Slack / Mattermost](../advanced/connectors.md#notifications) | `SECREVIEW_SLACK_URL`, `SECREVIEW_SLACK_MIN_LEVEL` (`danger`) |
+| [Microsoft Teams](../advanced/connectors.md#notifications) | `SECREVIEW_TEAMS_URL`, `SECREVIEW_TEAMS_MIN_LEVEL` (`danger`) |
+| [E-mail](../advanced/connectors.md#notifications) | `SECREVIEW_EMAIL_URL`, `SECREVIEW_EMAIL_USERNAME`, `SECREVIEW_EMAIL_PASSWORD`, `SECREVIEW_EMAIL_SENDER`, `SECREVIEW_EMAIL_RECIPIENTS`, `SECREVIEW_EMAIL_MIN_LEVEL` (`danger`) |
+| [Webhook](../advanced/connectors.md#notifications) | `SECREVIEW_WEBHOOK_URL`, `SECREVIEW_WEBHOOK_SIGNING_SECRET`, `SECREVIEW_WEBHOOK_MIN_LEVEL` (`danger`) |
 | [Artifactory](../advanced/connectors.md#artifactory) (import) | `SECREVIEW_ARTIFACTORY_URL`, `SECREVIEW_ARTIFACTORY_TOKEN`, `SECREVIEW_ARTIFACTORY_REPOSITORIES` |
+| [Harbor](../advanced/connectors.md#harbor) (import) | `SECREVIEW_HARBOR_URL`, `SECREVIEW_HARBOR_USERNAME`, `SECREVIEW_HARBOR_PASSWORD`, `SECREVIEW_HARBOR_PROJECTS` |
 
 ### Rate limiting
 

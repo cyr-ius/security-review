@@ -150,7 +150,7 @@ export function foundReport(report: ReportSummary): Suggestion {
     target: { kind: 'report', id: report.report_id, text: '' },
     icon: 'bi-file-earmark-text',
     text: report.summary.split('\n', 1)[0],
-    detail: [`#${report.report_id}`, report.project, report.branch].filter(Boolean).join(' · '),
+    detail: [`R${report.report_id}`, report.project, report.branch].filter(Boolean).join(' · '),
     date: report.created_at,
     severity: report.risk_level,
   };
@@ -161,7 +161,7 @@ export function foundRule(rule: CustomRule): Suggestion {
   return {
     key: `found-rule-${rule.id}`,
     section: 'rules',
-    target: { kind: 'rules', search: `#${rule.id}` },
+    target: { kind: 'rules', search: `rule:${rule.id}` },
     icon: 'bi-sliders',
     text: rule.title,
     detail: [rule.id, rule.languages.join(', ')].filter(Boolean).join(' · '),
@@ -174,7 +174,7 @@ export function foundChecklistItem(item: ChecklistItem): Suggestion {
   return {
     key: `found-checklist-${item.domain}-${item.id}`,
     section: 'checklists',
-    target: { kind: 'checklists', search: `#${item.id}` },
+    target: { kind: 'checklists', search: `rule:${item.id}` },
     icon: 'bi-list-check',
     text: item.title,
     detail: [item.id, item.domain].join(' · '),

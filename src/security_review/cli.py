@@ -20,7 +20,7 @@ from . import http_server
 from .auth import access_control, token_store, web_users
 from .clients import skill_bundle
 from .config import get_settings
-from .deps import advisories, advisory_sync
+from .deps import advisories, advisory_sync, exploits, exposure_alerts
 from .observability import audit
 from .reports import services
 from .reports.services import NotFoundError
@@ -68,6 +68,11 @@ def advisories_command(argv: list[str]) -> int:
         "Pub, Hex); repeat the option; "
         "default: all of them",
     )
+    exploited = actions.add_parser(
+        "import-exploits", help="import the exploitation data, downloaded elsewhere"
+    )
+    exploited.add_argument("--kev", help="CISA KEV catalog (JSON)")
+    exploited.add_argument("--epss", help="EPSS scores (CSV, may be compressed with gzip)")
     actions.add_parser("status", help="show the size and age of the database")
     updater = actions.add_parser(
         "update", help="download the OSV exports (SECREVIEW_OSV_URL) and import them"
@@ -82,8 +87,16 @@ def advisories_command(argv: list[str]) -> int:
     try:
         init_db()
         if args.action == "import":
-            stats = advisories.import_advisories(args.path, set(args.ecosystem or []) or None)
+            with exposure_alerts.watch_new_exposures():
+                stats = advisories.import_advisories(args.path, set(args.ecosystem or []) or None)
             print(json.dumps(stats, indent=2))
+        elif args.action == "import-exploits":
+            files = {exploits.KEV: args.kev, exploits.EPSS: args.epss}
+            if not any(files.values()):
+                return _fail("give --kev, --epss or both")
+            with exposure_alerts.watch_new_exposures():
+                result = {s: exploits.import_file(s, path) for s, path in files.items() if path}
+            print(json.dumps(result, indent=2))
         elif args.action == "update":
             return _advisories_update(args.ecosystem)
         else:

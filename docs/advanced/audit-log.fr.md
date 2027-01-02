@@ -51,7 +51,7 @@ lui-même : un événement existe exactement quand le changement a été validé
 | `scan_engine_fallback.changed` | Le repli des [moteurs de scan](architecture/scan-engine.md) (`refuse` ou `local`) est modifié dans la page **Activité** (`fallback`) |
 | `agent_scans.changed` | Les [scans lancés par les agents](../usage/activity.md#reglages-des-agents) sont modifiés dans la page **Activité** (`ci_client_enabled`, `scan_code_max_lines` ; `null` : valeur enregistrée supprimée) |
 | `mcp_scan_delegation.changed` | La [délégation de `scan_code`](../review/analysis/opengrep.md#scans-de-fragments-scan_code) est activée ou désactivée (`enabled`) ([détails](#details-de-certains-evenements)) |
-| `osv_download.changed` | Le [téléchargement OSV](../review/analysis/dependencies.md#mise-a-jour-automatique-par-le-serveur-controller) est activé ou désactivé, ou son intervalle modifié, sur la page **Base OSV** (`enabled`, `interval_hours`) |
+| `osv_download.changed` | Le [téléchargement OSV](../review/analysis/dependencies.md#mise-a-jour-automatique-par-le-serveur-controller) ou ses données d'exploitation sont activés ou désactivés, ou son intervalle modifié, sur la page **Base OSV** (`enabled`, `interval_hours`, `exploit_data`) |
 | `osv_ecosystems.changed` | Les écosystèmes du [téléchargement OSV](../review/analysis/dependencies.md#mise-a-jour-automatique-par-le-serveur-controller) sont modifiés sur la page **Base OSV**, ou leur choix enregistré est retiré (`before`, `after`) |
 | `oauth.client_registered` | Un client MCP s'enregistre pour la [connexion OAuth](mcp-oauth.md) (acteur `anonymous`, nom du client) |
 | `oauth.grant_approved` / `oauth.grant_denied` | Un utilisateur web autorise ou refuse un client MCP sur la page **Connecter un client MCP** |

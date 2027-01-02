@@ -45,6 +45,7 @@ from ...storage.models import (
 )
 from ...storage.project_names import normalize_project
 from ...storage.projects import ensure_project
+from ...storage.text_search import contains, search_filters, search_words
 from .. import coverage, policies
 from ..sarif import issue_fingerprint
 from .core import (
@@ -595,42 +596,68 @@ def get_report(report_id: int) -> SecurityReportPublic:
         return public
 
 
-# "#F12" / "#R7": a finding or a report by its number, as the web interface shows it (F12, R7);
-# "#F1*": the numbers starting with 1. The "#" tells them from words such as "F5" (at most 18
-# digits: within a 64-bit integer).
-_NUMBER_SEARCH = re.compile(r"#([FR])(\d{0,18})(\*?)", re.IGNORECASE)
+# "finding:12" / "report:7" and "F12" / "R7", as the web interface numbers them; "F1*" the numbers
+# starting with 1, "F*" every one (at most 18 digits: within a 64-bit integer).
+_NUMBER_SEARCH = re.compile(r"(?:([FR])|(finding|report)s?:)(\d{0,18})(\*?)", re.IGNORECASE)
+# "F5", "R2": a number, but maybe a word of the text too (both are searched)
+_BARE_NUMBER = re.compile(r"[FR]\d{1,18}", re.IGNORECASE)
 
 
 def _number_filter(word: str, letter: str, column: Any) -> ColumnElement[bool] | None:
-    """Filter of the word ``#<letter><n>`` (that number) or ``#<letter><n>*`` (numbers starting
-    with n); None for another word (searched as text)."""
+    """Filter of the word ``<letter><n>`` or ``finding:<n>`` / ``report:<n>`` (that number), or
+    of the numbers starting with n (``<letter><n>*``); None for another word (searched as
+    text)."""
     found = _NUMBER_SEARCH.fullmatch(word)
-    if found is None or found.group(1).upper() != letter:
+    if found is None or (found.group(1) or found.group(2)[0]).upper() != letter:
         return None
-    digits, wildcard = found.group(2), found.group(3)
+    digits, wildcard = found.group(3), found.group(4)
     if wildcard:
         # Digits only: nothing to escape in the LIKE pattern
         return cast(col(column), String).like(f"{digits}%")
     return col(column) == int(digits) if digits else None
 
 
-# "#PY-004", "#AI*": a rule (or checklist item) id, or the ids starting with the text before "*"
-# (letters first, then letters, digits and the separators of the rule ids; at most 60
-# characters). A digit or the "*" is required: "#include" or "#todo" stay text.
-_ID_SEARCH = re.compile(r"#([A-Za-z][A-Za-z0-9_.:-]{0,59})(\*?)")
+# "rule:PY-004", "rule:AI*": a rule id, or the ids starting with the text before "*" (a letter
+# first, then letters, digits and the separators of the rule ids; at most 60 characters)
+_RULE_SEARCH = re.compile(r"rule:([A-Za-z][A-Za-z0-9_.:-]{0,59})(\*?)", re.IGNORECASE)
 
 
-def _id_filter(word: str, column: Any) -> ColumnElement[bool] | None:
-    """Filter of the word ``#<id>`` (that id) or ``#<prefix>*`` (the ids starting with it),
-    case-insensitive; None for another word (searched as text)."""
-    found = _ID_SEARCH.fullmatch(word)
-    if found is None or not (found.group(2) or any(c.isdigit() for c in found.group(1))):
+def _rule_filter(word: str, column: Any) -> ColumnElement[bool] | None:
+    """Filter of the word ``rule:<id>`` (that id), ``rule:<prefix>*`` (the ids starting with it)
+    or ``rule:<text>`` without digit (the ids containing it), case-insensitive; None for another
+    word (searched as text)."""
+    found = _RULE_SEARCH.fullmatch(word)
+    if found is None:
         return None
     name, wildcard = found.group(1).upper(), found.group(2)
-    if wildcard:
-        escaped = name.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
-        return func.upper(col(column)).like(f"{escaped}%", escape="\\")
-    return func.upper(col(column)) == name
+    if not wildcard and any(c.isdigit() for c in name):
+        return func.upper(col(column)) == name
+    escaped = name.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+    pattern = f"{escaped}%" if wildcard else f"%{escaped}%"
+    return func.upper(col(column)).like(pattern, escape="\\")
+
+
+# DEPRECATED(remove-in=16.0.0): the "#" syntax of the search, kept for the links already saved
+# ("?search=#F12"): remove _without_hash and its call in _search_words
+_HASH_NUMBER = re.compile(r"#([FR])(\d{1,18})", re.IGNORECASE)
+_HASH_QUALIFIER = re.compile(r"#(?:[FR]\d{0,18}\*|(?:finding|report)s?:.*)", re.IGNORECASE)
+_HASH_RULE = re.compile(r"#(?=[^*]*[\d*])[A-Za-z][A-Za-z0-9_.:-]{0,59}\*?")
+
+
+def _without_hash(word: str) -> str:
+    """The word in the current syntax: ``#F12`` is ``finding:12``, ``#PY-004`` ``rule:PY-004``;
+    any other word as is ("#include" stays text)."""
+    if number := _HASH_NUMBER.fullmatch(word):
+        scope = "finding" if number.group(1).upper() == "F" else "report"
+        return f"{scope}:{number.group(2)}"
+    if _HASH_QUALIFIER.fullmatch(word):
+        return word[1:]
+    return f"rule:{word[1:]}" if _HASH_RULE.fullmatch(word) else word
+
+
+def _search_words(search: str | None) -> list[str]:
+    """The words of a search (a quoted text is one word, see text_search.search_words)."""
+    return [_without_hash(word) for word in search_words(search)]
 
 
 # "author:alice" / "author:ali*": the reports of that author, or of the authors starting so
@@ -675,7 +702,7 @@ def _known(values: list[str], known: type[StrEnum]) -> list[Any] | None:
 def _typed_statuses(search: str | None) -> list[FindingStatusFilter]:
     """The statuses typed in ``search`` (``status:accepted``), which replace the status filter."""
     typed: list[FindingStatusFilter] = []
-    for word in (search or "")[:200].split():
+    for word in _search_words(search):
         found = _filter_word(word)
         if found and found[0] == "status" and (statuses := _known(found[1], FindingStatusFilter)):
             typed.extend(statuses)
@@ -740,26 +767,24 @@ def _date_filter(word: str, column: Any) -> ColumnElement[bool] | None:
     return and_(col(column) >= start, col(column) < end)
 
 
-def _split_search(
-    search: str, to_filter: Callable[[str], ColumnElement[bool] | None]
-) -> tuple[list[ColumnElement[bool]], str]:
-    """The filters of the words of ``search`` that ``to_filter`` reads (``xss #F12``,
-    ``scan code #GEN-007``, ``author:alice``) and the rest of the words, searched as text."""
-    filters: list[ColumnElement[bool]] = []
-    words: list[str] = []
-    for word in search[:200].split():
+def _search_filters(
+    search: str | None,
+    to_filter: Callable[[str], ColumnElement[bool] | None],
+    columns: Collection[Any],
+) -> list[ColumnElement[bool]]:
+    """The filters of a search, which all apply: the words ``to_filter`` reads
+    (``rule:GEN-007``, ``author:alice``), and the others, each in one of ``columns`` (see
+    text_search). ``F5`` or ``R2`` keeps what has this number and what has this word in its
+    text."""
+
+    def word_filter(word: str) -> ColumnElement[bool] | None:
         found = to_filter(word)
-        if found is None:
-            words.append(word)
-        else:
-            filters.append(found)
-    return filters, " ".join(words)
+        text = contains(columns, word)
+        if found is None or text is None:
+            return text
+        return or_(found, text) if _BARE_NUMBER.fullmatch(word) else found
 
-
-def _contains_pattern(search: str) -> str:
-    """ILIKE pattern matching ``search`` anywhere (first 200 characters, wildcards escaped)."""
-    escaped = search[:200].replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
-    return f"%{escaped}%"
+    return search_filters(_search_words(search), word_filter)
 
 
 def list_reports(
@@ -824,24 +849,18 @@ def list_reports(
                 by_number = _date_filter(word, SecurityReport.created_at)
             return by_number
 
-        by_number, text = _split_search(search or "", report_word)
-        if by_number:
-            statement = statement.where(*by_number)
-        if text:
-            pattern = _contains_pattern(text)
-            searched = [
-                SecurityReport.project,
-                SecurityReport.branch,
-                SecurityReport.commit_sha,
-                SecurityReport.reviewer,
-                SecurityReport.submitted_by,
-                SecurityReport.summary,
-            ]
-            if with_author:
-                searched.append(SecurityReport.author)
-            statement = statement.where(
-                or_(*(col(column).ilike(pattern, escape="\\") for column in searched))
-            )
+        searched = [
+            SecurityReport.project,
+            SecurityReport.branch,
+            SecurityReport.commit_sha,
+            SecurityReport.reviewer,
+            SecurityReport.submitted_by,
+            SecurityReport.summary,
+        ]
+        if with_author:
+            searched.append(SecurityReport.author)
+        if by_search := _search_filters(search, report_word, searched):
+            statement = statement.where(*by_search)
         sort_columns = {
             "created_at": col(SecurityReport.created_at),
             "project": col(SecurityReport.project),

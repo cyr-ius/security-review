@@ -8,6 +8,7 @@ import { checklists } from './checklists';
 import { common } from './common';
 import { layout } from './layout';
 import { login } from './login';
+import { notifications } from './notifications';
 import { projectProfile } from './project-profile';
 import { projects } from './projects';
 import { reports } from './reports';
@@ -33,6 +34,7 @@ import { vulnerabilities } from './vulnerabilities';
 const CATALOGS = [
   common,
   layout,
+  notifications,
   login,
   account,
   about,

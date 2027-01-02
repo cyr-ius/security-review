@@ -74,6 +74,15 @@
                   </span>
                 }
               </div>
+              @if (connector.enabled && connector.last_failure; as failure) {
+                <p class="small text-danger text-break mt-2 mb-0">
+                  <i class="bi bi-exclamation-triangle" aria-hidden="true"></i>
+                  @if (failure.project) {
+                    {{ failure.project }} ·
+                  }
+                  {{ 'connectors.lastFailure' | t: { message: failure.error ?? '' } }}
+                </p>
+              }
             </div>
           </div>
           <div class="card-footer d-flex align-items-center gap-2">
@@ -244,10 +253,11 @@
           <div role="tabpanel" id="panel-projects" aria-labelledby="tab-projects">
             @if (connector.purpose === 'import') {
               <app-artifact-links
-                [links]="links.value() ?? []"
+                [source]="connector"
+                [links]="linksOf(connector)"
                 [projectNames]="projectNames()"
                 [enabled]="connector.enabled && !locked()"
-                [requests]="requests.value() ?? []"
+                [requests]="requestsOf(connector)"
                 (changed)="artifactsChanged()"
               />
             } @else {

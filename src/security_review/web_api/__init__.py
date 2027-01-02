@@ -61,6 +61,7 @@ from . import (
     connector_routes,
     engine_routes,
     ide_routes,
+    notification_routes,
     oauth_routes,
     opengrep_routes,
     policy_routes,
@@ -151,6 +152,7 @@ for _domain in (
     engine_routes,
     ide_routes,
     vulnerability_routes,
+    notification_routes,
 ):
     api_router.include_router(_domain.router)
 

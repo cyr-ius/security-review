@@ -297,7 +297,7 @@ Le serveur MCP ne se connecte jamais à l'extérieur : seul le serveur Controlle
 
 - Un changement fait sur la page **Base OSV** s'applique sous 15 minutes, sans redémarrage, et est
   enregistré dans le [journal d'audit](audit-log.md) (`osv_download.changed`).
-- L'interrupteur et l'intervalle sont verrouillés tant que `SECREVIEW_OSV_AUTO_UPDATE` ou
+- L'interrupteur du téléchargement et l'intervalle sont verrouillés tant que `SECREVIEW_OSV_AUTO_UPDATE` ou
   `SECREVIEW_OSV_UPDATE_INTERVAL_HOURS` est définie.
 - L'échéance dépend de l'âge de la base (dernier import, manuel ou automatique). Un redémarrage ou un
   second réplica ne retélécharge pas avant la fin de l'intervalle
@@ -320,6 +320,30 @@ autre chose que HTTPS sont refusés.
 **Disque.** Chaque archive est bornée par `SECREVIEW_OSV_MAX_DOWNLOAD_MB` (1024 Mio), écrite dans un
 dossier temporaire puis supprimée. Le serveur Controller télécharge au plus quelques centaines de Mio
 par jour (l'export npm est le plus gros) : prévoyez cet espace dans son dossier temporaire (`/tmp`).
+
+### Données d'exploitation (KEV et EPSS)
+
+Avec l'interrupteur de la page **Base OSV**, ou avec `SECREVIEW_EXPLOIT_DATA_ENABLED=true` (qui
+verrouille l'interrupteur), chaque mise à jour OSV (planifiée, CLI ou web) télécharge aussi :
+
+- le catalogue **KEV** de la CISA (vulnérabilités dont l'exploitation est connue), depuis
+  `SECREVIEW_EXPLOIT_KEV_URL` ;
+- les scores **EPSS** de FIRST (probabilité d'exploitation), depuis `SECREVIEW_EXPLOIT_EPSS_URL`.
+
+Mêmes règles que le téléchargement OSV : HTTPS uniquement, proxy sortant, `SECREVIEW_OSV_CAFILE` ; 50 Mio
+au plus par fichier. Rien sur vos projets n'est envoyé. L'historique des mises à jour montre les deux
+sources ; celle qui échoue garde ses données précédentes. Après une désactivation, les données déjà
+téléchargées restent affichées, sans mise à jour. Seuls les scores des CVE de la base OSV sont
+conservés.
+
+Sans accès à Internet, téléchargez les fichiers ailleurs puis, après l'import des avis OSV :
+
+```bash
+security-review-controller advisories import-exploits \
+  --kev known_exploited_vulnerabilities.json --epss epss_scores-current.csv.gz
+```
+
+Un avis sans CVE n'a ni l'un ni l'autre. Ces données ne changent ni la sévérité d'un finding ni la gate.
 
 ### Proxy sortant et hôtes sans proxy
 

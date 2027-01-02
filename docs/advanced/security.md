@@ -629,6 +629,9 @@ The Controller server downloads them only if an administrator enables it:
 
 - Only from `SECREVIEW_OSV_URL`, over HTTPS with certificate verification.
 - Redirects limited to HTTPS, bounded size (`SECREVIEW_OSV_MAX_DOWNLOAD_MB`).
+- With the exploitation data turned on (`SECREVIEW_EXPLOIT_DATA_ENABLED` or the same page, off by
+  default), the KEV and EPSS files too, from their own
+  addresses, under the same rules, 50 MiB at most each.
 - Optional proxy whose credentials are never logged.
 - The **Update** button of the web interface (`settings.manage`) is only accepted while the
   download is turned on.
@@ -685,20 +688,29 @@ Every connector is off by default and switched on on the **Connectors** page. Al
 `SECREVIEW_CONNECTORS_ENABLED=false`. See [connectors](connectors.md#security).
 
 The Controller server then sends the findings through it (tickets in the configured Jira,
-ServiceNow, GitHub and GitLab, records of a third-party connector):
+ServiceNow, GitHub, GitLab and Azure DevOps, records of a third-party connector):
 
 - HTTPS only, through the outgoing proxy, **no redirect**;
 - answer bounded to 1 MiB, 15 second timeout;
 - texts sent are masked again;
 - in Jira they are never read as wiki markup, in GitHub and GitLab never as Markdown (mentions,
-  images, links, quick actions).
+  images, links, quick actions), in Azure DevOps never as HTML.
+
+A closed ticket never changes a status: when the connection asks for it (off by default), it only stores
+a [proposal](connectors.md#closed-records) that a person approves or rejects.
 
 The secrets entered on the **Connectors** page are stored in clear, never returned (`***`), and
 stay bound to the host of their URL. A third-party connector is only loaded when
 `SECREVIEW_CONNECTORS_PLUGINS` names it, and only reaches its configured URL through the client of
 the Controller server.
 
-The [Artifactory](connectors.md#artifactory) connector, off by default too, only reads: the SBOMs
+The [notification connectors](connectors.md#notifications) (Slack, Teams, e-mail, webhook) send no finding: a title, a
+number, project names and a link, never a vulnerability identifier nor code. A webhook address is a
+secret: only its host is shown. That of a project may be on any host, set by an administrator only. E-mails only leave over
+TLS (STARTTLS or `smtps://`), directly to the configured SMTP server, without the outgoing proxy.
+
+The [Artifactory](connectors.md#artifactory) and [Harbor](connectors.md#harbor) connectors, off by
+default too, only read: the SBOMs
 of the versions delivered, in the listed repositories, answers bounded to 20 MiB, 60 second
 timeout. Only an administrator searches them; a member of a project only sees the applications
 linked to it.

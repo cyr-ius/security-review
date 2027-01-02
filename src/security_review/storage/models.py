@@ -410,6 +410,9 @@ class FindingExport(SQLModel, table=True):
     created_by: str | None = Field(default=None, max_length=200)
     created_at: datetime = Field(default_factory=utcnow)
     updated_at: datetime = Field(default_factory=utcnow, index=True)
+    # Last reading of the external record, and since when it is closed (connectors.followup)
+    checked_at: datetime | None = Field(default=None)
+    closed_at: datetime | None = Field(default=None)
     finding: Finding = Relationship(back_populates="exports")
 
 
@@ -440,17 +443,42 @@ class ConnectorTarget(SQLModel, table=True):
     id: int | None = Field(default=None, primary_key=True)
     project: str = Field(index=True, max_length=200)
     kind: str = Field(max_length=20)
-    destination: str = Field(default="", max_length=200)
+    destination: str = Field(default="", max_length=500)
     auto_min_severity: Severity | None = Field(default=None, sa_type=String(10))
     auto_since: datetime | None = Field(default=None)
     updated_at: datetime = Field(default_factory=utcnow)
     updated_by: str | None = Field(default=None, max_length=200)
 
 
-class ArtifactLink(SQLModel, table=True):
-    """An application of Artifactory delivered by a project, linked by an administrator.
+class NotificationDelivery(SQLModel, table=True):
+    """A notification sent through a connector (see connectors.deliveries), deleted once what it
+    announces is settled.
 
-    ``application`` is the folder of its versions (``docker-prod/acme/orders``), ``imported_path``
+    The row is inserted before the request (``sending``): the unique constraint makes it the
+    claim of the controller that sends it. ``project`` is empty for the destination of the
+    connection, and ``ref`` tells apart two events of a kind (version, date of the OSV update).
+    """
+
+    __table_args__ = (UniqueConstraint("connector", "kind", "project", "ref"),)
+
+    id: int | None = Field(default=None, primary_key=True)
+    connector: str = Field(max_length=20)
+    kind: str = Field(max_length=40)
+    project: str = Field(default="", max_length=200)
+    ref: str = Field(default="", max_length=64)
+    state: ExportState = Field(default=ExportState.SENDING, sa_type=String(20))
+    # Short reason of the last failure (no secret, see connectors.ConnectorError)
+    error: str | None = Field(default=None, max_length=500)
+    attempts: int = Field(default=0)
+    created_at: datetime = Field(default_factory=utcnow)
+    updated_at: datetime = Field(default_factory=utcnow)
+
+
+class ArtifactLink(SQLModel, table=True):
+    """An application delivered by a project, linked by an administrator.
+
+    ``source`` is the registry it is read from (``artifactory``, ``harbor``), ``application`` the
+    folder of its versions (``docker-prod/acme/orders``), ``imported_path``
     the file of the last version imported (see connectors.imports).
     """
 
@@ -458,6 +486,7 @@ class ArtifactLink(SQLModel, table=True):
 
     id: int | None = Field(default=None, primary_key=True)
     project: str = Field(index=True, max_length=200)
+    source: str = Field(default="artifactory", max_length=20)
     application: str = Field(max_length=500)
     created_at: datetime = Field(default_factory=utcnow)
     created_by: str | None = Field(default=None, max_length=200)
@@ -469,13 +498,14 @@ class ArtifactLink(SQLModel, table=True):
 
 
 class ArtifactRequest(SQLModel, table=True):
-    """A member asks an administrator to link an application of Artifactory to its project; the
+    """A member asks an administrator to link an application of a source to its project; the
     row is deleted by the decision, which the audit log keeps (see connectors.imports)."""
 
     __table_args__ = (UniqueConstraint("project", "application"),)
 
     id: int | None = Field(default=None, primary_key=True)
     project: str = Field(index=True, max_length=200)
+    source: str = Field(default="artifactory", max_length=20)
     application: str = Field(max_length=500)
     created_at: datetime = Field(default_factory=utcnow)
     created_by: str | None = Field(default=None, max_length=200)
@@ -714,6 +744,15 @@ class AdvisoryAffected(SQLModel, table=True):
     ranges: str = Field(default="[]")  # JSON: OSV ranges
     versions: str = Field(default="[]")  # JSON: explicit affected versions
     fixed: str = Field(default="[]")  # JSON: versions that fix the issue
+
+
+class ExploitSignal(SQLModel, table=True):
+    """What is known of the exploitation of a CVE (see deps.exploits)."""
+
+    cve: str = Field(primary_key=True, max_length=30)
+    # Date it was added to the KEV catalog; None: not known to be exploited
+    kev_added: str | None = Field(default=None, max_length=10)
+    epss: float | None = Field(default=None)  # probability, 0 to 1
 
 
 # ── Bearer tokens ────────────────────────────────────────────────────────────
@@ -1224,6 +1263,20 @@ class AdvisoryUpdate(SQLModel, table=True):
     results: str = Field(default="{}")  # JSON: counters or error of each ecosystem
 
 
+class VulnerabilityAlert(SQLModel, table=True):
+    """A critical or exploited vulnerability that an update of the advisory database revealed in a
+    project (see deps.exposure_alerts), deleted once it no longer affects the project."""
+
+    __table_args__ = (UniqueConstraint("project", "advisory_id"),)
+
+    id: int | None = Field(default=None, primary_key=True)
+    project: str = Field(max_length=200)
+    advisory_id: str = Field(max_length=100)
+    # Known to be exploited (CISA KEV), whatever its severity
+    exploited: bool = Field(default=False)
+    created_at: datetime = Field(default_factory=utcnow, index=True)
+
+
 # ── Web users (username and password login, see web_users) ───────────────────
 
 
@@ -1262,6 +1315,8 @@ class WebUser(SQLModel, table=True):
     created_by: str | None = Field(default=None, max_length=64)
     # Theme of the web interface chosen by the user: light, dark or auto (system preference)
     theme: str = Field(default="auto", max_length=10)
+    # The vulnerability alerts up to this date are read (None: none since the creation)
+    notifications_read_at: datetime | None = Field(default=None)
     # Per-project permissions (JSON list) the user holds on every project (see access_control)
     all_projects_permissions: str = Field(default="[]")
 

@@ -45,6 +45,20 @@
 
       @if (requesting()) {
         <form class="mb-3" (submit)="request($event)" novalidate>
+          @if (sources().length > 1) {
+            <label class="form-label small mb-1" for="artifact-source">{{
+              'artifacts.source' | t
+            }}</label>
+            <select
+              id="artifact-source"
+              class="form-select form-select-sm mb-2"
+              [formField]="requestForm.source"
+            >
+              @for (item of sources(); track item.kind; let first = $first) {
+                <option [value]="first ? '' : item.kind">{{ item.name }}</option>
+              }
+            </select>
+          }
           <label class="form-label small mb-1" for="artifact-request">{{
             'artifacts.requestPath' | t
           }}</label>
@@ -54,7 +68,7 @@
             type="text"
             autocomplete="off"
             spellcheck="false"
-            placeholder="docker-prod-local/acme/orders"
+            placeholder="docker-prod/acme/orders"
             aria-describedby="artifact-request-help"
             [formField]="requestForm.application"
           />

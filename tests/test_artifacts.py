@@ -1,5 +1,6 @@
-"""Import of the delivered applications from Artifactory, against a fake JFrog platform."""
+"""Import of the delivered applications from Artifactory and Harbor, against fake registries."""
 
+import base64
 import io
 import json
 import urllib.error
@@ -311,3 +312,109 @@ def test_a_member_requests_an_application_and_an_administrator_decides(client, j
     shown = client.get(url, headers=dev).json()
     assert [item["application"] for item in shown["applications"]] == [ORDERS]
     assert shown["requests"] == []
+
+
+PAY = "prod/acme/pay"
+AMD64, ARM64 = (f"sha256:{digit * 64}" for digit in "ab")
+
+
+class Harbor:
+    """Answers of Harbor, as its OpenAPI document describes them."""
+
+    sbom: dict | None = None
+
+    def open(self, request, timeout):
+        expected = base64.b64encode(b"robot$reader:harbor-secret").decode()
+        assert request.get_header("Authorization") == f"Basic {expected}"
+        parts = urlsplit(request.full_url)
+        assert parts.netloc == "harbor.acme.example"
+        answer = self.answer(parts.path.removeprefix("/api/v2.0/projects/"))
+        if answer is None:
+            raise urllib.error.HTTPError(request.full_url, 404, "", {}, io.BytesIO(b"{}"))
+        return io.BytesIO(json.dumps(answer).encode())
+
+    def answer(self, path):
+        # The slashes of the name of a repository are encoded twice
+        artifacts = "prod/repositories/acme%252Fpay/artifacts"
+        if path == "prod/repositories":
+            names = (PAY, "prod/acme/other", "elsewhere/acme/pay")
+            return [{"name": n, "update_time": "2026-12-30T00:00:00Z"} for n in names]
+        if path == artifacts:
+            return [
+                {
+                    "type": "IMAGE",
+                    "tags": [{"name": "2.0", "push_time": "2026-12-30T00:00:00Z"}],
+                    "labels": None,
+                },
+                {
+                    "type": "IMAGE",
+                    "tags": [{"name": "1.9", "push_time": "2026-12-01T00:00:00Z"}],
+                    "labels": [{"name": "live"}],
+                },
+            ]
+        if path == f"{artifacts}/1.9":
+            platforms = ((ARM64, "arm64"), (AMD64, "amd64"))
+            return {
+                "digest": "sha256:" + "c" * 64,
+                "references": [
+                    {"child_digest": d, "platform": {"os": "linux", "architecture": a}}
+                    for d, a in platforms
+                ],
+            }
+        if path == f"{artifacts}/{AMD64}/additions/sbom":
+            return self.sbom
+        return None
+
+
+def test_the_images_of_harbor_are_imported_from_their_sbom(client, jfrog, monkeypatch):
+    admin = auth("admin")
+    harbor = Harbor()
+    monkeypatch.setattr(transport, "_opener", lambda settings: harbor)
+    settings = "/api/v1/settings/connectors/harbor"
+    values = {
+        "url": "https://harbor.acme.example",
+        "username": "robot$reader",
+        "password": "harbor-secret",
+        "projects": "prod",
+    }
+    assert client.put(settings, headers=admin, json=values).status_code == 200
+    assert client.post(f"{settings}/test", headers=admin, json={}).json()["ok"] is True
+    body = {"application": PAY, "source": "harbor"}
+    url = "/api/v1/projects/shop/artifacts"
+    assert client.post(url, headers=admin, json=body).status_code == 409  # switched off
+    client.put(f"{settings}/enabled", headers=admin, json={"enabled": True})
+
+    search = "/api/v1/artifacts/applications?search=pay&source=harbor"
+    found = client.get(search, headers=admin).json()
+    assert [item["application"] for item in found] == [PAY]
+    outside = {"application": "secret/acme/pay", "source": "harbor"}
+    assert client.post(url, headers=admin, json=outside).status_code == 422
+    linked = client.post(url, headers=admin, json=body).json()
+    assert linked["source"] == "harbor"
+
+    rule = f"{url}/{linked['id']}"
+    assert client.put(rule, headers=admin, json={"production_rule": "a=b"}).status_code == 422
+    labelled = client.put(rule, headers=admin, json={"production_rule": "label=live"})
+    assert labelled.status_code == 200
+    dev = member(client, "shop")
+    listed = client.get(f"{rule}/versions", headers=dev).json()
+    assert [(v["version"], v["production"]) for v in listed] == [("2.0", False), ("1.9", True)]
+
+    # Without an SBOM, or with one that lists no application dependency, nothing is saved
+    chosen = {"versions": [listed[1]["path"]]}
+    refused = client.post(f"{url}/import", headers=dev, json=chosen)
+    assert refused.status_code == 422 and "not_indexed" in refused.text
+
+    def package(name, version, purl):
+        reference = {"referenceType": "purl", "referenceLocator": purl}
+        return {"name": name, "versionInfo": version, "externalRefs": [reference]}
+
+    system = package("bash", "5.1", "pkg:deb/debian/bash@5.1")
+    harbor.sbom = {"spdxVersion": "SPDX-2.3", "packages": [system]}
+    refused = client.post(f"{url}/import", headers=dev, json=chosen)
+    assert refused.status_code == 422 and "no_dependency" in refused.text
+    core = package("org.acme:core", "1.0", "pkg:maven/org.acme/core@1.0")
+    harbor.sbom = {"spdxVersion": "SPDX-2.3", "packages": [system, core]}
+    saved = client.post(f"{url}/import", headers=dev, json=chosen)
+    assert saved.status_code == 201, saved.text
+    assert (saved.json()["components"], saved.json()["vulnerabilities"]) == (1, 1)

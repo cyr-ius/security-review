@@ -515,7 +515,20 @@ def test_vulnerabilities_only_name_the_projects_of_a_project_reader(secured, tmp
         )
         assert export.status_code == 200 and "shop-api" in export.text
         assert "billing" not in export.text and "hidden" not in export.text
-    for path in ("vulnerabilities", "vulnerabilities/csv"):
+        for path in ("packages", "packages/csv"):
+            answer = secured.get(
+                f"/api/v1/vulnerabilities/{path}",
+                params=params,
+                headers=session_headers(secured, "shop-only"),
+            )
+            assert answer.status_code == 200 and "shop-api" in answer.text
+            assert "billing" not in answer.text and "hidden" not in answer.text
+    for path in (
+        "vulnerabilities",
+        "vulnerabilities/csv",
+        "vulnerabilities/packages",
+        "vulnerabilities/packages/csv",
+    ):
         refused = secured.get(
             f"/api/v1/{path}",
             params={"project": "billing"},
@@ -2354,7 +2367,13 @@ def test_a_triager_sends_a_finding_to_the_jira_project_set_by_an_administrator(
         "servicenow": False,
         "github": False,
         "gitlab": False,
+        "azure_devops": False,
+        "slack": False,
+        "teams": False,
+        "email": False,
+        "webhook": False,
         "artifactory": False,
+        "harbor": False,
     }
     # An unknown system is not found
     assert (
@@ -2439,22 +2458,29 @@ def test_advisory_update_is_refused_while_the_download_is_disabled(client, monke
 def test_admin_turns_on_the_osv_download(client, monkeypatch):
     monkeypatch.setattr(advisory_sync, "update_advisories", pytest.fail)
     response = client.put(
-        "/api/v1/settings/osv-download", json={"enabled": True, "update_interval_hours": 12}
+        "/api/v1/settings/osv-download",
+        json={"enabled": True, "update_interval_hours": 12, "exploit_data": True},
     )
 
     assert response.status_code == 200
     osv = response.json()["osv"]
     assert (osv["download_enabled"], osv["update_interval_hours"]) == (True, 12)
-    assert osv["download"] == {"value": True, "env_set": False}
+    assert osv["download"] == osv["exploit_data"] == {"value": True, "env_set": False}
+    assert app_settings.effective_settings().exploit_data_enabled is True
     assert client.get("/api/v1/advisories").json()["download_enabled"] is True
     (event,) = audit.list_events(action="osv_download.changed")["events"]
-    assert event["details"] == {"enabled": True, "interval_hours": 12}
+    assert event["details"] == {"enabled": True, "interval_hours": 12, "exploit_data": True}
 
     # The variable wins: the web interface cannot change it
-    monkeypatch.setattr(app_settings, "env_set", lambda settings, field: field == "osv_auto_update")
-    response = client.put("/api/v1/settings/osv-download", json={"enabled": True})
-    assert response.status_code == 422
-    assert "SECREVIEW_OSV_AUTO_UPDATE" in response.json()["detail"]
+    locked = {"osv_auto_update", "exploit_data_enabled"}
+    monkeypatch.setattr(app_settings, "env_set", lambda settings, field: field in locked)
+    for field, variable in (
+        ("enabled", "SECREVIEW_OSV_AUTO_UPDATE"),
+        ("exploit_data", "SECREVIEW_EXPLOIT_DATA_ENABLED"),
+    ):
+        response = client.put("/api/v1/settings/osv-download", json={field: False})
+        assert response.status_code == 422
+        assert variable in response.json()["detail"]
 
 
 def test_admin_starts_an_advisory_update(client, monkeypatch):
@@ -4600,3 +4626,15 @@ def test_security_policies_are_managed_by_web_users_and_judge_the_ci_scans(
     assert dropped["override"] is None
     actions = [event["action"] for event in audit.list_events(limit=50)["events"]]
     assert "project.policy_overridden" in actions
+
+
+# ── Notifications ────────────────────────────────────────────────────────────
+
+
+def test_only_a_web_session_marks_the_notifications_as_read(web_sessions):
+    body = {"until": "2027-01-01T00:00:00Z"}
+    for role, expected in (("reader", 204), ("admin", 403)):
+        assert web_sessions.get("/api/v1/notifications", headers=auth(role)).status_code == 200
+        response = web_sessions.post("/api/v1/notifications/read", json=body, headers=auth(role))
+        assert response.status_code == expected
+    assert web_sessions.get("/api/v1/notifications").status_code == 401
